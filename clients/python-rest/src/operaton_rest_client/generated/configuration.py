@@ -39,7 +39,12 @@ from typing_extensions import NotRequired, Self
 import urllib3
 
 from operaton_rest_client.generated.exceptions import ApiValueError
-from operaton_rest_client.safety import check_basic_credentials, check_token, redact_url
+from operaton_rest_client.safety import (
+    basic_authorization,
+    check_basic_credentials,
+    check_token,
+    redact_url,
+)
 
 
 JSON_SCHEMA_VALIDATION_KEYWORDS = {
@@ -153,9 +158,6 @@ class Configuration:
     """This class contains various settings of the API client.
 
     :param host: Base url.
-    :param ignore_operation_servers
-      Boolean to ignore operation servers for the API client.
-      Config will use `host` as the base url regardless of the operation servers.
     :param username: Username for HTTP basic authentication.
     :param password: Password for HTTP basic authentication.
     :param access_token: Bearer token, sent as `Authorization: Bearer <token>`.
@@ -164,12 +166,6 @@ class Configuration:
     :param server_variables: Mapping with string values to replace variables in
       templated server configuration. The validation of enums is performed for
       variables with defined enum values before.
-    :param server_operation_index: Mapping from operation ID to an index to server
-      configuration.
-    :param server_operation_variables: Mapping from operation ID to a mapping with
-      string values to replace variables in templated server configuration.
-      The validation of enums is performed for variables with defined enum
-      values before.
     :param verify_ssl: bool - Set this to false to skip verifying SSL certificate
       when calling API from https server.
     :param ssl_ca_cert: str - the path to a file of concatenated CA certificates
@@ -186,8 +182,6 @@ class Configuration:
     :param no_proxy: Comma-separated hosts that bypass the proxy.
     :param proxy_headers: Proxy headers.
     :param proxy_ssl_context: SSL context used only for the TLS handshake with the proxy itself, independent of the destination TLS settings.
-    :param safe_chars_for_path_param: Safe characters for path parameter encoding.
-    :param client_side_validation: Enable client-side validation. Default True.
     :param socket_options: Options to pass down to the underlying urllib3 socket.
     :param timeout: Seconds for one request, unless a call sets its own `_request_timeout`:
       a number limits connecting and every wait for data, a pair is (connect, read),
@@ -222,9 +216,6 @@ conf = operaton_rest_client.generated.Configuration(
         access_token: Optional[str]=None,
         server_index: Optional[int]=None,
         server_variables: Optional[ServerVariablesT]=None,
-        server_operation_index: Optional[Dict[int, int]]=None,
-        server_operation_variables: Optional[Dict[int, ServerVariablesT]]=None,
-        ignore_operation_servers: bool=False,
         ssl_ca_cert: Optional[str]=None,
         retries: Optional[Union[int, urllib3.util.retry.Retry]] = None,
         ca_cert_data: Optional[Union[str, bytes]] = None,
@@ -238,8 +229,6 @@ conf = operaton_rest_client.generated.Configuration(
         no_proxy: Optional[str]=None,
         proxy_headers: Optional[Any]=None,
         proxy_ssl_context: Optional[ssl.SSLContext]=None,
-        safe_chars_for_path_param: str='',
-        client_side_validation: bool=True,
         socket_options: Optional[Any]=None,
         timeout: Union[None, float, Tuple[float, float]]=30.0,
         *,
@@ -251,15 +240,10 @@ conf = operaton_rest_client.generated.Configuration(
         """Default Base url
         """
         self.server_index = 0 if server_index is None and host is None else server_index
-        self.server_operation_index = server_operation_index or {}
         """Default server index
         """
         self.server_variables = server_variables or {}
-        self.server_operation_variables = server_operation_variables or {}
         """Default server variables
-        """
-        self.ignore_operation_servers = ignore_operation_servers
-        """Ignore operation servers
         """
         self.temp_folder_path = None
         """Temp file folder for downloading files
@@ -352,15 +336,9 @@ conf = operaton_rest_client.generated.Configuration(
         (e.g. an HTTPS CONNECT tunnel), independent of the destination TLS
         settings above.
         """
-        self.safe_chars_for_path_param = safe_chars_for_path_param
-        """Safe chars for path_param
-        """
         self.retries = retries
         """Retry configuration
         """
-        # Enable client side validation
-        self.client_side_validation = client_side_validation
-
         self.socket_options = socket_options
         """Options to pass down to the underlying urllib3 socket
         """
@@ -514,16 +492,7 @@ conf = operaton_rest_client.generated.Configuration(
 
         :return: The token for basic HTTP authentication.
         """
-        username = ""
-        if self.username is not None:
-            username = self.username
-        password = ""
-        if self.password is not None:
-            password = self.password
-
-        return urllib3.util.make_headers(
-            basic_auth=username + ':' + password
-        ).get('authorization')
+        return basic_authorization(self.username or '', self.password or '')
 
     def auth_settings(self)-> AuthSettings:
         """Gets Auth Settings dict for api client.

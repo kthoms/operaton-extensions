@@ -25,7 +25,7 @@
 
 
 import warnings
-from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
+from pydantic import ConfigDict, validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, List, Optional, Tuple, Union
 from typing_extensions import Annotated
 
@@ -54,7 +54,7 @@ class DecisionRequirementsDefinitionApi:
         self.api_client = api_client
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definition_by_id(
         self,
         id: Annotated[StrictStr, Field(description="The id of the decision requirements definition to be retrieved.")],
@@ -77,9 +77,9 @@ class DecisionRequirementsDefinitionApi:
 
         :param id: The id of the decision requirements definition to be retrieved. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -124,7 +124,7 @@ class DecisionRequirementsDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definition_by_id_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the decision requirements definition to be retrieved.")],
@@ -147,9 +147,9 @@ class DecisionRequirementsDefinitionApi:
 
         :param id: The id of the decision requirements definition to be retrieved. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -194,7 +194,7 @@ class DecisionRequirementsDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definition_by_id_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the decision requirements definition to be retrieved.")],
@@ -217,9 +217,9 @@ class DecisionRequirementsDefinitionApi:
 
         :param id: The id of the decision requirements definition to be retrieved. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -324,7 +324,7 @@ class DecisionRequirementsDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definition_by_key(
         self,
         key: Annotated[StrictStr, Field(description="The key of the decision requirements definition (the latest version thereof) to be retrieved.")],
@@ -347,9 +347,9 @@ class DecisionRequirementsDefinitionApi:
 
         :param key: The key of the decision requirements definition (the latest version thereof) to be retrieved. (required)
         :type key: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -394,7 +394,7 @@ class DecisionRequirementsDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definition_by_key_with_http_info(
         self,
         key: Annotated[StrictStr, Field(description="The key of the decision requirements definition (the latest version thereof) to be retrieved.")],
@@ -417,9 +417,9 @@ class DecisionRequirementsDefinitionApi:
 
         :param key: The key of the decision requirements definition (the latest version thereof) to be retrieved. (required)
         :type key: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -464,7 +464,7 @@ class DecisionRequirementsDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definition_by_key_without_preload_content(
         self,
         key: Annotated[StrictStr, Field(description="The key of the decision requirements definition (the latest version thereof) to be retrieved.")],
@@ -487,9 +487,9 @@ class DecisionRequirementsDefinitionApi:
 
         :param key: The key of the decision requirements definition (the latest version thereof) to be retrieved. (required)
         :type key: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -594,7 +594,7 @@ class DecisionRequirementsDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definition_by_key_and_tenant_id(
         self,
         key: Annotated[StrictStr, Field(description="The key of the decision requirements definition (the latest version thereof) to be retrieved.")],
@@ -620,9 +620,9 @@ class DecisionRequirementsDefinitionApi:
         :type key: str
         :param tenant_id: The id of the tenant to which the decision requirements definition belongs to. (required)
         :type tenant_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -668,7 +668,7 @@ class DecisionRequirementsDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definition_by_key_and_tenant_id_with_http_info(
         self,
         key: Annotated[StrictStr, Field(description="The key of the decision requirements definition (the latest version thereof) to be retrieved.")],
@@ -694,9 +694,9 @@ class DecisionRequirementsDefinitionApi:
         :type key: str
         :param tenant_id: The id of the tenant to which the decision requirements definition belongs to. (required)
         :type tenant_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -742,7 +742,7 @@ class DecisionRequirementsDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definition_by_key_and_tenant_id_without_preload_content(
         self,
         key: Annotated[StrictStr, Field(description="The key of the decision requirements definition (the latest version thereof) to be retrieved.")],
@@ -768,9 +768,9 @@ class DecisionRequirementsDefinitionApi:
         :type key: str
         :param tenant_id: The id of the tenant to which the decision requirements definition belongs to. (required)
         :type tenant_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -879,7 +879,7 @@ class DecisionRequirementsDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definition_diagram_by_id(
         self,
         id: Annotated[StrictStr, Field(description="The id of the decision requirements definition.")],
@@ -902,9 +902,9 @@ class DecisionRequirementsDefinitionApi:
 
         :param id: The id of the decision requirements definition. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -950,7 +950,7 @@ class DecisionRequirementsDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definition_diagram_by_id_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the decision requirements definition.")],
@@ -973,9 +973,9 @@ class DecisionRequirementsDefinitionApi:
 
         :param id: The id of the decision requirements definition. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1021,7 +1021,7 @@ class DecisionRequirementsDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definition_diagram_by_id_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the decision requirements definition.")],
@@ -1044,9 +1044,9 @@ class DecisionRequirementsDefinitionApi:
 
         :param id: The id of the decision requirements definition. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1154,7 +1154,7 @@ class DecisionRequirementsDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definition_diagram_by_key(
         self,
         key: Annotated[StrictStr, Field(description="The key of the decision requirements definition (the latest version thereof) to be retrieved.")],
@@ -1177,9 +1177,9 @@ class DecisionRequirementsDefinitionApi:
 
         :param key: The key of the decision requirements definition (the latest version thereof) to be retrieved. (required)
         :type key: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1225,7 +1225,7 @@ class DecisionRequirementsDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definition_diagram_by_key_with_http_info(
         self,
         key: Annotated[StrictStr, Field(description="The key of the decision requirements definition (the latest version thereof) to be retrieved.")],
@@ -1248,9 +1248,9 @@ class DecisionRequirementsDefinitionApi:
 
         :param key: The key of the decision requirements definition (the latest version thereof) to be retrieved. (required)
         :type key: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1296,7 +1296,7 @@ class DecisionRequirementsDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definition_diagram_by_key_without_preload_content(
         self,
         key: Annotated[StrictStr, Field(description="The key of the decision requirements definition (the latest version thereof) to be retrieved.")],
@@ -1319,9 +1319,9 @@ class DecisionRequirementsDefinitionApi:
 
         :param key: The key of the decision requirements definition (the latest version thereof) to be retrieved. (required)
         :type key: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1429,7 +1429,7 @@ class DecisionRequirementsDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definition_diagram_by_key_and_tenant_id(
         self,
         key: Annotated[StrictStr, Field(description="The key of the decision requirements definition (the latest version thereof) to be retrieved.")],
@@ -1455,9 +1455,9 @@ class DecisionRequirementsDefinitionApi:
         :type key: str
         :param tenant_id: The id of the tenant to which the decision requirements definition belongs to. (required)
         :type tenant_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1504,7 +1504,7 @@ class DecisionRequirementsDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definition_diagram_by_key_and_tenant_id_with_http_info(
         self,
         key: Annotated[StrictStr, Field(description="The key of the decision requirements definition (the latest version thereof) to be retrieved.")],
@@ -1530,9 +1530,9 @@ class DecisionRequirementsDefinitionApi:
         :type key: str
         :param tenant_id: The id of the tenant to which the decision requirements definition belongs to. (required)
         :type tenant_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1579,7 +1579,7 @@ class DecisionRequirementsDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definition_diagram_by_key_and_tenant_id_without_preload_content(
         self,
         key: Annotated[StrictStr, Field(description="The key of the decision requirements definition (the latest version thereof) to be retrieved.")],
@@ -1605,9 +1605,9 @@ class DecisionRequirementsDefinitionApi:
         :type key: str
         :param tenant_id: The id of the tenant to which the decision requirements definition belongs to. (required)
         :type tenant_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1719,7 +1719,7 @@ class DecisionRequirementsDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definition_dmn_xml_by_id(
         self,
         id: Annotated[StrictStr, Field(description="The id of the decision requirements definition.")],
@@ -1742,9 +1742,9 @@ class DecisionRequirementsDefinitionApi:
 
         :param id: The id of the decision requirements definition. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1789,7 +1789,7 @@ class DecisionRequirementsDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definition_dmn_xml_by_id_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the decision requirements definition.")],
@@ -1812,9 +1812,9 @@ class DecisionRequirementsDefinitionApi:
 
         :param id: The id of the decision requirements definition. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1859,7 +1859,7 @@ class DecisionRequirementsDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definition_dmn_xml_by_id_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the decision requirements definition.")],
@@ -1882,9 +1882,9 @@ class DecisionRequirementsDefinitionApi:
 
         :param id: The id of the decision requirements definition. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1989,7 +1989,7 @@ class DecisionRequirementsDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definition_dmn_xml_by_key(
         self,
         key: Annotated[StrictStr, Field(description="The key of the decision requirements definition (the latest version thereof) to be retrieved.")],
@@ -2012,9 +2012,9 @@ class DecisionRequirementsDefinitionApi:
 
         :param key: The key of the decision requirements definition (the latest version thereof) to be retrieved. (required)
         :type key: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2059,7 +2059,7 @@ class DecisionRequirementsDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definition_dmn_xml_by_key_with_http_info(
         self,
         key: Annotated[StrictStr, Field(description="The key of the decision requirements definition (the latest version thereof) to be retrieved.")],
@@ -2082,9 +2082,9 @@ class DecisionRequirementsDefinitionApi:
 
         :param key: The key of the decision requirements definition (the latest version thereof) to be retrieved. (required)
         :type key: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2129,7 +2129,7 @@ class DecisionRequirementsDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definition_dmn_xml_by_key_without_preload_content(
         self,
         key: Annotated[StrictStr, Field(description="The key of the decision requirements definition (the latest version thereof) to be retrieved.")],
@@ -2152,9 +2152,9 @@ class DecisionRequirementsDefinitionApi:
 
         :param key: The key of the decision requirements definition (the latest version thereof) to be retrieved. (required)
         :type key: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2259,7 +2259,7 @@ class DecisionRequirementsDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definition_dmn_xml_by_key_and_tenant_id(
         self,
         key: Annotated[StrictStr, Field(description="The key of the decision requirements definition (the latest version thereof) to be retrieved.")],
@@ -2285,9 +2285,9 @@ class DecisionRequirementsDefinitionApi:
         :type key: str
         :param tenant_id: The id of the tenant to which the decision requirements definition belongs to. (required)
         :type tenant_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2333,7 +2333,7 @@ class DecisionRequirementsDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definition_dmn_xml_by_key_and_tenant_id_with_http_info(
         self,
         key: Annotated[StrictStr, Field(description="The key of the decision requirements definition (the latest version thereof) to be retrieved.")],
@@ -2359,9 +2359,9 @@ class DecisionRequirementsDefinitionApi:
         :type key: str
         :param tenant_id: The id of the tenant to which the decision requirements definition belongs to. (required)
         :type tenant_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2407,7 +2407,7 @@ class DecisionRequirementsDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definition_dmn_xml_by_key_and_tenant_id_without_preload_content(
         self,
         key: Annotated[StrictStr, Field(description="The key of the decision requirements definition (the latest version thereof) to be retrieved.")],
@@ -2433,9 +2433,9 @@ class DecisionRequirementsDefinitionApi:
         :type key: str
         :param tenant_id: The id of the tenant to which the decision requirements definition belongs to. (required)
         :type tenant_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2544,7 +2544,7 @@ class DecisionRequirementsDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definitions(
         self,
         decision_requirements_definition_id: Annotated[Optional[StrictStr], Field(description="Filter by decision requirements definition id.")] = None,
@@ -2624,9 +2624,9 @@ class DecisionRequirementsDefinitionApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2690,7 +2690,7 @@ class DecisionRequirementsDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definitions_with_http_info(
         self,
         decision_requirements_definition_id: Annotated[Optional[StrictStr], Field(description="Filter by decision requirements definition id.")] = None,
@@ -2770,9 +2770,9 @@ class DecisionRequirementsDefinitionApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2836,7 +2836,7 @@ class DecisionRequirementsDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definitions_without_preload_content(
         self,
         decision_requirements_definition_id: Annotated[Optional[StrictStr], Field(description="Filter by decision requirements definition id.")] = None,
@@ -2916,9 +2916,9 @@ class DecisionRequirementsDefinitionApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3139,7 +3139,7 @@ class DecisionRequirementsDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definitions_count(
         self,
         decision_requirements_definition_id: Annotated[Optional[StrictStr], Field(description="Filter by decision requirements definition id.")] = None,
@@ -3207,9 +3207,9 @@ class DecisionRequirementsDefinitionApi:
         :type without_tenant_id: bool
         :param include_decision_requirements_definitions_without_tenant_id: Include decision requirements definitions which belong to no tenant. Can be used in combination with `tenantIdIn`. Value may only be `true`, as `false` is the default behavior.
         :type include_decision_requirements_definitions_without_tenant_id: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3269,7 +3269,7 @@ class DecisionRequirementsDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definitions_count_with_http_info(
         self,
         decision_requirements_definition_id: Annotated[Optional[StrictStr], Field(description="Filter by decision requirements definition id.")] = None,
@@ -3337,9 +3337,9 @@ class DecisionRequirementsDefinitionApi:
         :type without_tenant_id: bool
         :param include_decision_requirements_definitions_without_tenant_id: Include decision requirements definitions which belong to no tenant. Can be used in combination with `tenantIdIn`. Value may only be `true`, as `false` is the default behavior.
         :type include_decision_requirements_definitions_without_tenant_id: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3399,7 +3399,7 @@ class DecisionRequirementsDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_decision_requirements_definitions_count_without_preload_content(
         self,
         decision_requirements_definition_id: Annotated[Optional[StrictStr], Field(description="Filter by decision requirements definition id.")] = None,
@@ -3467,9 +3467,9 @@ class DecisionRequirementsDefinitionApi:
         :type without_tenant_id: bool
         :param include_decision_requirements_definitions_without_tenant_id: Include decision requirements definitions which belong to no tenant. Can be used in combination with `tenantIdIn`. Value may only be `true`, as `false` is the default behavior.
         :type include_decision_requirements_definitions_without_tenant_id: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single

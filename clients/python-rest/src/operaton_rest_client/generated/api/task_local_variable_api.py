@@ -25,7 +25,7 @@
 
 
 import warnings
-from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
+from pydantic import ConfigDict, validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, List, Optional, Tuple, Union
 from typing_extensions import Annotated
 
@@ -53,7 +53,7 @@ class TaskLocalVariableApi:
         self.api_client = api_client
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_task_local_variable(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to delete the variable from.")],
@@ -79,9 +79,9 @@ class TaskLocalVariableApi:
         :type id: str
         :param var_name: The name of the variable to be removed. (required)
         :type var_name: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -126,7 +126,7 @@ class TaskLocalVariableApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_task_local_variable_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to delete the variable from.")],
@@ -152,9 +152,9 @@ class TaskLocalVariableApi:
         :type id: str
         :param var_name: The name of the variable to be removed. (required)
         :type var_name: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -199,7 +199,7 @@ class TaskLocalVariableApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_task_local_variable_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to delete the variable from.")],
@@ -225,9 +225,9 @@ class TaskLocalVariableApi:
         :type id: str
         :param var_name: The name of the variable to be removed. (required)
         :type var_name: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -335,7 +335,7 @@ class TaskLocalVariableApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_task_local_variable(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to retrieve the variable from.")],
@@ -364,9 +364,9 @@ class TaskLocalVariableApi:
         :type var_name: str
         :param deserialize_value: Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on the server side (default `true`).  If set to `true`, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to `false`, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  Note: While `true` is the default value for reasons of backward compatibility, we recommend setting this parameter to `false` when developing web applications that are independent of the Java process applications deployed to the engine.
         :type deserialize_value: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -413,7 +413,7 @@ class TaskLocalVariableApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_task_local_variable_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to retrieve the variable from.")],
@@ -442,9 +442,9 @@ class TaskLocalVariableApi:
         :type var_name: str
         :param deserialize_value: Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on the server side (default `true`).  If set to `true`, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to `false`, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  Note: While `true` is the default value for reasons of backward compatibility, we recommend setting this parameter to `false` when developing web applications that are independent of the Java process applications deployed to the engine.
         :type deserialize_value: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -491,7 +491,7 @@ class TaskLocalVariableApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_task_local_variable_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to retrieve the variable from.")],
@@ -520,9 +520,9 @@ class TaskLocalVariableApi:
         :type var_name: str
         :param deserialize_value: Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on the server side (default `true`).  If set to `true`, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to `false`, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  Note: While `true` is the default value for reasons of backward compatibility, we recommend setting this parameter to `false` when developing web applications that are independent of the Java process applications deployed to the engine.
         :type deserialize_value: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -637,7 +637,7 @@ class TaskLocalVariableApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_task_local_variable_binary(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to retrieve the variable for.")],
@@ -663,9 +663,9 @@ class TaskLocalVariableApi:
         :type id: str
         :param var_name: The name of the variable to retrieve. (required)
         :type var_name: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -712,7 +712,7 @@ class TaskLocalVariableApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_task_local_variable_binary_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to retrieve the variable for.")],
@@ -738,9 +738,9 @@ class TaskLocalVariableApi:
         :type id: str
         :param var_name: The name of the variable to retrieve. (required)
         :type var_name: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -787,7 +787,7 @@ class TaskLocalVariableApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_task_local_variable_binary_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to retrieve the variable for.")],
@@ -813,9 +813,9 @@ class TaskLocalVariableApi:
         :type id: str
         :param var_name: The name of the variable to retrieve. (required)
         :type var_name: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -927,7 +927,7 @@ class TaskLocalVariableApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_task_local_variables(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to retrieve the variables from.")],
@@ -953,9 +953,9 @@ class TaskLocalVariableApi:
         :type id: str
         :param deserialize_values: Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on the server side (default `true`).  If set to `true`, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to `false`, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  **Note:** While `true` is the default value for reasons of backward compatibility, we recommend setting this parameter to `false` when developing web applications that are independent of the Java process applications deployed to the engine.
         :type deserialize_values: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1000,7 +1000,7 @@ class TaskLocalVariableApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_task_local_variables_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to retrieve the variables from.")],
@@ -1026,9 +1026,9 @@ class TaskLocalVariableApi:
         :type id: str
         :param deserialize_values: Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on the server side (default `true`).  If set to `true`, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to `false`, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  **Note:** While `true` is the default value for reasons of backward compatibility, we recommend setting this parameter to `false` when developing web applications that are independent of the Java process applications deployed to the engine.
         :type deserialize_values: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1073,7 +1073,7 @@ class TaskLocalVariableApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_task_local_variables_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to retrieve the variables from.")],
@@ -1099,9 +1099,9 @@ class TaskLocalVariableApi:
         :type id: str
         :param deserialize_values: Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on the server side (default `true`).  If set to `true`, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to `false`, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  **Note:** While `true` is the default value for reasons of backward compatibility, we recommend setting this parameter to `false` when developing web applications that are independent of the Java process applications deployed to the engine.
         :type deserialize_values: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1211,7 +1211,7 @@ class TaskLocalVariableApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def modify_task_local_variables(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to set variables for.")],
@@ -1237,9 +1237,9 @@ class TaskLocalVariableApi:
         :type id: str
         :param patch_variables_dto:
         :type patch_variables_dto: PatchVariablesDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1285,7 +1285,7 @@ class TaskLocalVariableApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def modify_task_local_variables_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to set variables for.")],
@@ -1311,9 +1311,9 @@ class TaskLocalVariableApi:
         :type id: str
         :param patch_variables_dto:
         :type patch_variables_dto: PatchVariablesDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1359,7 +1359,7 @@ class TaskLocalVariableApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def modify_task_local_variables_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to set variables for.")],
@@ -1385,9 +1385,9 @@ class TaskLocalVariableApi:
         :type id: str
         :param patch_variables_dto:
         :type patch_variables_dto: PatchVariablesDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1509,7 +1509,7 @@ class TaskLocalVariableApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def put_task_local_variable(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to set the variable for.")],
@@ -1538,9 +1538,9 @@ class TaskLocalVariableApi:
         :type var_name: str
         :param variable_value_dto:
         :type variable_value_dto: VariableValueDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1587,7 +1587,7 @@ class TaskLocalVariableApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def put_task_local_variable_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to set the variable for.")],
@@ -1616,9 +1616,9 @@ class TaskLocalVariableApi:
         :type var_name: str
         :param variable_value_dto:
         :type variable_value_dto: VariableValueDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1665,7 +1665,7 @@ class TaskLocalVariableApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def put_task_local_variable_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to set the variable for.")],
@@ -1694,9 +1694,9 @@ class TaskLocalVariableApi:
         :type var_name: str
         :param variable_value_dto:
         :type variable_value_dto: VariableValueDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1822,7 +1822,7 @@ class TaskLocalVariableApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_binary_task_local_variable(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to retrieve the variable for.")],
@@ -1854,9 +1854,9 @@ class TaskLocalVariableApi:
         :type data: bytes
         :param value_type: The name of the variable type. Either Bytes for a byte array variable or File for a file variable.
         :type value_type: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1904,7 +1904,7 @@ class TaskLocalVariableApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_binary_task_local_variable_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to retrieve the variable for.")],
@@ -1936,9 +1936,9 @@ class TaskLocalVariableApi:
         :type data: bytes
         :param value_type: The name of the variable type. Either Bytes for a byte array variable or File for a file variable.
         :type value_type: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1986,7 +1986,7 @@ class TaskLocalVariableApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_binary_task_local_variable_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to retrieve the variable for.")],
@@ -2018,9 +2018,9 @@ class TaskLocalVariableApi:
         :type data: bytes
         :param value_type: The name of the variable type. Either Bytes for a byte array variable or File for a file variable.
         :type value_type: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single

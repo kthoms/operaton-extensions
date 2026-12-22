@@ -25,7 +25,7 @@
 
 
 import warnings
-from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
+from pydantic import ConfigDict, validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, List, Optional, Tuple, Union
 from typing_extensions import Annotated
 
@@ -54,7 +54,7 @@ class HistoricJobLogApi:
         self.api_client = api_client
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_job_log(
         self,
         id: Annotated[StrictStr, Field(description="The id of the log entry.")],
@@ -77,9 +77,9 @@ class HistoricJobLogApi:
 
         :param id: The id of the log entry. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -124,7 +124,7 @@ class HistoricJobLogApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_job_log_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the log entry.")],
@@ -147,9 +147,9 @@ class HistoricJobLogApi:
 
         :param id: The id of the log entry. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -194,7 +194,7 @@ class HistoricJobLogApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_job_log_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the log entry.")],
@@ -217,9 +217,9 @@ class HistoricJobLogApi:
 
         :param id: The id of the log entry. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -324,7 +324,7 @@ class HistoricJobLogApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_job_logs(
         self,
         log_id: Annotated[Optional[StrictStr], Field(description="Filter by historic job log id.")] = None,
@@ -422,9 +422,9 @@ class HistoricJobLogApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -494,7 +494,7 @@ class HistoricJobLogApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_job_logs_with_http_info(
         self,
         log_id: Annotated[Optional[StrictStr], Field(description="Filter by historic job log id.")] = None,
@@ -592,9 +592,9 @@ class HistoricJobLogApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -664,7 +664,7 @@ class HistoricJobLogApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_job_logs_without_preload_content(
         self,
         log_id: Annotated[Optional[StrictStr], Field(description="Filter by historic job log id.")] = None,
@@ -762,9 +762,9 @@ class HistoricJobLogApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1021,7 +1021,7 @@ class HistoricJobLogApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_job_logs_count(
         self,
         log_id: Annotated[Optional[StrictStr], Field(description="Filter by historic job log id.")] = None,
@@ -1107,9 +1107,9 @@ class HistoricJobLogApi:
         :type success_log: bool
         :param deletion_log: Only include deletion logs. Value may only be `true`, as `false` is the default behavior.
         :type deletion_log: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1175,7 +1175,7 @@ class HistoricJobLogApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_job_logs_count_with_http_info(
         self,
         log_id: Annotated[Optional[StrictStr], Field(description="Filter by historic job log id.")] = None,
@@ -1261,9 +1261,9 @@ class HistoricJobLogApi:
         :type success_log: bool
         :param deletion_log: Only include deletion logs. Value may only be `true`, as `false` is the default behavior.
         :type deletion_log: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1329,7 +1329,7 @@ class HistoricJobLogApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_job_logs_count_without_preload_content(
         self,
         log_id: Annotated[Optional[StrictStr], Field(description="Filter by historic job log id.")] = None,
@@ -1415,9 +1415,9 @@ class HistoricJobLogApi:
         :type success_log: bool
         :param deletion_log: Only include deletion logs. Value may only be `true`, as `false` is the default behavior.
         :type deletion_log: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1650,7 +1650,7 @@ class HistoricJobLogApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_stacktrace_historic_job_log(
         self,
         id: Annotated[StrictStr, Field(description="The id of the historic job log to get the exception stacktrace for.")],
@@ -1673,9 +1673,9 @@ class HistoricJobLogApi:
 
         :param id: The id of the historic job log to get the exception stacktrace for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1720,7 +1720,7 @@ class HistoricJobLogApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_stacktrace_historic_job_log_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the historic job log to get the exception stacktrace for.")],
@@ -1743,9 +1743,9 @@ class HistoricJobLogApi:
 
         :param id: The id of the historic job log to get the exception stacktrace for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1790,7 +1790,7 @@ class HistoricJobLogApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_stacktrace_historic_job_log_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the historic job log to get the exception stacktrace for.")],
@@ -1813,9 +1813,9 @@ class HistoricJobLogApi:
 
         :param id: The id of the historic job log to get the exception stacktrace for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1921,7 +1921,7 @@ class HistoricJobLogApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_historic_job_logs(
         self,
         first_result: Annotated[Optional[StrictInt], Field(description="Pagination of results. Specifies the index of the first result to return.")] = None,
@@ -1950,9 +1950,9 @@ class HistoricJobLogApi:
         :type max_results: int
         :param historic_job_log_query_dto:
         :type historic_job_log_query_dto: HistoricJobLogQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1999,7 +1999,7 @@ class HistoricJobLogApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_historic_job_logs_with_http_info(
         self,
         first_result: Annotated[Optional[StrictInt], Field(description="Pagination of results. Specifies the index of the first result to return.")] = None,
@@ -2028,9 +2028,9 @@ class HistoricJobLogApi:
         :type max_results: int
         :param historic_job_log_query_dto:
         :type historic_job_log_query_dto: HistoricJobLogQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2077,7 +2077,7 @@ class HistoricJobLogApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_historic_job_logs_without_preload_content(
         self,
         first_result: Annotated[Optional[StrictInt], Field(description="Pagination of results. Specifies the index of the first result to return.")] = None,
@@ -2106,9 +2106,9 @@ class HistoricJobLogApi:
         :type max_results: int
         :param historic_job_log_query_dto:
         :type historic_job_log_query_dto: HistoricJobLogQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2238,7 +2238,7 @@ class HistoricJobLogApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_historic_job_logs_count(
         self,
         historic_job_log_query_dto: Optional[HistoricJobLogQueryDto] = None,
@@ -2261,9 +2261,9 @@ class HistoricJobLogApi:
 
         :param historic_job_log_query_dto:
         :type historic_job_log_query_dto: HistoricJobLogQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2308,7 +2308,7 @@ class HistoricJobLogApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_historic_job_logs_count_with_http_info(
         self,
         historic_job_log_query_dto: Optional[HistoricJobLogQueryDto] = None,
@@ -2331,9 +2331,9 @@ class HistoricJobLogApi:
 
         :param historic_job_log_query_dto:
         :type historic_job_log_query_dto: HistoricJobLogQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2378,7 +2378,7 @@ class HistoricJobLogApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_historic_job_logs_count_without_preload_content(
         self,
         historic_job_log_query_dto: Optional[HistoricJobLogQueryDto] = None,
@@ -2401,9 +2401,9 @@ class HistoricJobLogApi:
 
         :param historic_job_log_query_dto:
         :type historic_job_log_query_dto: HistoricJobLogQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single

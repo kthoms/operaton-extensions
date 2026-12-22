@@ -25,7 +25,7 @@
 
 
 import warnings
-from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
+from pydantic import ConfigDict, validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, List, Optional, Tuple, Union
 from typing_extensions import Annotated
 
@@ -53,7 +53,7 @@ class HistoricDecisionDefinitionApi:
         self.api_client = api_client
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_cleanable_historic_decision_instance_report(
         self,
         decision_definition_id_in: Annotated[Optional[StrictStr], Field(description="Filter by decision definition ids. Must be a comma-separated list of decision definition ids.")] = None,
@@ -100,9 +100,9 @@ class HistoricDecisionDefinitionApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -154,7 +154,7 @@ class HistoricDecisionDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_cleanable_historic_decision_instance_report_with_http_info(
         self,
         decision_definition_id_in: Annotated[Optional[StrictStr], Field(description="Filter by decision definition ids. Must be a comma-separated list of decision definition ids.")] = None,
@@ -201,9 +201,9 @@ class HistoricDecisionDefinitionApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -255,7 +255,7 @@ class HistoricDecisionDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_cleanable_historic_decision_instance_report_without_preload_content(
         self,
         decision_definition_id_in: Annotated[Optional[StrictStr], Field(description="Filter by decision definition ids. Must be a comma-separated list of decision definition ids.")] = None,
@@ -302,9 +302,9 @@ class HistoricDecisionDefinitionApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -458,7 +458,7 @@ class HistoricDecisionDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_cleanable_historic_decision_instance_report_count(
         self,
         decision_definition_id_in: Annotated[Optional[StrictStr], Field(description="Filter by decision definition ids. Must be a comma-separated list of decision definition ids.")] = None,
@@ -493,9 +493,9 @@ class HistoricDecisionDefinitionApi:
         :type without_tenant_id: bool
         :param compact: Only include decision instances which have more than zero finished instances. Value may only be `true`,  as `false` is the default behavior.
         :type compact: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -543,7 +543,7 @@ class HistoricDecisionDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_cleanable_historic_decision_instance_report_count_with_http_info(
         self,
         decision_definition_id_in: Annotated[Optional[StrictStr], Field(description="Filter by decision definition ids. Must be a comma-separated list of decision definition ids.")] = None,
@@ -578,9 +578,9 @@ class HistoricDecisionDefinitionApi:
         :type without_tenant_id: bool
         :param compact: Only include decision instances which have more than zero finished instances. Value may only be `true`,  as `false` is the default behavior.
         :type compact: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -628,7 +628,7 @@ class HistoricDecisionDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_cleanable_historic_decision_instance_report_count_without_preload_content(
         self,
         decision_definition_id_in: Annotated[Optional[StrictStr], Field(description="Filter by decision definition ids. Must be a comma-separated list of decision definition ids.")] = None,
@@ -663,9 +663,9 @@ class HistoricDecisionDefinitionApi:
         :type without_tenant_id: bool
         :param compact: Only include decision instances which have more than zero finished instances. Value may only be `true`,  as `false` is the default behavior.
         :type compact: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single

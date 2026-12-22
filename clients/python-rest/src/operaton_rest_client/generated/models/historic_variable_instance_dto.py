@@ -37,6 +37,8 @@ from typing import Any, ClassVar, Dict, List, Optional
 from typing import Optional, Set
 from typing_extensions import Self
 from operaton_rest_client.dates import to_jsonable_python
+from operaton_rest_client.safety import check_variable_value
+from pydantic import field_validator
 
 class HistoricVariableInstanceDto(BaseModel):
     """
@@ -65,10 +67,16 @@ class HistoricVariableInstanceDto(BaseModel):
     root_process_instance_id: Optional[StrictStr] = Field(default=None, description="The process instance id of the root process instance that initiated the process containing this variable.", alias="rootProcessInstanceId")
     __properties: ClassVar[List[str]] = ["value", "type", "valueInfo", "id", "name", "processDefinitionKey", "processDefinitionId", "processInstanceId", "executionId", "activityInstanceId", "caseDefinitionKey", "caseDefinitionId", "caseInstanceId", "caseExecutionId", "taskId", "tenantId", "errorMessage", "state", "createTime", "removalTime", "rootProcessInstanceId"]
 
+    @field_validator('value')
+    @classmethod
+    def _value_is_json(cls, value):
+        return check_variable_value(value)
+
     model_config = ConfigDict(
         validate_by_name=True,
         validate_by_alias=True,
         validate_assignment=True,
+        hide_input_in_errors=True,
         protected_namespaces=(),
     )
 

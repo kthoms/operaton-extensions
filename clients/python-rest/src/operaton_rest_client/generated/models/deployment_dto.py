@@ -55,6 +55,7 @@ class DeploymentDto(BaseModel):
         validate_by_name=True,
         validate_by_alias=True,
         validate_assignment=True,
+        hide_input_in_errors=True,
         protected_namespaces=(),
     )
 

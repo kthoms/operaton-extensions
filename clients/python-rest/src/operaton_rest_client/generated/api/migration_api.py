@@ -25,7 +25,7 @@
 
 
 import warnings
-from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
+from pydantic import ConfigDict, validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, List, Optional, Tuple, Union
 from typing_extensions import Annotated
 
@@ -54,7 +54,7 @@ class MigrationApi:
         self.api_client = api_client
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def execute_migration_plan(
         self,
         migration_execution_dto: Optional[MigrationExecutionDto] = None,
@@ -77,9 +77,9 @@ class MigrationApi:
 
         :param migration_execution_dto:
         :type migration_execution_dto: MigrationExecutionDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -124,7 +124,7 @@ class MigrationApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def execute_migration_plan_with_http_info(
         self,
         migration_execution_dto: Optional[MigrationExecutionDto] = None,
@@ -147,9 +147,9 @@ class MigrationApi:
 
         :param migration_execution_dto:
         :type migration_execution_dto: MigrationExecutionDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -194,7 +194,7 @@ class MigrationApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def execute_migration_plan_without_preload_content(
         self,
         migration_execution_dto: Optional[MigrationExecutionDto] = None,
@@ -217,9 +217,9 @@ class MigrationApi:
 
         :param migration_execution_dto:
         :type migration_execution_dto: MigrationExecutionDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -337,7 +337,7 @@ class MigrationApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def execute_migration_plan_async(
         self,
         migration_execution_dto: Optional[MigrationExecutionDto] = None,
@@ -360,9 +360,9 @@ class MigrationApi:
 
         :param migration_execution_dto:
         :type migration_execution_dto: MigrationExecutionDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -407,7 +407,7 @@ class MigrationApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def execute_migration_plan_async_with_http_info(
         self,
         migration_execution_dto: Optional[MigrationExecutionDto] = None,
@@ -430,9 +430,9 @@ class MigrationApi:
 
         :param migration_execution_dto:
         :type migration_execution_dto: MigrationExecutionDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -477,7 +477,7 @@ class MigrationApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def execute_migration_plan_async_without_preload_content(
         self,
         migration_execution_dto: Optional[MigrationExecutionDto] = None,
@@ -500,9 +500,9 @@ class MigrationApi:
 
         :param migration_execution_dto:
         :type migration_execution_dto: MigrationExecutionDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -620,7 +620,7 @@ class MigrationApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def generate_migration_plan(
         self,
         migration_plan_generation_dto: Optional[MigrationPlanGenerationDto] = None,
@@ -643,9 +643,9 @@ class MigrationApi:
 
         :param migration_plan_generation_dto:
         :type migration_plan_generation_dto: MigrationPlanGenerationDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -690,7 +690,7 @@ class MigrationApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def generate_migration_plan_with_http_info(
         self,
         migration_plan_generation_dto: Optional[MigrationPlanGenerationDto] = None,
@@ -713,9 +713,9 @@ class MigrationApi:
 
         :param migration_plan_generation_dto:
         :type migration_plan_generation_dto: MigrationPlanGenerationDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -760,7 +760,7 @@ class MigrationApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def generate_migration_plan_without_preload_content(
         self,
         migration_plan_generation_dto: Optional[MigrationPlanGenerationDto] = None,
@@ -783,9 +783,9 @@ class MigrationApi:
 
         :param migration_plan_generation_dto:
         :type migration_plan_generation_dto: MigrationPlanGenerationDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -903,7 +903,7 @@ class MigrationApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def validate_migration_plan(
         self,
         migration_plan_dto: Optional[MigrationPlanDto] = None,
@@ -926,9 +926,9 @@ class MigrationApi:
 
         :param migration_plan_dto:
         :type migration_plan_dto: MigrationPlanDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -973,7 +973,7 @@ class MigrationApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def validate_migration_plan_with_http_info(
         self,
         migration_plan_dto: Optional[MigrationPlanDto] = None,
@@ -996,9 +996,9 @@ class MigrationApi:
 
         :param migration_plan_dto:
         :type migration_plan_dto: MigrationPlanDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1043,7 +1043,7 @@ class MigrationApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def validate_migration_plan_without_preload_content(
         self,
         migration_plan_dto: Optional[MigrationPlanDto] = None,
@@ -1066,9 +1066,9 @@ class MigrationApi:
 
         :param migration_plan_dto:
         :type migration_plan_dto: MigrationPlanDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single

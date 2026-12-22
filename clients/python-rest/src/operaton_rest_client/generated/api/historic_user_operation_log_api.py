@@ -25,7 +25,7 @@
 
 
 import warnings
-from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
+from pydantic import ConfigDict, validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, List, Optional, Tuple, Union
 from typing_extensions import Annotated
 
@@ -55,7 +55,7 @@ class HistoricUserOperationLogApi:
         self.api_client = api_client
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def clear_annotation_user_operation_log(
         self,
         operation_id: Annotated[StrictStr, Field(description="The operation id of the operation log to be updated.")],
@@ -78,9 +78,9 @@ class HistoricUserOperationLogApi:
 
         :param operation_id: The operation id of the operation log to be updated. (required)
         :type operation_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -125,7 +125,7 @@ class HistoricUserOperationLogApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def clear_annotation_user_operation_log_with_http_info(
         self,
         operation_id: Annotated[StrictStr, Field(description="The operation id of the operation log to be updated.")],
@@ -148,9 +148,9 @@ class HistoricUserOperationLogApi:
 
         :param operation_id: The operation id of the operation log to be updated. (required)
         :type operation_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -195,7 +195,7 @@ class HistoricUserOperationLogApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def clear_annotation_user_operation_log_without_preload_content(
         self,
         operation_id: Annotated[StrictStr, Field(description="The operation id of the operation log to be updated.")],
@@ -218,9 +218,9 @@ class HistoricUserOperationLogApi:
 
         :param operation_id: The operation id of the operation log to be updated. (required)
         :type operation_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -325,7 +325,7 @@ class HistoricUserOperationLogApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_user_operation_count(
         self,
         deployment_id: Annotated[Optional[StrictStr], Field(description="Filter by deployment id.")] = None,
@@ -414,9 +414,9 @@ class HistoricUserOperationLogApi:
         :type after_timestamp: datetime
         :param before_timestamp: Restrict to entries that were created before the given timestamp. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the timestamp must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, e.g., 2013-01-23T14:42:45.000+0200.
         :type before_timestamp: datetime
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -483,7 +483,7 @@ class HistoricUserOperationLogApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_user_operation_count_with_http_info(
         self,
         deployment_id: Annotated[Optional[StrictStr], Field(description="Filter by deployment id.")] = None,
@@ -572,9 +572,9 @@ class HistoricUserOperationLogApi:
         :type after_timestamp: datetime
         :param before_timestamp: Restrict to entries that were created before the given timestamp. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the timestamp must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, e.g., 2013-01-23T14:42:45.000+0200.
         :type before_timestamp: datetime
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -641,7 +641,7 @@ class HistoricUserOperationLogApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_user_operation_count_without_preload_content(
         self,
         deployment_id: Annotated[Optional[StrictStr], Field(description="Filter by deployment id.")] = None,
@@ -730,9 +730,9 @@ class HistoricUserOperationLogApi:
         :type after_timestamp: datetime
         :param before_timestamp: Restrict to entries that were created before the given timestamp. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the timestamp must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, e.g., 2013-01-23T14:42:45.000+0200.
         :type before_timestamp: datetime
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -969,7 +969,7 @@ class HistoricUserOperationLogApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_user_operation_entries(
         self,
         deployment_id: Annotated[Optional[StrictStr], Field(description="Filter by deployment id.")] = None,
@@ -1070,9 +1070,9 @@ class HistoricUserOperationLogApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1143,7 +1143,7 @@ class HistoricUserOperationLogApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_user_operation_entries_with_http_info(
         self,
         deployment_id: Annotated[Optional[StrictStr], Field(description="Filter by deployment id.")] = None,
@@ -1244,9 +1244,9 @@ class HistoricUserOperationLogApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1317,7 +1317,7 @@ class HistoricUserOperationLogApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_user_operation_entries_without_preload_content(
         self,
         deployment_id: Annotated[Optional[StrictStr], Field(description="Filter by deployment id.")] = None,
@@ -1418,9 +1418,9 @@ class HistoricUserOperationLogApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1681,7 +1681,7 @@ class HistoricUserOperationLogApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_annotation_user_operation_log(
         self,
         operation_id: Annotated[StrictStr, Field(description="The operation id of the operation log to be updated.")],
@@ -1707,9 +1707,9 @@ class HistoricUserOperationLogApi:
         :type operation_id: str
         :param annotation_dto:
         :type annotation_dto: AnnotationDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1755,7 +1755,7 @@ class HistoricUserOperationLogApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_annotation_user_operation_log_with_http_info(
         self,
         operation_id: Annotated[StrictStr, Field(description="The operation id of the operation log to be updated.")],
@@ -1781,9 +1781,9 @@ class HistoricUserOperationLogApi:
         :type operation_id: str
         :param annotation_dto:
         :type annotation_dto: AnnotationDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1829,7 +1829,7 @@ class HistoricUserOperationLogApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_annotation_user_operation_log_without_preload_content(
         self,
         operation_id: Annotated[StrictStr, Field(description="The operation id of the operation log to be updated.")],
@@ -1855,9 +1855,9 @@ class HistoricUserOperationLogApi:
         :type operation_id: str
         :param annotation_dto:
         :type annotation_dto: AnnotationDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single

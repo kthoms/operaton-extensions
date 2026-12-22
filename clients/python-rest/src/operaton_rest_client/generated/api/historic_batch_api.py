@@ -25,7 +25,7 @@
 
 
 import warnings
-from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
+from pydantic import ConfigDict, validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, List, Optional, Tuple, Union
 from typing_extensions import Annotated
 
@@ -56,7 +56,7 @@ class HistoricBatchApi:
         self.api_client = api_client
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_historic_batch(
         self,
         id: Annotated[StrictStr, Field(description="The id of the batch to be deleted.")],
@@ -79,9 +79,9 @@ class HistoricBatchApi:
 
         :param id: The id of the batch to be deleted. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -126,7 +126,7 @@ class HistoricBatchApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_historic_batch_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the batch to be deleted.")],
@@ -149,9 +149,9 @@ class HistoricBatchApi:
 
         :param id: The id of the batch to be deleted. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -196,7 +196,7 @@ class HistoricBatchApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_historic_batch_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the batch to be deleted.")],
@@ -219,9 +219,9 @@ class HistoricBatchApi:
 
         :param id: The id of the batch to be deleted. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -326,7 +326,7 @@ class HistoricBatchApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_cleanable_historic_batches_report(
         self,
         sort_by: Annotated[Optional[StrictStr], Field(description="Sort the results lexicographically by a given criterion. Must be used in conjunction with the sortOrder parameter.")] = None,
@@ -358,9 +358,9 @@ class HistoricBatchApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -407,7 +407,7 @@ class HistoricBatchApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_cleanable_historic_batches_report_with_http_info(
         self,
         sort_by: Annotated[Optional[StrictStr], Field(description="Sort the results lexicographically by a given criterion. Must be used in conjunction with the sortOrder parameter.")] = None,
@@ -439,9 +439,9 @@ class HistoricBatchApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -488,7 +488,7 @@ class HistoricBatchApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_cleanable_historic_batches_report_without_preload_content(
         self,
         sort_by: Annotated[Optional[StrictStr], Field(description="Sort the results lexicographically by a given criterion. Must be used in conjunction with the sortOrder parameter.")] = None,
@@ -520,9 +520,9 @@ class HistoricBatchApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -646,7 +646,7 @@ class HistoricBatchApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_cleanable_historic_batches_report_count(
         self,
         _request_timeout: Union[
@@ -666,9 +666,9 @@ class HistoricBatchApi:
 
         Queries for the number of report results about a historic batch operations relevant to history cleanup (see [History cleanup](https://docs.operaton.org/docs/documentation/user-guide/process-engine/history/history-cleanup) ). Takes the same parameters as the [Get Cleanable Batch Report](#tag/Historic-Batch/operation/getCleanableHistoricBatchesReport) method.
 
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -711,7 +711,7 @@ class HistoricBatchApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_cleanable_historic_batches_report_count_with_http_info(
         self,
         _request_timeout: Union[
@@ -731,9 +731,9 @@ class HistoricBatchApi:
 
         Queries for the number of report results about a historic batch operations relevant to history cleanup (see [History cleanup](https://docs.operaton.org/docs/documentation/user-guide/process-engine/history/history-cleanup) ). Takes the same parameters as the [Get Cleanable Batch Report](#tag/Historic-Batch/operation/getCleanableHistoricBatchesReport) method.
 
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -776,7 +776,7 @@ class HistoricBatchApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_cleanable_historic_batches_report_count_without_preload_content(
         self,
         _request_timeout: Union[
@@ -796,9 +796,9 @@ class HistoricBatchApi:
 
         Queries for the number of report results about a historic batch operations relevant to history cleanup (see [History cleanup](https://docs.operaton.org/docs/documentation/user-guide/process-engine/history/history-cleanup) ). Takes the same parameters as the [Get Cleanable Batch Report](#tag/Historic-Batch/operation/getCleanableHistoricBatchesReport) method.
 
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -898,7 +898,7 @@ class HistoricBatchApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_batch(
         self,
         id: Annotated[StrictStr, Field(description="The id of the historic batch to be retrieved.")],
@@ -921,9 +921,9 @@ class HistoricBatchApi:
 
         :param id: The id of the historic batch to be retrieved. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -968,7 +968,7 @@ class HistoricBatchApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_batch_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the historic batch to be retrieved.")],
@@ -991,9 +991,9 @@ class HistoricBatchApi:
 
         :param id: The id of the historic batch to be retrieved. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1038,7 +1038,7 @@ class HistoricBatchApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_batch_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the historic batch to be retrieved.")],
@@ -1061,9 +1061,9 @@ class HistoricBatchApi:
 
         :param id: The id of the historic batch to be retrieved. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1168,7 +1168,7 @@ class HistoricBatchApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_batches(
         self,
         batch_id: Annotated[Optional[StrictStr], Field(description="Filter by batch id.")] = None,
@@ -1215,9 +1215,9 @@ class HistoricBatchApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1270,7 +1270,7 @@ class HistoricBatchApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_batches_with_http_info(
         self,
         batch_id: Annotated[Optional[StrictStr], Field(description="Filter by batch id.")] = None,
@@ -1317,9 +1317,9 @@ class HistoricBatchApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1372,7 +1372,7 @@ class HistoricBatchApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_batches_without_preload_content(
         self,
         batch_id: Annotated[Optional[StrictStr], Field(description="Filter by batch id.")] = None,
@@ -1419,9 +1419,9 @@ class HistoricBatchApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1576,7 +1576,7 @@ class HistoricBatchApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_batches_count(
         self,
         batch_id: Annotated[Optional[StrictStr], Field(description="Filter by batch id.")] = None,
@@ -1611,9 +1611,9 @@ class HistoricBatchApi:
         :type tenant_id_in: str
         :param without_tenant_id: Only include batches which belong to no tenant. Value can effectively only be `true`, as `false` is the default behavior.
         :type without_tenant_id: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1662,7 +1662,7 @@ class HistoricBatchApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_batches_count_with_http_info(
         self,
         batch_id: Annotated[Optional[StrictStr], Field(description="Filter by batch id.")] = None,
@@ -1697,9 +1697,9 @@ class HistoricBatchApi:
         :type tenant_id_in: str
         :param without_tenant_id: Only include batches which belong to no tenant. Value can effectively only be `true`, as `false` is the default behavior.
         :type without_tenant_id: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1748,7 +1748,7 @@ class HistoricBatchApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_batches_count_without_preload_content(
         self,
         batch_id: Annotated[Optional[StrictStr], Field(description="Filter by batch id.")] = None,
@@ -1783,9 +1783,9 @@ class HistoricBatchApi:
         :type tenant_id_in: str
         :param without_tenant_id: Only include batches which belong to no tenant. Value can effectively only be `true`, as `false` is the default behavior.
         :type without_tenant_id: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1916,7 +1916,7 @@ class HistoricBatchApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_removal_time_async_historic_batch(
         self,
         set_removal_time_to_historic_batches_dto: Optional[SetRemovalTimeToHistoricBatchesDto] = None,
@@ -1939,9 +1939,9 @@ class HistoricBatchApi:
 
         :param set_removal_time_to_historic_batches_dto:
         :type set_removal_time_to_historic_batches_dto: SetRemovalTimeToHistoricBatchesDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1986,7 +1986,7 @@ class HistoricBatchApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_removal_time_async_historic_batch_with_http_info(
         self,
         set_removal_time_to_historic_batches_dto: Optional[SetRemovalTimeToHistoricBatchesDto] = None,
@@ -2009,9 +2009,9 @@ class HistoricBatchApi:
 
         :param set_removal_time_to_historic_batches_dto:
         :type set_removal_time_to_historic_batches_dto: SetRemovalTimeToHistoricBatchesDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2056,7 +2056,7 @@ class HistoricBatchApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_removal_time_async_historic_batch_without_preload_content(
         self,
         set_removal_time_to_historic_batches_dto: Optional[SetRemovalTimeToHistoricBatchesDto] = None,
@@ -2079,9 +2079,9 @@ class HistoricBatchApi:
 
         :param set_removal_time_to_historic_batches_dto:
         :type set_removal_time_to_historic_batches_dto: SetRemovalTimeToHistoricBatchesDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single

@@ -25,7 +25,7 @@
 
 
 import warnings
-from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
+from pydantic import ConfigDict, validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, List, Optional, Tuple, Union
 from typing_extensions import Annotated
 
@@ -52,7 +52,7 @@ class ProcessInstanceCommentApi:
         self.api_client = api_client
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_process_instance_comment(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process instance.")],
@@ -78,9 +78,9 @@ class ProcessInstanceCommentApi:
         :type id: str
         :param comment_id: The id of the comment to be removed. (required)
         :type comment_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -127,7 +127,7 @@ class ProcessInstanceCommentApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_process_instance_comment_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process instance.")],
@@ -153,9 +153,9 @@ class ProcessInstanceCommentApi:
         :type id: str
         :param comment_id: The id of the comment to be removed. (required)
         :type comment_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -202,7 +202,7 @@ class ProcessInstanceCommentApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_process_instance_comment_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process instance.")],
@@ -228,9 +228,9 @@ class ProcessInstanceCommentApi:
         :type id: str
         :param comment_id: The id of the comment to be removed. (required)
         :type comment_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -340,7 +340,7 @@ class ProcessInstanceCommentApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_process_instance_comments(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process instance for which all comments are to be deleted.")],
@@ -363,9 +363,9 @@ class ProcessInstanceCommentApi:
 
         :param id: The id of the process instance for which all comments are to be deleted. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -411,7 +411,7 @@ class ProcessInstanceCommentApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_process_instance_comments_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process instance for which all comments are to be deleted.")],
@@ -434,9 +434,9 @@ class ProcessInstanceCommentApi:
 
         :param id: The id of the process instance for which all comments are to be deleted. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -482,7 +482,7 @@ class ProcessInstanceCommentApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_process_instance_comments_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process instance for which all comments are to be deleted.")],
@@ -505,9 +505,9 @@ class ProcessInstanceCommentApi:
 
         :param id: The id of the process instance for which all comments are to be deleted. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -613,7 +613,7 @@ class ProcessInstanceCommentApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_instance_comments(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process instance to retrieve the comments for.")],
@@ -636,9 +636,9 @@ class ProcessInstanceCommentApi:
 
         :param id: The id of the process instance to retrieve the comments for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -683,7 +683,7 @@ class ProcessInstanceCommentApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_instance_comments_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process instance to retrieve the comments for.")],
@@ -706,9 +706,9 @@ class ProcessInstanceCommentApi:
 
         :param id: The id of the process instance to retrieve the comments for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -753,7 +753,7 @@ class ProcessInstanceCommentApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_instance_comments_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process instance to retrieve the comments for.")],
@@ -776,9 +776,9 @@ class ProcessInstanceCommentApi:
 
         :param id: The id of the process instance to retrieve the comments for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -883,7 +883,7 @@ class ProcessInstanceCommentApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_process_instance_comment(
         self,
         id: Annotated[StrictStr, Field(description="The id associated of a process instance of a comment to be updated.")],
@@ -909,9 +909,9 @@ class ProcessInstanceCommentApi:
         :type id: str
         :param comment_dto: **Note:** Only the `id` and `message` properties will be used. Every other property passed to this endpoint will be ignored.
         :type comment_dto: CommentDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -958,7 +958,7 @@ class ProcessInstanceCommentApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_process_instance_comment_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id associated of a process instance of a comment to be updated.")],
@@ -984,9 +984,9 @@ class ProcessInstanceCommentApi:
         :type id: str
         :param comment_dto: **Note:** Only the `id` and `message` properties will be used. Every other property passed to this endpoint will be ignored.
         :type comment_dto: CommentDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1033,7 +1033,7 @@ class ProcessInstanceCommentApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_process_instance_comment_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id associated of a process instance of a comment to be updated.")],
@@ -1059,9 +1059,9 @@ class ProcessInstanceCommentApi:
         :type id: str
         :param comment_dto: **Note:** Only the `id` and `message` properties will be used. Every other property passed to this endpoint will be ignored.
         :type comment_dto: CommentDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single

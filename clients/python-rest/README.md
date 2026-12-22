@@ -17,26 +17,33 @@ fetch-and-lock, retries, locks and graceful shutdown. This client can call the e
 
 ## Installation
 
+This package is not published to PyPI yet. Install it from the repository (a pre-release, `0.1.0.dev0`):
+
 ```bash
-pip install operaton-rest-client
+pip install "git+https://github.com/kthoms/operaton-extensions.git#subdirectory=clients/python-rest"
 ```
 
-Python 3.10 or newer. The dependencies are `urllib3` 2, `pydantic` 2, `python-dateutil` and
+Once it is published, `pip install --pre operaton-rest-client` does the same.
+
+Python 3.10 or newer (the unit tests run on 3.10, 3.11, 3.12, 3.13, 3.14 and 3.15). The dependencies are `urllib3` 2, `pydantic` 2, `python-dateutil` and
 `typing-extensions`. The package is typed (`py.typed`).
 
 ## Usage
 
 The first program: it deploys a model from memory, starts an instance with variables, finds the user task,
-sets its due date, completes it and reads the history. It needs an engine at `http://localhost:8080/engine-rest`:
-`docker compose -f example/compose.yaml up -d --wait` starts one.
+sets its due date, completes it and reads the history. It needs an engine at `http://localhost:8080/engine-rest`.
+From a clone of the repository, `docker compose -f clients/python-rest/example/compose.yaml up -d --wait` run from
+the repository's top folder starts one (see [`example/`](example/)).
 
 ```python
 from datetime import datetime, timedelta, timezone
+from typing import TypeVar
 
 import operaton_rest_client as operaton
 from operaton_rest_client.generated import (
     CompleteTaskDto,
     DeploymentApi,
+    DeploymentWithDefinitionsDto,
     HistoricVariableInstanceApi,
     ProcessDefinitionApi,
     ProcessInstanceApi,
@@ -46,6 +53,16 @@ from operaton_rest_client.generated import (
     VariableValueDto,
     VersionApi,
 )
+
+T = TypeVar("T")
+
+
+def present(value: T | None, what: str) -> T:
+    """The engine always answers these fields; a missing one is an error, not an empty default."""
+    if value is None:
+        raise RuntimeError(f"the engine answered no {what}")
+    return value
+
 
 client = operaton.ApiClient(operaton.configuration("http://localhost:8080/engine-rest"))
 print("engine", VersionApi(client).get_rest_api_version().version)
@@ -69,7 +86,7 @@ deployment = DeploymentApi(client).create_deployment(
 instance = ProcessDefinitionApi(client).start_process_instance_by_key(
     "readme-review",
     StartProcessInstanceDto(
-        business_key="request-1",
+        businessKey="request-1",
         variables={
             "amount": VariableValueDto(value=1500, type="Integer"),
             "customer": VariableValueDto(value="ACME", type="String"),
@@ -77,15 +94,16 @@ instance = ProcessDefinitionApi(client).start_process_instance_by_key(
     ),
 )
 (task,) = TaskApi(client).get_tasks(process_instance_id=instance.id)
+task_id = present(task.id, "task id")
 due = datetime.now(timezone.utc) + timedelta(days=2)
 # PUT /task/{id} replaces the whole task: a field that is not sent is cleared (assignee, owner,
 # description, follow-up date, priority). Start from the task that was read.
-update = TaskDto.from_dict(task.to_dict())
+update = TaskDto.model_validate(task.to_dict())
 update.due = due
-TaskApi(client).update_task(task.id, task_dto=update)
-print(task.name, "due", TaskApi(client).get_task(task.id).due)
+TaskApi(client).update_task(task_id, task_dto=update)
+print(task.name, "due", TaskApi(client).get_task(task_id).due)
 TaskApi(client).complete(
-    task.id, CompleteTaskDto(variables={"approved": VariableValueDto(value=True, type="Boolean")})
+    task_id, CompleteTaskDto(variables={"approved": VariableValueDto(value=True, type="Boolean")})
 )
 for variable in HistoricVariableInstanceApi(client).get_historic_variable_instances(
     process_instance_id=instance.id
@@ -116,12 +134,24 @@ bearer = operaton.configuration(host, access_token="a-token-from-your-identity-p
 The OpenAPI document declares HTTP basic only. A bearer token is sent as `Authorization: Bearer <token>`
 in the place of the basic credentials (the generated `Configuration.access_token`); basic and bearer
 together, a user without password, an empty token and a credential with a line break are refused with a
-`ValueError`, and a call is never sent unauthenticated in their place. Use `https` for the engine outside
+`ValueError`, and a call is never sent unauthenticated in their place. Basic credentials are sent as UTF-8; a
+token must be printable ASCII (anything else is refused without repeating it). Use `https` for the engine outside
 local use: basic credentials and tokens are sent in clear over `http`. User info in the host
 (`http://user:password@host`), a query or a fragment is refused, without repeating it in the message; pass
 `username` and `password` instead. Neither the representation of a configuration, nor an error, nor the
-debug log holds a credential. The generated
-settings that had no effect on this engine (`api_key`, `api_key_prefix`, `refresh_api_key_hook`) are removed.
+debug log holds a credential. The text forms of the models that carry a password
+(`UserCredentialsDto`, `BasicUserCredentialsDto`, `PasswordPolicyRequestDto`) leave it out, and the error of an
+argument that fails validation does not repeat the argument. The generated settings that had no effect on this
+engine (`api_key`, `api_key_prefix`, `refresh_api_key_hook`, `safe_chars_for_path_param`, `client_side_validation`,
+`server_operation_index`, `server_operation_variables`, `ignore_operation_servers`) are removed.
+
+The token is read at every call: a program with an expiring token assigns the new one to the client in use, and
+the next call sends it (the client does not renew a token itself):
+
+```python
+long_running = operaton.ApiClient(bearer)
+long_running.configuration.access_token = "the-next-token-from-your-identity-provider"
+```
 
 ### Dates
 
@@ -154,7 +184,8 @@ except ValueError as error:
 A `VariableValueDto` keeps its value as the engine answers it: strings, integers, 64-bit integers, doubles,
 booleans and `None` stay what they are (Python integers have no 2^53 limit), a string that looks like a date
 stays a string, and the text of a `Json` or `Object` variable is not parsed. Pass the type for everything but
-the JSON basics:
+the JSON basics. A `datetime` without `type="Date"` is sent as a string and the engine stores a **String**
+variable (a test pins this); only `type="Date"` makes a Date variable:
 
 ```python
 variables = {
@@ -167,22 +198,31 @@ variables = {
 second = ProcessDefinitionApi(client).start_process_instance_by_key(
     "readme-review", StartProcessInstanceDto(variables=variables)
 )
+second_id = present(second.id, "process instance id")
 read = ProcessInstanceApi(client).get_process_instance_variables(
-    second.id, deserialize_values=False
+    second_id, deserialize_values=False
 )
 print({name: (v.type, v.value) for name, v in read.items()})
 ```
 
 ### Errors
 
-An answer outside 2xx raises `operaton_rest_client.ApiException` or a subclass of
-`operaton_rest_client.generated.exceptions` (`BadRequestException` 400, `UnauthorizedException` 401,
-`ForbiddenException` 403, `NotFoundException` 404, `ConflictException` 409,
-`UnprocessableEntityException` 422, `ServiceException` 5xx). The exception has `status`, `reason`, `body`,
-`headers`, and, when the body is the engine's error, `error_type` and `error_message`. An answer that cannot
-be read (invalid JSON, another content type than the document names) raises an `ApiException` that keeps the
-HTTP status. Unknown properties and unknown enum values in an answer do not break reading it; the client does
-not check enum values it sends, the engine does.
+Which exception a failure raises:
+
+| What went wrong | What is raised |
+|---|---|
+| The engine answered outside 2xx | `operaton_rest_client.ApiException`, or the subclass of `operaton_rest_client.generated.exceptions` for the status: `BadRequestException` 400, `UnauthorizedException` 401, `ForbiddenException` 403, `NotFoundException` 404, `ConflictException` 409, `UnprocessableEntityException` 422, `ServiceException` 5xx |
+| A 3xx answer (redirects are never followed) | `ApiException` with the status and the headers, `Location` included |
+| A 2xx answer that cannot be read: broken JSON, HTML instead of JSON, valid JSON of another shape than the document names (a map for a list, an empty body, `null`), a charset that does not decode, another content type than the document names, a status the document does not name for an operation with a result, a web page where an operation has no result | `ApiException` with the status, the URL, the body and the parser's error as its cause; never an empty result |
+| An argument or a body that does not fit the operation | `pydantic.ValidationError` (a `ValueError`); it does not repeat the input |
+| A value the client refuses: a path parameter that is empty, `.` or `..`, a `datetime` without a time zone, a credential or header that cannot be sent, a timeout the platform cannot represent, `NaN` or infinity in a body, `bytes`, a set or a `date` in an untyped variable value | `ValueError` (`ApiValueError` for a header) naming what was refused, never its value |
+| The engine cannot be reached: connection refused, no such host, TLS handshake, timeout | the exceptions of `urllib3`: `urllib3.exceptions.HTTPError` and its subclasses (`NewConnectionError`, `SSLError`, `ReadTimeoutError`, ...), with their own reason |
+
+An `ApiException` has `status`, `reason`, `body` (an error body is decoded with the answer's charset, else as
+UTF-8 with replacement characters; it is never dropped), `headers`, and, when the body is the engine's error,
+`error_type` and `error_message`. The headers are readable on the exception but are not in its text: a
+`Set-Cookie` or a token in a `Location` would otherwise reach every log. Unknown properties and unknown enum
+values in an answer do not break reading it; the client does not check enum values it sends, the engine does.
 
 ```python
 from operaton_rest_client.generated.exceptions import NotFoundException
@@ -193,13 +233,17 @@ except NotFoundException as error:
     print(error.status, error.error_type, error.error_message)
 ```
 
-A 3xx answer is an error as well: redirects are never followed (a write that was redirected to a login page
-is not a success, and a `307` would send the variables and headers to another host). The error has the
-status and the headers, including `Location`. An answer that cannot be read (2xx with HTML or broken JSON)
-raises an `ApiException` with the status, the URL and the body, and the parser's error as its cause.
+Redirects are never followed: a write that was redirected to a login page is not a success, and a `307`
+would send the variables and headers to another host. This holds whatever `Configuration.retries` is, a `urllib3.Retry` that allows redirects included. An error
+answer whose body is cut short keeps its status: the `ApiException` has the part of the body that was read and the read
+error as its cause. The host is checked again at every call, so a host assigned after the client was built is refused
+if it has user info, a query or a fragment; default headers are not in any text form of the client.
 
-Connection errors and timeouts are not HTTP answers: they are the exceptions of `urllib3`
-(`urllib3.exceptions.HTTPError` and its subclasses, for example `ReadTimeoutError`).
+Three names that appear in every method: `_request_timeout=` is the timeout of this call, `_headers=` adds
+headers to this call (one that cannot be sent is refused with its name only), and the
+`<operation>_without_preload_content` variant returns the raw `urllib3` response instead of a model. The raw
+variant **never raises for a status**: a 401, a 500 or a 3xx comes back as a normal response, so check
+`response.status` yourself (the CSV snippet below does).
 
 ### Binary data and uploads
 
@@ -211,13 +255,18 @@ is refused with a `ValueError`.
 ```python
 blob = bytes(range(256)) * 4
 ProcessInstanceApi(client).set_process_instance_variable_binary(
-    second.id, "blob", data=("blob.bin", blob), value_type="Bytes"
+    second_id, "blob", data=("blob.bin", blob), value_type="Bytes"
 )
-assert ProcessInstanceApi(client).get_process_instance_variable_binary(second.id, "blob") == blob
+if ProcessInstanceApi(client).get_process_instance_variable_binary(second_id, "blob") != blob:
+    raise RuntimeError("the binary variable did not come back byte for byte")
 
 definition = ProcessDefinitionApi(client).get_process_definition_by_key("readme-review")
-xml = ProcessDefinitionApi(client).get_process_definition_bpmn20_xml(definition.id).bpmn20_xml
-print(xml.splitlines()[0])
+xml = (
+    ProcessDefinitionApi(client)
+    .get_process_definition_bpmn20_xml(present(definition.id, "definition id"))
+    .bpmn20_xml
+)
+print(present(xml, "BPMN XML").splitlines()[0])
 ```
 
 `create_deployment` takes one file, as the document says. A model with its diagram image is deployed as one
@@ -225,7 +274,9 @@ call in two ways: a `.zip` or `.bar` archive (the engine unpacks it: `data=("ord
 several file parts built with the generated client's own request builder, which keeps the file names:
 
 ```python
-def deploy_resources(client, name, resources):
+def deploy_resources(
+    client: operaton.ApiClient, name: str, resources: dict[str, bytes]
+) -> DeploymentWithDefinitionsDto:
     request = client.param_serialize(
         method="POST",
         resource_path="/deployment/create",
@@ -235,8 +286,11 @@ def deploy_resources(client, name, resources):
         auth_settings=["basicAuth"],
     )
     response = client.call_api(*request)
-    response.read()
-    return client.response_deserialize(response, {"200": "DeploymentWithDefinitionsDto"}).data
+    response.read()  # type: ignore[no-untyped-call]  # the generated method has no annotation
+    deployed = client.response_deserialize(response, {"200": "DeploymentWithDefinitionsDto"}).data
+    if not isinstance(deployed, DeploymentWithDefinitionsDto):
+        raise RuntimeError("the engine's answer is not a deployment")
+    return deployed
 
 
 second_model = MODEL.replace("readme-review", "readme-second").encode()
@@ -245,13 +299,22 @@ two_files = deploy_resources(
     "readme-two-files",
     {"readme-second.bpmn": second_model, "readme-second.png": b"\x89PNG\r\n\x1a\n"},
 )
-print(sorted(r.name for r in DeploymentApi(client).get_deployment_resources(two_files.id)))
+print(
+    sorted(
+        present(r.name, "resource name")
+        for r in DeploymentApi(client).get_deployment_resources(
+            present(two_files.id, "deployment id")
+        )
+    )
+)
 ```
 
 ### Timeouts and retries
 
 A request times out after 30 seconds (`operaton.DEFAULT_TIMEOUT`): the limit of connecting and of every
-wait for data. Pass `timeout=` to `operaton.configuration` (a number, `(connect, read)` or `None` for no limit),
+wait for data. **It is not a limit on the total time of a call**: an answer that drips one byte at a time never
+waits longer than the limit for the next byte and can take much longer in all (a 1 second timeout let a dripping
+body run for 5.9 seconds). Pass `timeout=` to `operaton.configuration` (a number, `(connect, read)` or `None` for no limit),
 or `_request_timeout=` to one call. A value the platform cannot represent (zero, negative, `NaN`,
 infinite, a `bool`, longer than the platform can wait) is refused with a `ValueError`. There are no retries
 unless `Configuration.retries` is set.
@@ -261,8 +324,18 @@ unless `Configuration.retries` is set.
   the engine still holds the lock request.
 - After a timeout of a write (`POST`, `PUT`, `DELETE`) the outcome is unknown: the engine may have done
   it. Read the state before you repeat it.
+- `Configuration.retries = 3` repeats every method, a `PUT` or a `DELETE` too (a test saw a write sent four
+  times). Retry reads only by naming the methods; the settings of the pool (retries, proxy, TLS, pool size) are
+  read when `ApiClient(...)` is created, so set them first:
 
 ```python
+import urllib3
+
+reads_only = operaton.configuration(host)
+reads_only.retries = urllib3.Retry(3, allowed_methods=["GET"])  # before ApiClient(...)
+retrying = operaton.ApiClient(reads_only)
+print(VersionApi(retrying).get_rest_api_version().version)
+
 patient = operaton.ApiClient(operaton.configuration(host, timeout=(3.05, 120)))
 print(VersionApi(patient).get_rest_api_version().version)
 print(TaskApi(client).get_tasks_count(_request_timeout=5.0).count, "tasks")
@@ -271,8 +344,8 @@ print(TaskApi(client).get_tasks_count(_request_timeout=5.0).count, "tasks")
 ### Clean up
 
 ```python
-DeploymentApi(client).delete_deployment(deployment.id, cascade=True)
-DeploymentApi(client).delete_deployment(two_files.id, cascade=True)
+DeploymentApi(client).delete_deployment(present(deployment.id, "deployment id"), cascade=True)
+DeploymentApi(client).delete_deployment(present(two_files.id, "deployment id"), cascade=True)
 ```
 
 ### Limitations
@@ -286,30 +359,60 @@ DeploymentApi(client).delete_deployment(two_files.id, cascade=True)
   response = TaskApi(client).get_task_count_by_candidate_group_without_preload_content(
       _headers={"Accept": "text/csv"}
   )
+  if response.status != 200:  # the raw variants never raise for a status
+      raise RuntimeError(f"the report answered {response.status}")
   print(response.status, response.headers["Content-Type"], response.data.decode().splitlines()[0])
   ```
 
+- The operations that answer binary data or text (diagrams, deployment resources, forms, the CSV reports) are
+  read as they come: a `200` login page of a gateway in front of the engine cannot be told from the content
+  (the operations with a JSON result or no result do refuse a web page).
+- The client is synchronous only: there is no `async` API and no pagination helper (page with `first_result` and
+  `max_results` yourself).
+- A path value that contains `/` cannot be addressed: it is sent as `%2F`, which the engine's web server
+  (Tomcat) rejects with a 400, for example the id or name of a variable with a slash.
 - Enum values you send are not checked by the client (the generator's check is removed so that an engine
   that knows more values than this document still works); the engine answers 400.
 - Free-form `value` fields of the history and of variable queries are `Any`: the engine answers any JSON.
 - Importing the package builds every model, which takes about a second.
+- `Decimal` values in an untyped variable are sent as strings; use `type="Double"` or a string with the type you
+  mean. `bytes`, sets and `date` (not `datetime`) in an untyped value are refused with a `ValueError`.
 - `update_task` (`PUT /task/{id}`) replaces the whole task: send the task you read, with your change.
 
 ## Configuration
 
 `operaton.configuration(host, *, username, password, access_token, timeout)` returns a
-`Configuration`; the generated `Configuration` has more fields (`retries`, `verify_ssl`, `ssl_ca_cert`,
-`cert_file`, `key_file`, `proxy`, `connection_pool_maxsize`, `debug`), all documented in
-`operaton_rest_client/generated/configuration.py`.
+`Configuration`; the generated `Configuration` has more fields (the TLS, proxy and pool settings below,
+`debug`), all documented in `operaton_rest_client/generated/configuration.py`.
 
-| Option | Default | Meaning |
-|---|---|---|
-| `host` | `http://localhost:8080/engine-rest` | REST root of the engine; a named engine is `.../engine-rest/engine/<name>` |
-| `username`, `password` | none | HTTP basic authentication; both or neither |
-| `access_token` | none | bearer token; not together with basic |
-| `timeout` | `30.0` | seconds; a number, `(connect, read)`, or `None` for no limit |
-| `Configuration.retries` | none (no retries) | `urllib3` retry setting, for example `3` |
-| `Configuration.verify_ssl` | `True` | verify the TLS certificate of the engine |
+| Option | Default | Meaning | Read |
+|---|---|---|---|
+| `host` | `http://localhost:8080/engine-rest` | REST root of the engine; a named engine is `.../engine-rest/engine/<name>`; a trailing slash is ignored | every call |
+| `username`, `password` | none | HTTP basic authentication; both or neither | every call |
+| `access_token` | none | bearer token; not together with basic | every call |
+| `timeout` | `30.0` | seconds; a number, `(connect, read)`, or `None` for no limit; not the total time of a call | every call |
+| `Configuration.retries` | none (no retries) | `urllib3` retry setting: `3` repeats every method | at `ApiClient(...)` |
+| `Configuration.verify_ssl` | `True` | verify the TLS certificate of the engine | at `ApiClient(...)` |
+| `Configuration.ssl_ca_cert`, `ca_cert_data` | none | CA certificates to trust, a file or the text | at `ApiClient(...)` |
+| `Configuration.cert_file`, `key_file` | none | client certificate and key (mutual TLS) | at `ApiClient(...)` |
+| `Configuration.connection_pool_maxsize` | `urllib3` default | connections kept per host | at `ApiClient(...)` |
+| `Configuration.proxy`, `no_proxy`, `proxy_headers` | from the environment | see below | at `ApiClient(...)` |
+
+The proxy is taken from the environment when `proxy` is not set: `http_proxy`, `https_proxy`, `all_proxy` and
+`no_proxy` (and the system settings Python reads), and the request, with its `Authorization` header, then goes to
+that proxy. User info in the proxy URL (`http://user:password@proxy`) is **ignored**; a proxy that needs
+credentials gets them as headers:
+
+```python
+proxied = operaton.configuration(host)
+proxied.proxy = "http://proxy.example:3128"
+proxied.proxy_headers = urllib3.make_headers(proxy_basic_auth="proxy-user:proxy-password")
+via_proxy = operaton.ApiClient(proxied)  # nothing is sent until a call is made
+```
+
+A client can be shared by threads: its pool is thread-safe, and 30 threads with 40 calls each got every answer
+back to the right caller in a test. Do not change the configuration or the default headers of a client while
+calls are running; leaving a `with operaton.ApiClient(...) as client:` block closes its connections.
 
 ## Compatibility
 
@@ -325,8 +428,10 @@ Operaton 2.2.3 (`operaton_rest_client.REST_API_VERSION`):
 | 2.2 | `operaton/operaton` 2.2.x (latest patch) |
 
 The pins of the minors, the versions the tests run against, are in
-[`compatibility/`](../../compatibility/). The integration tests run unchanged against each of them. An endpoint that a minor does not have answers
-404 from the engine; the client does not know which endpoints a minor offers.
+[`compatibility/`](../../compatibility/). The integration tests run unchanged against each of them. The client is
+generated from the 2.2.3 document and does not know which operations an older minor offers: a call to one that a
+minor lacks gets the engine's answer as an `ApiException`. Only the scenarios and the sweep over the `GET`
+operations without required parameters run on every minor; the other operations are not verified on each.
 
 ## Example
 
@@ -336,6 +441,8 @@ finds the approval task, sets its due date, completes it, reads the history and 
 
 ## Development
 
+For contributors to this repository, from a clone; run the commands in `clients/python-rest`.
+
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 .venv/bin/ruff format . && .venv/bin/ruff check . && .venv/bin/mypy
@@ -344,15 +451,18 @@ OPERATON_URL=http://localhost:8080/engine-rest OPERATON_VERSION=<engine version>
 .venv/bin/python -m build
 ```
 
-CI runs the same stages through `.github/scripts/client-build.sh clients/python-rest <stage>`. The
-unit tests use a local HTTP stub; the integration tests (`OPERATON_URL`, `OPERATON_VERSION`) run the scenarios
-of `docs/conventions/clients.md` against a real engine, the sweep over every `GET` operation without required
+The unit tests use a local HTTP stub; the integration tests (`OPERATON_URL`, `OPERATON_VERSION`) run the scenarios
+of [`docs/conventions/clients.md`](../../docs/conventions/clients.md) against a real engine, the sweep over every `GET` operation without required
 parameters (taken from the generated code), the example, and every Python snippet of this README.
 
 The generated code is never edited: `openapi/spec.properties` pins the document and the generator,
 `openapi/config.yaml` the options, `openapi/templates/` the license header and `openapi/postprocess.sh` the
 changes to the output, each of which fails when its text is not found exactly as often as expected.
-Regenerate with `tools/rest-client/generate.sh clients/python-rest` from the repository root.
+Regenerate with `tools/rest-client/generate.sh clients/python-rest` from the repository's top folder.
+
+Sources: the template in `openapi/templates/` is ported from OpenAPITools/openapi-generator 7.28.0 (Apache-2.0), see
+`NOTICE`; the code is generated from Operaton's OpenAPI document (Apache-2.0). CI runs the stages through
+`.github/scripts/client-build.sh clients/python-rest <stage>` from the top folder.
 
 ### Design notes and best-guess decisions
 

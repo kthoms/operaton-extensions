@@ -36,6 +36,7 @@ from urllib.parse import urlparse
 import urllib3
 
 from operaton_rest_client.generated.exceptions import ApiException, ApiValueError
+from operaton_rest_client.safety import check_header
 
 SUPPORTED_SOCKS_PROXIES = {"socks5", "socks5h", "socks4", "socks4a"}
 RESTResponseType = urllib3.HTTPResponse
@@ -112,9 +113,22 @@ class RESTResponse(io.IOBase):
         self.reason = resp.reason
         self.data = None
 
+    read_error = None
+
     def read(self):
         if self.data is None:
-            self.data = self.response.data
+            chunks = []
+            try:
+                while True:
+                    chunk = self.response.read1(65536)
+                    if not chunk:
+                        break
+                    chunks.append(chunk)
+            except urllib3.exceptions.HTTPError as e:
+                if 200 <= self.status <= 299:
+                    raise
+                self.read_error = e
+            self.data = b''.join(chunks)
         return self.data
 
     @property
@@ -209,16 +223,16 @@ class RESTClientObject:
         :param post_params: request post parameters,
                             `application/x-www-form-urlencoded`
                             and `multipart/form-data`
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         """
         for header_name, header_value in (headers or {}).items():
-            if any(c in str(header_value) for c in '\r\n\x00'):
-                raise ApiValueError(
-                    'the value of the header {0!r} has a line break'.format(header_name)
-                )
+            try:
+                check_header(header_name, header_value)
+            except ValueError as e:
+                raise ApiValueError(str(e)) from None
         method = method.upper()
         assert method in [
             'GET',
@@ -347,8 +361,8 @@ class RESTClientObject:
                     headers=headers,
                     preload_content=False, redirect=False
                 )
-        except urllib3.exceptions.SSLError as e:
-            msg = "\n".join([type(e).__name__, str(e)])
-            raise ApiException(status=0, reason=msg)
+        except urllib3.exceptions.SSLError:
+            # urllib3's own error, with its reason (a certificate, a protocol): not a status 0
+            raise
 
         return RESTResponse(r)

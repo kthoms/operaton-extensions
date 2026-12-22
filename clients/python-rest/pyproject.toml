@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling>=1.21"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
@@ -18,6 +18,10 @@ classifiers = [
   "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
   "Programming Language :: Python :: 3.15",
   "Typing :: Typed",
 ]
@@ -46,7 +50,7 @@ Issues = "https://github.com/kthoms/operaton-extensions/issues"
 packages = ["src/operaton_rest_client"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "tests", "openapi", "README.md", "LICENSE", "NOTICE", "extension.yml", "pyproject.toml"]
+include = ["src", "tests", "example", "openapi", "README.md", "LICENSE", "NOTICE", "extension.yml", "pyproject.toml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

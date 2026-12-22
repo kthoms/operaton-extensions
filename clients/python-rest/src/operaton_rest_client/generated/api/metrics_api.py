@@ -25,7 +25,7 @@
 
 
 import warnings
-from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
+from pydantic import ConfigDict, validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, List, Optional, Tuple, Union
 from typing_extensions import Annotated
 
@@ -54,7 +54,7 @@ class MetricsApi:
         self.api_client = api_client
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_task_metrics(
         self,
         var_date: Annotated[Optional[OperatonDateTime], Field(description="The date prior to which all task worker metrics should be deleted.")] = None,
@@ -77,9 +77,9 @@ class MetricsApi:
 
         :param var_date: The date prior to which all task worker metrics should be deleted.
         :type var_date: datetime
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -124,7 +124,7 @@ class MetricsApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_task_metrics_with_http_info(
         self,
         var_date: Annotated[Optional[OperatonDateTime], Field(description="The date prior to which all task worker metrics should be deleted.")] = None,
@@ -147,9 +147,9 @@ class MetricsApi:
 
         :param var_date: The date prior to which all task worker metrics should be deleted.
         :type var_date: datetime
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -194,7 +194,7 @@ class MetricsApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_task_metrics_without_preload_content(
         self,
         var_date: Annotated[Optional[OperatonDateTime], Field(description="The date prior to which all task worker metrics should be deleted.")] = None,
@@ -217,9 +217,9 @@ class MetricsApi:
 
         :param var_date: The date prior to which all task worker metrics should be deleted.
         :type var_date: datetime
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -325,7 +325,7 @@ class MetricsApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_metrics(
         self,
         metrics_name: Annotated[StrictStr, Field(description="The name of the metric.")],
@@ -354,9 +354,9 @@ class MetricsApi:
         :type start_date: datetime
         :param end_date: The end date (exclusive).
         :type end_date: datetime
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -402,7 +402,7 @@ class MetricsApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_metrics_with_http_info(
         self,
         metrics_name: Annotated[StrictStr, Field(description="The name of the metric.")],
@@ -431,9 +431,9 @@ class MetricsApi:
         :type start_date: datetime
         :param end_date: The end date (exclusive).
         :type end_date: datetime
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -479,7 +479,7 @@ class MetricsApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_metrics_without_preload_content(
         self,
         metrics_name: Annotated[StrictStr, Field(description="The name of the metric.")],
@@ -508,9 +508,9 @@ class MetricsApi:
         :type start_date: datetime
         :param end_date: The end date (exclusive).
         :type end_date: datetime
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -624,7 +624,7 @@ class MetricsApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def interval(
         self,
         name: Annotated[Optional[StrictStr], Field(description="The name of the metric.")] = None,
@@ -668,9 +668,9 @@ class MetricsApi:
         :type interval: int
         :param aggregate_by_reporter: Aggregate metrics by reporter.
         :type aggregate_by_reporter: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -722,7 +722,7 @@ class MetricsApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def interval_with_http_info(
         self,
         name: Annotated[Optional[StrictStr], Field(description="The name of the metric.")] = None,
@@ -766,9 +766,9 @@ class MetricsApi:
         :type interval: int
         :param aggregate_by_reporter: Aggregate metrics by reporter.
         :type aggregate_by_reporter: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -820,7 +820,7 @@ class MetricsApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def interval_without_preload_content(
         self,
         name: Annotated[Optional[StrictStr], Field(description="The name of the metric.")] = None,
@@ -864,9 +864,9 @@ class MetricsApi:
         :type interval: int
         :param aggregate_by_reporter: Aggregate metrics by reporter.
         :type aggregate_by_reporter: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single

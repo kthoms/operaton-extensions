@@ -25,7 +25,7 @@
 
 
 import warnings
-from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
+from pydantic import ConfigDict, validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, List, Optional, Tuple, Union
 from typing_extensions import Annotated
 
@@ -54,7 +54,7 @@ class HistoricVariableInstanceApi:
         self.api_client = api_client
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_historic_variable_instance(
         self,
         id: Annotated[StrictStr, Field(description="The id of the variable instance.")],
@@ -77,9 +77,9 @@ class HistoricVariableInstanceApi:
 
         :param id: The id of the variable instance. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -124,7 +124,7 @@ class HistoricVariableInstanceApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_historic_variable_instance_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the variable instance.")],
@@ -147,9 +147,9 @@ class HistoricVariableInstanceApi:
 
         :param id: The id of the variable instance. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -194,7 +194,7 @@ class HistoricVariableInstanceApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_historic_variable_instance_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the variable instance.")],
@@ -217,9 +217,9 @@ class HistoricVariableInstanceApi:
 
         :param id: The id of the variable instance. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -324,7 +324,7 @@ class HistoricVariableInstanceApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_variable_instance(
         self,
         id: Annotated[StrictStr, Field(description="The id of the variable instance.")],
@@ -350,9 +350,9 @@ class HistoricVariableInstanceApi:
         :type id: str
         :param deserialize_values: Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on server side (default `true`).  If set to `true`, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to `false`, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  **Note:** While `true` is the default value for reasons of backward compatibility, we recommend setting this parameter to `false` when developing web applications that are independent of the Java process applications deployed to the engine.
         :type deserialize_values: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -398,7 +398,7 @@ class HistoricVariableInstanceApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_variable_instance_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the variable instance.")],
@@ -424,9 +424,9 @@ class HistoricVariableInstanceApi:
         :type id: str
         :param deserialize_values: Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on server side (default `true`).  If set to `true`, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to `false`, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  **Note:** While `true` is the default value for reasons of backward compatibility, we recommend setting this parameter to `false` when developing web applications that are independent of the Java process applications deployed to the engine.
         :type deserialize_values: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -472,7 +472,7 @@ class HistoricVariableInstanceApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_variable_instance_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the variable instance.")],
@@ -498,9 +498,9 @@ class HistoricVariableInstanceApi:
         :type id: str
         :param deserialize_values: Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on server side (default `true`).  If set to `true`, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to `false`, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  **Note:** While `true` is the default value for reasons of backward compatibility, we recommend setting this parameter to `false` when developing web applications that are independent of the Java process applications deployed to the engine.
         :type deserialize_values: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -611,7 +611,7 @@ class HistoricVariableInstanceApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_variable_instance_binary(
         self,
         id: Annotated[StrictStr, Field(description="The id of the variable instance.")],
@@ -634,9 +634,9 @@ class HistoricVariableInstanceApi:
 
         :param id: The id of the variable instance. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -682,7 +682,7 @@ class HistoricVariableInstanceApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_variable_instance_binary_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the variable instance.")],
@@ -705,9 +705,9 @@ class HistoricVariableInstanceApi:
 
         :param id: The id of the variable instance. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -753,7 +753,7 @@ class HistoricVariableInstanceApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_variable_instance_binary_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the variable instance.")],
@@ -776,9 +776,9 @@ class HistoricVariableInstanceApi:
 
         :param id: The id of the variable instance. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -886,7 +886,7 @@ class HistoricVariableInstanceApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_variable_instances(
         self,
         variable_name: Annotated[Optional[StrictStr], Field(description="Filter by variable name.")] = None,
@@ -981,9 +981,9 @@ class HistoricVariableInstanceApi:
         :type max_results: int
         :param deserialize_values: Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on server side (default `true`).  If set to `true`, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to `false`, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  **Note:** While `true` is the default value for reasons of backward compatibility, we recommend setting this parameter to `false` when developing web applications that are independent of the Java process applications deployed to the engine.
         :type deserialize_values: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1052,7 +1052,7 @@ class HistoricVariableInstanceApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_variable_instances_with_http_info(
         self,
         variable_name: Annotated[Optional[StrictStr], Field(description="Filter by variable name.")] = None,
@@ -1147,9 +1147,9 @@ class HistoricVariableInstanceApi:
         :type max_results: int
         :param deserialize_values: Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on server side (default `true`).  If set to `true`, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to `false`, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  **Note:** While `true` is the default value for reasons of backward compatibility, we recommend setting this parameter to `false` when developing web applications that are independent of the Java process applications deployed to the engine.
         :type deserialize_values: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1218,7 +1218,7 @@ class HistoricVariableInstanceApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_variable_instances_without_preload_content(
         self,
         variable_name: Annotated[Optional[StrictStr], Field(description="Filter by variable name.")] = None,
@@ -1313,9 +1313,9 @@ class HistoricVariableInstanceApi:
         :type max_results: int
         :param deserialize_values: Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on server side (default `true`).  If set to `true`, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to `false`, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  **Note:** While `true` is the default value for reasons of backward compatibility, we recommend setting this parameter to `false` when developing web applications that are independent of the Java process applications deployed to the engine.
         :type deserialize_values: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1566,7 +1566,7 @@ class HistoricVariableInstanceApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_variable_instances_count(
         self,
         variable_name: Annotated[Optional[StrictStr], Field(description="Filter by variable name.")] = None,
@@ -1646,9 +1646,9 @@ class HistoricVariableInstanceApi:
         :type without_tenant_id: bool
         :param variable_name_in: Only include historic variable instances which belong to one of the passed and comma-separated variable names.
         :type variable_name_in: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1712,7 +1712,7 @@ class HistoricVariableInstanceApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_variable_instances_count_with_http_info(
         self,
         variable_name: Annotated[Optional[StrictStr], Field(description="Filter by variable name.")] = None,
@@ -1792,9 +1792,9 @@ class HistoricVariableInstanceApi:
         :type without_tenant_id: bool
         :param variable_name_in: Only include historic variable instances which belong to one of the passed and comma-separated variable names.
         :type variable_name_in: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1858,7 +1858,7 @@ class HistoricVariableInstanceApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_variable_instances_count_without_preload_content(
         self,
         variable_name: Annotated[Optional[StrictStr], Field(description="Filter by variable name.")] = None,
@@ -1938,9 +1938,9 @@ class HistoricVariableInstanceApi:
         :type without_tenant_id: bool
         :param variable_name_in: Only include historic variable instances which belong to one of the passed and comma-separated variable names.
         :type variable_name_in: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2161,7 +2161,7 @@ class HistoricVariableInstanceApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_historic_variable_instances(
         self,
         first_result: Annotated[Optional[StrictInt], Field(description="Pagination of results. Specifies the index of the first result to return.")] = None,
@@ -2193,9 +2193,9 @@ class HistoricVariableInstanceApi:
         :type deserialize_values: bool
         :param historic_variable_instance_query_dto:
         :type historic_variable_instance_query_dto: HistoricVariableInstanceQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2243,7 +2243,7 @@ class HistoricVariableInstanceApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_historic_variable_instances_with_http_info(
         self,
         first_result: Annotated[Optional[StrictInt], Field(description="Pagination of results. Specifies the index of the first result to return.")] = None,
@@ -2275,9 +2275,9 @@ class HistoricVariableInstanceApi:
         :type deserialize_values: bool
         :param historic_variable_instance_query_dto:
         :type historic_variable_instance_query_dto: HistoricVariableInstanceQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2325,7 +2325,7 @@ class HistoricVariableInstanceApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_historic_variable_instances_without_preload_content(
         self,
         first_result: Annotated[Optional[StrictInt], Field(description="Pagination of results. Specifies the index of the first result to return.")] = None,
@@ -2357,9 +2357,9 @@ class HistoricVariableInstanceApi:
         :type deserialize_values: bool
         :param historic_variable_instance_query_dto:
         :type historic_variable_instance_query_dto: HistoricVariableInstanceQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2495,7 +2495,7 @@ class HistoricVariableInstanceApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_historic_variable_instances_count(
         self,
         historic_variable_instance_query_dto: Optional[HistoricVariableInstanceQueryDto] = None,
@@ -2518,9 +2518,9 @@ class HistoricVariableInstanceApi:
 
         :param historic_variable_instance_query_dto:
         :type historic_variable_instance_query_dto: HistoricVariableInstanceQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2565,7 +2565,7 @@ class HistoricVariableInstanceApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_historic_variable_instances_count_with_http_info(
         self,
         historic_variable_instance_query_dto: Optional[HistoricVariableInstanceQueryDto] = None,
@@ -2588,9 +2588,9 @@ class HistoricVariableInstanceApi:
 
         :param historic_variable_instance_query_dto:
         :type historic_variable_instance_query_dto: HistoricVariableInstanceQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2635,7 +2635,7 @@ class HistoricVariableInstanceApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_historic_variable_instances_count_without_preload_content(
         self,
         historic_variable_instance_query_dto: Optional[HistoricVariableInstanceQueryDto] = None,
@@ -2658,9 +2658,9 @@ class HistoricVariableInstanceApi:
 
         :param historic_variable_instance_query_dto:
         :type historic_variable_instance_query_dto: HistoricVariableInstanceQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single

@@ -46,6 +46,7 @@ from operaton_rest_client.dates import format_datetime, parse_datetime
 from operaton_rest_client.generated.configuration import Configuration
 from operaton_rest_client.generated.api_response import ApiResponse, T as ApiResponseT
 import operaton_rest_client.generated.models
+from operaton_rest_client.safety import check_variable_value, decode_body, decode_strict
 from operaton_rest_client.generated import rest
 from operaton_rest_client.generated.exceptions import (
     ApiValueError,
@@ -78,7 +79,7 @@ class ApiClient:
     PRIMITIVE_TYPES = (float, bool, bytes, str, int)
     NATIVE_TYPES_MAPPING = {
         'int': int,
-        'long': int, # TODO remove as only py3 is supported?
+        'long': int,
         'float': float,
         'str': str,
         'bool': bool,
@@ -109,13 +110,12 @@ class ApiClient:
         self.cookie = cookie
         # Set default User-Agent.
         self.user_agent = 'operaton-rest-client-python'
-        self.client_side_validation = configuration.client_side_validation
 
     def __enter__(self):
         return self
 
     def __exit__(self, exc_type, exc_value, traceback):
-        pass
+        self.rest_client.pool_manager.clear()
 
     @property
     def user_agent(self):
@@ -216,7 +216,7 @@ class ApiClient:
         config = self.configuration
 
         # header parameters
-        header_params = self._merge_headers(header_params, self.default_headers)
+        header_params = self._merge_headers(self.default_headers, header_params)
         if self.cookie:
             self._set_header(header_params, 'Cookie', self.cookie)
         if header_params:
@@ -268,11 +268,11 @@ class ApiClient:
 
         # request url
         check_base_url(self.configuration.host if _host is None else _host)
-        if _host is None or self.configuration.ignore_operation_servers:
-            url = self.configuration.host + resource_path
+        if _host is None:
+            url = self.configuration.host.rstrip('/') + resource_path
         else:
             # use server/host defined in path or operation instead
-            url = _host + resource_path
+            url = _host.rstrip('/') + resource_path
 
         # query parameters
         if query_params:
@@ -348,47 +348,94 @@ class ApiClient:
             and 'default' in response_types_map:
             response_type = response_types_map['default']
 
-        # deserialize response data
+        status = response_data.status
+        url = getattr(response_data, 'url', None) or 'the engine'
+        content_type = response_data.headers.get('content-type')
+
+        if not 200 <= status <= 299:
+            # an error answer: its body is never dropped, whatever its encoding; the typed form of
+            # the engine's error body is a convenience, the status error below is the answer
+            response_text = decode_body(response_data.data, content_type)
+            error_data = None
+            if response_type is not None and response_type not in ("bytearray", "bytes", "file"):
+                try:
+                    error_data = self.deserialize(response_text, response_type, content_type)
+                except (ValueError, TypeError, KeyError, AttributeError, ApiException):
+                    error_data = None
+            try:
+                ApiException.from_response(
+                    http_resp=response_data,
+                    body=response_text,
+                    data=error_data,
+                )
+            except ApiException as api_error:
+                if getattr(response_data, 'read_error', None) is not None:
+                    raise api_error from response_data.read_error
+                raise
+
         response_text = None
         return_data = None
-        try:
-            if response_type in ("bytearray", "bytes"):
-                return_data = response_data.data
-            elif response_type == "file":
-                return_data = self.__deserialize_file(response_data)
-            elif response_type is not None:
-                match = None
-                content_type = response_data.headers.get('content-type')
-                if content_type is not None:
-                    match = re.search(r"charset=([a-zA-Z\-\d]+)[\s;]?", content_type)
-                encoding = match.group(1) if match else "utf-8"
-                response_text = response_data.data.decode(encoding)
+        raw = response_data.data
+        if response_type is None and not any(
+            key[0] == '2' and kind is not None for key, kind in response_types_map.items()
+        ):
+            # an operation without a result: its answer has no content, and the engine never
+            # answers HTML here: a login page or a gateway's page is not a success
+            if raw and re.match(r'\s*(text/html|application/xhtml)', content_type or '', re.IGNORECASE):
+                raise ApiException(
+                    status=status,
+                    reason='the answer from {0} is a web page, not the empty answer of the '
+                           'operation'.format(url),
+                    http_resp=response_data,
+                    body=decode_body(raw, content_type),
+                )
+        elif response_type is None and status == 204 and not raw:
+            # no content: three text operations (the stacktrace of a job without a failure, the
+            # same of a creation entry of the job log, the error details of a creation entry of
+            # the external task log) answer 204 on every engine, although the document lists
+            # only 200; nothing is the answer (None), never an error, never an empty string
+            pass
+        elif response_type is None and str(status) not in response_types_map \
+                and str(status)[0] + 'XX' not in response_types_map:
+            # the operation has a result and the document does not name this status
+            raise ApiException(
+                status=status,
+                reason='the answer from {0} has a status the document does not name for this '
+                       'operation'.format(url),
+                http_resp=response_data,
+                body=decode_body(raw, content_type),
+            )
+        elif response_type in ("bytearray", "bytes"):
+            return_data = raw
+        elif response_type == "file":
+            return_data = self.__deserialize_file(response_data)
+        elif response_type is not None:
+            try:
+                response_text = decode_strict(raw, content_type)
+                if response_type != 'str' and not response_text.strip():
+                    raise ValueError('the answer has no body')
                 try:
                     return_data = self.deserialize(response_text, response_type, content_type)
                 except ApiException as e:
                     if e.status == 0:
                         # the deserializer does not know the status of the answer it was given
-                        e.status = response_data.status
+                        e.status = status
+                        e.reason = 'the answer from {0}: {1}'.format(url, e.reason)
                         e.body = response_text
                         e.headers = response_data.headers
                     raise
-                except ValueError as e:
-                    # not JSON, or not what the model says (the status is a 2xx here: otherwise
-                    # the finally below raises the error of the status)
-                    raise ApiException(
-                        status=response_data.status,
-                        reason='the answer from {0} cannot be read as {1}: {2}'.format(
-                            getattr(response_data, 'url', None) or 'the engine', response_type, e),
-                        http_resp=response_data,
-                        body=response_text,
-                    ) from e
-        finally:
-            if not 200 <= response_data.status <= 299:
-                raise ApiException.from_response(
+                if return_data is None:
+                    raise ValueError('the answer is null')
+            except (ValueError, TypeError, KeyError, AttributeError) as e:
+                # not text of its charset, not JSON, or not what the type says: the answer cannot
+                # be read, and never becomes an empty result
+                raise ApiException(
+                    status=status,
+                    reason='the answer from {0} cannot be read as {1}: {2}'.format(
+                        url, response_type, e),
                     http_resp=response_data,
-                    body=response_text,
-                    data=return_data,
-                )
+                    body=response_text if response_text is not None else decode_body(raw, content_type),
+                ) from e
 
         return ApiResponse(
             status_code = response_data.status,
@@ -415,6 +462,10 @@ class ApiClient:
         """
         if obj is None:
             return None
+        elif isinstance(obj, (bytes, bytearray, memoryview, set, frozenset)):
+            raise ValueError(
+                'a {0} cannot be sent as JSON: send bytes with the binary operations, a set as a list'
+                .format(type(obj).__name__))
         elif isinstance(obj, Enum):
             return obj.value
         elif isinstance(obj, SecretStr):
@@ -472,23 +523,22 @@ class ApiClient:
             try:
                 data = json.loads(response_text)
             except ValueError:
+                if response_type != 'str':
+                    raise
                 data = response_text
         elif re.match(r'^application/(json|[\w!#$&.+\-^_]+\+json)\s*(;|$)', content_type, re.IGNORECASE):
             if response_text == "":
                 data = ""
             else:
                 data = json.loads(response_text)
-        elif re.match(r'^text\/[a-z.+-]+\s*(;|$)', content_type, re.IGNORECASE):
+        elif response_type == 'str' and re.match(r'^text\/[a-z.+-]+\s*(;|$)', content_type, re.IGNORECASE):
             data = response_text
         elif response_type == 'str':
             # text of another type than text/*: the deployed start form (application/xhtml+xml),
             # a CSV report
             data = response_text
         else:
-            raise ApiException(
-                status=0,
-                reason="Unsupported content type: {0}".format(content_type)
-            )
+            raise ValueError("Unsupported content type: {0}".format(content_type))
 
         return self.__deserialize(data, response_type)
 
@@ -514,6 +564,8 @@ class ApiClient:
                 m = re.match(r'List\[(.*)]', klass)
                 assert m is not None, "Malformed List type definition"
                 sub_kls = m.group(1)
+                if not isinstance(data, list):
+                    raise ValueError('expected a JSON array, got {0}'.format(type(data).__name__))
                 return [self.__deserialize(sub_data, sub_kls)
                         for sub_data in data]
 
@@ -521,6 +573,8 @@ class ApiClient:
                 m = re.match(r'Dict\[([^,]*), (.*)]', klass)
                 assert m is not None, "Malformed Dict type definition"
                 sub_kls = m.group(2)
+                if not isinstance(data, dict):
+                    raise ValueError('expected a JSON object, got {0}'.format(type(data).__name__))
                 return {k: self.__deserialize(v, sub_kls)
                         for k, v in data.items()}
 
@@ -674,6 +728,11 @@ class ApiClient:
                         k, type(v).__name__)
                 )
             filename, filedata = v
+            if any(ord(c) < 32 or ord(c) == 127 or c == '"' for c in filename):
+                raise ValueError(
+                    'upload part {0!r}: the file name has a control character or a double '
+                    'quote'.format(k)
+                )
             mimetype = (
                 mimetypes.guess_type(filename)[0]
                 or 'application/octet-stream'
@@ -692,11 +751,12 @@ class ApiClient:
         if not accepts:
             return None
 
-        for accept in accepts:
-            if re.search('json', accept, re.IGNORECASE):
-                return accept
+        # an operation whose result is JSON lists it first: only JSON
+        if re.search('json', accepts[0], re.IGNORECASE):
+            return accepts[0]
 
-        return accepts[0]
+        # the others answer something else (text, XHTML, bytes) and JSON for their errors
+        return ', '.join(accepts)
 
     def select_header_content_type(self, content_types):
         """Returns `Content-Type` based on an array of content_types provided.

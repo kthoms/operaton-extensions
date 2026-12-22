@@ -503,6 +503,396 @@ edit("rest.py", "        method = method.upper()\n",
      "                )\n"
      "        method = method.upper()\n")
 
+# =====================================================================================================
+# Review round 1: answers, secrets, settings
+# =====================================================================================================
+
+# --- an error's body is never dropped (decoded with the answer's charset, else UTF-8 with replacement
+# characters), no blanket except; the headers of an answer are not in the text of the error (a
+# Set-Cookie or a token in Location would reach every log); they stay readable on `headers`
+edit("exceptions.py",
+     "            if self.body is None:\n"
+     "                try:\n"
+     "                    self.body = http_resp.data.decode('utf-8')\n"
+     "                except Exception:\n"
+     "                    pass\n",
+     "            if self.body is None and http_resp.data is not None:\n"
+     "                self.body = decode_body(http_resp.data, http_resp.headers.get('content-type'))\n")
+edit("exceptions.py",
+     "        if self.headers:\n"
+     "            error_message += \"HTTP response headers: {0}\\n\".format(\n"
+     "                self.headers)\n\n",
+     "")
+edit("exceptions.py", "\nclass OpenApiException(Exception):",
+     "\nfrom operaton_rest_client.safety import decode_body\n\n\nclass OpenApiException(Exception):")
+
+# --- reading an answer: one place decides what a 2xx answer is
+RESPONSE_START = "        # deserialize response data\n        response_text = None\n"
+RESPONSE_END = "        return ApiResponse(\n            status_code = response_data.status,\n"
+api_client = (root / "api_client.py")
+text = api_client.read_text()
+if text.count(RESPONSE_START) != 1 or text.count(RESPONSE_END) != 1:
+    sys.exit("postprocess: api_client.py: the answer reading block was not found exactly once")
+head, rest_ = text.split(RESPONSE_START)
+_, tail = rest_.split(RESPONSE_END)
+api_client.write_text(head + r"""        status = response_data.status
+        url = getattr(response_data, 'url', None) or 'the engine'
+        content_type = response_data.headers.get('content-type')
+
+        if not 200 <= status <= 299:
+            # an error answer: its body is never dropped, whatever its encoding; the typed form of
+            # the engine's error body is a convenience, the status error below is the answer
+            response_text = decode_body(response_data.data, content_type)
+            error_data = None
+            if response_type is not None and response_type not in ("bytearray", "bytes", "file"):
+                try:
+                    error_data = self.deserialize(response_text, response_type, content_type)
+                except (ValueError, TypeError, KeyError, AttributeError, ApiException):
+                    error_data = None
+            raise ApiException.from_response(
+                http_resp=response_data,
+                body=response_text,
+                data=error_data,
+            )
+
+        response_text = None
+        return_data = None
+        raw = response_data.data
+        if response_type is None and not any(
+            key[0] == '2' and kind is not None for key, kind in response_types_map.items()
+        ):
+            # an operation without a result: its answer has no content, and the engine never
+            # answers HTML here: a login page or a gateway's page is not a success
+            if raw and re.match(r'\s*(text/html|application/xhtml)', content_type or '', re.IGNORECASE):
+                raise ApiException(
+                    status=status,
+                    reason='the answer from {0} is a web page, not the empty answer of the '
+                           'operation'.format(url),
+                    http_resp=response_data,
+                    body=decode_body(raw, content_type),
+                )
+        elif response_type is None and status == 204 and not raw:
+            # no content: three text operations (the stacktrace of a job without a failure, the
+            # same of a creation entry of the job log, the error details of a creation entry of
+            # the external task log) answer 204 on every engine, although the document lists
+            # only 200; nothing is the answer (None), never an error, never an empty string
+            pass
+        elif response_type is None and str(status) not in response_types_map \
+                and str(status)[0] + 'XX' not in response_types_map:
+            # the operation has a result and the document does not name this status
+            raise ApiException(
+                status=status,
+                reason='the answer from {0} has a status the document does not name for this '
+                       'operation'.format(url),
+                http_resp=response_data,
+                body=decode_body(raw, content_type),
+            )
+        elif response_type in ("bytearray", "bytes"):
+            return_data = raw
+        elif response_type == "file":
+            return_data = self.__deserialize_file(response_data)
+        elif response_type is not None:
+            try:
+                response_text = decode_strict(raw, content_type)
+                if response_type != 'str' and not response_text.strip():
+                    raise ValueError('the answer has no body')
+                try:
+                    return_data = self.deserialize(response_text, response_type, content_type)
+                except ApiException as e:
+                    if e.status == 0:
+                        # the deserializer does not know the status of the answer it was given
+                        e.status = status
+                        e.reason = 'the answer from {0}: {1}'.format(url, e.reason)
+                        e.body = response_text
+                        e.headers = response_data.headers
+                    raise
+                if return_data is None:
+                    raise ValueError('the answer is null')
+            except (ValueError, TypeError, KeyError, AttributeError) as e:
+                # not text of its charset, not JSON, or not what the type says: the answer cannot
+                # be read, and never becomes an empty result
+                raise ApiException(
+                    status=status,
+                    reason='the answer from {0} cannot be read as {1}: {2}'.format(
+                        url, response_type, e),
+                    http_resp=response_data,
+                    body=response_text if response_text is not None else decode_body(raw, content_type),
+                ) from e
+
+""" + RESPONSE_END + tail)
+edit("api_client.py", "import operaton_rest_client.generated.models\n",
+     "import operaton_rest_client.generated.models\n"
+     "from operaton_rest_client.safety import check_variable_value, decode_body, decode_strict\n")
+
+# a list or a map is checked as one: an answer of another shape is unreadable, not empty
+edit("api_client.py",
+     "                return [self.__deserialize(sub_data, sub_kls)\n"
+     "                        for sub_data in data]\n",
+     "                if not isinstance(data, list):\n"
+     "                    raise ValueError('expected a JSON array, got {0}'.format(type(data).__name__))\n"
+     "                return [self.__deserialize(sub_data, sub_kls)\n"
+     "                        for sub_data in data]\n")
+edit("api_client.py",
+     "                return {k: self.__deserialize(v, sub_kls)\n"
+     "                        for k, v in data.items()}\n",
+     "                if not isinstance(data, dict):\n"
+     "                    raise ValueError('expected a JSON object, got {0}'.format(type(data).__name__))\n"
+     "                return {k: self.__deserialize(v, sub_kls)\n"
+     "                        for k, v in data.items()}\n")
+
+# --- TLS errors are urllib3's own (the README says so); the generator's wrapper made a status 0
+edit("rest.py",
+     "        except urllib3.exceptions.SSLError as e:\n"
+     "            msg = \"\\n\".join([type(e).__name__, str(e)])\n"
+     "            raise ApiException(status=0, reason=msg)\n",
+     "        except urllib3.exceptions.SSLError:\n"
+     "            # urllib3's own error, with its reason (a certificate, a protocol): not a status 0\n"
+     "            raise\n")
+
+# --- a header that cannot be sent is refused with its name only, also a per-call `_headers`
+edit("rest.py",
+     "        for header_name, header_value in (headers or {}).items():\n"
+     "            if any(c in str(header_value) for c in '\\r\\n\\x00'):\n"
+     "                raise ApiValueError(\n"
+     "                    'the value of the header {0!r} has a line break'.format(header_name)\n"
+     "                )\n",
+     "        for header_name, header_value in (headers or {}).items():\n"
+     "            try:\n"
+     "                check_header(header_name, header_value)\n"
+     "            except ValueError as e:\n"
+     "                raise ApiValueError(str(e)) from None\n")
+edit("rest.py", "from operaton_rest_client.generated.exceptions import ApiException, ApiValueError\n",
+     "from operaton_rest_client.generated.exceptions import ApiException, ApiValueError\n"
+     "from operaton_rest_client.safety import check_header\n")
+
+# --- a per-call header wins over a default header; the client's own Content-Type is not sent twice
+edit("api_client.py",
+     "header_params = self._merge_headers(header_params, self.default_headers)",
+     "header_params = self._merge_headers(self.default_headers, header_params)")
+# --- a base URL with a trailing slash does not give `//`
+edit("api_client.py", "            url = self.configuration.host + resource_path\n",
+     "            url = self.configuration.host.rstrip('/') + resource_path\n")
+edit("api_client.py", "            url = _host + resource_path\n", "            url = _host.rstrip('/') + resource_path\n")
+# --- leaving the `with` block closes the connections
+edit("api_client.py",
+     "    def __exit__(self, exc_type, exc_value, traceback):\n        pass\n",
+     "    def __exit__(self, exc_type, exc_value, traceback):\n        self.rest_client.pool_manager.clear()\n")
+# --- what the engine cannot take as a variable value: bytes, sets (not JSON)
+edit("api_client.py",
+     "        if obj is None:\n            return None\n        elif isinstance(obj, Enum):",
+     "        if obj is None:\n            return None\n"
+     "        elif isinstance(obj, (bytes, bytearray, memoryview, set, frozenset)):\n"
+     "            raise ValueError(\n"
+     "                'a {0} cannot be sent as JSON: send bytes with the binary operations, a set as a list'\n"
+     "                .format(type(obj).__name__))\n"
+     "        elif isinstance(obj, Enum):")
+
+# --- basic credentials are UTF-8 (the engine decodes with the default charset of its JVM)
+edit("configuration.py",
+     "        username = \"\"\n"
+     "        if self.username is not None:\n"
+     "            username = self.username\n"
+     "        password = \"\"\n"
+     "        if self.password is not None:\n"
+     "            password = self.password\n\n"
+     "        return urllib3.util.make_headers(\n"
+     "            basic_auth=username + ':' + password\n"
+     "        ).get('authorization')\n",
+     "        return basic_authorization(self.username or '', self.password or '')\n")
+edit("configuration.py", "from operaton_rest_client.safety import check_basic_credentials, check_token, redact_url\n",
+     "from operaton_rest_client.safety import (\n"
+     "    basic_authorization,\n"
+     "    check_basic_credentials,\n"
+     "    check_token,\n"
+     "    redact_url,\n"
+     ")\n")
+
+# --- settings that have no effect are not offered
+for old, new_, count in (
+    ("    :param ignore_operation_servers\n"
+     "      Boolean to ignore operation servers for the API client.\n"
+     "      Config will use `host` as the base url regardless of the operation servers.\n", "", 1),
+    ("    :param server_operation_index: Mapping from operation ID to an index to server\n"
+     "      configuration.\n"
+     "    :param server_operation_variables: Mapping from operation ID to a mapping with\n"
+     "      string values to replace variables in templated server configuration.\n"
+     "      The validation of enums is performed for variables with defined enum\n"
+     "      values before.\n", "", 1),
+    ("    :param safe_chars_for_path_param: Safe characters for path parameter encoding.\n"
+     "    :param client_side_validation: Enable client-side validation. Default True.\n", "", 1),
+    ("        server_operation_index: Optional[Dict[int, int]]=None,\n"
+     "        server_operation_variables: Optional[Dict[int, ServerVariablesT]]=None,\n"
+     "        ignore_operation_servers: bool=False,\n", "", 1),
+    ("        safe_chars_for_path_param: str='',\n        client_side_validation: bool=True,\n", "", 1),
+    ("        self.server_operation_index = server_operation_index or {}\n", "", 1),
+    ("        self.server_operation_variables = server_operation_variables or {}\n", "", 1),
+    ("        self.ignore_operation_servers = ignore_operation_servers\n"
+     "        \"\"\"Ignore operation servers\n        \"\"\"\n", "", 1),
+    ("        self.safe_chars_for_path_param = safe_chars_for_path_param\n"
+     "        \"\"\"Safe chars for path_param\n        \"\"\"\n", "", 1),
+    ("        # Enable client side validation\n        self.client_side_validation = client_side_validation\n\n", "", 1),
+):
+    edit("configuration.py", old, new_, count)
+edit("api_client.py", "        self.client_side_validation = configuration.client_side_validation\n", "")
+edit("api_client.py", "        if _host is None or self.configuration.ignore_operation_servers:\n", "        if _host is None:\n")
+
+# --- TODO comments of the generator
+edit("api_client.py", "'long': int, # TODO remove as only py3 is supported?", "'long': int,")
+edit_all("models/*.py", "# TODO: Rewrite to not use raise_errors\n", "", 5)
+
+# --- the input of a failed validation is not repeated in the error (a per-call `_headers` or
+# `_request_auth` holds a token); `hide_input_in_errors`
+edit_all("api/*.py", "    @validate_call\n", "    @validate_call(config=ConfigDict(hide_input_in_errors=True))\n", 1197)
+edit_all("api/*.py", "from pydantic import validate_call, ", "from pydantic import ConfigDict, validate_call, ", 52)
+edit_all("models/*.py", "        validate_assignment=True,\n",
+         "        validate_assignment=True,\n        hide_input_in_errors=True,\n", 209)
+
+# --- the timeout is not the total time of a call
+edit_all("api/*.py",
+         "        :param _request_timeout: timeout setting for this request. If one\n"
+         "                                 number provided, it will be total request\n"
+         "                                 timeout. It can also be a pair (tuple) of\n"
+         "                                 (connection, read) timeouts.\n",
+         "        :param _request_timeout: timeout setting for this request. A number limits\n"
+         "                                 connecting and every wait for data, not the total\n"
+         "                                 time of the call. It can also be a pair (tuple) of\n"
+         "                                 (connection, read) timeouts.\n", 1197)
+
+# --- a password is not in the text form of its model
+for file, names in (
+    ("models/user_credentials_dto.py", ("password", "authenticated_user_password")),
+    ("models/basic_user_credentials_dto.py", ("password",)),
+    ("models/password_policy_request_dto.py", ("password",)),
+):
+    for name in names:
+        edit(file, f"    {name}: Optional[StrictStr] = Field(default=None, ", f"    {name}: Optional[StrictStr] = Field(default=None, repr=False, ")
+    edit(file, "        return pprint.pformat(self.model_dump(by_alias=True))\n",
+         "        return pprint.pformat(\n"
+         f"            self.model_dump(by_alias=True, exclude={{{', '.join(repr(n) for n in names)}}})\n"
+         "        )\n")
+
+# --- an untyped variable value: no bytes, set or date (a date is no date the engine reads)
+VALUE_MODELS = (
+    "variable_value_dto", "historic_decision_input_instance_dto", "historic_variable_instance_dto",
+    "variable_instance_dto", "historic_detail_dto", "migration_variable_validation_report_dto",
+    "trigger_variable_value_dto", "condition_query_parameter_dto", "historic_decision_output_instance_dto",
+    "variable_query_parameter_dto",
+)
+for name in VALUE_MODELS:
+    file = f"models/{name}.py"
+    edit(file, "    value: Optional[Any] = Field(",
+         "    value: Optional[Any] = Field(")  # presence check: the line must exist exactly once
+    target = root / file
+    text = target.read_text()
+    marker = "    model_config = ConfigDict("
+    if text.count(marker) != 1:
+        sys.exit(f"postprocess: {file}: model_config not found exactly once")
+    target.write_text(text.replace(
+        marker,
+        "    @field_validator('value')\n"
+        "    @classmethod\n"
+        "    def _value_is_json(cls, value):\n"
+        "        return check_variable_value(value)\n\n" + marker))
+    edit(file, "from operaton_rest_client.dates import to_jsonable_python\n",
+         "from operaton_rest_client.dates import to_jsonable_python\n"
+         "from operaton_rest_client.safety import check_variable_value\n"
+         "from pydantic import field_validator\n")
+
+# --- text is an answer only where the operation returns text: an HTML page for a result that is JSON
+# is unreadable, whatever the type of the result is
+edit("api_client.py",
+     "            except ValueError:\n                data = response_text\n",
+     "            except ValueError:\n"
+     "                if response_type != 'str':\n"
+     "                    raise\n"
+     "                data = response_text\n")
+edit("api_client.py",
+     "        elif re.match(r'^text\\/[a-z.+-]+\\s*(;|$)', content_type, re.IGNORECASE):\n            data = response_text\n",
+     "        elif response_type == 'str' and re.match(r'^text\\/[a-z.+-]+\\s*(;|$)', content_type, re.IGNORECASE):\n"
+     "            data = response_text\n")
+
+# an unsupported content type is an unreadable answer like any other (status, URL, body, cause)
+edit("api_client.py",
+     "            raise ApiException(\n"
+     "                status=0,\n"
+     "                reason=\"Unsupported content type: {0}\".format(content_type)\n"
+     "            )\n",
+     "            raise ValueError(\"Unsupported content type: {0}\".format(content_type))\n")
+
+edit("rest.py",
+     "        :param _request_timeout: timeout setting for this request. If one\n"
+     "                                 number provided, it will be total request\n"
+     "                                 timeout. It can also be a pair (tuple) of\n"
+     "                                 (connection, read) timeouts.\n",
+     "        :param _request_timeout: timeout setting for this request. A number limits\n"
+     "                                 connecting and every wait for data, not the total\n"
+     "                                 time of the call. It can also be a pair (tuple) of\n"
+     "                                 (connection, read) timeouts.\n")
+
+# --- the status of an answer survives a body that is cut short: the part that was read is the body,
+# the read error the cause; a 2xx answer cut short stays urllib3's error
+edit("rest.py",
+     "    def read(self):\n"
+     "        if self.data is None:\n"
+     "            self.data = self.response.data\n"
+     "        return self.data\n",
+     "    read_error = None\n\n"
+     "    def read(self):\n"
+     "        if self.data is None:\n"
+     "            chunks = []\n"
+     "            try:\n"
+     "                while True:\n"
+     "                    chunk = self.response.read1(65536)\n"
+     "                    if not chunk:\n"
+     "                        break\n"
+     "                    chunks.append(chunk)\n"
+     "            except urllib3.exceptions.HTTPError as e:\n"
+     "                if 200 <= self.status <= 299:\n"
+     "                    raise\n"
+     "                self.read_error = e\n"
+     "            self.data = b''.join(chunks)\n"
+     "        return self.data\n")
+edit("api_client.py",
+     "            raise ApiException.from_response(\n"
+     "                http_resp=response_data,\n"
+     "                body=response_text,\n"
+     "                data=error_data,\n"
+     "            )\n",
+     "            try:\n"
+     "                ApiException.from_response(\n"
+     "                    http_resp=response_data,\n"
+     "                    body=response_text,\n"
+     "                    data=error_data,\n"
+     "                )\n"
+     "            except ApiException as api_error:\n"
+     "                if getattr(response_data, 'read_error', None) is not None:\n"
+     "                    raise api_error from response_data.read_error\n"
+     "                raise\n")
+
+# --- upload file names: spaces, umlauts, quotes of the other kind arrive unchanged; a control
+# character and a double quote (HTML5 multipart encoding turns it into %22: another name) are refused
+edit("api_client.py",
+     "            filename, filedata = v\n",
+     "            filename, filedata = v\n"
+     "            if any(ord(c) < 32 or ord(c) == 127 or c == '\"' for c in filename):\n"
+     "                raise ValueError(\n"
+     "                    'upload part {0!r}: the file name has a control character or a double '\n"
+     "                    'quote'.format(k)\n"
+     "                )\n")
+
+# --- Accept: an operation that answers text, XHTML or bytes (and JSON for its errors) says so; the
+# generator sent only `application/json`, which the engine answers with 406 for the stacktraces
+edit("api_client.py",
+     "        for accept in accepts:\n"
+     "            if re.search('json', accept, re.IGNORECASE):\n"
+     "                return accept\n\n"
+     "        return accepts[0]\n",
+     "        # an operation whose result is JSON lists it first: only JSON\n"
+     "        if re.search('json', accepts[0], re.IGNORECASE):\n"
+     "            return accepts[0]\n\n"
+     "        # the others answer something else (text, XHTML, bytes) and JSON for their errors\n"
+     "        return ', '.join(accepts)\n")
+
 # --- license header: two files of the generator carry none (its templates api_response and api/__init__)
 HEADER = "".join(
     line + "\n"

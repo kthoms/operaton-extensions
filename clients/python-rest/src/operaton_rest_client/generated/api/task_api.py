@@ -25,7 +25,7 @@
 
 
 import warnings
-from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
+from pydantic import ConfigDict, validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, List, Optional, Tuple, Union
 from typing_extensions import Annotated
 
@@ -62,7 +62,7 @@ class TaskApi:
         self.api_client = api_client
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def claim(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to claim.")],
@@ -88,9 +88,9 @@ class TaskApi:
         :type id: str
         :param user_id_dto: Provide the id of the user that claims the task.
         :type user_id_dto: UserIdDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -135,7 +135,7 @@ class TaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def claim_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to claim.")],
@@ -161,9 +161,9 @@ class TaskApi:
         :type id: str
         :param user_id_dto: Provide the id of the user that claims the task.
         :type user_id_dto: UserIdDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -208,7 +208,7 @@ class TaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def claim_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to claim.")],
@@ -234,9 +234,9 @@ class TaskApi:
         :type id: str
         :param user_id_dto: Provide the id of the user that claims the task.
         :type user_id_dto: UserIdDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -357,7 +357,7 @@ class TaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def complete(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to complete.")],
@@ -383,9 +383,9 @@ class TaskApi:
         :type id: str
         :param complete_task_dto:
         :type complete_task_dto: CompleteTaskDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -432,7 +432,7 @@ class TaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def complete_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to complete.")],
@@ -458,9 +458,9 @@ class TaskApi:
         :type id: str
         :param complete_task_dto:
         :type complete_task_dto: CompleteTaskDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -507,7 +507,7 @@ class TaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def complete_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to complete.")],
@@ -533,9 +533,9 @@ class TaskApi:
         :type id: str
         :param complete_task_dto:
         :type complete_task_dto: CompleteTaskDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -658,7 +658,7 @@ class TaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def create_task(
         self,
         task_dto: Optional[TaskDto] = None,
@@ -681,9 +681,9 @@ class TaskApi:
 
         :param task_dto:
         :type task_dto: TaskDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -728,7 +728,7 @@ class TaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def create_task_with_http_info(
         self,
         task_dto: Optional[TaskDto] = None,
@@ -751,9 +751,9 @@ class TaskApi:
 
         :param task_dto:
         :type task_dto: TaskDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -798,7 +798,7 @@ class TaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def create_task_without_preload_content(
         self,
         task_dto: Optional[TaskDto] = None,
@@ -821,9 +821,9 @@ class TaskApi:
 
         :param task_dto:
         :type task_dto: TaskDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -941,7 +941,7 @@ class TaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delegate_task(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to delegate.")],
@@ -967,9 +967,9 @@ class TaskApi:
         :type id: str
         :param user_id_dto: Provide the id of the user that the task should be delegated to.
         :type user_id_dto: UserIdDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1014,7 +1014,7 @@ class TaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delegate_task_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to delegate.")],
@@ -1040,9 +1040,9 @@ class TaskApi:
         :type id: str
         :param user_id_dto: Provide the id of the user that the task should be delegated to.
         :type user_id_dto: UserIdDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1087,7 +1087,7 @@ class TaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delegate_task_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to delegate.")],
@@ -1113,9 +1113,9 @@ class TaskApi:
         :type id: str
         :param user_id_dto: Provide the id of the user that the task should be delegated to.
         :type user_id_dto: UserIdDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1236,7 +1236,7 @@ class TaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_task(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to be removed.")],
@@ -1259,9 +1259,9 @@ class TaskApi:
 
         :param id: The id of the task to be removed. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1306,7 +1306,7 @@ class TaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_task_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to be removed.")],
@@ -1329,9 +1329,9 @@ class TaskApi:
 
         :param id: The id of the task to be removed. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1376,7 +1376,7 @@ class TaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_task_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to be removed.")],
@@ -1399,9 +1399,9 @@ class TaskApi:
 
         :param id: The id of the task to be removed. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1506,7 +1506,7 @@ class TaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_deployed_form(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to get the deployed form for.")],
@@ -1529,9 +1529,9 @@ class TaskApi:
 
         :param id: The id of the task to get the deployed form for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1578,7 +1578,7 @@ class TaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_deployed_form_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to get the deployed form for.")],
@@ -1601,9 +1601,9 @@ class TaskApi:
 
         :param id: The id of the task to get the deployed form for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1650,7 +1650,7 @@ class TaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_deployed_form_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to get the deployed form for.")],
@@ -1673,9 +1673,9 @@ class TaskApi:
 
         :param id: The id of the task to get the deployed form for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1783,7 +1783,7 @@ class TaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_form(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to retrieve the form for.")],
@@ -1806,9 +1806,9 @@ class TaskApi:
 
         :param id: The id of the task to retrieve the form for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1853,7 +1853,7 @@ class TaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_form_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to retrieve the form for.")],
@@ -1876,9 +1876,9 @@ class TaskApi:
 
         :param id: The id of the task to retrieve the form for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1923,7 +1923,7 @@ class TaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_form_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to retrieve the form for.")],
@@ -1946,9 +1946,9 @@ class TaskApi:
 
         :param id: The id of the task to retrieve the form for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2053,7 +2053,7 @@ class TaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_form_variables(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to retrieve the variables for.")],
@@ -2082,9 +2082,9 @@ class TaskApi:
         :type variable_names: str
         :param deserialize_values: Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on server side (default true).  If set to true, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to false, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  Note: While true is the default value for reasons of backward compatibility, we recommend setting this parameter to false when developing web applications that are independent of the Java process applications deployed to the engine.
         :type deserialize_values: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2131,7 +2131,7 @@ class TaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_form_variables_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to retrieve the variables for.")],
@@ -2160,9 +2160,9 @@ class TaskApi:
         :type variable_names: str
         :param deserialize_values: Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on server side (default true).  If set to true, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to false, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  Note: While true is the default value for reasons of backward compatibility, we recommend setting this parameter to false when developing web applications that are independent of the Java process applications deployed to the engine.
         :type deserialize_values: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2209,7 +2209,7 @@ class TaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_form_variables_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to retrieve the variables for.")],
@@ -2238,9 +2238,9 @@ class TaskApi:
         :type variable_names: str
         :param deserialize_values: Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on server side (default true).  If set to true, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to false, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  Note: While true is the default value for reasons of backward compatibility, we recommend setting this parameter to false when developing web applications that are independent of the Java process applications deployed to the engine.
         :type deserialize_values: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2357,7 +2357,7 @@ class TaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_rendered_form(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to get the rendered form for.")],
@@ -2380,9 +2380,9 @@ class TaskApi:
 
         :param id: The id of the task to get the rendered form for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2427,7 +2427,7 @@ class TaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_rendered_form_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to get the rendered form for.")],
@@ -2450,9 +2450,9 @@ class TaskApi:
 
         :param id: The id of the task to get the rendered form for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2497,7 +2497,7 @@ class TaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_rendered_form_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to get the rendered form for.")],
@@ -2520,9 +2520,9 @@ class TaskApi:
 
         :param id: The id of the task to get the rendered form for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2628,7 +2628,7 @@ class TaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_task(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to be retrieved.")],
@@ -2651,9 +2651,9 @@ class TaskApi:
 
         :param id: The id of the task to be retrieved. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2698,7 +2698,7 @@ class TaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_task_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to be retrieved.")],
@@ -2721,9 +2721,9 @@ class TaskApi:
 
         :param id: The id of the task to be retrieved. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2768,7 +2768,7 @@ class TaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_task_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to be retrieved.")],
@@ -2791,9 +2791,9 @@ class TaskApi:
 
         :param id: The id of the task to be retrieved. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2898,7 +2898,7 @@ class TaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_task_count_by_candidate_group(
         self,
         _request_timeout: Union[
@@ -2918,9 +2918,9 @@ class TaskApi:
 
         Retrieves the number of tasks for each candidate group.
 
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2965,7 +2965,7 @@ class TaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_task_count_by_candidate_group_with_http_info(
         self,
         _request_timeout: Union[
@@ -2985,9 +2985,9 @@ class TaskApi:
 
         Retrieves the number of tasks for each candidate group.
 
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3032,7 +3032,7 @@ class TaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_task_count_by_candidate_group_without_preload_content(
         self,
         _request_timeout: Union[
@@ -3052,9 +3052,9 @@ class TaskApi:
 
         Retrieves the number of tasks for each candidate group.
 
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3158,7 +3158,7 @@ class TaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_tasks(
         self,
         task_id: Annotated[Optional[StrictStr], Field(description="Restrict to task with the given id.")] = None,
@@ -3484,9 +3484,9 @@ class TaskApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3632,7 +3632,7 @@ class TaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_tasks_with_http_info(
         self,
         task_id: Annotated[Optional[StrictStr], Field(description="Restrict to task with the given id.")] = None,
@@ -3958,9 +3958,9 @@ class TaskApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4106,7 +4106,7 @@ class TaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_tasks_without_preload_content(
         self,
         task_id: Annotated[Optional[StrictStr], Field(description="Restrict to task with the given id.")] = None,
@@ -4432,9 +4432,9 @@ class TaskApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -5147,7 +5147,7 @@ class TaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_tasks_count(
         self,
         task_id: Annotated[Optional[StrictStr], Field(description="Restrict to task with the given id.")] = None,
@@ -5461,9 +5461,9 @@ class TaskApi:
         :type with_task_variables_in_return: bool
         :param with_task_local_variables_in_return: Indicates if all the local variables visible from task should be retrieved. Value may only be `true`, as `false` is the default behavior.
         :type with_task_local_variables_in_return: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -5605,7 +5605,7 @@ class TaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_tasks_count_with_http_info(
         self,
         task_id: Annotated[Optional[StrictStr], Field(description="Restrict to task with the given id.")] = None,
@@ -5919,9 +5919,9 @@ class TaskApi:
         :type with_task_variables_in_return: bool
         :param with_task_local_variables_in_return: Indicates if all the local variables visible from task should be retrieved. Value may only be `true`, as `false` is the default behavior.
         :type with_task_local_variables_in_return: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -6063,7 +6063,7 @@ class TaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_tasks_count_without_preload_content(
         self,
         task_id: Annotated[Optional[StrictStr], Field(description="Restrict to task with the given id.")] = None,
@@ -6377,9 +6377,9 @@ class TaskApi:
         :type with_task_variables_in_return: bool
         :param with_task_local_variables_in_return: Indicates if all the local variables visible from task should be retrieved. Value may only be `true`, as `false` is the default behavior.
         :type with_task_local_variables_in_return: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -7068,7 +7068,7 @@ class TaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def handle_bpmn_error(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task a BPMN error is reported for.")],
@@ -7094,9 +7094,9 @@ class TaskApi:
         :type id: str
         :param task_bpmn_error_dto:
         :type task_bpmn_error_dto: TaskBpmnErrorDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -7144,7 +7144,7 @@ class TaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def handle_bpmn_error_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task a BPMN error is reported for.")],
@@ -7170,9 +7170,9 @@ class TaskApi:
         :type id: str
         :param task_bpmn_error_dto:
         :type task_bpmn_error_dto: TaskBpmnErrorDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -7220,7 +7220,7 @@ class TaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def handle_bpmn_error_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task a BPMN error is reported for.")],
@@ -7246,9 +7246,9 @@ class TaskApi:
         :type id: str
         :param task_bpmn_error_dto:
         :type task_bpmn_error_dto: TaskBpmnErrorDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -7372,7 +7372,7 @@ class TaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def handle_escalation(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task in which context a BPMN escalation is reported.")],
@@ -7398,9 +7398,9 @@ class TaskApi:
         :type id: str
         :param task_escalation_dto:
         :type task_escalation_dto: TaskEscalationDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -7448,7 +7448,7 @@ class TaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def handle_escalation_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task in which context a BPMN escalation is reported.")],
@@ -7474,9 +7474,9 @@ class TaskApi:
         :type id: str
         :param task_escalation_dto:
         :type task_escalation_dto: TaskEscalationDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -7524,7 +7524,7 @@ class TaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def handle_escalation_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task in which context a BPMN escalation is reported.")],
@@ -7550,9 +7550,9 @@ class TaskApi:
         :type id: str
         :param task_escalation_dto:
         :type task_escalation_dto: TaskEscalationDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -7676,7 +7676,7 @@ class TaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_tasks(
         self,
         first_result: Annotated[Optional[StrictInt], Field(description="Pagination of results. Specifies the index of the first result to return.")] = None,
@@ -7705,9 +7705,9 @@ class TaskApi:
         :type max_results: int
         :param task_query_dto:
         :type task_query_dto: TaskQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -7754,7 +7754,7 @@ class TaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_tasks_with_http_info(
         self,
         first_result: Annotated[Optional[StrictInt], Field(description="Pagination of results. Specifies the index of the first result to return.")] = None,
@@ -7783,9 +7783,9 @@ class TaskApi:
         :type max_results: int
         :param task_query_dto:
         :type task_query_dto: TaskQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -7832,7 +7832,7 @@ class TaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_tasks_without_preload_content(
         self,
         first_result: Annotated[Optional[StrictInt], Field(description="Pagination of results. Specifies the index of the first result to return.")] = None,
@@ -7861,9 +7861,9 @@ class TaskApi:
         :type max_results: int
         :param task_query_dto:
         :type task_query_dto: TaskQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -7993,7 +7993,7 @@ class TaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_tasks_count(
         self,
         task_query_dto: Optional[TaskQueryDto] = None,
@@ -8016,9 +8016,9 @@ class TaskApi:
 
         :param task_query_dto:
         :type task_query_dto: TaskQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -8063,7 +8063,7 @@ class TaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_tasks_count_with_http_info(
         self,
         task_query_dto: Optional[TaskQueryDto] = None,
@@ -8086,9 +8086,9 @@ class TaskApi:
 
         :param task_query_dto:
         :type task_query_dto: TaskQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -8133,7 +8133,7 @@ class TaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_tasks_count_without_preload_content(
         self,
         task_query_dto: Optional[TaskQueryDto] = None,
@@ -8156,9 +8156,9 @@ class TaskApi:
 
         :param task_query_dto:
         :type task_query_dto: TaskQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -8276,7 +8276,7 @@ class TaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def resolve(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to resolve.")],
@@ -8302,9 +8302,9 @@ class TaskApi:
         :type id: str
         :param complete_task_dto:
         :type complete_task_dto: CompleteTaskDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -8350,7 +8350,7 @@ class TaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def resolve_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to resolve.")],
@@ -8376,9 +8376,9 @@ class TaskApi:
         :type id: str
         :param complete_task_dto:
         :type complete_task_dto: CompleteTaskDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -8424,7 +8424,7 @@ class TaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def resolve_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to resolve.")],
@@ -8450,9 +8450,9 @@ class TaskApi:
         :type id: str
         :param complete_task_dto:
         :type complete_task_dto: CompleteTaskDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -8574,7 +8574,7 @@ class TaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_assignee(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to set the assignee for.")],
@@ -8600,9 +8600,9 @@ class TaskApi:
         :type id: str
         :param user_id_dto: Provide the id of the user that will be the assignee of the task.
         :type user_id_dto: UserIdDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -8647,7 +8647,7 @@ class TaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_assignee_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to set the assignee for.")],
@@ -8673,9 +8673,9 @@ class TaskApi:
         :type id: str
         :param user_id_dto: Provide the id of the user that will be the assignee of the task.
         :type user_id_dto: UserIdDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -8720,7 +8720,7 @@ class TaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_assignee_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to set the assignee for.")],
@@ -8746,9 +8746,9 @@ class TaskApi:
         :type id: str
         :param user_id_dto: Provide the id of the user that will be the assignee of the task.
         :type user_id_dto: UserIdDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -8869,7 +8869,7 @@ class TaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def submit(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to submit the form for.")],
@@ -8895,9 +8895,9 @@ class TaskApi:
         :type id: str
         :param complete_task_dto:
         :type complete_task_dto: CompleteTaskDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -8944,7 +8944,7 @@ class TaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def submit_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to submit the form for.")],
@@ -8970,9 +8970,9 @@ class TaskApi:
         :type id: str
         :param complete_task_dto:
         :type complete_task_dto: CompleteTaskDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -9019,7 +9019,7 @@ class TaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def submit_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to submit the form for.")],
@@ -9045,9 +9045,9 @@ class TaskApi:
         :type id: str
         :param complete_task_dto:
         :type complete_task_dto: CompleteTaskDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -9170,7 +9170,7 @@ class TaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def unclaim(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to unclaim.")],
@@ -9193,9 +9193,9 @@ class TaskApi:
 
         :param id: The id of the task to unclaim. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -9239,7 +9239,7 @@ class TaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def unclaim_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to unclaim.")],
@@ -9262,9 +9262,9 @@ class TaskApi:
 
         :param id: The id of the task to unclaim. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -9308,7 +9308,7 @@ class TaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def unclaim_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to unclaim.")],
@@ -9331,9 +9331,9 @@ class TaskApi:
 
         :param id: The id of the task to unclaim. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -9437,7 +9437,7 @@ class TaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_task(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to be updated.")],
@@ -9463,9 +9463,9 @@ class TaskApi:
         :type id: str
         :param task_dto:
         :type task_dto: TaskDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -9512,7 +9512,7 @@ class TaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_task_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to be updated.")],
@@ -9538,9 +9538,9 @@ class TaskApi:
         :type id: str
         :param task_dto:
         :type task_dto: TaskDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -9587,7 +9587,7 @@ class TaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_task_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to be updated.")],
@@ -9613,9 +9613,9 @@ class TaskApi:
         :type id: str
         :param task_dto:
         :type task_dto: TaskDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single

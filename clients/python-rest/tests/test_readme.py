@@ -24,7 +24,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.support import URL
+from operaton_rest_client.generated import DeploymentApi, ProcessDefinitionApi
+from tests.support import URL, new_client, unique
 
 pytestmark = pytest.mark.integration
 
@@ -48,16 +49,32 @@ def test_the_readme_has_python_snippets() -> None:
 
 def test_every_python_snippet_of_the_readme_runs(capsys: pytest.CaptureFixture[str]) -> None:
     namespace: dict[str, object] = {"__name__": "readme"}
-    for number, source in enumerate(snippets(), start=1):
-        code = compile(
-            source.replace("http://localhost:8080/engine-rest", URL),
-            f"README snippet {number}",
-            "exec",
-        )
-        exec(code, namespace)
+    # two runs on one engine must not disturb each other: the process keys of the snippets get a
+    # suffix of this run, and the deployments of exactly these keys are removed at the end
+    suffix = unique("run")
+    keys = {key: f"{key}-{suffix}" for key in ("readme-review", "readme-second")}
+    try:
+        for number, source in enumerate(snippets(), start=1):
+            text = source.replace("http://localhost:8080/engine-rest", URL)
+            for key, unique_key in keys.items():
+                text = text.replace(key, unique_key)
+            exec(compile(text, f"README snippet {number}", "exec"), namespace)
+    finally:
+        remove_deployments_of(list(keys.values()))
     output = capsys.readouterr().out
     assert "Review request due" in output
     assert "2030-01-23T13:42:42.123+0200" in output
     assert "has no time zone" in output
     assert "404 " in output
     assert "No matching task with id no-such-task" in output
+
+
+def remove_deployments_of(keys: list[str]) -> None:
+    """Delete (cascade) every deployment that holds a process definition with one of the keys;
+    a definition the README's own clean-up snippet already removed is not listed any more."""
+    client = new_client()
+    for key in keys:
+        for definition in ProcessDefinitionApi(client).get_process_definitions(key=key):
+            if definition.deployment_id is None:
+                raise AssertionError(f"the definition of {key} has no deployment")
+            DeploymentApi(client).delete_deployment(definition.deployment_id, cascade=True)

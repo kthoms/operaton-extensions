@@ -37,6 +37,8 @@ from typing import Any, ClassVar, Dict, List, Optional
 from typing import Optional, Set
 from typing_extensions import Self
 from operaton_rest_client.dates import to_jsonable_python
+from operaton_rest_client.safety import check_variable_value
+from pydantic import field_validator
 
 class HistoricDetailDto(BaseModel):
     """
@@ -71,10 +73,16 @@ class HistoricDetailDto(BaseModel):
     error_message: Optional[StrictStr] = Field(default=None, description="An error message in case a Java Serialized Object could not be de-serialized.  **Note:** This property is only set for a `HistoricVariableUpdate` historic details. In these cases, the value of the `type` property is `variableUpdate`.", alias="errorMessage")
     __properties: ClassVar[List[str]] = ["id", "type", "processDefinitionKey", "processDefinitionId", "processInstanceId", "activityInstanceId", "executionId", "caseDefinitionKey", "caseDefinitionId", "caseInstanceId", "caseExecutionId", "taskId", "tenantId", "userOperationId", "time", "removalTime", "rootProcessInstanceId", "fieldId", "fieldValue", "variableName", "variableInstanceId", "variableType", "value", "valueInfo", "initial", "revision", "errorMessage"]
 
+    @field_validator('value')
+    @classmethod
+    def _value_is_json(cls, value):
+        return check_variable_value(value)
+
     model_config = ConfigDict(
         validate_by_name=True,
         validate_by_alias=True,
         validate_assignment=True,
+        hide_input_in_errors=True,
         protected_namespaces=(),
     )
 

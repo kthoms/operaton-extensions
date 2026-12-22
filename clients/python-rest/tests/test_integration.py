@@ -34,8 +34,11 @@ from operaton_rest_client.generated import (
     FetchExternalTasksDto,
     FetchExternalTaskTopicDto,
     HistoricDetailApi,
+    HistoricExternalTaskLogApi,
+    HistoricJobLogApi,
     HistoricProcessInstanceApi,
     HistoricVariableInstanceApi,
+    JobApi,
     MessageApi,
     ProcessDefinitionApi,
     ProcessInstanceApi,
@@ -57,6 +60,8 @@ from tests.support import (
     message_process,
     new_client,
     png,
+    required,
+    timer_process,
     unique,
     user_task_process,
     wait_for,
@@ -92,7 +97,7 @@ def start_user_task_process(
     """Deploy the process with one user task and start it: (key, instance id, task id)."""
     key = unique("sdk-review")
     deployment = deploy(client, key, user_task_process(key).encode())
-    deployments.append(deployment.id or "")
+    deployments.append(required(deployment.id, "id"))
     instance = ProcessDefinitionApi(client).start_process_instance_by_key(
         key, StartProcessInstanceDto(variables=variables or {}, business_key=unique("bk"))
     )
@@ -103,6 +108,28 @@ def start_user_task_process(
     )
     assert task.id
     return key, instance.id, task.id
+
+
+def test_a_datetime_without_a_type_is_stored_as_a_string(
+    client: sdk.ApiClient, deployments: list[str]
+) -> None:
+    """Pins what the README says: only `type="Date"` makes a Date variable; the engine stores the
+    date-time of an untyped value as a String, in the engine's date form."""
+    moment = datetime(2031, 5, 6, 7, 8, 9, 123456, IST)
+    _, instance_id, _ = start_user_task_process(
+        client,
+        deployments,
+        {
+            "untyped": VariableValueDto(value=moment),
+            "typed": VariableValueDto(value=moment, type="Date"),
+        },
+    )
+    read = ProcessInstanceApi(client).get_process_instance_variables(
+        instance_id, deserialize_values=False
+    )
+    assert read["untyped"].type == "String"
+    assert read["untyped"].value == "2031-05-06T07:08:09.123+0530"
+    assert read["typed"].type == "Date"
 
 
 def test_the_engine_is_the_version_under_test(client: sdk.ApiClient) -> None:
@@ -278,7 +305,9 @@ def test_complete_the_task_and_read_the_history(
 
 def test_correlate_a_message(client: sdk.ApiClient, deployments: list[str]) -> None:
     key, message = unique("sdk-message"), unique("answer")
-    deployments.append(deploy(client, key, message_process(key, message).encode()).id or "")
+    deployments.append(
+        required(deploy(client, key, message_process(key, message).encode()).id, "id")
+    )
     instance = ProcessDefinitionApi(client).start_process_instance_by_key(
         key, StartProcessInstanceDto()
     )
@@ -312,7 +341,9 @@ def test_fetch_and_lock_and_complete_an_external_task(
     client: sdk.ApiClient, deployments: list[str]
 ) -> None:
     key, topic, worker = unique("sdk-external"), unique("topic"), unique("worker")
-    deployments.append(deploy(client, key, external_task_process(key, topic).encode()).id or "")
+    deployments.append(
+        required(deploy(client, key, external_task_process(key, topic).encode()).id, "id")
+    )
     instance = ProcessDefinitionApi(client).start_process_instance_by_key(
         key,
         StartProcessInstanceDto(variables={"amount": VariableValueDto(value=21, type="Integer")}),
@@ -343,7 +374,7 @@ def test_fetch_and_lock_and_complete_an_external_task(
     )
 
     ExternalTaskApi(client).complete_external_task_resource(
-        task.id or "",
+        required(task.id, "id"),
         CompleteExternalTaskDto(
             worker_id=worker,
             variables={"doubled": VariableValueDto(value=42, type="Integer")},
@@ -364,21 +395,22 @@ def test_bpmn_xml_diagram_and_binary_variable_arrive_byte_for_byte(
     xml = user_task_process(key).encode()
     picture = png()
     deployment = deploy_resources(client, key, {f"{key}.bpmn": xml, f"{key}.png": picture})
-    deployments.append(deployment.id or "")
+    deployments.append(required(deployment.id, "id"))
     assert deployment.deployed_process_definitions
     definition = next(iter(deployment.deployed_process_definitions.values()))
     assert definition.id
 
     xml_dto = ProcessDefinitionApi(client).get_process_definition_bpmn20_xml(definition.id)
-    assert (xml_dto.bpmn20_xml or "").encode() == xml
+    assert required(xml_dto.bpmn20_xml, "BPMN XML").encode() == xml
     assert ProcessDefinitionApi(client).get_process_definition_diagram(definition.id) == picture
 
     resources = {
-        r.name: r for r in DeploymentApi(client).get_deployment_resources(deployment.id or "")
+        r.name: r
+        for r in DeploymentApi(client).get_deployment_resources(required(deployment.id, "id"))
     }
     assert resources[f"{key}.png"].id
     data = DeploymentApi(client).get_deployment_resource_data(
-        deployment.id or "", resources[f"{key}.png"].id or ""
+        required(deployment.id, "id"), required(resources[f"{key}.png"].id, "resource id")
     )
     assert data == picture
 
@@ -422,8 +454,8 @@ def test_the_deployment_keeps_the_name_of_its_file(
 ) -> None:
     key = unique("sdk-named")
     deployment = deploy(client, key, user_task_process(key).encode(), file_name="my-order.bpmn")
-    deployments.append(deployment.id or "")
-    resources = DeploymentApi(client).get_deployment_resources(deployment.id or "")
+    deployments.append(required(deployment.id, "id"))
+    resources = DeploymentApi(client).get_deployment_resources(required(deployment.id, "id"))
     assert [r.name for r in resources] == ["my-order.bpmn"]
 
 
@@ -431,8 +463,8 @@ def test_errors_400_and_404_carry_status_type_and_message(client: sdk.ApiClient)
     with pytest.raises(NotFoundException) as missing:
         TaskApi(client).get_task("does-not-exist")
     assert missing.value.status == 404
-    assert (missing.value.error_type or "").endswith("Exception")
-    assert "does-not-exist" in (missing.value.error_message or "")
+    assert required(missing.value.error_type, "error type").endswith("Exception")
+    assert "does-not-exist" in required(missing.value.error_message, "error message")
     assert missing.value.body and "does-not-exist" in missing.value.body
 
     with pytest.raises(BadRequestException) as bad:
@@ -491,3 +523,83 @@ def test_a_dotdot_path_parameter_is_refused_and_the_process_instance_survives(
         ProcessInstanceApi(client).delete_process_instance_variable(instance_id, "a/b")
     assert refused.value.status in (400, 404)
     assert ProcessInstanceApi(client).get_process_instance(instance_id).ended is False
+
+
+def test_the_three_text_operations_that_answer_204_return_none(
+    client: sdk.ApiClient, deployments: list[str]
+) -> None:
+    """The document lists only 200 for these, every engine minor answers 204 for an entry without
+    an exception: the answer is nothing (None), not an error and not an empty string."""
+    timer_key, task_key, topic = unique("sdk-timer"), unique("sdk-ext"), unique("topic")
+    deployments.append(
+        required(deploy(client, timer_key, timer_process(timer_key).encode()).id, "id")
+    )
+    deployments.append(
+        required(deploy(client, task_key, external_task_process(task_key, topic).encode()).id, "id")
+    )
+    timer_instance = ProcessDefinitionApi(client).start_process_instance_by_key(
+        timer_key, StartProcessInstanceDto()
+    )
+    task_instance = ProcessDefinitionApi(client).start_process_instance_by_key(
+        task_key, StartProcessInstanceDto()
+    )
+
+    (job,) = JobApi(client).get_jobs(process_instance_id=timer_instance.id)
+    assert JobApi(client).get_stacktrace(required(job.id, "job id")) is None
+
+    (job_log,) = HistoricJobLogApi(client).get_historic_job_logs(
+        process_instance_id=timer_instance.id, creation_log=True
+    )
+    assert (
+        HistoricJobLogApi(client).get_stacktrace_historic_job_log(required(job_log.id, "log id"))
+        is None
+    )
+
+    (task_log,) = HistoricExternalTaskLogApi(client).get_historic_external_task_logs(
+        process_instance_id=task_instance.id, creation_log=True
+    )
+    assert (
+        HistoricExternalTaskLogApi(client).get_error_details_historic_external_task_log(
+            required(task_log.id, "log id")
+        )
+        is None
+    )
+
+
+UPLOAD_NAMES = [
+    "plain.bpmn",
+    "with space.bpmn",
+    "Pr\u00fcfung \u00e4\u20ac.bpmn",
+    "it's.bpmn",
+    "back\\slash.bpmn",
+    "a;b.bpmn",
+]
+
+
+@pytest.mark.parametrize("name", UPLOAD_NAMES)
+def test_an_upload_file_name_arrives_at_the_engine_unchanged(
+    client: sdk.ApiClient, deployments: list[str], name: str
+) -> None:
+    key = unique("sdk-name")
+    deployment = deploy(client, key, user_task_process(key).encode(), file_name=name)
+    deployments.append(required(deployment.id, "id"))
+    resources = DeploymentApi(client).get_deployment_resources(required(deployment.id, "id"))
+    assert [r.name for r in resources] == [name]
+
+
+@pytest.mark.parametrize(
+    "name", ['a"b.bpmn', "a\tb.bpmn", "a\nb.bpmn", "a\x00b.bpmn", "a\x7fb.bpmn"]
+)
+def test_an_upload_file_name_the_engine_would_read_differently_is_refused(
+    client: sdk.ApiClient, name: str
+) -> None:
+    with pytest.raises(ValueError, match="control character or a double quote"):
+        deploy(client, "never", b"<definitions/>", file_name=name)
+
+
+def test_the_stacktrace_operations_are_not_answered_406(client: sdk.ApiClient) -> None:
+    """They answer text/plain: the Accept header the client sends must allow it, or the engine
+    refuses every call, a failure's stacktrace included."""
+    with pytest.raises(NotFoundException) as error:
+        JobApi(client).get_stacktrace("no-such-job")
+    assert error.value.status == 404

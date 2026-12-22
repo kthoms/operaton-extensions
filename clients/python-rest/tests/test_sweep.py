@@ -41,6 +41,7 @@ from tests.support import (
     external_task_process,
     message_process,
     new_client,
+    required,
     unique,
     user_task_process,
     wait_for,
@@ -108,7 +109,7 @@ def data_present(client: sdk.ApiClient) -> Iterator[None]:
     try:
         key = unique("sdk-sweep")
         review = deploy(client, key, user_task_process(key).encode())
-        ids.append(review.id or "")
+        ids.append(required(review.id, "id"))
         variables = {
             "text": VariableValueDto(value="x", type="String"),
             "number": VariableValueDto(value=1.5, type="Double"),
@@ -128,17 +129,21 @@ def data_present(client: sdk.ApiClient) -> Iterator[None]:
             lambda: next(iter(TaskApi(client).get_tasks(process_instance_id=done.id)), None),
             "a task to complete",
         )
-        TaskApi(client).complete(task.id or "", CompleteTaskDto())
+        TaskApi(client).complete(required(task.id, "id"), CompleteTaskDto())
 
         message, topic = unique("sweep-message"), unique("sweep-topic")
         waiting = unique("sdk-sweep-msg")
-        ids.append(deploy(client, waiting, message_process(waiting, message).encode()).id or "")
+        ids.append(
+            required(deploy(client, waiting, message_process(waiting, message).encode()).id, "id")
+        )
         ProcessDefinitionApi(client).start_process_instance_by_key(
             waiting, StartProcessInstanceDto()
         )
         external = unique("sdk-sweep-ext")
         ids.append(
-            deploy(client, external, external_task_process(external, topic).encode()).id or ""
+            required(
+                deploy(client, external, external_task_process(external, topic).encode()).id, "id"
+            )
         )
         ProcessDefinitionApi(client).start_process_instance_by_key(
             external, StartProcessInstanceDto()

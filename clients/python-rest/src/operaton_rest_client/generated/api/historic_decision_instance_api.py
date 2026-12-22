@@ -25,7 +25,7 @@
 
 
 import warnings
-from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
+from pydantic import ConfigDict, validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, List, Optional, Tuple, Union
 from typing_extensions import Annotated
 
@@ -57,7 +57,7 @@ class HistoricDecisionInstanceApi:
         self.api_client = api_client
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_async(
         self,
         delete_historic_decision_instances_dto: Optional[DeleteHistoricDecisionInstancesDto] = None,
@@ -80,9 +80,9 @@ class HistoricDecisionInstanceApi:
 
         :param delete_historic_decision_instances_dto:
         :type delete_historic_decision_instances_dto: DeleteHistoricDecisionInstancesDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -127,7 +127,7 @@ class HistoricDecisionInstanceApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_async_with_http_info(
         self,
         delete_historic_decision_instances_dto: Optional[DeleteHistoricDecisionInstancesDto] = None,
@@ -150,9 +150,9 @@ class HistoricDecisionInstanceApi:
 
         :param delete_historic_decision_instances_dto:
         :type delete_historic_decision_instances_dto: DeleteHistoricDecisionInstancesDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -197,7 +197,7 @@ class HistoricDecisionInstanceApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_async_without_preload_content(
         self,
         delete_historic_decision_instances_dto: Optional[DeleteHistoricDecisionInstancesDto] = None,
@@ -220,9 +220,9 @@ class HistoricDecisionInstanceApi:
 
         :param delete_historic_decision_instances_dto:
         :type delete_historic_decision_instances_dto: DeleteHistoricDecisionInstancesDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -340,7 +340,7 @@ class HistoricDecisionInstanceApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_decision_instance(
         self,
         id: Annotated[StrictStr, Field(description="The id of the historic decision instance to be retrieved.")],
@@ -375,9 +375,9 @@ class HistoricDecisionInstanceApi:
         :type disable_binary_fetching: bool
         :param disable_custom_object_deserialization: Disables deserialization of input and output values that are custom objects. Value may only be `true`, as `false` is the default behavior.
         :type disable_custom_object_deserialization: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -426,7 +426,7 @@ class HistoricDecisionInstanceApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_decision_instance_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the historic decision instance to be retrieved.")],
@@ -461,9 +461,9 @@ class HistoricDecisionInstanceApi:
         :type disable_binary_fetching: bool
         :param disable_custom_object_deserialization: Disables deserialization of input and output values that are custom objects. Value may only be `true`, as `false` is the default behavior.
         :type disable_custom_object_deserialization: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -512,7 +512,7 @@ class HistoricDecisionInstanceApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_decision_instance_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the historic decision instance to be retrieved.")],
@@ -547,9 +547,9 @@ class HistoricDecisionInstanceApi:
         :type disable_binary_fetching: bool
         :param disable_custom_object_deserialization: Disables deserialization of input and output values that are custom objects. Value may only be `true`, as `false` is the default behavior.
         :type disable_custom_object_deserialization: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -678,7 +678,7 @@ class HistoricDecisionInstanceApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_decision_instances(
         self,
         decision_instance_id: Annotated[Optional[StrictStr], Field(description="Filter by decision instance id.")] = None,
@@ -797,9 +797,9 @@ class HistoricDecisionInstanceApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -876,7 +876,7 @@ class HistoricDecisionInstanceApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_decision_instances_with_http_info(
         self,
         decision_instance_id: Annotated[Optional[StrictStr], Field(description="Filter by decision instance id.")] = None,
@@ -995,9 +995,9 @@ class HistoricDecisionInstanceApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1074,7 +1074,7 @@ class HistoricDecisionInstanceApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_decision_instances_without_preload_content(
         self,
         decision_instance_id: Annotated[Optional[StrictStr], Field(description="Filter by decision instance id.")] = None,
@@ -1193,9 +1193,9 @@ class HistoricDecisionInstanceApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1492,7 +1492,7 @@ class HistoricDecisionInstanceApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_decision_instances_count(
         self,
         decision_instance_id: Annotated[Optional[StrictStr], Field(description="Filter by decision instance id.")] = None,
@@ -1587,9 +1587,9 @@ class HistoricDecisionInstanceApi:
         :type decision_requirements_definition_id: str
         :param decision_requirements_definition_key: Filter by the key of the decision requirements definition the instances belongs to.
         :type decision_requirements_definition_key: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1658,7 +1658,7 @@ class HistoricDecisionInstanceApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_decision_instances_count_with_http_info(
         self,
         decision_instance_id: Annotated[Optional[StrictStr], Field(description="Filter by decision instance id.")] = None,
@@ -1753,9 +1753,9 @@ class HistoricDecisionInstanceApi:
         :type decision_requirements_definition_id: str
         :param decision_requirements_definition_key: Filter by the key of the decision requirements definition the instances belongs to.
         :type decision_requirements_definition_key: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1824,7 +1824,7 @@ class HistoricDecisionInstanceApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_decision_instances_count_without_preload_content(
         self,
         decision_instance_id: Annotated[Optional[StrictStr], Field(description="Filter by decision instance id.")] = None,
@@ -1919,9 +1919,9 @@ class HistoricDecisionInstanceApi:
         :type decision_requirements_definition_id: str
         :param decision_requirements_definition_key: Filter by the key of the decision requirements definition the instances belongs to.
         :type decision_requirements_definition_key: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2170,7 +2170,7 @@ class HistoricDecisionInstanceApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_removal_time_async_historic_decision_instance(
         self,
         set_removal_time_to_historic_decision_instances_dto: Optional[SetRemovalTimeToHistoricDecisionInstancesDto] = None,
@@ -2193,9 +2193,9 @@ class HistoricDecisionInstanceApi:
 
         :param set_removal_time_to_historic_decision_instances_dto:
         :type set_removal_time_to_historic_decision_instances_dto: SetRemovalTimeToHistoricDecisionInstancesDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2240,7 +2240,7 @@ class HistoricDecisionInstanceApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_removal_time_async_historic_decision_instance_with_http_info(
         self,
         set_removal_time_to_historic_decision_instances_dto: Optional[SetRemovalTimeToHistoricDecisionInstancesDto] = None,
@@ -2263,9 +2263,9 @@ class HistoricDecisionInstanceApi:
 
         :param set_removal_time_to_historic_decision_instances_dto:
         :type set_removal_time_to_historic_decision_instances_dto: SetRemovalTimeToHistoricDecisionInstancesDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2310,7 +2310,7 @@ class HistoricDecisionInstanceApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_removal_time_async_historic_decision_instance_without_preload_content(
         self,
         set_removal_time_to_historic_decision_instances_dto: Optional[SetRemovalTimeToHistoricDecisionInstancesDto] = None,
@@ -2333,9 +2333,9 @@ class HistoricDecisionInstanceApi:
 
         :param set_removal_time_to_historic_decision_instances_dto:
         :type set_removal_time_to_historic_decision_instances_dto: SetRemovalTimeToHistoricDecisionInstancesDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single

@@ -88,3 +88,39 @@ def test_no_patch_version_of_the_engine_is_listed_in_the_readme_or_the_tests() -
     patch = re.compile(r"operaton/operaton:\d+\.\d+\.\d+")
     assert not patch.search((ROOT / "README.md").read_text())
     assert not patch.search((ROOT / "example" / "README.md").read_text())
+
+
+def test_the_sdist_holds_everything_the_tests_read() -> None:
+    """The tests of an unpacked sdist read these top-level files and folders of the package."""
+    include = re.search(
+        r"\[tool\.hatch\.build\.targets\.sdist\]\s*include = \[(.*?)\]",
+        (ROOT / "pyproject.toml").read_text(),
+        re.S,
+    )
+    assert include, "pyproject.toml has no sdist include list"
+    included = set(re.findall(r'"([^"]+)"', include.group(1)))
+    read: set[str] = set()
+    for test in (ROOT / "tests").glob("*.py"):
+        read |= set(
+            re.findall(r'(?:ROOT|parents\[1\]|EXAMPLE_ROOT)\s*/\s*"([\w.-]+)"', test.read_text())
+        )
+    assert {"example", "openapi", "extension.yml", "README.md"} <= read, read
+    assert read <= included, sorted(read - included)
+
+
+def test_the_readme_states_what_a_user_cannot_see_in_the_code() -> None:
+    readme = (ROOT / "README.md").read_text()
+    for sentence in (
+        'type="Date"',  # a datetime without it is stored as a String
+        "http_proxy",
+        "ignored",  # user info in a proxy URL
+        'allowed_methods=["GET"]',
+        "repeats every method",
+        "not the total time",
+        "never raises for a status",
+        "thread-safe",
+        'pip install "git+https://github.com/kthoms/operaton-extensions.git',
+        "Apache-2.0",
+        "synchronous only",
+    ):
+        assert sentence in readme, sentence

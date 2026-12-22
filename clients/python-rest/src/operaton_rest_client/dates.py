@@ -34,7 +34,8 @@ __all__ = ["OperatonDateTime", "format_datetime", "parse_datetime", "to_jsonable
 
 _PARSE = re.compile(
     r"(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?"
-    r"(?:(Z)|([+-])(\d{2}):?(\d{2}))"
+    r"(?:(Z)|([+-])(\d{2}):?(\d{2}))",
+    re.ASCII,
 )
 
 
@@ -89,13 +90,13 @@ def parse_datetime(text: str) -> datetime:
             f"{text!r} is not a date-time with an offset, as in 2030-01-23T13:42:42.000+0200"
         )
     year, month, day, hour, minute, second, fraction, zulu, sign, off_h, off_m = match.groups()
-    if zulu:
-        zone = timezone.utc
-    else:
-        delta = timedelta(hours=int(off_h), minutes=int(off_m))
-        zone = timezone(-delta if sign == "-" else delta)
     microsecond = int((fraction or "").ljust(6, "0")[:6])
     try:
+        if zulu:
+            zone = timezone.utc
+        else:
+            delta = timedelta(hours=int(off_h), minutes=int(off_m))
+            zone = timezone(-delta if sign == "-" else delta)
         return datetime(
             int(year), int(month), int(day), int(hour), int(minute), int(second), microsecond, zone
         )

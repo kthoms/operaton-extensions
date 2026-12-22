@@ -25,7 +25,7 @@
 
 
 import warnings
-from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
+from pydantic import ConfigDict, validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, List, Optional, Tuple, Union
 from typing_extensions import Annotated
 
@@ -57,7 +57,7 @@ class IdentityApi:
         self.api_client = api_client
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def check_password(
         self,
         password_policy_request_dto: Optional[PasswordPolicyRequestDto] = None,
@@ -80,9 +80,9 @@ class IdentityApi:
 
         :param password_policy_request_dto:
         :type password_policy_request_dto: PasswordPolicyRequestDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -127,7 +127,7 @@ class IdentityApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def check_password_with_http_info(
         self,
         password_policy_request_dto: Optional[PasswordPolicyRequestDto] = None,
@@ -150,9 +150,9 @@ class IdentityApi:
 
         :param password_policy_request_dto:
         :type password_policy_request_dto: PasswordPolicyRequestDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -197,7 +197,7 @@ class IdentityApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def check_password_without_preload_content(
         self,
         password_policy_request_dto: Optional[PasswordPolicyRequestDto] = None,
@@ -220,9 +220,9 @@ class IdentityApi:
 
         :param password_policy_request_dto:
         :type password_policy_request_dto: PasswordPolicyRequestDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -340,7 +340,7 @@ class IdentityApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_group_info(
         self,
         user_id: Annotated[StrictStr, Field(description="The id of the user to get the groups for.")],
@@ -363,9 +363,9 @@ class IdentityApi:
 
         :param user_id: The id of the user to get the groups for. (required)
         :type user_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -410,7 +410,7 @@ class IdentityApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_group_info_with_http_info(
         self,
         user_id: Annotated[StrictStr, Field(description="The id of the user to get the groups for.")],
@@ -433,9 +433,9 @@ class IdentityApi:
 
         :param user_id: The id of the user to get the groups for. (required)
         :type user_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -480,7 +480,7 @@ class IdentityApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_group_info_without_preload_content(
         self,
         user_id: Annotated[StrictStr, Field(description="The id of the user to get the groups for.")],
@@ -503,9 +503,9 @@ class IdentityApi:
 
         :param user_id: The id of the user to get the groups for. (required)
         :type user_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -612,7 +612,7 @@ class IdentityApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_password_policy(
         self,
         _request_timeout: Union[
@@ -632,9 +632,9 @@ class IdentityApi:
 
         A password policy consists of a list of rules that new passwords must follow to be policy compliant. This end point returns a JSON representation of the list of policy rules. More information on password policies in Operaton can be found in the password policy [user guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/password-policy/) and in the [security instructions](https://docs.operaton.org/docs/documentation/user-guide/security/).
 
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -678,7 +678,7 @@ class IdentityApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_password_policy_with_http_info(
         self,
         _request_timeout: Union[
@@ -698,9 +698,9 @@ class IdentityApi:
 
         A password policy consists of a list of rules that new passwords must follow to be policy compliant. This end point returns a JSON representation of the list of policy rules. More information on password policies in Operaton can be found in the password policy [user guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/password-policy/) and in the [security instructions](https://docs.operaton.org/docs/documentation/user-guide/security/).
 
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -744,7 +744,7 @@ class IdentityApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_password_policy_without_preload_content(
         self,
         _request_timeout: Union[
@@ -764,9 +764,9 @@ class IdentityApi:
 
         A password policy consists of a list of rules that new passwords must follow to be policy compliant. This end point returns a JSON representation of the list of policy rules. More information on password policies in Operaton can be found in the password policy [user guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/password-policy/) and in the [security instructions](https://docs.operaton.org/docs/documentation/user-guide/security/).
 
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -867,7 +867,7 @@ class IdentityApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def verify_user(
         self,
         basic_user_credentials_dto: Optional[BasicUserCredentialsDto] = None,
@@ -890,9 +890,9 @@ class IdentityApi:
 
         :param basic_user_credentials_dto:
         :type basic_user_credentials_dto: BasicUserCredentialsDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -937,7 +937,7 @@ class IdentityApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def verify_user_with_http_info(
         self,
         basic_user_credentials_dto: Optional[BasicUserCredentialsDto] = None,
@@ -960,9 +960,9 @@ class IdentityApi:
 
         :param basic_user_credentials_dto:
         :type basic_user_credentials_dto: BasicUserCredentialsDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1007,7 +1007,7 @@ class IdentityApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def verify_user_without_preload_content(
         self,
         basic_user_credentials_dto: Optional[BasicUserCredentialsDto] = None,
@@ -1030,9 +1030,9 @@ class IdentityApi:
 
         :param basic_user_credentials_dto:
         :type basic_user_credentials_dto: BasicUserCredentialsDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single

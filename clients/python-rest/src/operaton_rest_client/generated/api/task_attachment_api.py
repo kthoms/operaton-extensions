@@ -25,7 +25,7 @@
 
 
 import warnings
-from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
+from pydantic import ConfigDict, validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, List, Optional, Tuple, Union
 from typing_extensions import Annotated
 
@@ -52,7 +52,7 @@ class TaskAttachmentApi:
         self.api_client = api_client
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def add_attachment(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to add the attachment to.")],
@@ -90,9 +90,9 @@ class TaskAttachmentApi:
         :type url: str
         :param content: The content of the attachment.
         :type content: bytes
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -143,7 +143,7 @@ class TaskAttachmentApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def add_attachment_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to add the attachment to.")],
@@ -181,9 +181,9 @@ class TaskAttachmentApi:
         :type url: str
         :param content: The content of the attachment.
         :type content: bytes
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -234,7 +234,7 @@ class TaskAttachmentApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def add_attachment_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to add the attachment to.")],
@@ -272,9 +272,9 @@ class TaskAttachmentApi:
         :type url: str
         :param content: The content of the attachment.
         :type content: bytes
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -413,7 +413,7 @@ class TaskAttachmentApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_attachment(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task.")],
@@ -439,9 +439,9 @@ class TaskAttachmentApi:
         :type id: str
         :param attachment_id: The id of the attachment to be removed. (required)
         :type attachment_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -488,7 +488,7 @@ class TaskAttachmentApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_attachment_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task.")],
@@ -514,9 +514,9 @@ class TaskAttachmentApi:
         :type id: str
         :param attachment_id: The id of the attachment to be removed. (required)
         :type attachment_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -563,7 +563,7 @@ class TaskAttachmentApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_attachment_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task.")],
@@ -589,9 +589,9 @@ class TaskAttachmentApi:
         :type id: str
         :param attachment_id: The id of the attachment to be removed. (required)
         :type attachment_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -701,7 +701,7 @@ class TaskAttachmentApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_attachment(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task.")],
@@ -727,9 +727,9 @@ class TaskAttachmentApi:
         :type id: str
         :param attachment_id: The id of the attachment to be retrieved. (required)
         :type attachment_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -775,7 +775,7 @@ class TaskAttachmentApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_attachment_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task.")],
@@ -801,9 +801,9 @@ class TaskAttachmentApi:
         :type id: str
         :param attachment_id: The id of the attachment to be retrieved. (required)
         :type attachment_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -849,7 +849,7 @@ class TaskAttachmentApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_attachment_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task.")],
@@ -875,9 +875,9 @@ class TaskAttachmentApi:
         :type id: str
         :param attachment_id: The id of the attachment to be retrieved. (required)
         :type attachment_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -986,7 +986,7 @@ class TaskAttachmentApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_attachment_data(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task.")],
@@ -1012,9 +1012,9 @@ class TaskAttachmentApi:
         :type id: str
         :param attachment_id: The id of the attachment to be retrieved. (required)
         :type attachment_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1060,7 +1060,7 @@ class TaskAttachmentApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_attachment_data_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task.")],
@@ -1086,9 +1086,9 @@ class TaskAttachmentApi:
         :type id: str
         :param attachment_id: The id of the attachment to be retrieved. (required)
         :type attachment_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1134,7 +1134,7 @@ class TaskAttachmentApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_attachment_data_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task.")],
@@ -1160,9 +1160,9 @@ class TaskAttachmentApi:
         :type id: str
         :param attachment_id: The id of the attachment to be retrieved. (required)
         :type attachment_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1273,7 +1273,7 @@ class TaskAttachmentApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_attachments(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to retrieve the attachments for.")],
@@ -1296,9 +1296,9 @@ class TaskAttachmentApi:
 
         :param id: The id of the task to retrieve the attachments for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1343,7 +1343,7 @@ class TaskAttachmentApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_attachments_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to retrieve the attachments for.")],
@@ -1366,9 +1366,9 @@ class TaskAttachmentApi:
 
         :param id: The id of the task to retrieve the attachments for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1413,7 +1413,7 @@ class TaskAttachmentApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_attachments_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to retrieve the attachments for.")],
@@ -1436,9 +1436,9 @@ class TaskAttachmentApi:
 
         :param id: The id of the task to retrieve the attachments for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single

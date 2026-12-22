@@ -36,6 +36,8 @@ from typing import Any, ClassVar, Dict, List, Optional
 from typing import Optional, Set
 from typing_extensions import Self
 from operaton_rest_client.dates import to_jsonable_python
+from operaton_rest_client.safety import check_variable_value
+from pydantic import field_validator
 
 class TriggerVariableValueDto(BaseModel):
     """
@@ -47,10 +49,16 @@ class TriggerVariableValueDto(BaseModel):
     local: Optional[StrictBool] = Field(default=None, description="Indicates whether the variable should be a local variable or not. If set to true, the variable becomes a local variable of the execution entering the target activity.")
     __properties: ClassVar[List[str]] = ["value", "type", "valueInfo", "local"]
 
+    @field_validator('value')
+    @classmethod
+    def _value_is_json(cls, value):
+        return check_variable_value(value)
+
     model_config = ConfigDict(
         validate_by_name=True,
         validate_by_alias=True,
         validate_assignment=True,
+        hide_input_in_errors=True,
         protected_namespaces=(),
     )
 

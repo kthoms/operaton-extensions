@@ -25,7 +25,7 @@
 
 
 import warnings
-from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
+from pydantic import ConfigDict, validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, List, Optional, Tuple, Union
 from typing_extensions import Annotated
 
@@ -61,7 +61,7 @@ class JobApi:
         self.api_client = api_client
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_job(
         self,
         id: Annotated[StrictStr, Field(description="The id of the job to be deleted.")],
@@ -84,9 +84,9 @@ class JobApi:
 
         :param id: The id of the job to be deleted. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -131,7 +131,7 @@ class JobApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_job_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the job to be deleted.")],
@@ -154,9 +154,9 @@ class JobApi:
 
         :param id: The id of the job to be deleted. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -201,7 +201,7 @@ class JobApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_job_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the job to be deleted.")],
@@ -224,9 +224,9 @@ class JobApi:
 
         :param id: The id of the job to be deleted. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -331,7 +331,7 @@ class JobApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def execute_job(
         self,
         id: Annotated[StrictStr, Field(description="The id of the job to be executed.")],
@@ -354,9 +354,9 @@ class JobApi:
 
         :param id: The id of the job to be executed. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -401,7 +401,7 @@ class JobApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def execute_job_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the job to be executed.")],
@@ -424,9 +424,9 @@ class JobApi:
 
         :param id: The id of the job to be executed. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -471,7 +471,7 @@ class JobApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def execute_job_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the job to be executed.")],
@@ -494,9 +494,9 @@ class JobApi:
 
         :param id: The id of the job to be executed. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -601,7 +601,7 @@ class JobApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_job(
         self,
         id: Annotated[StrictStr, Field(description="The id of the job to be retrieved.")],
@@ -624,9 +624,9 @@ class JobApi:
 
         :param id: The id of the job to be retrieved. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -671,7 +671,7 @@ class JobApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_job_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the job to be retrieved.")],
@@ -694,9 +694,9 @@ class JobApi:
 
         :param id: The id of the job to be retrieved. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -741,7 +741,7 @@ class JobApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_job_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the job to be retrieved.")],
@@ -764,9 +764,9 @@ class JobApi:
 
         :param id: The id of the job to be retrieved. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -871,7 +871,7 @@ class JobApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_jobs(
         self,
         job_id: Annotated[Optional[StrictStr], Field(description="Filter by job id.")] = None,
@@ -984,9 +984,9 @@ class JobApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1061,7 +1061,7 @@ class JobApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_jobs_with_http_info(
         self,
         job_id: Annotated[Optional[StrictStr], Field(description="Filter by job id.")] = None,
@@ -1174,9 +1174,9 @@ class JobApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1251,7 +1251,7 @@ class JobApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_jobs_without_preload_content(
         self,
         job_id: Annotated[Optional[StrictStr], Field(description="Filter by job id.")] = None,
@@ -1364,9 +1364,9 @@ class JobApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1653,7 +1653,7 @@ class JobApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_jobs_count(
         self,
         job_id: Annotated[Optional[StrictStr], Field(description="Filter by job id.")] = None,
@@ -1754,9 +1754,9 @@ class JobApi:
         :type include_jobs_without_tenant_id: bool
         :param acquired: Only select jobs which are acquired, i.e.,  lock expiration date is not null, lock expiration date is in future. Value may only be `true`, as `false` is the default behavior. This does not take account if the job is suspended. This filter can be used with the suspension filter.
         :type acquired: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1827,7 +1827,7 @@ class JobApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_jobs_count_with_http_info(
         self,
         job_id: Annotated[Optional[StrictStr], Field(description="Filter by job id.")] = None,
@@ -1928,9 +1928,9 @@ class JobApi:
         :type include_jobs_without_tenant_id: bool
         :param acquired: Only select jobs which are acquired, i.e.,  lock expiration date is not null, lock expiration date is in future. Value may only be `true`, as `false` is the default behavior. This does not take account if the job is suspended. This filter can be used with the suspension filter.
         :type acquired: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2001,7 +2001,7 @@ class JobApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_jobs_count_without_preload_content(
         self,
         job_id: Annotated[Optional[StrictStr], Field(description="Filter by job id.")] = None,
@@ -2102,9 +2102,9 @@ class JobApi:
         :type include_jobs_without_tenant_id: bool
         :param acquired: Only select jobs which are acquired, i.e.,  lock expiration date is not null, lock expiration date is in future. Value may only be `true`, as `false` is the default behavior. This does not take account if the job is suspended. This filter can be used with the suspension filter.
         :type acquired: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2367,7 +2367,7 @@ class JobApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_stacktrace(
         self,
         id: Annotated[StrictStr, Field(description="The id of the job to get the exception stacktrace for.")],
@@ -2390,9 +2390,9 @@ class JobApi:
 
         :param id: The id of the job to get the exception stacktrace for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2437,7 +2437,7 @@ class JobApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_stacktrace_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the job to get the exception stacktrace for.")],
@@ -2460,9 +2460,9 @@ class JobApi:
 
         :param id: The id of the job to get the exception stacktrace for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2507,7 +2507,7 @@ class JobApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_stacktrace_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the job to get the exception stacktrace for.")],
@@ -2530,9 +2530,9 @@ class JobApi:
 
         :param id: The id of the job to get the exception stacktrace for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2638,7 +2638,7 @@ class JobApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_jobs(
         self,
         first_result: Annotated[Optional[StrictInt], Field(description="Pagination of results. Specifies the index of the first result to return.")] = None,
@@ -2667,9 +2667,9 @@ class JobApi:
         :type max_results: int
         :param job_query_dto:
         :type job_query_dto: JobQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2716,7 +2716,7 @@ class JobApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_jobs_with_http_info(
         self,
         first_result: Annotated[Optional[StrictInt], Field(description="Pagination of results. Specifies the index of the first result to return.")] = None,
@@ -2745,9 +2745,9 @@ class JobApi:
         :type max_results: int
         :param job_query_dto:
         :type job_query_dto: JobQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2794,7 +2794,7 @@ class JobApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_jobs_without_preload_content(
         self,
         first_result: Annotated[Optional[StrictInt], Field(description="Pagination of results. Specifies the index of the first result to return.")] = None,
@@ -2823,9 +2823,9 @@ class JobApi:
         :type max_results: int
         :param job_query_dto:
         :type job_query_dto: JobQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2955,7 +2955,7 @@ class JobApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_jobs_count(
         self,
         job_query_dto: Optional[JobQueryDto] = None,
@@ -2978,9 +2978,9 @@ class JobApi:
 
         :param job_query_dto:
         :type job_query_dto: JobQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3025,7 +3025,7 @@ class JobApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_jobs_count_with_http_info(
         self,
         job_query_dto: Optional[JobQueryDto] = None,
@@ -3048,9 +3048,9 @@ class JobApi:
 
         :param job_query_dto:
         :type job_query_dto: JobQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3095,7 +3095,7 @@ class JobApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_jobs_count_without_preload_content(
         self,
         job_query_dto: Optional[JobQueryDto] = None,
@@ -3118,9 +3118,9 @@ class JobApi:
 
         :param job_query_dto:
         :type job_query_dto: JobQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3238,7 +3238,7 @@ class JobApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def recalculate_duedate(
         self,
         id: Annotated[StrictStr, Field(description="The id of the job to be updated.")],
@@ -3264,9 +3264,9 @@ class JobApi:
         :type id: str
         :param creation_date_based: Recalculate the due date based on the creation date of the job or the current date. Value may only be `false`, as `true` is the default behavior. 
         :type creation_date_based: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3312,7 +3312,7 @@ class JobApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def recalculate_duedate_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the job to be updated.")],
@@ -3338,9 +3338,9 @@ class JobApi:
         :type id: str
         :param creation_date_based: Recalculate the due date based on the creation date of the job or the current date. Value may only be `false`, as `true` is the default behavior. 
         :type creation_date_based: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3386,7 +3386,7 @@ class JobApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def recalculate_duedate_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the job to be updated.")],
@@ -3412,9 +3412,9 @@ class JobApi:
         :type id: str
         :param creation_date_based: Recalculate the due date based on the creation date of the job or the current date. Value may only be `false`, as `true` is the default behavior. 
         :type creation_date_based: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3525,7 +3525,7 @@ class JobApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_job_duedate(
         self,
         id: Annotated[StrictStr, Field(description="The id of the job to be updated.")],
@@ -3551,9 +3551,9 @@ class JobApi:
         :type id: str
         :param job_duedate_dto:
         :type job_duedate_dto: JobDuedateDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3599,7 +3599,7 @@ class JobApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_job_duedate_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the job to be updated.")],
@@ -3625,9 +3625,9 @@ class JobApi:
         :type id: str
         :param job_duedate_dto:
         :type job_duedate_dto: JobDuedateDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3673,7 +3673,7 @@ class JobApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_job_duedate_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the job to be updated.")],
@@ -3699,9 +3699,9 @@ class JobApi:
         :type id: str
         :param job_duedate_dto:
         :type job_duedate_dto: JobDuedateDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3823,7 +3823,7 @@ class JobApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_job_priority(
         self,
         id: Annotated[StrictStr, Field(description="The id of the job to be updated.")],
@@ -3849,9 +3849,9 @@ class JobApi:
         :type id: str
         :param priority_dto:
         :type priority_dto: PriorityDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3897,7 +3897,7 @@ class JobApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_job_priority_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the job to be updated.")],
@@ -3923,9 +3923,9 @@ class JobApi:
         :type id: str
         :param priority_dto:
         :type priority_dto: PriorityDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3971,7 +3971,7 @@ class JobApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_job_priority_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the job to be updated.")],
@@ -3997,9 +3997,9 @@ class JobApi:
         :type id: str
         :param priority_dto:
         :type priority_dto: PriorityDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4121,7 +4121,7 @@ class JobApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_job_retries(
         self,
         id: Annotated[StrictStr, Field(description="The id of the job to be updated.")],
@@ -4147,9 +4147,9 @@ class JobApi:
         :type id: str
         :param job_retries_dto:
         :type job_retries_dto: JobRetriesDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4195,7 +4195,7 @@ class JobApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_job_retries_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the job to be updated.")],
@@ -4221,9 +4221,9 @@ class JobApi:
         :type id: str
         :param job_retries_dto:
         :type job_retries_dto: JobRetriesDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4269,7 +4269,7 @@ class JobApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_job_retries_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the job to be updated.")],
@@ -4295,9 +4295,9 @@ class JobApi:
         :type id: str
         :param job_retries_dto:
         :type job_retries_dto: JobRetriesDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4419,7 +4419,7 @@ class JobApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_job_retries_async_operation(
         self,
         set_job_retries_dto: Optional[SetJobRetriesDto] = None,
@@ -4442,9 +4442,9 @@ class JobApi:
 
         :param set_job_retries_dto:
         :type set_job_retries_dto: SetJobRetriesDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4489,7 +4489,7 @@ class JobApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_job_retries_async_operation_with_http_info(
         self,
         set_job_retries_dto: Optional[SetJobRetriesDto] = None,
@@ -4512,9 +4512,9 @@ class JobApi:
 
         :param set_job_retries_dto:
         :type set_job_retries_dto: SetJobRetriesDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4559,7 +4559,7 @@ class JobApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_job_retries_async_operation_without_preload_content(
         self,
         set_job_retries_dto: Optional[SetJobRetriesDto] = None,
@@ -4582,9 +4582,9 @@ class JobApi:
 
         :param set_job_retries_dto:
         :type set_job_retries_dto: SetJobRetriesDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4702,7 +4702,7 @@ class JobApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_job_suspension_state(
         self,
         id: Annotated[StrictStr, Field(description="The id of the job to activate or suspend.")],
@@ -4728,9 +4728,9 @@ class JobApi:
         :type id: str
         :param suspension_state_dto:
         :type suspension_state_dto: SuspensionStateDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4775,7 +4775,7 @@ class JobApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_job_suspension_state_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the job to activate or suspend.")],
@@ -4801,9 +4801,9 @@ class JobApi:
         :type id: str
         :param suspension_state_dto:
         :type suspension_state_dto: SuspensionStateDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4848,7 +4848,7 @@ class JobApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_job_suspension_state_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the job to activate or suspend.")],
@@ -4874,9 +4874,9 @@ class JobApi:
         :type id: str
         :param suspension_state_dto:
         :type suspension_state_dto: SuspensionStateDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4997,7 +4997,7 @@ class JobApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_suspension_state_by(
         self,
         job_suspension_state_dto: Optional[JobSuspensionStateDto] = None,
@@ -5020,9 +5020,9 @@ class JobApi:
 
         :param job_suspension_state_dto:
         :type job_suspension_state_dto: JobSuspensionStateDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -5067,7 +5067,7 @@ class JobApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_suspension_state_by_with_http_info(
         self,
         job_suspension_state_dto: Optional[JobSuspensionStateDto] = None,
@@ -5090,9 +5090,9 @@ class JobApi:
 
         :param job_suspension_state_dto:
         :type job_suspension_state_dto: JobSuspensionStateDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -5137,7 +5137,7 @@ class JobApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_suspension_state_by_without_preload_content(
         self,
         job_suspension_state_dto: Optional[JobSuspensionStateDto] = None,
@@ -5160,9 +5160,9 @@ class JobApi:
 
         :param job_suspension_state_dto:
         :type job_suspension_state_dto: JobSuspensionStateDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single

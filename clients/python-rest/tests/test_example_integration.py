@@ -30,7 +30,7 @@ from operaton_rest_client.generated import (
     TaskApi,
 )
 from operaton_rest_client.generated.exceptions import NotFoundException
-from tests.support import new_client
+from tests.support import new_client, required
 
 pytestmark = pytest.mark.integration
 
@@ -72,7 +72,7 @@ def test_invoice_approval_example_end_to_end(capsys: pytest.CaptureFixture[str])
             activities = HistoricActivityInstanceApi(client).get_historic_activity_instances(
                 process_instance_id=instance_id
             )
-            return {a.activity_id or "" for a in activities}
+            return {required(a.activity_id, "activity id") for a in activities}
 
         assert "invoiceApproved" in ended(approved_id)
         assert "invoiceRejected" in ended(rejected_id)

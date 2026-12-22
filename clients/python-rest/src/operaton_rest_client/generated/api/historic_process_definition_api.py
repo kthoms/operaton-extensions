@@ -25,7 +25,7 @@
 
 
 import warnings
-from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
+from pydantic import ConfigDict, validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, List, Optional, Tuple, Union
 from typing_extensions import Annotated
 
@@ -55,7 +55,7 @@ class HistoricProcessDefinitionApi:
         self.api_client = api_client
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_cleanable_historic_process_instance_report(
         self,
         process_definition_id_in: Annotated[Optional[StrictStr], Field(description="Filter by process definition ids. Must be a comma-separated list of process definition ids.")] = None,
@@ -102,9 +102,9 @@ class HistoricProcessDefinitionApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -156,7 +156,7 @@ class HistoricProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_cleanable_historic_process_instance_report_with_http_info(
         self,
         process_definition_id_in: Annotated[Optional[StrictStr], Field(description="Filter by process definition ids. Must be a comma-separated list of process definition ids.")] = None,
@@ -203,9 +203,9 @@ class HistoricProcessDefinitionApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -257,7 +257,7 @@ class HistoricProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_cleanable_historic_process_instance_report_without_preload_content(
         self,
         process_definition_id_in: Annotated[Optional[StrictStr], Field(description="Filter by process definition ids. Must be a comma-separated list of process definition ids.")] = None,
@@ -304,9 +304,9 @@ class HistoricProcessDefinitionApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -460,7 +460,7 @@ class HistoricProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_cleanable_historic_process_instance_report_count(
         self,
         process_definition_id_in: Annotated[Optional[StrictStr], Field(description="Filter by process definition ids. Must be a comma-separated list of process definition ids.")] = None,
@@ -495,9 +495,9 @@ class HistoricProcessDefinitionApi:
         :type without_tenant_id: bool
         :param compact: Only include process instances which have more than zero finished instances. Value may only be `true`, as `false` is the default behavior.
         :type compact: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -545,7 +545,7 @@ class HistoricProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_cleanable_historic_process_instance_report_count_with_http_info(
         self,
         process_definition_id_in: Annotated[Optional[StrictStr], Field(description="Filter by process definition ids. Must be a comma-separated list of process definition ids.")] = None,
@@ -580,9 +580,9 @@ class HistoricProcessDefinitionApi:
         :type without_tenant_id: bool
         :param compact: Only include process instances which have more than zero finished instances. Value may only be `true`, as `false` is the default behavior.
         :type compact: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -630,7 +630,7 @@ class HistoricProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_cleanable_historic_process_instance_report_count_without_preload_content(
         self,
         process_definition_id_in: Annotated[Optional[StrictStr], Field(description="Filter by process definition ids. Must be a comma-separated list of process definition ids.")] = None,
@@ -665,9 +665,9 @@ class HistoricProcessDefinitionApi:
         :type without_tenant_id: bool
         :param compact: Only include process instances which have more than zero finished instances. Value may only be `true`, as `false` is the default behavior.
         :type compact: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -797,7 +797,7 @@ class HistoricProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_activity_statistics(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition.")],
@@ -853,9 +853,9 @@ class HistoricProcessDefinitionApi:
         :type sort_by: str
         :param sort_order: Sort the results in a given order. Values may be asc for ascending order or desc for descending order. Must be used in conjunction with the sortBy parameter.
         :type sort_order: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -911,7 +911,7 @@ class HistoricProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_activity_statistics_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition.")],
@@ -967,9 +967,9 @@ class HistoricProcessDefinitionApi:
         :type sort_by: str
         :param sort_order: Sort the results in a given order. Values may be asc for ascending order or desc for descending order. Must be used in conjunction with the sortBy parameter.
         :type sort_order: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1025,7 +1025,7 @@ class HistoricProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_activity_statistics_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition.")],
@@ -1081,9 +1081,9 @@ class HistoricProcessDefinitionApi:
         :type sort_by: str
         :param sort_order: Sort the results in a given order. Values may be asc for ascending order or desc for descending order. Must be used in conjunction with the sortBy parameter.
         :type sort_order: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single

@@ -36,6 +36,8 @@ from typing import Any, ClassVar, Dict, List, Optional
 from typing import Optional, Set
 from typing_extensions import Self
 from operaton_rest_client.dates import to_jsonable_python
+from operaton_rest_client.safety import check_variable_value
+from pydantic import field_validator
 
 class VariableValueDto(BaseModel):
     """
@@ -46,10 +48,16 @@ class VariableValueDto(BaseModel):
     value_info: Optional[Dict[str, Any]] = Field(default=None, description="A JSON object containing additional, value-type-dependent properties. For serialized variables of type Object, the following properties can be provided:  * `objectTypeName`: A string representation of the object's type name. * `serializationDataFormat`: The serialization format used to store the variable.  For serialized variables of type File, the following properties can be provided:  * `filename`: The name of the file. This is not the variable name but the name that will be used when downloading the file again. * `mimetype`: The MIME type of the file that is being uploaded. * `encoding`: The encoding of the file that is being uploaded.  The following property can be provided for all value types:  * `transient`: Indicates whether the variable should be transient or not. See [documentation](https://docs.operaton.org/docs/documentation/user-guide/process-engine/variables#transient-variables) for more informations. (Not applicable for `decision-definition`, ` /process-instance/variables-async`, and `/migration/executeAsync` endpoints)", alias="valueInfo")
     __properties: ClassVar[List[str]] = ["value", "type", "valueInfo"]
 
+    @field_validator('value')
+    @classmethod
+    def _value_is_json(cls, value):
+        return check_variable_value(value)
+
     model_config = ConfigDict(
         validate_by_name=True,
         validate_by_alias=True,
         validate_assignment=True,
+        hide_input_in_errors=True,
         protected_namespaces=(),
     )
 

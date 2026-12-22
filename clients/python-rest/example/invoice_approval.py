@@ -27,6 +27,7 @@ from __future__ import annotations
 import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import TypeVar
 
 import operaton_rest_client as operaton
 from operaton_rest_client.generated import (
@@ -42,6 +43,7 @@ from operaton_rest_client.generated import (
 )
 from operaton_rest_client.generated.exceptions import NotFoundException
 
+T = TypeVar("T")
 HERE = Path(__file__).parent
 PROCESS_KEY = "invoice-approval"
 
@@ -57,6 +59,13 @@ def build_client() -> operaton.ApiClient:
     )
 
 
+def required(value: T | None, what: str) -> T:
+    """The engine always answers these fields; a missing one is an error, not an empty default."""
+    if value is None:
+        raise RuntimeError(f"the engine answered no {what}")
+    return value
+
+
 def deploy(client: operaton.ApiClient) -> str:
     """Deploy the model (the file part is its name and bytes); returns the deployment id."""
     bpmn = HERE / "invoice-approval.bpmn"
@@ -65,8 +74,7 @@ def deploy(client: operaton.ApiClient) -> str:
         deploy_changed_only=True,
         data=(bpmn.name, bpmn.read_bytes()),
     )
-    assert deployment.id
-    return deployment.id
+    return required(deployment.id, "deployment id")
 
 
 def start(client: operaton.ApiClient, invoice_number: str, amount: float) -> str:
@@ -82,8 +90,7 @@ def start(client: operaton.ApiClient, invoice_number: str, amount: float) -> str
             },
         ),
     )
-    assert instance.id
-    return instance.id
+    return required(instance.id, "process instance id")
 
 
 def approve(client: operaton.ApiClient, instance_id: str, approved: bool) -> datetime:
@@ -91,17 +98,16 @@ def approve(client: operaton.ApiClient, instance_id: str, approved: bool) -> dat
     as the engine stored it (milliseconds)."""
     tasks = TaskApi(client)
     (task,) = tasks.get_tasks(process_instance_id=instance_id, candidate_group="accounting")
-    assert task.id
+    task_id = required(task.id, "task id")
     due = datetime.now(timezone.utc) + timedelta(days=3)
     # PUT /task/{id} replaces the whole task: start from the task that was read, so that the
     # assignee, owner, description, follow-up date and priority are kept
-    update = TaskDto.from_dict(task.to_dict())
+    update = TaskDto.model_validate(task.to_dict())
     update.due = due
-    tasks.update_task(task.id, task_dto=update)
-    stored = tasks.get_task(task.id).due
-    assert stored is not None
+    tasks.update_task(task_id, task_dto=update)
+    stored = required(tasks.get_task(task_id).due, "due date")
     tasks.complete(
-        task.id,
+        task_id,
         CompleteTaskDto(variables={"approved": VariableValueDto(value=approved, type="Boolean")}),
     )
     return stored
@@ -113,7 +119,10 @@ def history(client: operaton.ApiClient, instance_id: str) -> tuple[str, dict[str
     variables = HistoricVariableInstanceApi(client).get_historic_variable_instances(
         process_instance_id=instance_id
     )
-    return instance.state or "", {v.name or "": v.value for v in variables}
+    return (
+        required(instance.state, "state"),
+        {required(v.name, "variable name"): v.value for v in variables},
+    )
 
 
 def main() -> None:

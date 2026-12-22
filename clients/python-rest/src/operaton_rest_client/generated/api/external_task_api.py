@@ -25,7 +25,7 @@
 
 
 import warnings
-from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
+from pydantic import ConfigDict, validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, List, Optional, Tuple, Union
 from typing_extensions import Annotated
 
@@ -66,7 +66,7 @@ class ExternalTaskApi:
         self.api_client = api_client
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def complete_external_task_resource(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to complete.")],
@@ -92,9 +92,9 @@ class ExternalTaskApi:
         :type id: str
         :param complete_external_task_dto:
         :type complete_external_task_dto: CompleteExternalTaskDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -141,7 +141,7 @@ class ExternalTaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def complete_external_task_resource_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to complete.")],
@@ -167,9 +167,9 @@ class ExternalTaskApi:
         :type id: str
         :param complete_external_task_dto:
         :type complete_external_task_dto: CompleteExternalTaskDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -216,7 +216,7 @@ class ExternalTaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def complete_external_task_resource_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to complete.")],
@@ -242,9 +242,9 @@ class ExternalTaskApi:
         :type id: str
         :param complete_external_task_dto:
         :type complete_external_task_dto: CompleteExternalTaskDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -367,7 +367,7 @@ class ExternalTaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def extend_lock(
         self,
         id: Annotated[StrictStr, Field(description="The id of the external task.")],
@@ -393,9 +393,9 @@ class ExternalTaskApi:
         :type id: str
         :param extend_lock_on_external_task_dto:
         :type extend_lock_on_external_task_dto: ExtendLockOnExternalTaskDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -442,7 +442,7 @@ class ExternalTaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def extend_lock_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the external task.")],
@@ -468,9 +468,9 @@ class ExternalTaskApi:
         :type id: str
         :param extend_lock_on_external_task_dto:
         :type extend_lock_on_external_task_dto: ExtendLockOnExternalTaskDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -517,7 +517,7 @@ class ExternalTaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def extend_lock_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the external task.")],
@@ -543,9 +543,9 @@ class ExternalTaskApi:
         :type id: str
         :param extend_lock_on_external_task_dto:
         :type extend_lock_on_external_task_dto: ExtendLockOnExternalTaskDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -668,7 +668,7 @@ class ExternalTaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def fetch_and_lock(
         self,
         fetch_external_tasks_dto: Optional[FetchExternalTasksDto] = None,
@@ -691,9 +691,9 @@ class ExternalTaskApi:
 
         :param fetch_external_tasks_dto:
         :type fetch_external_tasks_dto: FetchExternalTasksDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -738,7 +738,7 @@ class ExternalTaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def fetch_and_lock_with_http_info(
         self,
         fetch_external_tasks_dto: Optional[FetchExternalTasksDto] = None,
@@ -761,9 +761,9 @@ class ExternalTaskApi:
 
         :param fetch_external_tasks_dto:
         :type fetch_external_tasks_dto: FetchExternalTasksDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -808,7 +808,7 @@ class ExternalTaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def fetch_and_lock_without_preload_content(
         self,
         fetch_external_tasks_dto: Optional[FetchExternalTasksDto] = None,
@@ -831,9 +831,9 @@ class ExternalTaskApi:
 
         :param fetch_external_tasks_dto:
         :type fetch_external_tasks_dto: FetchExternalTasksDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -951,7 +951,7 @@ class ExternalTaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_external_task(
         self,
         id: Annotated[StrictStr, Field(description="The id of the external task to be retrieved.")],
@@ -974,9 +974,9 @@ class ExternalTaskApi:
 
         :param id: The id of the external task to be retrieved. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1021,7 +1021,7 @@ class ExternalTaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_external_task_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the external task to be retrieved.")],
@@ -1044,9 +1044,9 @@ class ExternalTaskApi:
 
         :param id: The id of the external task to be retrieved. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1091,7 +1091,7 @@ class ExternalTaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_external_task_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the external task to be retrieved.")],
@@ -1114,9 +1114,9 @@ class ExternalTaskApi:
 
         :param id: The id of the external task to be retrieved. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1221,7 +1221,7 @@ class ExternalTaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_external_task_error_details(
         self,
         id: Annotated[StrictStr, Field(description="The id of the external task for which the error details should be retrieved.")],
@@ -1244,9 +1244,9 @@ class ExternalTaskApi:
 
         :param id: The id of the external task for which the error details should be retrieved. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1291,7 +1291,7 @@ class ExternalTaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_external_task_error_details_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the external task for which the error details should be retrieved.")],
@@ -1314,9 +1314,9 @@ class ExternalTaskApi:
 
         :param id: The id of the external task for which the error details should be retrieved. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1361,7 +1361,7 @@ class ExternalTaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_external_task_error_details_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the external task for which the error details should be retrieved.")],
@@ -1384,9 +1384,9 @@ class ExternalTaskApi:
 
         :param id: The id of the external task for which the error details should be retrieved. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1492,7 +1492,7 @@ class ExternalTaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_external_tasks(
         self,
         external_task_id: Annotated[Optional[StrictStr], Field(description="Filter by an external task's id.")] = None,
@@ -1608,9 +1608,9 @@ class ExternalTaskApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1686,7 +1686,7 @@ class ExternalTaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_external_tasks_with_http_info(
         self,
         external_task_id: Annotated[Optional[StrictStr], Field(description="Filter by an external task's id.")] = None,
@@ -1802,9 +1802,9 @@ class ExternalTaskApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1880,7 +1880,7 @@ class ExternalTaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_external_tasks_without_preload_content(
         self,
         external_task_id: Annotated[Optional[StrictStr], Field(description="Filter by an external task's id.")] = None,
@@ -1996,9 +1996,9 @@ class ExternalTaskApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2289,7 +2289,7 @@ class ExternalTaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_external_tasks_count(
         self,
         external_task_id: Annotated[Optional[StrictStr], Field(description="Filter by an external task's id.")] = None,
@@ -2393,9 +2393,9 @@ class ExternalTaskApi:
         :type variable_values_ignore_case: bool
         :param process_variables: Only include tasks that belong to process instances that have variables with certain values. Variable filtering expressions are comma-separated and are structured as follows:  A valid parameter value has the form `key_operator_value`. `key` is the variable name, `operator` is the comparison operator to be used and `value` the variable value.  **Note**: Values are always treated as String objects on server side.  Valid `operator` values are: `eq` - equal to; `neq` - not equal to; `gt` - greater than; `gteq` - greater than or equal to; `lt` - lower than; `lteq` - lower than or equal to; `like`; `notLike`. `key` and `value` may not contain underscore or comma characters.
         :type process_variables: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2467,7 +2467,7 @@ class ExternalTaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_external_tasks_count_with_http_info(
         self,
         external_task_id: Annotated[Optional[StrictStr], Field(description="Filter by an external task's id.")] = None,
@@ -2571,9 +2571,9 @@ class ExternalTaskApi:
         :type variable_values_ignore_case: bool
         :param process_variables: Only include tasks that belong to process instances that have variables with certain values. Variable filtering expressions are comma-separated and are structured as follows:  A valid parameter value has the form `key_operator_value`. `key` is the variable name, `operator` is the comparison operator to be used and `value` the variable value.  **Note**: Values are always treated as String objects on server side.  Valid `operator` values are: `eq` - equal to; `neq` - not equal to; `gt` - greater than; `gteq` - greater than or equal to; `lt` - lower than; `lteq` - lower than or equal to; `like`; `notLike`. `key` and `value` may not contain underscore or comma characters.
         :type process_variables: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2645,7 +2645,7 @@ class ExternalTaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_external_tasks_count_without_preload_content(
         self,
         external_task_id: Annotated[Optional[StrictStr], Field(description="Filter by an external task's id.")] = None,
@@ -2749,9 +2749,9 @@ class ExternalTaskApi:
         :type variable_values_ignore_case: bool
         :param process_variables: Only include tasks that belong to process instances that have variables with certain values. Variable filtering expressions are comma-separated and are structured as follows:  A valid parameter value has the form `key_operator_value`. `key` is the variable name, `operator` is the comparison operator to be used and `value` the variable value.  **Note**: Values are always treated as String objects on server side.  Valid `operator` values are: `eq` - equal to; `neq` - not equal to; `gt` - greater than; `gteq` - greater than or equal to; `lt` - lower than; `lteq` - lower than or equal to; `like`; `notLike`. `key` and `value` may not contain underscore or comma characters.
         :type process_variables: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3018,7 +3018,7 @@ class ExternalTaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_topic_names(
         self,
         with_locked_tasks: Annotated[Optional[StrictBool], Field(description="Only include external tasks that are currently locked (i.e., they have a lock time and it has not expired). Value may only be `true`, as `false` matches any external task.")] = None,
@@ -3047,9 +3047,9 @@ class ExternalTaskApi:
         :type with_unlocked_tasks: bool
         :param with_retries_left: Only include external tasks that have a positive (&gt; 0) number of retries (or `null`). Value may only be `true`, as `false` matches any external task.
         :type with_retries_left: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3096,7 +3096,7 @@ class ExternalTaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_topic_names_with_http_info(
         self,
         with_locked_tasks: Annotated[Optional[StrictBool], Field(description="Only include external tasks that are currently locked (i.e., they have a lock time and it has not expired). Value may only be `true`, as `false` matches any external task.")] = None,
@@ -3125,9 +3125,9 @@ class ExternalTaskApi:
         :type with_unlocked_tasks: bool
         :param with_retries_left: Only include external tasks that have a positive (&gt; 0) number of retries (or `null`). Value may only be `true`, as `false` matches any external task.
         :type with_retries_left: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3174,7 +3174,7 @@ class ExternalTaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_topic_names_without_preload_content(
         self,
         with_locked_tasks: Annotated[Optional[StrictBool], Field(description="Only include external tasks that are currently locked (i.e., they have a lock time and it has not expired). Value may only be `true`, as `false` matches any external task.")] = None,
@@ -3203,9 +3203,9 @@ class ExternalTaskApi:
         :type with_unlocked_tasks: bool
         :param with_retries_left: Only include external tasks that have a positive (&gt; 0) number of retries (or `null`). Value may only be `true`, as `false` matches any external task.
         :type with_retries_left: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3324,7 +3324,7 @@ class ExternalTaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def handle_external_task_bpmn_error(
         self,
         id: Annotated[StrictStr, Field(description="The id of the external task in which context a BPMN error is reported.")],
@@ -3350,9 +3350,9 @@ class ExternalTaskApi:
         :type id: str
         :param external_task_bpmn_error:
         :type external_task_bpmn_error: ExternalTaskBpmnError
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3399,7 +3399,7 @@ class ExternalTaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def handle_external_task_bpmn_error_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the external task in which context a BPMN error is reported.")],
@@ -3425,9 +3425,9 @@ class ExternalTaskApi:
         :type id: str
         :param external_task_bpmn_error:
         :type external_task_bpmn_error: ExternalTaskBpmnError
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3474,7 +3474,7 @@ class ExternalTaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def handle_external_task_bpmn_error_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the external task in which context a BPMN error is reported.")],
@@ -3500,9 +3500,9 @@ class ExternalTaskApi:
         :type id: str
         :param external_task_bpmn_error:
         :type external_task_bpmn_error: ExternalTaskBpmnError
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3625,7 +3625,7 @@ class ExternalTaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def handle_failure(
         self,
         id: Annotated[StrictStr, Field(description="The id of the external task to report a failure for.")],
@@ -3651,9 +3651,9 @@ class ExternalTaskApi:
         :type id: str
         :param external_task_failure_dto:
         :type external_task_failure_dto: ExternalTaskFailureDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3700,7 +3700,7 @@ class ExternalTaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def handle_failure_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the external task to report a failure for.")],
@@ -3726,9 +3726,9 @@ class ExternalTaskApi:
         :type id: str
         :param external_task_failure_dto:
         :type external_task_failure_dto: ExternalTaskFailureDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3775,7 +3775,7 @@ class ExternalTaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def handle_failure_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the external task to report a failure for.")],
@@ -3801,9 +3801,9 @@ class ExternalTaskApi:
         :type id: str
         :param external_task_failure_dto:
         :type external_task_failure_dto: ExternalTaskFailureDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3926,7 +3926,7 @@ class ExternalTaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def lock(
         self,
         id: Annotated[StrictStr, Field(description="The id of the external task.")],
@@ -3952,9 +3952,9 @@ class ExternalTaskApi:
         :type id: str
         :param lock_external_task_dto:
         :type lock_external_task_dto: LockExternalTaskDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4001,7 +4001,7 @@ class ExternalTaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def lock_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the external task.")],
@@ -4027,9 +4027,9 @@ class ExternalTaskApi:
         :type id: str
         :param lock_external_task_dto:
         :type lock_external_task_dto: LockExternalTaskDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4076,7 +4076,7 @@ class ExternalTaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def lock_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the external task.")],
@@ -4102,9 +4102,9 @@ class ExternalTaskApi:
         :type id: str
         :param lock_external_task_dto:
         :type lock_external_task_dto: LockExternalTaskDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4227,7 +4227,7 @@ class ExternalTaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_external_tasks(
         self,
         first_result: Annotated[Optional[StrictInt], Field(description="Pagination of results. Specifies the index of the first result to return.")] = None,
@@ -4256,9 +4256,9 @@ class ExternalTaskApi:
         :type max_results: int
         :param external_task_query_dto:
         :type external_task_query_dto: ExternalTaskQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4305,7 +4305,7 @@ class ExternalTaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_external_tasks_with_http_info(
         self,
         first_result: Annotated[Optional[StrictInt], Field(description="Pagination of results. Specifies the index of the first result to return.")] = None,
@@ -4334,9 +4334,9 @@ class ExternalTaskApi:
         :type max_results: int
         :param external_task_query_dto:
         :type external_task_query_dto: ExternalTaskQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4383,7 +4383,7 @@ class ExternalTaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_external_tasks_without_preload_content(
         self,
         first_result: Annotated[Optional[StrictInt], Field(description="Pagination of results. Specifies the index of the first result to return.")] = None,
@@ -4412,9 +4412,9 @@ class ExternalTaskApi:
         :type max_results: int
         :param external_task_query_dto:
         :type external_task_query_dto: ExternalTaskQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4544,7 +4544,7 @@ class ExternalTaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_external_tasks_count(
         self,
         external_task_query_dto: Optional[ExternalTaskQueryDto] = None,
@@ -4567,9 +4567,9 @@ class ExternalTaskApi:
 
         :param external_task_query_dto:
         :type external_task_query_dto: ExternalTaskQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4614,7 +4614,7 @@ class ExternalTaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_external_tasks_count_with_http_info(
         self,
         external_task_query_dto: Optional[ExternalTaskQueryDto] = None,
@@ -4637,9 +4637,9 @@ class ExternalTaskApi:
 
         :param external_task_query_dto:
         :type external_task_query_dto: ExternalTaskQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4684,7 +4684,7 @@ class ExternalTaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_external_tasks_count_without_preload_content(
         self,
         external_task_query_dto: Optional[ExternalTaskQueryDto] = None,
@@ -4707,9 +4707,9 @@ class ExternalTaskApi:
 
         :param external_task_query_dto:
         :type external_task_query_dto: ExternalTaskQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4827,7 +4827,7 @@ class ExternalTaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_external_task_resource_priority(
         self,
         id: Annotated[StrictStr, Field(description="The id of the external task to set the priority for.")],
@@ -4853,9 +4853,9 @@ class ExternalTaskApi:
         :type id: str
         :param priority_dto:
         :type priority_dto: PriorityDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4901,7 +4901,7 @@ class ExternalTaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_external_task_resource_priority_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the external task to set the priority for.")],
@@ -4927,9 +4927,9 @@ class ExternalTaskApi:
         :type id: str
         :param priority_dto:
         :type priority_dto: PriorityDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4975,7 +4975,7 @@ class ExternalTaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_external_task_resource_priority_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the external task to set the priority for.")],
@@ -5001,9 +5001,9 @@ class ExternalTaskApi:
         :type id: str
         :param priority_dto:
         :type priority_dto: PriorityDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -5125,7 +5125,7 @@ class ExternalTaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_external_task_resource_retries(
         self,
         id: Annotated[StrictStr, Field(description="The id of the external task to set the number of retries for.")],
@@ -5151,9 +5151,9 @@ class ExternalTaskApi:
         :type id: str
         :param retries_dto:
         :type retries_dto: RetriesDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -5200,7 +5200,7 @@ class ExternalTaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_external_task_resource_retries_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the external task to set the number of retries for.")],
@@ -5226,9 +5226,9 @@ class ExternalTaskApi:
         :type id: str
         :param retries_dto:
         :type retries_dto: RetriesDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -5275,7 +5275,7 @@ class ExternalTaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_external_task_resource_retries_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the external task to set the number of retries for.")],
@@ -5301,9 +5301,9 @@ class ExternalTaskApi:
         :type id: str
         :param retries_dto:
         :type retries_dto: RetriesDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -5426,7 +5426,7 @@ class ExternalTaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_external_task_retries(
         self,
         set_retries_for_external_tasks_dto: Optional[SetRetriesForExternalTasksDto] = None,
@@ -5449,9 +5449,9 @@ class ExternalTaskApi:
 
         :param set_retries_for_external_tasks_dto:
         :type set_retries_for_external_tasks_dto: SetRetriesForExternalTasksDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -5497,7 +5497,7 @@ class ExternalTaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_external_task_retries_with_http_info(
         self,
         set_retries_for_external_tasks_dto: Optional[SetRetriesForExternalTasksDto] = None,
@@ -5520,9 +5520,9 @@ class ExternalTaskApi:
 
         :param set_retries_for_external_tasks_dto:
         :type set_retries_for_external_tasks_dto: SetRetriesForExternalTasksDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -5568,7 +5568,7 @@ class ExternalTaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_external_task_retries_without_preload_content(
         self,
         set_retries_for_external_tasks_dto: Optional[SetRetriesForExternalTasksDto] = None,
@@ -5591,9 +5591,9 @@ class ExternalTaskApi:
 
         :param set_retries_for_external_tasks_dto:
         :type set_retries_for_external_tasks_dto: SetRetriesForExternalTasksDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -5712,7 +5712,7 @@ class ExternalTaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_external_task_retries_async_operation(
         self,
         set_retries_for_external_tasks_dto: Optional[SetRetriesForExternalTasksDto] = None,
@@ -5735,9 +5735,9 @@ class ExternalTaskApi:
 
         :param set_retries_for_external_tasks_dto:
         :type set_retries_for_external_tasks_dto: SetRetriesForExternalTasksDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -5783,7 +5783,7 @@ class ExternalTaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_external_task_retries_async_operation_with_http_info(
         self,
         set_retries_for_external_tasks_dto: Optional[SetRetriesForExternalTasksDto] = None,
@@ -5806,9 +5806,9 @@ class ExternalTaskApi:
 
         :param set_retries_for_external_tasks_dto:
         :type set_retries_for_external_tasks_dto: SetRetriesForExternalTasksDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -5854,7 +5854,7 @@ class ExternalTaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_external_task_retries_async_operation_without_preload_content(
         self,
         set_retries_for_external_tasks_dto: Optional[SetRetriesForExternalTasksDto] = None,
@@ -5877,9 +5877,9 @@ class ExternalTaskApi:
 
         :param set_retries_for_external_tasks_dto:
         :type set_retries_for_external_tasks_dto: SetRetriesForExternalTasksDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -5998,7 +5998,7 @@ class ExternalTaskApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def unlock(
         self,
         id: Annotated[StrictStr, Field(description="The id of the external task to unlock.")],
@@ -6021,9 +6021,9 @@ class ExternalTaskApi:
 
         :param id: The id of the external task to unlock. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -6068,7 +6068,7 @@ class ExternalTaskApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def unlock_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the external task to unlock.")],
@@ -6091,9 +6091,9 @@ class ExternalTaskApi:
 
         :param id: The id of the external task to unlock. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -6138,7 +6138,7 @@ class ExternalTaskApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def unlock_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the external task to unlock.")],
@@ -6161,9 +6161,9 @@ class ExternalTaskApi:
 
         :param id: The id of the external task to unlock. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single

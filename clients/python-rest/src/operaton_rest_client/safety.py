@@ -20,7 +20,11 @@ may be refused for a line break.
 
 from __future__ import annotations
 
+import base64
+import codecs
+import functools
 import math
+import re
 import socket
 from typing import Any
 from urllib.parse import urlsplit
@@ -89,12 +93,29 @@ def check_basic_credentials(username: str | None, password: str | None) -> None:
         return
     if username is None or password is None:
         raise ValueError("basic authentication needs both username and password")
+    if not isinstance(username, str) or not isinstance(password, str):
+        raise ValueError("username and password must be str")
     if not username:
         raise ValueError("the username of basic authentication is empty")
     if ":" in username:
         raise ValueError("the username of basic authentication must not contain a colon")
     check_header_value("username", username)
     check_header_value("password", password)
+    basic_authorization(username, password)  # refuses what cannot be encoded
+
+
+def basic_authorization(username: str, password: str) -> str:
+    """The value of the Authorization header for HTTP basic authentication.
+
+    The engine decodes the credentials with the default charset of its JVM, UTF-8 since JDK 18: they
+    are encoded as UTF-8, not as latin-1. A string that cannot be encoded (a lone surrogate) is
+    refused without the credential in the message or in the cause.
+    """
+    try:
+        raw = f"{username}:{password}".encode()
+    except UnicodeEncodeError:
+        raise ValueError("the credentials of basic authentication are not valid text") from None
+    return "Basic " + base64.b64encode(raw).decode("ascii")
 
 
 def check_token(token: str | None) -> None:
@@ -105,6 +126,75 @@ def check_token(token: str | None) -> None:
     if not token.strip():
         raise ValueError("access_token is empty")
     check_header_value("access_token", token)
+    if not (token.isascii() and token.isprintable()):
+        raise ValueError("access_token must be printable ASCII")
+
+
+def check_header(name: object, value: object) -> None:
+    """Refuse a header that cannot be sent, naming the header and never its value."""
+    if not isinstance(name, str) or not re.fullmatch(r"[!#$%&'*+\-.^_`|~0-9A-Za-z]+", name):
+        raise ValueError("a header name is not a valid token")
+    if not isinstance(value, str):
+        raise ValueError(f"the value of the header {name!r} is not a str")
+    if any(c in value for c in _LINE_BREAKS):
+        raise ValueError(f"the value of the header {name!r} has a line break")
+    try:
+        value.encode("latin-1")
+    except UnicodeEncodeError:
+        raise ValueError(f"the value of the header {name!r} is not latin-1 text") from None
+
+
+def _charset(content_type: str | None) -> str | None:
+    match = re.search(r"charset=\"?([A-Za-z0-9_.:+\-]+)", content_type or "")
+    return match.group(1) if match else None
+
+
+def decode_body(data: bytes | None, content_type: str | None) -> str:
+    """The text of an answer's body for an error: the answer's charset, else UTF-8, with replacement
+    characters for what does not decode. The body of an error is never dropped."""
+    if not data:
+        return ""
+    charset = _charset(content_type)
+    try:
+        name = codecs.lookup(charset).name if charset else "utf-8"
+    except LookupError:
+        name = "utf-8"
+    return data.decode(name, errors="replace")
+
+
+def decode_strict(data: bytes, content_type: str | None) -> str:
+    """The text of a 2xx answer's body; a charset the platform does not know, or bytes that are not
+    that charset, are a ValueError (the answer cannot be read)."""
+    charset = _charset(content_type) or "utf-8"
+    try:
+        return data.decode(charset)
+    except LookupError:
+        raise ValueError(f"unknown charset {charset!r}") from None
+
+
+def check_variable_value(value: Any) -> Any:
+    """Refuse what the engine cannot take as the untyped value of a variable, at any depth.
+
+    A ``date`` (not a ``datetime``) has no form the engine reads as a date, ``bytes`` and sets are
+    not JSON: send bytes with the ``*_binary`` operations. ``Decimal`` is sent as a string.
+    """
+    import datetime as _dt
+
+    if isinstance(value, (bytes, bytearray, memoryview)):
+        raise ValueError(
+            "a bytes value cannot be a variable value: use the binary variable operations"
+        )
+    if isinstance(value, (set, frozenset)):
+        raise ValueError("a set cannot be a variable value: pass a list")
+    if isinstance(value, _dt.date) and not isinstance(value, _dt.datetime):
+        raise ValueError("a date has no date form the engine reads: pass an aware datetime")
+    if isinstance(value, dict):
+        for item in value.values():
+            check_variable_value(item)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            check_variable_value(item)
+    return value
 
 
 def check_timeout(timeout: Any) -> Any:
@@ -121,11 +211,18 @@ def check_timeout(timeout: Any) -> Any:
             raise ValueError("a timeout must be positive seconds, or None for no limit")
         if math.isinf(limit):
             raise ValueError("a timeout must be finite: pass None for no limit")
-        probe = socket.socket()
-        try:
-            probe.settimeout(limit)
-        except OverflowError:
-            raise ValueError("the timeout is longer than the platform can wait") from None
-        finally:
-            probe.close()
+        if not _representable(float(limit)):
+            raise ValueError("the timeout is longer than the platform can wait")
     return timeout
+
+
+@functools.lru_cache(maxsize=256)
+def _representable(limit: float) -> bool:
+    probe = socket.socket()
+    try:
+        probe.settimeout(limit)
+    except OverflowError:
+        return False
+    finally:
+        probe.close()
+    return True

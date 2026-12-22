@@ -42,6 +42,9 @@ def _engine_error(body: Optional[str]) -> Tuple[Optional[str], Optional[str]]:
     return None, None
 
 
+from operaton_rest_client.safety import decode_body
+
+
 class OpenApiException(Exception):
     """The base exception class for all OpenAPIExceptions"""
 
@@ -153,11 +156,8 @@ class ApiException(OpenApiException):
                 self.status = http_resp.status
             if self.reason is None:
                 self.reason = http_resp.reason
-            if self.body is None:
-                try:
-                    self.body = http_resp.data.decode('utf-8')
-                except Exception:
-                    pass
+            if self.body is None and http_resp.data is not None:
+                self.body = decode_body(http_resp.data, http_resp.headers.get('content-type'))
             self.headers = http_resp.headers
         self.error_type, self.error_message = _engine_error(self.body)
 
@@ -199,10 +199,6 @@ class ApiException(OpenApiException):
         if self.error_type is not None or self.error_message is not None:
             error_message += "Engine error: {0}: {1}\n".format(
                 self.error_type, self.error_message)
-
-        if self.headers:
-            error_message += "HTTP response headers: {0}\n".format(
-                self.headers)
 
         if self.body:
             error_message += "HTTP response body: {0}\n".format(self.body)

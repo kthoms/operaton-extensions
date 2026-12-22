@@ -41,21 +41,24 @@ class UserCredentialsDto(BaseModel):
     """
     UserCredentialsDto
     """ # noqa: E501
-    password: Optional[StrictStr] = Field(default=None, description="The users new password.")
-    authenticated_user_password: Optional[StrictStr] = Field(default=None, description="The password of the authenticated user who changes the password of the user (i.e., the user with passed id as path parameter).", alias="authenticatedUserPassword")
+    password: Optional[StrictStr] = Field(default=None, repr=False, description="The users new password.")
+    authenticated_user_password: Optional[StrictStr] = Field(default=None, repr=False, description="The password of the authenticated user who changes the password of the user (i.e., the user with passed id as path parameter).", alias="authenticatedUserPassword")
     __properties: ClassVar[List[str]] = ["password", "authenticatedUserPassword"]
 
     model_config = ConfigDict(
         validate_by_name=True,
         validate_by_alias=True,
         validate_assignment=True,
+        hide_input_in_errors=True,
         protected_namespaces=(),
     )
 
 
     def to_str(self) -> str:
         """Returns the string representation of the model using alias"""
-        return pprint.pformat(self.model_dump(by_alias=True))
+        return pprint.pformat(
+            self.model_dump(by_alias=True, exclude={'password', 'authenticated_user_password'})
+        )
 
     def to_json(self) -> str:
         """Returns the JSON representation of the model using alias"""

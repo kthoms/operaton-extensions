@@ -25,7 +25,7 @@
 
 
 import warnings
-from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
+from pydantic import ConfigDict, validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, List, Optional, Tuple, Union
 from typing_extensions import Annotated
 
@@ -56,7 +56,7 @@ class HistoricTaskInstanceApi:
         self.api_client = api_client
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_task_instance_report(
         self,
         report_type: Annotated[Optional[StrictStr], Field(description="**Mandatory.** Specifies the kind of the report to execute. To retrieve a report about the duration of process instances the value must be set to `duration`. For a report of the completed tasks in a specific timespan the value must be set to `count`.")] = None,
@@ -91,9 +91,9 @@ class HistoricTaskInstanceApi:
         :type completed_after: datetime
         :param group_by: When the report type is set to `count`, this parameter is **mandatory**. Groups the tasks report by a given criterion. Valid values are `taskName` and `processDefinition`.
         :type group_by: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -142,7 +142,7 @@ class HistoricTaskInstanceApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_task_instance_report_with_http_info(
         self,
         report_type: Annotated[Optional[StrictStr], Field(description="**Mandatory.** Specifies the kind of the report to execute. To retrieve a report about the duration of process instances the value must be set to `duration`. For a report of the completed tasks in a specific timespan the value must be set to `count`.")] = None,
@@ -177,9 +177,9 @@ class HistoricTaskInstanceApi:
         :type completed_after: datetime
         :param group_by: When the report type is set to `count`, this parameter is **mandatory**. Groups the tasks report by a given criterion. Valid values are `taskName` and `processDefinition`.
         :type group_by: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -228,7 +228,7 @@ class HistoricTaskInstanceApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_task_instance_report_without_preload_content(
         self,
         report_type: Annotated[Optional[StrictStr], Field(description="**Mandatory.** Specifies the kind of the report to execute. To retrieve a report about the duration of process instances the value must be set to `duration`. For a report of the completed tasks in a specific timespan the value must be set to `count`.")] = None,
@@ -263,9 +263,9 @@ class HistoricTaskInstanceApi:
         :type completed_after: datetime
         :param group_by: When the report type is set to `count`, this parameter is **mandatory**. Groups the tasks report by a given criterion. Valid values are `taskName` and `processDefinition`.
         :type group_by: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -394,7 +394,7 @@ class HistoricTaskInstanceApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_task_instances(
         self,
         task_id: Annotated[Optional[StrictStr], Field(description="Filter by task id.")] = None,
@@ -603,9 +603,9 @@ class HistoricTaskInstanceApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -712,7 +712,7 @@ class HistoricTaskInstanceApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_task_instances_with_http_info(
         self,
         task_id: Annotated[Optional[StrictStr], Field(description="Filter by task id.")] = None,
@@ -921,9 +921,9 @@ class HistoricTaskInstanceApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1030,7 +1030,7 @@ class HistoricTaskInstanceApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_task_instances_without_preload_content(
         self,
         task_id: Annotated[Optional[StrictStr], Field(description="Filter by task id.")] = None,
@@ -1239,9 +1239,9 @@ class HistoricTaskInstanceApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1710,7 +1710,7 @@ class HistoricTaskInstanceApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_task_instances_count(
         self,
         task_id: Annotated[Optional[StrictStr], Field(description="Filter by task id.")] = None,
@@ -1907,9 +1907,9 @@ class HistoricTaskInstanceApi:
         :type with_candidate_groups: bool
         :param without_candidate_groups: Only include tasks which have no candidate group. Value may only be `true`, as `false` is the default behavior.
         :type without_candidate_groups: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2012,7 +2012,7 @@ class HistoricTaskInstanceApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_task_instances_count_with_http_info(
         self,
         task_id: Annotated[Optional[StrictStr], Field(description="Filter by task id.")] = None,
@@ -2209,9 +2209,9 @@ class HistoricTaskInstanceApi:
         :type with_candidate_groups: bool
         :param without_candidate_groups: Only include tasks which have no candidate group. Value may only be `true`, as `false` is the default behavior.
         :type without_candidate_groups: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2314,7 +2314,7 @@ class HistoricTaskInstanceApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_task_instances_count_without_preload_content(
         self,
         task_id: Annotated[Optional[StrictStr], Field(description="Filter by task id.")] = None,
@@ -2511,9 +2511,9 @@ class HistoricTaskInstanceApi:
         :type with_candidate_groups: bool
         :param without_candidate_groups: Only include tasks which have no candidate group. Value may only be `true`, as `false` is the default behavior.
         :type without_candidate_groups: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2958,7 +2958,7 @@ class HistoricTaskInstanceApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_historic_task_instances(
         self,
         first_result: Annotated[Optional[StrictInt], Field(description="Pagination of results. Specifies the index of the first result to return.")] = None,
@@ -2987,9 +2987,9 @@ class HistoricTaskInstanceApi:
         :type max_results: int
         :param historic_task_instance_query_dto:
         :type historic_task_instance_query_dto: HistoricTaskInstanceQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3036,7 +3036,7 @@ class HistoricTaskInstanceApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_historic_task_instances_with_http_info(
         self,
         first_result: Annotated[Optional[StrictInt], Field(description="Pagination of results. Specifies the index of the first result to return.")] = None,
@@ -3065,9 +3065,9 @@ class HistoricTaskInstanceApi:
         :type max_results: int
         :param historic_task_instance_query_dto:
         :type historic_task_instance_query_dto: HistoricTaskInstanceQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3114,7 +3114,7 @@ class HistoricTaskInstanceApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_historic_task_instances_without_preload_content(
         self,
         first_result: Annotated[Optional[StrictInt], Field(description="Pagination of results. Specifies the index of the first result to return.")] = None,
@@ -3143,9 +3143,9 @@ class HistoricTaskInstanceApi:
         :type max_results: int
         :param historic_task_instance_query_dto:
         :type historic_task_instance_query_dto: HistoricTaskInstanceQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3275,7 +3275,7 @@ class HistoricTaskInstanceApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_historic_task_instances_count(
         self,
         historic_task_instance_query_dto: Optional[HistoricTaskInstanceQueryDto] = None,
@@ -3298,9 +3298,9 @@ class HistoricTaskInstanceApi:
 
         :param historic_task_instance_query_dto:
         :type historic_task_instance_query_dto: HistoricTaskInstanceQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3345,7 +3345,7 @@ class HistoricTaskInstanceApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_historic_task_instances_count_with_http_info(
         self,
         historic_task_instance_query_dto: Optional[HistoricTaskInstanceQueryDto] = None,
@@ -3368,9 +3368,9 @@ class HistoricTaskInstanceApi:
 
         :param historic_task_instance_query_dto:
         :type historic_task_instance_query_dto: HistoricTaskInstanceQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3415,7 +3415,7 @@ class HistoricTaskInstanceApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_historic_task_instances_count_without_preload_content(
         self,
         historic_task_instance_query_dto: Optional[HistoricTaskInstanceQueryDto] = None,
@@ -3438,9 +3438,9 @@ class HistoricTaskInstanceApi:
 
         :param historic_task_instance_query_dto:
         :type historic_task_instance_query_dto: HistoricTaskInstanceQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single

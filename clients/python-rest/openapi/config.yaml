@@ -8,3 +8,25 @@ packageName: operaton_rest_client.generated
 sourceFolder: src
 generateSourceCodeOnly: true
 hideGenerationTimestamp: true
+# Names the generator makes up for anonymous schemas: pinned to the names of 7.28.0 (the names
+# clients/js-rest pins), so that a generator update cannot rename public types.
+inlineSchemaNameMappings:
+  EventSubscriptionQueryDto_sorting_inner: EventSubscriptionQueryDtoSortingInner
+  ExecutionQueryDto_sorting_inner: ExecutionQueryDtoSortingInner
+  ExternalTaskQueryDto_sorting_inner: ExternalTaskQueryDtoSortingInner
+  FetchExternalTasksDto_sorting_inner: FetchExternalTasksDtoSortingInner
+  GroupQueryDto_sorting_inner: GroupQueryDtoSortingInner
+  HistoricActivityInstanceQueryDto_sorting_inner: HistoricActivityInstanceQueryDtoSortingInner
+  HistoricBatchQueryDto_sorting_inner: HistoricBatchQueryDtoSortingInner
+  HistoricDetailQueryDto_sorting_inner: HistoricDetailQueryDtoSortingInner
+  HistoricExternalTaskLogQueryDto_sorting_inner: HistoricExternalTaskLogQueryDtoSortingInner
+  HistoricJobLogQueryDto_sorting_inner: HistoricJobLogQueryDtoSortingInner
+  HistoricProcessInstanceQueryDto_sorting_inner: HistoricProcessInstanceQueryDtoSortingInner
+  HistoricTaskInstanceQueryDto_sorting_inner: HistoricTaskInstanceQueryDtoSortingInner
+  HistoricVariableInstanceQueryDto_sorting_inner: HistoricVariableInstanceQueryDtoSortingInner
+  JobDefinitionQueryDto_sorting_inner: JobDefinitionQueryDtoSortingInner
+  JobQueryDto_sorting_inner: JobQueryDtoSortingInner
+  ProcessInstanceQueryDto_sorting_inner: ProcessInstanceQueryDtoSortingInner
+  SchemaLogQueryDto_sorting_inner: SchemaLogQueryDtoSortingInner
+  TaskQueryDto_sorting_inner: TaskQueryDtoSortingInner
+  VariableInstanceQueryDto_sorting_inner: VariableInstanceQueryDtoSortingInner

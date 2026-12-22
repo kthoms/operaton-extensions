@@ -25,7 +25,7 @@
 
 
 import warnings
-from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
+from pydantic import ConfigDict, validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, List, Optional, Tuple, Union
 from typing_extensions import Annotated
 
@@ -52,7 +52,7 @@ class TaskCommentApi:
         self.api_client = api_client
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def create_comment(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to add the comment to.")],
@@ -78,9 +78,9 @@ class TaskCommentApi:
         :type id: str
         :param comment_dto: **Note:** Only the `message` and `processInstanceId` properties will be used. Every other property passed to this endpoint will be ignored.
         :type comment_dto: CommentDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -127,7 +127,7 @@ class TaskCommentApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def create_comment_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to add the comment to.")],
@@ -153,9 +153,9 @@ class TaskCommentApi:
         :type id: str
         :param comment_dto: **Note:** Only the `message` and `processInstanceId` properties will be used. Every other property passed to this endpoint will be ignored.
         :type comment_dto: CommentDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -202,7 +202,7 @@ class TaskCommentApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def create_comment_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to add the comment to.")],
@@ -228,9 +228,9 @@ class TaskCommentApi:
         :type id: str
         :param comment_dto: **Note:** Only the `message` and `processInstanceId` properties will be used. Every other property passed to this endpoint will be ignored.
         :type comment_dto: CommentDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -353,7 +353,7 @@ class TaskCommentApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_task_comment(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task.")],
@@ -379,9 +379,9 @@ class TaskCommentApi:
         :type id: str
         :param comment_id: The id of the comment to be removed. (required)
         :type comment_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -428,7 +428,7 @@ class TaskCommentApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_task_comment_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task.")],
@@ -454,9 +454,9 @@ class TaskCommentApi:
         :type id: str
         :param comment_id: The id of the comment to be removed. (required)
         :type comment_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -503,7 +503,7 @@ class TaskCommentApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_task_comment_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task.")],
@@ -529,9 +529,9 @@ class TaskCommentApi:
         :type id: str
         :param comment_id: The id of the comment to be removed. (required)
         :type comment_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -641,7 +641,7 @@ class TaskCommentApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_task_comments(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task for which all comments are to be deleted.")],
@@ -664,9 +664,9 @@ class TaskCommentApi:
 
         :param id: The id of the task for which all comments are to be deleted. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -712,7 +712,7 @@ class TaskCommentApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_task_comments_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task for which all comments are to be deleted.")],
@@ -735,9 +735,9 @@ class TaskCommentApi:
 
         :param id: The id of the task for which all comments are to be deleted. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -783,7 +783,7 @@ class TaskCommentApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_task_comments_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task for which all comments are to be deleted.")],
@@ -806,9 +806,9 @@ class TaskCommentApi:
 
         :param id: The id of the task for which all comments are to be deleted. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -914,7 +914,7 @@ class TaskCommentApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_comment(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task.")],
@@ -940,9 +940,9 @@ class TaskCommentApi:
         :type id: str
         :param comment_id: The id of the comment to be retrieved. (required)
         :type comment_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -988,7 +988,7 @@ class TaskCommentApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_comment_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task.")],
@@ -1014,9 +1014,9 @@ class TaskCommentApi:
         :type id: str
         :param comment_id: The id of the comment to be retrieved. (required)
         :type comment_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1062,7 +1062,7 @@ class TaskCommentApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_comment_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task.")],
@@ -1088,9 +1088,9 @@ class TaskCommentApi:
         :type id: str
         :param comment_id: The id of the comment to be retrieved. (required)
         :type comment_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1199,7 +1199,7 @@ class TaskCommentApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_comments(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to retrieve the comments for.")],
@@ -1222,9 +1222,9 @@ class TaskCommentApi:
 
         :param id: The id of the task to retrieve the comments for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1269,7 +1269,7 @@ class TaskCommentApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_comments_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to retrieve the comments for.")],
@@ -1292,9 +1292,9 @@ class TaskCommentApi:
 
         :param id: The id of the task to retrieve the comments for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1339,7 +1339,7 @@ class TaskCommentApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_comments_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the task to retrieve the comments for.")],
@@ -1362,9 +1362,9 @@ class TaskCommentApi:
 
         :param id: The id of the task to retrieve the comments for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1469,7 +1469,7 @@ class TaskCommentApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_task_comment(
         self,
         id: Annotated[StrictStr, Field(description="The id associated of a task of a comment to be updated.")],
@@ -1495,9 +1495,9 @@ class TaskCommentApi:
         :type id: str
         :param comment_dto: **Note:** Only the `id` and `message` properties will be used. Every other property passed to this endpoint will be ignored.
         :type comment_dto: CommentDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1544,7 +1544,7 @@ class TaskCommentApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_task_comment_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id associated of a task of a comment to be updated.")],
@@ -1570,9 +1570,9 @@ class TaskCommentApi:
         :type id: str
         :param comment_dto: **Note:** Only the `id` and `message` properties will be used. Every other property passed to this endpoint will be ignored.
         :type comment_dto: CommentDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1619,7 +1619,7 @@ class TaskCommentApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_task_comment_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id associated of a task of a comment to be updated.")],
@@ -1645,9 +1645,9 @@ class TaskCommentApi:
         :type id: str
         :param comment_dto: **Note:** Only the `id` and `message` properties will be used. Every other property passed to this endpoint will be ignored.
         :type comment_dto: CommentDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single

@@ -25,7 +25,7 @@
 
 
 import warnings
-from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
+from pydantic import ConfigDict, validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, List, Optional, Tuple, Union
 from typing_extensions import Annotated
 
@@ -59,7 +59,7 @@ class HistoricProcessInstanceApi:
         self.api_client = api_client
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_historic_process_instance(
         self,
         id: Annotated[StrictStr, Field(description="The id of the historic process instance to be deleted.")],
@@ -85,9 +85,9 @@ class HistoricProcessInstanceApi:
         :type id: str
         :param fail_if_not_exists: If set to `false`, the request will still be successful if the process id is not found.
         :type fail_if_not_exists: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -133,7 +133,7 @@ class HistoricProcessInstanceApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_historic_process_instance_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the historic process instance to be deleted.")],
@@ -159,9 +159,9 @@ class HistoricProcessInstanceApi:
         :type id: str
         :param fail_if_not_exists: If set to `false`, the request will still be successful if the process id is not found.
         :type fail_if_not_exists: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -207,7 +207,7 @@ class HistoricProcessInstanceApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_historic_process_instance_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the historic process instance to be deleted.")],
@@ -233,9 +233,9 @@ class HistoricProcessInstanceApi:
         :type id: str
         :param fail_if_not_exists: If set to `false`, the request will still be successful if the process id is not found.
         :type fail_if_not_exists: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -346,7 +346,7 @@ class HistoricProcessInstanceApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_historic_process_instances_async(
         self,
         delete_historic_process_instances_dto: Optional[DeleteHistoricProcessInstancesDto] = None,
@@ -369,9 +369,9 @@ class HistoricProcessInstanceApi:
 
         :param delete_historic_process_instances_dto:
         :type delete_historic_process_instances_dto: DeleteHistoricProcessInstancesDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -416,7 +416,7 @@ class HistoricProcessInstanceApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_historic_process_instances_async_with_http_info(
         self,
         delete_historic_process_instances_dto: Optional[DeleteHistoricProcessInstancesDto] = None,
@@ -439,9 +439,9 @@ class HistoricProcessInstanceApi:
 
         :param delete_historic_process_instances_dto:
         :type delete_historic_process_instances_dto: DeleteHistoricProcessInstancesDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -486,7 +486,7 @@ class HistoricProcessInstanceApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_historic_process_instances_async_without_preload_content(
         self,
         delete_historic_process_instances_dto: Optional[DeleteHistoricProcessInstancesDto] = None,
@@ -509,9 +509,9 @@ class HistoricProcessInstanceApi:
 
         :param delete_historic_process_instances_dto:
         :type delete_historic_process_instances_dto: DeleteHistoricProcessInstancesDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -629,7 +629,7 @@ class HistoricProcessInstanceApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_historic_variable_instances_of_historic_process_instance(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process instance for which all historic variables are to be deleted.")],
@@ -652,9 +652,9 @@ class HistoricProcessInstanceApi:
 
         :param id: The id of the process instance for which all historic variables are to be deleted. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -699,7 +699,7 @@ class HistoricProcessInstanceApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_historic_variable_instances_of_historic_process_instance_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process instance for which all historic variables are to be deleted.")],
@@ -722,9 +722,9 @@ class HistoricProcessInstanceApi:
 
         :param id: The id of the process instance for which all historic variables are to be deleted. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -769,7 +769,7 @@ class HistoricProcessInstanceApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_historic_variable_instances_of_historic_process_instance_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process instance for which all historic variables are to be deleted.")],
@@ -792,9 +792,9 @@ class HistoricProcessInstanceApi:
 
         :param id: The id of the process instance for which all historic variables are to be deleted. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -899,7 +899,7 @@ class HistoricProcessInstanceApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_process_instance(
         self,
         id: Annotated[StrictStr, Field(description="The id of the historic process instance to be retrieved.")],
@@ -922,9 +922,9 @@ class HistoricProcessInstanceApi:
 
         :param id: The id of the historic process instance to be retrieved. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -969,7 +969,7 @@ class HistoricProcessInstanceApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_process_instance_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the historic process instance to be retrieved.")],
@@ -992,9 +992,9 @@ class HistoricProcessInstanceApi:
 
         :param id: The id of the historic process instance to be retrieved. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1039,7 +1039,7 @@ class HistoricProcessInstanceApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_process_instance_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the historic process instance to be retrieved.")],
@@ -1062,9 +1062,9 @@ class HistoricProcessInstanceApi:
 
         :param id: The id of the historic process instance to be retrieved. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1169,7 +1169,7 @@ class HistoricProcessInstanceApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_process_instance_duration_report(
         self,
         report_type: Annotated[StrictStr, Field(description="**Mandatory.** Specifies the type of the report to retrieve. To retrieve a report about the duration of process instances, the value must be set to `duration`.")],
@@ -1207,9 +1207,9 @@ class HistoricProcessInstanceApi:
         :type started_before: datetime
         :param started_after: Restrict to instances that were started after the given date. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the date must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, e.g., `2016-01-23T14:42:45.000+0200`.
         :type started_after: datetime
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1260,7 +1260,7 @@ class HistoricProcessInstanceApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_process_instance_duration_report_with_http_info(
         self,
         report_type: Annotated[StrictStr, Field(description="**Mandatory.** Specifies the type of the report to retrieve. To retrieve a report about the duration of process instances, the value must be set to `duration`.")],
@@ -1298,9 +1298,9 @@ class HistoricProcessInstanceApi:
         :type started_before: datetime
         :param started_after: Restrict to instances that were started after the given date. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the date must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, e.g., `2016-01-23T14:42:45.000+0200`.
         :type started_after: datetime
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1351,7 +1351,7 @@ class HistoricProcessInstanceApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_process_instance_duration_report_without_preload_content(
         self,
         report_type: Annotated[StrictStr, Field(description="**Mandatory.** Specifies the type of the report to retrieve. To retrieve a report about the duration of process instances, the value must be set to `duration`.")],
@@ -1389,9 +1389,9 @@ class HistoricProcessInstanceApi:
         :type started_before: datetime
         :param started_after: Restrict to instances that were started after the given date. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the date must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, e.g., `2016-01-23T14:42:45.000+0200`.
         :type started_after: datetime
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1529,7 +1529,7 @@ class HistoricProcessInstanceApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_process_instances(
         self,
         sort_by: Annotated[Optional[StrictStr], Field(description="Sort the results lexicographically by a given criterion. Must be used in conjunction with the sortOrder parameter.")] = None,
@@ -1714,9 +1714,9 @@ class HistoricProcessInstanceApi:
         :type variable_names_ignore_case: bool
         :param variable_values_ignore_case: Match all variable values provided in variables case-insensitively. If set to `true` variableValue and variablevalue are treated as equal.
         :type variable_values_ignore_case: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1815,7 +1815,7 @@ class HistoricProcessInstanceApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_process_instances_with_http_info(
         self,
         sort_by: Annotated[Optional[StrictStr], Field(description="Sort the results lexicographically by a given criterion. Must be used in conjunction with the sortOrder parameter.")] = None,
@@ -2000,9 +2000,9 @@ class HistoricProcessInstanceApi:
         :type variable_names_ignore_case: bool
         :param variable_values_ignore_case: Match all variable values provided in variables case-insensitively. If set to `true` variableValue and variablevalue are treated as equal.
         :type variable_values_ignore_case: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2101,7 +2101,7 @@ class HistoricProcessInstanceApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_process_instances_without_preload_content(
         self,
         sort_by: Annotated[Optional[StrictStr], Field(description="Sort the results lexicographically by a given criterion. Must be used in conjunction with the sortOrder parameter.")] = None,
@@ -2286,9 +2286,9 @@ class HistoricProcessInstanceApi:
         :type variable_names_ignore_case: bool
         :param variable_values_ignore_case: Match all variable values provided in variables case-insensitively. If set to `true` variableValue and variablevalue are treated as equal.
         :type variable_values_ignore_case: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2711,7 +2711,7 @@ class HistoricProcessInstanceApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_process_instances_count(
         self,
         process_instance_id: Annotated[Optional[StrictStr], Field(description="Filter by process instance id.")] = None,
@@ -2884,9 +2884,9 @@ class HistoricProcessInstanceApi:
         :type variable_names_ignore_case: bool
         :param variable_values_ignore_case: Match all variable values provided in variables case-insensitively. If set to `true` variableValue and variablevalue are treated as equal.
         :type variable_values_ignore_case: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2981,7 +2981,7 @@ class HistoricProcessInstanceApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_process_instances_count_with_http_info(
         self,
         process_instance_id: Annotated[Optional[StrictStr], Field(description="Filter by process instance id.")] = None,
@@ -3154,9 +3154,9 @@ class HistoricProcessInstanceApi:
         :type variable_names_ignore_case: bool
         :param variable_values_ignore_case: Match all variable values provided in variables case-insensitively. If set to `true` variableValue and variablevalue are treated as equal.
         :type variable_values_ignore_case: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3251,7 +3251,7 @@ class HistoricProcessInstanceApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_historic_process_instances_count_without_preload_content(
         self,
         process_instance_id: Annotated[Optional[StrictStr], Field(description="Filter by process instance id.")] = None,
@@ -3424,9 +3424,9 @@ class HistoricProcessInstanceApi:
         :type variable_names_ignore_case: bool
         :param variable_values_ignore_case: Match all variable values provided in variables case-insensitively. If set to `true` variableValue and variablevalue are treated as equal.
         :type variable_values_ignore_case: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3825,7 +3825,7 @@ class HistoricProcessInstanceApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_historic_process_instances(
         self,
         first_result: Annotated[Optional[StrictInt], Field(description="Pagination of results. Specifies the index of the first result to return.")] = None,
@@ -3854,9 +3854,9 @@ class HistoricProcessInstanceApi:
         :type max_results: int
         :param historic_process_instance_query_dto:
         :type historic_process_instance_query_dto: HistoricProcessInstanceQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3903,7 +3903,7 @@ class HistoricProcessInstanceApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_historic_process_instances_with_http_info(
         self,
         first_result: Annotated[Optional[StrictInt], Field(description="Pagination of results. Specifies the index of the first result to return.")] = None,
@@ -3932,9 +3932,9 @@ class HistoricProcessInstanceApi:
         :type max_results: int
         :param historic_process_instance_query_dto:
         :type historic_process_instance_query_dto: HistoricProcessInstanceQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3981,7 +3981,7 @@ class HistoricProcessInstanceApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_historic_process_instances_without_preload_content(
         self,
         first_result: Annotated[Optional[StrictInt], Field(description="Pagination of results. Specifies the index of the first result to return.")] = None,
@@ -4010,9 +4010,9 @@ class HistoricProcessInstanceApi:
         :type max_results: int
         :param historic_process_instance_query_dto:
         :type historic_process_instance_query_dto: HistoricProcessInstanceQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4142,7 +4142,7 @@ class HistoricProcessInstanceApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_historic_process_instances_count(
         self,
         historic_process_instance_query_dto: Optional[HistoricProcessInstanceQueryDto] = None,
@@ -4165,9 +4165,9 @@ class HistoricProcessInstanceApi:
 
         :param historic_process_instance_query_dto:
         :type historic_process_instance_query_dto: HistoricProcessInstanceQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4212,7 +4212,7 @@ class HistoricProcessInstanceApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_historic_process_instances_count_with_http_info(
         self,
         historic_process_instance_query_dto: Optional[HistoricProcessInstanceQueryDto] = None,
@@ -4235,9 +4235,9 @@ class HistoricProcessInstanceApi:
 
         :param historic_process_instance_query_dto:
         :type historic_process_instance_query_dto: HistoricProcessInstanceQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4282,7 +4282,7 @@ class HistoricProcessInstanceApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def query_historic_process_instances_count_without_preload_content(
         self,
         historic_process_instance_query_dto: Optional[HistoricProcessInstanceQueryDto] = None,
@@ -4305,9 +4305,9 @@ class HistoricProcessInstanceApi:
 
         :param historic_process_instance_query_dto:
         :type historic_process_instance_query_dto: HistoricProcessInstanceQueryDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4425,7 +4425,7 @@ class HistoricProcessInstanceApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_removal_time_async(
         self,
         set_removal_time_to_historic_process_instances_dto: Optional[SetRemovalTimeToHistoricProcessInstancesDto] = None,
@@ -4448,9 +4448,9 @@ class HistoricProcessInstanceApi:
 
         :param set_removal_time_to_historic_process_instances_dto:
         :type set_removal_time_to_historic_process_instances_dto: SetRemovalTimeToHistoricProcessInstancesDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4495,7 +4495,7 @@ class HistoricProcessInstanceApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_removal_time_async_with_http_info(
         self,
         set_removal_time_to_historic_process_instances_dto: Optional[SetRemovalTimeToHistoricProcessInstancesDto] = None,
@@ -4518,9 +4518,9 @@ class HistoricProcessInstanceApi:
 
         :param set_removal_time_to_historic_process_instances_dto:
         :type set_removal_time_to_historic_process_instances_dto: SetRemovalTimeToHistoricProcessInstancesDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4565,7 +4565,7 @@ class HistoricProcessInstanceApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def set_removal_time_async_without_preload_content(
         self,
         set_removal_time_to_historic_process_instances_dto: Optional[SetRemovalTimeToHistoricProcessInstancesDto] = None,
@@ -4588,9 +4588,9 @@ class HistoricProcessInstanceApi:
 
         :param set_removal_time_to_historic_process_instances_dto:
         :type set_removal_time_to_historic_process_instances_dto: SetRemovalTimeToHistoricProcessInstancesDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single

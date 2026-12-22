@@ -126,9 +126,12 @@ def test_a_path_parameter_with_special_characters_reaches_the_engine_in_one_segm
     assert stub.last.target == "/engine-rest/task/a%2Fb%20c%25%3F%23%C3%BC"
 
 
-def test_the_encoding_of_path_parameters_does_not_depend_on_the_configuration(stub: Stub) -> None:
+def test_the_encoding_of_path_parameters_cannot_be_changed_by_the_configuration(
+    stub: Stub,
+) -> None:
+    with pytest.raises(TypeError):
+        sdk.Configuration(host=stub.url, safe_chars_for_path_param="/")  # type: ignore[call-arg]
     config = sdk.configuration(stub.url)
-    config.safe_chars_for_path_param = "/"
     TaskApi(sdk.ApiClient(config)).get_task("a/b")
     assert stub.last.target == "/engine-rest/task/a%2Fb"
 
@@ -398,7 +401,7 @@ def test_an_upload_is_untouched_by_the_checks(stub: Stub, client: sdk.ApiClient)
     assert b'filename="p.bpmn"' in stub.last.body
 
 
-# ------------------------------------------------------------------ 9. untyped values
+# ------------------------------------------------------------------ 8. untyped values
 
 
 @pytest.mark.parametrize("value", ["text", 7, 1.5, True, False, None, {"a": 1}, [1, "b"]])
@@ -422,12 +425,13 @@ def test_the_values_the_document_types_as_object_read_and_write_any_json(
     assert HistoricDetailApi(client).get_historic_details()[0].value == value
     assert HistoricVariableInstanceQueryDto(variable_value=value).variable_value == value
     if isinstance(value, str | int | float | bool):
+        stub.reply([])
         HistoricVariableInstanceApi(client).get_historic_variable_instances(variable_value=value)
         sent = dict(stub.last.query)["variableValue"]
         assert sent == (str(value).lower() if isinstance(value, bool) else str(value))
 
 
-# ------------------------------------------------------------------ 10. NaN, Infinity, uploads
+# ------------------------------------------------------------------ 9. NaN, Infinity, uploads
 
 
 @pytest.mark.parametrize("number", [float("nan"), float("inf"), float("-inf")])
@@ -451,7 +455,7 @@ def test_upload_content_of_a_wrong_type_or_null_is_refused(
     assert stub.received == []
 
 
-# ------------------------------------------------------------------ 15. every way to build a client
+# ------------------------------------------------------------------ 10. every way to build a client
 
 
 def test_a_header_value_with_a_line_break_is_refused_without_echoing_it(

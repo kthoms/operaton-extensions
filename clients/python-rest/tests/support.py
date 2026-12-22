@@ -33,6 +33,13 @@ VERSION = os.environ.get("OPERATON_VERSION")
 T = TypeVar("T")
 
 
+def required(value: T | None, what: str) -> T:
+    """A field the engine always answers; a missing one fails the test with its name."""
+    if value is None:
+        raise AssertionError(f"the engine answered no {what}")
+    return value
+
+
 def new_client() -> sdk.ApiClient:
     return sdk.ApiClient(sdk.configuration(URL, timeout=60))
 
@@ -104,6 +111,25 @@ def external_task_process(key: str, topic: str) -> str:
     <sequenceFlow id="f1" sourceRef="start" targetRef="work"/>
     <serviceTask id="work" name="Do work" operaton:type="external" operaton:topic="{topic}"/>
     <sequenceFlow id="f2" sourceRef="work" targetRef="end"/>
+    <endEvent id="end"/>
+  </process>
+</definitions>
+"""
+    )
+
+
+def timer_process(key: str) -> str:
+    """A process that waits one hour on a timer: it has a job without a failure."""
+    return (
+        HEAD
+        + f"""  <process id="{key}" name="{key}" isExecutable="true"
+      operaton:historyTimeToLive="P1D">
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="wait"/>
+    <intermediateCatchEvent id="wait">
+      <timerEventDefinition><timeDuration>PT1H</timeDuration></timerEventDefinition>
+    </intermediateCatchEvent>
+    <sequenceFlow id="f2" sourceRef="wait" targetRef="end"/>
     <endEvent id="end"/>
   </process>
 </definitions>

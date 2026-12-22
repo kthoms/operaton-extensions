@@ -25,7 +25,7 @@
 
 
 import warnings
-from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
+from pydantic import ConfigDict, validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, List, Optional, Tuple, Union
 from typing_extensions import Annotated
 
@@ -56,7 +56,7 @@ class BatchApi:
         self.api_client = api_client
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_batch(
         self,
         id: Annotated[StrictStr, Field(description="The id of the batch to be deleted.")],
@@ -82,9 +82,9 @@ class BatchApi:
         :type id: str
         :param cascade: `true`, if the historic batch and historic job logs for this batch should also be deleted.
         :type cascade: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -130,7 +130,7 @@ class BatchApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_batch_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the batch to be deleted.")],
@@ -156,9 +156,9 @@ class BatchApi:
         :type id: str
         :param cascade: `true`, if the historic batch and historic job logs for this batch should also be deleted.
         :type cascade: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -204,7 +204,7 @@ class BatchApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_batch_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the batch to be deleted.")],
@@ -230,9 +230,9 @@ class BatchApi:
         :type id: str
         :param cascade: `true`, if the historic batch and historic job logs for this batch should also be deleted.
         :type cascade: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -343,7 +343,7 @@ class BatchApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_batch(
         self,
         id: Annotated[StrictStr, Field(description="The id of the batch to be retrieved.")],
@@ -366,9 +366,9 @@ class BatchApi:
 
         :param id: The id of the batch to be retrieved. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -413,7 +413,7 @@ class BatchApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_batch_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the batch to be retrieved.")],
@@ -436,9 +436,9 @@ class BatchApi:
 
         :param id: The id of the batch to be retrieved. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -483,7 +483,7 @@ class BatchApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_batch_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the batch to be retrieved.")],
@@ -506,9 +506,9 @@ class BatchApi:
 
         :param id: The id of the batch to be retrieved. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -613,7 +613,7 @@ class BatchApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_batch_statistics(
         self,
         sort_by: Annotated[Optional[StrictStr], Field(description="Sort the results lexicographically by a given criterion. Must be used in conjunction with the sortOrder parameter.")] = None,
@@ -675,9 +675,9 @@ class BatchApi:
         :type with_failures: bool
         :param without_failures: Only include batches having jobs without failures. Value can only be `true`.
         :type without_failures: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -735,7 +735,7 @@ class BatchApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_batch_statistics_with_http_info(
         self,
         sort_by: Annotated[Optional[StrictStr], Field(description="Sort the results lexicographically by a given criterion. Must be used in conjunction with the sortOrder parameter.")] = None,
@@ -797,9 +797,9 @@ class BatchApi:
         :type with_failures: bool
         :param without_failures: Only include batches having jobs without failures. Value can only be `true`.
         :type without_failures: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -857,7 +857,7 @@ class BatchApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_batch_statistics_without_preload_content(
         self,
         sort_by: Annotated[Optional[StrictStr], Field(description="Sort the results lexicographically by a given criterion. Must be used in conjunction with the sortOrder parameter.")] = None,
@@ -919,9 +919,9 @@ class BatchApi:
         :type with_failures: bool
         :param without_failures: Only include batches having jobs without failures. Value can only be `true`.
         :type without_failures: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1104,7 +1104,7 @@ class BatchApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_batch_statistics_count(
         self,
         batch_id: Annotated[Optional[StrictStr], Field(description="Filter by batch id.")] = None,
@@ -1154,9 +1154,9 @@ class BatchApi:
         :type with_failures: bool
         :param without_failures: Only include batches having jobs without failures. Value can only be `true`.
         :type without_failures: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1210,7 +1210,7 @@ class BatchApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_batch_statistics_count_with_http_info(
         self,
         batch_id: Annotated[Optional[StrictStr], Field(description="Filter by batch id.")] = None,
@@ -1260,9 +1260,9 @@ class BatchApi:
         :type with_failures: bool
         :param without_failures: Only include batches having jobs without failures. Value can only be `true`.
         :type without_failures: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1316,7 +1316,7 @@ class BatchApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_batch_statistics_count_without_preload_content(
         self,
         batch_id: Annotated[Optional[StrictStr], Field(description="Filter by batch id.")] = None,
@@ -1366,9 +1366,9 @@ class BatchApi:
         :type with_failures: bool
         :param without_failures: Only include batches having jobs without failures. Value can only be `true`.
         :type without_failures: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1527,7 +1527,7 @@ class BatchApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_batches(
         self,
         sort_by: Annotated[Optional[StrictStr], Field(description="Sort the results lexicographically by a given criterion. Must be used in conjunction with the sortOrder parameter.")] = None,
@@ -1589,9 +1589,9 @@ class BatchApi:
         :type with_failures: bool
         :param without_failures: Only include batches having jobs without failures. Value can only be `true`.
         :type without_failures: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1649,7 +1649,7 @@ class BatchApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_batches_with_http_info(
         self,
         sort_by: Annotated[Optional[StrictStr], Field(description="Sort the results lexicographically by a given criterion. Must be used in conjunction with the sortOrder parameter.")] = None,
@@ -1711,9 +1711,9 @@ class BatchApi:
         :type with_failures: bool
         :param without_failures: Only include batches having jobs without failures. Value can only be `true`.
         :type without_failures: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1771,7 +1771,7 @@ class BatchApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_batches_without_preload_content(
         self,
         sort_by: Annotated[Optional[StrictStr], Field(description="Sort the results lexicographically by a given criterion. Must be used in conjunction with the sortOrder parameter.")] = None,
@@ -1833,9 +1833,9 @@ class BatchApi:
         :type with_failures: bool
         :param without_failures: Only include batches having jobs without failures. Value can only be `true`.
         :type without_failures: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2018,7 +2018,7 @@ class BatchApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_batches_count(
         self,
         batch_id: Annotated[Optional[StrictStr], Field(description="Filter by batch id.")] = None,
@@ -2068,9 +2068,9 @@ class BatchApi:
         :type with_failures: bool
         :param without_failures: Only include batches having jobs without failures. Value can only be `true`.
         :type without_failures: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2124,7 +2124,7 @@ class BatchApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_batches_count_with_http_info(
         self,
         batch_id: Annotated[Optional[StrictStr], Field(description="Filter by batch id.")] = None,
@@ -2174,9 +2174,9 @@ class BatchApi:
         :type with_failures: bool
         :param without_failures: Only include batches having jobs without failures. Value can only be `true`.
         :type without_failures: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2230,7 +2230,7 @@ class BatchApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_batches_count_without_preload_content(
         self,
         batch_id: Annotated[Optional[StrictStr], Field(description="Filter by batch id.")] = None,
@@ -2280,9 +2280,9 @@ class BatchApi:
         :type with_failures: bool
         :param without_failures: Only include batches having jobs without failures. Value can only be `true`.
         :type without_failures: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2441,7 +2441,7 @@ class BatchApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_batch_suspension_state(
         self,
         id: Annotated[StrictStr, Field(description="The id of the batch to activate or suspend.")],
@@ -2467,9 +2467,9 @@ class BatchApi:
         :type id: str
         :param suspension_state_dto:
         :type suspension_state_dto: SuspensionStateDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2515,7 +2515,7 @@ class BatchApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_batch_suspension_state_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the batch to activate or suspend.")],
@@ -2541,9 +2541,9 @@ class BatchApi:
         :type id: str
         :param suspension_state_dto:
         :type suspension_state_dto: SuspensionStateDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2589,7 +2589,7 @@ class BatchApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_batch_suspension_state_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the batch to activate or suspend.")],
@@ -2615,9 +2615,9 @@ class BatchApi:
         :type id: str
         :param suspension_state_dto:
         :type suspension_state_dto: SuspensionStateDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single

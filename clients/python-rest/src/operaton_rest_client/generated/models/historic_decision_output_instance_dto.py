@@ -37,6 +37,8 @@ from typing import Any, ClassVar, Dict, List, Optional
 from typing import Optional, Set
 from typing_extensions import Self
 from operaton_rest_client.dates import to_jsonable_python
+from operaton_rest_client.safety import check_variable_value
+from pydantic import field_validator
 
 class HistoricDecisionOutputInstanceDto(BaseModel):
     """
@@ -58,10 +60,16 @@ class HistoricDecisionOutputInstanceDto(BaseModel):
     value_info: Optional[Dict[str, Any]] = Field(default=None, description="A JSON object containing additional, value-type-dependent properties.  For variables of type `Object`, the following properties are returned:  * `objectTypeName`: A string representation of the object's type name.  * `serializationDataFormat`: The serialization format used to store the variable.", alias="valueInfo")
     __properties: ClassVar[List[str]] = ["id", "decisionInstanceId", "clauseId", "clauseName", "ruleId", "ruleOrder", "errorMessage", "variableName", "type", "createTime", "removalTime", "rootProcessInstanceId", "value", "valueInfo"]
 
+    @field_validator('value')
+    @classmethod
+    def _value_is_json(cls, value):
+        return check_variable_value(value)
+
     model_config = ConfigDict(
         validate_by_name=True,
         validate_by_alias=True,
         validate_assignment=True,
+        hide_input_in_errors=True,
         protected_namespaces=(),
     )
 

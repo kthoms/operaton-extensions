@@ -42,7 +42,7 @@ class PasswordPolicyRequestDto(BaseModel):
     """
     PasswordPolicyRequestDto
     """ # noqa: E501
-    password: Optional[StrictStr] = Field(default=None, description="The candidate password to be check against the password policy.")
+    password: Optional[StrictStr] = Field(default=None, repr=False, description="The candidate password to be check against the password policy.")
     profile: Optional[UserProfileDto] = None
     __properties: ClassVar[List[str]] = ["password", "profile"]
 
@@ -50,13 +50,16 @@ class PasswordPolicyRequestDto(BaseModel):
         validate_by_name=True,
         validate_by_alias=True,
         validate_assignment=True,
+        hide_input_in_errors=True,
         protected_namespaces=(),
     )
 
 
     def to_str(self) -> str:
         """Returns the string representation of the model using alias"""
-        return pprint.pformat(self.model_dump(by_alias=True))
+        return pprint.pformat(
+            self.model_dump(by_alias=True, exclude={'password'})
+        )
 
     def to_json(self) -> str:
         """Returns the JSON representation of the model using alias"""

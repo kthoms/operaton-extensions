@@ -25,7 +25,7 @@
 
 
 import warnings
-from pydantic import validate_call, Field, StrictFloat, StrictStr, StrictInt
+from pydantic import ConfigDict, validate_call, Field, StrictFloat, StrictStr, StrictInt
 from typing import Any, Dict, List, Optional, Tuple, Union
 from typing_extensions import Annotated
 
@@ -68,7 +68,7 @@ class ProcessDefinitionApi:
         self.api_client = api_client
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_process_definition(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition to be deleted.")],
@@ -100,9 +100,9 @@ class ProcessDefinitionApi:
         :type skip_custom_listeners: bool
         :param skip_io_mappings: A boolean value to control whether input/output mappings should be executed during deletion. `true`, if input/output mappings should not be invoked.
         :type skip_io_mappings: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -150,7 +150,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_process_definition_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition to be deleted.")],
@@ -182,9 +182,9 @@ class ProcessDefinitionApi:
         :type skip_custom_listeners: bool
         :param skip_io_mappings: A boolean value to control whether input/output mappings should be executed during deletion. `true`, if input/output mappings should not be invoked.
         :type skip_io_mappings: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -232,7 +232,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_process_definition_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition to be deleted.")],
@@ -264,9 +264,9 @@ class ProcessDefinitionApi:
         :type skip_custom_listeners: bool
         :param skip_io_mappings: A boolean value to control whether input/output mappings should be executed during deletion. `true`, if input/output mappings should not be invoked.
         :type skip_io_mappings: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -389,7 +389,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_process_definitions_by_key(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definitions to be deleted.")],
@@ -421,9 +421,9 @@ class ProcessDefinitionApi:
         :type skip_custom_listeners: bool
         :param skip_io_mappings: A boolean value to control whether input/output mappings should be executed during deletion. `true`, if input/output mappings should not be invoked.
         :type skip_io_mappings: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -472,7 +472,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_process_definitions_by_key_with_http_info(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definitions to be deleted.")],
@@ -504,9 +504,9 @@ class ProcessDefinitionApi:
         :type skip_custom_listeners: bool
         :param skip_io_mappings: A boolean value to control whether input/output mappings should be executed during deletion. `true`, if input/output mappings should not be invoked.
         :type skip_io_mappings: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -555,7 +555,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_process_definitions_by_key_without_preload_content(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definitions to be deleted.")],
@@ -587,9 +587,9 @@ class ProcessDefinitionApi:
         :type skip_custom_listeners: bool
         :param skip_io_mappings: A boolean value to control whether input/output mappings should be executed during deletion. `true`, if input/output mappings should not be invoked.
         :type skip_io_mappings: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -713,7 +713,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_process_definitions_by_key_and_tenant_id(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definitions to be deleted.")],
@@ -748,9 +748,9 @@ class ProcessDefinitionApi:
         :type skip_custom_listeners: bool
         :param skip_io_mappings: A boolean value to control whether input/output mappings should be executed during deletion. `true`, if input/output mappings should not be invoked.
         :type skip_io_mappings: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -800,7 +800,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_process_definitions_by_key_and_tenant_id_with_http_info(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definitions to be deleted.")],
@@ -835,9 +835,9 @@ class ProcessDefinitionApi:
         :type skip_custom_listeners: bool
         :param skip_io_mappings: A boolean value to control whether input/output mappings should be executed during deletion. `true`, if input/output mappings should not be invoked.
         :type skip_io_mappings: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -887,7 +887,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def delete_process_definitions_by_key_and_tenant_id_without_preload_content(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definitions to be deleted.")],
@@ -922,9 +922,9 @@ class ProcessDefinitionApi:
         :type skip_custom_listeners: bool
         :param skip_io_mappings: A boolean value to control whether input/output mappings should be executed during deletion. `true`, if input/output mappings should not be invoked.
         :type skip_io_mappings: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1052,7 +1052,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_activity_statistics(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition.")],
@@ -1084,9 +1084,9 @@ class ProcessDefinitionApi:
         :type incidents: bool
         :param incidents_for_type: If this property has been set with any incident type (i.e., a string value) the result will only include the number of incidents for the assigned incident type. Cannot be used in combination with `incidents`. See the [User Guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/incidents/#incident-types) for a list of incident types.
         :type incidents_for_type: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1135,7 +1135,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_activity_statistics_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition.")],
@@ -1167,9 +1167,9 @@ class ProcessDefinitionApi:
         :type incidents: bool
         :param incidents_for_type: If this property has been set with any incident type (i.e., a string value) the result will only include the number of incidents for the assigned incident type. Cannot be used in combination with `incidents`. See the [User Guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/incidents/#incident-types) for a list of incident types.
         :type incidents_for_type: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1218,7 +1218,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_activity_statistics_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition.")],
@@ -1250,9 +1250,9 @@ class ProcessDefinitionApi:
         :type incidents: bool
         :param incidents_for_type: If this property has been set with any incident type (i.e., a string value) the result will only include the number of incidents for the assigned incident type. Cannot be used in combination with `incidents`. See the [User Guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/incidents/#incident-types) for a list of incident types.
         :type incidents_for_type: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1376,7 +1376,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_activity_statistics_by_process_definition_key(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -1408,9 +1408,9 @@ class ProcessDefinitionApi:
         :type incidents: bool
         :param incidents_for_type: If this property has been set with any incident type (i.e., a string value) the result will only include the number of incidents for the assigned incident type. Cannot be used in combination with `incidents`. See the [User Guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/incidents/#incident-types) for a list of incident types.
         :type incidents_for_type: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1459,7 +1459,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_activity_statistics_by_process_definition_key_with_http_info(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -1491,9 +1491,9 @@ class ProcessDefinitionApi:
         :type incidents: bool
         :param incidents_for_type: If this property has been set with any incident type (i.e., a string value) the result will only include the number of incidents for the assigned incident type. Cannot be used in combination with `incidents`. See the [User Guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/incidents/#incident-types) for a list of incident types.
         :type incidents_for_type: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1542,7 +1542,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_activity_statistics_by_process_definition_key_without_preload_content(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -1574,9 +1574,9 @@ class ProcessDefinitionApi:
         :type incidents: bool
         :param incidents_for_type: If this property has been set with any incident type (i.e., a string value) the result will only include the number of incidents for the assigned incident type. Cannot be used in combination with `incidents`. See the [User Guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/incidents/#incident-types) for a list of incident types.
         :type incidents_for_type: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1700,7 +1700,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_activity_statistics_by_process_definition_key_and_tenant_id(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -1735,9 +1735,9 @@ class ProcessDefinitionApi:
         :type incidents: bool
         :param incidents_for_type: If this property has been set with any incident type (i.e., a string value) the result will only include the number of incidents for the assigned incident type. Cannot be used in combination with `incidents`. See the [User Guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/incidents/#incident-types) for a list of incident types.
         :type incidents_for_type: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1787,7 +1787,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_activity_statistics_by_process_definition_key_and_tenant_id_with_http_info(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -1822,9 +1822,9 @@ class ProcessDefinitionApi:
         :type incidents: bool
         :param incidents_for_type: If this property has been set with any incident type (i.e., a string value) the result will only include the number of incidents for the assigned incident type. Cannot be used in combination with `incidents`. See the [User Guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/incidents/#incident-types) for a list of incident types.
         :type incidents_for_type: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -1874,7 +1874,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_activity_statistics_by_process_definition_key_and_tenant_id_without_preload_content(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -1909,9 +1909,9 @@ class ProcessDefinitionApi:
         :type incidents: bool
         :param incidents_for_type: If this property has been set with any incident type (i.e., a string value) the result will only include the number of incidents for the assigned incident type. Cannot be used in combination with `incidents`. See the [User Guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/incidents/#incident-types) for a list of incident types.
         :type incidents_for_type: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2039,7 +2039,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_deployed_start_form(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition to get the deployed start form for.")],
@@ -2062,9 +2062,9 @@ class ProcessDefinitionApi:
 
         :param id: The id of the process definition to get the deployed start form for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2111,7 +2111,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_deployed_start_form_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition to get the deployed start form for.")],
@@ -2134,9 +2134,9 @@ class ProcessDefinitionApi:
 
         :param id: The id of the process definition to get the deployed start form for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2183,7 +2183,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_deployed_start_form_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition to get the deployed start form for.")],
@@ -2206,9 +2206,9 @@ class ProcessDefinitionApi:
 
         :param id: The id of the process definition to get the deployed start form for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2316,7 +2316,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_deployed_start_form_by_key(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -2339,9 +2339,9 @@ class ProcessDefinitionApi:
 
         :param key: The key of the process definition (the latest version thereof) to be retrieved. (required)
         :type key: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2388,7 +2388,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_deployed_start_form_by_key_with_http_info(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -2411,9 +2411,9 @@ class ProcessDefinitionApi:
 
         :param key: The key of the process definition (the latest version thereof) to be retrieved. (required)
         :type key: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2460,7 +2460,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_deployed_start_form_by_key_without_preload_content(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -2483,9 +2483,9 @@ class ProcessDefinitionApi:
 
         :param key: The key of the process definition (the latest version thereof) to be retrieved. (required)
         :type key: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2593,7 +2593,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_deployed_start_form_by_key_and_tenant_id(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -2619,9 +2619,9 @@ class ProcessDefinitionApi:
         :type key: str
         :param tenant_id: The id of the tenant the process definitions belong to. (required)
         :type tenant_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2669,7 +2669,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_deployed_start_form_by_key_and_tenant_id_with_http_info(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -2695,9 +2695,9 @@ class ProcessDefinitionApi:
         :type key: str
         :param tenant_id: The id of the tenant the process definitions belong to. (required)
         :type tenant_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2745,7 +2745,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_deployed_start_form_by_key_and_tenant_id_without_preload_content(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -2771,9 +2771,9 @@ class ProcessDefinitionApi:
         :type key: str
         :param tenant_id: The id of the tenant the process definitions belong to. (required)
         :type tenant_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2885,7 +2885,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_latest_process_definition_by_tenant_id(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -2911,9 +2911,9 @@ class ProcessDefinitionApi:
         :type key: str
         :param tenant_id: The id of the tenant the process definition belongs to. (required)
         :type tenant_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -2959,7 +2959,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_latest_process_definition_by_tenant_id_with_http_info(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -2985,9 +2985,9 @@ class ProcessDefinitionApi:
         :type key: str
         :param tenant_id: The id of the tenant the process definition belongs to. (required)
         :type tenant_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3033,7 +3033,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_latest_process_definition_by_tenant_id_without_preload_content(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -3059,9 +3059,9 @@ class ProcessDefinitionApi:
         :type key: str
         :param tenant_id: The id of the tenant the process definition belongs to. (required)
         :type tenant_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3170,7 +3170,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definition(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition to be retrieved.")],
@@ -3193,9 +3193,9 @@ class ProcessDefinitionApi:
 
         :param id: The id of the process definition to be retrieved. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3240,7 +3240,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definition_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition to be retrieved.")],
@@ -3263,9 +3263,9 @@ class ProcessDefinitionApi:
 
         :param id: The id of the process definition to be retrieved. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3310,7 +3310,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definition_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition to be retrieved.")],
@@ -3333,9 +3333,9 @@ class ProcessDefinitionApi:
 
         :param id: The id of the process definition to be retrieved. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3440,7 +3440,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definition_bpmn20_xml(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition.")],
@@ -3463,9 +3463,9 @@ class ProcessDefinitionApi:
 
         :param id: The id of the process definition. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3512,7 +3512,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definition_bpmn20_xml_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition.")],
@@ -3535,9 +3535,9 @@ class ProcessDefinitionApi:
 
         :param id: The id of the process definition. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3584,7 +3584,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definition_bpmn20_xml_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition.")],
@@ -3607,9 +3607,9 @@ class ProcessDefinitionApi:
 
         :param id: The id of the process definition. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3716,7 +3716,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definition_bpmn20_xml_by_key(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) whose XML should be retrieved.")],
@@ -3739,9 +3739,9 @@ class ProcessDefinitionApi:
 
         :param key: The key of the process definition (the latest version thereof) whose XML should be retrieved. (required)
         :type key: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3787,7 +3787,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definition_bpmn20_xml_by_key_with_http_info(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) whose XML should be retrieved.")],
@@ -3810,9 +3810,9 @@ class ProcessDefinitionApi:
 
         :param key: The key of the process definition (the latest version thereof) whose XML should be retrieved. (required)
         :type key: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3858,7 +3858,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definition_bpmn20_xml_by_key_without_preload_content(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) whose XML should be retrieved.")],
@@ -3881,9 +3881,9 @@ class ProcessDefinitionApi:
 
         :param key: The key of the process definition (the latest version thereof) whose XML should be retrieved. (required)
         :type key: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -3989,7 +3989,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definition_bpmn20_xml_by_key_and_tenant_id(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) whose XML should be retrieved.")],
@@ -4015,9 +4015,9 @@ class ProcessDefinitionApi:
         :type key: str
         :param tenant_id: The id of the tenant the process definition belongs to. (required)
         :type tenant_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4064,7 +4064,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definition_bpmn20_xml_by_key_and_tenant_id_with_http_info(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) whose XML should be retrieved.")],
@@ -4090,9 +4090,9 @@ class ProcessDefinitionApi:
         :type key: str
         :param tenant_id: The id of the tenant the process definition belongs to. (required)
         :type tenant_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4139,7 +4139,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definition_bpmn20_xml_by_key_and_tenant_id_without_preload_content(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) whose XML should be retrieved.")],
@@ -4165,9 +4165,9 @@ class ProcessDefinitionApi:
         :type key: str
         :param tenant_id: The id of the tenant the process definition belongs to. (required)
         :type tenant_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4277,7 +4277,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definition_by_key(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -4300,9 +4300,9 @@ class ProcessDefinitionApi:
 
         :param key: The key of the process definition (the latest version thereof) to be retrieved. (required)
         :type key: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4347,7 +4347,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definition_by_key_with_http_info(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -4370,9 +4370,9 @@ class ProcessDefinitionApi:
 
         :param key: The key of the process definition (the latest version thereof) to be retrieved. (required)
         :type key: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4417,7 +4417,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definition_by_key_without_preload_content(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -4440,9 +4440,9 @@ class ProcessDefinitionApi:
 
         :param key: The key of the process definition (the latest version thereof) to be retrieved. (required)
         :type key: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4547,7 +4547,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definition_diagram(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition.")],
@@ -4570,9 +4570,9 @@ class ProcessDefinitionApi:
 
         :param id: The id of the process definition. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4618,7 +4618,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definition_diagram_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition.")],
@@ -4641,9 +4641,9 @@ class ProcessDefinitionApi:
 
         :param id: The id of the process definition. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4689,7 +4689,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definition_diagram_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition.")],
@@ -4712,9 +4712,9 @@ class ProcessDefinitionApi:
 
         :param id: The id of the process definition. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4822,7 +4822,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definition_diagram_by_key(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition.")],
@@ -4845,9 +4845,9 @@ class ProcessDefinitionApi:
 
         :param key: The key of the process definition. (required)
         :type key: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4893,7 +4893,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definition_diagram_by_key_with_http_info(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition.")],
@@ -4916,9 +4916,9 @@ class ProcessDefinitionApi:
 
         :param key: The key of the process definition. (required)
         :type key: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -4964,7 +4964,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definition_diagram_by_key_without_preload_content(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition.")],
@@ -4987,9 +4987,9 @@ class ProcessDefinitionApi:
 
         :param key: The key of the process definition. (required)
         :type key: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -5097,7 +5097,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definition_diagram_by_key_and_tenant_id(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition.")],
@@ -5123,9 +5123,9 @@ class ProcessDefinitionApi:
         :type key: str
         :param tenant_id: The id of the tenant the process definition belongs to. (required)
         :type tenant_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -5172,7 +5172,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definition_diagram_by_key_and_tenant_id_with_http_info(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition.")],
@@ -5198,9 +5198,9 @@ class ProcessDefinitionApi:
         :type key: str
         :param tenant_id: The id of the tenant the process definition belongs to. (required)
         :type tenant_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -5247,7 +5247,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definition_diagram_by_key_and_tenant_id_without_preload_content(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition.")],
@@ -5273,9 +5273,9 @@ class ProcessDefinitionApi:
         :type key: str
         :param tenant_id: The id of the tenant the process definition belongs to. (required)
         :type tenant_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -5387,7 +5387,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definition_statistics(
         self,
         failed_jobs: Annotated[Optional[StrictBool], Field(description="Whether to include the number of failed jobs in the result or not. Valid values are `true` or `false`.")] = None,
@@ -5419,9 +5419,9 @@ class ProcessDefinitionApi:
         :type incidents_for_type: str
         :param root_incidents: Valid values for this property are `true` or `false`. If this property has been set to `true` the result will include the corresponding number of root incidents for each occurred incident type. If it is set to `false`, the incidents will not be included in the result. Cannot be used in combination with `incidentsForType` or `incidents`.
         :type root_incidents: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -5469,7 +5469,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definition_statistics_with_http_info(
         self,
         failed_jobs: Annotated[Optional[StrictBool], Field(description="Whether to include the number of failed jobs in the result or not. Valid values are `true` or `false`.")] = None,
@@ -5501,9 +5501,9 @@ class ProcessDefinitionApi:
         :type incidents_for_type: str
         :param root_incidents: Valid values for this property are `true` or `false`. If this property has been set to `true` the result will include the corresponding number of root incidents for each occurred incident type. If it is set to `false`, the incidents will not be included in the result. Cannot be used in combination with `incidentsForType` or `incidents`.
         :type root_incidents: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -5551,7 +5551,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definition_statistics_without_preload_content(
         self,
         failed_jobs: Annotated[Optional[StrictBool], Field(description="Whether to include the number of failed jobs in the result or not. Valid values are `true` or `false`.")] = None,
@@ -5583,9 +5583,9 @@ class ProcessDefinitionApi:
         :type incidents_for_type: str
         :param root_incidents: Valid values for this property are `true` or `false`. If this property has been set to `true` the result will include the corresponding number of root incidents for each occurred incident type. If it is set to `false`, the incidents will not be included in the result. Cannot be used in combination with `incidentsForType` or `incidents`.
         :type root_incidents: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -5710,7 +5710,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definitions(
         self,
         process_definition_id: Annotated[Optional[StrictStr], Field(description="Filter by process definition id.")] = None,
@@ -5838,9 +5838,9 @@ class ProcessDefinitionApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -5920,7 +5920,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definitions_with_http_info(
         self,
         process_definition_id: Annotated[Optional[StrictStr], Field(description="Filter by process definition id.")] = None,
@@ -6048,9 +6048,9 @@ class ProcessDefinitionApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -6130,7 +6130,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definitions_without_preload_content(
         self,
         process_definition_id: Annotated[Optional[StrictStr], Field(description="Filter by process definition id.")] = None,
@@ -6258,9 +6258,9 @@ class ProcessDefinitionApi:
         :type first_result: int
         :param max_results: Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
         :type max_results: int
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -6575,7 +6575,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definitions_count(
         self,
         process_definition_id: Annotated[Optional[StrictStr], Field(description="Filter by process definition id.")] = None,
@@ -6691,9 +6691,9 @@ class ProcessDefinitionApi:
         :type not_startable_in_tasklist: bool
         :param startable_permission_check: Filter by process definitions which the user is allowed to start in Tasklist. If the user doesn't have these permissions the result will be empty list. The permissions are: * `CREATE` permission for all Process instances * `CREATE_INSTANCE` and `READ` permission on Process definition level
         :type startable_permission_check: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -6769,7 +6769,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definitions_count_with_http_info(
         self,
         process_definition_id: Annotated[Optional[StrictStr], Field(description="Filter by process definition id.")] = None,
@@ -6885,9 +6885,9 @@ class ProcessDefinitionApi:
         :type not_startable_in_tasklist: bool
         :param startable_permission_check: Filter by process definitions which the user is allowed to start in Tasklist. If the user doesn't have these permissions the result will be empty list. The permissions are: * `CREATE` permission for all Process instances * `CREATE_INSTANCE` and `READ` permission on Process definition level
         :type startable_permission_check: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -6963,7 +6963,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_process_definitions_count_without_preload_content(
         self,
         process_definition_id: Annotated[Optional[StrictStr], Field(description="Filter by process definition id.")] = None,
@@ -7079,9 +7079,9 @@ class ProcessDefinitionApi:
         :type not_startable_in_tasklist: bool
         :param startable_permission_check: Filter by process definitions which the user is allowed to start in Tasklist. If the user doesn't have these permissions the result will be empty list. The permissions are: * `CREATE` permission for all Process instances * `CREATE_INSTANCE` and `READ` permission on Process definition level
         :type startable_permission_check: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -7372,7 +7372,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_rendered_start_form(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition to get the rendered start form for.")],
@@ -7395,9 +7395,9 @@ class ProcessDefinitionApi:
 
         :param id: The id of the process definition to get the rendered start form for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -7443,7 +7443,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_rendered_start_form_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition to get the rendered start form for.")],
@@ -7466,9 +7466,9 @@ class ProcessDefinitionApi:
 
         :param id: The id of the process definition to get the rendered start form for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -7514,7 +7514,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_rendered_start_form_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition to get the rendered start form for.")],
@@ -7537,9 +7537,9 @@ class ProcessDefinitionApi:
 
         :param id: The id of the process definition to get the rendered start form for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -7646,7 +7646,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_rendered_start_form_by_key(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -7669,9 +7669,9 @@ class ProcessDefinitionApi:
 
         :param key: The key of the process definition (the latest version thereof) to be retrieved. (required)
         :type key: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -7717,7 +7717,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_rendered_start_form_by_key_with_http_info(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -7740,9 +7740,9 @@ class ProcessDefinitionApi:
 
         :param key: The key of the process definition (the latest version thereof) to be retrieved. (required)
         :type key: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -7788,7 +7788,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_rendered_start_form_by_key_without_preload_content(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -7811,9 +7811,9 @@ class ProcessDefinitionApi:
 
         :param key: The key of the process definition (the latest version thereof) to be retrieved. (required)
         :type key: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -7920,7 +7920,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_rendered_start_form_by_key_and_tenant_id(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -7946,9 +7946,9 @@ class ProcessDefinitionApi:
         :type key: str
         :param tenant_id: The id of the tenant the process definition belongs to. (required)
         :type tenant_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -7995,7 +7995,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_rendered_start_form_by_key_and_tenant_id_with_http_info(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -8021,9 +8021,9 @@ class ProcessDefinitionApi:
         :type key: str
         :param tenant_id: The id of the tenant the process definition belongs to. (required)
         :type tenant_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -8070,7 +8070,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_rendered_start_form_by_key_and_tenant_id_without_preload_content(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -8096,9 +8096,9 @@ class ProcessDefinitionApi:
         :type key: str
         :param tenant_id: The id of the tenant the process definition belongs to. (required)
         :type tenant_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -8209,7 +8209,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_start_form(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition to get the start form key for.")],
@@ -8232,9 +8232,9 @@ class ProcessDefinitionApi:
 
         :param id: The id of the process definition to get the start form key for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -8280,7 +8280,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_start_form_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition to get the start form key for.")],
@@ -8303,9 +8303,9 @@ class ProcessDefinitionApi:
 
         :param id: The id of the process definition to get the start form key for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -8351,7 +8351,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_start_form_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition to get the start form key for.")],
@@ -8374,9 +8374,9 @@ class ProcessDefinitionApi:
 
         :param id: The id of the process definition to get the start form key for. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -8482,7 +8482,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_start_form_by_key(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) for which the form key is to be retrieved.")],
@@ -8505,9 +8505,9 @@ class ProcessDefinitionApi:
 
         :param key: The key of the process definition (the latest version thereof) for which the form key is to be retrieved. (required)
         :type key: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -8553,7 +8553,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_start_form_by_key_with_http_info(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) for which the form key is to be retrieved.")],
@@ -8576,9 +8576,9 @@ class ProcessDefinitionApi:
 
         :param key: The key of the process definition (the latest version thereof) for which the form key is to be retrieved. (required)
         :type key: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -8624,7 +8624,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_start_form_by_key_without_preload_content(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) for which the form key is to be retrieved.")],
@@ -8647,9 +8647,9 @@ class ProcessDefinitionApi:
 
         :param key: The key of the process definition (the latest version thereof) for which the form key is to be retrieved. (required)
         :type key: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -8755,7 +8755,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_start_form_by_key_and_tenant_id(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) for which the form key is to be retrieved.")],
@@ -8781,9 +8781,9 @@ class ProcessDefinitionApi:
         :type key: str
         :param tenant_id: The id of the tenant the process definition belongs to. (required)
         :type tenant_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -8830,7 +8830,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_start_form_by_key_and_tenant_id_with_http_info(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) for which the form key is to be retrieved.")],
@@ -8856,9 +8856,9 @@ class ProcessDefinitionApi:
         :type key: str
         :param tenant_id: The id of the tenant the process definition belongs to. (required)
         :type tenant_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -8905,7 +8905,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_start_form_by_key_and_tenant_id_without_preload_content(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) for which the form key is to be retrieved.")],
@@ -8931,9 +8931,9 @@ class ProcessDefinitionApi:
         :type key: str
         :param tenant_id: The id of the tenant the process definition belongs to. (required)
         :type tenant_id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -9043,7 +9043,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_start_form_variables(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition to retrieve the variables for.")],
@@ -9072,9 +9072,9 @@ class ProcessDefinitionApi:
         :type variable_names: str
         :param deserialize_values: Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on server side (default true).  If set to true, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to false, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  **Note**: While true is the default value for reasons of backward compatibility, we recommend setting this parameter to false when developing web applications that are independent of the Java process applications deployed to the engine.
         :type deserialize_values: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -9121,7 +9121,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_start_form_variables_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition to retrieve the variables for.")],
@@ -9150,9 +9150,9 @@ class ProcessDefinitionApi:
         :type variable_names: str
         :param deserialize_values: Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on server side (default true).  If set to true, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to false, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  **Note**: While true is the default value for reasons of backward compatibility, we recommend setting this parameter to false when developing web applications that are independent of the Java process applications deployed to the engine.
         :type deserialize_values: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -9199,7 +9199,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_start_form_variables_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition to retrieve the variables for.")],
@@ -9228,9 +9228,9 @@ class ProcessDefinitionApi:
         :type variable_names: str
         :param deserialize_values: Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on server side (default true).  If set to true, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to false, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  **Note**: While true is the default value for reasons of backward compatibility, we recommend setting this parameter to false when developing web applications that are independent of the Java process applications deployed to the engine.
         :type deserialize_values: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -9347,7 +9347,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_start_form_variables_by_key(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -9376,9 +9376,9 @@ class ProcessDefinitionApi:
         :type variable_names: str
         :param deserialize_values: Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on server side (default true).  If set to true, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to false, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  **Note**: While true is the default value for reasons of backward compatibility, we recommend setting this parameter to false when developing web applications that are independent of the Java process applications deployed to the engine.
         :type deserialize_values: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -9425,7 +9425,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_start_form_variables_by_key_with_http_info(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -9454,9 +9454,9 @@ class ProcessDefinitionApi:
         :type variable_names: str
         :param deserialize_values: Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on server side (default true).  If set to true, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to false, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  **Note**: While true is the default value for reasons of backward compatibility, we recommend setting this parameter to false when developing web applications that are independent of the Java process applications deployed to the engine.
         :type deserialize_values: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -9503,7 +9503,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_start_form_variables_by_key_without_preload_content(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -9532,9 +9532,9 @@ class ProcessDefinitionApi:
         :type variable_names: str
         :param deserialize_values: Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on server side (default true).  If set to true, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to false, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  **Note**: While true is the default value for reasons of backward compatibility, we recommend setting this parameter to false when developing web applications that are independent of the Java process applications deployed to the engine.
         :type deserialize_values: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -9651,7 +9651,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_start_form_variables_by_key_and_tenant_id(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -9683,9 +9683,9 @@ class ProcessDefinitionApi:
         :type variable_names: str
         :param deserialize_values: Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on server side (default true).  If set to true, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to false, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  **Note**: While true is the default value for reasons of backward compatibility, we recommend setting this parameter to false when developing web applications that are independent of the Java process applications deployed to the engine.
         :type deserialize_values: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -9733,7 +9733,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_start_form_variables_by_key_and_tenant_id_with_http_info(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -9765,9 +9765,9 @@ class ProcessDefinitionApi:
         :type variable_names: str
         :param deserialize_values: Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on server side (default true).  If set to true, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to false, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  **Note**: While true is the default value for reasons of backward compatibility, we recommend setting this parameter to false when developing web applications that are independent of the Java process applications deployed to the engine.
         :type deserialize_values: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -9815,7 +9815,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_start_form_variables_by_key_and_tenant_id_without_preload_content(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -9847,9 +9847,9 @@ class ProcessDefinitionApi:
         :type variable_names: str
         :param deserialize_values: Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on server side (default true).  If set to true, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to false, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  **Note**: While true is the default value for reasons of backward compatibility, we recommend setting this parameter to false when developing web applications that are independent of the Java process applications deployed to the engine.
         :type deserialize_values: bool
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -9970,7 +9970,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_static_called_process_definitions(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition.")],
@@ -9993,9 +9993,9 @@ class ProcessDefinitionApi:
 
         :param id: The id of the process definition. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -10040,7 +10040,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_static_called_process_definitions_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition.")],
@@ -10063,9 +10063,9 @@ class ProcessDefinitionApi:
 
         :param id: The id of the process definition. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -10110,7 +10110,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def get_static_called_process_definitions_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition.")],
@@ -10133,9 +10133,9 @@ class ProcessDefinitionApi:
 
         :param id: The id of the process definition. (required)
         :type id: str
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -10240,7 +10240,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def restart_process_instance(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition of the process instances to restart.")],
@@ -10266,9 +10266,9 @@ class ProcessDefinitionApi:
         :type id: str
         :param restart_process_instance_dto:
         :type restart_process_instance_dto: RestartProcessInstanceDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -10315,7 +10315,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def restart_process_instance_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition of the process instances to restart.")],
@@ -10341,9 +10341,9 @@ class ProcessDefinitionApi:
         :type id: str
         :param restart_process_instance_dto:
         :type restart_process_instance_dto: RestartProcessInstanceDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -10390,7 +10390,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def restart_process_instance_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition of the process instances to restart.")],
@@ -10416,9 +10416,9 @@ class ProcessDefinitionApi:
         :type id: str
         :param restart_process_instance_dto:
         :type restart_process_instance_dto: RestartProcessInstanceDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -10541,7 +10541,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def restart_process_instance_async_operation(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition of the process instances to restart.")],
@@ -10567,9 +10567,9 @@ class ProcessDefinitionApi:
         :type id: str
         :param restart_process_instance_dto:
         :type restart_process_instance_dto: RestartProcessInstanceDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -10616,7 +10616,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def restart_process_instance_async_operation_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition of the process instances to restart.")],
@@ -10642,9 +10642,9 @@ class ProcessDefinitionApi:
         :type id: str
         :param restart_process_instance_dto:
         :type restart_process_instance_dto: RestartProcessInstanceDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -10691,7 +10691,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def restart_process_instance_async_operation_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition of the process instances to restart.")],
@@ -10717,9 +10717,9 @@ class ProcessDefinitionApi:
         :type id: str
         :param restart_process_instance_dto:
         :type restart_process_instance_dto: RestartProcessInstanceDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -10842,7 +10842,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def start_process_instance(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition to be retrieved.")],
@@ -10868,9 +10868,9 @@ class ProcessDefinitionApi:
         :type id: str
         :param start_process_instance_dto:
         :type start_process_instance_dto: StartProcessInstanceDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -10916,7 +10916,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def start_process_instance_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition to be retrieved.")],
@@ -10942,9 +10942,9 @@ class ProcessDefinitionApi:
         :type id: str
         :param start_process_instance_dto:
         :type start_process_instance_dto: StartProcessInstanceDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -10990,7 +10990,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def start_process_instance_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition to be retrieved.")],
@@ -11016,9 +11016,9 @@ class ProcessDefinitionApi:
         :type id: str
         :param start_process_instance_dto:
         :type start_process_instance_dto: StartProcessInstanceDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -11140,7 +11140,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def start_process_instance_by_key(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -11166,9 +11166,9 @@ class ProcessDefinitionApi:
         :type key: str
         :param start_process_instance_dto:
         :type start_process_instance_dto: StartProcessInstanceDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -11214,7 +11214,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def start_process_instance_by_key_with_http_info(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -11240,9 +11240,9 @@ class ProcessDefinitionApi:
         :type key: str
         :param start_process_instance_dto:
         :type start_process_instance_dto: StartProcessInstanceDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -11288,7 +11288,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def start_process_instance_by_key_without_preload_content(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -11314,9 +11314,9 @@ class ProcessDefinitionApi:
         :type key: str
         :param start_process_instance_dto:
         :type start_process_instance_dto: StartProcessInstanceDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -11438,7 +11438,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def start_process_instance_by_key_and_tenant_id(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -11467,9 +11467,9 @@ class ProcessDefinitionApi:
         :type tenant_id: str
         :param start_process_instance_dto:
         :type start_process_instance_dto: StartProcessInstanceDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -11516,7 +11516,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def start_process_instance_by_key_and_tenant_id_with_http_info(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -11545,9 +11545,9 @@ class ProcessDefinitionApi:
         :type tenant_id: str
         :param start_process_instance_dto:
         :type start_process_instance_dto: StartProcessInstanceDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -11594,7 +11594,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def start_process_instance_by_key_and_tenant_id_without_preload_content(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be retrieved.")],
@@ -11623,9 +11623,9 @@ class ProcessDefinitionApi:
         :type tenant_id: str
         :param start_process_instance_dto:
         :type start_process_instance_dto: StartProcessInstanceDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -11751,7 +11751,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def submit_form(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition to submit the form for.")],
@@ -11777,9 +11777,9 @@ class ProcessDefinitionApi:
         :type id: str
         :param start_process_instance_form_dto:
         :type start_process_instance_form_dto: StartProcessInstanceFormDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -11826,7 +11826,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def submit_form_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition to submit the form for.")],
@@ -11852,9 +11852,9 @@ class ProcessDefinitionApi:
         :type id: str
         :param start_process_instance_form_dto:
         :type start_process_instance_form_dto: StartProcessInstanceFormDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -11901,7 +11901,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def submit_form_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition to submit the form for.")],
@@ -11927,9 +11927,9 @@ class ProcessDefinitionApi:
         :type id: str
         :param start_process_instance_form_dto:
         :type start_process_instance_form_dto: StartProcessInstanceFormDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -12052,7 +12052,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def submit_form_by_key(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition to submit the form for.")],
@@ -12078,9 +12078,9 @@ class ProcessDefinitionApi:
         :type key: str
         :param start_process_instance_form_dto:
         :type start_process_instance_form_dto: StartProcessInstanceFormDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -12127,7 +12127,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def submit_form_by_key_with_http_info(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition to submit the form for.")],
@@ -12153,9 +12153,9 @@ class ProcessDefinitionApi:
         :type key: str
         :param start_process_instance_form_dto:
         :type start_process_instance_form_dto: StartProcessInstanceFormDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -12202,7 +12202,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def submit_form_by_key_without_preload_content(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition to submit the form for.")],
@@ -12228,9 +12228,9 @@ class ProcessDefinitionApi:
         :type key: str
         :param start_process_instance_form_dto:
         :type start_process_instance_form_dto: StartProcessInstanceFormDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -12353,7 +12353,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def submit_form_by_key_and_tenant_id(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition to submit the form for.")],
@@ -12382,9 +12382,9 @@ class ProcessDefinitionApi:
         :type tenant_id: str
         :param start_process_instance_form_dto:
         :type start_process_instance_form_dto: StartProcessInstanceFormDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -12432,7 +12432,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def submit_form_by_key_and_tenant_id_with_http_info(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition to submit the form for.")],
@@ -12461,9 +12461,9 @@ class ProcessDefinitionApi:
         :type tenant_id: str
         :param start_process_instance_form_dto:
         :type start_process_instance_form_dto: StartProcessInstanceFormDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -12511,7 +12511,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def submit_form_by_key_and_tenant_id_without_preload_content(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition to submit the form for.")],
@@ -12540,9 +12540,9 @@ class ProcessDefinitionApi:
         :type tenant_id: str
         :param start_process_instance_form_dto:
         :type start_process_instance_form_dto: StartProcessInstanceFormDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -12669,7 +12669,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_history_time_to_live_by_process_definition_id(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition to change history time to live.")],
@@ -12695,9 +12695,9 @@ class ProcessDefinitionApi:
         :type id: str
         :param history_time_to_live_dto:
         :type history_time_to_live_dto: HistoryTimeToLiveDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -12744,7 +12744,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_history_time_to_live_by_process_definition_id_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition to change history time to live.")],
@@ -12770,9 +12770,9 @@ class ProcessDefinitionApi:
         :type id: str
         :param history_time_to_live_dto:
         :type history_time_to_live_dto: HistoryTimeToLiveDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -12819,7 +12819,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_history_time_to_live_by_process_definition_id_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition to change history time to live.")],
@@ -12845,9 +12845,9 @@ class ProcessDefinitionApi:
         :type id: str
         :param history_time_to_live_dto:
         :type history_time_to_live_dto: HistoryTimeToLiveDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -12970,7 +12970,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_history_time_to_live_by_process_definition_key(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition to change history time to live.")],
@@ -12996,9 +12996,9 @@ class ProcessDefinitionApi:
         :type key: str
         :param history_time_to_live_dto:
         :type history_time_to_live_dto: HistoryTimeToLiveDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -13045,7 +13045,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_history_time_to_live_by_process_definition_key_with_http_info(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition to change history time to live.")],
@@ -13071,9 +13071,9 @@ class ProcessDefinitionApi:
         :type key: str
         :param history_time_to_live_dto:
         :type history_time_to_live_dto: HistoryTimeToLiveDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -13120,7 +13120,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_history_time_to_live_by_process_definition_key_without_preload_content(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition to change history time to live.")],
@@ -13146,9 +13146,9 @@ class ProcessDefinitionApi:
         :type key: str
         :param history_time_to_live_dto:
         :type history_time_to_live_dto: HistoryTimeToLiveDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -13271,7 +13271,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_history_time_to_live_by_process_definition_key_and_tenant_id(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition to change history time to live.")],
@@ -13300,9 +13300,9 @@ class ProcessDefinitionApi:
         :type tenant_id: str
         :param history_time_to_live_dto:
         :type history_time_to_live_dto: HistoryTimeToLiveDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -13350,7 +13350,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_history_time_to_live_by_process_definition_key_and_tenant_id_with_http_info(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition to change history time to live.")],
@@ -13379,9 +13379,9 @@ class ProcessDefinitionApi:
         :type tenant_id: str
         :param history_time_to_live_dto:
         :type history_time_to_live_dto: HistoryTimeToLiveDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -13429,7 +13429,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_history_time_to_live_by_process_definition_key_and_tenant_id_without_preload_content(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition to change history time to live.")],
@@ -13458,9 +13458,9 @@ class ProcessDefinitionApi:
         :type tenant_id: str
         :param history_time_to_live_dto:
         :type history_time_to_live_dto: HistoryTimeToLiveDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -13587,7 +13587,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_process_definition_suspension_state(
         self,
         process_definition_suspension_state_dto: Annotated[Optional[ProcessDefinitionSuspensionStateDto], Field(description="**Note**: Unallowed property is `processDefinitionId`.")] = None,
@@ -13610,9 +13610,9 @@ class ProcessDefinitionApi:
 
         :param process_definition_suspension_state_dto: **Note**: Unallowed property is `processDefinitionId`.
         :type process_definition_suspension_state_dto: ProcessDefinitionSuspensionStateDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -13658,7 +13658,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_process_definition_suspension_state_with_http_info(
         self,
         process_definition_suspension_state_dto: Annotated[Optional[ProcessDefinitionSuspensionStateDto], Field(description="**Note**: Unallowed property is `processDefinitionId`.")] = None,
@@ -13681,9 +13681,9 @@ class ProcessDefinitionApi:
 
         :param process_definition_suspension_state_dto: **Note**: Unallowed property is `processDefinitionId`.
         :type process_definition_suspension_state_dto: ProcessDefinitionSuspensionStateDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -13729,7 +13729,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_process_definition_suspension_state_without_preload_content(
         self,
         process_definition_suspension_state_dto: Annotated[Optional[ProcessDefinitionSuspensionStateDto], Field(description="**Note**: Unallowed property is `processDefinitionId`.")] = None,
@@ -13752,9 +13752,9 @@ class ProcessDefinitionApi:
 
         :param process_definition_suspension_state_dto: **Note**: Unallowed property is `processDefinitionId`.
         :type process_definition_suspension_state_dto: ProcessDefinitionSuspensionStateDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -13873,7 +13873,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_process_definition_suspension_state_by_id(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition to activate or suspend.")],
@@ -13899,9 +13899,9 @@ class ProcessDefinitionApi:
         :type id: str
         :param process_definition_suspension_state_dto: **Note**: Unallowed properties are `processDefinitionId` and `processDefinitionKey`.
         :type process_definition_suspension_state_dto: ProcessDefinitionSuspensionStateDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -13948,7 +13948,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_process_definition_suspension_state_by_id_with_http_info(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition to activate or suspend.")],
@@ -13974,9 +13974,9 @@ class ProcessDefinitionApi:
         :type id: str
         :param process_definition_suspension_state_dto: **Note**: Unallowed properties are `processDefinitionId` and `processDefinitionKey`.
         :type process_definition_suspension_state_dto: ProcessDefinitionSuspensionStateDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -14023,7 +14023,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_process_definition_suspension_state_by_id_without_preload_content(
         self,
         id: Annotated[StrictStr, Field(description="The id of the process definition to activate or suspend.")],
@@ -14049,9 +14049,9 @@ class ProcessDefinitionApi:
         :type id: str
         :param process_definition_suspension_state_dto: **Note**: Unallowed properties are `processDefinitionId` and `processDefinitionKey`.
         :type process_definition_suspension_state_dto: ProcessDefinitionSuspensionStateDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -14174,7 +14174,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_process_definition_suspension_state_by_key(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be activated/suspended.")],
@@ -14200,9 +14200,9 @@ class ProcessDefinitionApi:
         :type key: str
         :param process_definition_suspension_state_dto: **Note**: Unallowed properties are `processDefinitionId` and `processDefinitionKey`.
         :type process_definition_suspension_state_dto: ProcessDefinitionSuspensionStateDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -14249,7 +14249,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_process_definition_suspension_state_by_key_with_http_info(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be activated/suspended.")],
@@ -14275,9 +14275,9 @@ class ProcessDefinitionApi:
         :type key: str
         :param process_definition_suspension_state_dto: **Note**: Unallowed properties are `processDefinitionId` and `processDefinitionKey`.
         :type process_definition_suspension_state_dto: ProcessDefinitionSuspensionStateDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -14324,7 +14324,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_process_definition_suspension_state_by_key_without_preload_content(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be activated/suspended.")],
@@ -14350,9 +14350,9 @@ class ProcessDefinitionApi:
         :type key: str
         :param process_definition_suspension_state_dto: **Note**: Unallowed properties are `processDefinitionId` and `processDefinitionKey`.
         :type process_definition_suspension_state_dto: ProcessDefinitionSuspensionStateDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -14475,7 +14475,7 @@ class ProcessDefinitionApi:
 
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_process_definition_suspension_state_by_key_and_tenant_id(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be activated/suspended.")],
@@ -14504,9 +14504,9 @@ class ProcessDefinitionApi:
         :type tenant_id: str
         :param process_definition_suspension_state_dto: **Note**: Unallowed properties are `processDefinitionId` and `processDefinitionKey`.
         :type process_definition_suspension_state_dto: ProcessDefinitionSuspensionStateDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -14554,7 +14554,7 @@ class ProcessDefinitionApi:
         ).data
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_process_definition_suspension_state_by_key_and_tenant_id_with_http_info(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be activated/suspended.")],
@@ -14583,9 +14583,9 @@ class ProcessDefinitionApi:
         :type tenant_id: str
         :param process_definition_suspension_state_dto: **Note**: Unallowed properties are `processDefinitionId` and `processDefinitionKey`.
         :type process_definition_suspension_state_dto: ProcessDefinitionSuspensionStateDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single
@@ -14633,7 +14633,7 @@ class ProcessDefinitionApi:
         )
 
 
-    @validate_call
+    @validate_call(config=ConfigDict(hide_input_in_errors=True))
     def update_process_definition_suspension_state_by_key_and_tenant_id_without_preload_content(
         self,
         key: Annotated[StrictStr, Field(description="The key of the process definition (the latest version thereof) to be activated/suspended.")],
@@ -14662,9 +14662,9 @@ class ProcessDefinitionApi:
         :type tenant_id: str
         :param process_definition_suspension_state_dto: **Note**: Unallowed properties are `processDefinitionId` and `processDefinitionKey`.
         :type process_definition_suspension_state_dto: ProcessDefinitionSuspensionStateDto
-        :param _request_timeout: timeout setting for this request. If one
-                                 number provided, it will be total request
-                                 timeout. It can also be a pair (tuple) of
+        :param _request_timeout: timeout setting for this request. A number limits
+                                 connecting and every wait for data, not the total
+                                 time of the call. It can also be a pair (tuple) of
                                  (connection, read) timeouts.
         :type _request_timeout: int, tuple(int, int), optional
         :param _request_auth: set to override the auth_settings for an a single

@@ -19,7 +19,6 @@ No engine needed."""
 from __future__ import annotations
 
 import base64
-import builtins
 import json
 from datetime import datetime, timedelta, timezone
 
@@ -27,6 +26,7 @@ import pytest
 import urllib3
 
 import operaton_rest_client as sdk
+import operaton_rest_client.generated.api_client as api_client_module
 from operaton_rest_client.generated import (
     CompleteTaskDto,
     DeploymentApi,
@@ -45,6 +45,7 @@ from operaton_rest_client.generated.exceptions import (
     UnauthorizedException,
 )
 from tests.conftest import Stub
+from tests.support import required
 
 UTC = timezone.utc
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -294,11 +295,26 @@ def test_the_generated_configuration_offers_no_setting_without_effect() -> None:
         "refresh_api_key_hook",
         "datetime_format",
         "date_format",
+        "safe_chars_for_path_param",
+        "client_side_validation",
+        "server_operation_index",
+        "server_operation_variables",
+        "ignore_operation_servers",
     ):
         assert not hasattr(config, name), name
     assert not hasattr(config, "get_api_key_with_prefix")
     assert set(config.auth_settings()) == set()
-    for name in ("api_key", "api_key_prefix", "datetime_format", "date_format"):
+    for name in (
+        "api_key",
+        "api_key_prefix",
+        "datetime_format",
+        "date_format",
+        "safe_chars_for_path_param",
+        "client_side_validation",
+        "server_operation_index",
+        "server_operation_variables",
+        "ignore_operation_servers",
+    ):
         with pytest.raises(TypeError):
             sdk.Configuration(**{name: "x"})  # type: ignore[arg-type]
 
@@ -340,7 +356,7 @@ def test_an_error_with_the_engines_json_body(stub: Stub, client: sdk.ApiClient) 
         TaskApi(client).get_task("x")
     e = error.value
     assert e.status == 400
-    assert json.loads(e.body or "") == body
+    assert json.loads(required(e.body, "body")) == body
     assert (e.error_type, e.error_message) == (body["type"], body["message"])
     assert "InvalidRequestException: Task with id 'x' does not exist" in str(e)
 
@@ -383,7 +399,7 @@ def test_an_error_with_a_json_body_that_is_not_the_engines(
     with pytest.raises(sdk.ApiException) as error:
         TaskApi(client).get_task("x")
     assert error.value.status == 418
-    assert json.loads(error.value.body or "") == {"error": "teapot"}
+    assert json.loads(required(error.value.body, "body")) == {"error": "teapot"}
     assert error.value.error_type is None
 
 
@@ -513,15 +529,13 @@ def test_upload_of_bytes_without_a_name_is_refused(stub: Stub, client: sdk.ApiCl
 
 
 def test_a_str_is_neither_a_path_nor_content(
-    stub: Stub,
-    client: sdk.ApiClient,
-    tmp_path: pytest.TempPathFactory,
-    monkeypatch: pytest.MonkeyPatch,
+    stub: Stub, client: sdk.ApiClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def no_open(*args: object, **kwargs: object) -> None:
         raise AssertionError("a str was opened as a file")
 
-    monkeypatch.setattr(builtins, "open", no_open)
+    # only the module that builds the upload sees this `open`, not the interpreter's other code
+    monkeypatch.setattr(api_client_module, "open", no_open, raising=False)
     for value in ("/etc/hostname", "<definitions/>", "p.bpmn"):
         with pytest.raises(ValueError, match="str"):
             DeploymentApi(client).create_deployment(data=value)
@@ -604,3 +618,24 @@ def test_a_redirect_is_not_followed(stub: Stub, client: sdk.ApiClient) -> None:
         TaskApi(client).get_task("t1")
     assert error.value.status == 302
     assert len(stub.received) == 1
+
+
+@pytest.mark.parametrize("name", ['a"b', "a\tb", "a\rb", "a\nb", "a\x00b", "a\x1fb", "a\x7fb"])
+def test_an_upload_file_name_with_a_control_character_or_a_quote_is_refused_without_a_request(
+    stub: Stub, client: sdk.ApiClient, name: str
+) -> None:
+    with pytest.raises(ValueError, match="control character") as error:
+        DeploymentApi(client).create_deployment(data=(name, b"x"))
+    assert name not in str(error.value)
+    assert stub.received == []
+
+
+def test_the_accept_header_of_a_text_operation_allows_text_and_json_for_its_errors(
+    stub: Stub, client: sdk.ApiClient
+) -> None:
+    from operaton_rest_client.generated import JobApi
+
+    JobApi(client).get_stacktrace("j1")
+    assert stub.last.headers["accept"] == "text/plain, application/json"
+    TaskApi(client).get_task("t1")
+    assert stub.last.headers["accept"] == "application/json"
