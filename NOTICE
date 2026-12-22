@@ -96,5 +96,10 @@ see docs/conventions/licensing-and-attribution.md.
 
 - OpenAPITools/openapi-generator
   https://github.com/OpenAPITools/openapi-generator
+  Apache-2.0, release v7.28.0 (the generator itself is a build tool and is not distributed; its Java "native" templates are ported)
+  Used in: clients/java-rest (the templates in openapi/templates/: api, ApiClient, apiException, modelEnum, pojo, modelInnerEnum, generatedAnnotation, licenseInfo, changed for this client; see clients/java-rest/NOTICE)
+
+- OpenAPITools/openapi-generator
+  https://github.com/OpenAPITools/openapi-generator
   Apache-2.0, templates of release 7.28.0, no upstream NOTICE at the repository root
   Used in: clients/python-rest (openapi/templates/partial_header.mustache); see clients/python-rest/NOTICE

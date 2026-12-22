@@ -1,0 +1,13 @@
+# The engine the example talks to: docker compose -f example/compose.yaml up -d --wait
+# Image tag and Operaton version are the pin of the newest minor (compatibility/operaton-2.2/pom.xml).
+services:
+  operaton:
+    image: operaton/operaton:2.2.2
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8080/engine-rest/version || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
