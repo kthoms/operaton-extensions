@@ -1,0 +1,45 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{206E1F48-F094-403E-A5F4-A57AB2C43BF8}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Kthoms.Operaton.RestClient", "src\Kthoms.Operaton.RestClient\Kthoms.Operaton.RestClient.csproj", "{07350627-DBB2-434C-8E47-26C2B0D55B44}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{83AC484F-D5A7-4948-A82E-9A130E4683E6}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Kthoms.Operaton.RestClient.Tests", "tests\Kthoms.Operaton.RestClient.Tests\Kthoms.Operaton.RestClient.Tests.csproj", "{84F26328-D4F6-496E-ADFC-6675A64F915E}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "example", "example", "{771126FA-59D1-49CA-A1DF-6032B1D1AAAD}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ExpenseApproval", "example\ExpenseApproval\ExpenseApproval.csproj", "{21063F92-C789-413C-A3B1-389245DD33FC}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{07350627-DBB2-434C-8E47-26C2B0D55B44}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{07350627-DBB2-434C-8E47-26C2B0D55B44}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{07350627-DBB2-434C-8E47-26C2B0D55B44}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{07350627-DBB2-434C-8E47-26C2B0D55B44}.Release|Any CPU.Build.0 = Release|Any CPU
+		{84F26328-D4F6-496E-ADFC-6675A64F915E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{84F26328-D4F6-496E-ADFC-6675A64F915E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{84F26328-D4F6-496E-ADFC-6675A64F915E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{84F26328-D4F6-496E-ADFC-6675A64F915E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{21063F92-C789-413C-A3B1-389245DD33FC}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{21063F92-C789-413C-A3B1-389245DD33FC}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{21063F92-C789-413C-A3B1-389245DD33FC}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{21063F92-C789-413C-A3B1-389245DD33FC}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{07350627-DBB2-434C-8E47-26C2B0D55B44} = {206E1F48-F094-403E-A5F4-A57AB2C43BF8}
+		{84F26328-D4F6-496E-ADFC-6675A64F915E} = {83AC484F-D5A7-4948-A82E-9A130E4683E6}
+		{21063F92-C789-413C-A3B1-389245DD33FC} = {771126FA-59D1-49CA-A1DF-6032B1D1AAAD}
+	EndGlobalSection
+EndGlobal

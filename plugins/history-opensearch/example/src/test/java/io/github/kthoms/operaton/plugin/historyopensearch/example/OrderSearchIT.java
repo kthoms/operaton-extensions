@@ -143,9 +143,11 @@ class OrderSearchIT {
                     "variables",
                     "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"processInstanceId\":\"" + instance.getId()
                             + "\"}},{\"term\":{\"variableName\":\"trackingNumber\"}}]}}}");
+            // path(0), not get(0): while the variable is not visible yet this must fail as an assertion, which is
+            // tried again, and not as a NullPointerException, which ends the wait
             assertThat(tracking.path("hits")
                             .path("hits")
-                            .get(0)
+                            .path(0)
                             .path("_source")
                             .path("valueText")
                             .asText())

@@ -1,0 +1,19 @@
+id: dotnet-rest
+kind: client-sdk
+title: "C# / .NET REST API Client"
+shortDescription: "Calls the whole engine from C#: a typed client for the Operaton REST API, 1.0 to 2.2, generated from its OpenAPI document."
+icon: "📦"
+buildSystem: dotnet
+compatibility: [1.0, 1.1, 2.0, 2.1, 2.2]
+since: 1.0
+status: incubating
+operatonVersion: "2.2"
+tags:
+  - { label: ".NET", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: nuget, name: "Kthoms.Operaton.RestClient" }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/HEAD/clients/dotnet-rest/README.md"

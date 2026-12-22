@@ -12,9 +12,13 @@ repository:
 extensions:
   - include: clients/bash/extension.yml
   - include: clients/dotnet/extension.yml
+  - include: clients/dotnet-rest/extension.yml
   - include: clients/go/extension.yml
+  - include: clients/java-rest/extension.yml
   - include: clients/js/extension.yml
+  - include: clients/js-rest/extension.yml
   - include: clients/python/extension.yml
+  - include: clients/python-rest/extension.yml
   - include: clients/rust/extension.yml
   - include: clients/rust-rest/extension.yml
   - include: connectors/a2a/extension.yml

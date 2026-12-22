@@ -16,6 +16,7 @@
 
   <modules>
     <!-- extensions:begin -->
+    <module>java-rest</module>
     <!-- extensions:end -->
   </modules>
 </project>

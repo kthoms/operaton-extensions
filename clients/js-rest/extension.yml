@@ -1,0 +1,19 @@
+id: js-rest
+kind: client-sdk
+title: "TypeScript / JavaScript REST API Client"
+shortDescription: "Calls the whole engine from TypeScript and JavaScript: a typed client for the Operaton REST API, 1.0 to 2.2, generated from its OpenAPI document."
+icon: "📦"
+buildSystem: npm
+compatibility: [1.0, 1.1, 2.0, 2.1, 2.2]
+since: 1.0
+status: incubating
+operatonVersion: "2.2"
+tags:
+  - { label: "JavaScript", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: npm, name: "@kthoms/operaton-rest-client" }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/HEAD/clients/js-rest/README.md"

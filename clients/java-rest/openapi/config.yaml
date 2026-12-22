@@ -1,0 +1,49 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+# Configuration of openapi-generator-maven-plugin (see ../java-rest-client/pom.xml); options of the java generator, library native.
+# Everything the generator makes up is pinned here (CLI-9), so a generator update cannot rename public API.
+generatorName: java
+library: native
+additionalProperties:
+  invokerPackage: io.github.kthoms.operaton.client.javarest
+  apiPackage: io.github.kthoms.operaton.client.javarest.api
+  modelPackage: io.github.kthoms.operaton.client.javarest.model
+  dateLibrary: java8
+  useJakartaEe: true
+  useJspecify: true
+  useSingleRequestParameter: true
+  hideGenerationTimestamp: true
+  enumUnknownDefaultCase: true
+  openApiNullable: true
+  failOnUnknownProperties: false
+  # no toUrlQueryString() on the models: the generator's version does not encode dates in the engine's form
+  supportUrlQuery: false
+  sourceFolder: src/main/java
+# files are BinaryContent (bytes in memory, with a file name), not java.io.File on the disk
+typeMappings:
+  File: BinaryContent
+  file: BinaryContent
+  binary: BinaryContent
+importMappings:
+  BinaryContent: io.github.kthoms.operaton.client.javarest.BinaryContent
+inlineSchemaNameMappings:
+  EventSubscriptionQueryDto_sorting_inner: EventSubscriptionQueryDtoSortingInner
+  ExecutionQueryDto_sorting_inner: ExecutionQueryDtoSortingInner
+  ExternalTaskQueryDto_sorting_inner: ExternalTaskQueryDtoSortingInner
+  FetchExternalTasksDto_sorting_inner: FetchExternalTasksDtoSortingInner
+  GroupQueryDto_sorting_inner: GroupQueryDtoSortingInner
+  HistoricActivityInstanceQueryDto_sorting_inner: HistoricActivityInstanceQueryDtoSortingInner
+  HistoricBatchQueryDto_sorting_inner: HistoricBatchQueryDtoSortingInner
+  HistoricDetailQueryDto_sorting_inner: HistoricDetailQueryDtoSortingInner
+  HistoricExternalTaskLogQueryDto_sorting_inner: HistoricExternalTaskLogQueryDtoSortingInner
+  HistoricJobLogQueryDto_sorting_inner: HistoricJobLogQueryDtoSortingInner
+  HistoricProcessInstanceQueryDto_sorting_inner: HistoricProcessInstanceQueryDtoSortingInner
+  HistoricTaskInstanceQueryDto_sorting_inner: HistoricTaskInstanceQueryDtoSortingInner
+  HistoricVariableInstanceQueryDto_sorting_inner: HistoricVariableInstanceQueryDtoSortingInner
+  JobDefinitionQueryDto_sorting_inner: JobDefinitionQueryDtoSortingInner
+  JobQueryDto_sorting_inner: JobQueryDtoSortingInner
+  ProcessInstanceQueryDto_sorting_inner: ProcessInstanceQueryDtoSortingInner
+  SchemaLogQueryDto_sorting_inner: SchemaLogQueryDtoSortingInner
+  SetRemovalTimeToHistoricBatchesDto_allOf_historicBatchQuery: SetRemovalTimeToHistoricBatchesDtoAllOfHistoricBatchQuery
+  TaskQueryDto_sorting_inner: TaskQueryDtoSortingInner
+  VariableInstanceQueryDto_sorting_inner: VariableInstanceQueryDtoSortingInner
