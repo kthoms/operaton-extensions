@@ -13,7 +13,7 @@
 
   <name>Operaton OpenTelemetry Tracing</name>
   <description>Creates OpenTelemetry spans for process instances, activities, jobs and external tasks and propagates the trace context through the process instance.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/plugins/opentelemetry-tracing</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/plugins/opentelemetry-tracing</url>
 
   <properties>
     <!-- the API the plugin compiles against; the host application supplies the SDK -->

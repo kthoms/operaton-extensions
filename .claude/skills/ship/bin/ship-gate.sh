@@ -118,7 +118,7 @@ case "$VERB" in
     if [ "$CLOSEOUT_WARN" -eq 1 ]; then echo "GATE: body close-out check passed with warnings (name them in your report)"; ship_result ship-gate PASS body-check-warned; exit 0; fi
     echo "GATE: body close-out check passed"; ship_result ship-gate PASS body-check; exit 0 ;;
   branch)
-    [ "$HAS_PROT" -eq 1 ] && [ -n "$PROT" ] || ship_die 2 usage "branch --protected '<ERE>' (the PROTECTED_BRANCHES slot; worked default ^(main|master|develop|release$|release/))"
+    [ "$HAS_PROT" -eq 1 ] && [ -n "$PROT" ] || ship_die 2 usage "branch --protected '<ERE>' (the PROTECTED_BRANCHES slot; worked default ^(main|master|release$|release/))"
     [ "$PROT" != PROTECTED_BRANCHES ] || ship_die 2 usage "--protected was given the slot NAME, not its value: substitute PROTECTED_BRANCHES"
     BR=$(ship_branch); [ -n "$BR" ] || halt detached-head "HEAD is detached: ship from a branch"
     printf '%s\n' "$BR" | grep -E -q -- "$PROT"; RC=$?
@@ -165,7 +165,7 @@ case "$VERB" in
     ! printf '%s\n' "$MSGS" | grep -iEq -- "$CLOSE_RE" || halt commit-closing-keyword "a branch commit message carries a closing keyword: reword to Refs #N and push with ship-push.sh --rewritten"
     BF=$(ship_mktemp); printf '%s\n' "$(printf '%s' "$J" | jq -r '.body // ""')" > "$BF" || ship_die 3 gh-unreadable "cannot buffer the live body"
     closeout_check "$BF"; rm -f "${BF:?}"
-    flip_checks   # the flip preconditions minus Phase 1 (develop's enqueue re-check has none either)
+    flip_checks   # the flip preconditions minus Phase 1 (the base branch's enqueue re-check has none either)
     OUT=$(bash "$SHIP_BIN/ship-sentinel.sh" verify gates 2>&1); RC=$?
     printf '%s\n' "$OUT" | grep -E '^(REVIEW|E2E):'
     case "$RC" in 0) ;; 3) ship_die 3 gates-unreadable "the gate readers could not compute" ;; *) halt gate-invalid "the review or E2E gate does not pass for this tree (G6)" ;; esac

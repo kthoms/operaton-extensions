@@ -52,7 +52,7 @@ GH_REPO=
 # The git remote that serves the PR's refs.
 PR_REMOTE=origin
 # The branch PRs target.
-BASE_BRANCH=develop
+BASE_BRANCH=main
 # The specification this review walks.
 GUIDELINES=docs/conventions/extension-guidelines.md
 # Files whose change needs a person's approval (read from the PR's base; a pointer, never a copy).
@@ -110,7 +110,7 @@ gh pr view <N> [--repo <GH_REPO>] --json number,title,body,state,isDraft,author,
 
 A `gh` failure (not logged in, no such PR) means STOP and relay the message. A `state` other than `OPEN` means ask
 whether this is a retrospective audit. A draft: say so and ask before continuing. A base other than `BASE_BRANCH`:
-a Context line (the guidelines require `develop`, `PR-1`).
+a Context line (the guidelines require `main`, `PR-1`).
 
 From the changed paths (`gh pr diff <N> [--repo <GH_REPO>] --name-only`, or the Step 2 `git diff --name-only` once fetched; never `gh pr view --json files`, which stops at 100 files), derive the extension: the common prefix `plugins/<name>/`, `connectors/<name>/` or
 `clients/<language>/`. Kind follows the folder (`plugin`, `connector`, `client`). Decide the case:
@@ -182,8 +182,8 @@ branch of this repository (`isCrossRepository` false) needs no approval: write `
 repository)` and go to Step 3.
 
 **Which workflows run, with what.** List `.github/workflows/` at the head and at the base (`git ls-tree --name-only
-<ref> -- .github/workflows/`), and also on the default branch `develop` when the PR targets another branch
-(`git fetch <PR_REMOTE> '+refs/heads/develop:refs/review-extension/<N>/default'`). Read each file with `git show`. A
+<ref> -- .github/workflows/`), and also on the default branch `main` when the PR targets another branch
+(`git fetch <PR_REMOTE> '+refs/heads/main:refs/review-extension/<N>/default'`). Read each file with `git show`. A
 `pull_request` run uses the head's workflow files, so read those at the head; a privileged workflow runs from the
 base or default branch even when the PR deletes or renames it, so read those there. Any difference between head and
 base is already a "Needs a read first" below. Then sort the workflows by trigger:
@@ -191,7 +191,7 @@ base is already a "Needs a read first" below. Then sort the workflows by trigger
 - `pull_request`: a run from a fork gets a read-only `GITHUB_TOKEN` and no repository secrets, whatever the file's
   `permissions:` says. These runs are the PR's code on a sandboxed runner; what that code does is the table below.
 - `pull_request_target`, `workflow_run`, `issue_comment`, `pull_request_review` and `pull_request_review_comment`
-  run with secrets and a write token. Read them on the default branch `develop` (`pull_request_target`, `workflow_run`,
+  run with secrets and a write token. Read them on the default branch `main` (`pull_request_target`, `workflow_run`,
   `issue_comment`) and at the base when it differs (the review triggers). Such a workflow
   that checks out, builds, runs or downloads the PR's code or artifacts (`github.event.pull_request.head.sha`,
   `head.ref`, `refs/pull/`, `actions/download-artifact` of a PR run) makes the result **Not safe**: name the file
@@ -323,7 +323,7 @@ verify the same property by reading, and mark it "not run".
 | No secrets | n/a (reading) | `git grep -n -i -E '(password\|secret\|token\|api[_-]?key)[^a-z]{0,3}[:=]' refs/review-extension/<N>/head -- '<extension>'`, open every hit; compose and example credentials are throwaway and stated in the README (`SEC-1`, `SEC-2`) |
 | No version or release changes | `git diff refs/review-extension/<N>/base refs/review-extension/<N>/head -- '<extension>/pom.xml' '<extension>/*/pom.xml'` | the only version in the extension is `0.1.0-SNAPSHOT` for a new one; for a change, no `<version>` line moved; no `CHANGELOG.md`, tag, coordinate `version` or release workflow change (`BUILD-8`, `STRUCT-2`, `PR-5`) |
 | Diff scope | `git diff --name-only refs/review-extension/<N>/base refs/review-extension/<N>/head` | only the files allowed by `PR-4`; any protected file (from `PROTECTED_FILES`, read from the base) is a Merge-readiness gate |
-| Hygiene | n/a (reading) | PR into `develop`, Conventional Commit title with `<kind>-<name>` scope, body has the items of `PR-3` |
+| Hygiene | n/a (reading) | PR into `main`, Conventional Commit title with `<kind>-<name>` scope, body has the items of `PR-3` |
 
 Then walk the `DOD-n` rows of the guidelines' Definition of Done and mark each `pass`, `fail`, `not run` (with the
 reason) or `n/a`. A Definition-of-Done item that cannot be shown from the diff, the PR body or a gate you ran is

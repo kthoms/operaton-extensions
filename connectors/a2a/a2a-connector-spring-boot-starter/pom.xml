@@ -13,7 +13,7 @@
 
   <name>Operaton Agent2Agent (A2A) - Spring Boot Starter</name>
   <description>Spring Boot auto-configuration of the Operaton A2A connector: the agent connections and the A2A endpoint (operaton.extensions.connector.a2a.*).</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/a2a</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/a2a</url>
 
   <dependencyManagement>
     <dependencies>

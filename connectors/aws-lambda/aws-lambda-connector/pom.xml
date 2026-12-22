@@ -13,7 +13,7 @@
 
   <name>Operaton AWS Lambda connector</name>
   <description>Invokes AWS Lambda functions synchronously or asynchronously from BPMN, maps function errors to BPMN errors and checks the payload size before the call.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/aws-lambda</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/aws-lambda</url>
 
   <properties>
     <jackson.test.version>2.23.0</jackson.test.version>

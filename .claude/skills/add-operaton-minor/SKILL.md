@@ -23,5 +23,5 @@ Rules: `docs/conventions/compatibility.md`. A version that is not verified is ne
 4. **Per extension:** passes → add the minor to `compatibility` in `extension.yml`, update
    `operatonVersion` (the newest minor) to match, and add it to the README table. Fails → fix it when the fix is small and keeps older minors green; otherwise leave the
    minor out and open an issue with the failure (after the user approves, per CLAUDE.md #2).
-5. **PR to develop** per extension (or one PR for the pin plus all passing extensions), listing
+5. **PR to main** per extension (or one PR for the pin plus all passing extensions), listing
    the result for every extension.

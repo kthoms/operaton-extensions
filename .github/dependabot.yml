@@ -1,14 +1,14 @@
 # Dependabot configuration. See docs/conventions/repository-design.md#dependency-updates-dependabot
 #
-# - develop: Maven (minor and patch) for parent/, every Java extension and its example, one pull
+# - main: Maven (minor and patch) for parent/, every Java extension and its example, one pull
 #   request per library across all of them; npm, pip,
 #   gomod, cargo and nuget for the clients and their examples (the bash client has no ecosystem: its
 #   bats-core pin in .github/scripts/client-build.sh is updated by hand); GitHub Actions.
 # - compatibility/*: patch updates of the pinned Operaton version only, so each folder always
 #   names the newest patch of its minor (new minors come from compatibility-new-minor.yml).
 # - release (the single branch carrying the patch releases of every released extension): Maven,
-#   npm, pip, gomod, cargo and nuget for the same folders as develop, minor and patch updates only (no
-#   major); compatibility/* patches only, as on develop. No GitHub Actions entry: `.github/` on
+#   npm, pip, gomod, cargo and nuget for the same folders as main, minor and patch updates only (no
+#   major); compatibility/* patches only, as on main. No GitHub Actions entry: `.github/` on
 #   release is replaced from the tag at every minor release. Static entries: nothing is added per
 #   release. Only the Maven updates are auto-merged there (auto-merge.config.yml).
 #
@@ -16,7 +16,7 @@
 
 version: 2
 updates:
-  # ---------------------------------------------------------------- develop: Java
+  # ---------------------------------------------------------------- main: Java
   - package-ecosystem: "maven"
     directories:
       - "/parent"
@@ -26,7 +26,7 @@ updates:
       - "/connectors/*/example"
       - "/clients/java-rest*"
       - "/clients/java-rest/example*"
-    target-branch: "develop"
+    target-branch: "main"
     schedule:
       interval: "daily"
       time: "02:30"
@@ -60,7 +60,7 @@ updates:
   - package-ecosystem: "maven"
     directories:
       - "/compatibility/*"
-    target-branch: "develop"
+    target-branch: "main"
     schedule:
       interval: "daily"
       time: "03:00"
@@ -75,14 +75,14 @@ updates:
       - dependency-name: "*"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
-  # ---------------------------------------------------------------- develop: clients
+  # ---------------------------------------------------------------- main: clients
   - package-ecosystem: "npm"
     directories:
       - "/clients/js"
       - "/clients/js/example"
       - "/clients/js-rest*"
       - "/clients/js-rest/example*"
-    target-branch: "develop"
+    target-branch: "main"
     schedule:
       interval: "weekly"
     cooldown:
@@ -104,7 +104,7 @@ updates:
       - "/clients/python/example"
       - "/clients/python-rest*"
       - "/clients/python-rest/example*"
-    target-branch: "develop"
+    target-branch: "main"
     schedule:
       interval: "weekly"
     cooldown:
@@ -124,7 +124,7 @@ updates:
     directories:
       - "/clients/go"
       - "/clients/go/example"
-    target-branch: "develop"
+    target-branch: "main"
     schedule:
       interval: "weekly"
     cooldown:
@@ -146,7 +146,7 @@ updates:
       - "/clients/rust/example"
       - "/clients/rust-rest*"
       - "/clients/rust-rest/example*"
-    target-branch: "develop"
+    target-branch: "main"
     schedule:
       interval: "weekly"
     cooldown:
@@ -168,7 +168,7 @@ updates:
       - "/clients/dotnet/example/FraudCheck"
       - "/clients/dotnet-rest*"
       - "/clients/dotnet-rest/example/*"
-    target-branch: "develop"
+    target-branch: "main"
     schedule:
       interval: "weekly"
     cooldown:
@@ -184,10 +184,10 @@ updates:
         patterns:
           - "*"
 
-  # ---------------------------------------------------------------- develop: GitHub Actions
+  # ---------------------------------------------------------------- main: GitHub Actions
   - package-ecosystem: "github-actions"
     directory: "/"
-    target-branch: "develop"
+    target-branch: "main"
     schedule:
       interval: "weekly"
     cooldown:
@@ -223,7 +223,7 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
-      # a new Operaton minor is a deliberate change on develop, never on a patch line
+      # a new Operaton minor is a deliberate change on main, never on a patch line
       - dependency-name: "org.operaton.bpm:*"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
     groups:

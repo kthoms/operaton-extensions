@@ -13,7 +13,7 @@
 
   <name>Operaton Jira connector</name>
   <description>Creates, reads, updates, searches, transitions, comments on and assigns Jira issues (Jira Cloud and Data Center) from BPMN processes.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/jira</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/jira</url>
 
   <properties>
     <wiremock.version>3.13.2</wiremock.version>

@@ -13,7 +13,7 @@
 
   <name>Operaton Redis connector - Spring Boot starter</name>
   <description>Spring Boot auto-configuration for the Operaton Redis connector (operaton.extensions.connector.redis.*).</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/redis</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/redis</url>
 
   <dependencyManagement>
     <dependencies>

@@ -13,7 +13,7 @@
 
   <name>Operaton AMQP connector - Spring Boot starter</name>
   <description>Spring Boot auto-configuration for the Operaton AMQP connector (operaton.extensions.connector.amqp.*).</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/amqp</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/amqp</url>
 
   <dependencyManagement>
     <dependencies>

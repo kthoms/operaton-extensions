@@ -13,7 +13,7 @@
 
   <name>Operaton OpenTelemetry Tracing Spring Boot Starter</name>
   <description>Spring Boot auto-configuration for the Operaton OpenTelemetry Tracing plugin.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/plugins/opentelemetry-tracing</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/plugins/opentelemetry-tracing</url>
 
   <properties>
     <opentelemetry.version>1.62.0</opentelemetry.version>

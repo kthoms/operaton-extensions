@@ -7,8 +7,8 @@ with the issue form "Extension request".
 
 ## Workflow
 
-- Branch from `develop` as `feature/<topic>`; open the pull request against `develop`.
-  Never push to `develop`, `main` or `release`.
+- Branch from `main` as `feature/<topic>`; open the pull request against `main`.
+  Never push to `main` or `release` directly.
 - Use [Conventional Commits](https://www.conventionalcommits.org) for commits and the PR title,
   with the extension as scope: `feat(connector-kafka): add SASL support`.
 - For Java extensions run `./mvnw spotless:apply` and `./mvnw -B verify`; for clients use the language's

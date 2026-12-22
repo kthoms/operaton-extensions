@@ -89,7 +89,7 @@ MERGE_FLAGS=
 ```
 GH_REPO=
 PR_REMOTE=origin
-BASE_BRANCH=develop
+BASE_BRANCH=main
 CRITICAL_GLOBS_FILE=.claude/critical-paths.txt
 # follow-up: real test kinds. Planned: tests on a real embedded Operaton engine per supported minor; Testcontainers for connectors.
 REAL_TEST_KINDS=

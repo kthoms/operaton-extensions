@@ -13,7 +13,7 @@
 
   <name>Operaton GitHub connector</name>
   <description>Creates and updates GitHub issues, comments, labels and pull requests, reads pull request and commit status, dispatches workflows and creates releases from BPMN processes.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/github</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/github</url>
 
   <properties>
     <wiremock.version>3.13.2</wiremock.version>

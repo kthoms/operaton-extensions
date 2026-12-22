@@ -13,7 +13,7 @@
 
   <name>Operaton Model Context Protocol (MCP)</name>
   <description>Calls tools, resources and prompts of remote MCP servers from BPMN service tasks and exposes selected processes as MCP tools.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/mcp</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/mcp</url>
 
   <dependencies>
     <!-- The host application provides the engine: Operaton is always 'provided' -->

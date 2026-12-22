@@ -13,7 +13,7 @@
 
   <name>Operaton AWS Lambda connector - Spring Boot Starter</name>
   <description>Spring Boot auto-configuration for the Operaton AWS Lambda connector.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/aws-lambda</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/aws-lambda</url>
 
   <dependencyManagement>
     <dependencies>

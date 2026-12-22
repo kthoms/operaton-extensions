@@ -13,7 +13,7 @@
 
   <name>Operaton Microsoft Graph connector - Spring Boot Starter</name>
   <description>Spring Boot auto-configuration for the Operaton Microsoft Graph connector.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/msgraph</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/msgraph</url>
 
   <dependencyManagement>
     <dependencies>

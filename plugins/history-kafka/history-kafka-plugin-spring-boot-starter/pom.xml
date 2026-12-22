@@ -13,7 +13,7 @@
 
   <name>Operaton History Kafka Plugin - Spring Boot Starter</name>
   <description>Spring Boot auto-configuration for the Operaton History Kafka plugin.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/plugins/history-kafka</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/plugins/history-kafka</url>
 
   <dependencyManagement>
     <dependencies>
