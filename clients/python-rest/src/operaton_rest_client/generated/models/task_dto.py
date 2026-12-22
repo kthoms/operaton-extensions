@@ -38,6 +38,7 @@ from operaton_rest_client.generated.models.operaton_form_ref import OperatonForm
 from typing import Optional, Set
 from typing_extensions import Self
 from operaton_rest_client.dates import to_jsonable_python
+from operaton_rest_client.safety import without_secrets
 
 class TaskDto(BaseModel):
     """
@@ -80,7 +81,7 @@ class TaskDto(BaseModel):
 
     def to_str(self) -> str:
         """Returns the string representation of the model using alias"""
-        return pprint.pformat(self.model_dump(by_alias=True))
+        return pprint.pformat(without_secrets(self))
 
     def to_json(self) -> str:
         """Returns the JSON representation of the model using alias"""

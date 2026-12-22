@@ -34,6 +34,7 @@ import ssl
 from urllib.parse import urlparse
 
 import urllib3
+from typing import Optional
 
 from operaton_rest_client.generated.exceptions import ApiException, ApiValueError
 from operaton_rest_client.safety import check_header
@@ -111,7 +112,7 @@ class RESTResponse(io.IOBase):
         self.response = resp
         self.status = resp.status
         self.reason = resp.reason
-        self.data = None
+        self.data: Optional[bytes] = None
 
     read_error = None
 

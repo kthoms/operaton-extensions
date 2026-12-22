@@ -72,6 +72,17 @@ files = ["src"]
 strict = true
 
 [[tool.mypy.overrides]]
-# the generated code is checked as far as the generator's own annotations allow
+# the generated code is checked, with the flags relaxed that the generator's untyped code cannot meet;
+# errors are not ignored as a whole
 module = "operaton_rest_client.generated.*"
-ignore_errors = true
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+disallow_untyped_calls = false
+disallow_any_generics = false
+warn_return_any = false
+check_untyped_defs = true
+
+[[tool.mypy.overrides]]
+# the generator's host settings omit the optional `enum_values` of its own TypedDict
+module = "operaton_rest_client.generated.configuration"
+disable_error_code = ["typeddict-item"]

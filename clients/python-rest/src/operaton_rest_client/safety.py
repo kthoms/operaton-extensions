@@ -21,7 +21,6 @@ may be refused for a line break.
 from __future__ import annotations
 
 import base64
-import codecs
 import functools
 import math
 import re
@@ -151,15 +150,17 @@ def _charset(content_type: str | None) -> str | None:
 
 def decode_body(data: bytes | None, content_type: str | None) -> str:
     """The text of an answer's body for an error: the answer's charset, else UTF-8, with replacement
-    characters for what does not decode. The body of an error is never dropped."""
+    characters for what does not decode. The body of an error is never dropped, and the status never
+    lost to a charset: one that is unknown, or is no text encoding (``hex``), is UTF-8."""
     if not data:
         return ""
     charset = _charset(content_type)
-    try:
-        name = codecs.lookup(charset).name if charset else "utf-8"
-    except LookupError:
-        name = "utf-8"
-    return data.decode(name, errors="replace")
+    if charset:
+        try:
+            return data.decode(charset, errors="replace")
+        except (LookupError, ValueError):
+            pass  # not a text encoding: the body is read as UTF-8 below
+    return data.decode("utf-8", errors="replace")
 
 
 def decode_strict(data: bytes, content_type: str | None) -> str:
@@ -170,6 +171,25 @@ def decode_strict(data: bytes, content_type: str | None) -> str:
         return data.decode(charset)
     except LookupError:
         raise ValueError(f"unknown charset {charset!r}") from None
+
+
+def without_secrets(model: Any) -> Any:
+    """The dict form of a model for its text form: every field declared ``repr=False`` (a password)
+    is left out, in this model and in every model nested in it, directly, in a list or in a map."""
+    from pydantic import BaseModel
+
+    if isinstance(model, BaseModel):
+        shown = {}
+        for name, info in type(model).model_fields.items():
+            if info.repr is False:
+                continue
+            shown[info.alias or name] = without_secrets(getattr(model, name))
+        return shown
+    if isinstance(model, list):
+        return [without_secrets(item) for item in model]
+    if isinstance(model, dict):
+        return {key: without_secrets(item) for key, item in model.items()}
+    return model
 
 
 def check_variable_value(value: Any) -> Any:
@@ -226,3 +246,29 @@ def _representable(limit: float) -> bool:
     finally:
         probe.close()
     return True
+
+
+# an RFC 2047 encoded word the engine may decode: it starts the name or follows white space and
+# ends at the first `?=` (a `?` inside is decoded too). Whatever the charset: Java knows charsets
+# that this platform does not, so none is looked up.
+_ENCODED_WORD = re.compile(r"(?:^|(?<=\s))=\?[^?\s]+\?[QqBb]\?\S*?\?=")
+
+
+def check_upload_file_name(part: str, name: str) -> None:
+    """Refuse a file name that would not arrive as given: a control character, a double quote (the
+    multipart encoding turns it into %22), a lone surrogate, a leading or trailing space or a blank
+    name (the engine cuts it off), an encoded word that the engine decodes."""
+    try:
+        name.encode()
+    except UnicodeEncodeError:
+        raise ValueError(f"upload part {part!r}: the file name is not valid text") from None
+    if any(ord(c) < 32 or ord(c) == 127 or c == '"' for c in name):
+        raise ValueError(
+            f"upload part {part!r}: the file name has a control character or a double quote"
+        )
+    if name != name.strip(" ") or not name.strip() or _ENCODED_WORD.search(name):
+        raise ValueError(
+            f"upload part {part!r}: the engine would store another file name (a leading or "
+            "trailing space is cut off, a blank name becomes empty, an encoded word such as "
+            "=?UTF-8?Q?a=20b?= is decoded)"
+        )

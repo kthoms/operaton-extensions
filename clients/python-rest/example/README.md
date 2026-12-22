@@ -27,7 +27,8 @@ Python 3.10+, Docker.
 ```bash
 docker compose up -d --wait          # an Operaton engine on http://localhost:8080
 python3 -m venv .venv && . .venv/bin/activate
-pip install -e ..                    # or: pip install -r requirements.txt
+pip install -e ..                    # from the repository; `pip install -r requirements.txt` works
+                                     # only after the package has been released
 python invoice_approval.py
 ```
 

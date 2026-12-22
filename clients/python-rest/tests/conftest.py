@@ -147,6 +147,8 @@ def stub() -> Iterator[Stub]:
         def log_message(self, *args: Any) -> None:
             pass
 
+    # many threads connect at once in the thread test: the default backlog of 5 resets some
+    ThreadingHTTPServer.request_queue_size = 128
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     server.daemon_threads = True
     state.url = f"http://127.0.0.1:{server.server_address[1]}/engine-rest"

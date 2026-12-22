@@ -11,8 +11,8 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""What review round 1 found: unreadable answers of every shape, secrets in text forms, encodings of
-credentials and headers, error bodies, settings that had no effect (contract rules 16 to 30)."""
+"""Unreadable answers of every shape, secrets in text forms, encodings of credentials and headers,
+error bodies, redirects, settings and uploads, against the local stub."""
 
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ from tests.conftest import Stub
 
 GENERATED = Path(generated.__file__).parent
 
-# ------------------------------------------------------------------ 25. shapes of a 2xx answer
+# ------------------------------------------------------------------ shapes of a 2xx answer
 
 # one operation for each kind of result: model, list of models, map of models, an untyped object
 # (a list of strings has its own test below)
@@ -64,6 +64,8 @@ RESULTS = {
 BAD_ANSWERS = {
     "empty object": ("{}", "application/json"),
     "empty array": ("[]", "application/json"),
+    "array of strings": ('["x"]', "application/json"),
+    "array of objects": ("[{}]", "application/json"),
     "null": ("null", "application/json"),
     "empty body": ("", "application/json"),
     "string": ('"text"', "application/json"),
@@ -79,9 +81,12 @@ BAD_ANSWERS = {
 ACCEPTED = {
     ("model", "empty object"),  # every property of this model is optional
     ("list of models", "empty array"),
+    ("list of models", "array of objects"),
     ("map of models", "empty object"),
     ("untyped", "empty object"),
     ("untyped", "empty array"),
+    ("untyped", "array of strings"),
+    ("untyped", "array of objects"),
     ("untyped", "string"),
     ("untyped", "number"),
 }
@@ -114,7 +119,7 @@ def test_a_list_of_strings_answered_with_a_map_is_an_api_error(
         DeploymentApi(client).get_registered_deployments()
 
 
-# ------------------------------------------------------------------ 26. a void operation
+# ------------------------------------------------------------------ a void operation
 
 
 def test_a_void_operation_answered_with_a_web_page_is_an_api_error(
@@ -138,7 +143,7 @@ def test_an_operation_with_a_result_answered_with_a_status_the_document_does_not
         TaskApi(client).get_task("t1")
 
 
-# ------------------------------------------------------------------ 5. unsupported content type
+# ------------------------------------------------------------------ unsupported content type
 
 
 def test_an_unsupported_content_type_names_status_and_url(
@@ -150,7 +155,7 @@ def test_an_unsupported_content_type_names_status_and_url(
     assert error.value.status == 200 and stub.url + "/task/t1" in str(error.value)
 
 
-# ------------------------------------------------------------------ 24. headers of an error
+# ------------------------------------------------------------------ headers of an error
 
 
 def test_the_headers_of_an_error_answer_are_not_in_its_text_but_readable(
@@ -217,7 +222,7 @@ def test_no_generated_code_swallows_an_exception() -> None:
         assert following.strip() not in ("pass", "..."), offender
 
 
-# ------------------------------------------------------------------ 23. credentials
+# ------------------------------------------------------------------ credentials
 
 
 def test_basic_credentials_are_sent_as_utf8(stub: Stub) -> None:
@@ -297,7 +302,7 @@ def test_every_operation_hides_its_input_in_validation_errors() -> None:
     assert plain == 0 and hidden > 1000
 
 
-# ------------------------------------------------------------------ 29. passwords in text forms
+# ------------------------------------------------------------------ passwords in text forms
 
 
 def password_fields() -> list[tuple[str, str]]:
@@ -346,7 +351,7 @@ def test_the_text_form_of_a_user_with_credentials_has_no_password() -> None:
     assert "SECRET-PW" not in repr(PasswordPolicyRequestDto(password="SECRET-PW"))
 
 
-# ------------------------------------------------------------------ 19. connection errors
+# ------------------------------------------------------------------ connection errors
 
 
 def test_a_refused_connection_names_its_reason() -> None:
@@ -379,7 +384,7 @@ def test_a_tls_error_is_urllib3s_own_and_names_its_reason(stub: Stub) -> None:
     assert re.search(r"SSL|TLS|WRONG_VERSION|record", repr(error.value) + str(error.value))
 
 
-# ------------------------------------------------------------------ 20. trailing slash, headers
+# ------------------------------------------------------------------ trailing slash, headers
 
 
 def test_a_host_with_a_trailing_slash_gives_no_double_slash_whatever_way_it_was_built(
@@ -562,7 +567,7 @@ def test_one_client_shared_by_threads_gives_every_caller_its_own_answer(stub: St
     assert len(stub.received) == 30 * 40
 
 
-# ------------------------------------------------------------------ rules 31 to 34
+# ---------------------------------------------------------------- redirects, short bodies, settings
 
 
 @pytest.mark.parametrize("status", [301, 302, 303, 307, 308])

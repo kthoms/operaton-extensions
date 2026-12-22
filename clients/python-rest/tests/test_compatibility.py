@@ -115,7 +115,7 @@ def test_the_readme_states_what_a_user_cannot_see_in_the_code() -> None:
         "http_proxy",
         "ignored",  # user info in a proxy URL
         'allowed_methods=["GET"]',
-        "repeats every method",
+        "a `POST` that times out while reading is sent once",
         "not the total time",
         "never raises for a status",
         "thread-safe",
@@ -124,3 +124,8 @@ def test_the_readme_states_what_a_user_cannot_see_in_the_code() -> None:
         "synchronous only",
     ):
         assert sentence in readme, sentence
+
+
+def test_no_readme_says_a_declared_minor_is_not_verified() -> None:
+    for readme in (ROOT / "README.md", ROOT / "example" / "README.md"):
+        assert "not verified" not in readme.read_text().lower(), readme

@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 """Path parameters, redirects, unreadable answers, secrets, credentials, dates in untyped values and
-timeouts, against the local stub (contract rules, docs/conventions/clients.md)."""
+timeouts, against the local stub (docs/conventions/clients.md)."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ from operaton_rest_client.generated import (
 from operaton_rest_client.generated.exceptions import ApiValueError
 from tests.conftest import Stub
 
-# ------------------------------------------------------------------ 1. path parameters
+# ------------------------------------------------------------------ path parameters
 
 
 def path_operations() -> list[tuple[str, str, list[str]]]:
@@ -136,7 +136,7 @@ def test_the_encoding_of_path_parameters_cannot_be_changed_by_the_configuration(
     assert stub.last.target == "/engine-rest/task/a%2Fb"
 
 
-# ------------------------------------------------------------------ 2. redirects
+# ------------------------------------------------------------------ redirects
 
 
 @pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
@@ -156,7 +156,7 @@ def test_a_redirect_is_an_error_with_its_status(
     assert stub.last.method == "POST"
 
 
-# ------------------------------------------------------------------ 3. unreadable answers
+# ------------------------------------------------------------------ unreadable answers
 
 
 @pytest.mark.parametrize(
@@ -180,7 +180,7 @@ def test_an_unreadable_answer_names_status_url_and_body_and_keeps_the_cause(
     assert error.value.__cause__ is not None
 
 
-# ------------------------------------------------------------------ 4. secrets
+# ------------------------------------------------------------------ secrets
 
 TOKEN = "tok-SECRET-0123456789"
 PASSWORD = "pw-SECRET-0123456789"
@@ -290,7 +290,7 @@ def test_debug_mode_logs_no_credential(
     assert stub.last.headers["authorization"] == f"Bearer {TOKEN}"
 
 
-# ------------------------------------------------------------------ 5. incomplete credentials
+# ------------------------------------------------------------------ incomplete credentials
 
 
 @pytest.mark.parametrize(
@@ -321,7 +321,7 @@ def test_a_credential_that_is_none_is_no_credential_and_sends_no_header(stub: St
     assert "authorization" not in stub.last.headers
 
 
-# ------------------------------------------------------------------ 6. dates in untyped values
+# ------------------------------------------------------------------ dates in untyped values
 
 AWARE = datetime(2030, 1, 23, 13, 42, 42, 999999, timezone(timedelta(hours=2)))
 EXPECTED = "2030-01-23T13:42:42.999+0200"
@@ -351,7 +351,7 @@ def test_a_naive_datetime_inside_an_untyped_value_is_refused_and_nothing_is_sent
     assert stub.received == []
 
 
-# ------------------------------------------------------------------ 7. timeouts
+# ------------------------------------------------------------------ timeouts
 
 
 @pytest.mark.parametrize(
@@ -401,7 +401,7 @@ def test_an_upload_is_untouched_by_the_checks(stub: Stub, client: sdk.ApiClient)
     assert b'filename="p.bpmn"' in stub.last.body
 
 
-# ------------------------------------------------------------------ 8. untyped values
+# ------------------------------------------------------------------ untyped values
 
 
 @pytest.mark.parametrize("value", ["text", 7, 1.5, True, False, None, {"a": 1}, [1, "b"]])
@@ -431,7 +431,7 @@ def test_the_values_the_document_types_as_object_read_and_write_any_json(
         assert sent == (str(value).lower() if isinstance(value, bool) else str(value))
 
 
-# ------------------------------------------------------------------ 9. NaN, Infinity, uploads
+# ------------------------------------------------------------------ NaN, Infinity, uploads
 
 
 @pytest.mark.parametrize("number", [float("nan"), float("inf"), float("-inf")])
@@ -455,7 +455,7 @@ def test_upload_content_of_a_wrong_type_or_null_is_refused(
     assert stub.received == []
 
 
-# ------------------------------------------------------------------ 10. every way to build a client
+# ------------------------------------------------------------------ every way to build a client
 
 
 def test_a_header_value_with_a_line_break_is_refused_without_echoing_it(

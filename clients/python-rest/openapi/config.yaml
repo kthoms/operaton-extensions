@@ -1,3 +1,5 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
 # OpenAPI Generator configuration of the Python REST API client (docs/conventions/clients.md).
 # What the generator does by default and the contract forbids is changed here (options, templates/)
 # or in postprocess.sh; see the README, section Development.

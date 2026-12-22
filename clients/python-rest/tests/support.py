@@ -137,6 +137,43 @@ def timer_process(key: str) -> str:
     )
 
 
+def failing_job_process(key: str) -> str:
+    """A process whose first activity is an asynchronous service task with a class that does not
+    exist: its job fails with an exception."""
+    return (
+        HEAD
+        + f"""  <process id="{key}" name="{key}" isExecutable="true"
+      operaton:historyTimeToLive="P1D">
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="boom"/>
+    <serviceTask id="boom" operaton:asyncBefore="true"
+        operaton:class="io.github.kthoms.DoesNotExist"/>
+    <sequenceFlow id="f2" sourceRef="boom" targetRef="end"/>
+    <endEvent id="end"/>
+  </process>
+</definitions>
+"""
+    )
+
+
+def form_process(key: str, form: str) -> str:
+    """A process whose start form and user task refer to the deployed form file `form`."""
+    return (
+        HEAD
+        + f"""  <process id="{key}" name="{key}" isExecutable="true"
+      operaton:historyTimeToLive="P1D">
+    <startEvent id="start" operaton:formRef="{form}" operaton:formRefBinding="deployment"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="review"/>
+    <userTask id="review" name="Review request"
+        operaton:formRef="{form}" operaton:formRefBinding="deployment"/>
+    <sequenceFlow id="f2" sourceRef="review" targetRef="end"/>
+    <endEvent id="end"/>
+  </process>
+</definitions>
+"""
+    )
+
+
 def png(width: int = 48, height: int = 48) -> bytes:
     """A real PNG whose bytes cover every value, so that a text decoding or a line-ending
     conversion on the way would show."""

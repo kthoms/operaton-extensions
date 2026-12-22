@@ -431,7 +431,9 @@ class EventSubscriptionApi:
 
         _path_params: Dict[str, str] = {}
         _query_params: List[Tuple[str, str]] = []
-        _header_params: Dict[str, Any] = self.api_client._merge_headers(_headers)
+        _header_params: Dict[str, Any] = self.api_client._merge_headers(
+            self.api_client.default_headers, _headers
+        )
         _form_params: List[Tuple[str, str]] = []
         _files: Dict[
             str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
@@ -855,7 +857,9 @@ class EventSubscriptionApi:
 
         _path_params: Dict[str, str] = {}
         _query_params: List[Tuple[str, str]] = []
-        _header_params: Dict[str, Any] = self.api_client._merge_headers(_headers)
+        _header_params: Dict[str, Any] = self.api_client._merge_headers(
+            self.api_client.default_headers, _headers
+        )
         _form_params: List[Tuple[str, str]] = []
         _files: Dict[
             str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]

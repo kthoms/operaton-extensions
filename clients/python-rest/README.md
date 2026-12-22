@@ -45,6 +45,7 @@ from operaton_rest_client.generated import (
     DeploymentApi,
     DeploymentWithDefinitionsDto,
     HistoricVariableInstanceApi,
+    PatchVariablesDto,
     ProcessDefinitionApi,
     ProcessInstanceApi,
     StartProcessInstanceDto,
@@ -133,7 +134,7 @@ bearer = operaton.configuration(host, access_token="a-token-from-your-identity-p
 
 The OpenAPI document declares HTTP basic only. A bearer token is sent as `Authorization: Bearer <token>`
 in the place of the basic credentials (the generated `Configuration.access_token`); basic and bearer
-together, a user without password, an empty token and a credential with a line break are refused with a
+together (an empty password with a user name is valid), a user without password, an empty token and a credential with a line break are refused with a
 `ValueError`, and a call is never sent unauthenticated in their place. Basic credentials are sent as UTF-8; a
 token must be printable ASCII (anything else is refused without repeating it). Use `https` for the engine outside
 local use: basic credentials and tokens are sent in clear over `http`. User info in the host
@@ -144,6 +145,16 @@ debug log holds a credential. The text forms of the models that carry a password
 argument that fails validation does not repeat the argument. The generated settings that had no effect on this
 engine (`api_key`, `api_key_prefix`, `refresh_api_key_hook`, `safe_chars_for_path_param`, `client_side_validation`,
 `server_operation_index`, `server_operation_variables`, `ignore_operation_servers`) are removed.
+
+A parameter an operation requires is never filled in for you: `None` is refused with a `ValueError` before a request
+is sent. Every header you set (a default header, `user_agent`, `_headers=`) is checked at the call: a name that is not
+an RFC 9110 token, a value with a line break or one that is not latin-1 text is refused with the header's name.
+
+The client has no interceptor or middleware hook. The credentials of the configuration are applied last: a
+default header or a per-call `_headers=` named `Authorization` is replaced by them, so a header can never remove
+the authentication. To send other credentials for one call, pass `_request_auth=` (for example
+`{"in": "header", "key": "Authorization", "type": "bearer", "value": "Bearer <token>"}`); it replaces the
+configured ones for that call only.
 
 The token is read at every call: a program with an expiring token assigns the new one to the client in use, and
 the next call sends it (the client does not renew a token itself):
@@ -233,6 +244,11 @@ except NotFoundException as error:
     print(error.status, error.error_type, error.error_message)
 ```
 
+A body field the engine does not know is ignored by the engine, on every declared minor (an integration test
+proves it): a filter this client does not have, or one that a newer engine has, does not narrow the result but
+leaves it as wide as without the filter. The models of this client drop a field they do not know, so they never
+send one.
+
 Redirects are never followed: a write that was redirected to a login page is not a success, and a `307`
 would send the variables and headers to another host. This holds whatever `Configuration.retries` is, a `urllib3.Retry` that allows redirects included. An error
 answer whose body is cut short keeps its status: the `ApiException` has the part of the body that was read and the read
@@ -240,15 +256,29 @@ error as its cause. The host is checked again at every call, so a host assigned 
 if it has user info, a query or a fragment; default headers are not in any text form of the client.
 
 Three names that appear in every method: `_request_timeout=` is the timeout of this call, `_headers=` adds
-headers to this call (one that cannot be sent is refused with its name only), and the
+headers to this call (one that cannot be sent is refused with its name only; the order is: the operation's own
+headers, then the client's default headers, then these, then `_content_type=`, names compared without case), and the
 `<operation>_without_preload_content` variant returns the raw `urllib3` response instead of a model. The raw
 variant **never raises for a status**: a 401, a 500 or a 3xx comes back as a normal response, so check
 `response.status` yourself (the CSV snippet below does).
 
+Three text operations answer `204 No Content` on every engine for an entry without an exception, although the
+document lists only `200`: `JobApi.get_stacktrace` (a job without a failure),
+`HistoricJobLogApi.get_stacktrace_historic_job_log` and
+`HistoricExternalTaskLogApi.get_error_details_historic_external_task_log` (a creation entry). Their result is
+`Optional[str]`: `None` for the 204, so check it before use. Any other operation answered with a status its
+document does not name raises, a `204` included.
+
+A form the engine answers as JSON (`operaton-forms:deployment:f.form`) is returned as the text the engine sent,
+not parsed and printed again.
+
 ### Binary data and uploads
 
 Diagrams, deployment resources and binary variables arrive as `bytes`, byte for byte; forms and stack traces
-arrive as `str`. A file to upload is a pair `(file name, bytes)`: the engine keeps the file name, and a
+arrive as `str`. A file to upload is a pair `(file name, bytes)`: the engine keeps the file name (spaces, umlauts
+and single quotes arrive unchanged; a control character or a double quote in a name is refused with a `ValueError`, and so is a name the engine
+would change: a leading or trailing space (cut off), a blank name, an encoded word such as `=?UTF-8?Q?a=20b?=` (decoded; one at the start of the name or after a space, up to the first `?=`, is refused whatever its charset, because the engine's Java knows charsets that Python does not, and without claiming that it decodes each of them; a word in the middle of a name is left alone and sent), a lone surrogate,
+since the multipart encoding would turn a double quote into `%22`, another name), and a
 `bytes` value without a name, a `str` (it is not taken for content and not opened as a path) or an empty name
 is refused with a `ValueError`.
 
@@ -324,9 +354,11 @@ unless `Configuration.retries` is set.
   the engine still holds the lock request.
 - After a timeout of a write (`POST`, `PUT`, `DELETE`) the outcome is unknown: the engine may have done
   it. Read the state before you repeat it.
-- `Configuration.retries = 3` repeats every method, a `PUT` or a `DELETE` too (a test saw a write sent four
-  times). Retry reads only by naming the methods; the settings of the pool (retries, proxy, TLS, pool size) are
-  read when `ApiClient(...)` is created, so set them first:
+- `Configuration.retries = 3` makes `urllib3` repeat a request that could not connect, for every method. After a
+  read timeout or a dropped answer it repeats only the idempotent methods (`GET`, `PUT`, `DELETE`, ...), and
+  answers 413, 429 and 503 with `Retry-After` likewise: a `POST` that times out while reading is sent once, a `PUT`
+  four times (both are tests). To retry reads only, name the methods. The settings of the pool (retries, proxy, TLS,
+  pool size) are read when `ApiClient(...)` is created, so set them first:
 
 ```python
 import urllib3
@@ -339,13 +371,6 @@ print(VersionApi(retrying).get_rest_api_version().version)
 patient = operaton.ApiClient(operaton.configuration(host, timeout=(3.05, 120)))
 print(VersionApi(patient).get_rest_api_version().version)
 print(TaskApi(client).get_tasks_count(_request_timeout=5.0).count, "tasks")
-```
-
-### Clean up
-
-```python
-DeploymentApi(client).delete_deployment(present(deployment.id, "deployment id"), cascade=True)
-DeploymentApi(client).delete_deployment(present(two_files.id, "deployment id"), cascade=True)
 ```
 
 ### Limitations
@@ -366,11 +391,51 @@ DeploymentApi(client).delete_deployment(present(two_files.id, "deployment id"), 
 
 - The operations that answer binary data or text (diagrams, deployment resources, forms, the CSV reports) are
   read as they come: a `200` login page of a gateway in front of the engine cannot be told from the content
-  (the operations with a JSON result or no result do refuse a web page).
+  (the operations with a JSON result or no result do refuse a web page). To check, use the `_with_http_info`
+  variant, which has the headers, and look at the content type:
+
+  ```python
+  resource = DeploymentApi(client).get_deployment_resources(present(deployment.id, "deployment id"))[
+      0
+  ]
+  answer = DeploymentApi(client).get_deployment_resource_data_with_http_info(
+      present(deployment.id, "deployment id"), present(resource.id, "resource id")
+  )
+  print(
+      answer.status_code,
+      present(answer.headers, "headers")["Content-Type"],
+      len(present(answer.raw_data, "body")),
+  )
+  ```
+
 - The client is synchronous only: there is no `async` API and no pagination helper (page with `first_result` and
-  `max_results` yourself).
+  `max_results` yourself). To call it from `asyncio`, run a call in a thread (a client can be shared by threads):
+
+  ```python
+  import asyncio
+
+
+  async def count_tasks() -> int:
+      return (await asyncio.to_thread(TaskApi(client).get_tasks_count)).count or 0
+
+
+  print(asyncio.run(count_tasks()), "tasks, counted from asyncio")
+  ```
+
 - A path value that contains `/` cannot be addressed: it is sent as `%2F`, which the engine's web server
-  (Tomcat) rejects with a 400, for example the id or name of a variable with a slash.
+  (Tomcat) rejects with a 400, for example the name of a variable with a slash. The operations that take the
+  names in the body do reach it: set and delete the variable through `modify_process_instance_variables`:
+
+  ```python
+  ProcessInstanceApi(client).modify_process_instance_variables(
+      second_id,
+      PatchVariablesDto(modifications={"a/b": VariableValueDto(value=1, type="Integer")}),
+  )
+  print(sorted(ProcessInstanceApi(client).get_process_instance_variables(second_id)))
+  ProcessInstanceApi(client).modify_process_instance_variables(
+      second_id, PatchVariablesDto(deletions=["a/b"])
+  )
+  ```
 - Enum values you send are not checked by the client (the generator's check is removed so that an engine
   that knows more values than this document still works); the engine answers 400.
 - Free-form `value` fields of the history and of variable queries are `Any`: the engine answers any JSON.
@@ -378,6 +443,13 @@ DeploymentApi(client).delete_deployment(present(two_files.id, "deployment id"), 
 - `Decimal` values in an untyped variable are sent as strings; use `type="Double"` or a string with the type you
   mean. `bytes`, sets and `date` (not `datetime`) in an untyped value are refused with a `ValueError`.
 - `update_task` (`PUT /task/{id}`) replaces the whole task: send the task you read, with your change.
+
+### Clean up
+
+```python
+DeploymentApi(client).delete_deployment(present(deployment.id, "deployment id"), cascade=True)
+DeploymentApi(client).delete_deployment(present(two_files.id, "deployment id"), cascade=True)
+```
 
 ## Configuration
 
@@ -391,11 +463,11 @@ DeploymentApi(client).delete_deployment(present(two_files.id, "deployment id"), 
 | `username`, `password` | none | HTTP basic authentication; both or neither | every call |
 | `access_token` | none | bearer token; not together with basic | every call |
 | `timeout` | `30.0` | seconds; a number, `(connect, read)`, or `None` for no limit; not the total time of a call | every call |
-| `Configuration.retries` | none (no retries) | `urllib3` retry setting: `3` repeats every method | at `ApiClient(...)` |
+| `Configuration.retries` | none (no retries) | `urllib3` retry setting: `3` repeats a connection error of any method, a read error or a 413/429/503 only of the idempotent ones | at `ApiClient(...)` |
 | `Configuration.verify_ssl` | `True` | verify the TLS certificate of the engine | at `ApiClient(...)` |
 | `Configuration.ssl_ca_cert`, `ca_cert_data` | none | CA certificates to trust, a file or the text | at `ApiClient(...)` |
 | `Configuration.cert_file`, `key_file` | none | client certificate and key (mutual TLS) | at `ApiClient(...)` |
-| `Configuration.connection_pool_maxsize` | `urllib3` default | connections kept per host | at `ApiClient(...)` |
+| `Configuration.connection_pool_maxsize` | 5 times the number of CPUs | connections kept per host | at `ApiClient(...)` |
 | `Configuration.proxy`, `no_proxy`, `proxy_headers` | from the environment | see below | at `ApiClient(...)` |
 
 The proxy is taken from the environment when `proxy` is not set: `http_proxy`, `https_proxy`, `all_proxy` and
@@ -430,8 +502,9 @@ Operaton 2.2.3 (`operaton_rest_client.REST_API_VERSION`):
 The pins of the minors, the versions the tests run against, are in
 [`compatibility/`](../../compatibility/). The integration tests run unchanged against each of them. The client is
 generated from the 2.2.3 document and does not know which operations an older minor offers: a call to one that a
-minor lacks gets the engine's answer as an `ApiException`. Only the scenarios and the sweep over the `GET`
-operations without required parameters run on every minor; the other operations are not verified on each.
+minor lacks gets the engine's answer as an `ApiException`. On each minor the tests run the scenarios of
+[`docs/conventions/clients.md`](../../docs/conventions/clients.md) (deploy, start, tasks, variables, messages, external tasks, history, forms, uploads,
+errors) and a sweep that calls every `GET` operation without required parameters.
 
 ## Example
 

@@ -630,6 +630,54 @@ def test_an_upload_file_name_with_a_control_character_or_a_quote_is_refused_with
     assert stub.received == []
 
 
+@pytest.mark.parametrize(
+    "name",
+    [
+        " leading.bpmn",
+        "trailing.bpmn ",
+        " ",
+        "   ",
+        "=?UTF-8?Q?a=20b?=",
+        "=?UTF-8?B?YWJj?=",
+        "=?UTF-8?Q?a?b=20c?=.bpmn",
+        "a =?UTF-8?Q?b?=.bpmn",
+        "=?no-such?Q?a?=.bpmn",
+        "=?UTF-32?B?AAAAYQ==?=.bpmn",
+        "=?IBM037?Q?a?=.bpmn",
+        "=?x-MacRoman?q?a?=.bpmn",
+        "=?CESU-8?Q?a?=.bpmn",
+        "=?ISO8859_1?B?YQ==?=.bpmn",
+        "lone\ud800surrogate.bpmn",
+    ],
+)
+def test_an_upload_file_name_the_engine_changes_is_refused_without_a_request(
+    stub: Stub, client: sdk.ApiClient, name: str
+) -> None:
+    with pytest.raises(ValueError, match=r"another file name|not valid text"):
+        DeploymentApi(client).create_deployment(data=(name, b"x"))
+    assert stub.received == []
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "inner space.bpmn",
+        "back\\slash",
+        "a/b",
+        "a;b",
+        "it''s",
+        "%22",
+        "ends\\",
+        "Pr\u00fcfung.bpmn",
+    ],
+)
+def test_an_upload_file_name_the_engine_keeps_is_sent_as_given(
+    stub: Stub, client: sdk.ApiClient, name: str
+) -> None:
+    DeploymentApi(client).create_deployment(data=(name, b"x"))
+    assert len(stub.received) == 1
+
+
 def test_the_accept_header_of_a_text_operation_allows_text_and_json_for_its_errors(
     stub: Stub, client: sdk.ApiClient
 ) -> None:

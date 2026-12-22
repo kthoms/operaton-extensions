@@ -46,7 +46,12 @@ from operaton_rest_client.dates import format_datetime, parse_datetime
 from operaton_rest_client.generated.configuration import Configuration
 from operaton_rest_client.generated.api_response import ApiResponse, T as ApiResponseT
 import operaton_rest_client.generated.models
-from operaton_rest_client.safety import check_variable_value, decode_body, decode_strict
+from operaton_rest_client.safety import (
+    check_upload_file_name,
+    check_variable_value,
+    decode_body,
+    decode_strict,
+)
 from operaton_rest_client.generated import rest
 from operaton_rest_client.generated.exceptions import (
     ApiValueError,
@@ -326,8 +331,8 @@ class ApiClient:
     def response_deserialize(
         self,
         response_data: rest.RESTResponse,
-        response_types_map: Optional[Dict[str, ApiResponseT]]=None
-    ) -> ApiResponse[ApiResponseT]:
+        response_types_map: Dict[str, Optional[str]],
+    ) -> ApiResponse[Any]:
         """Deserializes response into an object.
         :param response_data: RESTResponse object to be deserialized.
         :param response_types_map: dict of response types.
@@ -355,17 +360,17 @@ class ApiClient:
         if not 200 <= status <= 299:
             # an error answer: its body is never dropped, whatever its encoding; the typed form of
             # the engine's error body is a convenience, the status error below is the answer
-            response_text = decode_body(response_data.data, content_type)
+            error_text = decode_body(response_data.data, content_type)
             error_data = None
             if response_type is not None and response_type not in ("bytearray", "bytes", "file"):
                 try:
-                    error_data = self.deserialize(response_text, response_type, content_type)
-                except (ValueError, TypeError, KeyError, AttributeError, ApiException):
+                    error_data = self.deserialize(error_text, response_type, content_type)
+                except (ValueError, TypeError, KeyError, AttributeError, RecursionError, ApiException):
                     error_data = None
             try:
                 ApiException.from_response(
                     http_resp=response_data,
-                    body=response_text,
+                    body=error_text,
                     data=error_data,
                 )
             except ApiException as api_error:
@@ -373,8 +378,8 @@ class ApiClient:
                     raise api_error from response_data.read_error
                 raise
 
-        response_text = None
-        return_data = None
+        response_text: Optional[str] = None
+        return_data: Any = None
         raw = response_data.data
         if response_type is None and not any(
             key[0] == '2' and kind is not None for key, kind in response_types_map.items()
@@ -389,12 +394,6 @@ class ApiClient:
                     http_resp=response_data,
                     body=decode_body(raw, content_type),
                 )
-        elif response_type is None and status == 204 and not raw:
-            # no content: three text operations (the stacktrace of a job without a failure, the
-            # same of a creation entry of the job log, the error details of a creation entry of
-            # the external task log) answer 204 on every engine, although the document lists
-            # only 200; nothing is the answer (None), never an error, never an empty string
-            pass
         elif response_type is None and str(status) not in response_types_map \
                 and str(status)[0] + 'XX' not in response_types_map:
             # the operation has a result and the document does not name this status
@@ -426,7 +425,7 @@ class ApiClient:
                     raise
                 if return_data is None:
                     raise ValueError('the answer is null')
-            except (ValueError, TypeError, KeyError, AttributeError) as e:
+            except (ValueError, TypeError, KeyError, AttributeError, RecursionError) as e:
                 # not text of its charset, not JSON, or not what the type says: the answer cannot
                 # be read, and never becomes an empty result
                 raise ApiException(
@@ -485,7 +484,8 @@ class ApiClient:
         elif isinstance(obj, datetime.datetime):
             return format_datetime(obj)
         elif isinstance(obj, datetime.date):
-            return obj.isoformat()
+            raise ValueError(
+                'a date (not a datetime) has no form the engine reads: pass an aware datetime')
         elif isinstance(obj, decimal.Decimal):
             return str(obj)
         elif isinstance(obj, dict):
@@ -502,7 +502,7 @@ class ApiClient:
         if hasattr(obj, 'to_dict') and callable(getattr(obj, 'to_dict')):
             obj_dict = obj.to_dict()
         else:
-            obj_dict = obj.__dict__
+            raise ValueError('a value of type {0} cannot be sent'.format(type(obj).__name__))
 
         return self.sanitize_for_serialization(obj_dict)
 
@@ -517,6 +517,11 @@ class ApiClient:
 
         :return: deserialized object.
         """
+
+        if response_type == 'str':
+            # a form the engine answers as JSON (operaton-forms:deployment:x.form), a stacktrace,
+            # a CSV report: the text, byte for byte
+            return response_text
 
         # fetch data from response object
         if content_type is None:
@@ -566,6 +571,8 @@ class ApiClient:
                 sub_kls = m.group(1)
                 if not isinstance(data, list):
                     raise ValueError('expected a JSON array, got {0}'.format(type(data).__name__))
+                if sub_kls != 'object' and any(sub_data is None for sub_data in data):
+                    raise ValueError('a null element in a list of {0}'.format(sub_kls))
                 return [self.__deserialize(sub_data, sub_kls)
                         for sub_data in data]
 
@@ -575,6 +582,8 @@ class ApiClient:
                 sub_kls = m.group(2)
                 if not isinstance(data, dict):
                     raise ValueError('expected a JSON object, got {0}'.format(type(data).__name__))
+                if sub_kls != 'object' and any(v is None for v in data.values()):
+                    raise ValueError('a null value in a map of {0}'.format(sub_kls))
                 return {k: self.__deserialize(v, sub_kls)
                         for k, v in data.items()}
 
@@ -728,11 +737,7 @@ class ApiClient:
                         k, type(v).__name__)
                 )
             filename, filedata = v
-            if any(ord(c) < 32 or ord(c) == 127 or c == '"' for c in filename):
-                raise ValueError(
-                    'upload part {0!r}: the file name has a control character or a double '
-                    'quote'.format(k)
-                )
+            check_upload_file_name(k, filename)
             mimetype = (
                 mimetypes.guess_type(filename)[0]
                 or 'application/octet-stream'
@@ -927,7 +932,7 @@ class ApiClient:
         except ImportError:
             return string
         except ValueError:
-            raise rest.ApiException(
+            raise ApiException(
                 status=0,
                 reason="Failed to parse `{0}` as date object".format(string)
             )
@@ -945,7 +950,7 @@ class ApiClient:
         except ImportError:
             return string
         except ValueError:
-            raise rest.ApiException(
+            raise ApiException(
                 status=0,
                 reason=(
                     "Failed to parse `{0}` as datetime object"
@@ -963,7 +968,7 @@ class ApiClient:
         try:
             return klass(data)
         except ValueError:
-            raise rest.ApiException(
+            raise ApiException(
                 status=0,
                 reason=(
                     "Failed to parse `{0}` as `{1}`"

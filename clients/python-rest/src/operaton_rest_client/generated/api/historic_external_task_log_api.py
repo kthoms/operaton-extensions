@@ -70,7 +70,7 @@ class HistoricExternalTaskLogApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> str:
+    ) -> Optional[str]:
         """Get External Task Log Error Details
 
         Retrieves the corresponding error details of the passed historic external task log by id.
@@ -109,6 +109,7 @@ class HistoricExternalTaskLogApi:
 
         _response_types_map: Dict[str, Optional[str]] = {
             '200': "str",
+            '204': None,
             '404': "ExceptionDto",
             '401': "ExceptionDto",
             '500': "ExceptionDto",
@@ -140,7 +141,7 @@ class HistoricExternalTaskLogApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> ApiResponse[str]:
+    ) -> ApiResponse[Optional[str]]:
         """Get External Task Log Error Details
 
         Retrieves the corresponding error details of the passed historic external task log by id.
@@ -179,6 +180,7 @@ class HistoricExternalTaskLogApi:
 
         _response_types_map: Dict[str, Optional[str]] = {
             '200': "str",
+            '204': None,
             '404': "ExceptionDto",
             '401': "ExceptionDto",
             '500': "ExceptionDto",
@@ -249,6 +251,7 @@ class HistoricExternalTaskLogApi:
 
         _response_types_map: Dict[str, Optional[str]] = {
             '200': "str",
+            '204': None,
             '404': "ExceptionDto",
             '401': "ExceptionDto",
             '500': "ExceptionDto",
@@ -276,7 +279,9 @@ class HistoricExternalTaskLogApi:
 
         _path_params: Dict[str, str] = {}
         _query_params: List[Tuple[str, str]] = []
-        _header_params: Dict[str, Any] = self.api_client._merge_headers(_headers)
+        _header_params: Dict[str, Any] = self.api_client._merge_headers(
+            self.api_client.default_headers, _headers
+        )
         _form_params: List[Tuple[str, str]] = []
         _files: Dict[
             str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
@@ -547,7 +552,9 @@ class HistoricExternalTaskLogApi:
 
         _path_params: Dict[str, str] = {}
         _query_params: List[Tuple[str, str]] = []
-        _header_params: Dict[str, Any] = self.api_client._merge_headers(_headers)
+        _header_params: Dict[str, Any] = self.api_client._merge_headers(
+            self.api_client.default_headers, _headers
+        )
         _form_params: List[Tuple[str, str]] = []
         _files: Dict[
             str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
@@ -1103,7 +1110,9 @@ class HistoricExternalTaskLogApi:
 
         _path_params: Dict[str, str] = {}
         _query_params: List[Tuple[str, str]] = []
-        _header_params: Dict[str, Any] = self.api_client._merge_headers(_headers)
+        _header_params: Dict[str, Any] = self.api_client._merge_headers(
+            self.api_client.default_headers, _headers
+        )
         _form_params: List[Tuple[str, str]] = []
         _files: Dict[
             str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
@@ -1697,7 +1706,9 @@ class HistoricExternalTaskLogApi:
 
         _path_params: Dict[str, str] = {}
         _query_params: List[Tuple[str, str]] = []
-        _header_params: Dict[str, Any] = self.api_client._merge_headers(_headers)
+        _header_params: Dict[str, Any] = self.api_client._merge_headers(
+            self.api_client.default_headers, _headers
+        )
         _form_params: List[Tuple[str, str]] = []
         _files: Dict[
             str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
@@ -2041,7 +2052,9 @@ class HistoricExternalTaskLogApi:
 
         _path_params: Dict[str, str] = {}
         _query_params: List[Tuple[str, str]] = []
-        _header_params: Dict[str, Any] = self.api_client._merge_headers(_headers)
+        _header_params: Dict[str, Any] = self.api_client._merge_headers(
+            self.api_client.default_headers, _headers
+        )
         _form_params: List[Tuple[str, str]] = []
         _files: Dict[
             str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
@@ -2076,7 +2089,9 @@ class HistoricExternalTaskLogApi:
                     ]
                 )
             )
-            if _default_content_type is not None:
+            if _default_content_type is not None and not any(
+                key.lower() == 'content-type' for key in _header_params
+            ):
                 self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
 
         # authentication setting
@@ -2324,7 +2339,9 @@ class HistoricExternalTaskLogApi:
 
         _path_params: Dict[str, str] = {}
         _query_params: List[Tuple[str, str]] = []
-        _header_params: Dict[str, Any] = self.api_client._merge_headers(_headers)
+        _header_params: Dict[str, Any] = self.api_client._merge_headers(
+            self.api_client.default_headers, _headers
+        )
         _form_params: List[Tuple[str, str]] = []
         _files: Dict[
             str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
@@ -2359,7 +2376,9 @@ class HistoricExternalTaskLogApi:
                     ]
                 )
             )
-            if _default_content_type is not None:
+            if _default_content_type is not None and not any(
+                key.lower() == 'content-type' for key in _header_params
+            ):
                 self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
 
         # authentication setting

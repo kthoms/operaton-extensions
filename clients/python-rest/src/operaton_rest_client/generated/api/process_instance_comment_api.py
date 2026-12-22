@@ -290,7 +290,9 @@ class ProcessInstanceCommentApi:
 
         _path_params: Dict[str, str] = {}
         _query_params: List[Tuple[str, str]] = []
-        _header_params: Dict[str, Any] = self.api_client._merge_headers(_headers)
+        _header_params: Dict[str, Any] = self.api_client._merge_headers(
+            self.api_client.default_headers, _headers
+        )
         _form_params: List[Tuple[str, str]] = []
         _files: Dict[
             str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
@@ -565,7 +567,9 @@ class ProcessInstanceCommentApi:
 
         _path_params: Dict[str, str] = {}
         _query_params: List[Tuple[str, str]] = []
-        _header_params: Dict[str, Any] = self.api_client._merge_headers(_headers)
+        _header_params: Dict[str, Any] = self.api_client._merge_headers(
+            self.api_client.default_headers, _headers
+        )
         _form_params: List[Tuple[str, str]] = []
         _files: Dict[
             str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
@@ -835,7 +839,9 @@ class ProcessInstanceCommentApi:
 
         _path_params: Dict[str, str] = {}
         _query_params: List[Tuple[str, str]] = []
-        _header_params: Dict[str, Any] = self.api_client._merge_headers(_headers)
+        _header_params: Dict[str, Any] = self.api_client._merge_headers(
+            self.api_client.default_headers, _headers
+        )
         _form_params: List[Tuple[str, str]] = []
         _files: Dict[
             str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
@@ -1121,7 +1127,9 @@ class ProcessInstanceCommentApi:
 
         _path_params: Dict[str, str] = {}
         _query_params: List[Tuple[str, str]] = []
-        _header_params: Dict[str, Any] = self.api_client._merge_headers(_headers)
+        _header_params: Dict[str, Any] = self.api_client._merge_headers(
+            self.api_client.default_headers, _headers
+        )
         _form_params: List[Tuple[str, str]] = []
         _files: Dict[
             str, Union[str, bytes, List[str], List[bytes], List[Tuple[str, bytes]]]
@@ -1158,7 +1166,9 @@ class ProcessInstanceCommentApi:
                     ]
                 )
             )
-            if _default_content_type is not None:
+            if _default_content_type is not None and not any(
+                key.lower() == 'content-type' for key in _header_params
+            ):
                 self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
 
         # authentication setting

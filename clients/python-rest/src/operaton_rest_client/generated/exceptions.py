@@ -34,7 +34,7 @@ def _engine_error(body: Optional[str]) -> Tuple[Optional[str], Optional[str]]:
     """
     try:
         parsed = json.loads(body) if body else None
-    except ValueError:
+    except (ValueError, RecursionError):
         return None, None
     if isinstance(parsed, dict) and isinstance(parsed.get('type'), str) \
             and isinstance(parsed.get('message'), str):

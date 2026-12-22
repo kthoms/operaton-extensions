@@ -38,6 +38,7 @@ from operaton_rest_client.generated.models.historic_activity_instance_query_dto_
 from typing import Optional, Set
 from typing_extensions import Self
 from operaton_rest_client.dates import to_jsonable_python
+from operaton_rest_client.safety import without_secrets
 
 class HistoricActivityInstanceQueryDto(BaseModel):
     """
@@ -75,7 +76,7 @@ class HistoricActivityInstanceQueryDto(BaseModel):
 
     def to_str(self) -> str:
         """Returns the string representation of the model using alias"""
-        return pprint.pformat(self.model_dump(by_alias=True))
+        return pprint.pformat(without_secrets(self))
 
     def to_json(self) -> str:
         """Returns the JSON representation of the model using alias"""

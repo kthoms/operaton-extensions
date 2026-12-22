@@ -19,6 +19,7 @@
 from __future__ import annotations
 
 import contextlib
+import json
 from collections.abc import Iterator
 from datetime import datetime, timedelta, timezone
 
@@ -57,6 +58,8 @@ from tests.support import (
     deploy,
     deploy_resources,
     external_task_process,
+    failing_job_process,
+    form_process,
     message_process,
     new_client,
     png,
@@ -148,6 +151,8 @@ def test_deploy_start_with_typed_variables_and_query_the_task(
         "long": VariableValueDto(value=2**40 + 1, type="Long"),
         "big_long": VariableValueDto(value=2**63 - 1, type="Long"),
         "double": VariableValueDto(value=0.1, type="Double"),
+        "double_long": VariableValueDto(value=907.3038322028689, type="Double"),
+        "double_small": VariableValueDto(value=0.9046212365765801, type="Double"),
         "true": VariableValueDto(value=True, type="Boolean"),
         "nothing": VariableValueDto(value=None, type="Null"),
         "json": VariableValueDto(value='{"a": [1, 2.5, null]}', type="Json"),
@@ -172,6 +177,9 @@ def test_deploy_start_with_typed_variables_and_query_the_task(
     assert read["long"].value == 2**40 + 1 and type(read["long"].value) is int
     assert read["big_long"].value == 2**63 - 1
     assert read["double"].value == 0.1 and type(read["double"].value) is float
+    assert read["double_long"].value == 907.3038322028689
+    assert read["double_small"].value == 0.9046212365765801
+    assert type(read["double_long"].value) is float
     assert read["true"].value is True
     assert read["nothing"].value is None and read["nothing"].type == "Null"
     assert read["json"].value == '{"a": [1, 2.5, null]}'
@@ -573,6 +581,11 @@ UPLOAD_NAMES = [
     "it's.bpmn",
     "back\\slash.bpmn",
     "a;b.bpmn",
+    "a/b.bpmn",
+    "a%22b.bpmn",
+    "a=?UTF-8?Q?b?=.bpmn",
+    "(=?UTF-8?Q?a=20b?=).bpmn",
+    "ends with a backslash\\",
 ]
 
 
@@ -603,3 +616,95 @@ def test_the_stacktrace_operations_are_not_answered_406(client: sdk.ApiClient) -
     with pytest.raises(NotFoundException) as error:
         JobApi(client).get_stacktrace("no-such-job")
     assert error.value.status == 404
+
+
+def test_the_stacktrace_of_a_job_that_failed_arrives_as_text(
+    client: sdk.ApiClient, deployments: list[str]
+) -> None:
+    key = unique("sdk-failing")
+    deployments.append(required(deploy(client, key, failing_job_process(key).encode()).id, "id"))
+    instance = ProcessDefinitionApi(client).start_process_instance_by_key(
+        key, StartProcessInstanceDto()
+    )
+    job = wait_for(
+        lambda: next(
+            iter(JobApi(client).get_jobs(process_instance_id=instance.id, with_exception=True)),
+            None,
+        ),
+        "the failed job",
+    )
+    trace = JobApi(client).get_stacktrace(required(job.id, "job id"))
+    assert trace is not None and "DoesNotExist" in trace and "\n" in trace
+    failure_log = wait_for(
+        lambda: next(
+            iter(
+                HistoricJobLogApi(client).get_historic_job_logs(
+                    process_instance_id=instance.id, failure_log=True
+                )
+            ),
+            None,
+        ),
+        "the failure entry of the job log",
+    )
+    logged = HistoricJobLogApi(client).get_stacktrace_historic_job_log(
+        required(failure_log.id, "log id")
+    )
+    assert logged is not None and "DoesNotExist" in logged
+
+
+FORM = '{"type":"default","id":"f","components":[{"label":"Name","type":"textfield","key":"name"}]}'
+
+
+def test_a_deployed_form_answered_as_json_arrives_as_the_engine_sent_it(
+    client: sdk.ApiClient, deployments: list[str]
+) -> None:
+    key = unique("sdk-form")
+    deployment = deploy_resources(
+        client, key, {f"{key}.bpmn": form_process(key, "f").encode(), "f.form": FORM.encode()}
+    )
+    deployments.append(required(deployment.id, "id"))
+    instance = ProcessDefinitionApi(client).start_process_instance_by_key(
+        key, StartProcessInstanceDto()
+    )
+    task = wait_for(
+        lambda: next(iter(TaskApi(client).get_tasks(process_instance_id=instance.id)), None),
+        "the user task",
+    )
+    raw_task_form = TaskApi(client).get_deployed_form_without_preload_content(
+        required(task.id, "task id")
+    )
+    assert raw_task_form.status == 200
+    sent = raw_task_form.data.decode()
+    assert TaskApi(client).get_deployed_form(required(task.id, "task id")) == sent
+    assert json.loads(sent) == json.loads(FORM)
+
+    raw_start = ProcessDefinitionApi(client).get_deployed_start_form_by_key_without_preload_content(
+        key
+    )
+    assert raw_start.status == 200
+    assert (
+        ProcessDefinitionApi(client).get_deployed_start_form_by_key(key) == raw_start.data.decode()
+    )
+
+
+def test_the_engine_ignores_a_body_field_it_does_not_know(
+    client: sdk.ApiClient, deployments: list[str]
+) -> None:
+    """The README says so: a filter that this engine does not know does not narrow the result."""
+    _, instance_id, _ = start_user_task_process(client, deployments)
+
+    def count(body: dict[str, object]) -> int:
+        request = client.param_serialize(
+            method="POST",
+            resource_path="/task/count",
+            header_params={"Accept": "application/json", "Content-Type": "application/json"},
+            body=body,
+            auth_settings=["basicAuth"],
+        )
+        response = client.call_api(*request)
+        response.read()
+        return int(json.loads(response.data)["count"])
+
+    known = count({"processInstanceId": instance_id})
+    assert known == 1
+    assert count({"processInstanceId": instance_id, "aFilterOfANewerEngine": "x"}) == known

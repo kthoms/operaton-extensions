@@ -236,6 +236,8 @@ conf = operaton_rest_client.generated.Configuration(
     ) -> None:
         """Constructor
         """
+        if host is not None and server_index is not None:
+            raise ValueError('pass a host or a server_index, not both')
         self._base_path = "http://localhost:8080/engine-rest" if host is None else host
         """Default Base url
         """
@@ -244,9 +246,6 @@ conf = operaton_rest_client.generated.Configuration(
         """
         self.server_variables = server_variables or {}
         """Default server variables
-        """
-        self.temp_folder_path = None
-        """Temp file folder for downloading files
         """
         # Authentication Settings
         self.username = username
