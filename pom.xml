@@ -18,5 +18,6 @@
     <module>parent</module>
     <module>plugins</module>
     <module>connectors</module>
+    <module>clients</module>
   </modules>
 </project>

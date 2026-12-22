@@ -4,7 +4,7 @@
 #
 # Usage: client-build.sh <ext-path> <install|lint|unit|integration|package>
 #
-# Runs one build stage of a client (clients/<language>) with its language's own tooling, so CI
+# Runs one build stage of a client (clients/<language>, clients/<language>-rest) with its language's own tooling, so CI
 # and release workflows build clients the same way:
 #
 #   build   install                lint                                unit                         integration                    package
@@ -14,6 +14,9 @@
 #   cargo   cargo fetch            cargo fmt --check + clippy -D warn  cargo test                   cargo test --features integration  cargo package
 #   dotnet  dotnet restore         dotnet format --verify + build -warnaserror  dotnet test (not Integration)  dotnet test (Integration)  dotnet pack
 #   bash    check tools + bats 1.11.1      shellcheck -x (library, tests, example)  bats tests/unit (+ bash 4.3 container)  bats tests/integration  (nothing)
+#
+# The lint stage of a REST API client (an openapi/ folder) first checks that its committed code is
+# what OpenAPI Generator produces (tools/rest-client/generate.sh --check; needs Java 11+).
 #
 # integration expects a running engine: OPERATON_URL (default http://localhost:8080/engine-rest)
 # and OPERATON_VERSION (see operaton-engine.sh).
@@ -26,9 +29,11 @@ STAGE="$2"
 cd_repo_root
 BUILD="$(manifest_get "$EXT" buildSystem)" || die "$EXT: extension.yml has no 'buildSystem'"
 export OPERATON_URL="${OPERATON_URL:-http://localhost:8080/engine-rest}"
-cd "$EXT"
 
 run() { echo "+ $*" >&2; "$@"; }
+
+if [ "$STAGE" = lint ] && [ -d "$EXT/openapi" ]; then run tools/rest-client/generate.sh "$EXT" --check; fi
+cd "$EXT"
 
 # bash client: the oldest supported bash (library floor 4.3), pinned by digest
 BASH_FLOOR_IMAGE='bash:4.3@sha256:615f6dc422af8140102d4edda74ecc368b0bbde800abd83acbbc20d18f650205'

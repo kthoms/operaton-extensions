@@ -24,9 +24,15 @@ clients/rust/target/
 clients/dotnet/**/bin/
 clients/dotnet/**/obj/
 clients/dotnet/artifacts/
+clients/dotnet-rest/**/bin/
+clients/dotnet-rest/**/obj/
+clients/dotnet-rest/artifacts/
 clients/bash/.bats/
 # Local env
 .env
 .env.local
 # Claude Code local settings
 .claude/settings.local.json
+
+# review-code findings logs stay local
+docs/review-findings/

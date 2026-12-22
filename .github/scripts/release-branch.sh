@@ -21,7 +21,7 @@
 #   patch, patch-all: for every target whose patch tag exists, release-git.sh bump (its next patch
 #                     development version and the released version in its install metadata).
 # The released extensions are recognised by their finished releases (release_finished in lib.sh:
-# the tag and, in release.yml, its GitHub release), as prepare-develop.sh does: an extension
+# the tag and, in release.yml, its GitHub release), as prepare-main.sh does: an extension
 # whose release failed or was skipped has no tag and is left as it is (with a notice). So the script
 # is idempotent: a retry after a rejected push, and "Re-run failed jobs" of the release run, apply it
 # again on the refetched branch and produce the same tree.

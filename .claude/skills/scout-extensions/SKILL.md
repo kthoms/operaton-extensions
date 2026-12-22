@@ -23,6 +23,6 @@ Goal over time: "Is there an extension for …?" is answered with yes.
    Testcontainers), example feasible, license (port vs. fresh).
 4. **Propose:** a ranked list of the top candidates with one line each (what, why now, source
    and license, port or fresh, test approach). Add them to the backlog table in
-   `docs/backlog.md` in a PR to develop. When the user asked for autonomy, continue with the
+   `docs/backlog.md` in a PR to main. When the user asked for autonomy, continue with the
    `new-extension` skill for the top candidates; otherwise open one issue per candidate
    (label `extension-proposal`) after the user approves.

@@ -1,0 +1,24 @@
+Operaton Rust REST API Client
+Copyright 2026 the Operaton Extensions contributors
+
+Licensed under the Apache License, Version 2.0.
+
+Generated code
+==============
+
+src/output/ is generated from the OpenAPI document of the Operaton REST API (Apache-2.0,
+Copyright the Operaton contributors), the artifact org.operaton.bpm:operaton-engine-rest-openapi
+2.2.3, with OpenAPI Generator 7.28.0 (Apache-2.0, https://openapi-generator.tech), generator
+`rust`, library `reqwest`. The generated code is OpenAPI Generator's template output, changed by
+openapi/templates/ and openapi/postprocess.sh as described in README.md ("Development").
+
+Ported templates
+================
+
+openapi/templates/lib.mustache, openapi/templates/reqwest/configuration.mustache and
+openapi/templates/reqwest/api_mod.mustache are changed copies of the `rust` templates of OpenAPI
+Generator 7.28.0 (Apache-2.0, https://github.com/OpenAPITools/openapi-generator); each carries a
+comment saying so. src/error.rs and src/configuration.rs are ported from the same generator's
+`error` and `configuration` templates as far as they keep their shape (heavily changed; each says
+so in its module comment). openapi/templates/partial_header.mustache is written for this
+repository (the repository's license header in place of the generator's); it is not a copy.

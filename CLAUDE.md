@@ -16,7 +16,7 @@ is doing real work; a paraphrase tends to lose the force of the rule within a fe
 
 ```
 DOMAIN-INVARIANT       — Every extension declares the Operaton minor versions it supports, and its build verifies each one (one check per minor, x.y.0 included, at that minor's latest patch); a version that is not verified is never claimed.
-INTEGRATION-BRANCH     — develop
+INTEGRATION-BRANCH     — main (same branch as PROD-BRANCH: develop was removed 2026-12, main is now both)
 STAGING-BRANCH         — none (no environments)
 PROD-BRANCH            — main (releases are started by hand with release.yml from main or from the release branch; a merge into main releases nothing; the single long-lived branch release carries the patch releases of every released extension)
 FEATURE-PREFIX         — feature/<slug> (hand-named) and <issue>-<slug> (issue branches from the worktree skill)
@@ -320,14 +320,14 @@ protected setting the user intentionally disabled** without them asking for it b
 describe intent and wait for approval before any branch-changing git command.
 
 **The one exception, create-only:** when the task you were given needs its own branch, you may
-create ONE new branch in ONE new sibling folder, from the tip of `develop` on
+create ONE new branch in ONE new sibling folder, from the tip of `main` on
 the remote (the local branch when the repo has no remote), without asking. Say what you created
 (branch, folder, starting commit) in your next message. A second worktree for the same task,
 switching a branch in an existing folder, anything in the primary working copy, and every
 removal still need an explicit go-ahead.
 
 **Never change what your primary working copy points at unless told to.** It's expected to stay
-on `develop`. Don't move it there on your own initiative. (Fast-forwarding
+on `main`. Don't move it there on your own initiative. (Fast-forwarding
 that branch to its remote tip, as the worktree skill does when the copy has no uncommitted
 changes, keeps it where it is expected to be and is not a switch.)
 
@@ -339,16 +339,19 @@ never start work in it: if you find yourself there with a task, create the workt
 *Deliberate override of the template's "no autonomous commits or PRs" rule (the user wants the
 agents to propose and build extensions autonomously):*
 
-**Extension and maintenance work is autonomous up to `develop`.** On a feature branch
+**Extension and maintenance work is autonomous up to `main`.** On a feature branch
 (`feature/<slug>`, or `<issue>-<slug>` from the worktree skill) you commit, push and open a PR
-targeting `develop` without asking, through the checkpoint and ship skills. ship merges the PR
-into `develop` (squash) once the review gate and the configured checks pass. CI (`build.yml`,
-single required check `build-result`) arrives with the scaffold PR; until it exists, no build
-gates the merge. checkpoint and ship run only on a feature branch: on `develop`, `main` or
+targeting `main` without asking, through the checkpoint and ship skills. ship merges the PR
+into `main` (squash) once the review gate and the configured checks pass. CI (`build.yml`,
+single required check `build-result`) gates every PR into `main` via the "Protect branches"
+ruleset. checkpoint and ship run only on a feature branch: on `main` or
 `release` they stop. The manual checkpoint steps, for when no skill is installed:
 `docs/claude-details.md#checkpoint-procedure`.
+Accepted trade-off: a merged agent or Dependabot PR now reaches `main`, the branch the monthly
+release schedule runs from unattended with real publishing secrets, with no human promotion step
+in between (see `docs/conventions/repository-design.md`).
 
-**Releases stay the user's.** Never merge `develop` into `main`, push to `main` or `release`,
+**Releases stay the user's.** Never push to `main` or `release` directly (outside a reviewed PR),
 create a tag, or trigger a release workflow unless the user asks for that release.
 
 **Never bypass required checks or branch protection** — no admin merge, no force push to a
@@ -587,18 +590,19 @@ hand-run force push, and abort only when resolution is genuinely impossible:
 
 ## Git Workflow
 
-- Branches: `develop` (integration), `main` (releases), feature branches (`feature/<slug>`
-  hand-named, `<issue>-<slug>` from the worktree skill),
+- Branches: `main` (integration and release start, the default branch), feature branches
+  (`feature/<slug>` hand-named, `<issue>-<slug>` from the worktree skill),
   `release` (the one patch branch: every released extension at its latest released minor line,
   e.g. `connectors/kafka` at `1.3.1-SNAPSHOT` after `1.3.0`).
-- Promotion: feature → develop → main. A merge into main releases nothing: a release is the
+- Promotion: feature → main. A merge into main releases nothing by itself: a release is the
   `release.yml` workflow run by hand from main (one extension, or every extension changed since
   its last release when the extension is left empty, each on its own version) or from `release`
   (a patch of one extension, or of every changed released extension when the extension is left
-  empty). A minor release updates `release` (that extension at its next patch, plus the shared
+  empty), or the monthly schedule (a real Patch Release All release, run directly from main). A
+  minor release updates `release` (that extension at its next patch, plus the shared
   tree). Patch fixes and Dependabot minor/patch updates land on `release`; "Patch Release All"
-  (and a monthly schedule) releases every extension on `release` with changes since its last tag.
-- **Always target `develop`** for PRs unless the user explicitly says
+  (and the monthly schedule) releases every extension on `release` with changes since its last tag.
+- **Always target `main`** for PRs unless the user explicitly says
   otherwise. Branch off it. Wrong target → close and recreate, don't try to retarget in place.
 - Multiple PRs from one branch, merged-branch reuse and the rest of the flow:
   `docs/claude-details.md#git-workflow-details`.
@@ -638,9 +642,9 @@ inside, recent edits, uncommitted changes or commits not in the base branch is s
 - Pre-commit: whatever commit hook the repository already uses (a pre-commit framework, husky,
   lefthook, a plain git hook), if any; CI is the gate either way.
 - CI: `build.yml` builds only the changed extensions (none for documentation or metadata only),
-  each against every Operaton minor it declares; only pull requests into `develop` build just the
-  newest declared minor plus any minor the change adds or re-pins (every push and every pull
-  request into `main` or `release` builds them all). `build-result` is
+  each against every Operaton minor it declares; only pull requests into `main` build just the
+  newest declared minor plus any minor the change adds or re-pins (every pull request into
+  `release`, every push to `main` or `release`, and manual runs build them all). `build-result` is
   the single required check.
 - **A red deploy or CI run is reproduced locally before any fix is pushed:**
   `docs/claude-details.md#when-deploy-or-ci-fails`.
@@ -665,11 +669,13 @@ inside, recent edits, uncommitted changes or commits not in the base branch is s
 ## Project Rules
 
 - **What this is:** extensions for the Operaton process engine in three kinds: plugins and
-  connectors (Java, built with Maven) and external task clients for other languages (JS/TS,
-  Python, Go, Rust). Goal: "Is there an extension for …?" is answered with yes over time.
+  connectors (Java, built with Maven) and clients: external task clients for other languages (JS/TS,
+  Python, Go, Rust, C#, Bash) and REST API clients generated from Operaton's OpenAPI document (`clients/<language>-rest`:
+  Java, JS/TS, C#, Python, Rust). Goal: "Is there an extension for …?" is answered with yes over time.
 - **Layout:** top level separates `plugins/`, `connectors/` (a multi-module Maven repository with
   `parent/pom.xml` as the only shared build file; the root `pom.xml` only aggregates) and
-  `clients/<language>/` (not in the Maven reactor; each uses its language's own toolchain).
+  `clients/<language>/`, `clients/<language>-rest/` (only `java-rest` is in the Maven reactor; the others use their
+  language's own toolchain).
   Every extension has an `extension.yml` manifest (id, kind, title, shortDescription, buildSystem, compatibility, status, install coordinates; the entry schema of operaton/operaton-starter) and
   is self-contained; structure, formatting and content of every module follow the central
   conventions in `docs/conventions/` (design: `docs/conventions/repository-design.md`), so
@@ -690,7 +696,8 @@ inside, recent edits, uncommitted changes or commits not in the base branch is s
   an Operaton engine) use Testcontainers where the language has it, otherwise a container started
   by the test. CI uses the native `setup-*` actions. Give every engine container its own host port
   when several run at once.
-- **Compatibility:** Operaton 2.x only (1.x is out of scope). Every extension declares the Operaton minor versions it supports and CI
+- **Compatibility:** Operaton 2.x only (1.x is out of scope), except the REST API clients (`clients/*-rest`), which
+  may declare Operaton 1.0 and newer. Every extension declares the Operaton minor versions it supports and CI
   verifies each one in a matrix (one entry per minor, x.y.0 included, at its latest patch); the
   versions are kept current by Dependabot.
 - **Sources:** candidates come from Camunda 7 community extensions, CIB seven and the kinds of

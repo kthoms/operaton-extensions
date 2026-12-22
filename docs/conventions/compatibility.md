@@ -6,8 +6,13 @@ document is the how-to.
 
 ## Scope
 
-Operaton **2.x** is supported, starting at 2.0. Operaton 1.x is out of scope: there are no pins, no
-matrix entries and no claims for it, and new extensions are not tried against it.
+Operaton **2.x** is supported, starting at 2.0. Operaton 1.x is out of scope for plugins, connectors
+and external task clients: they make no claim for it and are not tried against it.
+
+The **REST API clients** (`clients/<language>-rest`) may declare Operaton 1.0 and newer: the REST API has
+the same operations and types since 1.0. They are the only extensions that may declare 1.0 and 1.1,
+each verified like every other minor; the folders `compatibility/operaton-1.0` and `operaton-1.1`
+exist for them alone.
 
 ## Declaring
 
@@ -18,8 +23,8 @@ manifest ([documentation.md](documentation.md#compatibility)).
 
 ## Verifying
 
-CI builds one job per minor in the list on every push and on every pull request into `main` or
-`release`; a pull request into `develop` builds the newest minor and
+CI builds one job per minor in the list on every push and on every pull request into
+`release`; a pull request into `main` builds the newest minor and
 every minor it adds to the list or whose pin it moves. Java extensions are built against the patch pinned in
 `compatibility/operaton-<minor>/pom.xml` (the script `.github/scripts/compat-matrix.sh` produces the
 matrix). Clients run their integration tests against the real engine image

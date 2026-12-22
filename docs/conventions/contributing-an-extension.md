@@ -18,8 +18,11 @@ requirement ID.
    ```bash
    tools/new-extension.sh <plugin|connector> <name>
    tools/new-extension.sh client <language>      # js | python | go | rust | dotnet | bash
+   tools/new-extension.sh client <language>-rest # REST API client: java | js | python | rust | dotnet
    ```
-   This creates `<kinds>/<name>/` (or `clients/<language>/`) from `tools/extension-template/` ([module-structure.md](module-structure.md)).
+   This creates `<kinds>/<name>/` (or `clients/<language>/`) from `tools/extension-template/` ([module-structure.md](module-structure.md)):
+   for a plugin or connector the artifact with a plugin class `<Name>Plugin`, the Spring Boot starter
+   `<name>-<kind>-spring-boot-starter` and the example.
 4. **Fill the manifest** `extension.yml` ([schema](repository-design.md#the-manifest-extensionyml)):
    `title`, `shortDescription`, `since`, `compatibility` (start with the minors you can verify) and
    `operatonVersion` derived from it, `technologies` (a connector's adapted systems), `status` (with the `Incubating` tag while it is
@@ -48,7 +51,7 @@ requirement ID.
     Without Claude Code, walk every requirement ID of the guidelines and the Definition of Done
     yourself and list each ID that does not pass, with its reason, in the PR body; the maintainer's
     review is then your first round.
-11. **Open the PR** against `develop` from a `feature/<slug>` or `<issue>-<slug>` branch (`PR-1`). Title in Conventional Commit form,
+11. **Open the PR** against `main` from a `feature/<slug>` or `<issue>-<slug>` branch (`PR-1`). Title in Conventional Commit form,
     for example `feat(connector-kafka): add Kafka connector` or `feat(client-go): add extendLock`.
     Fill in every section of the PR template with evidence: the verified minors with their results,
     the commands you ran and their output, sources and licenses, best-guess decisions and the last

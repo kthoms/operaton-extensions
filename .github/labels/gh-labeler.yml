@@ -28,6 +28,7 @@ build:
     - 'parent/**'
     - 'plugins/pom.xml'
     - 'connectors/pom.xml'
+    - 'clients/pom.xml'
     - 'mvnw'
     - 'mvnw.cmd'
     - '.mvn/**'

@@ -31,7 +31,7 @@ everything after the first `=` is the value, a line starting with `#` is a comme
 comment sits on its own line above the key it describes.
 
 ```
-# Integration branch you rebase onto and commit toward (e.g. develop, main).
+# Integration branch you rebase onto and commit toward (e.g. main).
 BASE_BRANCH=
 # Type check, every sub-project CI checks (e.g. npm run typecheck, go vet ./..., mypy src).
 TYPECHECK_CMD=
@@ -122,7 +122,7 @@ AUTOSTASH=yes
 ### Values for this repo
 
 ```
-BASE_BRANCH=develop
+BASE_BRANCH=main
 # follow-up: type check. Java compiles inside the Maven build; no separate type-check command.
 TYPECHECK_CMD=
 # follow-up: lint. No check-only lint/format configured yet (candidate: spotless:check or checkstyle in the parent POM, once it exists).
@@ -149,7 +149,7 @@ PLAN_ARCHIVE_DIR=docs/plans/
 CHANGELOG_DIR=
 REVIEW_FINDINGS_DIR=docs/review-findings/
 ALWAYS_EXCLUDE=
-# CLAUDE.md "Commits and PRs": on feature/* branches agents commit, push and open PRs to develop without asking
+# CLAUDE.md "Commits and PRs": on feature/* branches agents commit, push and open PRs to main without asking
 # (deliberate override); Tool Discipline forbids hand-rolled stashing.
 PUSH=always
 COMMIT=auto

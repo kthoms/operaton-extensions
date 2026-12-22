@@ -1,0 +1,68 @@
+{{!
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+  Ported from https://github.com/OpenAPITools/openapi-generator (Apache-2.0): the template rust/reqwest/api_mod.mustache of the generator, changed.
+}}
+{{>partial_header}}
+
+//! One module per tag of the API; one function per operation.
+
+pub use crate::error::{Error, ResponseContent};
+
+/// Encode everything in path param, except unreserved characters.
+/// RFC3986 refers (src: https://www.rfc-editor.org/info/rfc3986/#section-2.3).
+const PATH_ENCODING_SET: &percent_encoding::AsciiSet = &percent_encoding::NON_ALPHANUMERIC
+    .remove(b'-').remove(b'.').remove(b'_').remove(b'~');
+
+/// Percent-encodes a path parameter so that it stays one segment. An empty value, `.` and `..` are
+/// refused: URL parsers resolve them, so that `DELETE /process-instance/{id}/variables/..` would
+/// become `DELETE /process-instance/{id}` (and delete the instance).
+pub fn path_segment<T: AsRef<str>>(s: T) -> Result<String, crate::error::PathParameterError> {
+    let s = s.as_ref();
+    if s.is_empty() {
+        return Err(crate::error::PathParameterError("a path parameter is empty"));
+    }
+    if s == "." || s == ".." {
+        return Err(crate::error::PathParameterError("a path parameter is '.' or '..', which would name another resource"));
+    }
+    Ok(percent_encoding::utf8_percent_encode(s, PATH_ENCODING_SET).to_string())
+}
+
+/// A required query parameter: an empty string is refused, because the engine answers it with an
+/// empty result or an error that does not name the cause.
+pub fn required_query(name: &str, value: String) -> Result<String, crate::error::QueryParameterError> {
+    if value.is_empty() {
+        return Err(crate::error::QueryParameterError(name.to_owned()));
+    }
+    Ok(value)
+}
+
+/// Internal use only
+/// A content type supported by this client.
+enum ContentType {
+    Json,
+    Text,
+    Unsupported(String)
+}
+
+impl From<&str> for ContentType {
+    fn from(content_type: &str) -> Self {
+        // media types are compared without regard to case (RFC 9110, 8.3.1)
+        let lowercase = content_type.to_ascii_lowercase();
+        if lowercase.starts_with("application") && lowercase.contains("json") {
+            Self::Json
+        } else if lowercase.starts_with("text/plain") {
+            Self::Text
+        } else {
+            Self::Unsupported(content_type.to_string())
+        }
+    }
+}
+
+{{#apiInfo}}
+{{#apis}}
+pub mod {{{classFilename}}};
+{{/apis}}
+{{/apiInfo}}
+
+pub mod configuration;

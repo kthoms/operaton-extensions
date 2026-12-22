@@ -15,6 +15,7 @@ tags:
   - { label: "Incubating", category: concept }
 coordinates:
   - { type: maven, groupId: "io.github.kthoms.operaton.__KIND__.__NAME__", artifactId: __NAME__-__KIND__ }
+  - { type: maven, groupId: "io.github.kthoms.operaton.__KIND__.__NAME__", artifactId: __NAME__-__KIND__-spring-boot-starter, label: "Spring Boot starter" }
 authors:
   - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
 license: "Apache-2.0"

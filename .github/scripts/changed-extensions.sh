@@ -14,7 +14,9 @@
 #     computation runs (BUILD_SCRIPTS_RE below). A script only the client builds or only the Maven
 #     builds run selects those. The other scripts (release, manifest and catalog tooling) are
 #     covered by the changes job itself: their tests and the structure check of every extension.
-# A change to plugins/pom.xml or connectors/pom.xml selects every extension of that kind.
+# A change to plugins/pom.xml or connectors/pom.xml selects every extension of that kind, a change
+# to clients/pom.xml the clients built with Maven. A change to tools/rest-client/ selects the REST
+# API clients whose code it generates (clients/*-rest, except the ones built with Maven).
 # A change inside an extension selects it, unless every changed file of it is documentation or
 # metadata that no build reads: Markdown files and its docs/ folder (outside any src/ folder; a
 # client's own README.md and CHANGELOG.md excepted, which its package carries), origin.yml (the
@@ -83,6 +85,18 @@ build_keys_changed() {
   return 1
 }
 
+# the clients whose buildSystem is maven, or is another one, one per line
+clients_built_with() { # maven | other
+  local ext build
+  while IFS= read -r ext; do
+    case "$ext" in clients/*) ;; *) continue ;; esac
+    build="$(ext_py manifest-at "$ext" "$HEAD" buildSystem)" || die "$ext: cannot read its buildSystem at $HEAD"
+    [ -n "$build" ] || die "$ext: extension.yml has no buildSystem at $HEAD"
+    if [ "$build" = maven ]; then build=maven; else build=other; fi
+    [ "$build" != "$1" ] || echo "$ext"
+  done <<<"$ALL_EXTENSIONS"
+}
+
 # true when the change to <file> of <ext> needs no build
 no_build_needed() {
   local ext="$1" file="$2" rel="${2#"$1"/}"
@@ -109,11 +123,20 @@ while IFS= read -r f; do
         select_all "build script '$f' changed"
       elif [[ "$f" =~ $CLIENT_SCRIPTS_RE ]]; then
         SELECTED="$SELECTED
-$(printf '%s\n' "$ALL_EXTENSIONS" | grep '^clients/' || true)"
+$(clients_built_with other)"
       elif [[ "$f" =~ $MAVEN_SCRIPTS_RE ]]; then
         SELECTED="$SELECTED
-$(printf '%s\n' "$ALL_EXTENSIONS" | grep -E '^(plugins|connectors)/' || true)"
+$(printf '%s\n' "$ALL_EXTENSIONS" | grep -E '^(plugins|connectors)/' || true)
+$(clients_built_with maven)"
       fi ;;
+    tools/rest-client/*)
+      case "$f" in *.md) continue ;; esac
+      clients="$(clients_built_with other)" # on its own: a failure must not end in the filter's || true
+      SELECTED="$SELECTED
+$(grep -E -- '-rest$' <<<"$clients" || true)" ;;
+    clients/pom.xml)
+      SELECTED="$SELECTED
+$(clients_built_with maven)" ;;
     plugins/pom.xml | connectors/pom.xml)
       kinds="${f%%/*}"
       SELECTED="$SELECTED

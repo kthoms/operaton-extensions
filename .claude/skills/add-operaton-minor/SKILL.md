@@ -18,9 +18,10 @@ Rules: `docs/conventions/compatibility.md`. A version that is not verified is ne
 3. **Verify every extension** (parallel subagents, one per extension, each with the scoped
    command only):
    `./mvnw -B -pl <ext>/<name>-<kind> -am verify -Doperaton.version=<pin>`; clients run
-   their integration tests with `OPERATON_VERSION=<pin>`.
+   their integration tests with `OPERATON_VERSION=<pin>`. REST API clients (`clients/*-rest`): compare the new
+   `org.operaton.bpm:operaton-engine-rest-openapi` document with the pinned one and regenerate when it changed.
 4. **Per extension:** passes → add the minor to `compatibility` in `extension.yml`, update
    `operatonVersion` (the newest minor) to match, and add it to the README table. Fails → fix it when the fix is small and keeps older minors green; otherwise leave the
    minor out and open an issue with the failure (after the user approves, per CLAUDE.md #2).
-5. **PR to develop** per extension (or one PR for the pin plus all passing extensions), listing
+5. **PR to main** per extension (or one PR for the pin plus all passing extensions), listing
    the result for every extension.

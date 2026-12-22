@@ -2,13 +2,13 @@
 
 # Operaton Extensions
 
-**Plugins, connectors and external task clients for the [Operaton](https://operaton.org) BPMN engine.**
+**Plugins, connectors and clients for the [Operaton](https://operaton.org) BPMN engine.**
 
 Connect your processes to Kafka, S3, LLMs, mail and databases, see them in OpenTelemetry and
 Micrometer, encrypt their variables, and work on external tasks from TypeScript, Python, Go or
 Rust: tested against every supported Operaton version, documented, and released one by one.
 
-[![Build](https://github.com/kthoms/operaton-extensions/actions/workflows/build.yml/badge.svg?branch=develop)](https://github.com/kthoms/operaton-extensions/actions/workflows/build.yml)
+[![Build](https://github.com/kthoms/operaton-extensions/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/kthoms/operaton-extensions/actions/workflows/build.yml)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Operaton](https://img.shields.io/badge/Operaton-2.0%20%7C%202.1%20%7C%202.2-orange.svg)](docs/conventions/compatibility.md)
 [![Java](https://img.shields.io/badge/Java-17%2B-blue.svg)](docs/conventions/module-structure.md)
@@ -26,13 +26,13 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**26 plugins · 53 connectors · 6 clients** for Operaton 2.0, 2.1, 2.2, each tested against every Operaton minor it supports.
+**26 plugins · 53 connectors · 11 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
 - **Connectors** integrate external systems for use from BPMN: service tasks, delegates, and
   inbound triggers that start processes or correlate messages.
-- **Clients** are external task clients for languages other than Java.
+- **Clients** are external task clients for languages other than Java, and clients of the whole REST API.
 
 Every entry links to its README: when to use it, how to install it, how to use it, and a runnable
 example. The Status column shows the latest released version, with " - Incubating" while it is
@@ -137,7 +137,7 @@ yet shows its status, "Incubating".
 | [Variable Encryption Plugin](plugins/variable-encryption/README.md) | Encrypts selected process variables at rest with AES-256-GCM, transparently to the engine API, including their history. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 <!-- catalog:plugins:end -->
 
-### 🌐 External task clients
+### 🌐 Clients
 
 <!-- catalog:clients:begin -->
 | Language | Package | What it does | Operaton | Status |
@@ -148,6 +148,11 @@ yet shows its status, "Incubating".
 | [Rust](clients/rust/README.md) | `operaton-external-task-client` (crates.io) | Async external task client for Operaton in Rust (crates.io operaton-external-task-client) on tokio and reqwest, with typed variables, filters, retries, BPMN errors, back-off and graceful shutdown. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [C# / .NET](clients/dotnet/README.md) | `Kthoms.Operaton.ExternalTaskClient` (NuGet) | External task client for Operaton in C# (.NET 8, NuGet Kthoms.Operaton.ExternalTaskClient) with long polling, typed variables, filters, retries, BPMN errors, back-off and graceful shutdown. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Bash](clients/bash/README.md) | `operaton-etc.sh` (file from the release tag) | External task client for Operaton in Bash - handlers are scripts or functions, exit codes decide complete, failure or BPMN error; long polling, typed variables, lock renewal, graceful shutdown, only curl and jq. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [Java (REST API)](clients/java-rest/README.md) | `io.github.kthoms.operaton.client.java-rest:java-rest-client` (Maven Central) | Calls the whole engine from Java: a typed client for the Operaton REST API, 1.0 to 2.2, generated from its OpenAPI document. | 1.0, 1.1, 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [TypeScript / JavaScript (REST API)](clients/js-rest/README.md) | `@kthoms/operaton-rest-client` (npm) | Calls the whole engine from TypeScript and JavaScript: a typed client for the Operaton REST API, 1.0 to 2.2, generated from its OpenAPI document. | 1.0, 1.1, 2.0, 2.1, 2.2 | Incubating |
+| [C# / .NET (REST API)](clients/dotnet-rest/README.md) | `Kthoms.Operaton.RestClient` (NuGet) | Calls the whole engine from C#: a typed client for the Operaton REST API, 1.0 to 2.2, generated from its OpenAPI document. | 1.0, 1.1, 2.0, 2.1, 2.2 | Incubating |
+| [Python (REST API)](clients/python-rest/README.md) | `operaton-rest-client` (PyPI) | Calls the whole engine from Python: a typed client for the Operaton REST API, 1.0 to 2.2, generated from its OpenAPI document. | 1.0, 1.1, 2.0, 2.1, 2.2 | Incubating |
+| [Rust (REST API)](clients/rust-rest/README.md) | `operaton-rest-client` (crates.io) | Calls the whole engine from Rust: an async client for the Operaton REST API, 1.0 to 2.2, generated from its OpenAPI document, with the engine's date form, errors, uploads and timeouts handled. | 1.0, 1.1, 2.0, 2.1, 2.2 | Incubating |
 <!-- catalog:clients:end -->
 
 ## Quick start
@@ -214,7 +219,7 @@ client.subscribe("ship-order", async ({ task, taskService }) => {
 client.start();
 ```
 
-All four support long polling, typed variables, failures with retries and BPMN errors.
+All of them support long polling, typed variables, failures with retries and BPMN errors.
 
 ## Why this repository
 
@@ -235,18 +240,19 @@ All four support long polling, typed variables, failures with retries and BPMN e
 | Path | Content |
 |---|---|
 | `plugins/<name>/`, `connectors/<name>/` | one Java extension each: artifact, starter (where `STRUCT-7` asks for one), `example/`, docs |
-| `clients/<language>/` | one external task client each (`js`, `python`, `go`, `rust`) |
+| `clients/<language>/` | one external task client each (`js`, `python`, `go`, `rust`, `dotnet`, `bash`) |
+| `clients/<language>-rest/` | one client of the whole REST API each, generated from its OpenAPI document |
 | `<extension>/extension.yml` | manifest of every extension: kind, compatibility, status |
 | `parent/` | the shared parent POM |
 | `compatibility/` | one POM per supported Operaton minor |
 | `docs/` | [conventions](docs/conventions/README.md) and the [backlog](docs/backlog.md) |
-| `tools/` | extension template, `new-extension.sh`, `generate-catalog.py` |
+| `tools/` | extension template, `new-extension.sh`, `generate-catalog.py`, `rest-client/generate.sh` |
 | `.github/` | workflows and scripts: change-based build matrix, per-extension releases |
 
 ## Building
 
 Requires JDK 21 (bytecode targets Java 17) and Docker (integration tests use Testcontainers).
-Clients are not in the Maven reactor; build them with their own toolchain
+Clients other than `java-rest` are not in the Maven reactor; build them with their own toolchain
 ([clients.md](docs/conventions/clients.md)).
 
 ```bash

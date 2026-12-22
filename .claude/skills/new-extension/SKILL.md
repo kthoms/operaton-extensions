@@ -1,6 +1,6 @@
 ---
 name: new-extension
-description: Create and complete a new Operaton extension (plugin, connector or external task client) end to end — scaffold from the template, implement, test against every declared Operaton minor, document, add the example and the catalog entry, and open the PR to develop. Use when asked to "build an extension for X", "add a connector/plugin/client", or when picking an item from the catalog backlog.
+description: Create and complete a new Operaton extension (plugin, connector or external task client) end to end — scaffold from the template, implement, test against every declared Operaton minor, document, add the example and the catalog entry, and open the PR to main. Use when asked to "build an extension for X", "add a connector/plugin/client", or when picking an item from the catalog backlog.
 ---
 
 # new-extension
@@ -14,7 +14,8 @@ the rules.
 ## Inputs
 
 - kind: `plugin` | `connector` | `client`
-- name: kebab-case (for a client: `js`, `python`, `go`, `rust`)
+- name: kebab-case (for a client: `js`, `python`, `go`, `rust`, `dotnet`, `bash`; a REST API client: `java-rest`,
+  `js-rest`, `python-rest`, `rust-rest`, `dotnet-rest`)
 - a one-sentence purpose (from the user, the issue, or the catalog backlog row)
 
 ## Steps
@@ -22,8 +23,8 @@ the rules.
 1. **Check it does not exist.** the catalog in `README.md`, `docs/backlog.md`, `ls plugins connectors clients`, and Operaton
    core (`connect/`, `engine-plugins/`, `spring-boot-starter/` in operaton/operaton). An existing
    equivalent → stop and report it instead.
-2. **Branch.** A worktree on `feature/<kind>-<name>` from `origin/develop` (worktree skill, or
-   `git worktree add --no-track -b feature/<kind>-<name> ../operaton-extensions-worktrees/feature-<kind>-<name> origin/develop`).
+2. **Branch.** A worktree on `feature/<kind>-<name>` from `origin/main` (worktree skill, or
+   `git worktree add --no-track -b feature/<kind>-<name> ../operaton-extensions-worktrees/feature-<kind>-<name> origin/main`).
 3. **Sources and licenses.** For every project you take code or design from: its license
    (`gh api repos/<owner>/<repo> -q .license.spdx_id`). Port only Apache-2.0/MIT/BSD code; keep
    the original header, add "Ported from <url> (<license>)", add the NOTICE entries (extension
@@ -39,11 +40,16 @@ the rules.
    topic; configuration properties `operaton.extensions.<kind>.<name>.*`; Spring Boot
    auto-configuration when the extension is used from Spring Boot). Write the decisions and the
    guesses you made into the README's Development section and the PR body — do not stop to ask.
-6. **Implement** in the artifact module. Operaton dependencies are `provided`. Fail loudly
+6. **Implement** in the artifact module, starting from the scaffold's `<Name>Plugin`, and map
+   its settings in the scaffolded starter `<name>-<kind>-spring-boot-starter` (`<Name>Properties`,
+   with a binding assertion per property in `<Name>AutoConfigurationTest`). Only a plugin exempt
+   from `STRUCT-7` (a library or test helper) deletes the starter (module, `<module>`, manifest
+   coordinate), points `example/pom.xml` at the artifact and says why in the README.
+   Operaton dependencies are `provided`. Fail loudly
    (CLAUDE.md #1 rule). No static mutable state; thread-safe under the job executor.
 7. **Test.** Engine tests with `ProcessEngineExtension` (H2) for the engine-facing behaviour;
    Testcontainers for the external system (toolchains you do not have locally run from Docker images:
-   `golang:1.x`, `rust:1`). Run against every declared minor (2.x only; 1.x is out of scope):
+   `golang:1.x`, `rust:1`). Run against every declared minor (2.x only; 1.x is out of scope, except for the REST API clients `clients/*-rest`):
    `./mvnw -B -pl <kinds>/<name>/<name>-<kind> -am verify -Doperaton.version=<pin>`
    with each pin from `compatibility/operaton-<minor>/pom.xml`. A minor that cannot be made to
    work is removed from `compatibility` (never claimed). Clients: unit tests plus integration
@@ -59,16 +65,16 @@ the rules.
     needed for the example; on Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`).
 12. **Review and commit.** Run the code review (review-code skill) and fix what it finds;
     commit with Conventional Commits (`feat(<kind>-<name>): …`).
-13. **Fresh-context requirement loop (`PR-7`).** Fetch `origin develop` yourself. For round
+13. **Fresh-context requirement loop (`PR-7`).** Fetch `origin main` yourself. For round
     `<r>` (starting at 1) dispatch a NEW subagent (full permissions: the round runs the per-minor
     loop) whose prompt is only: `Invoke the review-extension skill with the arguments
-    "--branch <branch> --round <r>". Run every command as cd <worktree path> && ...; origin develop
+    "--branch <branch> --round <r>". Run every command as cd <worktree path> && ...; origin main
     is already fetched.` Nothing else from this session: it must not see your reasoning. Never resume
     a previous round's subagent. Fix every finding it reports and commit. Stop when a round reports no
     blocking finding; then fix each of its non-blocking findings or justify it in the README's
     `## Development`. After round 3 with a blocking finding still open, stop and name it in the PR
     body for the maintainer. Re-run the checks whose inputs your fixes changed, and when a round's
     fixes changed code, tests or build files, run review-code again before step 14.
-14. **Push and open the PR** to `develop` with `.github/pull_request_template.md` filled in: the
+14. **Push and open the PR** to `main` with `.github/pull_request_template.md` filled in: the
     summary, `Closes #<issue>`, the verified minors, the sources/licenses, the best-guess decisions,
-    the test evidence and the last round's verdict line. Never merge to `main`, tag or release.
+    the test evidence and the last round's verdict line. Never tag or release.

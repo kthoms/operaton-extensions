@@ -2,10 +2,11 @@
 # Copyright the Operaton contributors.
 # SPDX-License-Identifier: Apache-2.0
 """Tests of the manifest parser, the manifest check, the released-version recording (ext.py) and
-the catalog Status column (tools/generate-catalog.py). Standard library only.
+the catalog Status column (tools/generate-catalog.py), of the REST API client generation (tools/rest-client/generate.sh). Standard library only.
 
 Run from the repository root: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
 """
+import hashlib
 import importlib.util
 import json
 import os
@@ -15,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -149,6 +151,41 @@ class ManifestCheckTest(unittest.TestCase):
             path.write_text(text.replace(old, new), encoding="utf-8")
             errors = "\n".join(ext.manifest_errors("connectors/demo"))
             self.assertIn(fragment, errors)
+
+    def test_maven_client(self):
+        # clients/java-rest: kind client-sdk, <kind> "client" in the Maven coordinates
+        with Repo() as repo:
+            demo = repo.dir / "clients" / "java-rest"
+            (demo / "java-rest-client").mkdir(parents=True)
+            (demo / "java-rest-client" / "pom.xml").write_text(POM.format("java-rest-client"))
+            group = "io.github.kthoms.operaton.client.java-rest"
+            text = MANIFEST.replace("kind: connector", "kind: client-sdk").replace("id: demo", "id: java-rest")
+            text = text.replace(GROUP, group).replace("connectors/demo", "clients/java-rest")
+            text = re.sub(r"(?m)^technologies:\n(?:[ \t]+.*\n)+", "", text)
+            text = re.sub(r"(?m)^.*spring-boot-starter.*\n", "", text).replace("demo-connector", "java-rest-client")
+            (demo / "extension.yml").write_text(text, encoding="utf-8")
+            (demo / "README.md").write_text(README.replace(GROUP, group), encoding="utf-8")
+            self.assertEqual(ext.manifest_errors("clients/java-rest"), [])
+            (demo / "extension.yml").write_text(text.replace(group, GROUP), encoding="utf-8")
+            self.assertIn(f"groupId must be {group}", "\n".join(ext.manifest_errors("clients/java-rest")))
+            (demo / "extension.yml").write_text(text.replace("java-rest-client }", "java-rest-lib }"), encoding="utf-8")
+            self.assertIn("artifactId must be java-rest-client", "\n".join(ext.manifest_errors("clients/java-rest")))
+            # maven is the build of java-rest alone, and java-rest has no other
+            (demo / "extension.yml").write_text(text.replace("buildSystem: maven", "buildSystem: npm"), encoding="utf-8")
+            self.assertIn("java-rest is built with maven, not 'npm'", "\n".join(ext.manifest_errors("clients/java-rest")))
+
+    def test_only_rest_clients_below_2_0(self):
+        # SCOPE-4: every kind of extension, so that a new kind is caught too
+        for folder, name, allowed in (("connectors", "demo", False), ("plugins", "demo", False), ("plugins", "demo-rest", False),
+                                      ("clients", "js", False), ("clients", "js-rest", True), ("clients", "java-rest", True)):
+            for minor in ("0.9", "1.0", "1.1"):
+                with self.subTest(ext=f"{folder}/{name}", minor=minor), Repo() as repo:
+                    demo = repo.dir / folder / name
+                    demo.mkdir(parents=True, exist_ok=True)
+                    text = re.sub(r"(?m)^compatibility: .*$", f"compatibility: [{minor}, 2.2]", MANIFEST)
+                    (demo / "extension.yml").write_text(text, encoding="utf-8")
+                    found = "below 2.0 (SCOPE-4)" in "\n".join(ext.manifest_errors(f"{folder}/{name}"))
+                    self.assertEqual(found, not allowed)
 
     def test_inconsistent_and_wrong_values(self):
         cases = [
@@ -452,6 +489,51 @@ echo ok
         self.assertEqual(len(calls), 1)
 
 
+class GeneratorDownloadTest(unittest.TestCase):
+    """tools/rest-client/generate.sh falls back to the mirror when Maven Central refuses a download,
+    and still trusts only the checksum. A fake curl stands in for the network."""
+
+    def run_generate(self, refused):
+        with tempfile.TemporaryDirectory() as tmp:
+            calls = Path(tmp) / "calls"
+            bin_dir = Path(tmp) / "bin"
+            bin_dir.mkdir()
+            curl = bin_dir / "curl"
+            curl.write_text(f"""#!/usr/bin/env bash
+while [ $# -gt 1 ]; do [ "$1" != -o ] || out="$2"; shift; done
+echo "$1" >> "{calls}"
+case "$1" in {refused}) exit 22 ;; esac
+echo "not the pinned file" > "$out"
+""")
+            for tool in ("java", "unzip"):
+                (bin_dir / tool).write_text("#!/usr/bin/env bash\nexit 1\n")
+            for tool in bin_dir.iterdir():
+                tool.chmod(0o755)
+            env = dict(os.environ, PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}", REST_CLIENT_CACHE=f"{tmp}/cache",
+                       MAVEN_CENTRAL="https://central.test", MAVEN_CENTRAL_MIRROR="https://mirror.test")
+            r = subprocess.run(["bash", str(ROOT / "tools/rest-client/generate.sh"), "clients/js-rest", "--check"],
+                               env=env, capture_output=True, text=True)
+            left = [p.name for p in (Path(tmp) / "cache").iterdir()]
+            return r, [c.split("/")[2] for c in calls.read_text().splitlines()], left
+
+    def test_mirror_after_central_and_checksum_still_checked(self):
+        r, hosts, left = self.run_generate("https://central.test/*")
+        self.assertEqual(hosts, ["central.test", "mirror.test"])
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("has sha256", r.stderr)  # the mirror's file is not trusted without its checksum
+        self.assertEqual(left, [])
+
+    def test_central_alone_when_it_answers(self):
+        self.assertEqual(self.run_generate("none")[1], ["central.test"])
+
+    def test_fails_when_both_refuse(self):
+        r, hosts, left = self.run_generate("https://*")
+        self.assertEqual(hosts, ["central.test", "mirror.test"])
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("cannot download org/openapitools/", r.stderr)
+        self.assertEqual(left, [])
+
+
 class ReleaseInfoTest(unittest.TestCase):
     def test_released_version_at_ref(self):
         out = subprocess.run([sys.executable, str(ROOT / ".github/scripts/ext.py"), "released-version",
@@ -490,6 +572,136 @@ class NormalizeManifestTest(unittest.TestCase):
         self.assertEqual(self.normalize("requiresX: 1\ntechnologies2: 2\n"), "requiresX: 1\ntechnologies2: 2\n")
 
 
+class RestClientGenerateTest(unittest.TestCase):
+    """tools/rest-client/generate.sh offline: a file:// repository and a stub java that copies the document
+    into the generated folder, so that every guard runs without the real generator."""
+
+    GENERATED = "clients/demo-rest/src/generated"
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.dir)
+        script = self.dir / "tools/rest-client/generate.sh"
+        script.parent.mkdir(parents=True)
+        shutil.copy(ROOT / "tools/rest-client/generate.sh", script)
+        jar = self.dir / "m2/org/operaton/bpm/operaton-engine-rest-openapi/2.2.3/operaton-engine-rest-openapi-2.2.3.jar"
+        cli = self.dir / "m2/org/openapitools/openapi-generator-cli/7.0.0/openapi-generator-cli-7.0.0.jar"
+        jar.parent.mkdir(parents=True)
+        cli.parent.mkdir(parents=True)
+        with zipfile.ZipFile(jar, "w") as z:
+            z.writestr("openapi.json", '{"openapi": "3.0.2"}')
+        cli.write_bytes(b"generator")
+        self.keys = {"version": "2.2.3", "sha256": hashlib.sha256(jar.read_bytes()).hexdigest(),
+                     "generator.version": "7.0.0", "generator.sha256": hashlib.sha256(cli.read_bytes()).hexdigest(),
+                     "output": "src/generated"}
+        self.ext = self.dir / "clients/demo-rest"
+        (self.ext / "openapi").mkdir(parents=True)
+        (self.ext / "openapi/config.yaml").write_text("generatorName: stub\n", encoding="utf-8")
+        java = self.dir / "bin/java"
+        java.parent.mkdir()
+        java.write_text("#!/usr/bin/env bash\nset -eu\nwhile [ $# -gt 0 ]; do case \"$1\" in -i) in=$2 ;; -o) out=$2 ;; esac; shift; done\n"
+                        "mkdir -p \"$out/src/generated\"\ncp \"$in\" \"$out/src/generated/api.txt\"\n", encoding="utf-8")
+        java.chmod(0o755)
+
+    def generate(self, *args, ext_path="clients/demo-rest", extra="", **keys):
+        lines = [f"{k}={v}" for k, v in {**self.keys, **keys}.items() if v is not None]
+        (self.ext / "openapi/spec.properties").write_text("\n".join(lines) + "\n" + extra, encoding="utf-8")
+        env = {**os.environ, "PATH": f"{self.dir}/bin:{os.environ['PATH']}", "MAVEN_CENTRAL": f"file://{self.dir}/m2",
+               "MAVEN_CENTRAL_MIRROR": f"file://{self.dir}/no-mirror",  # stays offline
+               "REST_CLIENT_CACHE": str(self.dir / "cache")}
+        return subprocess.run(["bash", str(self.dir / "tools/rest-client/generate.sh"), ext_path, *args], env=env,
+                              capture_output=True, text=True, check=False)
+
+    def assert_refused(self, message, *args, **kwargs):
+        out = self.generate(*args, **kwargs)
+        self.assertEqual(out.returncode, 1, out.stderr)
+        self.assertIn(message, out.stderr)
+
+    def test_generate_and_check(self):
+        self.assert_refused("not up to date", "--check")  # nothing generated yet, and nothing written
+        self.assertFalse((self.dir / self.GENERATED).exists())
+        self.assertEqual(self.generate().returncode, 0)
+        generated = self.dir / self.GENERATED / "api.txt"
+        self.assertEqual(generated.read_text(encoding="utf-8"), '{"openapi": "3.0.2"}')
+        self.assertEqual(self.generate("--check").returncode, 0)
+        # left beside the sources by a local build
+        (generated.parent / "__pycache__").mkdir()
+        self.assertEqual(self.generate("--check").returncode, 0)
+        generated.write_text("edited", encoding="utf-8")
+        self.assert_refused("not up to date", "--check")
+        self.assertEqual(generated.read_text(encoding="utf-8"), "edited")
+        self.assertEqual(self.generate().returncode, 0)
+        (generated.parent / "stale.txt").write_text("", encoding="utf-8")  # the generator no longer writes it
+        self.assert_refused("stale.txt", "--check")
+        self.assertEqual(self.generate().returncode, 0)
+        self.assertFalse((generated.parent / "stale.txt").exists())
+
+    def test_checksums(self):
+        for key in ("sha256", "generator.sha256"):
+            with self.subTest(key):
+                self.assert_refused("expected 00", **{key: "00"})
+                self.assertFalse((self.dir / self.GENERATED).exists())
+        # a cached file is checked again
+        self.assertEqual(self.generate().returncode, 0)
+        cached = self.dir / "cache/openapi-generator-cli-7.0.0.jar"
+        cached.write_bytes(b"tampered")
+        self.assert_refused("has sha256")
+        self.assertFalse(cached.exists())
+
+    def test_output_stays_inside_the_extension(self):
+        outside = self.dir / "outside"
+        outside.mkdir()
+        (outside / "keep").write_text("", encoding="utf-8")
+        for output in ("../../outside", "/outside", "src/../../../outside", ".", "src/generated ../../outside"):
+            with self.subTest(output):
+                self.assert_refused("is not a relative path inside", output=output)
+        (self.ext / "src").symlink_to(outside)
+        self.assert_refused("is a symbolic link")
+        self.assertTrue((outside / "keep").exists())
+
+    def test_nothing_is_replaced_when_an_output_is_missing(self):
+        self.assertEqual(self.generate().returncode, 0)
+        marker = self.dir / self.GENERATED / "marker"
+        marker.write_text("", encoding="utf-8")
+        self.assert_refused("produced no 'docs'", output="src/generated docs")
+        self.assertTrue(marker.exists())
+
+    def test_wrong_properties_and_paths(self):
+        for key in self.keys:
+            with self.subTest(missing=key):
+                self.assert_refused(f"'{key}' is missing", **{key: None})
+        self.assert_refused("'output' is there more than once", extra="output=docs\n")
+        self.assert_refused("is not a release", version="2.3.0-M1")
+        self.assert_refused("is not a REST API client", ext_path="clients/js")
+
+    def test_postprocess(self):
+        script = self.ext / "openapi/postprocess.sh"
+        script.write_text('echo patched > "$1/src/generated/api.txt"\n', encoding="utf-8")
+        self.assertEqual(self.generate().returncode, 0)
+        self.assertEqual((self.dir / self.GENERATED / "api.txt").read_text(encoding="utf-8"), "patched\n")
+        script.write_text("false\ntrue\n", encoding="utf-8")  # a failure in the middle
+        self.assert_refused("postprocess.sh failed")
+
+
+class JreleaserConfigTest(unittest.TestCase):
+    def test_client_tag(self):
+        template = str(ROOT / ".github/jreleaser/jreleaser-client.yml")
+        for name, tag in (("js", "external task client"), ("js-rest", "rest api client")):
+            with self.subTest(name), tempfile.TemporaryDirectory() as tmp:
+                # a repository of its own: clients/js-rest need not exist
+                root = Path(tmp)
+                shutil.copytree(ROOT / ".github/scripts", root / ".github/scripts", ignore=shutil.ignore_patterns("__pycache__"))
+                manifest = root / "clients" / name / "extension.yml"
+                manifest.parent.mkdir(parents=True)
+                manifest.write_text(MANIFEST, encoding="utf-8")
+                subprocess.run(["git", "init", "-q", tmp], check=True)
+                subprocess.run(["bash", str(root / ".github/scripts/jreleaser-config.sh"), template, f"clients/{name}", str(root / "out.yml")],
+                               cwd=tmp, check=True, capture_output=True)
+                text = (root / "out.yml").read_text(encoding="utf-8")
+                self.assertIn(f'- "{tag}"', text)
+                self.assertIsNone(re.search(r"__[A-Z_]+__", text))
+
+
 class BuildSelectionTest(unittest.TestCase):
     """changed-extensions.sh, compat-matrix.sh and check-structure.sh on commits in a throwaway clone
     of this repository with the work tree's scripts: which changes select a build, which minors a
@@ -514,6 +726,9 @@ class BuildSelectionTest(unittest.TestCase):
         if "compatibility: [2.0, 2.1, 2.2]" not in pinned:
             raise AssertionError("connectors/s3/extension.yml has no compatibility line to pin")
         manifest.write_text(pinned, encoding="utf-8")
+        # Its version too: it moves with every release and differs between main and release.
+        subprocess.run(["bash", ".github/scripts/set-version.sh", "connectors/s3", "0.3.0-SNAPSHOT"], cwd=cls.dir,
+                       check=True, capture_output=True, text=True)
         for minor in ("2.0", "2.1", "2.2"):
             if not (cls.dir / f"compatibility/operaton-{minor}/pom.xml").is_file():
                 raise AssertionError(f"compatibility/operaton-{minor}/pom.xml is missing; the minor tests need it")
@@ -546,8 +761,8 @@ class BuildSelectionTest(unittest.TestCase):
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "change")
 
-    def selected(self):
-        out = subprocess.run(["bash", ".github/scripts/changed-extensions.sh", self.base, "HEAD"], cwd=self.dir,
+    def selected(self, base=None):
+        out = subprocess.run(["bash", ".github/scripts/changed-extensions.sh", base or self.base, "HEAD"], cwd=self.dir,
                              check=True, capture_output=True, text=True).stdout
         return json.loads(out)
 
@@ -582,7 +797,7 @@ class BuildSelectionTest(unittest.TestCase):
                 self.change(edits)
                 self.assertEqual(self.selected(), expected)
                 self.tearDown()
-        # every extension of the clone, not a count of develop's: this also runs on `release`
+        # every extension of the clone, not a count of main's: this also runs on `release`
         every = sorted(str(m.parent.relative_to(self.dir)) for m in self.dir.glob("*/*/extension.yml"))
         self.assertTrue(every)
         for script in ("lib.sh", "compat-matrix.sh", "extension-matrix.sh", "changed-extensions.sh"):
@@ -590,19 +805,163 @@ class BuildSelectionTest(unittest.TestCase):
                 self.change({f".github/scripts/{script}": append("# x\n")})
                 self.assertEqual(sorted(self.selected()), every)
                 self.tearDown()
-        for script, kinds in (("client-build.sh", {"clients"}), ("operaton-engine.sh", {"clients"}),
-                              ("mvn-retry.sh", {"plugins", "connectors"})):
-            with self.subTest(script):
-                self.change({f".github/scripts/{script}": append("# x\n")})
-                selected = self.selected()
-                self.assertTrue(selected)
-                self.assertEqual({e.split("/")[0] for e in selected}, kinds)
-                self.tearDown()
+        # a client built with Maven (clients/java-rest) goes with the Maven scripts, not the client scripts
+        self.add_rest_clients()
+        base = self.git("rev-parse", "HEAD").strip()
+        every = sorted(str(m.parent.relative_to(self.dir)) for m in self.dir.glob("*/*/extension.yml"))
+        maven = [e for e in every if ext.parse_manifest(self.dir / e / "extension.yml")["buildSystem"] == "maven"]
+        other = [e for e in every if e not in maven]
+        self.assertIn("clients/java-rest", maven)
+        self.assertIn("clients/python-rest", other)
+        for file, expected in ((".github/scripts/client-build.sh", other), (".github/scripts/operaton-engine.sh", other),
+                               (".github/scripts/mvn-retry.sh", maven),
+                               ("clients/pom.xml", [e for e in maven if e.startswith("clients/")]),
+                               ("tools/rest-client/generate.sh", [e for e in other if e.endswith("-rest")])):
+            with self.subTest(file):
+                self.change({file: append("# x\n")})
+                self.assertEqual(sorted(self.selected(base)), expected)
+                self.git("reset", "-q", "--hard", base)
+
+    def add_rest_clients(self):
+        """Commits a Java and a Python REST API client (manifests only) where the repository has none."""
+        for name, build in (("java-rest", "maven"), ("python-rest", "python")):
+            manifest = self.dir / "clients" / name / "extension.yml"
+            if not manifest.is_file():
+                manifest.parent.mkdir(parents=True)
+                manifest.write_text(f"id: {name}\nkind: client-sdk\nbuildSystem: {build}\ncompatibility: [2.2]\n",
+                                    encoding="utf-8")
+        self.git("add", "-A")
+        self.git("commit", "-q", "--allow-empty", "-m", "REST API clients")
+
+    def test_scaffolded_rest_clients(self):
+        # tools/new-extension.sh accepts the REST API clients; the Java one is a Maven extension
+        for name in ("java-rest", "python-rest"):
+            shutil.rmtree(self.dir / "clients" / name, ignore_errors=True)
+            pom = self.dir / "clients/pom.xml"
+            pom.write_text(pom.read_text(encoding="utf-8").replace(f"    <module>{name}</module>\n", ""), encoding="utf-8")
+            subprocess.run(["bash", "tools/new-extension.sh", "client", name], cwd=self.dir, check=True, capture_output=True)
+        java = ext.parse_manifest(self.dir / "clients/java-rest/extension.yml")
+        self.assertEqual((java["kind"], java["buildSystem"]), ("client-sdk", "maven"))
+        self.assertEqual({c["groupId"] for c in java["coordinates"]}, {"io.github.kthoms.operaton.client.java-rest"})
+        self.assertTrue((self.dir / "clients/java-rest/java-rest-client/pom.xml").is_file())
+        self.assertEqual((self.dir / "clients/pom.xml").read_text(encoding="utf-8").count("<module>java-rest</module>"), 1)
+        self.assertNotIn("python-rest", (self.dir / "clients/pom.xml").read_text(encoding="utf-8"))
+        out = self.structure(ext="clients/java-rest").stdout
+        # only the placeholders of the template and the generator's configuration are left to fill in
+        self.assertEqual([line.split(" is missing")[0].strip() for line in out.splitlines() if "✗" in line and "TODO" not in line],
+                         ["✗ openapi/config.yaml"])
+        self.assertIn("✓ package io/github/kthoms/operaton/client/javarest", out)
+        out = self.structure(ext="clients/python-rest").stdout
+        self.assertIn("✗ openapi/spec.properties is missing", out)
+        self.assertNotIn("the folder must be named after the language", out)
+        # no text of the external task client template is left
+        for file in ("extension.yml", "README.md"):
+            self.assertNotIn("external task", (self.dir / "clients/python-rest" / file).read_text(encoding="utf-8"))
+
+    def test_structure_of_rest_clients(self):
+        self.add_rest_clients()
+        for name, build, wrong in (("java-rest", "maven", "npm"), ("js-rest", "npm", "python"), ("python-rest", "python", "npm"),
+                                   ("rust-rest", "cargo", "npm"), ("dotnet-rest", "dotnet", "npm")):
+            folder = self.dir / "clients" / name
+            shutil.rmtree(folder, ignore_errors=True)
+            (folder / "openapi").mkdir(parents=True)
+            (folder / "openapi/config.yaml").write_text("", encoding="utf-8")
+            manifest = f"id: {name}\nkind: client-sdk\nbuildSystem: %s\ncompatibility: [1.0, 2.2]\n"
+            with self.subTest(name):
+                (folder / "extension.yml").write_text(manifest % build, encoding="utf-8")
+                out = self.structure(ext=f"clients/{name}").stdout
+                self.assertIn("✓ openapi/config.yaml", out)
+                self.assertIn("✓ compatibility 1.0", out)
+                self.assertNotIn("expected '", out)
+                # java-rest pins the document in its POM
+                self.assertEqual("openapi/spec.properties is missing" in out, name != "java-rest")
+                (folder / "extension.yml").write_text(manifest % wrong, encoding="utf-8")
+                self.assertIn(f"expected '{build}'", self.structure(ext=f"clients/{name}").stdout)
+
+    def test_rest_client_minors_below_2_0(self):
+        self.add_rest_clients()
+        manifest = self.dir / "clients/python-rest/extension.yml"
+        text = re.sub(r"(?m)^compatibility: .*$", "compatibility: [1.0, 1.1, 2.2]", manifest.read_text(encoding="utf-8"))
+        manifest.write_text(text, encoding="utf-8")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "minors")
+        out = subprocess.run(["bash", ".github/scripts/compat-matrix.sh", '["clients/python-rest"]'], cwd=self.dir,
+                             check=True, capture_output=True, text=True).stdout
+        self.assertEqual([(e["minor"], e["operaton_version"].rsplit(".", 1)[0]) for e in json.loads(out)],
+                         [("1.0", "1.0"), ("1.1", "1.1"), ("2.2", "2.2")])
 
     def needs_release(self):
         out = subprocess.run(["bash", ".github/scripts/release-info.sh", "needs-release", "connectors/s3", "HEAD"],
                              cwd=self.dir, check=True, capture_output=True, text=True).stdout
         return out.strip()
+
+    def plan(self, ext, branch):
+        out = subprocess.run(["bash", ".github/scripts/release-info.sh", "plan", ext, branch], cwd=self.dir,
+                             capture_output=True, text=True)
+        return out
+
+    def plan_kv(self, ext, branch):
+        out = self.plan(ext, branch)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        kv = dict(line.split("=", 1) for line in out.stdout.splitlines())
+        return kv
+
+    def test_plan_minor_sets_next_version_to_the_next_minor(self):
+        # release-info.sh plan main: next_version is the field's current name (renamed from
+        # next_develop_version when develop was removed); consumed by prepare-main.sh
+        kv = self.plan_kv("connectors/s3", "main")
+        self.assertEqual(kv["mode"], "minor")
+        self.assertEqual(kv["version"], "0.3.0")
+        self.assertEqual(kv["next_branch_version"], "0.3.1-SNAPSHOT")
+        self.assertEqual(kv["next_version"], "0.4.0-SNAPSHOT")
+        self.assertNotIn("next_develop_version", kv)
+
+    def test_plan_patch_leaves_next_version_empty(self):
+        # mode=patch has no next minor to plan: next_version stays empty, next_branch_version is
+        # still the next patch (release-extension.yml reads next_branch_version for its tag loop)
+        tag = "connectors/s3/v0.3.0"
+        self.git("tag", tag, self.base)
+        try:
+            self.change({"connectors/s3/pom.xml":
+                         lambda t: t.replace("<version>0.3.0-SNAPSHOT</version>", "<version>0.3.1-SNAPSHOT</version>",
+                                              1)})
+            kv = self.plan_kv("connectors/s3", "release")
+            self.assertEqual(kv["mode"], "patch")
+            self.assertEqual(kv["version"], "0.3.1")
+            self.assertEqual(kv["previous_tag"], tag)
+            self.assertEqual(kv["next_branch_version"], "0.3.2-SNAPSHOT")
+            self.assertEqual(kv["next_version"], "")
+        finally:
+            self.git("tag", "-d", tag)
+
+    def targets(self, event, ref, extensions, patch_all, remote="origin", kinds="all"):
+        return subprocess.run(["bash", ".github/scripts/release-targets.sh", event, ref, extensions, patch_all,
+                               remote, kinds], cwd=self.dir, capture_output=True, text=True)
+
+    def test_schedule_requires_patch_release_all_true(self):
+        out = self.targets("schedule", "refs/heads/main", "", "false")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("a schedule run must be called with patch-release-all=true, got 'false'", out.stderr)
+
+    def test_schedule_requires_branch_main(self):
+        out = self.targets("schedule", "refs/heads/release", "", "true")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("a schedule run must be on main, got 'release'", out.stderr)
+
+    def test_schedule_requires_empty_extensions(self):
+        out = self.targets("schedule", "refs/heads/main", "connectors/s3", "true")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("a schedule run releases every patch candidate", out.stderr)
+
+    def test_schedule_runs_a_real_patch_release_all(self):
+        # the schedule event is always a real Patch Release All on main, never a dispatch of a
+        # second run: release-targets.sh is what release.yml's schedule path depends on
+        out = self.targets("schedule", "refs/heads/main", "", "true")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        kv = dict(line.split("=", 1) for line in out.stdout.splitlines())
+        self.assertEqual(kv["mode"], "patch-all")
+        self.assertEqual(kv["plans"], "[]")
+        json.loads(kv["targets"])  # a JSON array, whatever patch candidates the real repo currently has
 
     def test_a_moved_ref_of_an_own_link_is_not_a_release_change(self):
         manifest = "connectors/s3/extension.yml"
@@ -881,10 +1240,10 @@ exec "{sys.executable}" "$@"
         try:
             for args, expected in (
                     (("pull_request", "release", "249/merge"), tip),  # the tip it merges into
-                    (("pull_request", "develop", "249/merge"), ""),
+                    (("pull_request", "feature/x", "249/merge"), ""),
                     (("pull_request", "main", "249/merge"), ""),
                     (("push", "", "release", "a" * 40), "a" * 40),
-                    (("push", "", "develop", "a" * 40), ""),
+                    (("push", "", "feature/x", "a" * 40), ""),
                     (("push", "", "main", "a" * 40), ""),
                     (("workflow_dispatch", "", "release"), ""),
                     (("schedule", "", "release"), "")):
@@ -908,6 +1267,24 @@ exec "{sys.executable}" "$@"
                                      capture_output=True, text=True)
                 self.assertEqual(out.returncode, 1)
                 self.assertIn("usage", out.stderr)
+
+
+class CatalogSummaryTest(unittest.TestCase):
+    """The headline of the README's catalog (tools/generate-catalog.py)."""
+
+    def summary(self, *client_minors):
+        return catalog.summary({
+            "plugin": [{"compat": "2.0, 2.1, 2.10"}],
+            "connector": [],
+            "client-sdk": [{"compat": minors} for minors in client_minors],
+        })
+
+    def test_minors_before_2_are_not_claimed_for_every_extension(self):
+        self.assertIn("for Operaton 2.0, 2.1, 2.10 (REST API clients from 1.0), each", self.summary("1.0, 1.1, 2.0"))
+
+    def test_without_a_rest_client_only_the_current_minors(self):
+        self.assertIn("for Operaton 2.0, 2.1, 2.10, each", self.summary("2.0"))
+
 
 if __name__ == "__main__":
     unittest.main()
