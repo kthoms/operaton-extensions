@@ -121,7 +121,7 @@ From the changed paths (`gh pr diff <N> [--repo <GH_REPO>] --name-only`, or the 
 | Change to an extension | the extension folder exists at the base | IDs apply to the changed files and to everything the change makes untrue (manifest, README, tests, claims); report untouched-and-unaffected IDs as `n/a (unchanged)` only when no changed file can influence them |
 | Not an extension PR | no file below `plugins/`, `connectors/`, `clients/` | STOP: say so and suggest `/peer-review` |
 
-More than one extension folder in the diff breaks `SCOPE-1`; review each one and report the break.
+More than one extension folder in the diff breaks `SCOPE-1`, with one exception: an approved class sweep. If the PR body quotes the maintainer's approval verbatim, with the question it answered, `SCOPE-1`, `PR-2` and `PR-4` pass for the folders the sweep covers. That holds when the PR brings each extension in line in its own commit, uses the kind as its title scope and touches no shared build file. Review each extension either way, and report the break when no such approval is quoted.
 
 Read the linked issue(s) (`Closes #n`, `Refs #n`):
 
@@ -206,7 +206,7 @@ any of these makes the result at least **Needs a read first**, listing the files
 - any other script or build file outside the extension folder.
 
 The skill cannot run `zizmor`; a changed workflow is named for the user to read and to check with `zizmor` from the
-base configuration. The aggregators `connectors/pom.xml` and `plugins/pom.xml` and the generated `README.md` and
+base configuration. The aggregators `connectors/pom.xml`, `plugins/pom.xml` and `clients/pom.xml` and the generated `README.md` and
 `.operaton-starter.yml` are fine when their hunks add or change only the extension's own `<module>` line or catalog
 entry.
 

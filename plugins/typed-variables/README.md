@@ -301,3 +301,12 @@ accessors, map and list-of-maps factories.
   of `HistoricProcessInstance` lookups.
 - Maps and CMMN case variables have no declaration (see above).
 - The example is verified on Operaton 2.2 (the repository default); the artifacts are verified on 2.0, 2.1 and 2.2.
+
+## Internal API
+
+Internal types used by the production code (`src/main`), per [internal-api.md](../../docs/conventions/internal-api.md). None of these are Operaton engine `impl` types (the plugin uses only public engine API); they are internal types of the Spin library, named as strings for classpath feature detection and not caught by the `CODE-13` grep (which looks for `import` statements only).
+
+| Type | Used for | Public alternative considered | Whitelisted |
+|---|---|---|---|
+| `org.operaton.spin.plugin.impl.SpinProcessEnginePlugin` | named as a string in `ObjectCodecs.jsonAvailable()`, probed with `Class.forName` (no load) to detect whether the Spin engine plugin is on the classpath, before choosing JSON storage | none found: Spin exposes no public "is the plugin registered" check; the public `SpinValues`/`JsonValueType` API assumes Spin is already present | no (grandfathered) |
+| `org.operaton.spin.impl.json.jackson.format.JacksonJsonDataFormat` | named as a string in the same check, to detect whether Spin's Jackson-based JSON data format is on the classpath | none found: no public equivalent check for a specific data format's presence | no (grandfathered) |

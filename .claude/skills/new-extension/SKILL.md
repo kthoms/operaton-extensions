@@ -14,7 +14,8 @@ the rules.
 ## Inputs
 
 - kind: `plugin` | `connector` | `client`
-- name: kebab-case (for a client: `js`, `python`, `go`, `rust`)
+- name: kebab-case (for a client: `js`, `python`, `go`, `rust`, `dotnet`, `bash`; a REST API client: `java-rest`,
+  `js-rest`, `python-rest`, `rust-rest`, `dotnet-rest`)
 - a one-sentence purpose (from the user, the issue, or the catalog backlog row)
 
 ## Steps
@@ -39,11 +40,16 @@ the rules.
    topic; configuration properties `operaton.extensions.<kind>.<name>.*`; Spring Boot
    auto-configuration when the extension is used from Spring Boot). Write the decisions and the
    guesses you made into the README's Development section and the PR body — do not stop to ask.
-6. **Implement** in the artifact module. Operaton dependencies are `provided`. Fail loudly
+6. **Implement** in the artifact module, starting from the scaffold's `<Name>Plugin`, and map
+   its settings in the scaffolded starter `<name>-<kind>-spring-boot-starter` (`<Name>Properties`,
+   with a binding assertion per property in `<Name>AutoConfigurationTest`). Only a plugin exempt
+   from `STRUCT-7` (a library or test helper) deletes the starter (module, `<module>`, manifest
+   coordinate), points `example/pom.xml` at the artifact and says why in the README.
+   Operaton dependencies are `provided`. Fail loudly
    (CLAUDE.md #1 rule). No static mutable state; thread-safe under the job executor.
 7. **Test.** Engine tests with `ProcessEngineExtension` (H2) for the engine-facing behaviour;
    Testcontainers for the external system (toolchains you do not have locally run from Docker images:
-   `golang:1.x`, `rust:1`). Run against every declared minor (2.x only; 1.x is out of scope):
+   `golang:1.x`, `rust:1`). Run against every declared minor (2.x only; 1.x is out of scope, except for the REST API clients `clients/*-rest`):
    `./mvnw -B -pl <kinds>/<name>/<name>-<kind> -am verify -Doperaton.version=<pin>`
    with each pin from `compatibility/operaton-<minor>/pom.xml`. A minor that cannot be made to
    work is removed from `compatibility` (never claimed). Clients: unit tests plus integration

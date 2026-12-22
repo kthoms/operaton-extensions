@@ -305,11 +305,11 @@ checks on pull requests).
 |---|---|
 | `GPG_PUBLIC_KEY`, `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE` | signing the Maven Central deployment (armored keys) |
 | `MAVENCENTRAL_USERNAME`, `MAVENCENTRAL_PASSWORD` | Maven Central Portal user token |
-| `NPM_TOKEN` (secret of the environment `release`) | `publish-npm.yml`: publishing the JS client (`@kthoms/operaton-external-task-client`) to the npm organization `kthoms`; the token's user needs publish rights there and keeps 2FA on (the code is typed at the run) |
-| `CARGO_REGISTRY_TOKEN` | publishing the Rust client to crates.io |
-| `NUGET_USER` (secret of the environment `release`) | publishing the .NET client to NuGet: the nuget.org user name (not the email) passed to `NuGet/login`; no API key is stored |
-| — | NuGet uses trusted publishing: register this repository, workflow `release-extension.yml` and environment `release` as trusted publishing policy of `Kthoms.Operaton.ExternalTaskClient*` on nuget.org |
-| — | PyPI uses trusted publishing: register this repository, workflow `release-extension.yml` and environment `pypi` as trusted publisher of `operaton-external-task-client` |
+| `NPM_TOKEN` (secret of the environment `release`) | `publish-npm.yml`: publishing the JS clients (`@kthoms/operaton-external-task-client`, `@kthoms/operaton-rest-client`) to the npm organization `kthoms`; the token's user needs publish rights there and keeps 2FA on (the code is typed at the run) |
+| `CARGO_REGISTRY_TOKEN` | publishing the Rust clients to crates.io (the token must be allowed to publish new crates for the first release of one) |
+| `NUGET_USER` (secret of the environment `release`) | publishing the .NET clients to NuGet: the nuget.org user name (not the email) passed to `NuGet/login`; no API key is stored |
+| — | NuGet uses trusted publishing: register this repository, workflow `release-extension.yml` and environment `release` as trusted publishing policy of `Kthoms.Operaton.ExternalTaskClient*` and `Kthoms.Operaton.RestClient*` on nuget.org |
+| — | PyPI uses trusted publishing: register this repository, workflow `release-extension.yml` and environment `pypi` as trusted publisher of `operaton-external-task-client` and of `operaton-rest-client` (each project once; a pending publisher before its first release) |
 
 Repository settings the workflows rely on:
 
@@ -332,7 +332,7 @@ Repository settings the workflows rely on:
   compatibility PRs).
 - Events caused by the `GITHUB_TOKEN` do not start workflows: the compatibility PR needs a
   close/reopen to build, and commits merged by `auto-merge.yml` do not trigger a push build.
-- npm provenance requires `repository` in `clients/js/package.json` to point at this repository.
+- npm provenance requires `repository` in the `package.json` of `clients/js` and `clients/js-rest` to point at this repository.
 
 ## Scripts
 
