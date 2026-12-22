@@ -13,7 +13,7 @@
 
   <name>Operaton Java REST API Client</name>
   <description>Calls the whole engine from Java: a typed client for the Operaton REST API, 1.0 to 2.2, generated from its OpenAPI document.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/clients/java-rest</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/clients/java-rest</url>
 
   <properties>
     <!-- The OpenAPI document the client is generated from: org.operaton.bpm:operaton-engine-rest-openapi on Maven Central
