@@ -1,0 +1,20 @@
+# the operations whose result may be absent (a 204 where the document has a typed result; the last three are text operations that
+# the document lists with a 200 only): written by openapi/postprocess.sh from the document, read by the unit tests
+Complete
+DeliverMessage
+ExecuteFilterSingleResult
+GetDecisionDefinitionDiagram
+GetDecisionDefinitionDiagramByKey
+GetDecisionDefinitionDiagramByKeyAndTenant
+GetDecisionRequirementsDefinitionDiagramById
+GetDecisionRequirementsDefinitionDiagramByKey
+GetDecisionRequirementsDefinitionDiagramByKeyAndTenantId
+GetErrorDetailsHistoricExternalTaskLog
+GetExternalTaskErrorDetails
+GetProcessDefinitionDiagram
+GetProcessDefinitionDiagramByKey
+GetProcessDefinitionDiagramByKeyAndTenantId
+GetStacktrace
+GetStacktraceHistoricJobLog
+PostExecuteFilterSingleResult
+Submit

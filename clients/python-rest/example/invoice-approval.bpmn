@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+    xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+    xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+    xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+    xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+    id="Definitions_invoice_approval" targetNamespace="http://operaton.org/examples/invoice-approval">
+  <bpmn:process id="invoice-approval" name="Invoice approval" isExecutable="true"
+      operaton:historyTimeToLive="P7D">
+    <bpmn:startEvent id="invoiceReceived" name="Invoice received">
+      <bpmn:outgoing>flowToApprove</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="approveInvoice" name="Approve invoice" operaton:candidateGroups="accounting">
+      <bpmn:incoming>flowToApprove</bpmn:incoming>
+      <bpmn:outgoing>flowToDecision</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="approvedDecision" name="Approved?" default="flowRejected">
+      <bpmn:incoming>flowToDecision</bpmn:incoming>
+      <bpmn:outgoing>flowApproved</bpmn:outgoing>
+      <bpmn:outgoing>flowRejected</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="invoiceApproved" name="Invoice approved">
+      <bpmn:incoming>flowApproved</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="invoiceRejected" name="Invoice rejected">
+      <bpmn:incoming>flowRejected</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="flowToApprove" sourceRef="invoiceReceived" targetRef="approveInvoice"/>
+    <bpmn:sequenceFlow id="flowToDecision" sourceRef="approveInvoice" targetRef="approvedDecision"/>
+    <bpmn:sequenceFlow id="flowApproved" name="yes" sourceRef="approvedDecision"
+        targetRef="invoiceApproved">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${approved}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="flowRejected" name="no" sourceRef="approvedDecision"
+        targetRef="invoiceRejected"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="invoice-approval">
+      <bpmndi:BPMNShape id="invoiceReceived_di" bpmnElement="invoiceReceived">
+        <dc:Bounds x="152" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="130" y="145" width="81" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="approveInvoice_di" bpmnElement="approveInvoice">
+        <dc:Bounds x="250" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="approvedDecision_di" bpmnElement="approvedDecision" isMarkerVisible="true">
+        <dc:Bounds x="415" y="95" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="416" y="65" width="48" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="invoiceApproved_di" bpmnElement="invoiceApproved">
+        <dc:Bounds x="552" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="529" y="145" width="82" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="invoiceRejected_di" bpmnElement="invoiceRejected">
+        <dc:Bounds x="552" y="222" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="531" y="265" width="79" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="flowToApprove_di" bpmnElement="flowToApprove">
+        <di:waypoint x="188" y="120"/><di:waypoint x="250" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowToDecision_di" bpmnElement="flowToDecision">
+        <di:waypoint x="350" y="120"/><di:waypoint x="415" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowApproved_di" bpmnElement="flowApproved">
+        <di:waypoint x="465" y="120"/><di:waypoint x="552" y="120"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="500" y="102" width="18" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowRejected_di" bpmnElement="flowRejected">
+        <di:waypoint x="440" y="145"/><di:waypoint x="440" y="240"/><di:waypoint x="552" y="240"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="448" y="188" width="15" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

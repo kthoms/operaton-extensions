@@ -1,0 +1,68 @@
+{
+  "name": "@kthoms/operaton-rest-client",
+  "version": "0.1.0-SNAPSHOT",
+  "description": "TypeScript and JavaScript client for the Operaton REST API, 1.0 to 2.2: generated from its OpenAPI document, ESM and CJS, no runtime dependencies",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "NOTICE",
+    "README.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kthoms/operaton-extensions.git",
+    "directory": "clients/js-rest"
+  },
+  "keywords": [
+    "operaton",
+    "bpmn",
+    "rest",
+    "openapi",
+    "sdk",
+    "camunda"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p example",
+    "lint": "eslint . && prettier --check . && tsc --noEmit && tsc --noEmit -p example",
+    "format": "prettier --write .",
+    "test": "vitest run --config vitest.config.ts",
+    "test:integration": "vitest run --config vitest.integration.config.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.7",
+    "eslint": "^10.16.0",
+    "globals": "^17.14.0",
+    "prettier": "^3.10.1",
+    "tsup": "^9.0.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}
