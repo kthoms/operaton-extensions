@@ -1,7 +1,7 @@
 id: java-rest
 kind: client-sdk
 title: "Java REST API Client"
-shortDescription: "Typed Java client for the Operaton REST API, generated from its OpenAPI document, for Operaton 1.0 to 2.2."
+shortDescription: "Calls the whole engine from Java: a typed client for the Operaton REST API, 1.0 to 2.2, generated from its OpenAPI document."
 icon: "📦"
 buildSystem: maven
 compatibility: [1.0, 1.1, 2.0, 2.1, 2.2]

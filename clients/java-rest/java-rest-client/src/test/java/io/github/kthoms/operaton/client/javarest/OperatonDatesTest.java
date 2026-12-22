@@ -97,4 +97,15 @@ class OperatonDatesTest {
         assertThatThrownBy(() -> mapper.readValue("1234567890", OffsetDateTime.class))
                 .isInstanceOf(Exception.class);
     }
+
+    @Test
+    void anOffsetWithSecondsIsWrittenAsTheSameInstantInUtc() {
+        java.time.OffsetDateTime berlinMeanTime = java.time.OffsetDateTime.of(
+                1890, 5, 1, 12, 0, 0, 0, java.time.ZoneOffset.ofHoursMinutesSeconds(0, 53, 28));
+
+        String text = OperatonDates.format(berlinMeanTime);
+
+        assertThat(text).endsWith("+0000");
+        assertThat(OperatonDates.parse(text).toInstant()).isEqualTo(berlinMeanTime.toInstant());
+    }
 }

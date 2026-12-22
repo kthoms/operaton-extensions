@@ -26,7 +26,9 @@ import java.util.function.Consumer;
  * VersionApi versionApi = new VersionApi(apiClient);
  * }</pre>
  *
- * <p>Instances are immutable and thread-safe. Credentials are never part of {@link #toString()}.
+ * <p>Instances are immutable and thread-safe. Credentials are never part of {@link #toString()}, and they are never sent over
+ * plain {@code http} to a host that is not the local machine, unless you say so with {@link Builder#allowInsecureHttp(boolean)}.
+ * The clients it builds do not follow redirects: a {@code 3xx} answer raises an {@link ApiException}.
  */
 public final class OperatonClientConfig {
 
@@ -37,6 +39,7 @@ public final class OperatonClientConfig {
     private final Duration connectTimeout;
     private final Duration readTimeout;
     private final HttpClient.Builder httpClientBuilder;
+    private final boolean allowInsecureHttp;
 
     private OperatonClientConfig(Builder builder) {
         this.baseUrl = builder.baseUrl;
@@ -46,6 +49,7 @@ public final class OperatonClientConfig {
         this.connectTimeout = builder.connectTimeout;
         this.readTimeout = builder.readTimeout;
         this.httpClientBuilder = builder.httpClientBuilder;
+        this.allowInsecureHttp = builder.allowInsecureHttp;
     }
 
     /** A new builder; the timeouts start at {@link OperatonRestApi#DEFAULT_CONNECT_TIMEOUT} and {@link OperatonRestApi#DEFAULT_READ_TIMEOUT}. */
@@ -63,19 +67,24 @@ public final class OperatonClientConfig {
         return connectTimeout;
     }
 
-    /** The time to wait, per request, for the response headers. */
+    /** The time to wait, per request, for the whole answer: headers and body. */
     public Duration readTimeout() {
         return readTimeout;
     }
 
     /**
-     * Creates an {@code ApiClient} with these settings. Each call returns a new, independent one (the {@code ApiClient} is
-     * mutable and not synchronized).
+     * Creates an {@code ApiClient} with these settings. Each call returns a new one (the {@code ApiClient} is mutable and not
+     * synchronized). Without {@link Builder#httpClientBuilder(HttpClient.Builder)} the clients are independent. With it, every
+     * call sets the connect timeout and the redirect policy on that one builder, so the clients of one config share it; each
+     * {@code ApiClient} builds its own {@code HttpClient} from it on first use and keeps it.
      */
     public ApiClient apiClient() {
         HttpClient.Builder http =
                 httpClientBuilder != null ? httpClientBuilder : ApiClient.createDefaultHttpClientBuilder();
         http.connectTimeout(connectTimeout);
+        // a 302 to a login page, or a 307 with the request's variables and headers to another host, is an error, not a
+        // success
+        http.followRedirects(HttpClient.Redirect.NEVER);
         ApiClient apiClient = new ApiClient(http, ApiClient.createDefaultObjectMapper(), baseUrl);
         apiClient.setConnectTimeout(connectTimeout);
         apiClient.setReadTimeout(readTimeout);
@@ -110,6 +119,12 @@ public final class OperatonClientConfig {
 
     /** Builder of {@link OperatonClientConfig}. */
     public static final class Builder {
+        @Override
+        public String toString() {
+            return "OperatonClientConfig.Builder[baseUrl=" + baseUrl + ", authentication="
+                    + (bearerToken != null ? "bearer" : basicUser != null ? "basic(" + basicUser + ")" : "none") + "]";
+        }
+
         private String baseUrl;
         private String basicUser;
         private String basicPassword;
@@ -126,8 +141,24 @@ public final class OperatonClientConfig {
             return this;
         }
 
-        /** HTTP basic authentication. Cannot be combined with {@link #bearerToken(String)}. */
+        private boolean allowInsecureHttp;
+
+        /**
+         * HTTP basic authentication. Cannot be combined with {@link #bearerToken(String)}.
+         *
+         * @throws IllegalArgumentException if the user is null, empty or contains a colon (RFC 7617 forbids it: the server would read
+         *     the part after it as the start of the password) or the password is null; the message never contains a credential
+         */
         public Builder basicAuth(String user, String password) {
+            if (user == null || user.isEmpty()) {
+                throw new IllegalArgumentException("basicAuth needs a user");
+            }
+            if (user.indexOf(':') >= 0) {
+                throw new IllegalArgumentException("the user of basicAuth must not contain a colon (RFC 7617)");
+            }
+            if (password == null) {
+                throw new IllegalArgumentException("basicAuth needs a password");
+            }
             this.basicUser = user;
             this.basicPassword = password;
             return this;
@@ -138,7 +169,29 @@ public final class OperatonClientConfig {
          * a token. Cannot be combined with {@link #basicAuth(String, String)}.
          */
         public Builder bearerToken(String token) {
+            if (token == null || token.isEmpty()) {
+                throw new IllegalArgumentException("the bearer token must not be null or empty");
+            }
+            // a line break (a token read from a file usually ends in one) would make the JDK refuse the header and echo
+            // the value
+            for (int i = 0; i < token.length(); i++) {
+                char c = token.charAt(i);
+                if (c < 0x21 || c > 0x7e) {
+                    throw new IllegalArgumentException(
+                            "the bearer token must be printable ASCII without whitespace or control characters (strip a trailing line break); the value is not shown");
+                }
+            }
             this.bearerToken = token;
+            return this;
+        }
+
+        /**
+         * Allows basic or bearer credentials, and every request, over plain {@code http} to a host that is not the local machine
+         * ({@code localhost}, {@code 127.0.0.0/8}, {@code ::1}). Off by default: credentials sent over plain http can be read by
+         * everyone on the path. Use it only on a network you trust, for example between containers.
+         */
+        public Builder allowInsecureHttp(boolean allow) {
+            this.allowInsecureHttp = allow;
             return this;
         }
 
@@ -148,7 +201,12 @@ public final class OperatonClientConfig {
             return this;
         }
 
-        /** The time to wait, per request, for the response headers (not for the whole body); positive. */
+        /**
+         * The time to wait, per request, for the whole answer, headers and body; positive. A request that takes longer raises an
+         * {@link ApiException} with an {@code HttpTimeoutException} as cause. It must be longer than the
+         * {@code asyncResponseTimeout} of a long-polling request ({@code fetchAndLock}). After a timeout of a write the outcome is
+         * unknown: the engine may have done it.
+         */
         public Builder readTimeout(Duration readTimeout) {
             this.readTimeout = readTimeout;
             return this;
@@ -156,7 +214,8 @@ public final class OperatonClientConfig {
 
         /**
          * The {@link HttpClient.Builder} the client is built from, for a proxy, TLS settings or an executor. Its connect timeout
-         * is replaced by {@link #connectTimeout(Duration)}. Not shared: every {@link OperatonClientConfig#apiClient()} builds from it.
+         * is replaced by {@link #connectTimeout(Duration)} and its redirect policy by {@code NEVER}. It is shared: every
+         * {@link OperatonClientConfig#apiClient()} of this config builds from, and sets these two on, the same builder.
          */
         public Builder httpClientBuilder(HttpClient.Builder httpClientBuilder) {
             this.httpClientBuilder = httpClientBuilder;
@@ -164,8 +223,9 @@ public final class OperatonClientConfig {
         }
 
         /**
-         * @throws IllegalStateException if the base URL is missing or not an absolute http or https URL, both ways of
-         *     authenticating are set, or a user or password is missing
+         * @throws IllegalStateException if the base URL is missing, not an absolute http or https URL, has user info, a query or a
+         *     fragment, or is plain http to a host that is not the local machine (without {@code allowInsecureHttp(true)}), or both ways
+         *     of authenticating are set; no message contains the URL or a credential
          * @throws IllegalArgumentException if a timeout is not positive
          */
         public OperatonClientConfig build() {
@@ -176,26 +236,36 @@ public final class OperatonClientConfig {
             while (normalized.endsWith("/")) {
                 normalized = normalized.substring(0, normalized.length() - 1);
             }
+            // the value is never shown in a message: it may contain credentials
+            if (normalized.indexOf('?') >= 0 || normalized.indexOf('#') >= 0) {
+                throw new IllegalStateException("baseUrl must not have a query or a fragment (the value is not shown)");
+            }
             URI uri;
             try {
-                uri = URI.create(normalized);
-            } catch (IllegalArgumentException e) {
-                throw new IllegalStateException("baseUrl is not a URL: '" + baseUrl + "'", e);
+                uri = new URI(normalized);
+            } catch (java.net.URISyntaxException e) {
+                // no cause: its message contains the whole value
+                throw new IllegalStateException("baseUrl is not a valid URL (the value is not shown)");
+            }
+            if (uri.getRawUserInfo() != null
+                    || (uri.getRawAuthority() != null && uri.getRawAuthority().indexOf('@') >= 0)) {
+                throw new IllegalStateException(
+                        "baseUrl must not contain a user name or password: use basicAuth(user, password) (the value is not shown)");
             }
             if (uri.getHost() == null
                     || uri.getScheme() == null
                     || !(uri.getScheme().equals("http") || uri.getScheme().equals("https"))) {
-                throw new IllegalStateException("baseUrl must be an absolute http or https URL, got '" + baseUrl + "'");
+                throw new IllegalStateException(
+                        "baseUrl must be an absolute http or https URL (the value is not shown)");
             }
-            boolean basic = basicUser != null || basicPassword != null;
+            if (uri.getScheme().equals("http") && !allowInsecureHttp && !isLoopback(uri.getHost())) {
+                throw new IllegalStateException(
+                        "baseUrl is plain http to host '" + uri.getHost()
+                                + "', which is not the local machine: use https, or allowInsecureHttp(true) on a network you trust");
+            }
+            boolean basic = basicUser != null;
             if (basic && bearerToken != null) {
                 throw new IllegalStateException("use either basicAuth or bearerToken, not both");
-            }
-            if (basic && (basicUser == null || basicUser.isEmpty() || basicPassword == null)) {
-                throw new IllegalStateException("basicAuth needs a user and a password");
-            }
-            if (bearerToken != null && bearerToken.isBlank()) {
-                throw new IllegalStateException("bearerToken must not be blank");
             }
             requirePositive("connectTimeout", connectTimeout);
             requirePositive("readTimeout", readTimeout);
@@ -207,13 +277,36 @@ public final class OperatonClientConfig {
             checked.connectTimeout = connectTimeout;
             checked.readTimeout = readTimeout;
             checked.httpClientBuilder = httpClientBuilder;
+            checked.allowInsecureHttp = allowInsecureHttp;
             return new OperatonClientConfig(checked);
+        }
+
+        /** {@code localhost}, {@code *.localhost}, an IPv4 address in 127.0.0.0/8 and {@code [::1]}: decided by the text, no lookup. */
+        static boolean isLoopback(String host) {
+            String h = host.toLowerCase(java.util.Locale.ROOT);
+            if (h.equals("localhost") || h.endsWith(".localhost") || h.equals("[::1]") || h.equals("::1")) {
+                return true;
+            }
+            return h.matches("127(\\.\\d{1,3}){3}");
         }
 
         private static void requirePositive(String name, Duration value) {
             Objects.requireNonNull(value, name);
             if (value.isZero() || value.isNegative()) {
                 throw new IllegalArgumentException(name + " must be positive, got " + value);
+            }
+            // the deadline is System.nanoTime() plus the timeout, a long of nanoseconds: a value near its end wraps
+            // around
+            long limit = Long.MAX_VALUE / 2;
+            try {
+                if (value.toNanos() > limit) {
+                    throw new ArithmeticException("too long");
+                }
+            } catch (ArithmeticException e) {
+                throw new IllegalArgumentException(
+                        name + " is too long to be represented (more than " + Duration.ofNanos(limit) + "), got "
+                                + value,
+                        e);
             }
         }
     }

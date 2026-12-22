@@ -12,7 +12,7 @@
   <packaging>jar</packaging>
 
   <name>Operaton Java REST API Client</name>
-  <description>Typed Java client for the Operaton REST API, generated from its OpenAPI document, for Operaton 1.0 to 2.2</description>
+  <description>Calls the whole engine from Java: a typed client for the Operaton REST API, 1.0 to 2.2, generated from its OpenAPI document.</description>
   <url>https://github.com/kthoms/operaton-extensions/tree/develop/clients/java-rest</url>
 
   <properties>
@@ -182,7 +182,7 @@
               <generateApiDocumentation>false</generateApiDocumentation>
               <generateModelDocumentation>false</generateModelDocumentation>
               <!-- only the Java sources of the runtime: no generated POM, README, Gradle or CI files -->
-              <supportingFilesToGenerate>ApiClient.java,ApiException.java,ApiResponse.java,Configuration.java,Pair.java,ServerConfiguration.java,ServerVariable.java</supportingFilesToGenerate>
+              <supportingFilesToGenerate>ApiClient.java,ApiException.java,ApiResponse.java,Pair.java</supportingFilesToGenerate>
             </configuration>
           </execution>
         </executions>

@@ -79,18 +79,28 @@ class BinaryContentTest {
 
     @Test
     void nothingIsWrittenToTheDisk() throws Exception {
+        // the old generated code wrote every file answer to a temporary file "download*.tmp"; look for the files only
+        // this code made
         Path tmp = Path.of(System.getProperty("java.io.tmpdir"));
-        long before;
-        try (var files = Files.list(tmp)) {
-            before = files.count();
-        }
+        java.util.function.Supplier<java.util.Set<String>> downloads = () -> {
+            try (var files = Files.list(tmp)) {
+                return files.map(f -> f.getFileName().toString())
+                        .filter(n -> n.matches("(download|openapi|operaton).*\\.tmp"))
+                        .collect(java.util.stream.Collectors.toSet());
+            } catch (java.io.IOException e) {
+                throw new IllegalStateException("cannot list " + tmp, e);
+            }
+        };
+        var before = downloads.get();
         stub.answering(StubServer.Response.of(200, "application/octet-stream", allByteValuesTwice()));
-        new ProcessInstanceApi(stub.apiClient()).getProcessInstanceVariableBinary("p1", "v");
-        long after;
-        try (var files = Files.list(tmp)) {
-            after = files.count();
+        BinaryContent content = new ProcessInstanceApi(stub.apiClient()).getProcessInstanceVariableBinary("p1", "v");
+
+        assertThat(downloads.get()).isEqualTo(before);
+        // and the type has no file or path in it
+        for (var field : BinaryContent.class.getDeclaredFields()) {
+            assertThat(field.getType()).isNotIn(java.io.File.class, Path.class);
         }
-        assertThat(after).isEqualTo(before);
+        assertThat(content.getBytes()).isEqualTo(allByteValuesTwice());
     }
 
     @Test
@@ -146,7 +156,7 @@ class BinaryContentTest {
                 .createDeployment(DeploymentApi.APICreateDeploymentRequest.newBuilder()
                         .deploymentName("n")
                         .tenantId("t")
-                        .data(BinaryContent.of("größe \"1\".bpmn", bytes))
+                        .data(BinaryContent.of("größe (1) 'x'.bpmn", bytes))
                         .build());
 
         StubServer.Request request = stub.last();
@@ -157,7 +167,7 @@ class BinaryContentTest {
         assertThat(raw).contains("Content-Disposition: form-data; name=\"deployment-name\"\r\n\r\nn\r\n");
         assertThat(raw).contains("Content-Disposition: form-data; name=\"tenant-id\"\r\n\r\nt\r\n");
         String utf8Name =
-                new String("größe %221%22.bpmn".getBytes(StandardCharsets.UTF_8), StandardCharsets.ISO_8859_1);
+                new String("größe (1) 'x'.bpmn".getBytes(StandardCharsets.UTF_8), StandardCharsets.ISO_8859_1);
         assertThat(raw)
                 .contains("name=\"data\"; filename=\"" + utf8Name
                         + "\"\r\nContent-Type: application/octet-stream\r\n\r\n");
@@ -200,5 +210,46 @@ class BinaryContentTest {
         assertThat(content)
                 .isEqualTo(BinaryContent.of("a.bin", new byte[] {1, 2, 3}))
                 .hasToString("BinaryContent[fileName=a.bin, contentType=null, size=3]");
+    }
+
+    @Test
+    void aFileNameThatCannotBeSentUnchangedIsRefusedWhereverItComesFrom() {
+        for (String name : java.util.List.of("a\"b", "a\rb", "a\nb", "a\tb", "a\u007fb")) {
+            assertThatThrownBy(() -> BinaryContent.of(name, new byte[0]))
+                    .as(name)
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+        // a name read from an answer (filename*= with a quote) is checked again when it is uploaded
+        java.net.http.HttpHeaders headers = java.net.http.HttpHeaders.of(
+                java.util.Map.of(
+                        "Content-Disposition", java.util.List.of("attachment; filename*=UTF-8''a%22b.txt"),
+                        "Content-Type", java.util.List.of("text/plain")),
+                (k, v) -> true);
+        BinaryContent read = BinaryContent.fromResponse(headers, new byte[] {1});
+        assertThatThrownBy(() -> new MultipartFormData().addFile("data", read))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("double quote");
+        // spaces, umlauts and apostrophes are written as they are, in UTF-8
+        MultipartFormData form =
+                new MultipartFormData().addFile("data", BinaryContent.of("größe 'x'.txt", new byte[] {1}));
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        form.publisher().subscribe(new java.util.concurrent.Flow.Subscriber<>() {
+            public void onSubscribe(java.util.concurrent.Flow.Subscription s) {
+                s.request(Long.MAX_VALUE);
+            }
+
+            public void onNext(java.nio.ByteBuffer b) {
+                byte[] bytes = new byte[b.remaining()];
+                b.get(bytes);
+                out.writeBytes(bytes);
+            }
+
+            public void onError(Throwable t) {
+                throw new AssertionError(t);
+            }
+
+            public void onComplete() {}
+        });
+        assertThat(out.toString(java.nio.charset.StandardCharsets.UTF_8)).contains("filename=\"größe 'x'.txt\"");
     }
 }

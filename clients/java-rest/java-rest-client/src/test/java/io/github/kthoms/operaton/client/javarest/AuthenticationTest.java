@@ -82,22 +82,38 @@ class AuthenticationTest {
     }
 
     @Test
-    void incompleteCredentialsAreRefused() {
-        assertThatThrownBy(() -> OperatonClientConfig.builder()
-                        .baseUrl(stub.baseUrl())
-                        .basicAuth("u", null)
-                        .build())
-                .isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> OperatonClientConfig.builder()
-                        .baseUrl(stub.baseUrl())
-                        .basicAuth("", "p")
-                        .build())
-                .isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> OperatonClientConfig.builder()
-                        .baseUrl(stub.baseUrl())
-                        .bearerToken(" ")
-                        .build())
-                .isInstanceOf(IllegalStateException.class);
+    void incompleteCredentialsAreRefusedWithoutEchoingThem() {
+        assertThatThrownBy(() -> OperatonClientConfig.builder().basicAuth("u", null))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> OperatonClientConfig.builder().basicAuth(null, "p"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> OperatonClientConfig.builder().basicAuth("", "p"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> OperatonClientConfig.builder().bearerToken(null))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> OperatonClientConfig.builder().bearerToken(""))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> OperatonClientConfig.builder().bearerToken(" "))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void aUserNameWithAColonIsRefused() {
+        assertThatThrownBy(() -> OperatonClientConfig.builder().basicAuth("a:b", "c"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("colon")
+                .hasMessageNotContaining("a:b");
+    }
+
+    @Test
+    void aTokenWithWhitespaceOrAControlCharacterIsRefusedWithoutEchoingIt() {
+        for (String token :
+                new String[] {"s3cr3t-token\n", "s3cr3t\r\nX-Evil: 1", "s3cr3t token", "s3cr3t\ttoken", "s3cr3t\u0000"
+                }) {
+            assertThatThrownBy(() -> OperatonClientConfig.builder().bearerToken(token))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .satisfies(e -> assertThat(e.getMessage()).doesNotContain("s3cr3t"));
+        }
     }
 
     @Test
@@ -140,6 +156,89 @@ class AuthenticationTest {
     }
 
     @Test
+    void noMessageAboutTheBaseUrlContainsItsCredentials() {
+        for (String url : new String[] {
+            "http://demo:pa55@localhost:8080/engine-rest",
+            "http://demo:pa55@my_host/engine-rest",
+            "http://demo:pa55@bad host/engine-rest",
+            "ftp://demo:pa55@localhost/engine-rest",
+            "http://pa55@localhost/engine-rest",
+            "http://localhost/engine-rest?token=pa55",
+            "http://localhost/engine-rest#pa55",
+            "http://demo:pa55@example.com/engine-rest",
+            "pa55://demo:pa55@",
+            "http://[pa55"
+        }) {
+            assertThatThrownBy(() -> OperatonClientConfig.builder().baseUrl(url).build())
+                    .as(url)
+                    .isInstanceOf(IllegalStateException.class)
+                    .satisfies(e -> {
+                        assertThat(e.getMessage()).doesNotContain("pa55");
+                        assertThat(e.getCause()).isNull();
+                    });
+        }
+    }
+
+    @Test
+    void userInfoAQueryAndAFragmentInTheBaseUrlAreRefused() {
+        assertThatThrownBy(() -> OperatonClientConfig.builder()
+                        .baseUrl("http://demo:pa55@localhost:8080/engine-rest")
+                        .build())
+                .hasMessageContaining("basicAuth");
+        assertThatThrownBy(() -> OperatonClientConfig.builder()
+                        .baseUrl("http://localhost:8080/engine-rest?x=1")
+                        .build())
+                .hasMessageContaining("query");
+        assertThatThrownBy(() -> OperatonClientConfig.builder()
+                        .baseUrl("http://localhost:8080/engine-rest#frag")
+                        .build())
+                .hasMessageContaining("fragment");
+    }
+
+    @Test
+    void plainHttpToAHostThatIsNotTheLocalMachineIsRefusedUnlessAllowed() {
+        for (String url : new String[] {
+            "http://engine.example.com/engine-rest",
+            "http://10.0.0.5:8080/engine-rest",
+            "http://192.168.64.2:8080/engine-rest"
+        }) {
+            assertThatThrownBy(() -> OperatonClientConfig.builder().baseUrl(url).build())
+                    .as(url)
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("allowInsecureHttp");
+            assertThatThrownBy(() -> OperatonClientConfig.builder()
+                            .baseUrl(url)
+                            .bearerToken("t")
+                            .build())
+                    .as(url + " with a token")
+                    .isInstanceOf(IllegalStateException.class);
+            assertThat(OperatonClientConfig.builder()
+                            .baseUrl(url)
+                            .allowInsecureHttp(true)
+                            .build()
+                            .baseUrl())
+                    .isEqualTo(url);
+        }
+    }
+
+    @Test
+    void httpsToAnyHostAndPlainHttpToTheLocalMachineAreAccepted() {
+        for (String url : new String[] {
+            "https://engine.example.com/engine-rest",
+            "http://localhost:8080/engine-rest",
+            "http://LOCALHOST/engine-rest",
+            "http://127.0.0.1:8080/engine-rest",
+            "http://127.1.2.3/engine-rest",
+            "http://[::1]:8080/engine-rest",
+            "http://engine.localhost/engine-rest"
+        }) {
+            assertThat(OperatonClientConfig.builder().baseUrl(url).build().baseUrl())
+                    .as(url)
+                    .isEqualTo(url);
+        }
+    }
+
+    @Test
     void timeoutsMustBePositiveAndDefaultToTheDocumentedOnes() {
         OperatonClientConfig config =
                 OperatonClientConfig.builder().baseUrl(stub.baseUrl()).build();
@@ -167,6 +266,7 @@ class AuthenticationTest {
                 .apiClient();
 
         assertThat(apiClient.getHttpClient().version()).isEqualTo(HttpClient.Version.HTTP_1_1);
+        assertThat(apiClient.getHttpClient().followRedirects()).isEqualTo(HttpClient.Redirect.NEVER);
         assertThat(apiClient.getHttpClient().connectTimeout()).contains(OperatonRestApi.DEFAULT_CONNECT_TIMEOUT);
     }
 }

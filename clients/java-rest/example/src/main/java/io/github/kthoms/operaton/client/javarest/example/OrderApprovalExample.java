@@ -55,6 +55,26 @@ public final class OrderApprovalExample {
 
     private OrderApprovalExample() {}
 
+    /** Every field of a task that updateTask accepts, copied from the task that was read. */
+    static TaskDto copyOf(TaskWithAttachmentAndCommentDto task) {
+        return new TaskDto()
+                .name(task.getName())
+                .description(task.getDescription())
+                .priority(task.getPriority())
+                .assignee(task.getAssignee())
+                .owner(task.getOwner())
+                .delegationState(
+                        task.getDelegationState() == null
+                                ? null
+                                : TaskDto.DelegationStateEnum.fromValue(
+                                        task.getDelegationState().getValue()))
+                .due(task.getDue())
+                .followUp(task.getFollowUp())
+                .parentTaskId(task.getParentTaskId())
+                .caseInstanceId(task.getCaseInstanceId())
+                .tenantId(task.getTenantId());
+    }
+
     public static void main(String[] args) throws Exception {
         String url = System.getenv().getOrDefault("OPERATON_URL", "http://localhost:8080/engine-rest");
         ApiClient client = OperatonClientConfig.builder()
@@ -120,9 +140,12 @@ public final class OrderApprovalExample {
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("no task of group sales for " + processInstanceId));
 
-        // 4. set a due date: the client sends it in the one form the engine reads, whatever the offset
+        // 4. set a due date: the client sends it in the one form the engine reads, whatever the offset.
+        // updateTask REPLACES the whole task: a field that is not sent is cleared (the priority becomes 0, the assignee
+        // is dropped).
+        // So the update starts from the task that was read and copies every field the engine accepts.
         OffsetDateTime due = OffsetDateTime.now().plusDays(2).withNano(0);
-        tasks.updateTask(review.getId(), new TaskDto().name(review.getName()).due(due));
+        tasks.updateTask(review.getId(), copyOf(review).due(due));
         OffsetDateTime dueDate = tasks.getTask(review.getId()).getDue();
 
         // 5. claim and complete it, with the decision as a variable

@@ -9,9 +9,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
-import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 
 /** What the integration tests deploy. */
@@ -51,7 +49,8 @@ final class Fixture {
     /**
      * Deploys the model and its diagram in one call. The generated operation sends one file per call (the OpenAPI document has one
      * {@code data} part), and the engine only attaches a diagram to a model that is deployed together with it, so this builds the
-     * request with {@link MultipartFormData} and sends it with {@code java.net.http}.
+     * request with {@link MultipartFormData} and sends it with {@link HttpExchange#send}, which uses the client's
+     * authentication and read timeout and raises the engine's error as an {@link ApiException}. The README shows this code.
      */
     static DeploymentWithDefinitionsDto deployFlowWithDiagram(ApiClient apiClient, String deploymentName)
             throws Exception {
@@ -59,17 +58,13 @@ final class Fixture {
                 .addText("deployment-name", deploymentName)
                 .addFile("data", BinaryContent.of(BPMN_RESOURCE, bpmn().getBytes(StandardCharsets.UTF_8)))
                 .addFile("diagram", BinaryContent.of(DIAGRAM_RESOURCE, "image/png", DIAGRAM));
-        HttpRequest request = HttpRequest.newBuilder(URI.create(apiClient.getBaseUri() + "/deployment/create"))
-                .header("Content-Type", form.contentType())
-                .header("Accept", "application/json")
-                .POST(form.publisher())
-                .build();
-        HttpResponse<byte[]> response =
-                HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofByteArray());
-        if (response.statusCode() != 200) {
-            throw new IllegalStateException("deployment failed: " + response.statusCode() + " "
-                    + new String(response.body(), StandardCharsets.UTF_8));
-        }
-        return apiClient.getObjectMapper().readValue(response.body(), DeploymentWithDefinitionsDto.class);
+        HttpExchange.Answer answer = HttpExchange.send(
+                apiClient,
+                "createDeployment",
+                HttpRequest.newBuilder(URI.create(apiClient.getBaseUri() + "/deployment/create"))
+                        .header("Content-Type", form.contentType())
+                        .header("Accept", "application/json")
+                        .POST(form.publisher()));
+        return answer.json(apiClient.getObjectMapper(), DeploymentWithDefinitionsDto.class);
     }
 }

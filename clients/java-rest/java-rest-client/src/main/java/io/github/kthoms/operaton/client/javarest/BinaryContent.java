@@ -57,6 +57,25 @@ public final class BinaryContent {
     }
 
     /**
+     * A file name is sent in a header line of the multipart body, and the engine keeps it as it arrives: spaces, umlauts and other
+     * non-ASCII characters (sent as UTF-8) arrive unchanged. A double quote would end the quoted name early and a control character
+     * (a line break) would add headers, so they are refused instead of being changed.
+     *
+     * @throws IllegalArgumentException for a name with a double quote or a control character
+     */
+    static void requireSendableFileName(String fileName) {
+        for (int i = 0; i < fileName.length(); i++) {
+            char c = fileName.charAt(i);
+            if (c < 0x20 || c == 0x7f || c == '"') {
+                throw new IllegalArgumentException(
+                        "fileName must not contain a double quote or a control character (found U+"
+                                + String.format("%04X", (int) c) + " at index " + i
+                                + "): the engine keeps the name as it is sent");
+            }
+        }
+    }
+
+    /**
      * An upload from memory with a media type.
      *
      * @param fileName the name the engine keeps, never blank
@@ -69,7 +88,12 @@ public final class BinaryContent {
             throw new IllegalArgumentException(
                     "fileName must not be blank: the engine keeps it as the name of the resource");
         }
+        requireSendableFileName(fileName);
         Objects.requireNonNull(bytes, "bytes");
+        if (contentType != null && contentType.chars().anyMatch(c -> c < 0x20 || c == 0x7f)) {
+            throw new IllegalArgumentException(
+                    "contentType must not contain control characters (a line break would add part headers)");
+        }
         return new BinaryContent(fileName, contentType, bytes.clone());
     }
 
@@ -90,7 +114,8 @@ public final class BinaryContent {
 
     /**
      * What the generated operations build from an answer: the bytes as they arrived, the file name of its
-     * {@code Content-Disposition} header (if any) and its {@code Content-Type}.
+     * {@code Content-Disposition} header (if any) and its {@code Content-Type}. A {@code filename*} that cannot be decoded falls back
+     * to the plain {@code filename=}, or to no name.
      */
     public static BinaryContent fromResponse(HttpHeaders headers, byte[] body) {
         Objects.requireNonNull(headers, "headers");
@@ -124,7 +149,8 @@ public final class BinaryContent {
      * The bytes as text, in the charset of the media type if it names one, otherwise UTF-8 (stack traces, forms and error details
      * are text answers).
      *
-     * @throws IllegalArgumentException if the media type names a charset this JVM does not know
+     * @throws IllegalArgumentException if the media type names a charset this JVM does not know (the generated operations raise
+     *     an {@code ApiException} with the status and headers instead)
      */
     public String text() {
         return new String(bytes, charset());
@@ -149,7 +175,14 @@ public final class BinaryContent {
     private static String fileNameOf(String disposition) {
         Matcher star = FILE_NAME_STAR.matcher(disposition);
         if (star.find()) {
-            return URLDecoder.decode(star.group(2).replace("+", "%2B"), Charset.forName(star.group(1)));
+            try {
+                return URLDecoder.decode(star.group(2).replace("+", "%2B"), Charset.forName(star.group(1)));
+            } catch (IllegalArgumentException e) {
+                // a malformed or unknown-charset filename* does not make the answer unreadable: the plain filename=
+                // below, or none
+                // (IllegalCharsetNameException and UnsupportedCharsetException are IllegalArgumentExceptions)
+                disposition = FILE_NAME_STAR.matcher(disposition).replaceFirst("");
+            }
         }
         Matcher plain = FILE_NAME.matcher(disposition);
         if (plain.find()) {

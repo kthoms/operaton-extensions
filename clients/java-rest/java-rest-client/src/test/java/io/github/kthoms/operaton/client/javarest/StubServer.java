@@ -32,7 +32,33 @@ final class StubServer implements AutoCloseable {
         }
     }
 
-    record Response(int status, Map<String, String> headers, byte[] body, long delayMillis) {
+    /**
+     * @param delayMillis wait before the headers
+     * @param declaredLength the Content-Length announced, or -2 for the length of the body (a larger one truncates the answer)
+     * @param bodyDelayMillis wait between the headers and the body
+     */
+    record Response(
+            int status,
+            Map<String, String> headers,
+            byte[] body,
+            long delayMillis,
+            long declaredLength,
+            long bodyDelayMillis) {
+        Response(int status, Map<String, String> headers, byte[] body, long delayMillis) {
+            this(status, headers, body, delayMillis, -2, 0);
+        }
+
+        Response withLocation(String location) {
+            Map<String, String> h = new java.util.HashMap<>(headers);
+            h.put("Location", location);
+            return new Response(status, h, body, delayMillis, declaredLength, bodyDelayMillis);
+        }
+
+        /** Sends the headers at once and the body after {@code bodyDelayMillis}. */
+        static Response stalling(int status, byte[] body, long bodyDelayMillis) {
+            return new Response(status, Map.of("Content-Type", "application/json"), body, 0, -2, bodyDelayMillis);
+        }
+
         static Response json(int status, String body) {
             return new Response(
                     status, Map.of("Content-Type", "application/json"), body.getBytes(StandardCharsets.UTF_8), 0);
@@ -49,6 +75,7 @@ final class StubServer implements AutoCloseable {
 
     private final HttpServer server;
     final List<Request> requests = new CopyOnWriteArrayList<>();
+    final List<String> writeFailures = new CopyOnWriteArrayList<>();
     volatile Function<Request, Response> handler = request -> Response.json(200, "{}");
 
     StubServer() {
@@ -77,11 +104,26 @@ final class StubServer implements AutoCloseable {
                 }
                 response.headers()
                         .forEach((k, v) -> exchange.getResponseHeaders().add(k, v));
-                exchange.sendResponseHeaders(
-                        response.status(), response.body().length == 0 ? -1 : response.body().length);
-                if (response.body().length > 0) {
+                long length = response.declaredLength() != -2
+                        ? response.declaredLength()
+                        : response.body().length == 0 ? -1 : response.body().length;
+                exchange.sendResponseHeaders(response.status(), length);
+                if (response.body().length > 0 || length > 0) {
                     try (OutputStream out = exchange.getResponseBody()) {
+                        out.flush();
+                        if (response.bodyDelayMillis() > 0) {
+                            try {
+                                Thread.sleep(response.bodyDelayMillis());
+                            } catch (InterruptedException e) {
+                                Thread.currentThread().interrupt();
+                                return;
+                            }
+                        }
                         out.write(response.body());
+                    } catch (IOException e) {
+                        // the client went away (a timeout test) or the announced length was not reached (a truncation
+                        // test)
+                        writeFailures.add(e.toString());
                     }
                 }
             }
@@ -104,6 +146,14 @@ final class StubServer implements AutoCloseable {
 
     ApiClient apiClient() {
         return OperatonClientConfig.builder().baseUrl(baseUrl()).build().apiClient();
+    }
+
+    /** A client that is never used to send: for the tests of what the mapper and the settings do. */
+    static ApiClient offlineClient() {
+        return OperatonClientConfig.builder()
+                .baseUrl("http://127.0.0.1:1/engine-rest")
+                .build()
+                .apiClient();
     }
 
     Request last() {

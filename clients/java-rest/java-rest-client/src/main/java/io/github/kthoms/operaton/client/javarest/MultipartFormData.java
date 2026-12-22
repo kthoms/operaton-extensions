@@ -40,8 +40,9 @@ public final class MultipartFormData {
             throw new IllegalArgumentException(
                     "the file for the field '" + name + "' has no file name: the engine keeps it");
         }
-        start("Content-Disposition: form-data; name=\"" + escape(name) + "\"; filename=\""
-                + escape(content.getFileName()) + "\"");
+        BinaryContent.requireSendableFileName(content.getFileName()); // a name read from an answer is checked again
+        start("Content-Disposition: form-data; name=\"" + escape(name) + "\"; filename=\"" + content.getFileName()
+                + "\"");
         String type = content.getContentType() == null ? "application/octet-stream" : content.getContentType();
         write(("Content-Type: " + type).getBytes(StandardCharsets.UTF_8));
         write(CRLF);

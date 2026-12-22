@@ -26,14 +26,53 @@ class OrderApprovalExampleIT {
 
     @Container
     static final GenericContainer<?> ENGINE = new GenericContainer<>(
-                    DockerImageName.parse("operaton/operaton:" + System.getProperty("operaton.version", "2.2.3")))
+                    DockerImageName.parse("operaton/operaton:" + System.getProperty("operaton.version", "2.2.2")))
             .withExposedPorts(8080)
+            .withTmpFs(java.util.Map.of(
+                    "/tmp", "rw,mode=1777",
+                    "/operaton/operaton-h2-default", "rw,uid=1000,gid=1000,mode=0755",
+                    "/operaton/logs", "rw,uid=1000,gid=1000,mode=0755"))
             .waitingFor(
                     Wait.forHttp("/engine-rest/version").forStatusCode(200).withStartupTimeout(Duration.ofMinutes(4)));
+
+    /**
+     * The image's invoice demo moves the engine's clock back by days while it starts, after /engine-rest already answers: wait
+     * once until the historic invoice instances are more than 0 and unchanged for 3 s, bounded, before the test compares times.
+     */
+    @org.junit.jupiter.api.BeforeAll
+    static void awaitTheDemoData() throws Exception {
+        io.github.kthoms.operaton.client.javarest.api.HistoricProcessInstanceApi history =
+                new io.github.kthoms.operaton.client.javarest.api.HistoricProcessInstanceApi(client());
+        long deadline = System.nanoTime() + Duration.ofMinutes(2).toNanos();
+        int last = -1;
+        long stableSince = System.nanoTime();
+        while (System.nanoTime() < deadline) {
+            int count = history.getHistoricProcessInstances(io.github.kthoms.operaton.client.javarest.api
+                            .HistoricProcessInstanceApi.APIGetHistoricProcessInstancesRequest.newBuilder()
+                            .processDefinitionKey("invoice")
+                            .build())
+                    .size();
+            if (count != last) {
+                last = count;
+                stableSince = System.nanoTime();
+            } else if (count > 0
+                    && System.nanoTime() - stableSince >= Duration.ofSeconds(3).toNanos()) {
+                return;
+            }
+            Thread.sleep(250);
+        }
+        throw new IllegalStateException("the engine has " + Math.max(last, 0)
+                + " historic invoice instances that did not settle (more than 0, unchanged for 3 s) within 2 minutes:"
+                + " the image's demo data is not loaded");
+    }
 
     private static ApiClient client() {
         return OperatonClientConfig.builder()
                 .baseUrl("http://" + ENGINE.getHost() + ":" + ENGINE.getMappedPort(8080) + "/engine-rest")
+                // plain http is refused for a host that is not this machine; the container of a remote Docker is such a
+                // host
+                .allowInsecureHttp(!(ENGINE.getHost().equals("localhost")
+                        || ENGINE.getHost().startsWith("127.")))
                 .build()
                 .apiClient();
     }

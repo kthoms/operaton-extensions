@@ -8,15 +8,22 @@ import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.databind.DeserializationContext;
+import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.SerializerProvider;
 import com.fasterxml.jackson.databind.deser.std.StdDeserializer;
 import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.fasterxml.jackson.databind.ser.std.StdSerializer;
 import java.io.IOException;
+import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
+import java.util.Calendar;
+import java.util.Date;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.regex.Matcher;
@@ -31,6 +38,11 @@ import java.util.regex.Pattern;
  * three fraction digits (finer ones are cut off towards the past, not rounded) and the offset without a colon. A value without a
  * time zone cannot occur: {@link OffsetDateTime} always has an offset. {@link #parse(String)} reads what the engine writes and
  * what other tools write: {@code +0200}, {@code +02:00}, {@code Z} and zero to nine fraction digits.
+ *
+ * <p>An offset with seconds (historic local mean times) cannot be written without the seconds, which would shift the time, so
+ * such a value is written in UTC, the same instant. Where the OpenAPI document has an untyped {@code value}
+ * ({@code VariableValueDto}), a {@link Date}, a {@link Calendar}, an {@link Instant} and a {@link ZonedDateTime} are written in this
+ * form as well; a {@link LocalDateTime} has no time zone and is refused.
  *
  * <p>Use {@link #format(OffsetDateTime)} for the date filters of {@code GET /task} ({@code dueAfter}, {@code createdOn}, ...),
  * which the OpenAPI document declares as plain strings. Every {@link OffsetDateTime} in a request body, query parameter or form
@@ -57,7 +69,11 @@ public final class OperatonDates {
      */
     public static String format(OffsetDateTime value) {
         Objects.requireNonNull(value, "value");
-        return value.truncatedTo(ChronoUnit.MILLIS).format(FORMAT);
+        OffsetDateTime wholeMinutes = value;
+        if (value.getOffset().getTotalSeconds() % 60 != 0) {
+            wholeMinutes = value.withOffsetSameInstant(ZoneOffset.UTC);
+        }
+        return wholeMinutes.truncatedTo(ChronoUnit.MILLIS).format(FORMAT);
     }
 
     /**
@@ -92,6 +108,17 @@ public final class OperatonDates {
     public static SimpleModule module() {
         SimpleModule module = new SimpleModule("OperatonDates");
         module.addSerializer(OffsetDateTime.class, new Serializer());
+        module.addSerializer(
+                ZonedDateTime.class, new Converting<>(ZonedDateTime.class, ZonedDateTime::toOffsetDateTime));
+        module.addSerializer(Instant.class, new Converting<>(Instant.class, i -> i.atOffset(ZoneOffset.UTC)));
+        module.addSerializer(
+                Date.class, new Converting<>(Date.class, d -> d.toInstant().atOffset(ZoneOffset.UTC)));
+        module.addSerializer(
+                Calendar.class,
+                new Converting<>(
+                        Calendar.class,
+                        c -> c.toInstant().atZone(c.getTimeZone().toZoneId()).toOffsetDateTime()));
+        module.addSerializer(LocalDateTime.class, new Refusing());
         module.addDeserializer(OffsetDateTime.class, new Deserializer());
         return module;
     }
@@ -107,6 +134,39 @@ public final class OperatonDates {
         public void serialize(OffsetDateTime value, JsonGenerator generator, SerializerProvider provider)
                 throws IOException {
             generator.writeString(format(value));
+        }
+    }
+
+    /** A type that is an instant with or without a zone, written through {@link #format(OffsetDateTime)}. */
+    private static final class Converting<T> extends StdSerializer<T> {
+        private static final long serialVersionUID = 1L;
+        private final transient java.util.function.Function<T, OffsetDateTime> toOffset;
+
+        Converting(Class<T> type, java.util.function.Function<T, OffsetDateTime> toOffset) {
+            super(type);
+            this.toOffset = toOffset;
+        }
+
+        @Override
+        public void serialize(T value, JsonGenerator generator, SerializerProvider provider) throws IOException {
+            generator.writeString(format(toOffset.apply(value)));
+        }
+    }
+
+    private static final class Refusing extends StdSerializer<LocalDateTime> {
+        private static final long serialVersionUID = 1L;
+
+        Refusing() {
+            super(LocalDateTime.class);
+        }
+
+        @Override
+        public void serialize(LocalDateTime value, JsonGenerator generator, SerializerProvider provider)
+                throws IOException {
+            throw JsonMappingException.from(
+                    generator,
+                    "a LocalDateTime has no time zone, so the engine would read it in its own: use an OffsetDateTime"
+                            + " (or an Instant, a ZonedDateTime, a Date)");
         }
     }
 

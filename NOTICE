@@ -93,3 +93,8 @@ see docs/conventions/licensing-and-attribution.md.
   https://github.com/camunda-community-hub/camunda-7-template-engines-jsr223
   Apache-2.0, Copyright Camunda Services GmbH (upstream file headers at release 2.2.0, tag commit 7f9637b4f8254bac26ba75c6f323141571f6135a); its NOTICE reads "Camunda" / "Copyright 2014-2023 Camunda Services GmbH"; the upstream LICENSE has no copyright line
   Used in: plugins/template-engines (VelocityScriptEngine, VelocityScriptEngineFactory, ported from the velocity module and restructured on TemplateScriptEngine; the Mustache and Thymeleaf engines are written for this repository; see plugins/template-engines/NOTICE)
+
+- OpenAPITools/openapi-generator
+  https://github.com/OpenAPITools/openapi-generator
+  Apache-2.0, release v7.28.0 (the generator itself is a build tool and is not distributed; its Java "native" templates are ported)
+  Used in: clients/java-rest (the templates in openapi/templates/: api, ApiClient, apiException, modelEnum, pojo, modelInnerEnum, generatedAnnotation, licenseInfo, changed for this client; see clients/java-rest/NOTICE)

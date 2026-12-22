@@ -1,8 +1,8 @@
 # The engine the example talks to: docker compose -f example/compose.yaml up -d --wait
-# Image tag and Operaton version are the newest one the client is verified against (clients/java-rest/extension.yml).
+# Image tag and Operaton version are the pin of the newest minor (compatibility/operaton-2.2/pom.xml).
 services:
   operaton:
-    image: operaton/operaton:2.2.3
+    image: operaton/operaton:2.2.2
     ports:
       - "127.0.0.1:8080:8080"
     healthcheck:

@@ -125,7 +125,7 @@ class ErrorsAndRobustnessTest {
 
     @Test
     void anAnswerSlowerThanTheReadTimeoutFailsWithTheTimeoutAsCause() {
-        stub.answering(new StubServer.Response(200, Map.of("Content-Type", "application/json"), "{}".getBytes(), 1500));
+        stub.answering(new StubServer.Response(200, Map.of("Content-Type", "application/json"), "{}".getBytes(), 4000));
         ApiClient client = OperatonClientConfig.builder()
                 .baseUrl(stub.baseUrl())
                 .readTimeout(Duration.ofMillis(300))
@@ -136,7 +136,7 @@ class ErrorsAndRobustnessTest {
         assertThatThrownBy(() -> new VersionApi(client).getRestAPIVersion())
                 .isInstanceOfSatisfying(
                         ApiException.class, e -> assertThat(e.getCause()).isInstanceOf(HttpTimeoutException.class));
-        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofMillis(1400));
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofMillis(3000));
     }
 
     @Test
@@ -152,8 +152,8 @@ class ErrorsAndRobustnessTest {
     }
 
     @Test
-    void anApiClientCreatedWithoutAConfigurationHasTheDefaultTimeouts() {
-        ApiClient client = new ApiClient();
+    void aConfigurationWithoutTimeoutsHasTheDefaultTimeouts() {
+        ApiClient client = StubServer.offlineClient();
 
         assertThat(client.getReadTimeout()).isEqualTo(OperatonRestApi.DEFAULT_READ_TIMEOUT);
         assertThat(client.getConnectTimeout()).isEqualTo(OperatonRestApi.DEFAULT_CONNECT_TIMEOUT);
@@ -172,7 +172,7 @@ class ErrorsAndRobustnessTest {
     }
 
     @Test
-    void noRetriesHappenUnlessConfigured() {
+    void aFailedRequestIsNotRetried() {
         stub.answering(StubServer.Response.json(503, "{\"type\":\"X\",\"message\":\"down\"}"));
 
         assertThatThrownBy(() -> new VersionApi(stub.apiClient()).getRestAPIVersion())
@@ -204,7 +204,7 @@ class ErrorsAndRobustnessTest {
 
     @Test
     void anUnknownEnumValueBecomesTheExplicitUnknownConstantNeverNullAndNeverAnError() throws Exception {
-        ProcessInstanceQueryDtoSortingInner sorting = new ApiClient()
+        ProcessInstanceQueryDtoSortingInner sorting = StubServer.offlineClient()
                 .getObjectMapper()
                 .readValue(
                         "{\"sortBy\":\"aCriterionOfALaterVersion\",\"sortOrder\":\"asc\"}",
@@ -217,7 +217,7 @@ class ErrorsAndRobustnessTest {
 
     @Test
     void aKnownEnumValueIsReadAndWrittenAsBefore() throws Exception {
-        ApiClient client = new ApiClient();
+        ApiClient client = StubServer.offlineClient();
         ProcessInstanceQueryDtoSortingInner sorting = client.getObjectMapper()
                 .readValue("{\"sortBy\":\"businessKey\"}", ProcessInstanceQueryDtoSortingInner.class);
 

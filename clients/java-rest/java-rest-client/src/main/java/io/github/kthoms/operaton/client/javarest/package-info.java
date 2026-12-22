@@ -10,8 +10,9 @@
  * {@link io.github.kthoms.operaton.client.javarest.OperatonRestApi} names the REST API version and the Operaton minors the
  * client is verified with, {@link io.github.kthoms.operaton.client.javarest.OperatonDates} converts dates to and from the one
  * form the engine reads, and {@link io.github.kthoms.operaton.client.javarest.BinaryContent} carries files in both directions.
- * {@code ApiClient}, {@code ApiException}, {@code ApiResponse}, {@code Configuration}, {@code Pair}, {@code ServerConfiguration}
- * and {@code ServerVariable} here, the operation classes in {@code .api} and the data types in {@code .model} are generated
+ * {@link io.github.kthoms.operaton.client.javarest.HttpExchange} sends one request and reads its answer (for the one thing the
+ * generated operations cannot do, a deployment of several files).
+ * {@code ApiClient}, {@code ApiException}, {@code ApiResponse} and {@code Pair} here, the operation classes in {@code .api} and the data types in {@code .model} are generated
  * during the build and are not part of the sources.
  */
 package io.github.kthoms.operaton.client.javarest;

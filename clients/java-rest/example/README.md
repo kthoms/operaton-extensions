@@ -5,7 +5,7 @@ A sales clerk approves an order and logistics ships it, and a plain Java program
 ## What it shows
 
 `OrderApprovalExample` deploys the model, starts an order with typed variables and a business key, queries the open task of the
-group `sales`, sets its due date, claims and completes it with the decision as a variable, completes the shipping task of
+group `sales`, sets its due date (keeping the task's other fields), claims and completes it with the decision as a variable, completes the shipping task of
 `logistics`, reads the process instance and its variables from the history, and finally handles the error the engine answers
 when a finished task is completed again. There is no Spring Boot and no engine in the program's process: the engine runs in a container.
 
@@ -19,7 +19,7 @@ The order is reviewed by sales (user task `Review order`); the gateway `Order ap
 ## Prerequisites
 
 JDK 17 or newer and Docker. The scenario needs only the engine, so
-`compose.yaml` has one service, `operaton/operaton:2.2.3` (its built-in H2 database holds the data, so there is no PostgreSQL);
+`compose.yaml` has one service, `operaton/operaton:2.2.2` (its built-in H2 database holds the data, so there is no PostgreSQL);
 the credentials of the engine image are `demo` / `demo`, and the REST API of the image needs none.
 
 ## Run it
@@ -58,7 +58,7 @@ completing the finished task again: HTTP 500, type RestException, message "Canno
 | Deploy | `DeploymentApi.createDeployment` with `BinaryContent` of [`order-approval.bpmn`](src/main/resources/bpmn/order-approval.bpmn) | |
 | Start | `ProcessDefinitionApi.startProcessInstanceByKey` with `VariableValueDto` | `Order received` |
 | Query | `TaskApi.getTasks` with `candidateGroup` | `Review order` |
-| Due date | `TaskApi.updateTask` with `TaskDto.due(OffsetDateTime)`: sent in the engine's date form | `Review order` |
+| Due date | `TaskApi.updateTask` with `copyOf(task).due(OffsetDateTime)`: `updateTask` replaces the whole task, so the update starts from the task that was read and copies every field the engine accepts; the date is sent in the engine's date form | `Review order` |
 | Claim and complete | `TaskApi.claim`, `TaskApi.complete` with `approved` | `Order approved?` |
 | Ship | `TaskApi.complete` | `Ship order` |
 | History | `HistoricProcessInstanceApi`, `HistoricVariableInstanceApi` | `Order shipped` |

@@ -113,6 +113,26 @@ class OperatonRestClientIT {
         return found.get(0);
     }
 
+    /** updateTask replaces the whole task: start from the task that was read and copy every field the engine accepts. */
+    private static TaskDto taskDtoOf(TaskWithAttachmentAndCommentDto task) {
+        return new TaskDto()
+                .name(task.getName())
+                .description(task.getDescription())
+                .priority(task.getPriority())
+                .assignee(task.getAssignee())
+                .owner(task.getOwner())
+                .delegationState(
+                        task.getDelegationState() == null
+                                ? null
+                                : TaskDto.DelegationStateEnum.fromValue(
+                                        task.getDelegationState().getValue()))
+                .due(task.getDue())
+                .followUp(task.getFollowUp())
+                .parentTaskId(task.getParentTaskId())
+                .caseInstanceId(task.getCaseInstanceId())
+                .tenantId(task.getTenantId());
+    }
+
     private static VariableValueDto string(String value) {
         return new VariableValueDto().type("String").value(value);
     }
@@ -195,9 +215,7 @@ class OperatonRestClientIT {
         OffsetDateTime due = OffsetDateTime.parse("2031-02-03T13:42:42.123456" + offset);
         Instant expected = due.toInstant().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
 
-        tasks.updateTask(
-                task.getId(),
-                new TaskDto().name(task.getName()).assignee(task.getAssignee()).due(due));
+        tasks.updateTask(task.getId(), taskDtoOf(task).due(due));
 
         TaskWithAttachmentAndCommentDto read = tasks.getTask(task.getId());
         assertThat(read.getDue().toInstant()).as("read back").isEqualTo(expected);
@@ -237,12 +255,116 @@ class OperatonRestClientIT {
     }
 
     @Test
+    void settingTheDueDateKeepsWhatTheTaskHadWhenTheReadTaskIsTheStart() throws Exception {
+        String id = start(Map.of()).getId();
+        TaskWithAttachmentAndCommentDto task = taskOf(id);
+        tasks.updateTask(
+                task.getId(),
+                taskDtoOf(task)
+                        .description("Check the order")
+                        .priority(77)
+                        .assignee("demo")
+                        .owner("boss"));
+        TaskWithAttachmentAndCommentDto before = tasks.getTask(task.getId());
+        OffsetDateTime due = OffsetDateTime.of(2032, 5, 6, 7, 8, 9, 0, ZoneOffset.UTC);
+
+        tasks.updateTask(before.getId(), taskDtoOf(before).due(due));
+
+        TaskWithAttachmentAndCommentDto after = tasks.getTask(task.getId());
+        assertThat(after.getDue().toInstant()).isEqualTo(due.toInstant());
+        assertThat(after.getAssignee()).isEqualTo("demo");
+        assertThat(after.getOwner()).isEqualTo("boss");
+        assertThat(after.getPriority()).isEqualTo(77);
+        assertThat(after.getDescription()).isEqualTo("Check the order");
+    }
+
+    @Test
+    void updateTaskReplacesTheWholeTaskSoWhatIsNotSentIsCleared() throws Exception {
+        String id = start(Map.of()).getId();
+        TaskWithAttachmentAndCommentDto task = taskOf(id);
+        tasks.updateTask(
+                task.getId(), taskDtoOf(task).description("kept?").priority(77).assignee("demo"));
+
+        tasks.updateTask(
+                task.getId(),
+                new TaskDto().name(task.getName()).due(OffsetDateTime.of(2032, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC)));
+
+        TaskWithAttachmentAndCommentDto after = tasks.getTask(task.getId());
+        assertThat(after.getAssignee()).isNull();
+        assertThat(after.getDescription()).isNull();
+        assertThat(after.getPriority()).isZero();
+    }
+
+    @Test
+    void aDateObjectInAnUntypedVariableValueIsStoredAsTheSameInstant() throws Exception {
+        java.util.Date date = java.util.Date.from(Instant.parse("2031-02-03T08:12:42.123Z"));
+        String id = start(Map.of("when", new VariableValueDto().type("Date").value(date)))
+                .getId();
+
+        VariableValueDto read = instances.getProcessInstanceVariable(id, "when", true);
+
+        assertThat(read.getType()).isEqualTo("Date");
+        assertThat(OperatonDates.parse(String.valueOf(read.getValue())).toInstant())
+                .isEqualTo(date.toInstant());
+    }
+
+    @Test
+    void deletingAVariableNamedDotDotIsRefusedBeforeSendingAndTheInstanceStillExists() throws Exception {
+        String id = start(Map.of("keep", string("me"))).getId();
+
+        assertThatThrownBy(() -> instances.deleteProcessInstanceVariable(id, ".."))
+                .isInstanceOfSatisfying(
+                        ApiException.class, e -> assertThat(e.getCode()).isEqualTo(400));
+
+        assertThat(instances.getProcessInstance(id).getId()).isEqualTo(id);
+        assertThat(instances.getProcessInstanceVariables(id, true)).containsKey("keep");
+    }
+
+    @Test
+    void aStringAndANumberWorkAsTheBareObjectVariableValueFilterOfTheHistory() throws Exception {
+        String id = start(Map.of(
+                        "customer", string("ACME Corp. 100%"),
+                        "amount", new VariableValueDto().type("Integer").value(4200),
+                        "label", string("4200")))
+                .getId();
+        var history = new io.github.kthoms.operaton.client.javarest.api.HistoricVariableInstanceApi(apiClient);
+
+        var byString = history.getHistoricVariableInstances(io.github.kthoms.operaton.client.javarest.api
+                .HistoricVariableInstanceApi.APIGetHistoricVariableInstancesRequest.newBuilder()
+                .processInstanceId(id)
+                .variableName("customer")
+                .variableValue("ACME Corp. 100%")
+                .build());
+        var byNumber = history.getHistoricVariableInstances(io.github.kthoms.operaton.client.javarest.api
+                .HistoricVariableInstanceApi.APIGetHistoricVariableInstancesRequest.newBuilder()
+                .processInstanceId(id)
+                .variableName("label")
+                .variableValue(4200)
+                .build());
+
+        assertThat(byString).hasSize(1);
+        assertThat(byString.get(0).getValue()).isEqualTo("ACME Corp. 100%");
+        // the engine compares the filter as a String: the number 4200 is sent as 4200 and finds the String variable
+        // "4200"
+        assertThat(byNumber).hasSize(1);
+        assertThat(byNumber.get(0).getValue()).isEqualTo("4200");
+        // and a number variable comes back untyped as a number
+        var amount = history.getHistoricVariableInstances(io.github.kthoms.operaton.client.javarest.api
+                .HistoricVariableInstanceApi.APIGetHistoricVariableInstancesRequest.newBuilder()
+                .processInstanceId(id)
+                .variableName("amount")
+                .build());
+        assertThat(amount).hasSize(1);
+        assertThat(((Number) amount.get(0).getValue()).longValue()).isEqualTo(4200L);
+    }
+
+    @Test
     void aDateWithAZeroUtcOffsetAndZeroMillisecondsIsAccepted() throws Exception {
         String id = start(Map.of()).getId();
         TaskWithAttachmentAndCommentDto task = taskOf(id);
         OffsetDateTime due = OffsetDateTime.of(1999, 12, 31, 23, 59, 59, 0, ZoneOffset.UTC);
 
-        tasks.updateTask(task.getId(), new TaskDto().name(task.getName()).due(due));
+        tasks.updateTask(task.getId(), taskDtoOf(task).due(due));
 
         assertThat(tasks.getTask(task.getId()).getDue().toInstant()).isEqualTo(due.toInstant());
     }
@@ -406,7 +528,7 @@ class OperatonRestClientIT {
                 .isInstanceOfSatisfying(ApiException.class, e -> {
                     assertThat(e.getCode()).isEqualTo(404);
                     assertThat(e.getEngineErrorType()).isEqualTo("InvalidRequestException");
-                    assertThat(e.getEngineErrorMessage()).isNotBlank();
+                    assertThat(e.getEngineErrorMessage()).isEqualTo("No matching definition with id does-not-exist");
                     assertThat(e.getResponseBody()).contains(e.getEngineErrorMessage());
                 });
     }
@@ -417,8 +539,9 @@ class OperatonRestClientIT {
                         start(Map.of("x", new VariableValueDto().type("Integer").value("not a number"))))
                 .isInstanceOfSatisfying(ApiException.class, e -> {
                     assertThat(e.getCode()).isEqualTo(400);
-                    assertThat(e.getEngineErrorType()).isNotBlank();
-                    assertThat(e.getEngineErrorMessage()).isNotBlank();
+                    assertThat(e.getEngineErrorType()).isEqualTo("InvalidRequestException");
+                    assertThat(e.getEngineErrorMessage())
+                            .contains("Cannot convert value 'not a number' of type 'Integer'");
                 });
     }
 
@@ -426,7 +549,109 @@ class OperatonRestClientIT {
     void anUnknownKeyIsNotFoundWhenStarting() {
         assertThatThrownBy(
                         () -> definitions.startProcessInstanceByKey("no-such-process", new StartProcessInstanceDto()))
-                .isInstanceOfSatisfying(
-                        ApiException.class, e -> assertThat(e.getCode()).isIn(400, 404));
+                .isInstanceOfSatisfying(ApiException.class, e -> {
+                    assertThat(e.getCode()).isEqualTo(404);
+                    assertThat(e.getEngineErrorType()).isEqualTo("RestException");
+                    assertThat(e.getEngineErrorMessage())
+                            .isEqualTo(
+                                    "No matching process definition with key: no-such-process" + " and no tenant-id");
+                });
+    }
+
+    // ------------------------------------------------------------------------------------------------- 204 of text
+    // operations
+
+    @Test
+    void threeTextOperationsThatTheDocumentListsWith200AnswerNothingOn204() throws Exception {
+        String bpmn;
+        try (var in = OperatonRestClientIT.class.getResourceAsStream("/it/it-204.bpmn")) {
+            bpmn = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        }
+        DeploymentWithDefinitionsDto deployment =
+                deployments.createDeployment(DeploymentApi.APICreateDeploymentRequest.newBuilder()
+                        .deploymentName("it-204-" + UUID.randomUUID())
+                        .data(BinaryContent.of("it-204.bpmn", bpmn.getBytes(java.nio.charset.StandardCharsets.UTF_8)))
+                        .build());
+        try {
+            String id = definitions
+                    .startProcessInstanceByKey("it-204", new StartProcessInstanceDto())
+                    .getId();
+
+            var jobApi = new io.github.kthoms.operaton.client.javarest.api.JobApi(apiClient);
+            var jobs =
+                    jobApi.getJobs(io.github.kthoms.operaton.client.javarest.api.JobApi.APIGetJobsRequest.newBuilder()
+                            .processInstanceId(id)
+                            .build());
+            assertThat(jobs).hasSize(1);
+            String jobId = jobs.get(0).getId();
+            // GET /job/{id}/stacktrace of a job without a failure
+            assertThat(jobApi.getStacktrace(jobId)).isNull();
+            assertThat(jobApi.getStacktraceWithHttpInfo(jobId).getStatusCode()).isEqualTo(204);
+
+            // GET /history/job-log/{id}/stacktrace of a creation entry
+            var jobLogs = new io.github.kthoms.operaton.client.javarest.api.HistoricJobLogApi(apiClient);
+            var creation =
+                    jobLogs.getHistoricJobLogs(io.github.kthoms.operaton.client.javarest.api.HistoricJobLogApi
+                            .APIGetHistoricJobLogsRequest.newBuilder()
+                            .jobId(jobId)
+                            .creationLog(true)
+                            .build());
+            assertThat(creation).hasSize(1);
+            assertThat(jobLogs.getStacktraceHistoricJobLog(creation.get(0).getId()))
+                    .isNull();
+
+            // GET /history/external-task-log/{id}/error-details of a creation entry
+            var taskLogs = new io.github.kthoms.operaton.client.javarest.api.HistoricExternalTaskLogApi(apiClient);
+            var created = taskLogs.getHistoricExternalTaskLogs(io.github.kthoms.operaton.client.javarest.api
+                    .HistoricExternalTaskLogApi.APIGetHistoricExternalTaskLogsRequest.newBuilder()
+                    .processInstanceId(id)
+                    .creationLog(true)
+                    .build());
+            assertThat(created).hasSize(1);
+            assertThat(taskLogs.getErrorDetailsHistoricExternalTaskLog(
+                            created.get(0).getId()))
+                    .isNull();
+        } finally {
+            deployments.deleteDeployment(deployment.getId(), true, true, true);
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------- upload file
+    // names
+
+    @Test
+    void anUploadedFileNameWithSpacesAndUmlautsArrivesAtTheEngineUnchanged() throws Exception {
+        String bpmn = Fixture.bpmn().replace("it-flow", "it-names");
+        for (String name : List.of("my order.bpmn", "größe ä ö ü ß.bpmn", "日本語 (1) 'x'.bpmn")) {
+            DeploymentWithDefinitionsDto deployment =
+                    deployments.createDeployment(DeploymentApi.APICreateDeploymentRequest.newBuilder()
+                            .deploymentName("it-names-" + UUID.randomUUID())
+                            .data(BinaryContent.of(name, bpmn.getBytes(java.nio.charset.StandardCharsets.UTF_8)))
+                            .build());
+            try {
+                assertThat(deployments.getDeploymentResources(deployment.getId()))
+                        .extracting(r -> r.getName())
+                        .as("resource name read back")
+                        .containsExactly(name);
+            } finally {
+                deployments.deleteDeployment(deployment.getId(), true, true, true);
+            }
+        }
+        // a binary variable keeps its file name too
+        String id = start(Map.of()).getId();
+        String fileName = "mein Bericht äöü 'q'.txt";
+        instances.setProcessInstanceVariableBinary(id, "report", BinaryContent.of(fileName, "x".getBytes()), "File");
+        assertThat(instances.getProcessInstanceVariable(id, "report", false).getValueInfo())
+                .containsEntry("filename", fileName);
+    }
+
+    @Test
+    void aFileNameWithAQuoteOrAControlCharacterIsRefusedAndNothingIsSent() {
+        for (String name : List.of("a\"b.bpmn", "a\r\nX-Injected: 1.bpmn", "a\tb.bpmn", "a\u0000b.bpmn")) {
+            assertThatThrownBy(() -> BinaryContent.of(name, new byte[] {1}))
+                    .as(name)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("fileName");
+        }
     }
 }

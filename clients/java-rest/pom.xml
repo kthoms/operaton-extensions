@@ -16,7 +16,7 @@
   <packaging>pom</packaging>
 
   <name>Operaton Java REST API Client</name>
-  <description>Typed Java client for the Operaton REST API, generated from its OpenAPI document, for Operaton 1.0 to 2.2</description>
+  <description>Calls the whole engine from Java: a typed client for the Operaton REST API, 1.0 to 2.2, generated from its OpenAPI document.</description>
 
   <modules>
     <module>java-rest-client</module>
