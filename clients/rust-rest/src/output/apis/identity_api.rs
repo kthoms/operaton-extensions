@@ -127,7 +127,7 @@ pub async fn get_group_info(configuration: &configuration::Configuration, params
     let uri_str = format!("{}/identity/groups", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    req_builder = req_builder.query(&[("userId", &params.user_id.to_string())]);
+    req_builder = req_builder.query(&[("userId", &crate::apis::required_query("userId", params.user_id.to_string())?)]);
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }

@@ -174,7 +174,7 @@ pub async fn get_cleanable_historic_process_instance_report(configuration: &conf
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
             ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::CleanableHistoricProcessInstanceReportResultDto&gt;`"))),
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::CleanableHistoricProcessInstanceReportResultDto&gt;`")))),
         }
@@ -290,7 +290,7 @@ pub async fn get_historic_activity_statistics(configuration: &configuration::Con
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
             ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::HistoricActivityStatisticsDto&gt;`"))),
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::HistoricActivityStatisticsDto&gt;`")))),
         }

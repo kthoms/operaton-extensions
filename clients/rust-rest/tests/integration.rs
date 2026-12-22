@@ -529,10 +529,9 @@ async fn correlate_a_message_and_read_the_bpmn_and_the_diagram() {
     )
     .await
     .unwrap();
-    assert_eq!(
-        form.status().as_u16(),
-        204,
-        "a deployment without an image has no diagram"
+    assert!(
+        form.is_none(),
+        "a deployment without an image has no diagram: Ok(None)"
     );
     d.delete().await;
 }
@@ -721,6 +720,55 @@ async fn the_undocumented_204s_are_nothing_on_every_engine_minor() {
     .unwrap();
 }
 
+/// Why `Upload` refuses `=?UTF-8?Q?a<no-break space>b?=`: the engine decodes the encoded word (a
+/// no-break space is no white space inside it) and stores another name. Sent with the client of the
+/// configuration, because `Upload` does not let it go out.
+#[tokio::test]
+async fn the_engine_decodes_an_encoded_word_with_a_no_break_space_so_it_is_refused() {
+    let configuration = engine();
+    support::ready(&configuration).await;
+    let key = unique("rrword");
+    let sent = "=?UTF-8?Q?a\u{a0}b?=";
+    let bpmn = BPMN.replace("rust-rest-it", &unique("rrw"));
+    let form = reqwest::multipart::Form::new()
+        .text("deployment-name", key.clone())
+        .part(
+            "data",
+            reqwest::multipart::Part::bytes(bpmn.into_bytes()).file_name(sent),
+        );
+    let answer = configuration
+        .client()
+        .post(format!("{}/deployment/create", configuration.base_url()))
+        .multipart(form)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(answer.status().as_u16(), 200);
+    let created: Value = answer.json().await.unwrap();
+    let id = created["id"].as_str().unwrap().to_owned();
+    let resources = deployment_api::get_deployment_resources(
+        &configuration,
+        deployment_api::GetDeploymentResourcesParams::new(id.clone()),
+    )
+    .await
+    .unwrap();
+    let stored = j(&resources[0])["name"].as_str().unwrap().to_owned();
+    assert_ne!(stored, sent, "the engine stores another name: {stored:?}");
+    assert!(matches!(
+        Upload::from_bytes(sent, "x"),
+        Err(operaton_rest_client::UploadError::EncodedWord)
+    ));
+    deployment_api::delete_deployment(
+        &configuration,
+        deployment_api::DeleteDeploymentParams {
+            cascade: Some(true),
+            ..deployment_api::DeleteDeploymentParams::new(id)
+        },
+    )
+    .await
+    .unwrap();
+}
+
 #[tokio::test]
 async fn an_upload_name_with_spaces_umlauts_and_quotes_arrives_unchanged() {
     let configuration = engine();
@@ -734,6 +782,10 @@ async fn an_upload_name_with_spaces_umlauts_and_quotes_arrives_unchanged() {
         format!("{key}-a=?UTF-8?Q?b?=.bpmn"),
         format!("{key}-(=?UTF-8?Q?a=20b?=).bpmn"),
         format!("{key} =?UTF-8?Q?a b?=.bpmn"),
+        // Unicode spaces are no white space for the engine: kept at an edge, no word separator
+        format!("\u{a0}{key}.bpmn"),
+        format!("{key}.bpmn\u{3000}"),
+        format!("{key}\u{a0}=?UTF-8?Q?b?=.bpmn"),
     ];
     // names the engine would change are refused by the client, not sent: a quote or a backslash
     // (kept with an escape character), white space at either end (cut off) and an encoded word
@@ -747,6 +799,7 @@ async fn an_upload_name_with_spaces_umlauts_and_quotes_arrives_unchanged() {
         ("=?UTF-8?Q?a=20b?=.bpmn", "word"),
         ("=?UTF-8?B?YWJj?=", "word"),
         ("=?UTF-8?Q?a?b=20c?=.bpmn", "word with a ? inside"),
+        ("=?UTF-8?Q?a\u{a0}b?=", "word with a no-break space inside"),
     ] {
         assert!(Upload::from_bytes(bad, "x").is_err(), "{kind}: {bad:?}");
     }
@@ -831,6 +884,7 @@ async fn a_png_diagram_is_read_back_byte_for_byte() {
         ),
     )
     .await
+    .unwrap()
     .unwrap();
     assert_eq!(diagram.status().as_u16(), 200);
     assert_eq!(diagram.bytes().await.unwrap().to_vec(), png);

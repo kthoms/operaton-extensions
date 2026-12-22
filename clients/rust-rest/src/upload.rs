@@ -72,7 +72,8 @@ impl fmt::Display for UploadError {
 impl error::Error for UploadError {
     fn source(&self) -> Option<&(dyn error::Error + 'static)> {
         match self {
-            UploadError::Io(e) => Some(e),
+            // the text carries the message of the read error; the chain below it is the cause
+            UploadError::Io(e) => error::Error::source(e),
             _ => None,
         }
     }
@@ -110,7 +111,7 @@ impl Upload {
         if name.chars().any(char::is_control) {
             return Err(UploadError::ControlCharacter);
         }
-        if name.trim() != name {
+        if name.starts_with(is_space) || name.ends_with(is_space) {
             return Err(UploadError::EdgeWhitespace);
         }
         if has_encoded_word(&name) {
@@ -169,6 +170,13 @@ impl Upload {
     }
 }
 
+/// White space as the engine sees it: ASCII only. Measured: it keeps a name that starts or ends
+/// with U+00A0 or U+3000, and decodes `=?UTF-8?Q?a<U+00A0>b?=`, so Unicode spaces count neither
+/// as an edge nor as a separator here.
+fn is_space(c: char) -> bool {
+    c.is_ascii_whitespace()
+}
+
 /// Whether the name has an encoded word, whatever its charset: `=?charset?Q?text?=` or
 /// `=?charset?B?text?=` at the start or after white space (the text has no white space). The
 /// engine decodes charsets that other platforms do not know, so the charset is not looked up.
@@ -176,18 +184,14 @@ impl Upload {
 /// left alone and not refused here.
 fn has_encoded_word(name: &str) -> bool {
     name.match_indices("=?").any(|(start, _)| {
-        if !name[..start]
-            .chars()
-            .next_back()
-            .is_none_or(char::is_whitespace)
-        {
+        if !name[..start].chars().next_back().is_none_or(is_space) {
             return false;
         }
         let rest = &name[start + 2..];
         let Some((charset, after)) = rest.split_once('?') else {
             return false;
         };
-        if charset.is_empty() || charset.contains(char::is_whitespace) {
+        if charset.is_empty() || charset.contains(is_space) {
             return false;
         }
         let mut chars = after.chars();
@@ -196,6 +200,6 @@ fn has_encoded_word(name: &str) -> bool {
         }
         let text = chars.as_str();
         text.find("?=")
-            .is_some_and(|end| !text[..end].contains(char::is_whitespace))
+            .is_some_and(|end| !text[..end].contains(is_space))
     })
 }

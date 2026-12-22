@@ -447,7 +447,7 @@ pub async fn get_decision_requirements_definition_by_key_and_tenant_id(configura
 }
 
 /// Retrieves the diagram of a decision requirements definition.
-pub async fn get_decision_requirements_definition_diagram_by_id(configuration: &configuration::Configuration, params: GetDecisionRequirementsDefinitionDiagramByIdParams) -> Result<reqwest::Response, Error<GetDecisionRequirementsDefinitionDiagramByIdError>> {
+pub async fn get_decision_requirements_definition_diagram_by_id(configuration: &configuration::Configuration, params: GetDecisionRequirementsDefinitionDiagramByIdParams) -> Result<Option<reqwest::Response>, Error<GetDecisionRequirementsDefinitionDiagramByIdError>> {
 
     let uri_str = format!("{}/decision-requirements-definition/{id}/diagram", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
@@ -463,14 +463,17 @@ pub async fn get_decision_requirements_definition_diagram_by_id(configuration: &
     let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
-        Ok(resp)
+        if status == reqwest::StatusCode::NO_CONTENT {
+            return Ok(None);
+        }
+        Ok(Some(resp))
     } else {
         Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves the diagram of a decision requirements definition. Returns the diagram for the latest version of the decision requirements  definition which belongs to no tenant.
-pub async fn get_decision_requirements_definition_diagram_by_key(configuration: &configuration::Configuration, params: GetDecisionRequirementsDefinitionDiagramByKeyParams) -> Result<reqwest::Response, Error<GetDecisionRequirementsDefinitionDiagramByKeyError>> {
+pub async fn get_decision_requirements_definition_diagram_by_key(configuration: &configuration::Configuration, params: GetDecisionRequirementsDefinitionDiagramByKeyParams) -> Result<Option<reqwest::Response>, Error<GetDecisionRequirementsDefinitionDiagramByKeyError>> {
 
     let uri_str = format!("{}/decision-requirements-definition/key/{key}/diagram", configuration.base_path, key=crate::apis::path_segment(&params.key)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
@@ -486,14 +489,17 @@ pub async fn get_decision_requirements_definition_diagram_by_key(configuration: 
     let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
-        Ok(resp)
+        if status == reqwest::StatusCode::NO_CONTENT {
+            return Ok(None);
+        }
+        Ok(Some(resp))
     } else {
         Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves the diagram of a decision requirements definition. Returns the diagram of the latest version of the decision requirements  definition for a tenant.
-pub async fn get_decision_requirements_definition_diagram_by_key_and_tenant_id(configuration: &configuration::Configuration, params: GetDecisionRequirementsDefinitionDiagramByKeyAndTenantIdParams) -> Result<reqwest::Response, Error<GetDecisionRequirementsDefinitionDiagramByKeyAndTenantIdError>> {
+pub async fn get_decision_requirements_definition_diagram_by_key_and_tenant_id(configuration: &configuration::Configuration, params: GetDecisionRequirementsDefinitionDiagramByKeyAndTenantIdParams) -> Result<Option<reqwest::Response>, Error<GetDecisionRequirementsDefinitionDiagramByKeyAndTenantIdError>> {
 
     let uri_str = format!("{}/decision-requirements-definition/key/{key}/tenant-id/{tenant_id}/diagram", configuration.base_path, key=crate::apis::path_segment(&params.key)?, tenant_id=crate::apis::path_segment(&params.tenant_id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
@@ -509,7 +515,10 @@ pub async fn get_decision_requirements_definition_diagram_by_key_and_tenant_id(c
     let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
-        Ok(resp)
+        if status == reqwest::StatusCode::NO_CONTENT {
+            return Ok(None);
+        }
+        Ok(Some(resp))
     } else {
         Err(crate::http::error_response(resp).await)
     }
@@ -702,7 +711,7 @@ pub async fn get_decision_requirements_definitions(configuration: &configuration
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
             ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::DecisionRequirementsDefinitionDto&gt;`"))),
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::DecisionRequirementsDefinitionDto&gt;`")))),
         }

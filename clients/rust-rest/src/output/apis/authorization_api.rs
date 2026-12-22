@@ -459,9 +459,9 @@ pub async fn is_user_authorized(configuration: &configuration::Configuration, pa
     let uri_str = format!("{}/authorization/check", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    req_builder = req_builder.query(&[("permissionName", &params.permission_name.to_string())]);
-    req_builder = req_builder.query(&[("resourceName", &params.resource_name.to_string())]);
-    req_builder = req_builder.query(&[("resourceType", &params.resource_type.to_string())]);
+    req_builder = req_builder.query(&[("permissionName", &crate::apis::required_query("permissionName", params.permission_name.to_string())?)]);
+    req_builder = req_builder.query(&[("resourceName", &crate::apis::required_query("resourceName", params.resource_name.to_string())?)]);
+    req_builder = req_builder.query(&[("resourceType", &crate::apis::required_query("resourceType", params.resource_type.to_string())?)]);
     if let Some(ref param_value) = params.resource_id {
         req_builder = req_builder.query(&[("resourceId", &param_value.to_string())]);
     }
@@ -551,7 +551,7 @@ pub async fn query_authorizations(configuration: &configuration::Configuration, 
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
             ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::AuthorizationDto&gt;`"))),
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::AuthorizationDto&gt;`")))),
         }

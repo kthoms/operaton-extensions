@@ -31,6 +31,31 @@
 //! # }
 //! ```
 
+//! A misspelled field of a request cannot be sent: the request models are structs, so the name is
+//! checked by the compiler (`process_definition_ky` is not a field), where a plain JSON body would
+//! be accepted and the unknown filter ignored by the engine:
+//!
+//! ```compile_fail,E0560
+//! use operaton_rest_client::models::HistoricProcessInstanceQueryDto;
+//!
+//! let _ = HistoricProcessInstanceQueryDto {
+//!     process_definition_ky: Some(Some("order".to_owned())),
+//!     ..Default::default()
+//! };
+//! ```
+//!
+//! The same line with the right name compiles:
+//!
+//! ```
+//! use operaton_rest_client::models::HistoricProcessInstanceQueryDto;
+//!
+//! let query = HistoricProcessInstanceQueryDto {
+//!     process_definition_key: Some(Some("order".to_owned())),
+//!     ..Default::default()
+//! };
+//! assert_eq!(query.process_definition_key, Some(Some("order".to_owned())));
+//! ```
+
 #![deny(missing_docs)]
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used))]
@@ -40,6 +65,7 @@ mod constants;
 pub mod dates;
 mod error;
 mod http;
+mod strict;
 mod upload;
 
 // OpenAPI Generator's code: not formatted, not styled by clippy; the compiler still runs over it
@@ -52,7 +78,10 @@ pub use constants::{
     COMPATIBLE_OPERATON_MINORS, DEFAULT_BASE_URL, DEFAULT_TIMEOUT, OPERATON_REST_API_VERSION,
 };
 pub use dates::{date_value, format_date, parse_date, DateError};
-pub use error::{Error, ErrorEntity, PathParameterError, ResponseContent, UnreadableResponse};
+pub use error::{
+    Error, ErrorEntity, PathParameterError, QueryParameterError, ResponseContent,
+    UnreadableResponse,
+};
 
 // the crates whose types are in the signatures: the same versions as this crate uses
 pub use output::{apis, models};

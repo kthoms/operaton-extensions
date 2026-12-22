@@ -35,6 +35,15 @@ pub fn path_segment<T: AsRef<str>>(s: T) -> Result<String, crate::error::PathPar
     Ok(percent_encoding::utf8_percent_encode(s, PATH_ENCODING_SET).to_string())
 }
 
+/// A required query parameter: an empty string is refused, because the engine answers it with an
+/// empty result or an error that does not name the cause.
+pub fn required_query(name: &str, value: String) -> Result<String, crate::error::QueryParameterError> {
+    if value.is_empty() {
+        return Err(crate::error::QueryParameterError(name.to_owned()));
+    }
+    Ok(value)
+}
+
 /// Internal use only
 /// A content type supported by this client.
 enum ContentType {

@@ -220,7 +220,7 @@ async fn authentication_errors_binary_and_timeouts() -> Result<(), Box<dyn std::
         process_definition_api::GetProcessDefinitionDiagramByKeyParams::new(key.to_owned()),
     )
     .await?;
-    if diagram.status() != 204 {
+    if let Some(diagram) = diagram {
         let bytes = diagram.bytes().await?;
         println!("{} bytes", bytes.len());
     } else {

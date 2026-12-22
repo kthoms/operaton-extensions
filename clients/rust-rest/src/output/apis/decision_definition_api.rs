@@ -555,7 +555,7 @@ pub async fn evaluate_decision_by_id(configuration: &configuration::Configuratio
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
             ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;std::collections::HashMap&lt;String, models::VariableValueDto&gt;&gt;`"))),
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;std::collections::HashMap&lt;String, models::VariableValueDto&gt;&gt;`")))),
         }
@@ -590,7 +590,7 @@ pub async fn evaluate_decision_by_key(configuration: &configuration::Configurati
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
             ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;std::collections::HashMap&lt;String, models::VariableValueDto&gt;&gt;`"))),
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;std::collections::HashMap&lt;String, models::VariableValueDto&gt;&gt;`")))),
         }
@@ -625,7 +625,7 @@ pub async fn evaluate_decision_by_key_and_tenant(configuration: &configuration::
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
             ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;std::collections::HashMap&lt;String, models::VariableValueDto&gt;&gt;`"))),
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;std::collections::HashMap&lt;String, models::VariableValueDto&gt;&gt;`")))),
         }
@@ -737,7 +737,7 @@ pub async fn get_decision_definition_by_key_and_tenant_id(configuration: &config
 }
 
 /// Retrieves the diagram of a decision definition.
-pub async fn get_decision_definition_diagram(configuration: &configuration::Configuration, params: GetDecisionDefinitionDiagramParams) -> Result<reqwest::Response, Error<GetDecisionDefinitionDiagramError>> {
+pub async fn get_decision_definition_diagram(configuration: &configuration::Configuration, params: GetDecisionDefinitionDiagramParams) -> Result<Option<reqwest::Response>, Error<GetDecisionDefinitionDiagramError>> {
 
     let uri_str = format!("{}/decision-definition/{id}/diagram", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
@@ -753,14 +753,17 @@ pub async fn get_decision_definition_diagram(configuration: &configuration::Conf
     let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
-        Ok(resp)
+        if status == reqwest::StatusCode::NO_CONTENT {
+            return Ok(None);
+        }
+        Ok(Some(resp))
     } else {
         Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Returns the diagram for the latest version of the decision definition which belongs to no tenant
-pub async fn get_decision_definition_diagram_by_key(configuration: &configuration::Configuration, params: GetDecisionDefinitionDiagramByKeyParams) -> Result<reqwest::Response, Error<GetDecisionDefinitionDiagramByKeyError>> {
+pub async fn get_decision_definition_diagram_by_key(configuration: &configuration::Configuration, params: GetDecisionDefinitionDiagramByKeyParams) -> Result<Option<reqwest::Response>, Error<GetDecisionDefinitionDiagramByKeyError>> {
 
     let uri_str = format!("{}/decision-definition/key/{key}/diagram", configuration.base_path, key=crate::apis::path_segment(&params.key)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
@@ -776,14 +779,17 @@ pub async fn get_decision_definition_diagram_by_key(configuration: &configuratio
     let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
-        Ok(resp)
+        if status == reqwest::StatusCode::NO_CONTENT {
+            return Ok(None);
+        }
+        Ok(Some(resp))
     } else {
         Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Returns the XML of the latest version of the decision definition for tenant.
-pub async fn get_decision_definition_diagram_by_key_and_tenant(configuration: &configuration::Configuration, params: GetDecisionDefinitionDiagramByKeyAndTenantParams) -> Result<reqwest::Response, Error<GetDecisionDefinitionDiagramByKeyAndTenantError>> {
+pub async fn get_decision_definition_diagram_by_key_and_tenant(configuration: &configuration::Configuration, params: GetDecisionDefinitionDiagramByKeyAndTenantParams) -> Result<Option<reqwest::Response>, Error<GetDecisionDefinitionDiagramByKeyAndTenantError>> {
 
     let uri_str = format!("{}/decision-definition/key/{key}/tenant-id/{tenant_id}/diagram", configuration.base_path, key=crate::apis::path_segment(&params.key)?, tenant_id=crate::apis::path_segment(&params.tenant_id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
@@ -799,7 +805,10 @@ pub async fn get_decision_definition_diagram_by_key_and_tenant(configuration: &c
     let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
-        Ok(resp)
+        if status == reqwest::StatusCode::NO_CONTENT {
+            return Ok(None);
+        }
+        Ok(Some(resp))
     } else {
         Err(crate::http::error_response(resp).await)
     }
@@ -1013,7 +1022,7 @@ pub async fn get_decision_definitions(configuration: &configuration::Configurati
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
             ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::DecisionDefinitionDto&gt;`"))),
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::DecisionDefinitionDto&gt;`")))),
         }

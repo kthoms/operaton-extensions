@@ -96,7 +96,7 @@ impl<T> ResponseContent<T> {
             error_type,
             error_message,
             headers,
-            read_error: read_error.map(Arc::new),
+            read_error: read_error.map(|e| Arc::new(e.without_url())),
         }
     }
 
@@ -141,7 +141,8 @@ impl<T: fmt::Debug> fmt::Debug for ResponseContent<T> {
 pub struct UnreadableResponse {
     /// The HTTP status.
     pub status: reqwest::StatusCode,
-    /// The URL that was called.
+    /// The URL that was called, without user info, query and fragment (a filter value or a token
+    /// in a query would otherwise be in every log line that prints the error).
     pub url: String,
     /// The complete body (the part that arrived, when `read_error` is set).
     pub body: String,
@@ -196,6 +197,8 @@ pub enum Error<T> {
     Upload(UploadError),
     /// A path parameter that cannot be sent.
     PathParameter(PathParameterError),
+    /// A required query parameter that is empty: nothing was sent.
+    QueryParameter(QueryParameterError),
     /// The configuration cannot be used.
     Configuration(ConfigurationError),
     /// The engine answered with an error status (or with a redirect).
@@ -215,6 +218,44 @@ impl fmt::Display for PathParameterError {
 
 impl error::Error for PathParameterError {}
 
+/// A required query parameter that is an empty string: the engine answers `userId=` with an empty
+/// result or an error that does not name the cause, so it is refused before anything is sent.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QueryParameterError(pub(crate) String);
+
+impl QueryParameterError {
+    /// The name of the parameter that is empty.
+    pub fn name(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for QueryParameterError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "the required query parameter '{}' is empty", self.0)
+    }
+}
+
+impl error::Error for QueryParameterError {}
+
+/// A URL for a message: no user info, no query, no fragment.
+pub(crate) fn redact_url(url: &str) -> String {
+    match reqwest::Url::parse(url) {
+        Ok(parsed) => {
+            let mut text = format!("{}://", parsed.scheme());
+            if let Some(host) = parsed.host_str() {
+                text.push_str(host);
+            }
+            if let Some(port) = parsed.port() {
+                text.push_str(&format!(":{port}"));
+            }
+            text.push_str(parsed.path());
+            text
+        }
+        Err(_) => "<unparseable URL>".to_owned(),
+    }
+}
+
 impl<T> Error<T> {
     pub(crate) fn unreadable(
         status: reqwest::StatusCode,
@@ -225,7 +266,7 @@ impl<T> Error<T> {
     ) -> Self {
         Error::Unreadable(Box::new(UnreadableResponse {
             status,
-            url: url.to_owned(),
+            url: redact_url(url),
             body: body.to_owned(),
             source: Arc::new(source),
             headers: headers.clone(),
@@ -244,11 +285,11 @@ impl<T> Error<T> {
         use serde::de::Error as _;
         Error::Unreadable(Box::new(UnreadableResponse {
             status,
-            url: url.to_owned(),
+            url: redact_url(url),
             body: body.to_owned(),
             source: Arc::new(serde_json::Error::custom("the body ended early")),
             headers: headers.clone(),
-            read_error: Some(Arc::new(read_error)),
+            read_error: Some(Arc::new(read_error.without_url())),
         }))
     }
 
@@ -380,6 +421,7 @@ impl<T> fmt::Display for Error<T> {
             Error::Date(e) => write!(f, "error in date: {e}"),
             Error::Upload(e) => write!(f, "error in upload: {e}"),
             Error::PathParameter(e) => write!(f, "error in path parameter: {e}"),
+            Error::QueryParameter(e) => write!(f, "error in query parameter: {e}"),
             Error::Configuration(e) => write!(f, "error in configuration: {e}"),
             Error::ResponseError(response) => {
                 write!(f, "error in response: status code {}", response.status)?;
@@ -400,26 +442,36 @@ impl<T> fmt::Display for Error<T> {
 }
 
 impl<T: fmt::Debug> error::Error for Error<T> {
+    /// The text of every variant carries the message of its cause, so `source()` returns the chain
+    /// *below* it: a reporter that prints the text and then every source prints each message once.
+    /// The cause itself is in the variant (`Serde(e)`, `Io(e)`, ...).
     fn source(&self) -> Option<&(dyn error::Error + 'static)> {
         match self {
-            // the text of these two carries the chain of causes
             Error::Reqwest(_) | Error::Request(_) => None,
-            Error::Serde(e) => Some(e),
-            // the text carries the top message of the read error; the chain below it is the cause
+            Error::Serde(e) => error::Error::source(e),
             Error::Unreadable(r) => match &r.read_error {
                 Some(read_error) => error::Error::source(read_error.as_ref()),
-                None => Some(&*r.source),
+                None => error::Error::source(&*r.source),
             },
-            Error::Io(e) => Some(e),
-            Error::Date(e) => Some(e),
-            Error::Upload(e) => Some(e),
-            Error::PathParameter(e) => Some(e),
-            Error::Configuration(e) => Some(e),
+            Error::Io(e) => error::Error::source(e),
+            Error::Date(e) => error::Error::source(e),
+            Error::Upload(e) => error::Error::source(e),
+            Error::PathParameter(e) => error::Error::source(e),
+            Error::QueryParameter(e) => error::Error::source(e),
+            Error::Configuration(e) => error::Error::source(e),
             Error::ResponseError(r) => r
                 .read_error
                 .as_deref()
                 .and_then(|e| error::Error::source(e)),
         }
+    }
+}
+
+/// reqwest's errors carry the URL of the request, with its query and user info: it is removed, so
+/// that no text or `Debug` form of an error shows a filter value or a token.
+impl<T> From<reqwest::Error> for Error<T> {
+    fn from(e: reqwest::Error) -> Self {
+        Error::Reqwest(e.without_url())
     }
 }
 
@@ -434,11 +486,11 @@ macro_rules! from_error {
 }
 
 from_error! {
-    reqwest::Error => Reqwest,
     serde_json::Error => Serde,
     std::io::Error => Io,
     DateError => Date,
     UploadError => Upload,
     PathParameterError => PathParameter,
+    QueryParameterError => QueryParameter,
     ConfigurationError => Configuration,
 }

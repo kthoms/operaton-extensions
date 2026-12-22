@@ -487,9 +487,11 @@ async fn an_answer_that_cannot_be_read_names_status_url_and_body() {
             text.contains("200") && text.contains("/process-instance/x") && text.contains(body),
             "{text}"
         );
-        assert!(
-            std::error::Error::source(&error).is_some(),
-            "the parser's error is the cause"
+        // the parser's message is in the text once, its error in the field
+        assert_eq!(
+            text.matches(&response.source.to_string()).count(),
+            1,
+            "{text}"
         );
         assert_eq!(error.status().unwrap().as_u16(), 200);
     }
@@ -839,6 +841,7 @@ async fn binary_answers_arrive_byte_for_byte_and_forms_as_text() {
         process_definition_api::GetProcessDefinitionDiagramParams::new("d".to_owned()),
     )
     .await
+    .unwrap()
     .unwrap();
     assert_eq!(diagram.bytes().await.unwrap().to_vec(), bytes);
     assert_eq!(
@@ -1034,9 +1037,11 @@ async fn a_success_answer_that_is_valid_json_but_does_not_fit_is_an_unreadable_a
             r.url.ends_with("/version") && r.body == body,
             "{what}: {error}"
         );
-        assert!(
-            std::error::Error::source(&error).is_some(),
-            "the parser's error is the cause"
+        let text = error.to_string();
+        assert_eq!(
+            text.matches(&r.source.to_string()).count(),
+            1,
+            "{what}: {text}"
         );
     }
     // a date that is no date, in a typed property
@@ -1729,6 +1734,7 @@ async fn an_empty_binary_answer_is_an_empty_file_not_an_error() {
         process_definition_api::GetProcessDefinitionDiagramParams::new("d".to_owned()),
     )
     .await
+    .unwrap()
     .unwrap();
     assert_eq!(diagram.status().as_u16(), 200);
     assert!(diagram.bytes().await.unwrap().is_empty());
@@ -1858,6 +1864,7 @@ async fn a_cut_short_success_answer_is_an_error_for_every_operation_kind() {
             process_definition_api::GetProcessDefinitionDiagramParams::new("d".to_owned()),
         )
         .await
+        .unwrap()
         .unwrap();
         assert!(response.bytes().await.is_err(), "binary, stall={stall}");
     }
@@ -2147,7 +2154,7 @@ async fn the_cause_of_a_cut_short_error_answer_is_not_printed_twice() {
         Error::ResponseError(r) => r.read_error.as_ref().unwrap().to_string(),
         other => panic!("{other}"),
     };
-    assert!(printed.matches(&top).count() <= 1, "{printed}");
+    assert_eq!(printed.matches(&top).count(), 1, "{printed}");
 }
 
 #[tokio::test]
@@ -2289,13 +2296,7 @@ async fn doubles_arrive_exactly() {
 #[test]
 fn upload_names_the_engine_would_change_are_refused() {
     use operaton_rest_client::UploadError;
-    for name in [
-        " lead.txt",
-        "trail.txt ",
-        "   ",
-        "\u{a0}x.bpmn",
-        "x.bpmn\u{2003}",
-    ] {
+    for name in [" lead.txt", "trail.txt ", "   "] {
         assert!(
             matches!(
                 Upload::from_bytes(name, "x"),
@@ -2314,6 +2315,9 @@ fn upload_names_the_engine_would_change_are_refused() {
         "=?x-MacRoman?q?a?=",
         "=?CESU-8?b?YQ==?=",
         "=?no-such-charset?Q?a?=.bpmn",
+        // the engine decodes this one (stored as `a?b`): a Unicode space is no white space
+        "=?UTF-8?Q?a\u{a0}b?=",
+        "=?UTF-8?Q?a\u{3000}b?=.bpmn",
     ] {
         assert!(
             matches!(Upload::from_bytes(name, "x"), Err(UploadError::EncodedWord)),
@@ -2336,6 +2340,12 @@ fn upload_names_the_engine_would_change_are_refused() {
         "100%22.bpmn",
         "it''s.bpmn",
         "a=b.bpmn",
+        // the engine keeps these unchanged: only ASCII white space is cut off or separates words
+        "\u{a0}x.txt",
+        "x.txt\u{a0}",
+        "\u{3000}x.txt",
+        "x.txt\u{2003}",
+        "a\u{a0}=?UTF-8?Q?b?=.txt",
     ] {
         Upload::from_bytes(name, "x").unwrap_or_else(|e| panic!("{name:?}: {e}"));
     }
@@ -2452,7 +2462,7 @@ async fn the_user_agent_is_checked_by_name_and_arrives_byte_for_byte() {
 
 #[tokio::test]
 async fn the_clients_of_a_configuration_for_requests_of_our_own() {
-    // default headers of client_builder are sent by client() to any host, and client() has no deadline
+    // default headers of client_builder are sent by client() to any host, and client() has the deadline of client_builder only
     let (url, request) = capture().await;
     let configuration = Configuration::builder()
         .base_url("http://127.0.0.1:9")
@@ -2554,6 +2564,43 @@ async fn a_timeout_or_user_agent_set_in_client_builder_has_no_effect() {
 }
 
 #[tokio::test]
+async fn after_no_timeout_the_timeout_of_client_builder_applies_to_calls_and_own_requests() {
+    let server = stub().await;
+    Mock::given(wiremock::matchers::any())
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_raw(r#"{"version":"2"}"#, "application/json")
+                .set_delay(Duration::from_millis(1500)),
+        )
+        .mount(&server)
+        .await;
+    let configuration = Configuration::builder()
+        .base_url(server.uri())
+        .no_timeout()
+        .client_builder(|b| b.timeout(Duration::from_millis(300)))
+        .build()
+        .unwrap();
+    let started = std::time::Instant::now();
+    let error = version_api::get_rest_api_version(&configuration)
+        .await
+        .unwrap_err();
+    assert!(error.is_timeout(), "{error}");
+    assert!(started.elapsed() < Duration::from_millis(1200));
+    let own = configuration.client().get(server.uri()).send().await;
+    assert!(
+        own.unwrap_err().is_timeout(),
+        "an own request ends by the same timeout"
+    );
+    // without one in client_builder an own request has no deadline of its own
+    let plain = Configuration::builder()
+        .base_url(server.uri())
+        .timeout(Duration::from_millis(300))
+        .build()
+        .unwrap();
+    plain.client().get(server.uri()).send().await.unwrap();
+}
+
+#[tokio::test]
 async fn an_unreadable_success_answer_keeps_its_headers() {
     let server = stub().await;
     Mock::given(wiremock::matchers::any())
@@ -2588,4 +2635,535 @@ async fn an_unreadable_success_answer_keeps_its_headers() {
         error.headers().unwrap().get("x-request-id").unwrap(),
         "req-42"
     );
+}
+
+/// A server that answers every request on every connection with the given status line.
+async fn raw_status_server(status_line: &'static str) -> String {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        loop {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            tokio::spawn(async move {
+                let mut request = Vec::new();
+                let mut buffer = [0u8; 4096];
+                while !request.windows(4).any(|w| w == b"\r\n\r\n") {
+                    match socket.read(&mut buffer).await {
+                        Ok(0) | Err(_) => return,
+                        Ok(n) => request.extend_from_slice(&buffer[..n]),
+                    }
+                }
+                let body = r#"{"version":"2.2.2"}"#;
+                let _ = socket
+                    .write_all(
+                        format!("HTTP/1.1 {status_line}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len())
+                            .as_bytes(),
+                    )
+                    .await;
+            });
+        }
+    });
+    format!("http://127.0.0.1:{port}")
+}
+
+#[tokio::test]
+async fn every_status_outside_2xx_is_an_error_whatever_the_kind_of_operation() {
+    for status in [
+        "101 Switching Protocols",
+        "600 Odd",
+        "999 Odd",
+        "304 Not Modified",
+    ] {
+        let url = raw_status_server(status).await;
+        let configuration = Configuration::new(url).unwrap();
+        let code: u16 = status[..3].parse().unwrap();
+        // a model
+        let model = version_api::get_rest_api_version(&configuration).await;
+        // no content
+        let none = process_instance_api::delete_process_instance(
+            &configuration,
+            process_instance_api::DeleteProcessInstanceParams::new("x".to_owned()),
+        )
+        .await;
+        // the raw response
+        let raw = process_definition_api::get_process_definition_diagram(
+            &configuration,
+            process_definition_api::GetProcessDefinitionDiagramParams::new("x".to_owned()),
+        )
+        .await;
+        for (kind, status_seen) in [
+            ("model", model.err().map(|e| e.status())),
+            ("no content", none.err().map(|e| e.status())),
+            ("raw", raw.err().map(|e| e.status())),
+        ] {
+            assert_eq!(
+                status_seen.map(|s| s.map(|s| s.as_u16())),
+                Some(Some(code)),
+                "{kind} with {status}"
+            );
+        }
+    }
+}
+
+/// What a reporter prints: the text, then every source.
+fn printed<E: std::error::Error>(error: &E) -> String {
+    let mut printed = error.to_string();
+    let mut cause = error.source();
+    while let Some(c) = cause {
+        printed.push_str(&format!(" <- {c}"));
+        cause = c.source();
+    }
+    printed
+}
+
+#[tokio::test]
+async fn no_variant_prints_the_message_of_its_cause_twice() {
+    // Serde, Io, Upload, Configuration: the message of the cause is in the text once
+    let serde = serde_json::from_str::<i32>("x").unwrap_err();
+    let io = std::io::Error::other("disk on fire");
+    let configuration = Configuration::new("").unwrap_err();
+    let missing = Upload::from_path("/nonexistent-dir/x.bin")
+        .await
+        .unwrap_err();
+    let missing_message = match &missing {
+        operaton_rest_client::UploadError::Io(e) => e.to_string(),
+        other => panic!("{other}"),
+    };
+    let causes = [
+        (serde.to_string(), Error::<()>::Serde(serde)),
+        (io.to_string(), Error::<()>::Io(io)),
+        (missing_message, Error::<()>::Upload(missing)),
+        (
+            configuration.to_string(),
+            Error::<()>::Configuration(configuration),
+        ),
+    ];
+    for (message, error) in causes {
+        let text = printed(&error);
+        assert_eq!(text.matches(&message).count(), 1, "{text}");
+    }
+    // an answer that cannot be read: the parser's message is in the text once
+    let server = stub().await;
+    answer(&server, 200, "application/json", "{").await;
+    let error = version_api::get_rest_api_version(&configuration_for(&server))
+        .await
+        .unwrap_err();
+    let Error::Unreadable(unreadable) = &error else {
+        panic!("{error}")
+    };
+    let parser = unreadable.source.to_string();
+    let text = printed(&error);
+    assert_eq!(text.matches(&parser).count(), 1, "{text}");
+    // a path parameter
+    let error = process_instance_api::delete_process_instance(
+        &configuration_for(&server),
+        process_instance_api::DeleteProcessInstanceParams::new(String::new()),
+    )
+    .await
+    .unwrap_err();
+    let text = printed(&error);
+    assert_eq!(text.matches("is empty").count(), 1, "{text}");
+}
+
+fn configuration_for(server: &MockServer) -> Configuration {
+    configuration(server)
+}
+
+fn default_header(name: &'static str, value: &[u8]) -> reqwest::header::HeaderMap {
+    [(
+        reqwest::header::HeaderName::from_static(name),
+        reqwest::header::HeaderValue::from_bytes(value).unwrap(),
+    )]
+    .into_iter()
+    .collect()
+}
+
+fn header_lines(request: &[u8]) -> Vec<String> {
+    let end = request
+        .windows(4)
+        .position(|w| w == b"\r\n\r\n")
+        .unwrap_or(request.len());
+    request[..end]
+        .split(|b| *b == b'\n')
+        .map(|line| {
+            String::from_utf8_lossy(line)
+                .trim_end_matches('\r')
+                .to_lowercase()
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn a_default_content_type_does_not_damage_a_json_or_a_multipart_body() {
+    for default in [
+        "application/json",
+        "text/plain",
+        "application/x-www-form-urlencoded",
+    ] {
+        // a multipart operation still goes out as multipart with its boundary
+        let (url, request) = capture().await;
+        let configuration = Configuration::builder()
+            .base_url(url)
+            .client_builder(move |b| {
+                b.default_headers(default_header("content-type", default.as_bytes()))
+            })
+            .build()
+            .unwrap();
+        let _ = deployment_api::create_deployment(
+            &configuration,
+            deployment_api::CreateDeploymentParams {
+                data: Some(Upload::from_bytes("a.bpmn", "<x/>").unwrap()),
+                ..Default::default()
+            },
+        )
+        .await;
+        let lines = header_lines(&request.await.unwrap());
+        let types: Vec<_> = lines
+            .iter()
+            .filter(|l| l.starts_with("content-type:"))
+            .collect();
+        assert_eq!(types.len(), 1, "{default}: {lines:?}");
+        assert!(
+            types[0].starts_with("content-type: multipart/form-data; boundary="),
+            "{default}: {types:?}"
+        );
+        // a JSON operation still goes out as JSON
+        let (url, request) = capture().await;
+        let configuration = Configuration::builder()
+            .base_url(url)
+            .client_builder(move |b| {
+                b.default_headers(default_header("content-type", default.as_bytes()))
+            })
+            .build()
+            .unwrap();
+        let _ = task_api::complete(
+            &configuration,
+            task_api::CompleteParams::new("t".to_owned()),
+        )
+        .await;
+        let lines = header_lines(&request.await.unwrap());
+        let types: Vec<_> = lines
+            .iter()
+            .filter(|l| l.starts_with("content-type:"))
+            .collect();
+        assert_eq!(types.len(), 1, "{default}: {lines:?}");
+        assert_eq!(types[0], "content-type: application/json", "{default}");
+    }
+}
+
+#[tokio::test]
+async fn a_header_value_outside_ascii_arrives_as_the_bytes_that_were_given_or_is_refused() {
+    // the client sets no header from text outside ASCII itself: the user agent is refused by name
+    // (see the user agent test) and basic credentials are base64 of UTF-8; a default header of
+    // client_builder goes out with exactly the bytes of its HeaderValue (here UTF-8), never as `?`
+    let (url, request) = capture().await;
+    let configuration = Configuration::builder()
+        .base_url(url)
+        .client_builder(|b| b.default_headers(default_header("x-owner", "Müller".as_bytes())))
+        .build()
+        .unwrap();
+    version_api::get_rest_api_version(&configuration)
+        .await
+        .unwrap();
+    let request = request.await.unwrap();
+    let wanted = "x-owner: Müller".as_bytes();
+    assert!(
+        request.windows(wanted.len()).any(|w| w == wanted),
+        "{}",
+        String::from_utf8_lossy(&request)
+    );
+    assert!(!String::from_utf8_lossy(&request).contains("M?ller"));
+    assert!(Configuration::builder()
+        .base_url("http://h")
+        .user_agent("Müller")
+        .build()
+        .is_err());
+    assert!(Configuration::builder()
+        .base_url("http://h")
+        .basic_auth("Müller", "pä€")
+        .build()
+        .is_ok());
+}
+
+#[tokio::test]
+async fn messages_about_a_url_show_no_user_info_and_no_query() {
+    for url in [
+        "http://user:secret-pw@127.0.0.1:9/r",
+        "http://127.0.0.1:9/r?token=secret-q",
+        "http://127.0.0.1:9/r#secret-f",
+    ] {
+        let message = Configuration::new(url).unwrap_err().to_string();
+        for secret in ["secret", "user:"] {
+            assert!(!message.contains(secret), "{url}: {message}");
+        }
+    }
+    let closed = {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        listener.local_addr().unwrap().port()
+    };
+    let configuration = Configuration::new(format!("http://127.0.0.1:{closed}")).unwrap();
+    let params = || task_api::GetTasksParams {
+        assignee: Some("secret-assignee".to_owned()),
+        ..Default::default()
+    };
+    let error = task_api::get_tasks(&configuration, params())
+        .await
+        .unwrap_err();
+    let shown = format!("{error} {error:?}");
+    assert!(!shown.contains("secret-assignee"), "{shown}");
+    // an answer that cannot be read
+    let server = stub().await;
+    answer(&server, 200, "application/json", "{").await;
+    let error = task_api::get_tasks(&Configuration::new(server.uri()).unwrap(), params())
+        .await
+        .unwrap_err();
+    let shown = format!("{error} {error:?}");
+    assert!(!shown.contains("secret-assignee"), "{shown}");
+    let Error::Unreadable(unreadable) = &error else {
+        panic!("{error}")
+    };
+    assert!(unreadable.url.ends_with("/task"), "{}", unreadable.url);
+    // a body that ends early
+    let url = cut_answer("HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{", false).await;
+    let error = task_api::get_tasks(&Configuration::new(url).unwrap(), params())
+        .await
+        .unwrap_err();
+    let shown = format!("{error} {error:?}");
+    assert!(!shown.contains("secret-assignee"), "{shown}");
+}
+
+#[tokio::test]
+async fn an_array_is_refused_where_a_nested_model_is_due() {
+    let server = stub().await;
+    let c = configuration(&server);
+    // a list of models: `[[]]` is not a list with one empty model
+    for (body, what) in [("[[]]", "list item"), ("[{},[]]", "second list item")] {
+        server.reset().await;
+        answer(&server, 200, "application/json", body).await;
+        assert!(
+            matches!(
+                process_instance_api::get_process_instances(&c, Default::default()).await,
+                Err(Error::Unreadable(_))
+            ),
+            "{what}"
+        );
+        assert!(
+            matches!(
+                deployment_api::get_deployments(&c, Default::default()).await,
+                Err(Error::Unreadable(_))
+            ),
+            "{what}"
+        );
+    }
+    // a map of models
+    server.reset().await;
+    answer(
+        &server,
+        200,
+        "application/json",
+        r#"{"id":"d","deployedProcessDefinitions":{"a":[]}}"#,
+    )
+    .await;
+    assert!(matches!(
+        deployment_api::create_deployment(&c, Default::default()).await,
+        Err(Error::Unreadable(_))
+    ));
+    // a model in a field of a model
+    server.reset().await;
+    answer(
+        &server,
+        200,
+        "application/json",
+        r#"{"operatonFormRef":[]}"#,
+    )
+    .await;
+    assert!(matches!(
+        task_api::get_task(&c, task_api::GetTaskParams::new("t".to_owned())).await,
+        Err(Error::Unreadable(_))
+    ));
+    // objects, an empty list and a null still read
+    server.reset().await;
+    answer(&server, 200, "application/json", r#"[{},{}]"#).await;
+    assert_eq!(
+        process_instance_api::get_process_instances(&c, Default::default())
+            .await
+            .unwrap()
+            .len(),
+        2
+    );
+    server.reset().await;
+    answer(&server, 200, "application/json", "[]").await;
+    assert!(deployment_api::get_deployments(&c, Default::default())
+        .await
+        .unwrap()
+        .is_empty());
+    server.reset().await;
+    answer(
+        &server,
+        200,
+        "application/json",
+        r#"{"operatonFormRef":{"key":"k"},"id":"t"}"#,
+    )
+    .await;
+    let task = task_api::get_task(&c, task_api::GetTaskParams::new("t".to_owned()))
+        .await
+        .unwrap();
+    assert_eq!(
+        task.operaton_form_ref.unwrap().key,
+        Some(Some("k".to_owned()))
+    );
+}
+
+#[tokio::test]
+async fn header_names_of_an_answer_are_looked_up_without_regard_to_case_also_on_an_error() {
+    let server = stub().await;
+    for (status, body, content_type) in [
+        (503, "{}", "application/json"),
+        (200, "<html>", "text/html"),
+        (302, "", "text/plain"),
+    ] {
+        server.reset().await;
+        Mock::given(wiremock::matchers::any())
+            .respond_with(
+                ResponseTemplate::new(status)
+                    .insert_header("RETRY-after", "17")
+                    .insert_header("x-Request-ID", "abc")
+                    .set_body_raw(body.as_bytes().to_vec(), content_type),
+            )
+            .mount(&server)
+            .await;
+        let error = version_api::get_rest_api_version(&configuration(&server))
+            .await
+            .unwrap_err();
+        let headers = error.headers().unwrap();
+        for name in ["retry-after", "Retry-After", "RETRY-AFTER", "rEtRy-AfTeR"] {
+            assert_eq!(headers.get(name).unwrap(), "17", "{status}: {name}");
+        }
+        for name in ["x-request-id", "X-Request-Id", "X-REQUEST-ID"] {
+            assert_eq!(headers.get(name).unwrap(), "abc", "{status}: {name}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_token_cleared_while_calls_run_never_goes_out_as_an_empty_bearer() {
+    let server = stub().await;
+    answer(&server, 200, "application/json", r#"{"version":"2"}"#).await;
+    let with_token = Configuration::builder()
+        .base_url(server.uri())
+        .bearer_token("tok-1")
+        .build()
+        .unwrap();
+    let mut calls = Vec::new();
+    for round in 0..40 {
+        let configuration = with_token.clone();
+        calls.push(tokio::spawn(async move {
+            version_api::get_rest_api_version(&configuration)
+                .await
+                .unwrap();
+        }));
+        // while the calls run, other copies change their credentials (a configuration is
+        // immutable: the copies are new values, the calls keep the credentials they started with)
+        if round % 2 == 0 {
+            let cleared = with_token.without_credentials();
+            assert!(!cleared.has_bearer_token());
+            let renewed = with_token.with_bearer_token("tok-2").unwrap();
+            assert!(renewed.has_bearer_token());
+        }
+        tokio::task::yield_now().await;
+    }
+    for call in calls {
+        call.await.unwrap();
+    }
+    let sent = requests(&server).await;
+    assert_eq!(sent.len(), 40);
+    for request in &sent {
+        assert_eq!(
+            request
+                .headers
+                .get("authorization")
+                .unwrap()
+                .to_str()
+                .unwrap(),
+            "Bearer tok-1"
+        );
+    }
+}
+
+#[tokio::test]
+async fn an_empty_required_query_string_is_refused_before_anything_is_sent() {
+    use operaton_rest_client::apis::{
+        authorization_api, historic_process_instance_api, identity_api,
+    };
+    let server = stub().await;
+    answer(&server, 200, "application/json", "{}").await;
+    let c = configuration(&server);
+    refused(
+        identity_api::get_group_info(&c, identity_api::GetGroupInfoParams::new(String::new()))
+            .await
+            .unwrap_err(),
+        "userId",
+    );
+    refused(
+        authorization_api::is_user_authorized(
+            &c,
+            authorization_api::IsUserAuthorizedParams::new(String::new(), "r".to_owned(), 0),
+        )
+        .await
+        .unwrap_err(),
+        "permissionName",
+    );
+    refused(
+        authorization_api::is_user_authorized(
+            &c,
+            authorization_api::IsUserAuthorizedParams::new("READ".to_owned(), String::new(), 0),
+        )
+        .await
+        .unwrap_err(),
+        "resourceName",
+    );
+    refused(
+        historic_process_instance_api::get_historic_process_instance_duration_report(
+            &c,
+            historic_process_instance_api::GetHistoricProcessInstanceDurationReportParams::new(
+                String::new(),
+                "month".to_owned(),
+            ),
+        )
+        .await
+        .unwrap_err(),
+        "reportType",
+    );
+    refused(
+        historic_process_instance_api::get_historic_process_instance_duration_report(
+            &c,
+            historic_process_instance_api::GetHistoricProcessInstanceDurationReportParams::new(
+                "duration".to_owned(),
+                String::new(),
+            ),
+        )
+        .await
+        .unwrap_err(),
+        "periodUnit",
+    );
+    assert!(requests(&server).await.is_empty(), "a request went out");
+    // a value that is there is sent, an integer 0 included
+    let _ = authorization_api::is_user_authorized(
+        &c,
+        authorization_api::IsUserAuthorizedParams::new("READ".to_owned(), "r".to_owned(), 0),
+    )
+    .await;
+    let sent = requests(&server).await;
+    assert_eq!(
+        sent[0].url.query(),
+        Some("permissionName=READ&resourceName=r&resourceType=0")
+    );
+}
+
+fn refused<T: std::fmt::Debug>(error: Error<T>, name: &str) {
+    match error {
+        Error::QueryParameter(e) => assert_eq!(e.name(), name),
+        other => panic!("{name}: {other:?}"),
+    }
 }

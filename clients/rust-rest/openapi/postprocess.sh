@@ -84,6 +84,10 @@ regex_replace 0 'crate::apis::urlencode\((?!params\.)' '' "${APIS[@]}"
 regex_replace 292 'crate::apis::urlencode\(params\.([A-Za-z0-9_]+)\)' 'crate::apis::path_segment(&params.\1)?' "${APIS[@]}"
 ! grep -q 'urlencode' "${APIS[@]}" || { echo "postprocess: a path parameter is not encoded by path_segment" >&2; exit 1; }
 
+# ---- required query parameters: an empty string is refused (src/error.rs QueryParameterError);
+# the six required ones are 5 strings and the integer resourceType, whose text is never empty
+regex_replace 6 '^    req_builder = req_builder\.query\(&\[\("([A-Za-z]+)", &params\.((?:r#)?[a-z0-9_]+)\.to_string\(\)\)\]\);' '    req_builder = req_builder.query(&[("\1", &crate::apis::required_query("\1", params.\2.to_string())?)]);' "${APIS[@]}"
+
 # ---- answers that cannot be read: status, URL and body in the error, the parser's error as its cause
 replace 399 '    let status = resp.status();
 ' '    let status = resp.status();
@@ -258,6 +262,49 @@ if done != 9:
     sys.exit(f"postprocess: expected 9 operations with an optional answer, found {done}")
 PY
 
+# ---- 204 of the nine diagram operations (document: 200 with an image next to 204 without one): the
+# result is an Option<reqwest::Response> like the other 204 operations, None for "no content"
+python3 - "$GEN" <<'PY'
+import sys
+
+OPERATIONS = {
+    "decision_definition_api": [
+        "get_decision_definition_diagram", "get_decision_definition_diagram_by_key",
+        "get_decision_definition_diagram_by_key_and_tenant",
+    ],
+    "decision_requirements_definition_api": [
+        "get_decision_requirements_definition_diagram_by_id", "get_decision_requirements_definition_diagram_by_key",
+        "get_decision_requirements_definition_diagram_by_key_and_tenant_id",
+    ],
+    "process_definition_api": [
+        "get_process_definition_diagram", "get_process_definition_diagram_by_key",
+        "get_process_definition_diagram_by_key_and_tenant_id",
+    ],
+}
+done = 0
+for api, names in OPERATIONS.items():
+    path = f"{sys.argv[1]}/apis/{api}.rs"
+    text = open(path, encoding="utf-8").read()
+    for name in names:
+        start = text.find(f"\npub async fn {name}(")
+        if start < 0:
+            sys.exit(f"postprocess: {name} is not in {api}")
+        end = text.index("\n}\n", start)
+        body = text[start:end]
+        for old, new in [
+            (") -> Result<reqwest::Response, Error<", ") -> Result<Option<reqwest::Response>, Error<"),
+            ("        Ok(resp)\n", "        if status == reqwest::StatusCode::NO_CONTENT {\n            return Ok(None);\n        }\n        Ok(Some(resp))\n"),
+        ]:
+            if body.count(old) != 1:
+                sys.exit(f"postprocess: {name}: expected 1 x {old!r}, found {body.count(old)}")
+            body = body.replace(old, new)
+        text = text[:start] + body + text[end:]
+        done += 1
+    open(path, "w", encoding="utf-8").write(text)
+if done != 9:
+    sys.exit(f"postprocess: expected 9 diagram operations, found {done}")
+PY
+
 # ---- forms: the document gives the rendered and deployed forms as application/xhtml+xml, which the
 # generator treats as a download; they are text, as the stack traces (text/plain) are
 python3 - "$GEN" <<'PY'
@@ -428,6 +475,86 @@ lines += ["    calls", "}", ""]
 pathlib.Path(sys.argv[3]).write_text("\n".join(lines), encoding="utf-8")
 PY
 
+# ---- the operations whose answer may be "no content" (tests/no_content): derived from the document,
+# so that an operation that a later document gives a 204 next to its 200 cannot keep a result type
+# that has no room for "nothing". Every operation that the document gives both a 2xx with a body and
+# a 204 must return an Option in the generated code (the three that every engine minor answers with
+# 204 without documenting it are in the list above); the test calls each of them with a stub that
+# answers 204
+mkdir -p "$OUT/tests/no_content"
+python3 - "$GEN" "$OUT/../openapi.json" "$OUT/tests/no_content/operations.rs" <<'PY'
+import json
+import pathlib
+import re
+import sys
+
+document = json.load(open(sys.argv[2], encoding="utf-8"))
+documented = set()
+for item in document["paths"].values():
+    for method, operation in item.items():
+        if method not in ("get", "post", "put", "delete"):
+            continue
+        codes = operation["responses"]
+        if "204" in codes and any(c.startswith("2") and c != "204" for c in codes):
+            documented.add(re.sub(r"(?<!^)(?=[A-Z])", "_", operation["operationId"]).lower())
+
+signature = re.compile(
+    r"^pub async fn ([a-z0-9_]+)\(configuration: &configuration::Configuration(, params: ([A-Za-z0-9]+))?\) -> Result<(Option<)?",
+    re.MULTILINE,
+)
+optional, found = [], set()
+for path in sorted(pathlib.Path(sys.argv[1]).glob("apis/*_api.rs")):
+    text = path.read_text(encoding="utf-8")
+    for match in signature.finditer(text):
+        function, params, is_option = match.group(1), match.group(3), match.group(4)
+        found.add(function)
+        if not is_option:
+            continue
+        fields = []
+        if params:
+            struct = re.search(r"pub struct " + params + r" \{\n(.*?)\n\}\n", text, re.S)
+            fields = re.findall(r"^    pub ((?:r#)?[a-z0-9_]+): (.+?),?$", struct.group(1), re.M)
+        required = [kind for _, kind in fields if not kind.startswith("Option<")]
+        optional.append((path.stem, function, params, required))
+missing = documented - found
+if missing:
+    sys.exit(f"postprocess: documented 204 operations that are not generated: {sorted(missing)}")
+without_option = documented - {function for _, function, _, _ in optional}
+if without_option:
+    sys.exit(f"postprocess: operations with a 200 and a 204 whose result is not an Option: {sorted(without_option)}")
+if len(optional) != 18 or len(documented) != 15:
+    sys.exit(f"postprocess: expected 15 documented and 18 optional results, found {len(documented)} and {len(optional)}")
+header = open(f"{sys.argv[1]}/apis/mod.rs", encoding="utf-8").read().split("\n\n", 1)[0]
+lines = [
+    header,
+    "",
+    "//! Generated by `openapi/postprocess.sh`: every operation whose answer may be no content (the 15 that the",
+    "//! document gives a 204 next to a 2xx with a body, and the three that every engine answers with 204",
+    "//! without saying so), called with a stub that answers 204. Do not edit.",
+    "",
+    "#![allow(deprecated, clippy::all)]",
+    "",
+    "use operaton_rest_client::{apis, Configuration};",
+    "",
+    "/// The operations that answered `Ok(None)` and those that did not.",
+    "pub async fn call_all(configuration: &Configuration) -> Vec<(&'static str, bool)> {",
+    "    let mut results = Vec::new();",
+]
+for module, function, params, required in optional:
+    arguments = ""
+    if params:
+        if required:
+            args = ", ".join('"x".to_owned()' if kind == "String" else "0" for kind in required)
+            arguments = f", apis::{module}::{params}::new({args})"
+        else:
+            arguments = f", apis::{module}::{params}::default()"
+    lines.append(
+        f'    results.push(("{module}::{function}", matches!(apis::{module}::{function}(configuration{arguments}).await, Ok(None))));'
+    )
+lines += ["    results", "}", ""]
+pathlib.Path(sys.argv[3]).write_text("\n".join(lines), encoding="utf-8")
+PY
+
 # ---- models that carry a password do not show it in their Debug form: every field whose name
 # contains "password" is printed as [REDACTED] (the set of models is asserted)
 python3 - "$GEN" <<'PY'
@@ -482,7 +609,8 @@ replace 114 '    if !status.is_client_error() && !status.is_server_error() {
     } else {' "${APIS[@]}"
 
 # ---- an operation that returns a model reads an object: a JSON array ("[]", "["x"]") would be read
-# by a derived struct as a sequence of its fields, so it is refused (`http::parse_model`)
+# by a derived struct as a sequence of its fields, so it is refused wherever a model is due, at the
+# top and nested (`http::parse_model`, src/strict.rs)
 python3 - "$GEN" <<'PY'
 import glob
 import re
@@ -503,6 +631,10 @@ for path in sorted(glob.glob(sys.argv[1] + "/apis/*_api.rs")):
 if found != 163:
     sys.exit(f"postprocess: expected 163 operations that return a model, found {found}")
 PY
+
+# ---- the same for the answers that are lists, maps or untyped values (96 reads): every JSON answer
+# is read by `http::parse_model`, which also refuses an array where a nested model is due
+replace 96 'serde_json::from_str(&content)' 'crate::http::parse_model(&content)' "${APIS[@]}"
 
 # ---- the headers of an unreadable answer are in its error
 replace 773 'Error::unreadable(status, &url, &content,' 'Error::unreadable(status, &url, &headers, &content,' "${APIS[@]}"

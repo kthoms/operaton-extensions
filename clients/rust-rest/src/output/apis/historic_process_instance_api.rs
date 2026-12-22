@@ -563,8 +563,8 @@ pub async fn get_historic_process_instance_duration_report(configuration: &confi
     let uri_str = format!("{}/history/process-instance/report", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    req_builder = req_builder.query(&[("reportType", &params.report_type.to_string())]);
-    req_builder = req_builder.query(&[("periodUnit", &params.period_unit.to_string())]);
+    req_builder = req_builder.query(&[("reportType", &crate::apis::required_query("reportType", params.report_type.to_string())?)]);
+    req_builder = req_builder.query(&[("periodUnit", &crate::apis::required_query("periodUnit", params.period_unit.to_string())?)]);
     if let Some(ref param_value) = params.process_definition_id_in {
         req_builder = req_builder.query(&[("processDefinitionIdIn", &param_value.to_string())]);
     }
@@ -596,7 +596,7 @@ pub async fn get_historic_process_instance_duration_report(configuration: &confi
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
             ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::DurationReportResultDto&gt;`"))),
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::DurationReportResultDto&gt;`")))),
         }
@@ -795,7 +795,7 @@ pub async fn get_historic_process_instances(configuration: &configuration::Confi
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
             ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::HistoricProcessInstanceDto&gt;`"))),
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::HistoricProcessInstanceDto&gt;`")))),
         }
@@ -1023,7 +1023,7 @@ pub async fn query_historic_process_instances(configuration: &configuration::Con
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
             ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::HistoricProcessInstanceDto&gt;`"))),
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::HistoricProcessInstanceDto&gt;`")))),
         }

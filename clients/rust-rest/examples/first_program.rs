@@ -16,7 +16,7 @@
 //! `http://localhost:8080/engine-rest`; run it with `cargo run --example first_program`.
 
 use operaton_rest_client::apis::{deployment_api, process_definition_api, task_api};
-use operaton_rest_client::serde_json::json;
+use operaton_rest_client::serde_json::{self, json};
 use operaton_rest_client::{models, Configuration, Upload};
 
 const BPMN: &str = r#"<?xml version="1.0" encoding="UTF-8"?>

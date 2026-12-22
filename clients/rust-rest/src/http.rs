@@ -27,7 +27,8 @@ pub(crate) enum SendError {
     Request(reqwest::Error),
     /// No answer.
     Reqwest(reqwest::Error),
-    /// A redirect (not followed) or another answer that the chokepoint has already read.
+    /// An answer outside 2xx, 4xx and 5xx (a redirect that is not followed, an informational
+    /// status that ends the exchange, 600 or 999) that the chokepoint has already read.
     Response(Box<ResponseContent<()>>),
 }
 
@@ -42,8 +43,10 @@ impl<T> From<SendError> for Error<T> {
 }
 
 /// Adds the credentials and the deadline to a request the generated code has built and sends it.
-/// A 3xx answer is an error: a write that was redirected has not happened, and a redirect must not
-/// carry the body to another host (the client of a configuration never follows one).
+/// Every status outside 2xx is an error of the call: 4xx and 5xx are read by the generated code
+/// (it picks the typed entity of the status), every other one (3xx, 1xx such as 101, 600, 999) is
+/// read here. A write that was redirected has not happened, and a redirect must not carry the body
+/// to another host (the client of a configuration never follows one).
 pub(crate) async fn send(
     configuration: &Configuration,
     mut request: reqwest::RequestBuilder,
@@ -57,13 +60,16 @@ pub(crate) async fn send(
     if let Some(timeout) = configuration.timeout {
         request = request.timeout(timeout);
     }
-    let request = request.build().map_err(SendError::Request)?;
+    let request = request
+        .build()
+        .map_err(|e| SendError::Request(e.without_url()))?;
     let response = configuration
         .client
         .execute(request)
         .await
-        .map_err(SendError::Reqwest)?;
-    if response.status().is_redirection() {
+        .map_err(|e| SendError::Reqwest(e.without_url()))?;
+    let status = response.status();
+    if !status.is_success() && !status.is_client_error() && !status.is_server_error() {
         return Err(SendError::Response(Box::new(read_content(response).await)));
     }
     Ok(response)
@@ -245,17 +251,14 @@ pub(crate) async fn refuse_html<T>(
     ))
 }
 
-/// Reads the JSON of an operation that returns a model. A derived struct also reads a JSON array
-/// (as a sequence of its fields, each of them optional), so `[]` would be an `Ok` model without any
-/// content: an array is refused.
+/// Reads the JSON of an answer. A derived struct also reads a JSON array (as a sequence of its
+/// fields, each of them optional), so `[]` would be an `Ok` model without any content, and `[[]]`
+/// a list with one: an array is refused wherever a model is due, at the top and nested.
 pub(crate) fn parse_model<T: serde::de::DeserializeOwned>(
     content: &str,
 ) -> Result<T, serde_json::Error> {
-    use serde::de::Error as _;
-    if content.trim_start().starts_with('[') {
-        return Err(serde_json::Error::custom(
-            "expected a JSON object, found an array",
-        ));
-    }
-    serde_json::from_str(content)
+    let mut deserializer = serde_json::Deserializer::from_str(content);
+    let value = T::deserialize(crate::strict::Strict(&mut deserializer))?;
+    deserializer.end()?;
+    Ok(value)
 }

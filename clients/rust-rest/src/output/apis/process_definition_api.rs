@@ -1488,7 +1488,7 @@ pub async fn get_activity_statistics(configuration: &configuration::Configuratio
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
             ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::ActivityStatisticsResultDto&gt;`"))),
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::ActivityStatisticsResultDto&gt;`")))),
         }
@@ -1531,7 +1531,7 @@ pub async fn get_activity_statistics_by_process_definition_key(configuration: &c
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
             ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::ActivityStatisticsResultDto&gt;`"))),
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::ActivityStatisticsResultDto&gt;`")))),
         }
@@ -1574,7 +1574,7 @@ pub async fn get_activity_statistics_by_process_definition_key_and_tenant_id(con
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
             ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::ActivityStatisticsResultDto&gt;`"))),
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::ActivityStatisticsResultDto&gt;`")))),
         }
@@ -1857,7 +1857,7 @@ pub async fn get_process_definition_by_key(configuration: &configuration::Config
 }
 
 /// Retrieves the diagram of a process definition.  If the process definition's deployment contains an image resource with the same file name as the process definition, the deployed image will be returned by the Get Diagram endpoint. Example: `someProcess.bpmn` and `someProcess.png`. Supported file extentions for the image are: `svg`, `png`, `jpg`, and `gif`.
-pub async fn get_process_definition_diagram(configuration: &configuration::Configuration, params: GetProcessDefinitionDiagramParams) -> Result<reqwest::Response, Error<GetProcessDefinitionDiagramError>> {
+pub async fn get_process_definition_diagram(configuration: &configuration::Configuration, params: GetProcessDefinitionDiagramParams) -> Result<Option<reqwest::Response>, Error<GetProcessDefinitionDiagramError>> {
 
     let uri_str = format!("{}/process-definition/{id}/diagram", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
@@ -1873,14 +1873,17 @@ pub async fn get_process_definition_diagram(configuration: &configuration::Confi
     let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
-        Ok(resp)
+        if status == reqwest::StatusCode::NO_CONTENT {
+            return Ok(None);
+        }
+        Ok(Some(resp))
     } else {
         Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves the diagram for the latest version of the process definition which belongs to no tenant.  If the process definition's deployment contains an image resource with the same file name as the process definition, the deployed image will be returned by the Get Diagram endpoint. Example: `someProcess.bpmn` and `someProcess.png`. Supported file extentions for the image are: `svg`, `png`, `jpg`, and `gif`.
-pub async fn get_process_definition_diagram_by_key(configuration: &configuration::Configuration, params: GetProcessDefinitionDiagramByKeyParams) -> Result<reqwest::Response, Error<GetProcessDefinitionDiagramByKeyError>> {
+pub async fn get_process_definition_diagram_by_key(configuration: &configuration::Configuration, params: GetProcessDefinitionDiagramByKeyParams) -> Result<Option<reqwest::Response>, Error<GetProcessDefinitionDiagramByKeyError>> {
 
     let uri_str = format!("{}/process-definition/key/{key}/diagram", configuration.base_path, key=crate::apis::path_segment(&params.key)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
@@ -1896,14 +1899,17 @@ pub async fn get_process_definition_diagram_by_key(configuration: &configuration
     let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
-        Ok(resp)
+        if status == reqwest::StatusCode::NO_CONTENT {
+            return Ok(None);
+        }
+        Ok(Some(resp))
     } else {
         Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves the diagram for the latest version of the process definition for tenant.  If the process definition's deployment contains an image resource with the same file name as the process definition, the deployed image will be returned by the Get Diagram endpoint. Example: `someProcess.bpmn` and `someProcess.png`. Supported file extentions for the image are: `svg`, `png`, `jpg`, and `gif`.
-pub async fn get_process_definition_diagram_by_key_and_tenant_id(configuration: &configuration::Configuration, params: GetProcessDefinitionDiagramByKeyAndTenantIdParams) -> Result<reqwest::Response, Error<GetProcessDefinitionDiagramByKeyAndTenantIdError>> {
+pub async fn get_process_definition_diagram_by_key_and_tenant_id(configuration: &configuration::Configuration, params: GetProcessDefinitionDiagramByKeyAndTenantIdParams) -> Result<Option<reqwest::Response>, Error<GetProcessDefinitionDiagramByKeyAndTenantIdError>> {
 
     let uri_str = format!("{}/process-definition/key/{key}/tenant-id/{tenant_id}/diagram", configuration.base_path, key=crate::apis::path_segment(&params.key)?, tenant_id=crate::apis::path_segment(&params.tenant_id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
@@ -1919,7 +1925,10 @@ pub async fn get_process_definition_diagram_by_key_and_tenant_id(configuration: 
     let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
-        Ok(resp)
+        if status == reqwest::StatusCode::NO_CONTENT {
+            return Ok(None);
+        }
+        Ok(Some(resp))
     } else {
         Err(crate::http::error_response(resp).await)
     }
@@ -1962,7 +1971,7 @@ pub async fn get_process_definition_statistics(configuration: &configuration::Co
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
             ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::ProcessDefinitionStatisticsResultDto&gt;`"))),
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::ProcessDefinitionStatisticsResultDto&gt;`")))),
         }
@@ -2104,7 +2113,7 @@ pub async fn get_process_definitions(configuration: &configuration::Configuratio
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
             ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::ProcessDefinitionDto&gt;`"))),
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::ProcessDefinitionDto&gt;`")))),
         }
@@ -2445,7 +2454,7 @@ pub async fn get_start_form_variables(configuration: &configuration::Configurati
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
             ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`"))),
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`")))),
         }
@@ -2485,7 +2494,7 @@ pub async fn get_start_form_variables_by_key(configuration: &configuration::Conf
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
             ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`"))),
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`")))),
         }
@@ -2525,7 +2534,7 @@ pub async fn get_start_form_variables_by_key_and_tenant_id(configuration: &confi
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
             ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`"))),
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`")))),
         }
@@ -2559,7 +2568,7 @@ pub async fn get_static_called_process_definitions(configuration: &configuration
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
             ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::CalledProcessDefinitionDto&gt;`"))),
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::CalledProcessDefinitionDto&gt;`")))),
         }

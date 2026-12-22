@@ -238,9 +238,10 @@ impl Configuration {
     /// files in one deployment). It never follows redirects. The credentials of the configuration
     /// and its user agent are not added to what you send with it, **but the default headers that
     /// `client_builder` set are** (an API key, an `Authorization`): do not send a request of your own
-    /// to another host with it when those headers carry a secret. It has **no deadline**: set one on
-    /// every request (`.timeout(Duration::from_secs(30))`), the configuration's `timeout()` is only
-    /// applied to the calls of this crate.
+    /// to another host with it when those headers carry a secret. Its deadline is the one that
+    /// `client_builder` set, if any (the configuration's `timeout()` is only applied to the calls of
+    /// this crate), so a request of your own has none unless you set `.timeout(...)` in
+    /// `client_builder` or on the request.
     pub fn client(&self) -> &reqwest::Client {
         &self.client
     }
@@ -374,10 +375,13 @@ impl ConfigurationBuilder {
     /// Changes the `reqwest::ClientBuilder` the configuration's HTTP client is built from: a
     /// proxy, root certificates, default headers (an API key for a gateway), pool settings. The
     /// redirect policy is set **after** your function runs and is never "follow": a 3xx is an error
-    /// of the call, whatever you set. A `timeout` and a `user_agent` set in the function have **no
-    /// effect** on the calls of this crate: they are set on every request from the configuration
-    /// (`ConfigurationBuilder::timeout`, `ConfigurationBuilder::user_agent`). There is no way to pass a ready-made `reqwest::Client`, which
-    /// could follow redirects; to give one client other credentials use the `with_*` methods of
+    /// of the call, whatever you set. A `user_agent` set in the function has **no effect** on the
+    /// calls of this crate (the one of [`user_agent`](Self::user_agent) is set on every request). A
+    /// `timeout` set in it has no effect while the configuration has one (the default, or
+    /// [`timeout`](Self::timeout)); after [`no_timeout`](Self::no_timeout) it is the deadline of the
+    /// calls, and of every request of your own through `Configuration::client()`, which makes it
+    /// the simplest way to give those a deadline. There is no way to pass a ready-made
+    /// `reqwest::Client`, which could follow redirects; to give one client other credentials use the `with_*` methods of
     /// [`Configuration`].
     pub fn client_builder(
         mut self,

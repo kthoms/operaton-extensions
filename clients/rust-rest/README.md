@@ -38,8 +38,8 @@ Needs an engine on `http://localhost:8080/engine-rest` (`docker run --rm -p 127.
 
 ```rust
 use operaton_rest_client::apis::{deployment_api, process_definition_api, task_api};
+use operaton_rest_client::serde_json::{self, json};
 use operaton_rest_client::{models, Configuration, Upload};
-use operaton_rest_client::serde_json::json;
 
 const BPMN: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
@@ -77,7 +77,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }))?;
     let instance = process_definition_api::start_process_instance_by_key(
         &configuration,
-        process_definition_api::StartProcessInstanceByKeyParams { start_process_instance_dto: Some(start), ..process_definition_api::StartProcessInstanceByKeyParams::new("hello".to_owned()) },
+        process_definition_api::StartProcessInstanceByKeyParams {
+            start_process_instance_dto: Some(start),
+            ..process_definition_api::StartProcessInstanceByKeyParams::new("hello".to_owned())
+        },
     )
     .await?;
     let instance_id = instance.id.flatten().ok_or("the instance has no id")?;
@@ -98,13 +101,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("task {:?} created at {:?}", task.name, task.created);
     task_api::complete(
         &configuration,
-        task_api::CompleteParams { complete_task_dto: Some(models::CompleteTaskDto::new()), ..task_api::CompleteParams::new(task_id) },
+        task_api::CompleteParams {
+            complete_task_dto: Some(models::CompleteTaskDto::new()),
+            ..task_api::CompleteParams::new(task_id)
+        },
     )
     .await?;
 
     deployment_api::delete_deployment(
         &configuration,
-        deployment_api::DeleteDeploymentParams { cascade: Some(true), ..deployment_api::DeleteDeploymentParams::new(deployment_id.to_owned()) },
+        deployment_api::DeleteDeploymentParams {
+            cascade: Some(true),
+            ..deployment_api::DeleteDeploymentParams::new(deployment_id.to_owned())
+        },
     )
     .await?;
     println!("done");
@@ -112,9 +121,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-The modules of `operaton_rest_client::apis` are the tags of the API (`process_definition_api`, `process_instance_api`, `task_api`, `historic_process_instance_api`, `external_task_api`, `message_api`, ...), their functions the operation ids in snake case. **Every function takes the `&Configuration` and one struct with its parameters** (`task_api::GetTasksParams`, named after the function): the path parameters and the required query parameters are plain fields, the optional ones are `Option`s, and the one form to write a call is `Params { optional: value, ..Params::new(required) }`: **a struct with a required parameter has no `Default`** (a forgotten `user_id` would be sent as `""`, a forgotten `resource_type` as `0`), it has `new(required...)` with exactly the required fields; a struct without a required parameter has `Default`, so `..Default::default()` leaves its optional ones unset. A parameter that a later document adds is a new `Option` field: a call written in this form (ending with `..Params::new(...)` or `..Default::default()`) keeps compiling, a literal that names every field does not, because the structs are not `#[non_exhaustive]`. The README writes its calls in that form. (The README's first program and `examples/first_program.rs` are such calls.)
+The modules of `operaton_rest_client::apis` are the tags of the API (`process_definition_api`, `process_instance_api`, `task_api`, `historic_process_instance_api`, `external_task_api`, `message_api`, ...), their functions the operation ids in snake case. **Every function takes the `&Configuration` and one struct with its parameters** (`task_api::GetTasksParams`, named after the function): the path parameters and the required query parameters are plain fields, the optional ones are `Option`s, and the one form to write a call is `Params { optional: value, ..Params::new(required) }`: **a struct with a required parameter has no `Default`** (a forgotten `user_id` would be an empty string, which is refused before anything is sent, a forgotten `resource_type` would be sent as `0`), it has `new(required...)` with exactly the required fields; a struct without a required parameter has `Default`, so `..Default::default()` leaves its optional ones unset. A parameter that a later document adds is a new `Option` field: a call written in this form (ending with `..Params::new(...)` or `..Default::default()`) keeps compiling, a literal that names every field does not, because the structs are not `#[non_exhaustive]`. The README writes its calls in that form. (The README's first program and `examples/first_program.rs` are such calls.)
 
 ```rust
+use operaton_rest_client::apis::task_api;
+
 let tasks = task_api::get_tasks(
     &configuration,
     task_api::GetTasksParams { assignee: Some("demo".to_owned()), max_results: Some(10), ..Default::default() },
@@ -129,6 +140,8 @@ A call returns the answer already read as a model (`models::...`). The propertie
 The engine's REST API is open by default. Basic authentication or a bearer token (for example behind a gateway) are options of the builder and are added to every call. Basic credentials are sent as UTF-8 (the engine decodes them as UTF-8); a bearer token must be printable ASCII without spaces. Credentials need https outside a local engine: over http they are sent in the clear.
 
 ```rust
+use operaton_rest_client::Configuration;
+
 let open = Configuration::new("http://localhost:8080/engine-rest")?;
 
 let basic = Configuration::builder()
@@ -151,6 +164,8 @@ Dates are `chrono::DateTime<FixedOffset>`, in both directions. The engine reads 
 The date filters of `GET /task` (`due_date`, `due_after`, `due_before`, `follow_up_*`, `created_*`, `updated_after`) and the `dueDates` of `GET /job` are plain strings in the OpenAPI document: pass them through `format_date`; any other form is answered with 400. A date inside an untyped `serde_json::Value` (the `value` of a `Date` variable) is whatever you put in: use `date_value`, not `serde_json::to_value(date)`.
 
 ```rust
+use operaton_rest_client::apis::task_api;
+use operaton_rest_client::serde_json::{self, json};
 use operaton_rest_client::chrono::DateTime;
 use operaton_rest_client::{date_value, format_date, parse_date};
 
@@ -184,6 +199,10 @@ let when = date_value(&due)?; // "2030-01-23T13:42:42.123+0530"
 A variable is `{ value, type, valueInfo }`, and the type decides how the engine stores the value. **A date value needs `"type": "Date"`**: without a type the engine stores it as a String. `value` is a `serde_json::Value`: 64-bit integers (`Long`) keep their digits, doubles stay doubles, `null` stays `null`, a string that looks like a date stays a string, and the text of a `Json` variable is not parsed (pass `Some(false)` as `deserialize_values` to get it as text). The untyped values of the history (`variableValue` of `GET /history/variable-instance`, historic details, decision instances) accept and return a string, a number or a boolean; a string in the query is sent as it is. NaN and infinity cannot be part of a `serde_json::Value`, so they cannot be sent.
 
 ```rust
+use operaton_rest_client::apis::{process_definition_api, process_instance_api};
+use operaton_rest_client::models;
+use operaton_rest_client::serde_json::{self, json};
+
 let start: models::StartProcessInstanceDto = serde_json::from_value(json!({
     "variables": {
         "customer": { "value": "ACME", "type": "String" },
@@ -212,9 +231,12 @@ let serial = variables["serial"].value.clone().flatten(); // Some(Number(9007199
 
 ### Errors
 
-A call the engine answers outside 2xx returns `Error::ResponseError` with the status, the complete body and, when the body is the engine's error, its `type` and `message`; `status()`, `body()`, `engine_type()` and `engine_message()` read them. A body that is not JSON, such as the page of a proxy, stays in `body()`. The headers of **every** error answer are kept (`ResponseContent::headers`, or `error.headers()`: `Retry-After`, `WWW-Authenticate`, `Location`); their values are not in the text or `Debug` form of an error (a `Set-Cookie` or a token in `Location`), only their names. The typed body `entity` is chosen by the HTTP status the document lists for the operation (`GetProcessInstanceError::Status404` for a 404), never by trial; a status the document does not list has no `entity`, but `error_type` and the message are still read. If the answer's body is cut short (the connection drops, or it stalls until the timeout), the error still carries the status, the part of the body that arrived and the read error as its `source()`. A success answer that is not what the model says (HTML from a proxy, broken JSON, valid JSON of the wrong shape (a JSON array, a string or a number where a model is due included: `[]` is not an empty model), an empty body, bytes that are not UTF-8, a charset other than UTF-8) returns `Error::Unreadable`, never an empty list or map, with status, URL, body, **the headers of the answer** (`Error::headers()`, never in the text or `Debug` form) and the parser's error as its cause. The same error says a body that ends early (a success answer cut short, also for text and no-content operations; the part that arrived is the body, `read_error` is the reason, and `is_timeout()` tells a deadline). Other variants: `Reqwest` (no answer: connection, DNS, TLS, timeout; the text carries the cause once and `source()` ends there), `Request` (the request could not be built, so **nothing was sent**: a date the engine's form cannot carry in a body, an invalid header), `Date`, `Upload`, `PathParameter`, `Configuration`, `Serde`, `Io`. The public structs and enums of the crate (`Configuration`, `Error`, `ResponseContent`, `UnreadableResponse`, `UploadError`) are `#[non_exhaustive]`: a variant or field that a later version adds is not a breaking change; match with a wildcard arm.
+A call the engine answers outside 2xx returns `Error::ResponseError` with the status, the complete body and, when the body is the engine's error, its `type` and `message`; `status()`, `body()`, `engine_type()` and `engine_message()` read them. A body that is not JSON, such as the page of a proxy, stays in `body()`. The headers of **every** error answer are kept (`ResponseContent::headers`, or `error.headers()`: `Retry-After`, `WWW-Authenticate`, `Location`); their values are not in the text or `Debug` form of an error (a `Set-Cookie` or a token in `Location`), only their names. The typed body `entity` is chosen by the HTTP status the document lists for the operation (`GetProcessInstanceError::Status404` for a 404), never by trial; a status the document does not list has no `entity`, but `error_type` and the message are still read. If the answer's body is cut short (the connection drops, or it stalls until the timeout), the error still carries the status, the part of the body that arrived and the read error (`ResponseContent::read_error`; its message is in the text). A success answer that is not what the model says (HTML from a proxy, broken JSON, valid JSON of the wrong shape (a JSON array, a string or a number where a model is due included: `[]` is not an empty model, `[[]]` is not a list with one, and an array in the place of a nested model is refused as well: the check is made for every model at every depth), an empty body, bytes that are not UTF-8, a charset other than UTF-8) returns `Error::Unreadable`, never an empty list or map, with status, URL, body, **the headers of the answer** (`Error::headers()`, never in the text or `Debug` form) and the parser's error (its message once in the text, the error itself in `UnreadableResponse::source`). The same error says a body that ends early (a success answer cut short, also for text and no-content operations; the part that arrived is the body, `read_error` is the reason, and `is_timeout()` tells a deadline). The text of every variant carries the message of its cause once, and `source()` returns the chain below it, so that a reporter that prints the text and every source prints no message twice; the cause itself is in the variant. Other variants: `Reqwest` (no answer: connection, DNS, TLS, timeout; the text carries the cause once and `source()` ends there), `Request` (the request could not be built, so **nothing was sent**: a date the engine's form cannot carry in a body, an invalid header), `Date`, `Upload`, `PathParameter`, `QueryParameter`, `Configuration`, `Serde`, `Io`. No text or `Debug` form of an error shows a URL's user info or query (a filter value, a token in a query): reqwest's own copy of the URL is removed from the errors, `UnreadableResponse::url` has no query, fragment or user info, and the refusal messages of a base URL do not repeat it. Header names of an answer are looked up without regard to case, an error answer included (`error.headers().get("retry-after")`). The public structs and enums of the crate (`Configuration`, `Error`, `ResponseContent`, `UnreadableResponse`, `UploadError`) are `#[non_exhaustive]`: a variant or field that a later version adds is not a breaking change; match with a wildcard arm.
 
 ```rust
+use operaton_rest_client::apis::process_instance_api;
+use operaton_rest_client::Error;
+
 match process_instance_api::get_process_instance(
     &configuration,
     process_instance_api::GetProcessInstanceParams::new("does-not-exist".to_owned()),
@@ -232,27 +254,30 @@ match process_instance_api::get_process_instance(
 }
 ```
 
-**Redirects are not followed.** A 3xx answer is returned as `Error::ResponseError` with its status and headers (`Location`): a write that was redirected to a login page has not happened, and a redirect would carry your variables and headers to another host. The client is built without redirects, **also when you change its settings**: `client_builder` takes a function that changes the `reqwest::ClientBuilder` the library creates (a proxy, root certificates, a connection pool, default headers), and the redirect policy is set after it, so a `redirect(Policy::limited(10))` in it has no effect; a test sends a write to a 302, 307 and 308 with such a function. There is no option to pass a ready-made `reqwest::Client`, because its redirect policy cannot be read back. Default headers set in `client_builder` are sent but never appear in the `Debug` form of the configuration.
+**Redirects are not followed.** A 3xx answer is returned as `Error::ResponseError` with its status and headers (`Location`): a write that was redirected to a login page has not happened, and a redirect would carry your variables and headers to another host. The client is built without redirects, **also when you change its settings**: `client_builder` takes a function that changes the `reqwest::ClientBuilder` the library creates (a proxy, root certificates, a connection pool, default headers), and the redirect policy is set after it, so a `redirect(Policy::limited(10))` in it has no effect; a test sends a write to a 302, 307 and 308 with such a function. There is no option to pass a ready-made `reqwest::Client`, because its redirect policy cannot be read back. Default headers set in `client_builder` are sent but never appear in the `Debug` form of the configuration. A default `Content-Type` never damages a body: the type of a JSON body and the boundary of a multipart body are set on the request and win over a default header (with `Content-Type: text/plain` as a default, an upload still goes out as `multipart/form-data; boundary=...`, a test checks it for a JSON and a multipart operation). A header value outside ASCII goes out as the bytes of its `HeaderValue` (UTF-8 when you build it from a `&str` with `from_bytes`), never as `?`; the client sets no such header itself: a user agent outside ASCII is refused by name and basic credentials are sent as UTF-8.
 
-**Path parameters.** An empty value, `.` and `..` are refused with `Error::PathParameter` before a request is sent, because a URL parser resolves them (`delete_process_instance_variable(&configuration, DeleteProcessInstanceVariableParams::new(id, "..".to_owned()))` would have deleted the process instance). Any other character is percent-encoded and stays in its one segment.
+**Path parameters.** An empty value, `.` and `..` are refused with `Error::PathParameter` before a request is sent, because a URL parser resolves them (`delete_process_instance_variable(&configuration, DeleteProcessInstanceVariableParams::new(id, "..".to_owned()))` would have deleted the process instance). Any other character is percent-encoded and stays in its one segment. A required query parameter that is an empty string is refused the same way, with `Error::QueryParameter` (`GetGroupInfoParams::new(String::new())` would send `userId=`, which the engine answers with an empty result; an empty `reportType`, `periodUnit`, `permissionName` or `resourceName` is an error of the engine's, and an empty one is never meant). A lone surrogate, which some languages can put in a string, cannot occur: `String` and `&str` hold valid Unicode only, so there is nothing to refuse.
 
-**Raw answers.** The operations that return the `reqwest::Response` (diagrams, binary variables, deployment resources) return an error for a 4xx or 5xx status (and a 3xx, see above) like all others, but any 2xx is `Ok`: look at `status()` (204 means no content) before you read the body, as the snippet above does.
+**Raw answers.** The operations that return the `reqwest::Response` (diagrams, binary variables, deployment resources) return an error for **every status outside 2xx** like all others (4xx and 5xx, a 3xx that is not followed, and a 1xx such as 101, a 600 or a 999 as well), but any 2xx is `Ok`: look at `status()` before you read the body (a 204 of a binary variable or a deployment resource has none). The nine diagram operations return `Option<reqwest::Response>` instead, `None` for 204.
 
-**Answers without content.** `complete`, `submit`, `deliver_message`, the filter's single result and the error details of an external task are documented with a body and as 204 without one: they return an `Option`, `None` for 204. Three text operations are not documented with a 204 but answer one on every minor when there is nothing to show (`get_stacktrace` of a job without a failure, `get_stacktrace_historic_job_log` of a creation entry, `get_error_details_historic_external_task_log` of an entry without details): they return `Option<String>` too, `None` for 204, never an error or an empty string.
+**Answers without content.** `complete`, `submit`, `deliver_message`, the filter's single result, the error details of an external task and the nine diagram operations are documented with a body and as 204 without one: they return an `Option` (`Option<reqwest::Response>` for a diagram), `None` for 204. A test derives the list from the document: every operation that it gives a 204 next to a 2xx with a body must return an `Option`, and each of them answers `Ok(None)` to a 204. Three text operations are not documented with a 204 but answer one on every minor when there is nothing to show (`get_stacktrace` of a job without a failure, `get_stacktrace_historic_job_log` of a creation entry, `get_error_details_historic_external_task_log` of an entry without details): they return `Option<String>` too, `None` for 204, never an error or an empty string.
 
 ### Binary data and uploads
 
-Answers that are bytes (diagrams, deployed resources, binary and file variables) are returned as the `reqwest::Response`: read them with `bytes()`, byte for byte, and look at `status()` (204: the deployment has no image). Stack traces, error details and the forms are returned as text, **exactly as the engine sent them**: a deployed `.form` file (JSON) is not parsed and printed again (an integration test compares the text).
+Answers that are bytes (diagrams, deployed resources, binary and file variables) are returned as the `reqwest::Response`: read them with `bytes()`, byte for byte, and look at `status()`; a diagram operation returns `None` when the deployment has no image (204). Stack traces, error details and the forms are returned as text, **exactly as the engine sent them**: a deployed `.form` file (JSON) is not parsed and printed again (an integration test compares the text).
 
-Uploading takes a file **with a name**, which the engine stores as the resource name: `Upload::from_bytes(name, bytes)` from memory, `Upload::from_path(path).await` from a file (named after it, read completely into memory). Names that the engine would change are refused before anything is sent: an empty name, a control character (a line break would end the header), white space at either end (the engine cuts it off, `UploadError::EdgeWhitespace`), a quote or a backslash (stored with the escape character of the multipart header, `UploadError::QuoteOrBackslash`) and an encoded word (`=?UTF-8?Q?a=20b?=`, decoded by the engine up to the first `?=`, a `?` inside included) at the start or after white space (`UploadError::EncodedWord`; the charset is not looked up, every `=?charset?Q?text?=` and `=?charset?B?text?=` is refused whatever the charset, without claiming that the engine decodes each of them). Inner spaces, umlauts, `/`, `;`, `%22`, `\'\'` and a word inside a name (`a=?UTF-8?Q?b?=`) arrive unchanged: an integration test reads the resource names back on every minor; `media_type` sets the content type, compared without case when the answer is read. `Debug` of an `Upload` shows its name and length, not its bytes.
+Uploading takes a file **with a name**, which the engine stores as the resource name: `Upload::from_bytes(name, bytes)` from memory, `Upload::from_path(path).await` from a file (named after it, read completely into memory). Names that the engine would change are refused before anything is sent: an empty name, a control character (a line break would end the header), ASCII white space at either end (the engine cuts it off, `UploadError::EdgeWhitespace`; a no-break space or an ideographic space at an end is kept by the engine and is not refused), a quote or a backslash (stored with the escape character of the multipart header, `UploadError::QuoteOrBackslash`) and an encoded word (`=?UTF-8?Q?a=20b?=`, decoded by the engine up to the first `?=`, a `?` inside included) at the start or after ASCII white space (`UploadError::EncodedWord`; the charset is not looked up, every `=?charset?Q?text?=` and `=?charset?B?text?=` is refused whatever the charset, a Unicode space inside the text included, because the engine decodes it; this also refuses a few forms that the engine leaves alone (a lower-case `q`, a language tag, broken Base64, an unknown charset), because which of them it decodes depends on the charset and the minor). Inner spaces, umlauts, a no-break space at an end or before a word, `/`, `;`, `%22`, `''` and a word inside a name (`a=?UTF-8?Q?b?=`) arrive unchanged: an integration test reads the resource names back on every minor; `media_type` sets the content type, compared without case when the answer is read. `Debug` of an `Upload` shows its name and length, not its bytes.
 
 ```rust
+use operaton_rest_client::apis::{deployment_api, process_definition_api, process_instance_api};
+use operaton_rest_client::Upload;
+
 let diagram = process_definition_api::get_process_definition_diagram_by_key(
     &configuration,
     process_definition_api::GetProcessDefinitionDiagramByKeyParams::new(key),
 )
 .await?;
-if diagram.status() != 204 {
+if let Some(diagram) = diagram {
     let bytes = diagram.bytes().await?;
     println!("{} bytes", bytes.len());
 }
@@ -278,9 +303,11 @@ deployment_api::create_deployment(
 
 ### Timeouts
 
-Every call has a deadline that also covers reading the answer: **30 seconds** by default (`DEFAULT_TIMEOUT`). `timeout(duration)` changes it, `no_timeout()` removes it; a zero timeout and one that is no point in time are refused. A call that runs out of time returns an error whose `is_timeout()` is true: `Error::Reqwest` while the answer is awaited, `Error::Unreadable` (status and the part of the body that arrived) while a success body is read, `Error::ResponseError` while an error body is read; `Error::is_timeout()` asks all three. The deadline is set on every request of the crate: a `timeout` that you set inside `client_builder` has no effect. There are no retries.
+Every call has a deadline that also covers reading the answer: **30 seconds** by default (`DEFAULT_TIMEOUT`). `timeout(duration)` changes it, `no_timeout()` removes it; a zero timeout and one that is no point in time are refused. A call that runs out of time returns an error whose `is_timeout()` is true: `Error::Reqwest` while the answer is awaited, `Error::Unreadable` (status and the part of the body that arrived) while a success body is read, `Error::ResponseError` while an error body is read; `Error::is_timeout()` asks all three. The configuration's timeout is set on every request of the crate and wins: a `timeout` that you set inside `client_builder` has no effect while there is one. After `no_timeout()` the one from `client_builder` applies to the calls (and to every request of your own through `client()`, which makes it the simplest way to give those a deadline). There are no retries.
 
 ```rust
+use operaton_rest_client::apis::version_api;
+use operaton_rest_client::Configuration;
 use std::time::Duration;
 
 let quick = Configuration::builder().base_url(url).timeout(Duration::from_secs(5)).build()?;
@@ -291,12 +318,12 @@ let version = version_api::get_rest_api_version(&quick).await?;
 
 ### What the engine does with a body field it does not know
 
-It ignores it, on every verified minor: `POST /history/process-instance/count` with `{"noSuchField": "x"}` counts as with `{}` (an integration test proves it on each minor). So a filter that a newer engine knows and an older one does not **widens the result** on the older one instead of failing: check the minor you run against before you rely on a new filter. The typed models of this client cannot carry an unknown field; the test sends one with the configuration's client.
+It ignores it, on every verified minor: `POST /history/process-instance/count` with `{"noSuchField": "x"}` counts as with `{}` (an integration test proves it on each minor). So a filter that a newer engine knows and an older one does not **widens the result** on the older one instead of failing: check the minor you run against before you rely on a new filter. **A misspelled field in a request cannot go unnoticed here.** The request models are structs, so `HistoricProcessInstanceQueryDto { process_definition_ky: .. }` does not compile (a `compile_fail` doctest of the crate says so); the engine's silent widening, such as a misspelled `processDefinitionKey` in a historic delete that would delete every finished instance, cannot be written. Three kinds of input are not structs and are not checked, because the document types them as free JSON: the `query` and `properties` of a filter, the body of the filter's `execute` operations and the `historicBatchQuery` of `SetRemovalTimeToHistoricBatchesDto` (`serde_json::Value`), and the keys of the `valueInfo` map of a variable. Check the spelling of a key you write there against the engine's REST documentation. A model that you read from JSON with `serde_json::from_value` ignores an unknown field like an answer does (answers stay tolerant of fields a newer engine adds): write a request as a struct literal. The test of the engine's behavior sends an unknown field with the configuration's client.
 
 ### Cancellation, a client of your own and middleware
 
 - **Cancellation.** A call is a future: dropping it (a `tokio::select!` arm that loses, `tokio::time::timeout`) stops it and closes its connection; nothing is left running.
-- **`configuration.client()`** is for requests of your own: it adds no credentials and no user agent and never follows a redirect, **but it sends the default headers that `client_builder` set (an API key, an `Authorization`) to whatever host you point it at**, so do not use it for another host when those headers carry a secret. It has **no deadline**: set one on every request, `configuration.client().get(url).timeout(std::time::Duration::from_secs(30)).send().await?`; the configuration's `timeout()` applies only to the calls of this crate.
+- **`configuration.client()`** is for requests of your own: it adds no credentials and no user agent and never follows a redirect, **but it sends the default headers that `client_builder` set (an API key, an `Authorization`) to whatever host you point it at**, so do not use it for another host when those headers carry a secret. Its deadline is the `timeout` from `client_builder`, if you set one; the configuration's `timeout()` applies only to the calls of this crate, so without a `client_builder` timeout a request of your own has none: set one on the request, `configuration.client().get(url).timeout(std::time::Duration::from_secs(30)).send().await?`.
 - **Middleware and authentication.** The library has no middleware hook. `client_builder` can add default headers (including `Authorization`), but the credentials of the configuration win over a default header of the same name; without credentials in the configuration the default header is sent (a test covers both cases).
 
 ### Proxies, threads, retries and token renewal
@@ -379,7 +406,7 @@ They deploy a process with typed variables, fetch and complete an external task,
 
 ### Generated code
 
-`src/output/` is generated and never edited by hand. `openapi/spec.properties` pins the document (version, SHA-256) and OpenAPI Generator (7.28.0, SHA-256); `openapi/config.yaml` configures it; `openapi/templates/` replaces the license header, the configuration and the error module; `openapi/postprocess.sh` is a list of text edits that **fail when their text is not found as often as stated**. Regenerate, or check that the committed code is current (from the repository root, needs Java 11+):
+`src/output/` is generated and never edited by hand. `openapi/spec.properties` pins the document (version, SHA-256) and OpenAPI Generator (7.28.0, SHA-256); `openapi/config.yaml` configures it; `openapi/templates/` replaces the license header, the crate root, the configuration and the module of the API functions; `openapi/postprocess.sh` is a list of text edits that **fail when their text is not found as often as stated**. Regenerate, or check that the committed code is current (from the repository root, needs Java 11+):
 
 ```bash
 tools/rest-client/generate.sh clients/rust-rest
