@@ -6,8 +6,13 @@ document is the how-to.
 
 ## Scope
 
-Operaton **2.x** is supported, starting at 2.0. Operaton 1.x is out of scope: there are no pins, no
-matrix entries and no claims for it, and new extensions are not tried against it.
+Operaton **2.x** is supported, starting at 2.0. Operaton 1.x is out of scope for plugins, connectors
+and external task clients: they make no claim for it and are not tried against it.
+
+The **REST API clients** (`clients/<language>-rest`) may declare Operaton 1.0 and newer: the REST API has
+the same operations and types since 1.0. They are the only extensions that may declare 1.0 and 1.1,
+each verified like every other minor; the folders `compatibility/operaton-1.0` and `operaton-1.1`
+exist for them alone.
 
 ## Declaring
 

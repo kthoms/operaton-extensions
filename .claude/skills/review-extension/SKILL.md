@@ -206,7 +206,7 @@ any of these makes the result at least **Needs a read first**, listing the files
 - any other script or build file outside the extension folder.
 
 The skill cannot run `zizmor`; a changed workflow is named for the user to read and to check with `zizmor` from the
-base configuration. The aggregators `connectors/pom.xml` and `plugins/pom.xml` and the generated `README.md` and
+base configuration. The aggregators `connectors/pom.xml`, `plugins/pom.xml` and `clients/pom.xml` and the generated `README.md` and
 `.operaton-starter.yml` are fine when their hunks add or change only the extension's own `<module>` line or catalog
 entry.
 
