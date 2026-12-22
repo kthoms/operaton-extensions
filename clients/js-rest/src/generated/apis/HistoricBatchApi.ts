@@ -190,10 +190,10 @@ export class HistoricBatchApi extends runtime.BaseAPI {
      * Creates request options for deleteHistoricBatch without sending the request
      */
     async deleteHistoricBatchRequestOpts(requestParameters: DeleteHistoricBatchRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling deleteHistoricBatch().'
+                'Required parameter "id" was null, undefined or empty when calling deleteHistoricBatch().'
             );
         }
 
@@ -329,10 +329,10 @@ export class HistoricBatchApi extends runtime.BaseAPI {
      * Creates request options for getHistoricBatch without sending the request
      */
     async getHistoricBatchRequestOpts(requestParameters: GetHistoricBatchRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getHistoricBatch().'
+                'Required parameter "id" was null, undefined or empty when calling getHistoricBatch().'
             );
         }
 

@@ -290,10 +290,10 @@ export class FilterApi extends runtime.BaseAPI {
      * Creates request options for deleteFilter without sending the request
      */
     async deleteFilterRequestOpts(requestParameters: DeleteFilterRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling deleteFilter().'
+                'Required parameter "id" was null, undefined or empty when calling deleteFilter().'
             );
         }
 
@@ -337,10 +337,10 @@ export class FilterApi extends runtime.BaseAPI {
      * Creates request options for executeFilterCount without sending the request
      */
     async executeFilterCountRequestOpts(requestParameters: ExecuteFilterCountRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling executeFilterCount().'
+                'Required parameter "id" was null, undefined or empty when calling executeFilterCount().'
             );
         }
 
@@ -383,10 +383,10 @@ export class FilterApi extends runtime.BaseAPI {
      * Creates request options for executeFilterList without sending the request
      */
     async executeFilterListRequestOpts(requestParameters: ExecuteFilterListRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling executeFilterList().'
+                'Required parameter "id" was null, undefined or empty when calling executeFilterList().'
             );
         }
 
@@ -437,10 +437,10 @@ export class FilterApi extends runtime.BaseAPI {
      * Creates request options for executeFilterSingleResult without sending the request
      */
     async executeFilterSingleResultRequestOpts(requestParameters: ExecuteFilterSingleResultRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling executeFilterSingleResult().'
+                'Required parameter "id" was null, undefined or empty when calling executeFilterSingleResult().'
             );
         }
 
@@ -528,10 +528,10 @@ export class FilterApi extends runtime.BaseAPI {
      * Creates request options for filterResourceOptionsSingle without sending the request
      */
     async filterResourceOptionsSingleRequestOpts(requestParameters: FilterResourceOptionsSingleRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling filterResourceOptionsSingle().'
+                'Required parameter "id" was null, undefined or empty when calling filterResourceOptionsSingle().'
             );
         }
 
@@ -710,10 +710,10 @@ export class FilterApi extends runtime.BaseAPI {
      * Creates request options for getSingleFilter without sending the request
      */
     async getSingleFilterRequestOpts(requestParameters: GetSingleFilterRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getSingleFilter().'
+                'Required parameter "id" was null, undefined or empty when calling getSingleFilter().'
             );
         }
 
@@ -760,10 +760,10 @@ export class FilterApi extends runtime.BaseAPI {
      * Creates request options for postExecuteFilterCount without sending the request
      */
     async postExecuteFilterCountRequestOpts(requestParameters: PostExecuteFilterCountRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling postExecuteFilterCount().'
+                'Required parameter "id" was null, undefined or empty when calling postExecuteFilterCount().'
             );
         }
 
@@ -809,10 +809,10 @@ export class FilterApi extends runtime.BaseAPI {
      * Creates request options for postExecuteFilterList without sending the request
      */
     async postExecuteFilterListRequestOpts(requestParameters: PostExecuteFilterListRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling postExecuteFilterList().'
+                'Required parameter "id" was null, undefined or empty when calling postExecuteFilterList().'
             );
         }
 
@@ -866,10 +866,10 @@ export class FilterApi extends runtime.BaseAPI {
      * Creates request options for postExecuteFilterSingleResult without sending the request
      */
     async postExecuteFilterSingleResultRequestOpts(requestParameters: PostExecuteFilterSingleResultRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling postExecuteFilterSingleResult().'
+                'Required parameter "id" was null, undefined or empty when calling postExecuteFilterSingleResult().'
             );
         }
 
@@ -922,10 +922,10 @@ export class FilterApi extends runtime.BaseAPI {
      * Creates request options for updateFilter without sending the request
      */
     async updateFilterRequestOpts(requestParameters: UpdateFilterRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling updateFilter().'
+                'Required parameter "id" was null, undefined or empty when calling updateFilter().'
             );
         }
 

@@ -24,6 +24,7 @@ import {
   Configuration,
   DeploymentApi,
   FetchError,
+  RequiredError,
   OperatonApiError,
   ProcessDefinitionApi,
   ProcessInstanceApi,
@@ -642,8 +643,8 @@ describe("path parameters", () => {
           expect(
             error,
             `${operation.api}.${operation.name}(${name}=${JSON.stringify(value)})`,
-          ).toBeInstanceOf(RangeError);
-          expect((error as Error).message).toContain(`'${name}'`);
+          ).toBeInstanceOf(value === "" ? RequiredError : RangeError); // an empty required value is a missing one
+          expect((error as Error).message).toContain(value === "" ? `"${name}"` : `'${name}'`);
           checked += 1;
         }
       }

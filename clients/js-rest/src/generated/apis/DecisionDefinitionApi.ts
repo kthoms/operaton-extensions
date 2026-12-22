@@ -445,10 +445,10 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for evaluateDecisionById without sending the request
      */
     async evaluateDecisionByIdRequestOpts(requestParameters: EvaluateDecisionByIdRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling evaluateDecisionById().'
+                'Required parameter "id" was null, undefined or empty when calling evaluateDecisionById().'
             );
         }
 
@@ -494,10 +494,10 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for evaluateDecisionByKey without sending the request
      */
     async evaluateDecisionByKeyRequestOpts(requestParameters: EvaluateDecisionByKeyRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling evaluateDecisionByKey().'
+                'Required parameter "key" was null, undefined or empty when calling evaluateDecisionByKey().'
             );
         }
 
@@ -543,17 +543,17 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for evaluateDecisionByKeyAndTenant without sending the request
      */
     async evaluateDecisionByKeyAndTenantRequestOpts(requestParameters: EvaluateDecisionByKeyAndTenantRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling evaluateDecisionByKeyAndTenant().'
+                'Required parameter "key" was null, undefined or empty when calling evaluateDecisionByKeyAndTenant().'
             );
         }
 
-        if (requestParameters['tenantId'] == null) {
+        if (runtime.missing(requestParameters['tenantId'])) {
             throw new runtime.RequiredError(
                 'tenantId',
-                'Required parameter "tenantId" was null or undefined when calling evaluateDecisionByKeyAndTenant().'
+                'Required parameter "tenantId" was null, undefined or empty when calling evaluateDecisionByKeyAndTenant().'
             );
         }
 
@@ -600,10 +600,10 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDecisionDefinitionById without sending the request
      */
     async getDecisionDefinitionByIdRequestOpts(requestParameters: GetDecisionDefinitionByIdRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getDecisionDefinitionById().'
+                'Required parameter "id" was null, undefined or empty when calling getDecisionDefinitionById().'
             );
         }
 
@@ -646,10 +646,10 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDecisionDefinitionByKey without sending the request
      */
     async getDecisionDefinitionByKeyRequestOpts(requestParameters: GetDecisionDefinitionByKeyRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling getDecisionDefinitionByKey().'
+                'Required parameter "key" was null, undefined or empty when calling getDecisionDefinitionByKey().'
             );
         }
 
@@ -692,17 +692,17 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDecisionDefinitionByKeyAndTenantId without sending the request
      */
     async getDecisionDefinitionByKeyAndTenantIdRequestOpts(requestParameters: GetDecisionDefinitionByKeyAndTenantIdRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling getDecisionDefinitionByKeyAndTenantId().'
+                'Required parameter "key" was null, undefined or empty when calling getDecisionDefinitionByKeyAndTenantId().'
             );
         }
 
-        if (requestParameters['tenantId'] == null) {
+        if (runtime.missing(requestParameters['tenantId'])) {
             throw new runtime.RequiredError(
                 'tenantId',
-                'Required parameter "tenantId" was null or undefined when calling getDecisionDefinitionByKeyAndTenantId().'
+                'Required parameter "tenantId" was null, undefined or empty when calling getDecisionDefinitionByKeyAndTenantId().'
             );
         }
 
@@ -746,10 +746,10 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDecisionDefinitionDiagram without sending the request
      */
     async getDecisionDefinitionDiagramRequestOpts(requestParameters: GetDecisionDefinitionDiagramRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getDecisionDefinitionDiagram().'
+                'Required parameter "id" was null, undefined or empty when calling getDecisionDefinitionDiagram().'
             );
         }
 
@@ -799,10 +799,10 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDecisionDefinitionDiagramByKey without sending the request
      */
     async getDecisionDefinitionDiagramByKeyRequestOpts(requestParameters: GetDecisionDefinitionDiagramByKeyRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling getDecisionDefinitionDiagramByKey().'
+                'Required parameter "key" was null, undefined or empty when calling getDecisionDefinitionDiagramByKey().'
             );
         }
 
@@ -852,17 +852,17 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDecisionDefinitionDiagramByKeyAndTenant without sending the request
      */
     async getDecisionDefinitionDiagramByKeyAndTenantRequestOpts(requestParameters: GetDecisionDefinitionDiagramByKeyAndTenantRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling getDecisionDefinitionDiagramByKeyAndTenant().'
+                'Required parameter "key" was null, undefined or empty when calling getDecisionDefinitionDiagramByKeyAndTenant().'
             );
         }
 
-        if (requestParameters['tenantId'] == null) {
+        if (runtime.missing(requestParameters['tenantId'])) {
             throw new runtime.RequiredError(
                 'tenantId',
-                'Required parameter "tenantId" was null or undefined when calling getDecisionDefinitionDiagramByKeyAndTenant().'
+                'Required parameter "tenantId" was null, undefined or empty when calling getDecisionDefinitionDiagramByKeyAndTenant().'
             );
         }
 
@@ -913,10 +913,10 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDecisionDefinitionDmnXmlById without sending the request
      */
     async getDecisionDefinitionDmnXmlByIdRequestOpts(requestParameters: GetDecisionDefinitionDmnXmlByIdRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getDecisionDefinitionDmnXmlById().'
+                'Required parameter "id" was null, undefined or empty when calling getDecisionDefinitionDmnXmlById().'
             );
         }
 
@@ -959,10 +959,10 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDecisionDefinitionDmnXmlByKey without sending the request
      */
     async getDecisionDefinitionDmnXmlByKeyRequestOpts(requestParameters: GetDecisionDefinitionDmnXmlByKeyRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling getDecisionDefinitionDmnXmlByKey().'
+                'Required parameter "key" was null, undefined or empty when calling getDecisionDefinitionDmnXmlByKey().'
             );
         }
 
@@ -1005,17 +1005,17 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDecisionDefinitionDmnXmlByKeyAndTenant without sending the request
      */
     async getDecisionDefinitionDmnXmlByKeyAndTenantRequestOpts(requestParameters: GetDecisionDefinitionDmnXmlByKeyAndTenantRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling getDecisionDefinitionDmnXmlByKeyAndTenant().'
+                'Required parameter "key" was null, undefined or empty when calling getDecisionDefinitionDmnXmlByKeyAndTenant().'
             );
         }
 
-        if (requestParameters['tenantId'] == null) {
+        if (runtime.missing(requestParameters['tenantId'])) {
             throw new runtime.RequiredError(
                 'tenantId',
-                'Required parameter "tenantId" was null or undefined when calling getDecisionDefinitionDmnXmlByKeyAndTenant().'
+                'Required parameter "tenantId" was null, undefined or empty when calling getDecisionDefinitionDmnXmlByKeyAndTenant().'
             );
         }
 
@@ -1335,10 +1335,10 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for updateHistoryTimeToLiveByDecisionDefinitionId without sending the request
      */
     async updateHistoryTimeToLiveByDecisionDefinitionIdRequestOpts(requestParameters: UpdateHistoryTimeToLiveByDecisionDefinitionIdRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling updateHistoryTimeToLiveByDecisionDefinitionId().'
+                'Required parameter "id" was null, undefined or empty when calling updateHistoryTimeToLiveByDecisionDefinitionId().'
             );
         }
 
@@ -1385,10 +1385,10 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for updateHistoryTimeToLiveByDecisionDefinitionKey without sending the request
      */
     async updateHistoryTimeToLiveByDecisionDefinitionKeyRequestOpts(requestParameters: UpdateHistoryTimeToLiveByDecisionDefinitionKeyRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling updateHistoryTimeToLiveByDecisionDefinitionKey().'
+                'Required parameter "key" was null, undefined or empty when calling updateHistoryTimeToLiveByDecisionDefinitionKey().'
             );
         }
 
@@ -1435,17 +1435,17 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for updateHistoryTimeToLiveByDecisionDefinitionKeyAndTenant without sending the request
      */
     async updateHistoryTimeToLiveByDecisionDefinitionKeyAndTenantRequestOpts(requestParameters: UpdateHistoryTimeToLiveByDecisionDefinitionKeyAndTenantRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling updateHistoryTimeToLiveByDecisionDefinitionKeyAndTenant().'
+                'Required parameter "key" was null, undefined or empty when calling updateHistoryTimeToLiveByDecisionDefinitionKeyAndTenant().'
             );
         }
 
-        if (requestParameters['tenantId'] == null) {
+        if (runtime.missing(requestParameters['tenantId'])) {
             throw new runtime.RequiredError(
                 'tenantId',
-                'Required parameter "tenantId" was null or undefined when calling updateHistoryTimeToLiveByDecisionDefinitionKeyAndTenant().'
+                'Required parameter "tenantId" was null, undefined or empty when calling updateHistoryTimeToLiveByDecisionDefinitionKeyAndTenant().'
             );
         }
 

@@ -232,10 +232,10 @@ export class TenantApi extends runtime.BaseAPI {
      * Creates request options for availableTenantGroupMembersOperations without sending the request
      */
     async availableTenantGroupMembersOperationsRequestOpts(requestParameters: AvailableTenantGroupMembersOperationsRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling availableTenantGroupMembersOperations().'
+                'Required parameter "id" was null, undefined or empty when calling availableTenantGroupMembersOperations().'
             );
         }
 
@@ -278,10 +278,10 @@ export class TenantApi extends runtime.BaseAPI {
      * Creates request options for availableTenantInstanceOperations without sending the request
      */
     async availableTenantInstanceOperationsRequestOpts(requestParameters: AvailableTenantInstanceOperationsRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling availableTenantInstanceOperations().'
+                'Required parameter "id" was null, undefined or empty when calling availableTenantInstanceOperations().'
             );
         }
 
@@ -362,10 +362,10 @@ export class TenantApi extends runtime.BaseAPI {
      * Creates request options for availableTenantUserMembersOperations without sending the request
      */
     async availableTenantUserMembersOperationsRequestOpts(requestParameters: AvailableTenantUserMembersOperationsRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling availableTenantUserMembersOperations().'
+                'Required parameter "id" was null, undefined or empty when calling availableTenantUserMembersOperations().'
             );
         }
 
@@ -408,17 +408,17 @@ export class TenantApi extends runtime.BaseAPI {
      * Creates request options for createGroupMembership without sending the request
      */
     async createGroupMembershipRequestOpts(requestParameters: CreateGroupMembershipRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling createGroupMembership().'
+                'Required parameter "id" was null, undefined or empty when calling createGroupMembership().'
             );
         }
 
-        if (requestParameters['groupId'] == null) {
+        if (runtime.missing(requestParameters['groupId'])) {
             throw new runtime.RequiredError(
                 'groupId',
-                'Required parameter "groupId" was null or undefined when calling createGroupMembership().'
+                'Required parameter "groupId" was null, undefined or empty when calling createGroupMembership().'
             );
         }
 
@@ -505,17 +505,17 @@ export class TenantApi extends runtime.BaseAPI {
      * Creates request options for createUserMembership without sending the request
      */
     async createUserMembershipRequestOpts(requestParameters: CreateUserMembershipRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling createUserMembership().'
+                'Required parameter "id" was null, undefined or empty when calling createUserMembership().'
             );
         }
 
-        if (requestParameters['userId'] == null) {
+        if (runtime.missing(requestParameters['userId'])) {
             throw new runtime.RequiredError(
                 'userId',
-                'Required parameter "userId" was null or undefined when calling createUserMembership().'
+                'Required parameter "userId" was null, undefined or empty when calling createUserMembership().'
             );
         }
 
@@ -560,17 +560,17 @@ export class TenantApi extends runtime.BaseAPI {
      * Creates request options for deleteGroupMembership without sending the request
      */
     async deleteGroupMembershipRequestOpts(requestParameters: DeleteGroupMembershipRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling deleteGroupMembership().'
+                'Required parameter "id" was null, undefined or empty when calling deleteGroupMembership().'
             );
         }
 
-        if (requestParameters['groupId'] == null) {
+        if (runtime.missing(requestParameters['groupId'])) {
             throw new runtime.RequiredError(
                 'groupId',
-                'Required parameter "groupId" was null or undefined when calling deleteGroupMembership().'
+                'Required parameter "groupId" was null, undefined or empty when calling deleteGroupMembership().'
             );
         }
 
@@ -615,10 +615,10 @@ export class TenantApi extends runtime.BaseAPI {
      * Creates request options for deleteTenant without sending the request
      */
     async deleteTenantRequestOpts(requestParameters: DeleteTenantRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling deleteTenant().'
+                'Required parameter "id" was null, undefined or empty when calling deleteTenant().'
             );
         }
 
@@ -662,17 +662,17 @@ export class TenantApi extends runtime.BaseAPI {
      * Creates request options for deleteUserMembership without sending the request
      */
     async deleteUserMembershipRequestOpts(requestParameters: DeleteUserMembershipRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling deleteUserMembership().'
+                'Required parameter "id" was null, undefined or empty when calling deleteUserMembership().'
             );
         }
 
-        if (requestParameters['userId'] == null) {
+        if (runtime.missing(requestParameters['userId'])) {
             throw new runtime.RequiredError(
                 'userId',
-                'Required parameter "userId" was null or undefined when calling deleteUserMembership().'
+                'Required parameter "userId" was null, undefined or empty when calling deleteUserMembership().'
             );
         }
 
@@ -717,10 +717,10 @@ export class TenantApi extends runtime.BaseAPI {
      * Creates request options for getTenant without sending the request
      */
     async getTenantRequestOpts(requestParameters: GetTenantRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getTenant().'
+                'Required parameter "id" was null, undefined or empty when calling getTenant().'
             );
         }
 
@@ -903,10 +903,10 @@ export class TenantApi extends runtime.BaseAPI {
      * Creates request options for updateTenant without sending the request
      */
     async updateTenantRequestOpts(requestParameters: UpdateTenantRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling updateTenant().'
+                'Required parameter "id" was null, undefined or empty when calling updateTenant().'
             );
         }
 

@@ -306,10 +306,10 @@ export class DecisionRequirementsDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDecisionRequirementsDefinitionById without sending the request
      */
     async getDecisionRequirementsDefinitionByIdRequestOpts(requestParameters: GetDecisionRequirementsDefinitionByIdRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getDecisionRequirementsDefinitionById().'
+                'Required parameter "id" was null, undefined or empty when calling getDecisionRequirementsDefinitionById().'
             );
         }
 
@@ -352,10 +352,10 @@ export class DecisionRequirementsDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDecisionRequirementsDefinitionByKey without sending the request
      */
     async getDecisionRequirementsDefinitionByKeyRequestOpts(requestParameters: GetDecisionRequirementsDefinitionByKeyRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling getDecisionRequirementsDefinitionByKey().'
+                'Required parameter "key" was null, undefined or empty when calling getDecisionRequirementsDefinitionByKey().'
             );
         }
 
@@ -398,17 +398,17 @@ export class DecisionRequirementsDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDecisionRequirementsDefinitionByKeyAndTenantId without sending the request
      */
     async getDecisionRequirementsDefinitionByKeyAndTenantIdRequestOpts(requestParameters: GetDecisionRequirementsDefinitionByKeyAndTenantIdRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling getDecisionRequirementsDefinitionByKeyAndTenantId().'
+                'Required parameter "key" was null, undefined or empty when calling getDecisionRequirementsDefinitionByKeyAndTenantId().'
             );
         }
 
-        if (requestParameters['tenantId'] == null) {
+        if (runtime.missing(requestParameters['tenantId'])) {
             throw new runtime.RequiredError(
                 'tenantId',
-                'Required parameter "tenantId" was null or undefined when calling getDecisionRequirementsDefinitionByKeyAndTenantId().'
+                'Required parameter "tenantId" was null, undefined or empty when calling getDecisionRequirementsDefinitionByKeyAndTenantId().'
             );
         }
 
@@ -452,10 +452,10 @@ export class DecisionRequirementsDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDecisionRequirementsDefinitionDiagramById without sending the request
      */
     async getDecisionRequirementsDefinitionDiagramByIdRequestOpts(requestParameters: GetDecisionRequirementsDefinitionDiagramByIdRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getDecisionRequirementsDefinitionDiagramById().'
+                'Required parameter "id" was null, undefined or empty when calling getDecisionRequirementsDefinitionDiagramById().'
             );
         }
 
@@ -505,10 +505,10 @@ export class DecisionRequirementsDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDecisionRequirementsDefinitionDiagramByKey without sending the request
      */
     async getDecisionRequirementsDefinitionDiagramByKeyRequestOpts(requestParameters: GetDecisionRequirementsDefinitionDiagramByKeyRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling getDecisionRequirementsDefinitionDiagramByKey().'
+                'Required parameter "key" was null, undefined or empty when calling getDecisionRequirementsDefinitionDiagramByKey().'
             );
         }
 
@@ -558,17 +558,17 @@ export class DecisionRequirementsDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDecisionRequirementsDefinitionDiagramByKeyAndTenantId without sending the request
      */
     async getDecisionRequirementsDefinitionDiagramByKeyAndTenantIdRequestOpts(requestParameters: GetDecisionRequirementsDefinitionDiagramByKeyAndTenantIdRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling getDecisionRequirementsDefinitionDiagramByKeyAndTenantId().'
+                'Required parameter "key" was null, undefined or empty when calling getDecisionRequirementsDefinitionDiagramByKeyAndTenantId().'
             );
         }
 
-        if (requestParameters['tenantId'] == null) {
+        if (runtime.missing(requestParameters['tenantId'])) {
             throw new runtime.RequiredError(
                 'tenantId',
-                'Required parameter "tenantId" was null or undefined when calling getDecisionRequirementsDefinitionDiagramByKeyAndTenantId().'
+                'Required parameter "tenantId" was null, undefined or empty when calling getDecisionRequirementsDefinitionDiagramByKeyAndTenantId().'
             );
         }
 
@@ -619,10 +619,10 @@ export class DecisionRequirementsDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDecisionRequirementsDefinitionDmnXmlById without sending the request
      */
     async getDecisionRequirementsDefinitionDmnXmlByIdRequestOpts(requestParameters: GetDecisionRequirementsDefinitionDmnXmlByIdRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getDecisionRequirementsDefinitionDmnXmlById().'
+                'Required parameter "id" was null, undefined or empty when calling getDecisionRequirementsDefinitionDmnXmlById().'
             );
         }
 
@@ -665,10 +665,10 @@ export class DecisionRequirementsDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDecisionRequirementsDefinitionDmnXmlByKey without sending the request
      */
     async getDecisionRequirementsDefinitionDmnXmlByKeyRequestOpts(requestParameters: GetDecisionRequirementsDefinitionDmnXmlByKeyRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling getDecisionRequirementsDefinitionDmnXmlByKey().'
+                'Required parameter "key" was null, undefined or empty when calling getDecisionRequirementsDefinitionDmnXmlByKey().'
             );
         }
 
@@ -711,17 +711,17 @@ export class DecisionRequirementsDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDecisionRequirementsDefinitionDmnXmlByKeyAndTenantId without sending the request
      */
     async getDecisionRequirementsDefinitionDmnXmlByKeyAndTenantIdRequestOpts(requestParameters: GetDecisionRequirementsDefinitionDmnXmlByKeyAndTenantIdRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling getDecisionRequirementsDefinitionDmnXmlByKeyAndTenantId().'
+                'Required parameter "key" was null, undefined or empty when calling getDecisionRequirementsDefinitionDmnXmlByKeyAndTenantId().'
             );
         }
 
-        if (requestParameters['tenantId'] == null) {
+        if (runtime.missing(requestParameters['tenantId'])) {
             throw new runtime.RequiredError(
                 'tenantId',
-                'Required parameter "tenantId" was null or undefined when calling getDecisionRequirementsDefinitionDmnXmlByKeyAndTenantId().'
+                'Required parameter "tenantId" was null, undefined or empty when calling getDecisionRequirementsDefinitionDmnXmlByKeyAndTenantId().'
             );
         }
 

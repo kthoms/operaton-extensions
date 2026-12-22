@@ -135,10 +135,10 @@ export class IdentityApi extends runtime.BaseAPI {
      * Creates request options for getGroupInfo without sending the request
      */
     async getGroupInfoRequestOpts(requestParameters: GetGroupInfoRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['userId'] == null) {
+        if (runtime.missing(requestParameters['userId'])) {
             throw new runtime.RequiredError(
                 'userId',
-                'Required parameter "userId" was null or undefined when calling getGroupInfo().'
+                'Required parameter "userId" was null, undefined or empty when calling getGroupInfo().'
             );
         }
 

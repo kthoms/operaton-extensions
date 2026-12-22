@@ -340,10 +340,10 @@ export class VariableInstanceApi extends runtime.BaseAPI {
      * Creates request options for getVariableInstance without sending the request
      */
     async getVariableInstanceRequestOpts(requestParameters: GetVariableInstanceRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getVariableInstance().'
+                'Required parameter "id" was null, undefined or empty when calling getVariableInstance().'
             );
         }
 
@@ -390,10 +390,10 @@ export class VariableInstanceApi extends runtime.BaseAPI {
      * Creates request options for getVariableInstanceBinary without sending the request
      */
     async getVariableInstanceBinaryRequestOpts(requestParameters: GetVariableInstanceBinaryRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getVariableInstanceBinary().'
+                'Required parameter "id" was null, undefined or empty when calling getVariableInstanceBinary().'
             );
         }
 

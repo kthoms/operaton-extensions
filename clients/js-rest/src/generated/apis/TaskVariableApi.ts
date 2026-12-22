@@ -169,17 +169,17 @@ export class TaskVariableApi extends runtime.BaseAPI {
      * Creates request options for deleteTaskVariable without sending the request
      */
     async deleteTaskVariableRequestOpts(requestParameters: DeleteTaskVariableRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling deleteTaskVariable().'
+                'Required parameter "id" was null, undefined or empty when calling deleteTaskVariable().'
             );
         }
 
-        if (requestParameters['varName'] == null) {
+        if (runtime.missing(requestParameters['varName'])) {
             throw new runtime.RequiredError(
                 'varName',
-                'Required parameter "varName" was null or undefined when calling deleteTaskVariable().'
+                'Required parameter "varName" was null, undefined or empty when calling deleteTaskVariable().'
             );
         }
 
@@ -224,17 +224,17 @@ export class TaskVariableApi extends runtime.BaseAPI {
      * Creates request options for getTaskVariable without sending the request
      */
     async getTaskVariableRequestOpts(requestParameters: GetTaskVariableRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getTaskVariable().'
+                'Required parameter "id" was null, undefined or empty when calling getTaskVariable().'
             );
         }
 
-        if (requestParameters['varName'] == null) {
+        if (runtime.missing(requestParameters['varName'])) {
             throw new runtime.RequiredError(
                 'varName',
-                'Required parameter "varName" was null or undefined when calling getTaskVariable().'
+                'Required parameter "varName" was null, undefined or empty when calling getTaskVariable().'
             );
         }
 
@@ -282,17 +282,17 @@ export class TaskVariableApi extends runtime.BaseAPI {
      * Creates request options for getTaskVariableBinary without sending the request
      */
     async getTaskVariableBinaryRequestOpts(requestParameters: GetTaskVariableBinaryRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getTaskVariableBinary().'
+                'Required parameter "id" was null, undefined or empty when calling getTaskVariableBinary().'
             );
         }
 
-        if (requestParameters['varName'] == null) {
+        if (runtime.missing(requestParameters['varName'])) {
             throw new runtime.RequiredError(
                 'varName',
-                'Required parameter "varName" was null or undefined when calling getTaskVariableBinary().'
+                'Required parameter "varName" was null, undefined or empty when calling getTaskVariableBinary().'
             );
         }
 
@@ -336,10 +336,10 @@ export class TaskVariableApi extends runtime.BaseAPI {
      * Creates request options for getTaskVariables without sending the request
      */
     async getTaskVariablesRequestOpts(requestParameters: GetTaskVariablesRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getTaskVariables().'
+                'Required parameter "id" was null, undefined or empty when calling getTaskVariables().'
             );
         }
 
@@ -386,10 +386,10 @@ export class TaskVariableApi extends runtime.BaseAPI {
      * Creates request options for modifyTaskVariables without sending the request
      */
     async modifyTaskVariablesRequestOpts(requestParameters: ModifyTaskVariablesRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling modifyTaskVariables().'
+                'Required parameter "id" was null, undefined or empty when calling modifyTaskVariables().'
             );
         }
 
@@ -436,17 +436,17 @@ export class TaskVariableApi extends runtime.BaseAPI {
      * Creates request options for putTaskVariable without sending the request
      */
     async putTaskVariableRequestOpts(requestParameters: PutTaskVariableRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling putTaskVariable().'
+                'Required parameter "id" was null, undefined or empty when calling putTaskVariable().'
             );
         }
 
-        if (requestParameters['varName'] == null) {
+        if (runtime.missing(requestParameters['varName'])) {
             throw new runtime.RequiredError(
                 'varName',
-                'Required parameter "varName" was null or undefined when calling putTaskVariable().'
+                'Required parameter "varName" was null, undefined or empty when calling putTaskVariable().'
             );
         }
 
@@ -494,17 +494,17 @@ export class TaskVariableApi extends runtime.BaseAPI {
      * Creates request options for setBinaryTaskVariable without sending the request
      */
     async setBinaryTaskVariableRequestOpts(requestParameters: SetBinaryTaskVariableRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling setBinaryTaskVariable().'
+                'Required parameter "id" was null, undefined or empty when calling setBinaryTaskVariable().'
             );
         }
 
-        if (requestParameters['varName'] == null) {
+        if (runtime.missing(requestParameters['varName'])) {
             throw new runtime.RequiredError(
                 'varName',
-                'Required parameter "varName" was null or undefined when calling setBinaryTaskVariable().'
+                'Required parameter "varName" was null, undefined or empty when calling setBinaryTaskVariable().'
             );
         }
 

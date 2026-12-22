@@ -170,17 +170,17 @@ export class TaskLocalVariableApi extends runtime.BaseAPI {
      * Creates request options for deleteTaskLocalVariable without sending the request
      */
     async deleteTaskLocalVariableRequestOpts(requestParameters: DeleteTaskLocalVariableRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling deleteTaskLocalVariable().'
+                'Required parameter "id" was null, undefined or empty when calling deleteTaskLocalVariable().'
             );
         }
 
-        if (requestParameters['varName'] == null) {
+        if (runtime.missing(requestParameters['varName'])) {
             throw new runtime.RequiredError(
                 'varName',
-                'Required parameter "varName" was null or undefined when calling deleteTaskLocalVariable().'
+                'Required parameter "varName" was null, undefined or empty when calling deleteTaskLocalVariable().'
             );
         }
 
@@ -225,17 +225,17 @@ export class TaskLocalVariableApi extends runtime.BaseAPI {
      * Creates request options for getTaskLocalVariable without sending the request
      */
     async getTaskLocalVariableRequestOpts(requestParameters: GetTaskLocalVariableRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getTaskLocalVariable().'
+                'Required parameter "id" was null, undefined or empty when calling getTaskLocalVariable().'
             );
         }
 
-        if (requestParameters['varName'] == null) {
+        if (runtime.missing(requestParameters['varName'])) {
             throw new runtime.RequiredError(
                 'varName',
-                'Required parameter "varName" was null or undefined when calling getTaskLocalVariable().'
+                'Required parameter "varName" was null, undefined or empty when calling getTaskLocalVariable().'
             );
         }
 
@@ -283,17 +283,17 @@ export class TaskLocalVariableApi extends runtime.BaseAPI {
      * Creates request options for getTaskLocalVariableBinary without sending the request
      */
     async getTaskLocalVariableBinaryRequestOpts(requestParameters: GetTaskLocalVariableBinaryRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getTaskLocalVariableBinary().'
+                'Required parameter "id" was null, undefined or empty when calling getTaskLocalVariableBinary().'
             );
         }
 
-        if (requestParameters['varName'] == null) {
+        if (runtime.missing(requestParameters['varName'])) {
             throw new runtime.RequiredError(
                 'varName',
-                'Required parameter "varName" was null or undefined when calling getTaskLocalVariableBinary().'
+                'Required parameter "varName" was null, undefined or empty when calling getTaskLocalVariableBinary().'
             );
         }
 
@@ -337,10 +337,10 @@ export class TaskLocalVariableApi extends runtime.BaseAPI {
      * Creates request options for getTaskLocalVariables without sending the request
      */
     async getTaskLocalVariablesRequestOpts(requestParameters: GetTaskLocalVariablesRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getTaskLocalVariables().'
+                'Required parameter "id" was null, undefined or empty when calling getTaskLocalVariables().'
             );
         }
 
@@ -387,10 +387,10 @@ export class TaskLocalVariableApi extends runtime.BaseAPI {
      * Creates request options for modifyTaskLocalVariables without sending the request
      */
     async modifyTaskLocalVariablesRequestOpts(requestParameters: ModifyTaskLocalVariablesRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling modifyTaskLocalVariables().'
+                'Required parameter "id" was null, undefined or empty when calling modifyTaskLocalVariables().'
             );
         }
 
@@ -437,17 +437,17 @@ export class TaskLocalVariableApi extends runtime.BaseAPI {
      * Creates request options for putTaskLocalVariable without sending the request
      */
     async putTaskLocalVariableRequestOpts(requestParameters: PutTaskLocalVariableRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling putTaskLocalVariable().'
+                'Required parameter "id" was null, undefined or empty when calling putTaskLocalVariable().'
             );
         }
 
-        if (requestParameters['varName'] == null) {
+        if (runtime.missing(requestParameters['varName'])) {
             throw new runtime.RequiredError(
                 'varName',
-                'Required parameter "varName" was null or undefined when calling putTaskLocalVariable().'
+                'Required parameter "varName" was null, undefined or empty when calling putTaskLocalVariable().'
             );
         }
 
@@ -495,17 +495,17 @@ export class TaskLocalVariableApi extends runtime.BaseAPI {
      * Creates request options for setBinaryTaskLocalVariable without sending the request
      */
     async setBinaryTaskLocalVariableRequestOpts(requestParameters: SetBinaryTaskLocalVariableRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling setBinaryTaskLocalVariable().'
+                'Required parameter "id" was null, undefined or empty when calling setBinaryTaskLocalVariable().'
             );
         }
 
-        if (requestParameters['varName'] == null) {
+        if (runtime.missing(requestParameters['varName'])) {
             throw new runtime.RequiredError(
                 'varName',
-                'Required parameter "varName" was null or undefined when calling setBinaryTaskLocalVariable().'
+                'Required parameter "varName" was null, undefined or empty when calling setBinaryTaskLocalVariable().'
             );
         }
 

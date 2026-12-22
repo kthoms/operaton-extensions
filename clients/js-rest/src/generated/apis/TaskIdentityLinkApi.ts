@@ -81,10 +81,10 @@ export class TaskIdentityLinkApi extends runtime.BaseAPI {
      * Creates request options for addIdentityLink without sending the request
      */
     async addIdentityLinkRequestOpts(requestParameters: AddIdentityLinkRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling addIdentityLink().'
+                'Required parameter "id" was null, undefined or empty when calling addIdentityLink().'
             );
         }
 
@@ -131,10 +131,10 @@ export class TaskIdentityLinkApi extends runtime.BaseAPI {
      * Creates request options for deleteIdentityLink without sending the request
      */
     async deleteIdentityLinkRequestOpts(requestParameters: DeleteIdentityLinkRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling deleteIdentityLink().'
+                'Required parameter "id" was null, undefined or empty when calling deleteIdentityLink().'
             );
         }
 
@@ -181,10 +181,10 @@ export class TaskIdentityLinkApi extends runtime.BaseAPI {
      * Creates request options for getIdentityLinks without sending the request
      */
     async getIdentityLinksRequestOpts(requestParameters: GetIdentityLinksRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getIdentityLinks().'
+                'Required parameter "id" was null, undefined or empty when calling getIdentityLinks().'
             );
         }
 

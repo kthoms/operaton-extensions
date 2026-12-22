@@ -1072,10 +1072,10 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for deleteProcessDefinition without sending the request
      */
     async deleteProcessDefinitionRequestOpts(requestParameters: DeleteProcessDefinitionRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling deleteProcessDefinition().'
+                'Required parameter "id" was null, undefined or empty when calling deleteProcessDefinition().'
             );
         }
 
@@ -1131,10 +1131,10 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for deleteProcessDefinitionsByKey without sending the request
      */
     async deleteProcessDefinitionsByKeyRequestOpts(requestParameters: DeleteProcessDefinitionsByKeyRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling deleteProcessDefinitionsByKey().'
+                'Required parameter "key" was null, undefined or empty when calling deleteProcessDefinitionsByKey().'
             );
         }
 
@@ -1190,17 +1190,17 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for deleteProcessDefinitionsByKeyAndTenantId without sending the request
      */
     async deleteProcessDefinitionsByKeyAndTenantIdRequestOpts(requestParameters: DeleteProcessDefinitionsByKeyAndTenantIdRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling deleteProcessDefinitionsByKeyAndTenantId().'
+                'Required parameter "key" was null, undefined or empty when calling deleteProcessDefinitionsByKeyAndTenantId().'
             );
         }
 
-        if (requestParameters['tenantId'] == null) {
+        if (runtime.missing(requestParameters['tenantId'])) {
             throw new runtime.RequiredError(
                 'tenantId',
-                'Required parameter "tenantId" was null or undefined when calling deleteProcessDefinitionsByKeyAndTenantId().'
+                'Required parameter "tenantId" was null, undefined or empty when calling deleteProcessDefinitionsByKeyAndTenantId().'
             );
         }
 
@@ -1257,10 +1257,10 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getActivityStatistics without sending the request
      */
     async getActivityStatisticsRequestOpts(requestParameters: GetActivityStatisticsRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getActivityStatistics().'
+                'Required parameter "id" was null, undefined or empty when calling getActivityStatistics().'
             );
         }
 
@@ -1315,10 +1315,10 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getActivityStatisticsByProcessDefinitionKey without sending the request
      */
     async getActivityStatisticsByProcessDefinitionKeyRequestOpts(requestParameters: GetActivityStatisticsByProcessDefinitionKeyRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling getActivityStatisticsByProcessDefinitionKey().'
+                'Required parameter "key" was null, undefined or empty when calling getActivityStatisticsByProcessDefinitionKey().'
             );
         }
 
@@ -1373,17 +1373,17 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getActivityStatisticsByProcessDefinitionKeyAndTenantId without sending the request
      */
     async getActivityStatisticsByProcessDefinitionKeyAndTenantIdRequestOpts(requestParameters: GetActivityStatisticsByProcessDefinitionKeyAndTenantIdRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling getActivityStatisticsByProcessDefinitionKeyAndTenantId().'
+                'Required parameter "key" was null, undefined or empty when calling getActivityStatisticsByProcessDefinitionKeyAndTenantId().'
             );
         }
 
-        if (requestParameters['tenantId'] == null) {
+        if (runtime.missing(requestParameters['tenantId'])) {
             throw new runtime.RequiredError(
                 'tenantId',
-                'Required parameter "tenantId" was null or undefined when calling getActivityStatisticsByProcessDefinitionKeyAndTenantId().'
+                'Required parameter "tenantId" was null, undefined or empty when calling getActivityStatisticsByProcessDefinitionKeyAndTenantId().'
             );
         }
 
@@ -1439,10 +1439,10 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDeployedStartForm without sending the request
      */
     async getDeployedStartFormRequestOpts(requestParameters: GetDeployedStartFormRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getDeployedStartForm().'
+                'Required parameter "id" was null, undefined or empty when calling getDeployedStartForm().'
             );
         }
 
@@ -1485,10 +1485,10 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDeployedStartFormByKey without sending the request
      */
     async getDeployedStartFormByKeyRequestOpts(requestParameters: GetDeployedStartFormByKeyRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling getDeployedStartFormByKey().'
+                'Required parameter "key" was null, undefined or empty when calling getDeployedStartFormByKey().'
             );
         }
 
@@ -1531,17 +1531,17 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDeployedStartFormByKeyAndTenantId without sending the request
      */
     async getDeployedStartFormByKeyAndTenantIdRequestOpts(requestParameters: GetDeployedStartFormByKeyAndTenantIdRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling getDeployedStartFormByKeyAndTenantId().'
+                'Required parameter "key" was null, undefined or empty when calling getDeployedStartFormByKeyAndTenantId().'
             );
         }
 
-        if (requestParameters['tenantId'] == null) {
+        if (runtime.missing(requestParameters['tenantId'])) {
             throw new runtime.RequiredError(
                 'tenantId',
-                'Required parameter "tenantId" was null or undefined when calling getDeployedStartFormByKeyAndTenantId().'
+                'Required parameter "tenantId" was null, undefined or empty when calling getDeployedStartFormByKeyAndTenantId().'
             );
         }
 
@@ -1585,17 +1585,17 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getLatestProcessDefinitionByTenantId without sending the request
      */
     async getLatestProcessDefinitionByTenantIdRequestOpts(requestParameters: GetLatestProcessDefinitionByTenantIdRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling getLatestProcessDefinitionByTenantId().'
+                'Required parameter "key" was null, undefined or empty when calling getLatestProcessDefinitionByTenantId().'
             );
         }
 
-        if (requestParameters['tenantId'] == null) {
+        if (runtime.missing(requestParameters['tenantId'])) {
             throw new runtime.RequiredError(
                 'tenantId',
-                'Required parameter "tenantId" was null or undefined when calling getLatestProcessDefinitionByTenantId().'
+                'Required parameter "tenantId" was null, undefined or empty when calling getLatestProcessDefinitionByTenantId().'
             );
         }
 
@@ -1639,10 +1639,10 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getProcessDefinition without sending the request
      */
     async getProcessDefinitionRequestOpts(requestParameters: GetProcessDefinitionRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getProcessDefinition().'
+                'Required parameter "id" was null, undefined or empty when calling getProcessDefinition().'
             );
         }
 
@@ -1685,10 +1685,10 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getProcessDefinitionBpmn20Xml without sending the request
      */
     async getProcessDefinitionBpmn20XmlRequestOpts(requestParameters: GetProcessDefinitionBpmn20XmlRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getProcessDefinitionBpmn20Xml().'
+                'Required parameter "id" was null, undefined or empty when calling getProcessDefinitionBpmn20Xml().'
             );
         }
 
@@ -1731,10 +1731,10 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getProcessDefinitionBpmn20XmlByKey without sending the request
      */
     async getProcessDefinitionBpmn20XmlByKeyRequestOpts(requestParameters: GetProcessDefinitionBpmn20XmlByKeyRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling getProcessDefinitionBpmn20XmlByKey().'
+                'Required parameter "key" was null, undefined or empty when calling getProcessDefinitionBpmn20XmlByKey().'
             );
         }
 
@@ -1777,17 +1777,17 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getProcessDefinitionBpmn20XmlByKeyAndTenantId without sending the request
      */
     async getProcessDefinitionBpmn20XmlByKeyAndTenantIdRequestOpts(requestParameters: GetProcessDefinitionBpmn20XmlByKeyAndTenantIdRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling getProcessDefinitionBpmn20XmlByKeyAndTenantId().'
+                'Required parameter "key" was null, undefined or empty when calling getProcessDefinitionBpmn20XmlByKeyAndTenantId().'
             );
         }
 
-        if (requestParameters['tenantId'] == null) {
+        if (runtime.missing(requestParameters['tenantId'])) {
             throw new runtime.RequiredError(
                 'tenantId',
-                'Required parameter "tenantId" was null or undefined when calling getProcessDefinitionBpmn20XmlByKeyAndTenantId().'
+                'Required parameter "tenantId" was null, undefined or empty when calling getProcessDefinitionBpmn20XmlByKeyAndTenantId().'
             );
         }
 
@@ -1831,10 +1831,10 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getProcessDefinitionByKey without sending the request
      */
     async getProcessDefinitionByKeyRequestOpts(requestParameters: GetProcessDefinitionByKeyRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling getProcessDefinitionByKey().'
+                'Required parameter "key" was null, undefined or empty when calling getProcessDefinitionByKey().'
             );
         }
 
@@ -1877,10 +1877,10 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getProcessDefinitionDiagram without sending the request
      */
     async getProcessDefinitionDiagramRequestOpts(requestParameters: GetProcessDefinitionDiagramRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getProcessDefinitionDiagram().'
+                'Required parameter "id" was null, undefined or empty when calling getProcessDefinitionDiagram().'
             );
         }
 
@@ -1930,10 +1930,10 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getProcessDefinitionDiagramByKey without sending the request
      */
     async getProcessDefinitionDiagramByKeyRequestOpts(requestParameters: GetProcessDefinitionDiagramByKeyRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling getProcessDefinitionDiagramByKey().'
+                'Required parameter "key" was null, undefined or empty when calling getProcessDefinitionDiagramByKey().'
             );
         }
 
@@ -1983,17 +1983,17 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getProcessDefinitionDiagramByKeyAndTenantId without sending the request
      */
     async getProcessDefinitionDiagramByKeyAndTenantIdRequestOpts(requestParameters: GetProcessDefinitionDiagramByKeyAndTenantIdRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling getProcessDefinitionDiagramByKeyAndTenantId().'
+                'Required parameter "key" was null, undefined or empty when calling getProcessDefinitionDiagramByKeyAndTenantId().'
             );
         }
 
-        if (requestParameters['tenantId'] == null) {
+        if (runtime.missing(requestParameters['tenantId'])) {
             throw new runtime.RequiredError(
                 'tenantId',
-                'Required parameter "tenantId" was null or undefined when calling getProcessDefinitionDiagramByKeyAndTenantId().'
+                'Required parameter "tenantId" was null, undefined or empty when calling getProcessDefinitionDiagramByKeyAndTenantId().'
             );
         }
 
@@ -2446,10 +2446,10 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getRenderedStartForm without sending the request
      */
     async getRenderedStartFormRequestOpts(requestParameters: GetRenderedStartFormRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getRenderedStartForm().'
+                'Required parameter "id" was null, undefined or empty when calling getRenderedStartForm().'
             );
         }
 
@@ -2492,10 +2492,10 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getRenderedStartFormByKey without sending the request
      */
     async getRenderedStartFormByKeyRequestOpts(requestParameters: GetRenderedStartFormByKeyRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling getRenderedStartFormByKey().'
+                'Required parameter "key" was null, undefined or empty when calling getRenderedStartFormByKey().'
             );
         }
 
@@ -2538,17 +2538,17 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getRenderedStartFormByKeyAndTenantId without sending the request
      */
     async getRenderedStartFormByKeyAndTenantIdRequestOpts(requestParameters: GetRenderedStartFormByKeyAndTenantIdRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling getRenderedStartFormByKeyAndTenantId().'
+                'Required parameter "key" was null, undefined or empty when calling getRenderedStartFormByKeyAndTenantId().'
             );
         }
 
-        if (requestParameters['tenantId'] == null) {
+        if (runtime.missing(requestParameters['tenantId'])) {
             throw new runtime.RequiredError(
                 'tenantId',
-                'Required parameter "tenantId" was null or undefined when calling getRenderedStartFormByKeyAndTenantId().'
+                'Required parameter "tenantId" was null, undefined or empty when calling getRenderedStartFormByKeyAndTenantId().'
             );
         }
 
@@ -2592,10 +2592,10 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getStartForm without sending the request
      */
     async getStartFormRequestOpts(requestParameters: GetStartFormRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getStartForm().'
+                'Required parameter "id" was null, undefined or empty when calling getStartForm().'
             );
         }
 
@@ -2638,10 +2638,10 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getStartFormByKey without sending the request
      */
     async getStartFormByKeyRequestOpts(requestParameters: GetStartFormByKeyRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling getStartFormByKey().'
+                'Required parameter "key" was null, undefined or empty when calling getStartFormByKey().'
             );
         }
 
@@ -2684,17 +2684,17 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getStartFormByKeyAndTenantId without sending the request
      */
     async getStartFormByKeyAndTenantIdRequestOpts(requestParameters: GetStartFormByKeyAndTenantIdRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling getStartFormByKeyAndTenantId().'
+                'Required parameter "key" was null, undefined or empty when calling getStartFormByKeyAndTenantId().'
             );
         }
 
-        if (requestParameters['tenantId'] == null) {
+        if (runtime.missing(requestParameters['tenantId'])) {
             throw new runtime.RequiredError(
                 'tenantId',
-                'Required parameter "tenantId" was null or undefined when calling getStartFormByKeyAndTenantId().'
+                'Required parameter "tenantId" was null, undefined or empty when calling getStartFormByKeyAndTenantId().'
             );
         }
 
@@ -2738,10 +2738,10 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getStartFormVariables without sending the request
      */
     async getStartFormVariablesRequestOpts(requestParameters: GetStartFormVariablesRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getStartFormVariables().'
+                'Required parameter "id" was null, undefined or empty when calling getStartFormVariables().'
             );
         }
 
@@ -2792,10 +2792,10 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getStartFormVariablesByKey without sending the request
      */
     async getStartFormVariablesByKeyRequestOpts(requestParameters: GetStartFormVariablesByKeyRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling getStartFormVariablesByKey().'
+                'Required parameter "key" was null, undefined or empty when calling getStartFormVariablesByKey().'
             );
         }
 
@@ -2846,17 +2846,17 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getStartFormVariablesByKeyAndTenantId without sending the request
      */
     async getStartFormVariablesByKeyAndTenantIdRequestOpts(requestParameters: GetStartFormVariablesByKeyAndTenantIdRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling getStartFormVariablesByKeyAndTenantId().'
+                'Required parameter "key" was null, undefined or empty when calling getStartFormVariablesByKeyAndTenantId().'
             );
         }
 
-        if (requestParameters['tenantId'] == null) {
+        if (runtime.missing(requestParameters['tenantId'])) {
             throw new runtime.RequiredError(
                 'tenantId',
-                'Required parameter "tenantId" was null or undefined when calling getStartFormVariablesByKeyAndTenantId().'
+                'Required parameter "tenantId" was null, undefined or empty when calling getStartFormVariablesByKeyAndTenantId().'
             );
         }
 
@@ -2908,10 +2908,10 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getStaticCalledProcessDefinitions without sending the request
      */
     async getStaticCalledProcessDefinitionsRequestOpts(requestParameters: GetStaticCalledProcessDefinitionsRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getStaticCalledProcessDefinitions().'
+                'Required parameter "id" was null, undefined or empty when calling getStaticCalledProcessDefinitions().'
             );
         }
 
@@ -2954,10 +2954,10 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for restartProcessInstance without sending the request
      */
     async restartProcessInstanceRequestOpts(requestParameters: RestartProcessInstanceRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling restartProcessInstance().'
+                'Required parameter "id" was null, undefined or empty when calling restartProcessInstance().'
             );
         }
 
@@ -3004,10 +3004,10 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for restartProcessInstanceAsyncOperation without sending the request
      */
     async restartProcessInstanceAsyncOperationRequestOpts(requestParameters: RestartProcessInstanceAsyncOperationRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling restartProcessInstanceAsyncOperation().'
+                'Required parameter "id" was null, undefined or empty when calling restartProcessInstanceAsyncOperation().'
             );
         }
 
@@ -3053,10 +3053,10 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for startProcessInstance without sending the request
      */
     async startProcessInstanceRequestOpts(requestParameters: StartProcessInstanceRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling startProcessInstance().'
+                'Required parameter "id" was null, undefined or empty when calling startProcessInstance().'
             );
         }
 
@@ -3102,10 +3102,10 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for startProcessInstanceByKey without sending the request
      */
     async startProcessInstanceByKeyRequestOpts(requestParameters: StartProcessInstanceByKeyRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling startProcessInstanceByKey().'
+                'Required parameter "key" was null, undefined or empty when calling startProcessInstanceByKey().'
             );
         }
 
@@ -3151,17 +3151,17 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for startProcessInstanceByKeyAndTenantId without sending the request
      */
     async startProcessInstanceByKeyAndTenantIdRequestOpts(requestParameters: StartProcessInstanceByKeyAndTenantIdRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling startProcessInstanceByKeyAndTenantId().'
+                'Required parameter "key" was null, undefined or empty when calling startProcessInstanceByKeyAndTenantId().'
             );
         }
 
-        if (requestParameters['tenantId'] == null) {
+        if (runtime.missing(requestParameters['tenantId'])) {
             throw new runtime.RequiredError(
                 'tenantId',
-                'Required parameter "tenantId" was null or undefined when calling startProcessInstanceByKeyAndTenantId().'
+                'Required parameter "tenantId" was null, undefined or empty when calling startProcessInstanceByKeyAndTenantId().'
             );
         }
 
@@ -3208,10 +3208,10 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for submitForm without sending the request
      */
     async submitFormRequestOpts(requestParameters: SubmitFormRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling submitForm().'
+                'Required parameter "id" was null, undefined or empty when calling submitForm().'
             );
         }
 
@@ -3257,10 +3257,10 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for submitFormByKey without sending the request
      */
     async submitFormByKeyRequestOpts(requestParameters: SubmitFormByKeyRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling submitFormByKey().'
+                'Required parameter "key" was null, undefined or empty when calling submitFormByKey().'
             );
         }
 
@@ -3306,17 +3306,17 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for submitFormByKeyAndTenantId without sending the request
      */
     async submitFormByKeyAndTenantIdRequestOpts(requestParameters: SubmitFormByKeyAndTenantIdRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling submitFormByKeyAndTenantId().'
+                'Required parameter "key" was null, undefined or empty when calling submitFormByKeyAndTenantId().'
             );
         }
 
-        if (requestParameters['tenantId'] == null) {
+        if (runtime.missing(requestParameters['tenantId'])) {
             throw new runtime.RequiredError(
                 'tenantId',
-                'Required parameter "tenantId" was null or undefined when calling submitFormByKeyAndTenantId().'
+                'Required parameter "tenantId" was null, undefined or empty when calling submitFormByKeyAndTenantId().'
             );
         }
 
@@ -3363,10 +3363,10 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for updateHistoryTimeToLiveByProcessDefinitionId without sending the request
      */
     async updateHistoryTimeToLiveByProcessDefinitionIdRequestOpts(requestParameters: UpdateHistoryTimeToLiveByProcessDefinitionIdRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling updateHistoryTimeToLiveByProcessDefinitionId().'
+                'Required parameter "id" was null, undefined or empty when calling updateHistoryTimeToLiveByProcessDefinitionId().'
             );
         }
 
@@ -3413,10 +3413,10 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for updateHistoryTimeToLiveByProcessDefinitionKey without sending the request
      */
     async updateHistoryTimeToLiveByProcessDefinitionKeyRequestOpts(requestParameters: UpdateHistoryTimeToLiveByProcessDefinitionKeyRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling updateHistoryTimeToLiveByProcessDefinitionKey().'
+                'Required parameter "key" was null, undefined or empty when calling updateHistoryTimeToLiveByProcessDefinitionKey().'
             );
         }
 
@@ -3463,17 +3463,17 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for updateHistoryTimeToLiveByProcessDefinitionKeyAndTenantId without sending the request
      */
     async updateHistoryTimeToLiveByProcessDefinitionKeyAndTenantIdRequestOpts(requestParameters: UpdateHistoryTimeToLiveByProcessDefinitionKeyAndTenantIdRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling updateHistoryTimeToLiveByProcessDefinitionKeyAndTenantId().'
+                'Required parameter "key" was null, undefined or empty when calling updateHistoryTimeToLiveByProcessDefinitionKeyAndTenantId().'
             );
         }
 
-        if (requestParameters['tenantId'] == null) {
+        if (runtime.missing(requestParameters['tenantId'])) {
             throw new runtime.RequiredError(
                 'tenantId',
-                'Required parameter "tenantId" was null or undefined when calling updateHistoryTimeToLiveByProcessDefinitionKeyAndTenantId().'
+                'Required parameter "tenantId" was null, undefined or empty when calling updateHistoryTimeToLiveByProcessDefinitionKeyAndTenantId().'
             );
         }
 
@@ -3563,10 +3563,10 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for updateProcessDefinitionSuspensionStateById without sending the request
      */
     async updateProcessDefinitionSuspensionStateByIdRequestOpts(requestParameters: UpdateProcessDefinitionSuspensionStateByIdRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling updateProcessDefinitionSuspensionStateById().'
+                'Required parameter "id" was null, undefined or empty when calling updateProcessDefinitionSuspensionStateById().'
             );
         }
 
@@ -3613,10 +3613,10 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for updateProcessDefinitionSuspensionStateByKey without sending the request
      */
     async updateProcessDefinitionSuspensionStateByKeyRequestOpts(requestParameters: UpdateProcessDefinitionSuspensionStateByKeyRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling updateProcessDefinitionSuspensionStateByKey().'
+                'Required parameter "key" was null, undefined or empty when calling updateProcessDefinitionSuspensionStateByKey().'
             );
         }
 
@@ -3663,17 +3663,17 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for updateProcessDefinitionSuspensionStateByKeyAndTenantId without sending the request
      */
     async updateProcessDefinitionSuspensionStateByKeyAndTenantIdRequestOpts(requestParameters: UpdateProcessDefinitionSuspensionStateByKeyAndTenantIdRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['key'] == null) {
+        if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
-                'Required parameter "key" was null or undefined when calling updateProcessDefinitionSuspensionStateByKeyAndTenantId().'
+                'Required parameter "key" was null, undefined or empty when calling updateProcessDefinitionSuspensionStateByKeyAndTenantId().'
             );
         }
 
-        if (requestParameters['tenantId'] == null) {
+        if (runtime.missing(requestParameters['tenantId'])) {
             throw new runtime.RequiredError(
                 'tenantId',
-                'Required parameter "tenantId" was null or undefined when calling updateProcessDefinitionSuspensionStateByKeyAndTenantId().'
+                'Required parameter "tenantId" was null, undefined or empty when calling updateProcessDefinitionSuspensionStateByKeyAndTenantId().'
             );
         }
 

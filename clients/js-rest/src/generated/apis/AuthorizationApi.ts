@@ -259,10 +259,10 @@ export class AuthorizationApi extends runtime.BaseAPI {
      * Creates request options for availableOperationsAuthorizationInstance without sending the request
      */
     async availableOperationsAuthorizationInstanceRequestOpts(requestParameters: AvailableOperationsAuthorizationInstanceRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling availableOperationsAuthorizationInstance().'
+                'Required parameter "id" was null, undefined or empty when calling availableOperationsAuthorizationInstance().'
             );
         }
 
@@ -346,10 +346,10 @@ export class AuthorizationApi extends runtime.BaseAPI {
      * Creates request options for deleteAuthorization without sending the request
      */
     async deleteAuthorizationRequestOpts(requestParameters: DeleteAuthorizationRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling deleteAuthorization().'
+                'Required parameter "id" was null, undefined or empty when calling deleteAuthorization().'
             );
         }
 
@@ -393,10 +393,10 @@ export class AuthorizationApi extends runtime.BaseAPI {
      * Creates request options for getAuthorization without sending the request
      */
     async getAuthorizationRequestOpts(requestParameters: GetAuthorizationRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getAuthorization().'
+                'Required parameter "id" was null, undefined or empty when calling getAuthorization().'
             );
         }
 
@@ -501,24 +501,24 @@ export class AuthorizationApi extends runtime.BaseAPI {
      * Creates request options for isUserAuthorized without sending the request
      */
     async isUserAuthorizedRequestOpts(requestParameters: IsUserAuthorizedRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['permissionName'] == null) {
+        if (runtime.missing(requestParameters['permissionName'])) {
             throw new runtime.RequiredError(
                 'permissionName',
-                'Required parameter "permissionName" was null or undefined when calling isUserAuthorized().'
+                'Required parameter "permissionName" was null, undefined or empty when calling isUserAuthorized().'
             );
         }
 
-        if (requestParameters['resourceName'] == null) {
+        if (runtime.missing(requestParameters['resourceName'])) {
             throw new runtime.RequiredError(
                 'resourceName',
-                'Required parameter "resourceName" was null or undefined when calling isUserAuthorized().'
+                'Required parameter "resourceName" was null, undefined or empty when calling isUserAuthorized().'
             );
         }
 
-        if (requestParameters['resourceType'] == null) {
+        if (runtime.missing(requestParameters['resourceType'])) {
             throw new runtime.RequiredError(
                 'resourceType',
-                'Required parameter "resourceType" was null or undefined when calling isUserAuthorized().'
+                'Required parameter "resourceType" was null, undefined or empty when calling isUserAuthorized().'
             );
         }
 
@@ -658,10 +658,10 @@ export class AuthorizationApi extends runtime.BaseAPI {
      * Creates request options for updateAuthorization without sending the request
      */
     async updateAuthorizationRequestOpts(requestParameters: UpdateAuthorizationRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling updateAuthorization().'
+                'Required parameter "id" was null, undefined or empty when calling updateAuthorization().'
             );
         }
 

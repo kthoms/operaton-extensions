@@ -26,6 +26,8 @@ import {
   FetchError,
   FilterApi,
   HistoricExternalTaskLogApi,
+  HistoricProcessInstanceApi,
+  RequiredError,
   HistoricJobLogApi,
   JobApi,
   OperatonApiError,
@@ -123,7 +125,7 @@ describe("a 2xx answer that does not fit the result type", () => {
     "a model": {
       call: (c) => new VersionApi(c).getRestAPIVersion(),
       good: '{"version":"2.2.3"}',
-      bad: ["null", "[]", '"text"', "7"],
+      bad: ["null", "[]", '["x"]', "[1]", '"text"', "7"],
     },
     "a list of models": {
       call: (c) => new TaskApi(c).getTasks(),
@@ -879,12 +881,32 @@ describe("upload file names", () => {
     return seen;
   };
 
-  it.each(["with space.bpmn", "äöü ß € ñ.bpmn", "it's.bpmn", "日本語.bpmn", "a;b,c.bpmn"])(
-    "passes %s on unchanged",
-    (name) => {
-      expect(parts(name)).toHaveLength(1);
-    },
-  );
+  it.each([
+    [" lead.bpmn"],
+    ["trail.bpmn "],
+    [" "],
+    ["=?UTF-8?Q?a=20b?=.bpmn"],
+    ["=?UTF-8?B?YWJj?="],
+  ])("refuses a name the engine would store as another one: %j", (name) => {
+    expect(() => parts(name)).toThrow(RangeError);
+    expect(() =>
+      appendFilePart({ append: () => undefined }, "data", { name, content: "x" }),
+    ).toThrow(RangeError);
+  });
+
+  it.each([
+    "with space.bpmn",
+    "äöü ß € ñ.bpmn",
+    "it's.bpmn",
+    "日本語.bpmn",
+    "a;b,c.bpmn",
+    "trailback\\",
+    "a/b.bpmn",
+    "%22.bpmn",
+    "\u00a0nbsp.bpmn",
+  ])("passes %s on unchanged", (name) => {
+    expect(parts(name)).toHaveLength(1);
+  });
 
   it.each([["a\nb"], ["a\rb"], ["a\u0000b"], ["a\tb"], ["a\u007fb"], ['a"b']])(
     "refuses a name that cannot arrive unchanged: %j",
@@ -1202,4 +1224,159 @@ describe("an answer with an unusable charset", () => {
       expect(error.body).toContain("bad gateway");
     },
   );
+});
+
+describe("a required parameter that is left out", () => {
+  it.each([
+    ["undefined", undefined],
+    ["null", null],
+    ["an empty string", ""],
+  ])("is an error before anything is sent: %s", async (_name, value) => {
+    const stub = await jsonStub([]);
+    const api = new HistoricProcessInstanceApi(createConfiguration({ baseUrl: stub.baseUrl }));
+    const error = await rejection(() =>
+      api.getHistoricProcessInstanceDurationReport({
+        reportType: value as unknown as string,
+        periodUnit: "month",
+      }),
+    );
+    expect(error).toBeInstanceOf(RequiredError);
+    expect(error.message).toContain("reportType");
+    expect(stub.requests).toHaveLength(0);
+  });
+
+  it("is no error for a value such as 0 or false, which is a value", async () => {
+    const stub = await jsonStub([]);
+    await new TaskApi(createConfiguration({ baseUrl: stub.baseUrl })).getTasks({ maxResults: 0 });
+    expect(stub.requests).toHaveLength(1);
+  });
+});
+
+describe("basic credentials with an empty password", () => {
+  it("are valid: a user name and an empty password are sent", async () => {
+    const stub = await jsonStub({ version: "2.2.3" });
+    await new VersionApi(
+      createConfiguration({ baseUrl: stub.baseUrl, basic: { username: "u", password: "" } }),
+    ).getRestAPIVersion();
+    expect(stub.requests[0]!.headers.authorization).toBe(
+      `Basic ${Buffer.from("u:").toString("base64")}`,
+    );
+  });
+
+  it.each([
+    ["no password", { username: "u" }],
+    ["a null password", { username: "u", password: null }],
+    ["an empty user name", { username: "", password: "p" }],
+    ["no user name", { password: "p" }],
+  ])("a missing or empty part is refused: %s", (_name, basic) => {
+    expect(() => createConfiguration({ basic: basic as never })).toThrow(Error);
+    expect(() => new Configuration(basic as never)).toThrow(Error);
+  });
+
+  it("an empty token is refused", () => {
+    expect(() => createConfiguration({ bearerToken: "" })).toThrow(TypeError);
+  });
+});
+
+describe("every header setting is checked, the user agent too", () => {
+  /** A raw TCP server that records the head of what it receives. */
+  async function headServer(): Promise<{ baseUrl: string; heads: string[]; close: () => void }> {
+    const heads: string[] = [];
+    const sockets: Socket[] = [];
+    const server = createNetServer((socket) => {
+      sockets.push(socket);
+      socket.on("error", () => undefined);
+      let buffer = "";
+      socket.on("data", (chunk) => {
+        buffer += chunk.toString("latin1");
+        if (buffer.includes("\r\n\r\n")) {
+          heads.push(buffer);
+          buffer = "";
+          socket.write(
+            'HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 20\r\n\r\n{"version":"2.2.3"}  ',
+          );
+        }
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as AddressInfo;
+    return {
+      baseUrl: `http://127.0.0.1:${port}/engine-rest`,
+      heads,
+      close: () => {
+        sockets.forEach((socket) => socket.destroy());
+        server.close();
+      },
+    };
+  }
+
+  it("sends a user agent and another header as configured", async () => {
+    const server = await headServer();
+    try {
+      await new VersionApi(
+        createConfiguration({
+          baseUrl: server.baseUrl,
+          headers: { "User-Agent": "my-app/1.0", "X-Trace": "abc" },
+        }),
+      ).getRestAPIVersion();
+      expect(server.heads[0]).toMatch(/\r\nUser-Agent: my-app\/1\.0\r\n/i);
+      expect(server.heads[0]).toContain("X-Trace: abc");
+    } finally {
+      server.close();
+    }
+  });
+
+  it.each([
+    ["a name that is no token", { "Bad Name": "x" }, "Bad Name"],
+    ["an empty name", { "": "x" }, "header name"],
+    ["a line break in a value", { "User-Agent": "app\r\nX-Evil: 1" }, "User-Agent"],
+    ["a NUL in a value", { "X-Key": "a\u0000b" }, "X-Key"],
+    ["a header the platform ignores: Host", { Host: "other.example" }, "Host"],
+    ["a header the platform ignores: Connection", { connection: "close" }, "connection"],
+    ["a header the platform fails on: Content-Length", { "Content-Length": "5" }, "Content-Length"],
+    ["Transfer-Encoding", { "Transfer-Encoding": "chunked" }, "Transfer-Encoding"],
+  ])("is refused by name before anything is sent: %s", async (_name, headers, named) => {
+    const server = await headServer();
+    try {
+      expect(() => createConfiguration({ baseUrl: server.baseUrl, headers })).toThrow(named);
+      expect(() => new Configuration({ basePath: server.baseUrl, headers })).toThrow(named);
+      const params: { basePath: string; headers?: Record<string, string> } = {
+        basePath: server.baseUrl,
+      };
+      const api = new VersionApi(new Configuration(params));
+      params.headers = headers;
+      const error = await rejection(() => api.getRestAPIVersion());
+      expect(error.message).toContain(named);
+      expect(error.message).not.toContain("X-Evil");
+      const viaMiddleware = await rejection(() =>
+        new VersionApi(createConfiguration({ baseUrl: server.baseUrl }))
+          .withPreMiddleware(({ url, init }) =>
+            Promise.resolve({ url, init: { ...init, headers } }),
+          )
+          .getRestAPIVersion(),
+      );
+      expect(viaMiddleware.message).toContain(named);
+      expect(server.heads).toHaveLength(0);
+    } finally {
+      server.close();
+    }
+  });
+});
+
+describe("an engine message that looks like a date", () => {
+  it("stays text in the error", async () => {
+    const message = "2030-01-23T13:42:42.000+0200";
+    const stub = await startStub(() => ({
+      status: 400,
+      body: JSON.stringify({ type: "InvalidRequestException", message }),
+    }));
+    const error = asApiError(
+      await rejection(() =>
+        new VersionApi(createConfiguration({ baseUrl: stub.baseUrl })).getRestAPIVersion(),
+      ),
+    );
+    expect(error.engineMessage).toBe(message);
+    expect(typeof (error.json as { message: unknown }).message).toBe("string");
+    expect(error.message).toContain(message);
+  });
 });

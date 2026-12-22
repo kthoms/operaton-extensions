@@ -525,10 +525,10 @@ export class ExecutionApi extends runtime.BaseAPI {
      * Creates request options for createIncident without sending the request
      */
     async createIncidentRequestOpts(requestParameters: CreateIncidentRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling createIncident().'
+                'Required parameter "id" was null, undefined or empty when calling createIncident().'
             );
         }
 
@@ -574,17 +574,17 @@ export class ExecutionApi extends runtime.BaseAPI {
      * Creates request options for deleteLocalExecutionVariable without sending the request
      */
     async deleteLocalExecutionVariableRequestOpts(requestParameters: DeleteLocalExecutionVariableRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling deleteLocalExecutionVariable().'
+                'Required parameter "id" was null, undefined or empty when calling deleteLocalExecutionVariable().'
             );
         }
 
-        if (requestParameters['varName'] == null) {
+        if (runtime.missing(requestParameters['varName'])) {
             throw new runtime.RequiredError(
                 'varName',
-                'Required parameter "varName" was null or undefined when calling deleteLocalExecutionVariable().'
+                'Required parameter "varName" was null, undefined or empty when calling deleteLocalExecutionVariable().'
             );
         }
 
@@ -629,10 +629,10 @@ export class ExecutionApi extends runtime.BaseAPI {
      * Creates request options for getExecution without sending the request
      */
     async getExecutionRequestOpts(requestParameters: GetExecutionRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getExecution().'
+                'Required parameter "id" was null, undefined or empty when calling getExecution().'
             );
         }
 
@@ -911,17 +911,17 @@ export class ExecutionApi extends runtime.BaseAPI {
      * Creates request options for getLocalExecutionVariable without sending the request
      */
     async getLocalExecutionVariableRequestOpts(requestParameters: GetLocalExecutionVariableRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getLocalExecutionVariable().'
+                'Required parameter "id" was null, undefined or empty when calling getLocalExecutionVariable().'
             );
         }
 
-        if (requestParameters['varName'] == null) {
+        if (runtime.missing(requestParameters['varName'])) {
             throw new runtime.RequiredError(
                 'varName',
-                'Required parameter "varName" was null or undefined when calling getLocalExecutionVariable().'
+                'Required parameter "varName" was null, undefined or empty when calling getLocalExecutionVariable().'
             );
         }
 
@@ -969,17 +969,17 @@ export class ExecutionApi extends runtime.BaseAPI {
      * Creates request options for getLocalExecutionVariableBinary without sending the request
      */
     async getLocalExecutionVariableBinaryRequestOpts(requestParameters: GetLocalExecutionVariableBinaryRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getLocalExecutionVariableBinary().'
+                'Required parameter "id" was null, undefined or empty when calling getLocalExecutionVariableBinary().'
             );
         }
 
-        if (requestParameters['varName'] == null) {
+        if (runtime.missing(requestParameters['varName'])) {
             throw new runtime.RequiredError(
                 'varName',
-                'Required parameter "varName" was null or undefined when calling getLocalExecutionVariableBinary().'
+                'Required parameter "varName" was null, undefined or empty when calling getLocalExecutionVariableBinary().'
             );
         }
 
@@ -1023,10 +1023,10 @@ export class ExecutionApi extends runtime.BaseAPI {
      * Creates request options for getLocalExecutionVariables without sending the request
      */
     async getLocalExecutionVariablesRequestOpts(requestParameters: GetLocalExecutionVariablesRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getLocalExecutionVariables().'
+                'Required parameter "id" was null, undefined or empty when calling getLocalExecutionVariables().'
             );
         }
 
@@ -1073,17 +1073,17 @@ export class ExecutionApi extends runtime.BaseAPI {
      * Creates request options for getMessageEventSubscription without sending the request
      */
     async getMessageEventSubscriptionRequestOpts(requestParameters: GetMessageEventSubscriptionRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getMessageEventSubscription().'
+                'Required parameter "id" was null, undefined or empty when calling getMessageEventSubscription().'
             );
         }
 
-        if (requestParameters['messageName'] == null) {
+        if (runtime.missing(requestParameters['messageName'])) {
             throw new runtime.RequiredError(
                 'messageName',
-                'Required parameter "messageName" was null or undefined when calling getMessageEventSubscription().'
+                'Required parameter "messageName" was null, undefined or empty when calling getMessageEventSubscription().'
             );
         }
 
@@ -1127,10 +1127,10 @@ export class ExecutionApi extends runtime.BaseAPI {
      * Creates request options for modifyLocalExecutionVariables without sending the request
      */
     async modifyLocalExecutionVariablesRequestOpts(requestParameters: ModifyLocalExecutionVariablesRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling modifyLocalExecutionVariables().'
+                'Required parameter "id" was null, undefined or empty when calling modifyLocalExecutionVariables().'
             );
         }
 
@@ -1177,17 +1177,17 @@ export class ExecutionApi extends runtime.BaseAPI {
      * Creates request options for putLocalExecutionVariable without sending the request
      */
     async putLocalExecutionVariableRequestOpts(requestParameters: PutLocalExecutionVariableRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling putLocalExecutionVariable().'
+                'Required parameter "id" was null, undefined or empty when calling putLocalExecutionVariable().'
             );
         }
 
-        if (requestParameters['varName'] == null) {
+        if (runtime.missing(requestParameters['varName'])) {
             throw new runtime.RequiredError(
                 'varName',
-                'Required parameter "varName" was null or undefined when calling putLocalExecutionVariable().'
+                'Required parameter "varName" was null, undefined or empty when calling putLocalExecutionVariable().'
             );
         }
 
@@ -1325,17 +1325,17 @@ export class ExecutionApi extends runtime.BaseAPI {
      * Creates request options for setLocalExecutionVariableBinary without sending the request
      */
     async setLocalExecutionVariableBinaryRequestOpts(requestParameters: SetLocalExecutionVariableBinaryRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling setLocalExecutionVariableBinary().'
+                'Required parameter "id" was null, undefined or empty when calling setLocalExecutionVariableBinary().'
             );
         }
 
-        if (requestParameters['varName'] == null) {
+        if (runtime.missing(requestParameters['varName'])) {
             throw new runtime.RequiredError(
                 'varName',
-                'Required parameter "varName" was null or undefined when calling setLocalExecutionVariableBinary().'
+                'Required parameter "varName" was null, undefined or empty when calling setLocalExecutionVariableBinary().'
             );
         }
 
@@ -1406,10 +1406,10 @@ export class ExecutionApi extends runtime.BaseAPI {
      * Creates request options for signalExecution without sending the request
      */
     async signalExecutionRequestOpts(requestParameters: SignalExecutionRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling signalExecution().'
+                'Required parameter "id" was null, undefined or empty when calling signalExecution().'
             );
         }
 
@@ -1456,17 +1456,17 @@ export class ExecutionApi extends runtime.BaseAPI {
      * Creates request options for triggerEvent without sending the request
      */
     async triggerEventRequestOpts(requestParameters: TriggerEventRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling triggerEvent().'
+                'Required parameter "id" was null, undefined or empty when calling triggerEvent().'
             );
         }
 
-        if (requestParameters['messageName'] == null) {
+        if (runtime.missing(requestParameters['messageName'])) {
             throw new runtime.RequiredError(
                 'messageName',
-                'Required parameter "messageName" was null or undefined when calling triggerEvent().'
+                'Required parameter "messageName" was null, undefined or empty when calling triggerEvent().'
             );
         }
 

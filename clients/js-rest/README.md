@@ -117,7 +117,7 @@ const refreshing = createConfiguration({
 });
 ```
 
-Basic and bearer together are refused, and so are incomplete credentials: a `basic` with a missing user
+An empty password is valid with a user name (`basic: { username: "u", password: "" }` sends `u:`). Basic and bearer together are refused, and so are incomplete credentials: a `basic` with a missing user
 name or password (for example from an unset environment variable) and an empty token are errors, never
 a call without authentication. A token function has the deadline and the cancellation of the call (see Timeouts), and the token it returns must be printable ASCII (a bearer token is base64url or a JWT); one that is not is refused without being shown. Basic credentials are encoded as UTF-8 (`päss€` works). To renew an expiring token, give `bearerToken` as a function: it is called for each call and returns the current token (cache it yourself if fetching is expensive). Any other
 header goes into `headers`. **Use https for credentials** outside a local engine: basic authentication
@@ -295,7 +295,7 @@ mapped to different classes.
 
 Configuration and API objects show no password, token or header value when printed (`console.log`,
 `util.inspect`, `String`, `JSON.stringify`): they print the base path, the timeout and the header names.
-A header you configure is not in that text either (the names only). The generated models are plain objects and have no text form of their own: a `UserCredentialsDto`,
+The `message` of the engine in an error is text as it is, also when it looks like a date. A header you configure is not in that text either (the names only). The generated models are plain objects and have no text form of their own: a `UserCredentialsDto`,
 `BasicUserCredentialsDto` or `PasswordPolicyRequestDto` you build, and every model field called
 `password`, shows its value if you print it, and so does a model that contains one (a `UserDto` with its
 credentials, a list of them), so do not log those objects.
@@ -322,8 +322,8 @@ value with a line break.
 ### Binary data and uploads
 
 Answers that are bytes arrive byte for byte as a `Blob` (a `File` where the engine names it): diagrams,
-deployed resources, binary and file variables. Stack traces, error details and forms arrive as text
-(`string`). Three of those operations answer `204` (no content) on every engine, although the document lists
+deployed resources, binary and file variables. Stack traces, error details and forms arrive as text (`string`), exactly as the engine sent it (a deployed `.form` file, which the engine
+answers as JSON, is not parsed and printed again). Three of those operations answer `204` (no content) on every engine, although the document lists
 only `200`: `getStacktrace` of a job without a failure, `getStacktraceHistoricJobLog` and
 `getErrorDetailsHistoricExternalTaskLog` of a creation entry. They return `undefined` (the type is
 `string | undefined`), never an error and never an empty string.
@@ -366,11 +366,17 @@ A file name arrives at the engine unchanged, or is refused with a `RangeError` b
 spaces, umlauts, other Unicode, single quotes, `;`, `,` and `\` arrive as they are (the integration tests
 read the resource name back). A control character (line feed, carriage return, tab, NUL, DEL) and a double
 quote are refused, because a multipart form cannot carry them unchanged: `FormData` writes `"` as `%22`
-and a line break as `%0A` or `%0D`, and the engine would store that text as the name.
+and a line break as `%0A` or `%0D`, and the engine would store that text as the name. Three more kinds of
+name are refused for the same reason: one that starts or ends with a space (the engine cuts it off), a
+blank one (the engine makes it empty) and one that holds an encoded word such as `=?UTF-8?Q?a=20b?=`
+(the engine decodes it). Inner spaces, `/`, `\`, `;`, `%22`, `''` and a non-breaking space arrive
+unchanged (also tested on every minor).
 
 ### Path parameters
 
-A path parameter that is empty, `.` or `..` is refused with a `RangeError` before a request is sent: the
+A required parameter that is left out (`undefined`, `null` or an empty string, in the path, the query or the
+body) is a `RequiredError` before a request is sent, never an empty value on the wire; `0` and `false`
+are values. A path parameter that is empty, `.` or `..` is refused with a `RangeError` before a request is sent: the
 URL parser would resolve it, and `deleteProcessInstanceVariable({ id, varName: ".." })` would send
 `DELETE /process-instance/<id>/`, which deletes the process instance, and report success. Every other
 value (a slash, a space, a percent sign, `?`, `#`, an umlaut) is percent-encoded and stays in its one
@@ -485,6 +491,12 @@ await version.getRestAPIVersion({ signal: controller.signal });
 | `timeout`     | `number` (ms)                                 | `30000`                             | Deadline of every call, answer included; a whole number from `0` (none) to `2147483647`.                                                         |
 | `headers`     | `Record<string, string>`                      | none                                | Headers of every call; no line break in a value. An `Authorization` header you set wins. A `Content-Type` is dropped from a multipart body.      |
 | `fetch`       | `fetch`                                       | global `fetch`                      | A replacement, for example with a proxy agent.                                                                                                   |
+
+Every header you configure (also a `User-Agent`, which is sent as you give it) is checked at construction,
+at every call and after a `pre` middleware: a name that is not an RFC 9110 token and a value with a line
+break or another control character are refused by name, without showing the value, before anything is
+sent. `Host`, `Connection`, `Content-Length`, `Transfer-Encoding`, `Keep-Alive`, `Upgrade` and `Expect` are
+refused too, because the platform's `fetch` ignores or fails on them: a header is never lost silently.
 
 Package exports besides the generated classes and types: `createConfiguration` and its `ClientOptions`,
 `formatDate`, `parseEngineDate`, `OperatonApiError`, `withDeploymentFiles` and `NamedContent` (the

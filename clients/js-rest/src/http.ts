@@ -131,10 +131,26 @@ const HEADER_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
 // a header value: visible ASCII, space, tab and the Latin-1 range; no line break or other control character
 const HEADER_VALUE = /^[\t\x20-\x7e\x80-\xff]*$/;
 
+// headers the platform's `fetch` ignores without a word (host, connection) or fails on with an unclear message
+const PLATFORM_HEADERS = new Set([
+  "host",
+  "connection",
+  "content-length",
+  "transfer-encoding",
+  "keep-alive",
+  "upgrade",
+  "expect",
+]);
+
 /** Refuses a header name or value `fetch` would reject, without showing the value (it may be a secret). */
 export function checkHeader(name: string, value: unknown): void {
   if (!HEADER_NAME.test(name)) {
     throw new TypeError(`'${name.replace(/[^\x20-\x7e]/g, "?")}' is not a valid header name`);
+  }
+  if (PLATFORM_HEADERS.has(name.toLowerCase())) {
+    throw new TypeError(
+      `the header '${name}' cannot be set: the platform's fetch ignores it or fails on it, and the client sets it itself`,
+    );
   }
   if (typeof value !== "string" || !HEADER_VALUE.test(value)) {
     throw new TypeError(
@@ -487,6 +503,18 @@ function isBlob(value: unknown): value is Blob {
  * quote is written as `%22` by `FormData`, so the engine would store another name: both are refused.
  */
 function checkFileName(field: string, name: string): void {
+  // the engine cuts a leading or trailing space off, decodes an encoded word (`=?UTF-8?Q?a=20b?=`) and
+  // makes a blank name empty: such a name would be stored as another name
+  if (name !== name.replace(/^ +| +$/g, "")) {
+    throw new RangeError(
+      `'${field}': the file name starts or ends with a space, which the engine would cut off`,
+    );
+  }
+  if (/=\?[^?\s]+\?[qQbB]\?[^?]*\?=/.test(name)) {
+    throw new RangeError(
+      `'${field}': the file name holds an encoded word (=?charset?Q?...?=), which the engine would decode`,
+    );
+  }
   if (Array.from(name).some((char) => char.charCodeAt(0) < 0x20 || char.charCodeAt(0) === 0x7f)) {
     throw new RangeError(`'${field}': the file name contains a control character`);
   }
@@ -538,4 +566,9 @@ export function appendFilePart(
     return;
   }
   throw new TypeError(`'${field}' must be a File or { name, content }, not ${typeof value}`);
+}
+
+/** A required parameter that was left out: null, undefined or an empty string (a `0` or `false` is a value). */
+export function missing(value: unknown): boolean {
+  return value === null || value === undefined || value === "";
 }

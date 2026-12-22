@@ -273,10 +273,10 @@ export class HistoricActivityInstanceApi extends runtime.BaseAPI {
      * Creates request options for getHistoricActivityInstance without sending the request
      */
     async getHistoricActivityInstanceRequestOpts(requestParameters: GetHistoricActivityInstanceRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getHistoricActivityInstance().'
+                'Required parameter "id" was null, undefined or empty when calling getHistoricActivityInstance().'
             );
         }
 

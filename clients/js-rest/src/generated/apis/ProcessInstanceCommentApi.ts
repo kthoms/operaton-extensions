@@ -90,17 +90,17 @@ export class ProcessInstanceCommentApi extends runtime.BaseAPI {
      * Creates request options for deleteProcessInstanceComment without sending the request
      */
     async deleteProcessInstanceCommentRequestOpts(requestParameters: DeleteProcessInstanceCommentRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling deleteProcessInstanceComment().'
+                'Required parameter "id" was null, undefined or empty when calling deleteProcessInstanceComment().'
             );
         }
 
-        if (requestParameters['commentId'] == null) {
+        if (runtime.missing(requestParameters['commentId'])) {
             throw new runtime.RequiredError(
                 'commentId',
-                'Required parameter "commentId" was null or undefined when calling deleteProcessInstanceComment().'
+                'Required parameter "commentId" was null, undefined or empty when calling deleteProcessInstanceComment().'
             );
         }
 
@@ -145,10 +145,10 @@ export class ProcessInstanceCommentApi extends runtime.BaseAPI {
      * Creates request options for deleteProcessInstanceComments without sending the request
      */
     async deleteProcessInstanceCommentsRequestOpts(requestParameters: DeleteProcessInstanceCommentsRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling deleteProcessInstanceComments().'
+                'Required parameter "id" was null, undefined or empty when calling deleteProcessInstanceComments().'
             );
         }
 
@@ -192,10 +192,10 @@ export class ProcessInstanceCommentApi extends runtime.BaseAPI {
      * Creates request options for getProcessInstanceComments without sending the request
      */
     async getProcessInstanceCommentsRequestOpts(requestParameters: GetProcessInstanceCommentsRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getProcessInstanceComments().'
+                'Required parameter "id" was null, undefined or empty when calling getProcessInstanceComments().'
             );
         }
 
@@ -238,10 +238,10 @@ export class ProcessInstanceCommentApi extends runtime.BaseAPI {
      * Creates request options for updateProcessInstanceComment without sending the request
      */
     async updateProcessInstanceCommentRequestOpts(requestParameters: UpdateProcessInstanceCommentRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling updateProcessInstanceComment().'
+                'Required parameter "id" was null, undefined or empty when calling updateProcessInstanceComment().'
             );
         }
 

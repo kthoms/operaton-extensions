@@ -47,6 +47,11 @@ function offenders(pattern: RegExp, except: (name: string) => boolean = () => fa
 }
 
 describe("the generated code", () => {
+  it("checks every required parameter with runtime.missing: null, undefined and an empty string", () => {
+    expect(offenders(/requestParameters\['\w+'\] == null\) \{/)).toEqual([]);
+    expect(offenders(/was null or undefined when calling/)).toEqual([]);
+  });
+
   it("is all there: 50 or more API classes and 200 or more models", () => {
     expect(files.filter((f) => f.name.startsWith("apis/")).length).toBeGreaterThan(50);
     expect(files.filter((f) => f.name.startsWith("models/")).length).toBeGreaterThan(200);

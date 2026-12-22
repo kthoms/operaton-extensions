@@ -39,6 +39,7 @@ import {
     jsonBody,
     keepCallGuards,
     mergeHeaders,
+    missing,
     type NamedContent,
     pathParameter,
     queryValue,
@@ -47,7 +48,7 @@ import {
     withoutContentTypeForForm,
 } from "../http";
 
-export { appendFilePart, checkVoidResponse, pathParameter };
+export { appendFilePart, checkVoidResponse, missing, pathParameter };
 export type { NamedContent };
 
 export const BASE_PATH: string = "http://localhost:8080/engine-rest".replace(/\/+$/, "");

@@ -338,10 +338,10 @@ export class BatchApi extends runtime.BaseAPI {
      * Creates request options for deleteBatch without sending the request
      */
     async deleteBatchRequestOpts(requestParameters: DeleteBatchRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling deleteBatch().'
+                'Required parameter "id" was null, undefined or empty when calling deleteBatch().'
             );
         }
 
@@ -389,10 +389,10 @@ export class BatchApi extends runtime.BaseAPI {
      * Creates request options for getBatch without sending the request
      */
     async getBatchRequestOpts(requestParameters: GetBatchRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getBatch().'
+                'Required parameter "id" was null, undefined or empty when calling getBatch().'
             );
         }
 
@@ -779,10 +779,10 @@ export class BatchApi extends runtime.BaseAPI {
      * Creates request options for updateBatchSuspensionState without sending the request
      */
     async updateBatchSuspensionStateRequestOpts(requestParameters: UpdateBatchSuspensionStateRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling updateBatchSuspensionState().'
+                'Required parameter "id" was null, undefined or empty when calling updateBatchSuspensionState().'
             );
         }
 

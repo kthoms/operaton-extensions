@@ -421,10 +421,10 @@ export class HistoricDecisionInstanceApi extends runtime.BaseAPI {
      * Creates request options for getHistoricDecisionInstance without sending the request
      */
     async getHistoricDecisionInstanceRequestOpts(requestParameters: GetHistoricDecisionInstanceRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getHistoricDecisionInstance().'
+                'Required parameter "id" was null, undefined or empty when calling getHistoricDecisionInstance().'
             );
         }
 

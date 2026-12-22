@@ -519,10 +519,10 @@ export class JobApi extends runtime.BaseAPI {
      * Creates request options for deleteJob without sending the request
      */
     async deleteJobRequestOpts(requestParameters: DeleteJobRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling deleteJob().'
+                'Required parameter "id" was null, undefined or empty when calling deleteJob().'
             );
         }
 
@@ -566,10 +566,10 @@ export class JobApi extends runtime.BaseAPI {
      * Creates request options for executeJob without sending the request
      */
     async executeJobRequestOpts(requestParameters: ExecuteJobRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling executeJob().'
+                'Required parameter "id" was null, undefined or empty when calling executeJob().'
             );
         }
 
@@ -613,10 +613,10 @@ export class JobApi extends runtime.BaseAPI {
      * Creates request options for getJob without sending the request
      */
     async getJobRequestOpts(requestParameters: GetJobRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getJob().'
+                'Required parameter "id" was null, undefined or empty when calling getJob().'
             );
         }
 
@@ -967,10 +967,10 @@ export class JobApi extends runtime.BaseAPI {
      * Creates request options for getStacktrace without sending the request
      */
     async getStacktraceRequestOpts(requestParameters: GetStacktraceRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getStacktrace().'
+                'Required parameter "id" was null, undefined or empty when calling getStacktrace().'
             );
         }
 
@@ -1112,10 +1112,10 @@ export class JobApi extends runtime.BaseAPI {
      * Creates request options for recalculateDuedate without sending the request
      */
     async recalculateDuedateRequestOpts(requestParameters: RecalculateDuedateRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling recalculateDuedate().'
+                'Required parameter "id" was null, undefined or empty when calling recalculateDuedate().'
             );
         }
 
@@ -1163,10 +1163,10 @@ export class JobApi extends runtime.BaseAPI {
      * Creates request options for setJobDuedate without sending the request
      */
     async setJobDuedateRequestOpts(requestParameters: SetJobDuedateRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling setJobDuedate().'
+                'Required parameter "id" was null, undefined or empty when calling setJobDuedate().'
             );
         }
 
@@ -1213,10 +1213,10 @@ export class JobApi extends runtime.BaseAPI {
      * Creates request options for setJobPriority without sending the request
      */
     async setJobPriorityRequestOpts(requestParameters: SetJobPriorityRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling setJobPriority().'
+                'Required parameter "id" was null, undefined or empty when calling setJobPriority().'
             );
         }
 
@@ -1263,10 +1263,10 @@ export class JobApi extends runtime.BaseAPI {
      * Creates request options for setJobRetries without sending the request
      */
     async setJobRetriesRequestOpts(requestParameters: SetJobRetriesRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling setJobRetries().'
+                'Required parameter "id" was null, undefined or empty when calling setJobRetries().'
             );
         }
 
@@ -1354,10 +1354,10 @@ export class JobApi extends runtime.BaseAPI {
      * Creates request options for updateJobSuspensionState without sending the request
      */
     async updateJobSuspensionStateRequestOpts(requestParameters: UpdateJobSuspensionStateRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling updateJobSuspensionState().'
+                'Required parameter "id" was null, undefined or empty when calling updateJobSuspensionState().'
             );
         }
 

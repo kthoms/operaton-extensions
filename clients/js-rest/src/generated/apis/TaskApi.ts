@@ -1507,10 +1507,10 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for claim without sending the request
      */
     async claimRequestOpts(requestParameters: ClaimRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling claim().'
+                'Required parameter "id" was null, undefined or empty when calling claim().'
             );
         }
 
@@ -1557,10 +1557,10 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for complete without sending the request
      */
     async completeRequestOpts(requestParameters: CompleteRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling complete().'
+                'Required parameter "id" was null, undefined or empty when calling complete().'
             );
         }
 
@@ -1655,10 +1655,10 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for delegateTask without sending the request
      */
     async delegateTaskRequestOpts(requestParameters: DelegateTaskRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling delegateTask().'
+                'Required parameter "id" was null, undefined or empty when calling delegateTask().'
             );
         }
 
@@ -1705,10 +1705,10 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for deleteTask without sending the request
      */
     async deleteTaskRequestOpts(requestParameters: DeleteTaskRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling deleteTask().'
+                'Required parameter "id" was null, undefined or empty when calling deleteTask().'
             );
         }
 
@@ -1752,10 +1752,10 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for getDeployedForm without sending the request
      */
     async getDeployedFormRequestOpts(requestParameters: GetDeployedFormRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getDeployedForm().'
+                'Required parameter "id" was null, undefined or empty when calling getDeployedForm().'
             );
         }
 
@@ -1798,10 +1798,10 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for getForm without sending the request
      */
     async getFormRequestOpts(requestParameters: GetFormRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getForm().'
+                'Required parameter "id" was null, undefined or empty when calling getForm().'
             );
         }
 
@@ -1844,10 +1844,10 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for getFormVariables without sending the request
      */
     async getFormVariablesRequestOpts(requestParameters: GetFormVariablesRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getFormVariables().'
+                'Required parameter "id" was null, undefined or empty when calling getFormVariables().'
             );
         }
 
@@ -1898,10 +1898,10 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for getRenderedForm without sending the request
      */
     async getRenderedFormRequestOpts(requestParameters: GetRenderedFormRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getRenderedForm().'
+                'Required parameter "id" was null, undefined or empty when calling getRenderedForm().'
             );
         }
 
@@ -1944,10 +1944,10 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for getTask without sending the request
      */
     async getTaskRequestOpts(requestParameters: GetTaskRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getTask().'
+                'Required parameter "id" was null, undefined or empty when calling getTask().'
             );
         }
 
@@ -2904,10 +2904,10 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for handleBpmnError without sending the request
      */
     async handleBpmnErrorRequestOpts(requestParameters: HandleBpmnErrorRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling handleBpmnError().'
+                'Required parameter "id" was null, undefined or empty when calling handleBpmnError().'
             );
         }
 
@@ -2954,10 +2954,10 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for handleEscalation without sending the request
      */
     async handleEscalationRequestOpts(requestParameters: HandleEscalationRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling handleEscalation().'
+                'Required parameter "id" was null, undefined or empty when calling handleEscalation().'
             );
         }
 
@@ -3094,10 +3094,10 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for resolve without sending the request
      */
     async resolveRequestOpts(requestParameters: ResolveRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling resolve().'
+                'Required parameter "id" was null, undefined or empty when calling resolve().'
             );
         }
 
@@ -3144,10 +3144,10 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for setAssignee without sending the request
      */
     async setAssigneeRequestOpts(requestParameters: SetAssigneeRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling setAssignee().'
+                'Required parameter "id" was null, undefined or empty when calling setAssignee().'
             );
         }
 
@@ -3194,10 +3194,10 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for submit without sending the request
      */
     async submitRequestOpts(requestParameters: SubmitRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling submit().'
+                'Required parameter "id" was null, undefined or empty when calling submit().'
             );
         }
 
@@ -3250,10 +3250,10 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for unclaim without sending the request
      */
     async unclaimRequestOpts(requestParameters: UnclaimRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling unclaim().'
+                'Required parameter "id" was null, undefined or empty when calling unclaim().'
             );
         }
 
@@ -3297,10 +3297,10 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for updateTask without sending the request
      */
     async updateTaskRequestOpts(requestParameters: UpdateTaskRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling updateTask().'
+                'Required parameter "id" was null, undefined or empty when calling updateTask().'
             );
         }
 

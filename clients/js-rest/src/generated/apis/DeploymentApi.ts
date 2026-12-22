@@ -376,10 +376,10 @@ export class DeploymentApi extends runtime.BaseAPI {
      * Creates request options for deleteDeployment without sending the request
      */
     async deleteDeploymentRequestOpts(requestParameters: DeleteDeploymentRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling deleteDeployment().'
+                'Required parameter "id" was null, undefined or empty when calling deleteDeployment().'
             );
         }
 
@@ -435,10 +435,10 @@ export class DeploymentApi extends runtime.BaseAPI {
      * Creates request options for getDeployment without sending the request
      */
     async getDeploymentRequestOpts(requestParameters: GetDeploymentRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getDeployment().'
+                'Required parameter "id" was null, undefined or empty when calling getDeployment().'
             );
         }
 
@@ -481,17 +481,17 @@ export class DeploymentApi extends runtime.BaseAPI {
      * Creates request options for getDeploymentResource without sending the request
      */
     async getDeploymentResourceRequestOpts(requestParameters: GetDeploymentResourceRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getDeploymentResource().'
+                'Required parameter "id" was null, undefined or empty when calling getDeploymentResource().'
             );
         }
 
-        if (requestParameters['resourceId'] == null) {
+        if (runtime.missing(requestParameters['resourceId'])) {
             throw new runtime.RequiredError(
                 'resourceId',
-                'Required parameter "resourceId" was null or undefined when calling getDeploymentResource().'
+                'Required parameter "resourceId" was null, undefined or empty when calling getDeploymentResource().'
             );
         }
 
@@ -535,17 +535,17 @@ export class DeploymentApi extends runtime.BaseAPI {
      * Creates request options for getDeploymentResourceData without sending the request
      */
     async getDeploymentResourceDataRequestOpts(requestParameters: GetDeploymentResourceDataRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getDeploymentResourceData().'
+                'Required parameter "id" was null, undefined or empty when calling getDeploymentResourceData().'
             );
         }
 
-        if (requestParameters['resourceId'] == null) {
+        if (runtime.missing(requestParameters['resourceId'])) {
             throw new runtime.RequiredError(
                 'resourceId',
-                'Required parameter "resourceId" was null or undefined when calling getDeploymentResourceData().'
+                'Required parameter "resourceId" was null, undefined or empty when calling getDeploymentResourceData().'
             );
         }
 
@@ -589,10 +589,10 @@ export class DeploymentApi extends runtime.BaseAPI {
      * Creates request options for getDeploymentResources without sending the request
      */
     async getDeploymentResourcesRequestOpts(requestParameters: GetDeploymentResourcesRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getDeploymentResources().'
+                'Required parameter "id" was null, undefined or empty when calling getDeploymentResources().'
             );
         }
 
@@ -845,10 +845,10 @@ export class DeploymentApi extends runtime.BaseAPI {
      * Creates request options for redeploy without sending the request
      */
     async redeployRequestOpts(requestParameters: RedeployRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling redeploy().'
+                'Required parameter "id" was null, undefined or empty when calling redeploy().'
             );
         }
 

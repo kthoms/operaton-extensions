@@ -326,10 +326,10 @@ export class HistoricProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getHistoricActivityStatistics without sending the request
      */
     async getHistoricActivityStatisticsRequestOpts(requestParameters: GetHistoricActivityStatisticsRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getHistoricActivityStatistics().'
+                'Required parameter "id" was null, undefined or empty when calling getHistoricActivityStatistics().'
             );
         }
 

@@ -156,10 +156,10 @@ export class MetricsApi extends runtime.BaseAPI {
      * Creates request options for getMetrics without sending the request
      */
     async getMetricsRequestOpts(requestParameters: GetMetricsRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['metricsName'] == null) {
+        if (runtime.missing(requestParameters['metricsName'])) {
             throw new runtime.RequiredError(
                 'metricsName',
-                'Required parameter "metricsName" was null or undefined when calling getMetrics().'
+                'Required parameter "metricsName" was null, undefined or empty when calling getMetrics().'
             );
         }
 

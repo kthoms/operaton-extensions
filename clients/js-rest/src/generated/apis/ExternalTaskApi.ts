@@ -588,10 +588,10 @@ export class ExternalTaskApi extends runtime.BaseAPI {
      * Creates request options for completeExternalTaskResource without sending the request
      */
     async completeExternalTaskResourceRequestOpts(requestParameters: CompleteExternalTaskResourceRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling completeExternalTaskResource().'
+                'Required parameter "id" was null, undefined or empty when calling completeExternalTaskResource().'
             );
         }
 
@@ -638,10 +638,10 @@ export class ExternalTaskApi extends runtime.BaseAPI {
      * Creates request options for extendLock without sending the request
      */
     async extendLockRequestOpts(requestParameters: ExtendLockRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling extendLock().'
+                'Required parameter "id" was null, undefined or empty when calling extendLock().'
             );
         }
 
@@ -729,10 +729,10 @@ export class ExternalTaskApi extends runtime.BaseAPI {
      * Creates request options for getExternalTask without sending the request
      */
     async getExternalTaskRequestOpts(requestParameters: GetExternalTaskRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getExternalTask().'
+                'Required parameter "id" was null, undefined or empty when calling getExternalTask().'
             );
         }
 
@@ -775,10 +775,10 @@ export class ExternalTaskApi extends runtime.BaseAPI {
      * Creates request options for getExternalTaskErrorDetails without sending the request
      */
     async getExternalTaskErrorDetailsRequestOpts(requestParameters: GetExternalTaskErrorDetailsRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getExternalTaskErrorDetails().'
+                'Required parameter "id" was null, undefined or empty when calling getExternalTaskErrorDetails().'
             );
         }
 
@@ -1198,10 +1198,10 @@ export class ExternalTaskApi extends runtime.BaseAPI {
      * Creates request options for handleExternalTaskBpmnError without sending the request
      */
     async handleExternalTaskBpmnErrorRequestOpts(requestParameters: HandleExternalTaskBpmnErrorRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling handleExternalTaskBpmnError().'
+                'Required parameter "id" was null, undefined or empty when calling handleExternalTaskBpmnError().'
             );
         }
 
@@ -1248,10 +1248,10 @@ export class ExternalTaskApi extends runtime.BaseAPI {
      * Creates request options for handleFailure without sending the request
      */
     async handleFailureRequestOpts(requestParameters: HandleFailureRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling handleFailure().'
+                'Required parameter "id" was null, undefined or empty when calling handleFailure().'
             );
         }
 
@@ -1298,10 +1298,10 @@ export class ExternalTaskApi extends runtime.BaseAPI {
      * Creates request options for lock without sending the request
      */
     async lockRequestOpts(requestParameters: LockRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling lock().'
+                'Required parameter "id" was null, undefined or empty when calling lock().'
             );
         }
 
@@ -1438,10 +1438,10 @@ export class ExternalTaskApi extends runtime.BaseAPI {
      * Creates request options for setExternalTaskResourcePriority without sending the request
      */
     async setExternalTaskResourcePriorityRequestOpts(requestParameters: SetExternalTaskResourcePriorityRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling setExternalTaskResourcePriority().'
+                'Required parameter "id" was null, undefined or empty when calling setExternalTaskResourcePriority().'
             );
         }
 
@@ -1488,10 +1488,10 @@ export class ExternalTaskApi extends runtime.BaseAPI {
      * Creates request options for setExternalTaskResourceRetries without sending the request
      */
     async setExternalTaskResourceRetriesRequestOpts(requestParameters: SetExternalTaskResourceRetriesRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling setExternalTaskResourceRetries().'
+                'Required parameter "id" was null, undefined or empty when calling setExternalTaskResourceRetries().'
             );
         }
 
@@ -1621,10 +1621,10 @@ export class ExternalTaskApi extends runtime.BaseAPI {
      * Creates request options for unlock without sending the request
      */
     async unlockRequestOpts(requestParameters: UnlockRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling unlock().'
+                'Required parameter "id" was null, undefined or empty when calling unlock().'
             );
         }
 

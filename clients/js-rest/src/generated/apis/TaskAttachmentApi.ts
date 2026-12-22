@@ -120,10 +120,10 @@ export class TaskAttachmentApi extends runtime.BaseAPI {
      * Creates request options for addAttachment without sending the request
      */
     async addAttachmentRequestOpts(requestParameters: AddAttachmentRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling addAttachment().'
+                'Required parameter "id" was null, undefined or empty when calling addAttachment().'
             );
         }
 
@@ -204,17 +204,17 @@ export class TaskAttachmentApi extends runtime.BaseAPI {
      * Creates request options for deleteAttachment without sending the request
      */
     async deleteAttachmentRequestOpts(requestParameters: DeleteAttachmentRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling deleteAttachment().'
+                'Required parameter "id" was null, undefined or empty when calling deleteAttachment().'
             );
         }
 
-        if (requestParameters['attachmentId'] == null) {
+        if (runtime.missing(requestParameters['attachmentId'])) {
             throw new runtime.RequiredError(
                 'attachmentId',
-                'Required parameter "attachmentId" was null or undefined when calling deleteAttachment().'
+                'Required parameter "attachmentId" was null, undefined or empty when calling deleteAttachment().'
             );
         }
 
@@ -259,17 +259,17 @@ export class TaskAttachmentApi extends runtime.BaseAPI {
      * Creates request options for getAttachment without sending the request
      */
     async getAttachmentRequestOpts(requestParameters: GetAttachmentRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getAttachment().'
+                'Required parameter "id" was null, undefined or empty when calling getAttachment().'
             );
         }
 
-        if (requestParameters['attachmentId'] == null) {
+        if (runtime.missing(requestParameters['attachmentId'])) {
             throw new runtime.RequiredError(
                 'attachmentId',
-                'Required parameter "attachmentId" was null or undefined when calling getAttachment().'
+                'Required parameter "attachmentId" was null, undefined or empty when calling getAttachment().'
             );
         }
 
@@ -313,17 +313,17 @@ export class TaskAttachmentApi extends runtime.BaseAPI {
      * Creates request options for getAttachmentData without sending the request
      */
     async getAttachmentDataRequestOpts(requestParameters: GetAttachmentDataRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getAttachmentData().'
+                'Required parameter "id" was null, undefined or empty when calling getAttachmentData().'
             );
         }
 
-        if (requestParameters['attachmentId'] == null) {
+        if (runtime.missing(requestParameters['attachmentId'])) {
             throw new runtime.RequiredError(
                 'attachmentId',
-                'Required parameter "attachmentId" was null or undefined when calling getAttachmentData().'
+                'Required parameter "attachmentId" was null, undefined or empty when calling getAttachmentData().'
             );
         }
 
@@ -367,10 +367,10 @@ export class TaskAttachmentApi extends runtime.BaseAPI {
      * Creates request options for getAttachments without sending the request
      */
     async getAttachmentsRequestOpts(requestParameters: GetAttachmentsRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getAttachments().'
+                'Required parameter "id" was null, undefined or empty when calling getAttachments().'
             );
         }
 

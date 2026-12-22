@@ -798,10 +798,10 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for deleteProcessInstance without sending the request
      */
     async deleteProcessInstanceRequestOpts(requestParameters: DeleteProcessInstanceRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling deleteProcessInstance().'
+                'Required parameter "id" was null, undefined or empty when calling deleteProcessInstance().'
             );
         }
 
@@ -861,17 +861,17 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for deleteProcessInstanceVariable without sending the request
      */
     async deleteProcessInstanceVariableRequestOpts(requestParameters: DeleteProcessInstanceVariableRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling deleteProcessInstanceVariable().'
+                'Required parameter "id" was null, undefined or empty when calling deleteProcessInstanceVariable().'
             );
         }
 
-        if (requestParameters['varName'] == null) {
+        if (runtime.missing(requestParameters['varName'])) {
             throw new runtime.RequiredError(
                 'varName',
-                'Required parameter "varName" was null or undefined when calling deleteProcessInstanceVariable().'
+                'Required parameter "varName" was null, undefined or empty when calling deleteProcessInstanceVariable().'
             );
         }
 
@@ -957,10 +957,10 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for getActivityInstanceTree without sending the request
      */
     async getActivityInstanceTreeRequestOpts(requestParameters: GetActivityInstanceTreeRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getActivityInstanceTree().'
+                'Required parameter "id" was null, undefined or empty when calling getActivityInstanceTree().'
             );
         }
 
@@ -1003,10 +1003,10 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for getProcessInstance without sending the request
      */
     async getProcessInstanceRequestOpts(requestParameters: GetProcessInstanceRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getProcessInstance().'
+                'Required parameter "id" was null, undefined or empty when calling getProcessInstance().'
             );
         }
 
@@ -1049,17 +1049,17 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for getProcessInstanceVariable without sending the request
      */
     async getProcessInstanceVariableRequestOpts(requestParameters: GetProcessInstanceVariableRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getProcessInstanceVariable().'
+                'Required parameter "id" was null, undefined or empty when calling getProcessInstanceVariable().'
             );
         }
 
-        if (requestParameters['varName'] == null) {
+        if (runtime.missing(requestParameters['varName'])) {
             throw new runtime.RequiredError(
                 'varName',
-                'Required parameter "varName" was null or undefined when calling getProcessInstanceVariable().'
+                'Required parameter "varName" was null, undefined or empty when calling getProcessInstanceVariable().'
             );
         }
 
@@ -1107,17 +1107,17 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for getProcessInstanceVariableBinary without sending the request
      */
     async getProcessInstanceVariableBinaryRequestOpts(requestParameters: GetProcessInstanceVariableBinaryRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getProcessInstanceVariableBinary().'
+                'Required parameter "id" was null, undefined or empty when calling getProcessInstanceVariableBinary().'
             );
         }
 
-        if (requestParameters['varName'] == null) {
+        if (runtime.missing(requestParameters['varName'])) {
             throw new runtime.RequiredError(
                 'varName',
-                'Required parameter "varName" was null or undefined when calling getProcessInstanceVariableBinary().'
+                'Required parameter "varName" was null, undefined or empty when calling getProcessInstanceVariableBinary().'
             );
         }
 
@@ -1161,10 +1161,10 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for getProcessInstanceVariables without sending the request
      */
     async getProcessInstanceVariablesRequestOpts(requestParameters: GetProcessInstanceVariablesRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getProcessInstanceVariables().'
+                'Required parameter "id" was null, undefined or empty when calling getProcessInstanceVariables().'
             );
         }
 
@@ -1543,10 +1543,10 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for modifyProcessInstance without sending the request
      */
     async modifyProcessInstanceRequestOpts(requestParameters: ModifyProcessInstanceRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling modifyProcessInstance().'
+                'Required parameter "id" was null, undefined or empty when calling modifyProcessInstance().'
             );
         }
 
@@ -1593,10 +1593,10 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for modifyProcessInstanceAsyncOperation without sending the request
      */
     async modifyProcessInstanceAsyncOperationRequestOpts(requestParameters: ModifyProcessInstanceAsyncOperationRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling modifyProcessInstanceAsyncOperation().'
+                'Required parameter "id" was null, undefined or empty when calling modifyProcessInstanceAsyncOperation().'
             );
         }
 
@@ -1642,10 +1642,10 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for modifyProcessInstanceVariables without sending the request
      */
     async modifyProcessInstanceVariablesRequestOpts(requestParameters: ModifyProcessInstanceVariablesRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling modifyProcessInstanceVariables().'
+                'Required parameter "id" was null, undefined or empty when calling modifyProcessInstanceVariables().'
             );
         }
 
@@ -1782,17 +1782,17 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for setProcessInstanceVariable without sending the request
      */
     async setProcessInstanceVariableRequestOpts(requestParameters: SetProcessInstanceVariableRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling setProcessInstanceVariable().'
+                'Required parameter "id" was null, undefined or empty when calling setProcessInstanceVariable().'
             );
         }
 
-        if (requestParameters['varName'] == null) {
+        if (runtime.missing(requestParameters['varName'])) {
             throw new runtime.RequiredError(
                 'varName',
-                'Required parameter "varName" was null or undefined when calling setProcessInstanceVariable().'
+                'Required parameter "varName" was null, undefined or empty when calling setProcessInstanceVariable().'
             );
         }
 
@@ -1840,17 +1840,17 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for setProcessInstanceVariableBinary without sending the request
      */
     async setProcessInstanceVariableBinaryRequestOpts(requestParameters: SetProcessInstanceVariableBinaryRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling setProcessInstanceVariableBinary().'
+                'Required parameter "id" was null, undefined or empty when calling setProcessInstanceVariableBinary().'
             );
         }
 
-        if (requestParameters['varName'] == null) {
+        if (runtime.missing(requestParameters['varName'])) {
             throw new runtime.RequiredError(
                 'varName',
-                'Required parameter "varName" was null or undefined when calling setProcessInstanceVariableBinary().'
+                'Required parameter "varName" was null, undefined or empty when calling setProcessInstanceVariableBinary().'
             );
         }
 
@@ -2127,10 +2127,10 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for updateSuspensionStateById without sending the request
      */
     async updateSuspensionStateByIdRequestOpts(requestParameters: UpdateSuspensionStateByIdRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling updateSuspensionStateById().'
+                'Required parameter "id" was null, undefined or empty when calling updateSuspensionStateById().'
             );
         }
 

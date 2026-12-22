@@ -308,10 +308,10 @@ export class HistoricJobLogApi extends runtime.BaseAPI {
      * Creates request options for getHistoricJobLog without sending the request
      */
     async getHistoricJobLogRequestOpts(requestParameters: GetHistoricJobLogRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getHistoricJobLog().'
+                'Required parameter "id" was null, undefined or empty when calling getHistoricJobLog().'
             );
         }
 
@@ -622,10 +622,10 @@ export class HistoricJobLogApi extends runtime.BaseAPI {
      * Creates request options for getStacktraceHistoricJobLog without sending the request
      */
     async getStacktraceHistoricJobLogRequestOpts(requestParameters: GetStacktraceHistoricJobLogRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getStacktraceHistoricJobLog().'
+                'Required parameter "id" was null, undefined or empty when calling getStacktraceHistoricJobLog().'
             );
         }
 

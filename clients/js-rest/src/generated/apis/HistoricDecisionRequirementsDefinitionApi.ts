@@ -60,10 +60,10 @@ export class HistoricDecisionRequirementsDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDecisionStatistics without sending the request
      */
     async getDecisionStatisticsRequestOpts(requestParameters: GetDecisionStatisticsRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getDecisionStatistics().'
+                'Required parameter "id" was null, undefined or empty when calling getDecisionStatistics().'
             );
         }
 

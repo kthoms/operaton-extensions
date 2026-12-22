@@ -22,7 +22,9 @@ import {
   HistoricJobLogApi,
   JobApi,
   ProcessDefinitionApi,
+  ProcessInstanceApi,
   TaskApi,
+  withDeploymentFiles,
 } from "../../src/index.js";
 import { configuration, orderProcess, unique, until } from "./engine.js";
 
@@ -132,6 +134,13 @@ describe("upload file names", () => {
     "back\\slash.bpmn",
     "percent %41 %22.bpmn",
     "日本語.bpmn",
+    "trailback\\",
+    "a/b.bpmn",
+    "/abs.bpmn",
+    "ISO-8859-1''x.bpmn",
+    "a;filename=b.bpmn",
+    "%22.bpmn",
+    "\u00a0nbsp.bpmn",
   ];
 
   it.each(names)("arrives at the engine unchanged, or is refused: %s", async (name) => {
@@ -154,6 +163,11 @@ describe("upload file names", () => {
   });
 
   it.each([
+    ["a leading space", " lead.bpmn"],
+    ["a trailing space", "trail.bpmn "],
+    ["only a space", " "],
+    ["an encoded word (Q)", "=?UTF-8?Q?a=20b?=.bpmn"],
+    ["an encoded word (B)", "=?UTF-8?B?YWJj?="],
     ["a double quote", 'say "hi".bpmn'],
     ["a line feed", "a\nb.bpmn"],
     ["a carriage return", "a\rb.bpmn"],
@@ -204,5 +218,63 @@ describe("a body field the engine does not know", () => {
         }),
     );
     expect(withUnknown.map((task) => task.id)).toEqual(known.map((task) => task.id));
+  });
+});
+
+describe("a form that the engine sends as JSON", () => {
+  it("arrives as the text the engine sent, not parsed and printed again", async () => {
+    const key = unique("sdk-it-form");
+    // odd spacing and key order on purpose: a parse and print would change them
+    const form = `{ "components" : [ {"label":"Name",  "type":"textfield", "key":"name"} ],\n  "type":"default",   "id":"f-${key}" }`;
+    const bpmn = `<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  targetNamespace="http://example.org/sdk-it">
+  <bpmn:process id="${key}" isExecutable="true" operaton:historyTimeToLive="1">
+    <bpmn:startEvent id="start" operaton:formRef="${key}-form" operaton:formRefBinding="deployment" />
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="end" />
+    <bpmn:endEvent id="end" />
+  </bpmn:process>
+</bpmn:definitions>`;
+    const created = await deployments.createDeployment(
+      {
+        deploymentName: unique("sdk-it-form"),
+        data: new File([bpmn], `${key}.bpmn`),
+      },
+      withDeploymentFiles(new File([form.replace(`f-${key}`, `${key}-form`)], `${key}.form`)),
+    );
+    deploymentIds.push(created.id!);
+    const definitions = new ProcessDefinitionApi(configuration);
+    const [definition] = await definitions.getProcessDefinitions({ deploymentId: created.id! });
+    const expected = form.replace(`f-${key}`, `${key}-form`);
+    const startForm = await definitions.getDeployedStartForm({ id: definition!.id! });
+    expect(startForm).toBe(expected);
+    expect(await definitions.getDeployedStartFormByKey({ key })).toBe(expected);
+  });
+});
+
+describe("doubles", () => {
+  it("arrive exactly as written, on every minor", async () => {
+    const key = unique("sdk-it-double");
+    const created = await deployments.createDeployment({
+      deploymentName: unique("sdk-it-double"),
+      data: new File([orderProcess(key, unique("t"))], `${key}.bpmn`),
+    });
+    deploymentIds.push(created.id!);
+    const started = await new ProcessDefinitionApi(configuration).startProcessInstanceByKey({
+      key,
+      startProcessInstanceDto: {
+        variables: {
+          a: { value: 907.3038322028689, type: "Double" },
+          b: { value: 0.9046212365765801, type: "Double" },
+        },
+      },
+    });
+    const variables = await new ProcessInstanceApi(configuration).getProcessInstanceVariables({
+      id: started.id!,
+    });
+    expect(variables.a?.value).toBe(907.3038322028689);
+    expect(variables.b?.value).toBe(0.9046212365765801);
   });
 });

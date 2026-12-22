@@ -307,10 +307,10 @@ export class HistoricUserOperationLogApi extends runtime.BaseAPI {
      * Creates request options for clearAnnotationUserOperationLog without sending the request
      */
     async clearAnnotationUserOperationLogRequestOpts(requestParameters: ClearAnnotationUserOperationLogRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['operationId'] == null) {
+        if (runtime.missing(requestParameters['operationId'])) {
             throw new runtime.RequiredError(
                 'operationId',
-                'Required parameter "operationId" was null or undefined when calling clearAnnotationUserOperationLog().'
+                'Required parameter "operationId" was null, undefined or empty when calling clearAnnotationUserOperationLog().'
             );
         }
 
@@ -630,10 +630,10 @@ export class HistoricUserOperationLogApi extends runtime.BaseAPI {
      * Creates request options for setAnnotationUserOperationLog without sending the request
      */
     async setAnnotationUserOperationLogRequestOpts(requestParameters: SetAnnotationUserOperationLogRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['operationId'] == null) {
+        if (runtime.missing(requestParameters['operationId'])) {
             throw new runtime.RequiredError(
                 'operationId',
-                'Required parameter "operationId" was null or undefined when calling setAnnotationUserOperationLog().'
+                'Required parameter "operationId" was null, undefined or empty when calling setAnnotationUserOperationLog().'
             );
         }
 

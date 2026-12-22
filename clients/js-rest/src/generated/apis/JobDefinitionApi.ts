@@ -287,10 +287,10 @@ export class JobDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getJobDefinition without sending the request
      */
     async getJobDefinitionRequestOpts(requestParameters: GetJobDefinitionRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getJobDefinition().'
+                'Required parameter "id" was null, undefined or empty when calling getJobDefinition().'
             );
         }
 
@@ -611,10 +611,10 @@ export class JobDefinitionApi extends runtime.BaseAPI {
      * Creates request options for setJobPriorityJobDefinition without sending the request
      */
     async setJobPriorityJobDefinitionRequestOpts(requestParameters: SetJobPriorityJobDefinitionRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling setJobPriorityJobDefinition().'
+                'Required parameter "id" was null, undefined or empty when calling setJobPriorityJobDefinition().'
             );
         }
 
@@ -661,10 +661,10 @@ export class JobDefinitionApi extends runtime.BaseAPI {
      * Creates request options for setJobRetriesJobDefinition without sending the request
      */
     async setJobRetriesJobDefinitionRequestOpts(requestParameters: SetJobRetriesJobDefinitionRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling setJobRetriesJobDefinition().'
+                'Required parameter "id" was null, undefined or empty when calling setJobRetriesJobDefinition().'
             );
         }
 
@@ -711,10 +711,10 @@ export class JobDefinitionApi extends runtime.BaseAPI {
      * Creates request options for updateSuspensionStateJobDefinition without sending the request
      */
     async updateSuspensionStateJobDefinitionRequestOpts(requestParameters: UpdateSuspensionStateJobDefinitionRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling updateSuspensionStateJobDefinition().'
+                'Required parameter "id" was null, undefined or empty when calling updateSuspensionStateJobDefinition().'
             );
         }
 

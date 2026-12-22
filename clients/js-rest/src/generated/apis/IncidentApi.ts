@@ -269,10 +269,10 @@ export class IncidentApi extends runtime.BaseAPI {
      * Creates request options for clearIncidentAnnotation without sending the request
      */
     async clearIncidentAnnotationRequestOpts(requestParameters: ClearIncidentAnnotationRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling clearIncidentAnnotation().'
+                'Required parameter "id" was null, undefined or empty when calling clearIncidentAnnotation().'
             );
         }
 
@@ -316,10 +316,10 @@ export class IncidentApi extends runtime.BaseAPI {
      * Creates request options for getIncident without sending the request
      */
     async getIncidentRequestOpts(requestParameters: GetIncidentRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getIncident().'
+                'Required parameter "id" was null, undefined or empty when calling getIncident().'
             );
         }
 
@@ -590,10 +590,10 @@ export class IncidentApi extends runtime.BaseAPI {
      * Creates request options for resolveIncident without sending the request
      */
     async resolveIncidentRequestOpts(requestParameters: ResolveIncidentRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling resolveIncident().'
+                'Required parameter "id" was null, undefined or empty when calling resolveIncident().'
             );
         }
 
@@ -637,10 +637,10 @@ export class IncidentApi extends runtime.BaseAPI {
      * Creates request options for setIncidentAnnotation without sending the request
      */
     async setIncidentAnnotationRequestOpts(requestParameters: SetIncidentAnnotationRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling setIncidentAnnotation().'
+                'Required parameter "id" was null, undefined or empty when calling setIncidentAnnotation().'
             );
         }
 

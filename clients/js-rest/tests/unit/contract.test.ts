@@ -434,7 +434,7 @@ describe("compatibility declaration", () => {
     expect(section).not.toMatch(/table is generated/i);
   });
 
-  it("links in the READMEs relative, as DOC-10 asks, and every link resolves to a file or folder", () => {
+  it("links in the READMEs relative, as the repository conventions ask, and every link resolves to a file or folder", () => {
     for (const file of ["README.md", "example/README.md"]) {
       const links = [...read(file).matchAll(/\]\(([^)\s]+)\)/g)].map((m) => m[1] ?? "");
       expect(

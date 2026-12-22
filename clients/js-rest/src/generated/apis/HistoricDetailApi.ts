@@ -598,10 +598,10 @@ export class HistoricDetailApi extends runtime.BaseAPI {
      * Creates request options for historicDetail without sending the request
      */
     async historicDetailRequestOpts(requestParameters: HistoricDetailRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling historicDetail().'
+                'Required parameter "id" was null, undefined or empty when calling historicDetail().'
             );
         }
 
@@ -648,10 +648,10 @@ export class HistoricDetailApi extends runtime.BaseAPI {
      * Creates request options for historicDetailBinary without sending the request
      */
     async historicDetailBinaryRequestOpts(requestParameters: HistoricDetailBinaryRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling historicDetailBinary().'
+                'Required parameter "id" was null, undefined or empty when calling historicDetailBinary().'
             );
         }
 

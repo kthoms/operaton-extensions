@@ -276,10 +276,10 @@ export class UserApi extends runtime.BaseAPI {
      * Creates request options for availableUserOperations without sending the request
      */
     async availableUserOperationsRequestOpts(requestParameters: AvailableUserOperationsRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling availableUserOperations().'
+                'Required parameter "id" was null, undefined or empty when calling availableUserOperations().'
             );
         }
 
@@ -364,10 +364,10 @@ export class UserApi extends runtime.BaseAPI {
      * Creates request options for deleteUser without sending the request
      */
     async deleteUserRequestOpts(requestParameters: DeleteUserRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling deleteUser().'
+                'Required parameter "id" was null, undefined or empty when calling deleteUser().'
             );
         }
 
@@ -493,10 +493,10 @@ export class UserApi extends runtime.BaseAPI {
      * Creates request options for getUserProfile without sending the request
      */
     async getUserProfileRequestOpts(requestParameters: GetUserProfileRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getUserProfile().'
+                'Required parameter "id" was null, undefined or empty when calling getUserProfile().'
             );
         }
 
@@ -637,10 +637,10 @@ export class UserApi extends runtime.BaseAPI {
      * Creates request options for unlockUser without sending the request
      */
     async unlockUserRequestOpts(requestParameters: UnlockUserRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling unlockUser().'
+                'Required parameter "id" was null, undefined or empty when calling unlockUser().'
             );
         }
 
@@ -684,10 +684,10 @@ export class UserApi extends runtime.BaseAPI {
      * Creates request options for updateCredentials without sending the request
      */
     async updateCredentialsRequestOpts(requestParameters: UpdateCredentialsRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling updateCredentials().'
+                'Required parameter "id" was null, undefined or empty when calling updateCredentials().'
             );
         }
 
@@ -734,10 +734,10 @@ export class UserApi extends runtime.BaseAPI {
      * Creates request options for updateProfile without sending the request
      */
     async updateProfileRequestOpts(requestParameters: UpdateProfileRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling updateProfile().'
+                'Required parameter "id" was null, undefined or empty when calling updateProfile().'
             );
         }
 

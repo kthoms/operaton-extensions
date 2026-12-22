@@ -368,10 +368,10 @@ export class HistoricVariableInstanceApi extends runtime.BaseAPI {
      * Creates request options for deleteHistoricVariableInstance without sending the request
      */
     async deleteHistoricVariableInstanceRequestOpts(requestParameters: DeleteHistoricVariableInstanceRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling deleteHistoricVariableInstance().'
+                'Required parameter "id" was null, undefined or empty when calling deleteHistoricVariableInstance().'
             );
         }
 
@@ -415,10 +415,10 @@ export class HistoricVariableInstanceApi extends runtime.BaseAPI {
      * Creates request options for getHistoricVariableInstance without sending the request
      */
     async getHistoricVariableInstanceRequestOpts(requestParameters: GetHistoricVariableInstanceRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getHistoricVariableInstance().'
+                'Required parameter "id" was null, undefined or empty when calling getHistoricVariableInstance().'
             );
         }
 
@@ -465,10 +465,10 @@ export class HistoricVariableInstanceApi extends runtime.BaseAPI {
      * Creates request options for getHistoricVariableInstanceBinary without sending the request
      */
     async getHistoricVariableInstanceBinaryRequestOpts(requestParameters: GetHistoricVariableInstanceBinaryRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getHistoricVariableInstanceBinary().'
+                'Required parameter "id" was null, undefined or empty when calling getHistoricVariableInstanceBinary().'
             );
         }
 

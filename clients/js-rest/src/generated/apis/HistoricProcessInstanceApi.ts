@@ -641,10 +641,10 @@ export class HistoricProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for deleteHistoricProcessInstance without sending the request
      */
     async deleteHistoricProcessInstanceRequestOpts(requestParameters: DeleteHistoricProcessInstanceRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling deleteHistoricProcessInstance().'
+                'Required parameter "id" was null, undefined or empty when calling deleteHistoricProcessInstance().'
             );
         }
 
@@ -733,10 +733,10 @@ export class HistoricProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for deleteHistoricVariableInstancesOfHistoricProcessInstance without sending the request
      */
     async deleteHistoricVariableInstancesOfHistoricProcessInstanceRequestOpts(requestParameters: DeleteHistoricVariableInstancesOfHistoricProcessInstanceRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling deleteHistoricVariableInstancesOfHistoricProcessInstance().'
+                'Required parameter "id" was null, undefined or empty when calling deleteHistoricVariableInstancesOfHistoricProcessInstance().'
             );
         }
 
@@ -780,10 +780,10 @@ export class HistoricProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for getHistoricProcessInstance without sending the request
      */
     async getHistoricProcessInstanceRequestOpts(requestParameters: GetHistoricProcessInstanceRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getHistoricProcessInstance().'
+                'Required parameter "id" was null, undefined or empty when calling getHistoricProcessInstance().'
             );
         }
 
@@ -826,17 +826,17 @@ export class HistoricProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for getHistoricProcessInstanceDurationReport without sending the request
      */
     async getHistoricProcessInstanceDurationReportRequestOpts(requestParameters: GetHistoricProcessInstanceDurationReportRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['reportType'] == null) {
+        if (runtime.missing(requestParameters['reportType'])) {
             throw new runtime.RequiredError(
                 'reportType',
-                'Required parameter "reportType" was null or undefined when calling getHistoricProcessInstanceDurationReport().'
+                'Required parameter "reportType" was null, undefined or empty when calling getHistoricProcessInstanceDurationReport().'
             );
         }
 
-        if (requestParameters['periodUnit'] == null) {
+        if (runtime.missing(requestParameters['periodUnit'])) {
             throw new runtime.RequiredError(
                 'periodUnit',
-                'Required parameter "periodUnit" was null or undefined when calling getHistoricProcessInstanceDurationReport().'
+                'Required parameter "periodUnit" was null, undefined or empty when calling getHistoricProcessInstanceDurationReport().'
             );
         }
 

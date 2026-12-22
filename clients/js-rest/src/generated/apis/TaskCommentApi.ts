@@ -112,10 +112,10 @@ export class TaskCommentApi extends runtime.BaseAPI {
      * Creates request options for createComment without sending the request
      */
     async createCommentRequestOpts(requestParameters: CreateCommentRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling createComment().'
+                'Required parameter "id" was null, undefined or empty when calling createComment().'
             );
         }
 
@@ -161,17 +161,17 @@ export class TaskCommentApi extends runtime.BaseAPI {
      * Creates request options for deleteTaskComment without sending the request
      */
     async deleteTaskCommentRequestOpts(requestParameters: DeleteTaskCommentRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling deleteTaskComment().'
+                'Required parameter "id" was null, undefined or empty when calling deleteTaskComment().'
             );
         }
 
-        if (requestParameters['commentId'] == null) {
+        if (runtime.missing(requestParameters['commentId'])) {
             throw new runtime.RequiredError(
                 'commentId',
-                'Required parameter "commentId" was null or undefined when calling deleteTaskComment().'
+                'Required parameter "commentId" was null, undefined or empty when calling deleteTaskComment().'
             );
         }
 
@@ -216,10 +216,10 @@ export class TaskCommentApi extends runtime.BaseAPI {
      * Creates request options for deleteTaskComments without sending the request
      */
     async deleteTaskCommentsRequestOpts(requestParameters: DeleteTaskCommentsRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling deleteTaskComments().'
+                'Required parameter "id" was null, undefined or empty when calling deleteTaskComments().'
             );
         }
 
@@ -263,17 +263,17 @@ export class TaskCommentApi extends runtime.BaseAPI {
      * Creates request options for getComment without sending the request
      */
     async getCommentRequestOpts(requestParameters: GetCommentRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getComment().'
+                'Required parameter "id" was null, undefined or empty when calling getComment().'
             );
         }
 
-        if (requestParameters['commentId'] == null) {
+        if (runtime.missing(requestParameters['commentId'])) {
             throw new runtime.RequiredError(
                 'commentId',
-                'Required parameter "commentId" was null or undefined when calling getComment().'
+                'Required parameter "commentId" was null, undefined or empty when calling getComment().'
             );
         }
 
@@ -317,10 +317,10 @@ export class TaskCommentApi extends runtime.BaseAPI {
      * Creates request options for getComments without sending the request
      */
     async getCommentsRequestOpts(requestParameters: GetCommentsRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getComments().'
+                'Required parameter "id" was null, undefined or empty when calling getComments().'
             );
         }
 
@@ -363,10 +363,10 @@ export class TaskCommentApi extends runtime.BaseAPI {
      * Creates request options for updateTaskComment without sending the request
      */
     async updateTaskCommentRequestOpts(requestParameters: UpdateTaskCommentRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling updateTaskComment().'
+                'Required parameter "id" was null, undefined or empty when calling updateTaskComment().'
             );
         }
 

@@ -235,10 +235,10 @@ export class GroupApi extends runtime.BaseAPI {
      * Creates request options for availableGroupInstanceOperations without sending the request
      */
     async availableGroupInstanceOperationsRequestOpts(requestParameters: AvailableGroupInstanceOperationsRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling availableGroupInstanceOperations().'
+                'Required parameter "id" was null, undefined or empty when calling availableGroupInstanceOperations().'
             );
         }
 
@@ -281,10 +281,10 @@ export class GroupApi extends runtime.BaseAPI {
      * Creates request options for availableGroupMembersOperations without sending the request
      */
     async availableGroupMembersOperationsRequestOpts(requestParameters: AvailableGroupMembersOperationsRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling availableGroupMembersOperations().'
+                'Required parameter "id" was null, undefined or empty when calling availableGroupMembersOperations().'
             );
         }
 
@@ -407,17 +407,17 @@ export class GroupApi extends runtime.BaseAPI {
      * Creates request options for createGroupMember without sending the request
      */
     async createGroupMemberRequestOpts(requestParameters: CreateGroupMemberRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling createGroupMember().'
+                'Required parameter "id" was null, undefined or empty when calling createGroupMember().'
             );
         }
 
-        if (requestParameters['userId'] == null) {
+        if (runtime.missing(requestParameters['userId'])) {
             throw new runtime.RequiredError(
                 'userId',
-                'Required parameter "userId" was null or undefined when calling createGroupMember().'
+                'Required parameter "userId" was null, undefined or empty when calling createGroupMember().'
             );
         }
 
@@ -462,10 +462,10 @@ export class GroupApi extends runtime.BaseAPI {
      * Creates request options for deleteGroup without sending the request
      */
     async deleteGroupRequestOpts(requestParameters: DeleteGroupRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling deleteGroup().'
+                'Required parameter "id" was null, undefined or empty when calling deleteGroup().'
             );
         }
 
@@ -509,17 +509,17 @@ export class GroupApi extends runtime.BaseAPI {
      * Creates request options for deleteGroupMember without sending the request
      */
     async deleteGroupMemberRequestOpts(requestParameters: DeleteGroupMemberRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling deleteGroupMember().'
+                'Required parameter "id" was null, undefined or empty when calling deleteGroupMember().'
             );
         }
 
-        if (requestParameters['userId'] == null) {
+        if (runtime.missing(requestParameters['userId'])) {
             throw new runtime.RequiredError(
                 'userId',
-                'Required parameter "userId" was null or undefined when calling deleteGroupMember().'
+                'Required parameter "userId" was null, undefined or empty when calling deleteGroupMember().'
             );
         }
 
@@ -564,10 +564,10 @@ export class GroupApi extends runtime.BaseAPI {
      * Creates request options for getGroup without sending the request
      */
     async getGroupRequestOpts(requestParameters: GetGroupRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getGroup().'
+                'Required parameter "id" was null, undefined or empty when calling getGroup().'
             );
         }
 
@@ -848,10 +848,10 @@ export class GroupApi extends runtime.BaseAPI {
      * Creates request options for updateGroup without sending the request
      */
     async updateGroupRequestOpts(requestParameters: UpdateGroupRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling updateGroup().'
+                'Required parameter "id" was null, undefined or empty when calling updateGroup().'
             );
         }
 

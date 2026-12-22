@@ -71,6 +71,7 @@ import {
     jsonBody,
     keepCallGuards,
     mergeHeaders,
+    missing,
     type NamedContent,
     pathParameter,
     queryValue,
@@ -79,7 +80,7 @@ import {
     withoutContentTypeForForm,
 } from "../http";
 
-export { appendFilePart, checkVoidResponse, pathParameter };
+export { appendFilePart, checkVoidResponse, missing, pathParameter };
 export type { NamedContent };
 
 export const BASE_PATH: string = ' "$RUNTIME"
@@ -161,6 +162,10 @@ replace 1 '        let response: Response | undefined = undefined;
         checkHeaders(fetchParams.init.headers);
         let response: Response | undefined = undefined;
         try {' "$RUNTIME"
+# a required parameter that is null, undefined or an empty string is an error before anything is sent, never an empty value
+replace_re 298 "if \\(requestParameters\\['([A-Za-z0-9]+)'\\] == null\\) \\{" "if (runtime.missing(requestParameters['\\1'])) {" "${APIS[@]}"
+replace_re 298 "was null or undefined when calling" "was null, undefined or empty when calling" "${APIS[@]}"
+
 # every kind of answer is read to its end through one reader (a body that ends early is an OperatonApiError)
 replace 1 '        const blob = await this.raw.blob();' '        const blob = await readBlob(this.raw);' "$RUNTIME"
 replace 1 '        return await this.raw.text();' '        return await readText(this.raw);' "$RUNTIME"

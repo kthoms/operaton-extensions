@@ -273,10 +273,10 @@ export class HistoricExternalTaskLogApi extends runtime.BaseAPI {
      * Creates request options for getErrorDetailsHistoricExternalTaskLog without sending the request
      */
     async getErrorDetailsHistoricExternalTaskLogRequestOpts(requestParameters: GetErrorDetailsHistoricExternalTaskLogRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getErrorDetailsHistoricExternalTaskLog().'
+                'Required parameter "id" was null, undefined or empty when calling getErrorDetailsHistoricExternalTaskLog().'
             );
         }
 
@@ -328,10 +328,10 @@ export class HistoricExternalTaskLogApi extends runtime.BaseAPI {
      * Creates request options for getHistoricExternalTaskLog without sending the request
      */
     async getHistoricExternalTaskLogRequestOpts(requestParameters: GetHistoricExternalTaskLogRequest): Promise<runtime.RequestOpts> {
-        if (requestParameters['id'] == null) {
+        if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
-                'Required parameter "id" was null or undefined when calling getHistoricExternalTaskLog().'
+                'Required parameter "id" was null, undefined or empty when calling getHistoricExternalTaskLog().'
             );
         }
 
