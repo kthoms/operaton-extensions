@@ -13,7 +13,7 @@
 
   <name>Operaton Zendesk connector - Spring Boot Starter</name>
   <description>Spring Boot auto-configuration for the Operaton Zendesk connector.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/zendesk</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/zendesk</url>
 
   <dependencyManagement>
     <dependencies>

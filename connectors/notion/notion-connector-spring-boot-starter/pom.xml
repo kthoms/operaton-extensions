@@ -13,7 +13,7 @@
 
   <name>Operaton Notion connector - Spring Boot Starter</name>
   <description>Spring Boot auto-configuration for the Operaton Notion connector.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/notion</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/notion</url>
 
   <dependencyManagement>
     <dependencies>

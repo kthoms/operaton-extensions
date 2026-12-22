@@ -13,7 +13,7 @@
 
   <name>Operaton SMS Connector</name>
   <description>Sends SMS from BPMN through Twilio, Vonage or a generic HTTP gateway after the engine transaction commits and correlates delivery-status callbacks back into the process.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/sms</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/sms</url>
 
   <properties>
     <wiremock.version>3.13.2</wiremock.version>

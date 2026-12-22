@@ -13,7 +13,7 @@
 
   <name>Operaton Model Context Protocol (MCP) - Spring Boot Starter</name>
   <description>Spring Boot auto-configuration of the Operaton MCP connector: the server connections and the MCP endpoint (operaton.extensions.connector.mcp.*).</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/mcp</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/mcp</url>
 
   <dependencyManagement>
     <dependencies>

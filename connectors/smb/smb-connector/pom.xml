@@ -13,7 +13,7 @@
 
   <name>Operaton SMB Connector</name>
   <description>Read, write, list, move and delete files on SMB network shares from BPMN processes and start processes from files that arrive on a share.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/smb</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/smb</url>
 
   <properties>
     <jackson.test.version>2.23.0</jackson.test.version>

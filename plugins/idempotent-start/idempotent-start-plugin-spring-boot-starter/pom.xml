@@ -13,7 +13,7 @@
 
   <name>Operaton Idempotent Start Plugin - Spring Boot Starter</name>
   <description>Spring Boot auto-configuration of the Operaton Idempotent Start plugin: registers the plugin with its rules from properties.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/plugins/idempotent-start</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/plugins/idempotent-start</url>
 
   <dependencyManagement>
     <dependencies>

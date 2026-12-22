@@ -13,7 +13,7 @@
 
   <name>Operaton Vector Store connector</name>
   <description>Ingests documents into a vector store and retrieves the most similar chunks from BPMN service tasks - chunking, embedding, similarity search with metadata filter and delete by document - on pgvector or in memory, built on LangChain4j.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/vector-store</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/vector-store</url>
 
   <dependencies>
     <!-- The host application provides the engine: Operaton is always 'provided' -->

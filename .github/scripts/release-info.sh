@@ -39,7 +39,7 @@
 #                                       <ext> from the checked-out <branch> (main: minor, release:
 #                                       patch): mode (minor|patch), build, version, tag, previous_tag,
 #                                       release_branch (always "release"), next_branch_version,
-#                                       next_develop_version
+#                                       next_version
 #   plans <branch> [<ext>...]           JSON array of the plans of <ext>... on <branch>, each with
 #                                       {extension}; fails when any plan fails
 #
@@ -108,7 +108,7 @@ released_version_at() {
 # (the record of the upstream a port follows), the extension's Maven Wrapper (mvnw, mvnw.cmd, .mvn/: a
 # copy of the root wrapper that builds nothing into the released artifacts), the extension's own version in its build files
 # (the release commit and the -SNAPSHOT bumps) and the released version recorded in its install
-# metadata (extension.yml coordinates and the Markdown documentation, which develop and the
+# metadata (extension.yml coordinates and the Markdown documentation, which main and the
 # release branch advance after a later patch release) and the schema-only manifest keys (ext.py
 # SCHEMA_ONLY_KEYS: a schema migration of the manifest alone releases nothing).
 differs_from_tag() {
@@ -158,7 +158,7 @@ needs_release() {
     tag="$(last_tag "$ext" "$line")"
   else
     # main: compare with the last minor release (x.y.0), the last tag made from main; patch tags
-    # are made on the release branch and may contain fixes that reached develop differently
+    # are made on the release branch and may contain fixes that reached main differently
     tag="$(git tag -l "$ext/v*.0" --sort=-v:refname | grep -E "^$ext/v[0-9]+\.[0-9]+\.0$" | head -1 || true)"
     [ -n "$tag" ] || tag="$(last_tag "$ext")"
   fi
@@ -283,7 +283,7 @@ patch_candidates() {
 }
 
 plan() {
-  local ext="$1" branch="$2" build mode line="" current version prev tag rbranch next_branch next_develop=""
+  local ext="$1" branch="$2" build mode line="" current version prev tag rbranch next_branch next_version=""
   [ -f "$ext/extension.yml" ] || die "$ext: extension.yml not found"
   build="$(manifest_get "$ext" buildSystem)" || die "$ext: extension.yml has no 'buildSystem'"
   case "$branch" in
@@ -321,7 +321,7 @@ plan() {
   fi
   rbranch="$RELEASE_BRANCH_NAME"
   next_branch="$(dev_version "$ext" "$(next_patch "$version")")"
-  [ "$mode" = patch ] || next_develop="$(dev_version "$ext" "$(next_minor "$version")")"
+  [ "$mode" = patch ] || next_version="$(dev_version "$ext" "$(next_minor "$version")")"
   echo "mode=$mode"
   echo "build=$build"
   echo "version=$version"
@@ -329,7 +329,7 @@ plan() {
   echo "previous_tag=$prev"
   echo "release_branch=$rbranch"
   echo "next_branch_version=$next_branch"
-  echo "next_develop_version=$next_develop"
+  echo "next_version=$next_version"
 }
 
 # JSON array of the plans of <ext>... on <branch>, each with {extension}. Fails when any plan fails:
