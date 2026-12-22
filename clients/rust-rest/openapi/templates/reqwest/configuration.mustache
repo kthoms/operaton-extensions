@@ -1,0 +1,11 @@
+{{!
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+  Ported from https://github.com/OpenAPITools/openapi-generator (Apache-2.0): the template rust/reqwest/configuration.mustache of the generator, changed.
+}}
+{{>partial_header}}
+
+//! The configuration is written by hand (`src/configuration.rs`): the generated one had a bearer
+//! token and an API key that no call read, and no timeout.
+
+pub use crate::configuration::{BasicAuth, Configuration, ConfigurationBuilder};

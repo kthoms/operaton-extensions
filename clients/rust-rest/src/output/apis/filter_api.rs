@@ -1,0 +1,804 @@
+// Copyright 2026 the Operaton Extensions contributors
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+
+use reqwest;
+use serde::{Deserialize, Serialize, de::Error as _};
+use crate::{apis::ResponseContent, models};
+use super::{Error, configuration, ContentType};
+
+
+/// struct for typed errors of method [`create_filter`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum CreateFilterError {
+    Status400(models::ExceptionDto),
+    Status403(models::ExceptionDto),
+    Status401(models::ExceptionDto),
+    Status500(models::ExceptionDto),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`delete_filter`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum DeleteFilterError {
+    Status403(models::ExceptionDto),
+    Status404(models::ExceptionDto),
+    Status401(models::ExceptionDto),
+    Status500(models::ExceptionDto),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`execute_filter_count`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum ExecuteFilterCountError {
+    Status403(models::ExceptionDto),
+    Status404(models::ExceptionDto),
+    Status401(models::ExceptionDto),
+    Status500(models::ExceptionDto),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`execute_filter_list`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum ExecuteFilterListError {
+    Status403(models::ExceptionDto),
+    Status404(models::ExceptionDto),
+    Status401(models::ExceptionDto),
+    Status500(models::ExceptionDto),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`execute_filter_single_result`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum ExecuteFilterSingleResultError {
+    Status400(models::ExceptionDto),
+    Status403(models::ExceptionDto),
+    Status404(models::ExceptionDto),
+    Status401(models::ExceptionDto),
+    Status500(models::ExceptionDto),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`filter_resource_options`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum FilterResourceOptionsError {
+    Status401(models::ExceptionDto),
+    Status500(models::ExceptionDto),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`filter_resource_options_single`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum FilterResourceOptionsSingleError {
+    Status401(models::ExceptionDto),
+    Status500(models::ExceptionDto),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`get_filter_count`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum GetFilterCountError {
+    Status400(models::ExceptionDto),
+    Status401(models::ExceptionDto),
+    Status500(models::ExceptionDto),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`get_filter_list`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum GetFilterListError {
+    Status400(models::ExceptionDto),
+    Status401(models::ExceptionDto),
+    Status500(models::ExceptionDto),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`get_single_filter`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum GetSingleFilterError {
+    Status403(models::ExceptionDto),
+    Status404(models::ExceptionDto),
+    Status401(models::ExceptionDto),
+    Status500(models::ExceptionDto),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`post_execute_filter_count`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum PostExecuteFilterCountError {
+    Status400(models::ExceptionDto),
+    Status403(models::ExceptionDto),
+    Status404(models::ExceptionDto),
+    Status401(models::ExceptionDto),
+    Status500(models::ExceptionDto),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`post_execute_filter_list`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum PostExecuteFilterListError {
+    Status400(models::ExceptionDto),
+    Status403(models::ExceptionDto),
+    Status404(models::ExceptionDto),
+    Status401(models::ExceptionDto),
+    Status500(models::ExceptionDto),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`post_execute_filter_single_result`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum PostExecuteFilterSingleResultError {
+    Status400(models::ExceptionDto),
+    Status403(models::ExceptionDto),
+    Status404(models::ExceptionDto),
+    Status401(models::ExceptionDto),
+    Status500(models::ExceptionDto),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`update_filter`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum UpdateFilterError {
+    Status400(models::ExceptionDto),
+    Status403(models::ExceptionDto),
+    Status404(models::ExceptionDto),
+    Status401(models::ExceptionDto),
+    Status500(models::ExceptionDto),
+    UnknownValue(serde_json::Value),
+}
+
+
+/// Creates a new filter.
+pub async fn create_filter(configuration: &configuration::Configuration, create_filter_dto: Option<models::CreateFilterDto>) -> Result<models::FilterDto, Error<CreateFilterError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_body_create_filter_dto = create_filter_dto;
+
+    let uri_str = format!("{}/filter/create", configuration.base_path.trim_end_matches('/'));
+    let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
+
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref auth_conf) = configuration.basic_auth {
+        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
+    };
+    req_builder = req_builder.json(&p_body_create_filter_dto);
+
+    let resp = crate::http::send(configuration, req_builder).await?;
+
+    let status = resp.status();
+    let url = resp.url().to_string();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = crate::http::read_text(resp, status, &url).await?;
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::FilterDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::FilterDto`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<CreateFilterError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+    }
+}
+
+/// Deletes a filter by id.
+pub async fn delete_filter(configuration: &configuration::Configuration, id: &str) -> Result<(), Error<DeleteFilterError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_path_id = id;
+
+    let uri_str = format!("{}/filter/{id}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let mut req_builder = configuration.client.request(reqwest::Method::DELETE, &uri_str);
+
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref auth_conf) = configuration.basic_auth {
+        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
+    };
+
+    let resp = crate::http::send(configuration, req_builder).await?;
+
+    let status = resp.status();
+    let url = resp.url().to_string();
+
+    if !status.is_client_error() && !status.is_server_error() {
+        crate::http::refuse_html(resp, status, &url).await
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<DeleteFilterError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+    }
+}
+
+/// Executes the saved query of the filter by id and returns the count.
+pub async fn execute_filter_count(configuration: &configuration::Configuration, id: &str) -> Result<models::CountResultDto, Error<ExecuteFilterCountError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_path_id = id;
+
+    let uri_str = format!("{}/filter/{id}/count", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
+
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref auth_conf) = configuration.basic_auth {
+        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
+    };
+
+    let resp = crate::http::send(configuration, req_builder).await?;
+
+    let status = resp.status();
+    let url = resp.url().to_string();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = crate::http::read_text(resp, status, &url).await?;
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<ExecuteFilterCountError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+    }
+}
+
+/// Executes the saved query of the filter by id and returns the result list.
+pub async fn execute_filter_list(configuration: &configuration::Configuration, id: &str, first_result: Option<i32>, max_results: Option<i32>) -> Result<Vec<serde_json::Value>, Error<ExecuteFilterListError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_path_id = id;
+    let p_query_first_result = first_result;
+    let p_query_max_results = max_results;
+
+    let uri_str = format!("{}/filter/{id}/list", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
+
+    if let Some(ref param_value) = p_query_first_result {
+        req_builder = req_builder.query(&[("firstResult", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_max_results {
+        req_builder = req_builder.query(&[("maxResults", &param_value.to_string())]);
+    }
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref auth_conf) = configuration.basic_auth {
+        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
+    };
+
+    let resp = crate::http::send(configuration, req_builder).await?;
+
+    let status = resp.status();
+    let url = resp.url().to_string();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = crate::http::read_text(resp, status, &url).await?;
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;serde_json::Value&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;serde_json::Value&gt;`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<ExecuteFilterListError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+    }
+}
+
+/// Executes the saved query of the filter by id and returns the single result.
+pub async fn execute_filter_single_result(configuration: &configuration::Configuration, id: &str) -> Result<Option<serde_json::Value>, Error<ExecuteFilterSingleResultError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_path_id = id;
+
+    let uri_str = format!("{}/filter/{id}/singleResult", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
+
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref auth_conf) = configuration.basic_auth {
+        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
+    };
+
+    let resp = crate::http::send(configuration, req_builder).await?;
+
+    let status = resp.status();
+    let url = resp.url().to_string();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = resp.text().await?;
+        if status == reqwest::StatusCode::NO_CONTENT {
+            return Ok(None);
+        }
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)).map(Some),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `serde_json::Value`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `serde_json::Value`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<ExecuteFilterSingleResultError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+    }
+}
+
+/// The OPTIONS request allows you to check for the set of available operations  that the currently authenticated user can perform on the `/filter` resource. Whether the user can perform an operation or not may depend on various factors, including the users authorizations to interact with this resource and the internal configuration of the process engine.
+pub async fn filter_resource_options(configuration: &configuration::Configuration, ) -> Result<models::ResourceOptionsDto, Error<FilterResourceOptionsError>> {
+
+    let uri_str = format!("{}/filter", configuration.base_path.trim_end_matches('/'));
+    let mut req_builder = configuration.client.request(reqwest::Method::OPTIONS, &uri_str);
+
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref auth_conf) = configuration.basic_auth {
+        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
+    };
+
+    let resp = crate::http::send(configuration, req_builder).await?;
+
+    let status = resp.status();
+    let url = resp.url().to_string();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = crate::http::read_text(resp, status, &url).await?;
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ResourceOptionsDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ResourceOptionsDto`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<FilterResourceOptionsError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+    }
+}
+
+/// The OPTIONS request allows you to check for the set of available operations  that the currently authenticated user can perform on the `/filter` resource. Whether the user can perform an operation or not may depend on various factors, including the users authorizations to interact with this resource and the internal configuration of the process engine.
+pub async fn filter_resource_options_single(configuration: &configuration::Configuration, id: &str) -> Result<models::ResourceOptionsDto, Error<FilterResourceOptionsSingleError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_path_id = id;
+
+    let uri_str = format!("{}/filter/{id}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let mut req_builder = configuration.client.request(reqwest::Method::OPTIONS, &uri_str);
+
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref auth_conf) = configuration.basic_auth {
+        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
+    };
+
+    let resp = crate::http::send(configuration, req_builder).await?;
+
+    let status = resp.status();
+    let url = resp.url().to_string();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = crate::http::read_text(resp, status, &url).await?;
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ResourceOptionsDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ResourceOptionsDto`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<FilterResourceOptionsSingleError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+    }
+}
+
+/// Retrieves the number of filters that fulfill a provided query. Corresponds to the size of the result set when using the  [Get Filters](#tag/Filter/operation/getFilterList) method.
+pub async fn get_filter_count(configuration: &configuration::Configuration, filter_id: Option<&str>, resource_type: Option<&str>, name: Option<&str>, name_like: Option<&str>, owner: Option<&str>) -> Result<models::CountResultDto, Error<GetFilterCountError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_query_filter_id = filter_id;
+    let p_query_resource_type = resource_type;
+    let p_query_name = name;
+    let p_query_name_like = name_like;
+    let p_query_owner = owner;
+
+    let uri_str = format!("{}/filter/count", configuration.base_path.trim_end_matches('/'));
+    let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
+
+    if let Some(ref param_value) = p_query_filter_id {
+        req_builder = req_builder.query(&[("filterId", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_resource_type {
+        req_builder = req_builder.query(&[("resourceType", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_name {
+        req_builder = req_builder.query(&[("name", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_name_like {
+        req_builder = req_builder.query(&[("nameLike", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_owner {
+        req_builder = req_builder.query(&[("owner", &param_value.to_string())]);
+    }
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref auth_conf) = configuration.basic_auth {
+        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
+    };
+
+    let resp = crate::http::send(configuration, req_builder).await?;
+
+    let status = resp.status();
+    let url = resp.url().to_string();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = crate::http::read_text(resp, status, &url).await?;
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<GetFilterCountError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+    }
+}
+
+/// Queries for a list of filters using a list of parameters. The size of the result set can be retrieved by using the [Get Filter Count](#tag/Filter/operation/getFilterCount) method.
+pub async fn get_filter_list(configuration: &configuration::Configuration, filter_id: Option<&str>, resource_type: Option<&str>, name: Option<&str>, name_like: Option<&str>, owner: Option<&str>, item_count: Option<bool>, sort_by: Option<&str>, sort_order: Option<&str>, first_result: Option<i32>, max_results: Option<i32>) -> Result<Vec<models::FilterDto>, Error<GetFilterListError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_query_filter_id = filter_id;
+    let p_query_resource_type = resource_type;
+    let p_query_name = name;
+    let p_query_name_like = name_like;
+    let p_query_owner = owner;
+    let p_query_item_count = item_count;
+    let p_query_sort_by = sort_by;
+    let p_query_sort_order = sort_order;
+    let p_query_first_result = first_result;
+    let p_query_max_results = max_results;
+
+    let uri_str = format!("{}/filter", configuration.base_path.trim_end_matches('/'));
+    let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
+
+    if let Some(ref param_value) = p_query_filter_id {
+        req_builder = req_builder.query(&[("filterId", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_resource_type {
+        req_builder = req_builder.query(&[("resourceType", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_name {
+        req_builder = req_builder.query(&[("name", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_name_like {
+        req_builder = req_builder.query(&[("nameLike", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_owner {
+        req_builder = req_builder.query(&[("owner", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_item_count {
+        req_builder = req_builder.query(&[("itemCount", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_sort_by {
+        req_builder = req_builder.query(&[("sortBy", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_sort_order {
+        req_builder = req_builder.query(&[("sortOrder", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_first_result {
+        req_builder = req_builder.query(&[("firstResult", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_max_results {
+        req_builder = req_builder.query(&[("maxResults", &param_value.to_string())]);
+    }
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref auth_conf) = configuration.basic_auth {
+        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
+    };
+
+    let resp = crate::http::send(configuration, req_builder).await?;
+
+    let status = resp.status();
+    let url = resp.url().to_string();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = crate::http::read_text(resp, status, &url).await?;
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::FilterDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::FilterDto&gt;`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<GetFilterListError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+    }
+}
+
+/// Retrieves a single filter by id, according to the `Filter` interface in the engine.
+pub async fn get_single_filter(configuration: &configuration::Configuration, id: &str, item_count: Option<bool>) -> Result<models::FilterDto, Error<GetSingleFilterError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_path_id = id;
+    let p_query_item_count = item_count;
+
+    let uri_str = format!("{}/filter/{id}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
+
+    if let Some(ref param_value) = p_query_item_count {
+        req_builder = req_builder.query(&[("itemCount", &param_value.to_string())]);
+    }
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref auth_conf) = configuration.basic_auth {
+        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
+    };
+
+    let resp = crate::http::send(configuration, req_builder).await?;
+
+    let status = resp.status();
+    let url = resp.url().to_string();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = crate::http::read_text(resp, status, &url).await?;
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::FilterDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::FilterDto`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<GetSingleFilterError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+    }
+}
+
+/// Executes the saved query of the filter by id and returns the count. This method is slightly more powerful then the [Get Execute Filter Count](#tag/Filter/operation/executeFilterCount)  method because it allows to extend the saved query of the filter.
+pub async fn post_execute_filter_count(configuration: &configuration::Configuration, id: &str, body: Option<serde_json::Value>) -> Result<models::CountResultDto, Error<PostExecuteFilterCountError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_path_id = id;
+    let p_body_body = body;
+
+    let uri_str = format!("{}/filter/{id}/count", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
+
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref auth_conf) = configuration.basic_auth {
+        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
+    };
+    req_builder = req_builder.json(&p_body_body);
+
+    let resp = crate::http::send(configuration, req_builder).await?;
+
+    let status = resp.status();
+    let url = resp.url().to_string();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = crate::http::read_text(resp, status, &url).await?;
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<PostExecuteFilterCountError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+    }
+}
+
+/// Executes the saved query of the filter by id and returns the result list. This method is slightly more powerful then the  [Get Execute FilterList](#tag/Filter/operation/executeFilterList) method because it allows to extend the saved query of the filter.
+pub async fn post_execute_filter_list(configuration: &configuration::Configuration, id: &str, first_result: Option<i32>, max_results: Option<i32>, body: Option<serde_json::Value>) -> Result<Vec<serde_json::Value>, Error<PostExecuteFilterListError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_path_id = id;
+    let p_query_first_result = first_result;
+    let p_query_max_results = max_results;
+    let p_body_body = body;
+
+    let uri_str = format!("{}/filter/{id}/list", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
+
+    if let Some(ref param_value) = p_query_first_result {
+        req_builder = req_builder.query(&[("firstResult", &param_value.to_string())]);
+    }
+    if let Some(ref param_value) = p_query_max_results {
+        req_builder = req_builder.query(&[("maxResults", &param_value.to_string())]);
+    }
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref auth_conf) = configuration.basic_auth {
+        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
+    };
+    req_builder = req_builder.json(&p_body_body);
+
+    let resp = crate::http::send(configuration, req_builder).await?;
+
+    let status = resp.status();
+    let url = resp.url().to_string();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = crate::http::read_text(resp, status, &url).await?;
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;serde_json::Value&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;serde_json::Value&gt;`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<PostExecuteFilterListError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+    }
+}
+
+/// Executes the saved query of the filter by id and returns the single result. This method is slightly more powerful then the [Get Execute Filter Single Result](#tag/Filter/operation/executeFilterSingleResult) method because it allows to extend the saved query of the filter.
+pub async fn post_execute_filter_single_result(configuration: &configuration::Configuration, id: &str, body: Option<serde_json::Value>) -> Result<Option<serde_json::Value>, Error<PostExecuteFilterSingleResultError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_path_id = id;
+    let p_body_body = body;
+
+    let uri_str = format!("{}/filter/{id}/singleResult", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
+
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref auth_conf) = configuration.basic_auth {
+        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
+    };
+    req_builder = req_builder.json(&p_body_body);
+
+    let resp = crate::http::send(configuration, req_builder).await?;
+
+    let status = resp.status();
+    let url = resp.url().to_string();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = resp.text().await?;
+        if status == reqwest::StatusCode::NO_CONTENT {
+            return Ok(None);
+        }
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)).map(Some),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `serde_json::Value`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `serde_json::Value`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<PostExecuteFilterSingleResultError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+    }
+}
+
+/// Updates an existing filter.
+pub async fn update_filter(configuration: &configuration::Configuration, id: &str, create_filter_dto: Option<models::CreateFilterDto>) -> Result<(), Error<UpdateFilterError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_path_id = id;
+    let p_body_create_filter_dto = create_filter_dto;
+
+    let uri_str = format!("{}/filter/{id}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let mut req_builder = configuration.client.request(reqwest::Method::PUT, &uri_str);
+
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref auth_conf) = configuration.basic_auth {
+        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
+    };
+    req_builder = req_builder.json(&p_body_create_filter_dto);
+
+    let resp = crate::http::send(configuration, req_builder).await?;
+
+    let status = resp.status();
+    let url = resp.url().to_string();
+
+    if !status.is_client_error() && !status.is_server_error() {
+        crate::http::refuse_html(resp, status, &url).await
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<UpdateFilterError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+    }
+}
+

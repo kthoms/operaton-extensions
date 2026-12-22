@@ -1,0 +1,123 @@
+// Copyright 2026 the Operaton Extensions contributors
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! A file to upload with its name: the engine stores the name as the name of the deployed
+//! resource, so a part without one is not sent.
+
+use std::error;
+use std::fmt;
+use std::path::Path;
+
+/// An upload that cannot be made.
+#[derive(Debug)]
+pub enum UploadError {
+    /// The file name is empty.
+    EmptyName,
+    /// The file could not be read.
+    Io(std::io::Error),
+    /// The path has no file name, or one that is not text.
+    NoFileName,
+    /// The media type is not valid.
+    MediaType(String),
+}
+
+impl fmt::Display for UploadError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            UploadError::EmptyName => f.write_str("an upload needs a file name, which is empty"),
+            UploadError::Io(e) => write!(f, "the file cannot be read: {e}"),
+            UploadError::NoFileName => {
+                f.write_str("the path has no file name (or it is not valid text)")
+            }
+            UploadError::MediaType(m) => write!(f, "'{m}' is not a media type"),
+        }
+    }
+}
+
+impl error::Error for UploadError {
+    fn source(&self) -> Option<&(dyn error::Error + 'static)> {
+        match self {
+            UploadError::Io(e) => Some(e),
+            _ => None,
+        }
+    }
+}
+
+/// A file part of a request: bytes and the file name the engine sees.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Upload {
+    name: String,
+    bytes: Vec<u8>,
+    media_type: Option<String>,
+}
+
+impl Upload {
+    /// An upload from memory, with its file name (`order.bpmn`).
+    pub fn from_bytes(
+        name: impl Into<String>,
+        bytes: impl Into<Vec<u8>>,
+    ) -> Result<Upload, UploadError> {
+        let name = name.into();
+        if name.is_empty() {
+            return Err(UploadError::EmptyName);
+        }
+        Ok(Upload {
+            name,
+            bytes: bytes.into(),
+            media_type: None,
+        })
+    }
+
+    /// An upload from a file, named after the file; it is read completely into memory.
+    pub async fn from_path(path: impl AsRef<Path>) -> Result<Upload, UploadError> {
+        let path = path.as_ref();
+        let name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .ok_or(UploadError::NoFileName)?
+            .to_owned();
+        let bytes = tokio::fs::read(path).await.map_err(UploadError::Io)?;
+        Upload::from_bytes(name, bytes)
+    }
+
+    /// The media type of the part (`application/pdf`); without it the part has none.
+    pub fn media_type(mut self, media_type: impl Into<String>) -> Result<Upload, UploadError> {
+        let media_type = media_type.into();
+        reqwest::multipart::Part::bytes(Vec::new())
+            .mime_str(&media_type)
+            .map_err(|_| UploadError::MediaType(media_type.clone()))?;
+        self.media_type = Some(media_type);
+        Ok(self)
+    }
+
+    /// The file name that is sent.
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The content that is sent.
+    pub fn bytes(&self) -> &[u8] {
+        &self.bytes
+    }
+
+    pub(crate) fn into_part(self) -> Result<reqwest::multipart::Part, UploadError> {
+        let mut part = reqwest::multipart::Part::bytes(self.bytes).file_name(self.name);
+        if let Some(media_type) = self.media_type {
+            part = part
+                .mime_str(&media_type)
+                .map_err(|_| UploadError::MediaType(media_type))?;
+        }
+        Ok(part)
+    }
+}

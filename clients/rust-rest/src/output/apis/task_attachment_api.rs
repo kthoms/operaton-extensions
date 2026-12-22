@@ -1,0 +1,277 @@
+// Copyright 2026 the Operaton Extensions contributors
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+
+use reqwest;
+use serde::{Deserialize, Serialize, de::Error as _};
+use crate::{apis::ResponseContent, models};
+use super::{Error, configuration, ContentType};
+
+
+/// struct for typed errors of method [`add_attachment`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum AddAttachmentError {
+    Status400(models::ExceptionDto),
+    Status403(models::AuthorizationExceptionDto),
+    Status401(models::ExceptionDto),
+    Status500(models::ExceptionDto),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`delete_attachment`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum DeleteAttachmentError {
+    Status403(models::AuthorizationExceptionDto),
+    Status404(models::ExceptionDto),
+    Status401(models::ExceptionDto),
+    Status500(models::ExceptionDto),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`get_attachment`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum GetAttachmentError {
+    Status404(models::ExceptionDto),
+    Status401(models::ExceptionDto),
+    Status500(models::ExceptionDto),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`get_attachment_data`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum GetAttachmentDataError {
+    Status404(models::ExceptionDto),
+    Status401(models::ExceptionDto),
+    Status500(models::ExceptionDto),
+    UnknownValue(serde_json::Value),
+}
+
+/// struct for typed errors of method [`get_attachments`]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum GetAttachmentsError {
+    Status404(models::ExceptionDto),
+    Status401(models::ExceptionDto),
+    Status500(models::ExceptionDto),
+    UnknownValue(serde_json::Value),
+}
+
+
+/// Creates an attachment for a task.
+pub async fn add_attachment(configuration: &configuration::Configuration, id: &str, attachment_name: Option<&str>, attachment_description: Option<&str>, attachment_type: Option<&str>, url: Option<&str>, content: Option<crate::upload::Upload>) -> Result<models::AttachmentDto, Error<AddAttachmentError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_path_id = id;
+    let p_form_attachment_name = attachment_name;
+    let p_form_attachment_description = attachment_description;
+    let p_form_attachment_type = attachment_type;
+    let p_form_url = url;
+    let p_form_content = content;
+
+    let uri_str = format!("{}/task/{id}/attachment/create", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
+
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref auth_conf) = configuration.basic_auth {
+        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
+    };
+    let mut multipart_form = reqwest::multipart::Form::new();
+    if let Some(param_value) = p_form_attachment_name {
+        multipart_form = multipart_form.text("attachment-name", param_value.to_string());
+    }
+    if let Some(param_value) = p_form_attachment_description {
+        multipart_form = multipart_form.text("attachment-description", param_value.to_string());
+    }
+    if let Some(param_value) = p_form_attachment_type {
+        multipart_form = multipart_form.text("attachment-type", param_value.to_string());
+    }
+    if let Some(param_value) = p_form_url {
+        multipart_form = multipart_form.text("url", param_value.to_string());
+    }
+    if let Some(param_value) = p_form_content {
+        multipart_form = multipart_form.part("content", param_value.into_part()?);
+    }
+    req_builder = req_builder.multipart(multipart_form);
+
+    let resp = crate::http::send(configuration, req_builder).await?;
+
+    let status = resp.status();
+    let url = resp.url().to_string();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = crate::http::read_text(resp, status, &url).await?;
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::AttachmentDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::AttachmentDto`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<AddAttachmentError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+    }
+}
+
+/// Removes an attachment from a task by id.
+pub async fn delete_attachment(configuration: &configuration::Configuration, id: &str, attachment_id: &str) -> Result<(), Error<DeleteAttachmentError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_path_id = id;
+    let p_path_attachment_id = attachment_id;
+
+    let uri_str = format!("{}/task/{id}/attachment/{attachmentId}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?, attachmentId=crate::apis::path_segment(p_path_attachment_id)?);
+    let mut req_builder = configuration.client.request(reqwest::Method::DELETE, &uri_str);
+
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref auth_conf) = configuration.basic_auth {
+        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
+    };
+
+    let resp = crate::http::send(configuration, req_builder).await?;
+
+    let status = resp.status();
+    let url = resp.url().to_string();
+
+    if !status.is_client_error() && !status.is_server_error() {
+        crate::http::refuse_html(resp, status, &url).await
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<DeleteAttachmentError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+    }
+}
+
+/// Retrieves a task attachment by task id and attachment id.
+pub async fn get_attachment(configuration: &configuration::Configuration, id: &str, attachment_id: &str) -> Result<models::AttachmentDto, Error<GetAttachmentError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_path_id = id;
+    let p_path_attachment_id = attachment_id;
+
+    let uri_str = format!("{}/task/{id}/attachment/{attachmentId}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?, attachmentId=crate::apis::path_segment(p_path_attachment_id)?);
+    let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
+
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref auth_conf) = configuration.basic_auth {
+        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
+    };
+
+    let resp = crate::http::send(configuration, req_builder).await?;
+
+    let status = resp.status();
+    let url = resp.url().to_string();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = crate::http::read_text(resp, status, &url).await?;
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::AttachmentDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::AttachmentDto`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<GetAttachmentError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+    }
+}
+
+/// Retrieves the binary content of a task attachment by task id and attachment id.
+pub async fn get_attachment_data(configuration: &configuration::Configuration, id: &str, attachment_id: &str) -> Result<reqwest::Response, Error<GetAttachmentDataError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_path_id = id;
+    let p_path_attachment_id = attachment_id;
+
+    let uri_str = format!("{}/task/{id}/attachment/{attachmentId}/data", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?, attachmentId=crate::apis::path_segment(p_path_attachment_id)?);
+    let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
+
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref auth_conf) = configuration.basic_auth {
+        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
+    };
+
+    let resp = crate::http::send(configuration, req_builder).await?;
+
+    let status = resp.status();
+    let url = resp.url().to_string();
+
+    if !status.is_client_error() && !status.is_server_error() {
+        Ok(resp)
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<GetAttachmentDataError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+    }
+}
+
+/// Gets the attachments for a task.
+pub async fn get_attachments(configuration: &configuration::Configuration, id: &str) -> Result<Vec<models::AttachmentDto>, Error<GetAttachmentsError>> {
+    // add a prefix to parameters to efficiently prevent name collisions
+    let p_path_id = id;
+
+    let uri_str = format!("{}/task/{id}/attachment", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
+
+    if let Some(ref user_agent) = configuration.user_agent {
+        req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
+    }
+    if let Some(ref auth_conf) = configuration.basic_auth {
+        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
+    };
+
+    let resp = crate::http::send(configuration, req_builder).await?;
+
+    let status = resp.status();
+    let url = resp.url().to_string();
+    let content_type = resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("application/octet-stream");
+    let content_type = super::ContentType::from(content_type);
+
+    if !status.is_client_error() && !status.is_server_error() {
+        let content = crate::http::read_text(resp, status, &url).await?;
+        match content_type {
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::AttachmentDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::AttachmentDto&gt;`")))),
+        }
+    } else {
+        let content = resp.text().await?;
+        let entity: Option<GetAttachmentsError> = serde_json::from_str(&content).ok();
+        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+    }
+}
+

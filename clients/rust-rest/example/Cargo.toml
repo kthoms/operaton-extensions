@@ -1,0 +1,18 @@
+[package]
+name = "operaton-rest-client-example"
+version = "0.1.0"
+edition = "2021"
+description = "Example for the Operaton Rust REST API client: an expense approval."
+license = "Apache-2.0"
+publish = false
+
+[features]
+default = []
+# The end-to-end test against a real engine (OPERATON_URL).
+integration = []
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+operaton-rest-client = { path = ".." }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }

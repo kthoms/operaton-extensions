@@ -1,0 +1,19 @@
+id: rust-rest
+kind: client-sdk
+title: "Rust REST API Client"
+shortDescription: "Calls the whole engine from Rust: an async client for the Operaton REST API, 1.0 to 2.2, generated from its OpenAPI document, with the engine's date form, errors, uploads and timeouts handled."
+icon: "📦"
+buildSystem: cargo
+compatibility: [1.0, 1.1, 2.0, 2.1, 2.2]
+since: 1.0
+status: incubating
+operatonVersion: "2.2"
+tags:
+  - { label: "Rust", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: crates, name: operaton-rest-client }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/develop/clients/rust-rest/README.md"
