@@ -345,9 +345,8 @@ def test_a_naive_datetime_inside_an_untyped_value_is_refused_and_nothing_is_sent
 ) -> None:
     naive = datetime(2030, 1, 23, 13, 42, 42)
     for value in (naive, [naive], {"a": {"b": [naive]}}):
-        dto = CompleteTaskDto(variables={"v": VariableValueDto(value=value, type="Json")})
-        with pytest.raises(ValueError, match="no time zone"):
-            TaskApi(client).complete("t1", complete_task_dto=dto)
+        with pytest.raises(ValueError, match="no time zone"):  # refused when the model is built
+            CompleteTaskDto(variables={"v": VariableValueDto(value=value, type="Json")})
     assert stub.received == []
 
 

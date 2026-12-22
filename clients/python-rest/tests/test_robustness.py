@@ -37,7 +37,9 @@ from operaton_rest_client.generated import (
     FilterApi,
     HistoricVariableInstanceApi,
     PasswordPolicyRequestDto,
+    ProcessDefinitionApi,
     ProcessInstanceApi,
+    StartProcessInstanceDto,
     TaskApi,
     UserApi,
     UserCredentialsDto,
@@ -639,3 +641,121 @@ def test_default_headers_are_not_in_the_text_form_of_the_client_or_configuration
     client.cookie = "SECRET-COOKIE2"
     texts = [repr(client), str(client), repr(client.configuration), str(client.configuration)]
     assert not any("SECRET" in text for text in texts)
+
+
+# ---------------------------------------------------------------- a retry that is used up
+
+
+@pytest.mark.parametrize("status", [500, 502, 503])
+def test_a_used_up_retry_on_a_status_returns_that_status(stub: Stub, status: int) -> None:
+    retries = urllib3.Retry(total=2, status_forcelist=[500, 502, 503], backoff_factor=0)
+    config = sdk.configuration(stub.url)
+    config.retries = retries
+    for _ in range(3):
+        stub.reply(
+            {"type": "RestException", "message": "down"},
+            status=status,
+            headers={"Retry-After": "0"},
+        )
+    with pytest.raises(sdk.ApiException) as error:
+        TaskApi(sdk.ApiClient(config)).get_task("t1")
+    assert error.value.status == status
+    assert "down" in str(error.value.body)
+    assert len(stub.received) == 3
+
+
+def test_a_used_up_retry_after_of_a_busy_engine_returns_the_503(stub: Stub) -> None:
+    config = sdk.configuration(stub.url)
+    config.retries = 2
+    for _ in range(3):
+        stub.reply("busy", status=503, content_type="text/plain", headers={"Retry-After": "0"})
+    with pytest.raises(sdk.ApiException) as error:
+        TaskApi(sdk.ApiClient(config)).get_task("t1")
+    assert error.value.status == 503 and len(stub.received) == 3
+
+
+def test_the_retry_object_of_the_caller_is_not_changed(stub: Stub) -> None:
+    retries = urllib3.Retry(total=1, status_forcelist=[500])
+    config = sdk.configuration(stub.url)
+    config.retries = retries
+    stub.reply("x", status=500, content_type="text/plain")
+    stub.reply("x", status=500, content_type="text/plain")
+    with pytest.raises(sdk.ApiException):
+        TaskApi(sdk.ApiClient(config)).get_task("t1")
+    assert config.retries is retries and retries.raise_on_status is True
+
+
+def test_a_write_is_not_repeated_on_a_status_even_with_a_status_forcelist(stub: Stub) -> None:
+    config = sdk.configuration(stub.url)
+    config.retries = urllib3.Retry(total=3, status_forcelist=[500], backoff_factor=0)
+    stub.reply("x", status=500, content_type="text/plain")
+    with pytest.raises(sdk.ApiException) as error:
+        TaskApi(sdk.ApiClient(config)).set_assignee("t1", {"userId": "u"})  # type: ignore[arg-type]
+    assert error.value.status == 500 and len(stub.received) == 1
+
+
+def test_a_redirect_in_a_status_forcelist_is_still_not_followed(stub: Stub) -> None:
+    config = sdk.configuration(stub.url)
+    config.retries = urllib3.Retry(total=3, status_forcelist=[302], redirect=3, backoff_factor=0)
+    for _ in range(4):
+        stub.reply(
+            None, status=302, content_type=None, headers={"Location": "http://127.0.0.1:1/x"}
+        )
+    with pytest.raises(sdk.ApiException) as error:
+        TaskApi(sdk.ApiClient(config)).get_task("t1")
+    assert error.value.status == 302
+
+
+# ---------------------------------------------------------------- the shape inside an answer
+
+
+NESTED = {
+    "list of models, an array as element": (
+        lambda c: TaskApi(c).get_tasks(),
+        "[[]]",
+    ),
+    "list of models, a string as element": (lambda c: TaskApi(c).get_tasks(), '["x"]'),
+    "map of models, an array as value": (
+        lambda c: ProcessInstanceApi(c).get_process_instance_variables("p1"),
+        '{"a": []}',
+    ),
+    "map of models, a string as value": (
+        lambda c: ProcessInstanceApi(c).get_process_instance_variables("p1"),
+        '{"a": "x"}',
+    ),
+    "a map where the model has a map of models": (
+        lambda c: ProcessDefinitionApi(c).start_process_instance_by_key(
+            "k", StartProcessInstanceDto()
+        ),
+        '{"id": "p", "variables": []}',
+    ),
+    "an array as a value of the map of models inside a model": (
+        lambda c: ProcessDefinitionApi(c).start_process_instance_by_key(
+            "k", StartProcessInstanceDto()
+        ),
+        '{"id": "p", "variables": {"a": []}}',
+    ),
+    "a list of models inside a model has an array as element": (
+        lambda c: ProcessDefinitionApi(c).start_process_instance_by_key(
+            "k", StartProcessInstanceDto()
+        ),
+        '{"id": "p", "links": [[]]}',
+    ),
+    "a model inside a model is an array": (
+        lambda c: ProcessDefinitionApi(c).start_process_instance_by_key(
+            "k", StartProcessInstanceDto()
+        ),
+        '{"id": "p", "links": [[{}]]}',
+    ),
+}
+
+
+@pytest.mark.parametrize("case", NESTED)
+def test_an_answer_of_the_wrong_shape_inside_a_model_is_an_api_error(
+    stub: Stub, client: sdk.ApiClient, case: str
+) -> None:
+    call, body = NESTED[case]
+    stub.reply(body)
+    with pytest.raises(sdk.ApiException) as error:
+        call(client)
+    assert error.value.status == 200 and error.value.__cause__ is not None

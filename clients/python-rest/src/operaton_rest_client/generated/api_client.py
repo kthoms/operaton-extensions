@@ -47,6 +47,7 @@ from operaton_rest_client.generated.configuration import Configuration
 from operaton_rest_client.generated.api_response import ApiResponse, T as ApiResponseT
 import operaton_rest_client.generated.models
 from operaton_rest_client.safety import (
+    check_text,
     check_upload_file_name,
     check_variable_value,
     decode_body,
@@ -249,6 +250,7 @@ class ApiClient:
         if post_params or files:
             post_params = post_params if post_params else []
             post_params = self.sanitize_for_serialization(post_params)
+            check_text(post_params, 'a form field')
             post_params = self.parameters_to_tuples(
                 post_params,
                 collection_formats
@@ -270,18 +272,17 @@ class ApiClient:
         # body
         if body:
             body = self.sanitize_for_serialization(body)
+            check_text(body, 'the body')
 
         # request url
-        check_base_url(self.configuration.host if _host is None else _host)
-        if _host is None:
-            url = self.configuration.host.rstrip('/') + resource_path
-        else:
-            # use server/host defined in path or operation instead
-            url = _host.rstrip('/') + resource_path
+        host = self.configuration.host if _host is None else _host
+        check_base_url(host)
+        url = host.rstrip('/') + resource_path
 
         # query parameters
         if query_params:
             query_params = self.sanitize_for_serialization(query_params)
+            check_text(query_params, 'a query parameter')
             url_query = self.parameters_to_url_query(
                 query_params,
                 collection_formats
@@ -762,6 +763,38 @@ class ApiClient:
 
         # the others answer something else (text, XHTML, bytes) and JSON for their errors
         return ', '.join(accepts)
+
+    @staticmethod
+    def _body_kind(content_type):
+        media = str(content_type).split(';')[0].strip().lower()
+        if media == 'multipart/form-data':
+            return 'multipart'
+        if media == 'application/json' or media.endswith('+json'):
+            return 'json'
+        return media
+
+    def _apply_content_type(self, header_params, generated, call_headers, forced):
+        """Set `Content-Type` of an operation whose body is encoded as `generated`.
+
+        A default header of the client is used only when it has the same kind of body (JSON,
+        multipart); one of another kind would turn the body into something else (a JSON default
+        header empties an upload) and is not used. A header given for this call (`_headers=`,
+        `_content_type=`) of another kind is refused with its name.
+        """
+        call = {str(name).lower(): value for name, value in (call_headers or {}).items()}
+        wanted = forced if forced else call.get('content-type')
+        if wanted is not None and self._body_kind(wanted) != self._body_kind(generated):
+            raise ApiValueError(
+                'the header Content-Type of this call does not fit the body of this operation, '
+                'which is ' + self._body_kind(generated)
+            )
+        for name in [n for n in header_params if n.lower() == 'content-type']:
+            if wanted is None and self._body_kind(header_params[name]) != self._body_kind(generated):
+                del header_params[name]
+        if forced:
+            self._set_header(header_params, 'Content-Type', forced)
+        elif not any(n.lower() == 'content-type' for n in header_params):
+            self._set_header(header_params, 'Content-Type', generated)
 
     def select_header_content_type(self, content_types):
         """Returns `Content-Type` based on an array of content_types provided.

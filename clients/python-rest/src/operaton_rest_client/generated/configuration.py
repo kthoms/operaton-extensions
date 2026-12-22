@@ -499,21 +499,23 @@ conf = operaton_rest_client.generated.Configuration(
         :return: The Auth Settings information dict.
         """
         auth: AuthSettings = {}
-        basic = self.username is not None or self.password is not None
+        # one read of each setting for this call: another thread may change them meanwhile
+        username, password, token = self.username, self.password, self.access_token
+        basic = username is not None or password is not None
         try:
-            check_basic_credentials(self.username, self.password)
-            check_token(self.access_token)
+            check_basic_credentials(username, password)
+            check_token(token)
         except ValueError as e:
             raise ApiValueError(str(e)) from None  # the message never holds a credential
-        if basic and self.access_token is not None:
+        if basic and token is not None:
             raise ApiValueError(
                 'use either basic authentication (username, password) or a bearer token '
                 '(access_token), not both'
             )
-        if basic and (self.username is None or self.password is None):
+        if basic and (username is None or password is None):
             raise ApiValueError('basic authentication needs both username and password')
-        if self.access_token is not None:
-            if not self.access_token:
+        if token is not None:
+            if not token:
                 raise ApiValueError('access_token is empty')
             # the document declares one scheme, basicAuth, and names it in every operation:
             # under that name the Authorization header carries the bearer token
@@ -521,14 +523,14 @@ conf = operaton_rest_client.generated.Configuration(
                 'type': 'bearer',
                 'in': 'header',
                 'key': 'Authorization',
-                'value': 'Bearer ' + self.access_token
+                'value': 'Bearer ' + token
             }
         elif basic:
             auth['basicAuth'] = {
                 'type': 'basic',
                 'in': 'header',
                 'key': 'Authorization',
-                'value': self.get_basic_auth_token()
+                'value': basic_authorization(username or '', password or '')
             }
         return auth
 

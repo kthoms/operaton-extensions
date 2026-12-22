@@ -133,7 +133,10 @@ def test_naive_datetime_is_refused_in_a_form_field(stub: Stub, client: sdk.ApiCl
 def test_naive_datetime_is_refused_inside_a_variable_value(
     stub: Stub, client: sdk.ApiClient
 ) -> None:
-    dto = CompleteTaskDto(variables={"when": VariableValueDto(value=NAIVE, type="Date")})
+    with pytest.raises(ValueError, match="no time zone"):  # refused when the model is built
+        VariableValueDto(value=NAIVE, type="Date")
+    dto = CompleteTaskDto(variables={"when": VariableValueDto(value=1, type="Date")})
+    dto.variables["when"].__dict__["value"] = NAIVE  # past the validators: still refused on send
     with pytest.raises(ValueError, match="no time zone"):
         TaskApi(client).complete("t1", complete_task_dto=dto)
     with pytest.raises(ValueError, match="no time zone"):
@@ -642,6 +645,8 @@ def test_an_upload_file_name_with_a_control_character_or_a_quote_is_refused_with
         "=?UTF-8?Q?a?b=20c?=.bpmn",
         "a =?UTF-8?Q?b?=.bpmn",
         "=?no-such?Q?a?=.bpmn",
+        "=?UTF-8?Q?a\u00a0b?=.bpmn",
+        "x =?UTF-8?B?\u00a0?=",
         "=?UTF-32?B?AAAAYQ==?=.bpmn",
         "=?IBM037?Q?a?=.bpmn",
         "=?x-MacRoman?q?a?=.bpmn",

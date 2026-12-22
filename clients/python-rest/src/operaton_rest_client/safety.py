@@ -40,12 +40,34 @@ def check_path_segment(name: str, value: Any) -> None:
     a success. Every other character is percent-encoded by the caller and stays in its segment.
     """
     text = str(value)
+    check_text(text, f"the path parameter {name!r}")
     if text in ("", ".", ".."):
         shown = {"": "empty", ".": "'.'", "..": "'..'"}[text]
         raise ValueError(
             f"the path parameter {name!r} is {shown}: it would not stay one segment of the URL "
             "and the request would reach another resource"
         )
+
+
+_LONE_SURROGATE = re.compile("[\ud800-\udfff]")
+
+
+def check_text(value: Any, where: str) -> None:
+    """Refuse a lone surrogate (``"a\\ud800"``) in a text that goes to the engine: a path, a query,
+    a form field or a body, at any depth and in keys: it is no text, and it would be sent as U+FFFD,
+    another name or value (a variable name with a lone surrogate would name another variable).
+    The message says where it is, never what it is."""
+    pending = [value]
+    while pending:
+        item = pending.pop()
+        if isinstance(item, str):
+            if _LONE_SURROGATE.search(item):
+                raise ValueError(f"{where} contains a lone surrogate, which is not valid text")
+        elif isinstance(item, dict):
+            pending.extend(item.keys())
+            pending.extend(item.values())
+        elif isinstance(item, (list, tuple, set, frozenset)):
+            pending.extend(item)
 
 
 def check_base_url(host: str) -> None:
@@ -144,7 +166,7 @@ def check_header(name: object, value: object) -> None:
 
 
 def _charset(content_type: str | None) -> str | None:
-    match = re.search(r"charset=\"?([A-Za-z0-9_.:+\-]+)", content_type or "")
+    match = re.search(r"charset=\"?([A-Za-z0-9_.:+\-]+)", content_type or "", re.IGNORECASE)
     return match.group(1) if match else None
 
 
@@ -157,9 +179,12 @@ def decode_body(data: bytes | None, content_type: str | None) -> str:
     charset = _charset(content_type)
     if charset:
         try:
-            return data.decode(charset, errors="replace")
+            text = data.decode(charset, errors="replace")
         except (LookupError, ValueError):
             pass  # not a text encoding: the body is read as UTF-8 below
+        else:
+            if text:  # a codec that is no charset (punycode) can turn bytes into nothing
+                return text
     return data.decode("utf-8", errors="replace")
 
 
@@ -196,7 +221,8 @@ def check_variable_value(value: Any) -> Any:
     """Refuse what the engine cannot take as the untyped value of a variable, at any depth.
 
     A ``date`` (not a ``datetime``) has no form the engine reads as a date, ``bytes`` and sets are
-    not JSON: send bytes with the ``*_binary`` operations. ``Decimal`` is sent as a string.
+    not JSON: send bytes with the ``*_binary`` operations. A ``datetime`` needs a time zone.
+    ``Decimal`` is sent as a string.
     """
     import datetime as _dt
 
@@ -208,6 +234,10 @@ def check_variable_value(value: Any) -> Any:
         raise ValueError("a set cannot be a variable value: pass a list")
     if isinstance(value, _dt.date) and not isinstance(value, _dt.datetime):
         raise ValueError("a date has no date form the engine reads: pass an aware datetime")
+    if isinstance(value, _dt.datetime):
+        from operaton_rest_client.dates import _require_aware
+
+        _require_aware(value)  # a datetime without a time zone is refused when the model is built
     if isinstance(value, dict):
         for item in value.values():
             check_variable_value(item)
@@ -248,10 +278,13 @@ def _representable(limit: float) -> bool:
     return True
 
 
-# an RFC 2047 encoded word the engine may decode: it starts the name or follows white space and
-# ends at the first `?=` (a `?` inside is decoded too). Whatever the charset: Java knows charsets
-# that this platform does not, so none is looked up.
-_ENCODED_WORD = re.compile(r"(?:^|(?<=\s))=\?[^?\s]+\?[QqBb]\?\S*?\?=")
+# an RFC 2047 encoded word the engine may decode: it starts the name or follows ASCII white space
+# and ends at the first `?=` (a `?` inside is decoded too). Whatever the charset: Java knows
+# charsets that this platform does not, so none is looked up. White space is ASCII only (the
+# engine decodes `=?UTF-8?Q?a<U+00A0>b?=`), so neither `\s` nor `\S` (Unicode in Python) is used.
+_ENCODED_WORD = re.compile(
+    r"(?:^|(?<=[ \t\n\r\f\v]))=\?[^? \t\n\r\f\v]+\?[QqBb]\?[^ \t\n\r\f\v]*?\?="
+)
 
 
 def check_upload_file_name(part: str, name: str) -> None:
@@ -266,7 +299,7 @@ def check_upload_file_name(part: str, name: str) -> None:
         raise ValueError(
             f"upload part {part!r}: the file name has a control character or a double quote"
         )
-    if name != name.strip(" ") or not name.strip() or _ENCODED_WORD.search(name):
+    if name != name.strip(" ") or not name.strip(" ") or _ENCODED_WORD.search(name):
         raise ValueError(
             f"upload part {part!r}: the engine would store another file name (a leading or "
             "trailing space is cut off, a blank name becomes empty, an encoded word such as "

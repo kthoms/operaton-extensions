@@ -156,3 +156,48 @@ def test_a_header_that_works_is_not_refused_connection_close_arrives(raw: RawSer
     with pytest.raises(urllib3.exceptions.HTTPError):  # the raw server never answers
         VersionApi(client).get_rest_api_version(_headers={"Connection": "close"})
     assert "connection: close" in raw.data.decode("latin-1").lower()
+
+
+# ------------------------------------------------------------ non-ASCII values, urls in refusals
+
+
+def test_a_header_value_outside_ascii_arrives_as_latin_1_bytes_or_is_refused(
+    raw: RawServer,
+) -> None:
+    client = sdk.ApiClient(sdk.configuration(raw.url, timeout=1))
+    with pytest.raises(urllib3.exceptions.HTTPError):  # the raw server never answers
+        VersionApi(client).get_rest_api_version(_headers={"X-Name": "M\u00fcller"})
+    assert b"x-name: M\xfcller\r\n" in raw.data.lower().replace(b"m\xfcller", b"M\xfcller")
+    assert b"M?ller" not in raw.data
+    connections = raw.connections
+    with pytest.raises(ValueError, match="X-Name"):  # not latin-1: refused, never turned into `?`
+        VersionApi(client).get_rest_api_version(_headers={"X-Name": "M\u20acller"})
+    assert raw.connections == connections
+
+
+@pytest.mark.parametrize(
+    "host",
+    [
+        "http://user:hunter2@127.0.0.1:1/engine-rest",
+        "http://127.0.0.1:1/engine-rest?token=hunter2",
+        "http://127.0.0.1:1/engine-rest#hunter2",
+        "ftp://user:hunter2@127.0.0.1:1/engine-rest",
+    ],
+)
+def test_the_refusal_of_a_base_url_shows_no_user_info_and_no_query(host: str) -> None:
+    with pytest.raises(ValueError) as error:
+        sdk.configuration(host)
+    assert "hunter2" not in str(error.value) and "hunter2" not in repr(error.value)
+    config = sdk.configuration("http://127.0.0.1:1/engine-rest")
+    config.host = host  # a base URL that is changed later is refused at the call, the same way
+    with pytest.raises(ValueError) as at_call:
+        VersionApi(sdk.ApiClient(config)).get_rest_api_version()
+    assert "hunter2" not in str(at_call.value) and "hunter2" not in repr(at_call.value)
+    assert at_call.value.__cause__ is None or "hunter2" not in str(at_call.value.__cause__)
+
+
+def test_a_low_level_send_with_credentials_in_the_url_is_refused_without_showing_them() -> None:
+    client = sdk.ApiClient(sdk.configuration("http://127.0.0.1:1/engine-rest"))
+    with pytest.raises(Exception) as error:
+        client.call_api("GET", "http://user:hunter2@127.0.0.1:1/x?token=hunter2")
+    assert "hunter2" not in str(error.value) and "hunter2" not in repr(error.value)

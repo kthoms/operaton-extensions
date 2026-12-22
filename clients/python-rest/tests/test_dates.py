@@ -160,3 +160,33 @@ def test_models_write_the_engines_form_in_to_dict_and_to_json(value: datetime, t
 def test_models_read_every_form_and_keep_the_offset() -> None:
     task = TaskDto.from_dict({"due": "2030-01-23T13:42:42.123456789+02:00"})
     assert task.due == datetime(2030, 1, 23, 13, 42, 42, 123456, timezone(timedelta(hours=2)))
+
+
+# ------------------------------------------------------------ a naive datetime as an untyped value
+
+
+def test_a_datetime_without_a_time_zone_is_refused_when_a_variable_value_is_built() -> None:
+    from operaton_rest_client.generated import VariableValueDto
+
+    naive = datetime(2030, 1, 23, 13, 42, 42)
+    with pytest.raises(ValueError, match="no time zone"):
+        VariableValueDto(value=naive)
+    with pytest.raises(ValueError, match="no time zone"):
+        VariableValueDto(value={"nested": [naive]})
+    legal = VariableValueDto(value=1)
+    with pytest.raises(ValueError, match="no time zone"):
+        legal.value = naive  # assignment is validated too
+
+
+def test_an_aware_datetime_as_an_untyped_value_is_still_sent_in_the_engine_form() -> None:
+    from operaton_rest_client.generated import VariableValueDto
+
+    moment = datetime(2030, 1, 23, 13, 42, 42, 123456, UTC)
+    import json
+
+    assert json.loads(VariableValueDto(value=moment).to_json())["value"] == (
+        "2030-01-23T13:42:42.123+0000"
+    )
+    assert json.loads(VariableValueDto(value=[moment]).to_json())["value"] == [
+        "2030-01-23T13:42:42.123+0000"
+    ]

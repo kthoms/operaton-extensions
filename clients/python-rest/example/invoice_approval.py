@@ -101,8 +101,9 @@ def approve(client: operaton.ApiClient, instance_id: str, approved: bool) -> dat
     task_id = required(task.id, "task id")
     due = datetime.now(timezone.utc) + timedelta(days=3)
     # PUT /task/{id} replaces the whole task: start from the task that was read, so that the
-    # assignee, owner, description, follow-up date and priority are kept
-    update = TaskDto.model_validate(task.to_dict())
+    # assignee, owner, description, follow-up date and priority are kept (`from_dict` ignores the
+    # fields of the answer that a TaskDto does not have; a request model refuses unknown fields)
+    update = required(TaskDto.from_dict(task.to_dict()), "task")
     update.due = due
     tasks.update_task(task_id, task_dto=update)
     stored = required(tasks.get_task(task_id).due, "due date")

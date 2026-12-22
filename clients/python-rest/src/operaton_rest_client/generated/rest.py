@@ -174,7 +174,16 @@ class RESTClientObject:
 
         # no retries unless configured: urllib3 retries connection and read errors three times
         # when it is not told otherwise, and follows redirects
-        pool_args['retries'] = configuration.retries if configuration.retries is not None else False
+        # a retry that is used up returns the last answer, never raises for its status: the
+        # caller's object is copied, not changed
+        retries = configuration.retries
+        if retries is None:
+            retries = False
+        elif isinstance(retries, urllib3.Retry):
+            retries = retries.new(raise_on_status=False)
+        elif isinstance(retries, int) and not isinstance(retries, bool):
+            retries = urllib3.Retry(retries, raise_on_status=False)
+        pool_args['retries'] = retries
 
         if configuration.tls_server_name:
             pool_args['server_hostname'] = configuration.tls_server_name

@@ -6,6 +6,8 @@ sent: never the empty string or zero in its place."""
 from __future__ import annotations
 
 import inspect
+import re
+import typing
 from typing import Any
 
 import pytest
@@ -14,6 +16,7 @@ import operaton_rest_client.generated as generated
 from operaton_rest_client.generated.api_client import ApiClient
 
 from .conftest import Stub
+from .test_unknown_fields import _argument
 
 OPERATIONS = [
     (api, name)
@@ -51,15 +54,23 @@ def test_a_required_parameter_that_is_none_is_refused_for_every_operation(
     for api, name in OPERATIONS:
         required = _required(api, name)
         for missing in required:
-            args: dict[str, Any] = dict.fromkeys(required, "x")
+            hints = typing.get_type_hints(getattr(api, name))
+            args: dict[str, Any] = {r: _argument(hints[r]) for r in required}
             args[missing] = None
             before = len(stub.received)
             try:
                 getattr(api(client), name)(**args)
-            except (ValueError, TypeError):
+            except (ValueError, TypeError) as error:
                 checked += 1
                 if len(stub.received) != before:
                     offenders.append(f"{api.__name__}.{name}({missing}=None): sent a request")
+                elif missing not in str(error) or any(
+                    re.search(rf"^{other}$", str(error), re.MULTILINE)
+                    for other in required
+                    if other != missing
+                ):
+                    # refused for another reason: this case proves nothing about `missing`
+                    offenders.append(f"{api.__name__}.{name}({missing}=None): {error!s:.60}")
             else:
                 offenders.append(f"{api.__name__}.{name}({missing}=None): accepted")
     assert offenders == [] and checked > 150

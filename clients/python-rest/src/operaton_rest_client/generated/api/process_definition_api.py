@@ -4593,7 +4593,7 @@ class ProcessDefinitionApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> bytes:
+    ) -> Optional[bytes]:
         """Get Diagram
 
         Retrieves the diagram of a process definition.  If the process definition's deployment contains an image resource with the same file name as the process definition, the deployed image will be returned by the Get Diagram endpoint. Example: `someProcess.bpmn` and `someProcess.png`. Supported file extentions for the image are: `svg`, `png`, `jpg`, and `gif`.
@@ -4664,7 +4664,7 @@ class ProcessDefinitionApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> ApiResponse[bytes]:
+    ) -> ApiResponse[Optional[bytes]]:
         """Get Diagram
 
         Retrieves the diagram of a process definition.  If the process definition's deployment contains an image resource with the same file name as the process definition, the deployed image will be returned by the Get Diagram endpoint. Example: `someProcess.bpmn` and `someProcess.png`. Supported file extentions for the image are: `svg`, `png`, `jpg`, and `gif`.
@@ -4870,7 +4870,7 @@ class ProcessDefinitionApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> bytes:
+    ) -> Optional[bytes]:
         """Get Diagram
 
         Retrieves the diagram for the latest version of the process definition which belongs to no tenant.  If the process definition's deployment contains an image resource with the same file name as the process definition, the deployed image will be returned by the Get Diagram endpoint. Example: `someProcess.bpmn` and `someProcess.png`. Supported file extentions for the image are: `svg`, `png`, `jpg`, and `gif`.
@@ -4941,7 +4941,7 @@ class ProcessDefinitionApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> ApiResponse[bytes]:
+    ) -> ApiResponse[Optional[bytes]]:
         """Get Diagram
 
         Retrieves the diagram for the latest version of the process definition which belongs to no tenant.  If the process definition's deployment contains an image resource with the same file name as the process definition, the deployed image will be returned by the Get Diagram endpoint. Example: `someProcess.bpmn` and `someProcess.png`. Supported file extentions for the image are: `svg`, `png`, `jpg`, and `gif`.
@@ -5148,7 +5148,7 @@ class ProcessDefinitionApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> bytes:
+    ) -> Optional[bytes]:
         """Get Diagram
 
         Retrieves the diagram for the latest version of the process definition for tenant.  If the process definition's deployment contains an image resource with the same file name as the process definition, the deployed image will be returned by the Get Diagram endpoint. Example: `someProcess.bpmn` and `someProcess.png`. Supported file extentions for the image are: `svg`, `png`, `jpg`, and `gif`.
@@ -5223,7 +5223,7 @@ class ProcessDefinitionApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> ApiResponse[bytes]:
+    ) -> ApiResponse[Optional[bytes]]:
         """Get Diagram
 
         Retrieves the diagram for the latest version of the process definition for tenant.  If the process definition's deployment contains an image resource with the same file name as the process definition, the deployed image will be returned by the Get Diagram endpoint. Example: `someProcess.bpmn` and `someProcess.png`. Supported file extentions for the image are: `svg`, `png`, `jpg`, and `gif`.
@@ -10569,20 +10569,9 @@ class ProcessDefinitionApi:
             )
 
         # set the HTTP header `Content-Type`
-        if _content_type:
-            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None and not any(
-                key.lower() == 'content-type' for key in _header_params
-            ):
-                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+        self.api_client._apply_content_type(
+            _header_params, 'application/json', _headers, _content_type
+        )
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -10874,20 +10863,9 @@ class ProcessDefinitionApi:
             )
 
         # set the HTTP header `Content-Type`
-        if _content_type:
-            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None and not any(
-                key.lower() == 'content-type' for key in _header_params
-            ):
-                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+        self.api_client._apply_content_type(
+            _header_params, 'application/json', _headers, _content_type
+        )
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -11176,20 +11154,9 @@ class ProcessDefinitionApi:
             )
 
         # set the HTTP header `Content-Type`
-        if _content_type:
-            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None and not any(
-                key.lower() == 'content-type' for key in _header_params
-            ):
-                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+        self.api_client._apply_content_type(
+            _header_params, 'application/json', _headers, _content_type
+        )
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -11478,20 +11445,9 @@ class ProcessDefinitionApi:
             )
 
         # set the HTTP header `Content-Type`
-        if _content_type:
-            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None and not any(
-                key.lower() == 'content-type' for key in _header_params
-            ):
-                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+        self.api_client._apply_content_type(
+            _header_params, 'application/json', _headers, _content_type
+        )
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -11795,20 +11751,9 @@ class ProcessDefinitionApi:
             )
 
         # set the HTTP header `Content-Type`
-        if _content_type:
-            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None and not any(
-                key.lower() == 'content-type' for key in _header_params
-            ):
-                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+        self.api_client._apply_content_type(
+            _header_params, 'application/json', _headers, _content_type
+        )
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -12100,20 +12045,9 @@ class ProcessDefinitionApi:
             )
 
         # set the HTTP header `Content-Type`
-        if _content_type:
-            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None and not any(
-                key.lower() == 'content-type' for key in _header_params
-            ):
-                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+        self.api_client._apply_content_type(
+            _header_params, 'application/json', _headers, _content_type
+        )
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -12405,20 +12339,9 @@ class ProcessDefinitionApi:
             )
 
         # set the HTTP header `Content-Type`
-        if _content_type:
-            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None and not any(
-                key.lower() == 'content-type' for key in _header_params
-            ):
-                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+        self.api_client._apply_content_type(
+            _header_params, 'application/json', _headers, _content_type
+        )
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -12725,20 +12648,9 @@ class ProcessDefinitionApi:
             )
 
         # set the HTTP header `Content-Type`
-        if _content_type:
-            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None and not any(
-                key.lower() == 'content-type' for key in _header_params
-            ):
-                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+        self.api_client._apply_content_type(
+            _header_params, 'application/json', _headers, _content_type
+        )
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -13030,20 +12942,9 @@ class ProcessDefinitionApi:
             )
 
         # set the HTTP header `Content-Type`
-        if _content_type:
-            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None and not any(
-                key.lower() == 'content-type' for key in _header_params
-            ):
-                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+        self.api_client._apply_content_type(
+            _header_params, 'application/json', _headers, _content_type
+        )
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -13335,20 +13236,9 @@ class ProcessDefinitionApi:
             )
 
         # set the HTTP header `Content-Type`
-        if _content_type:
-            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None and not any(
-                key.lower() == 'content-type' for key in _header_params
-            ):
-                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+        self.api_client._apply_content_type(
+            _header_params, 'application/json', _headers, _content_type
+        )
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -13655,20 +13545,9 @@ class ProcessDefinitionApi:
             )
 
         # set the HTTP header `Content-Type`
-        if _content_type:
-            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None and not any(
-                key.lower() == 'content-type' for key in _header_params
-            ):
-                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+        self.api_client._apply_content_type(
+            _header_params, 'application/json', _headers, _content_type
+        )
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -13945,20 +13824,9 @@ class ProcessDefinitionApi:
             )
 
         # set the HTTP header `Content-Type`
-        if _content_type:
-            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None and not any(
-                key.lower() == 'content-type' for key in _header_params
-            ):
-                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+        self.api_client._apply_content_type(
+            _header_params, 'application/json', _headers, _content_type
+        )
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -14250,20 +14118,9 @@ class ProcessDefinitionApi:
             )
 
         # set the HTTP header `Content-Type`
-        if _content_type:
-            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None and not any(
-                key.lower() == 'content-type' for key in _header_params
-            ):
-                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+        self.api_client._apply_content_type(
+            _header_params, 'application/json', _headers, _content_type
+        )
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -14555,20 +14412,9 @@ class ProcessDefinitionApi:
             )
 
         # set the HTTP header `Content-Type`
-        if _content_type:
-            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None and not any(
-                key.lower() == 'content-type' for key in _header_params
-            ):
-                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+        self.api_client._apply_content_type(
+            _header_params, 'application/json', _headers, _content_type
+        )
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -14875,20 +14721,9 @@ class ProcessDefinitionApi:
             )
 
         # set the HTTP header `Content-Type`
-        if _content_type:
-            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None and not any(
-                key.lower() == 'content-type' for key in _header_params
-            ):
-                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+        self.api_client._apply_content_type(
+            _header_params, 'application/json', _headers, _content_type
+        )
 
         # authentication setting
         _auth_settings: List[str] = [

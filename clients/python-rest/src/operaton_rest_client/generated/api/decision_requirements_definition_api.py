@@ -901,7 +901,7 @@ class DecisionRequirementsDefinitionApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> bytes:
+    ) -> Optional[bytes]:
         """Get Decision Requirements Diagram by ID
 
         Retrieves the diagram of a decision requirements definition.
@@ -972,7 +972,7 @@ class DecisionRequirementsDefinitionApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> ApiResponse[bytes]:
+    ) -> ApiResponse[Optional[bytes]]:
         """Get Decision Requirements Diagram by ID
 
         Retrieves the diagram of a decision requirements definition.
@@ -1178,7 +1178,7 @@ class DecisionRequirementsDefinitionApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> bytes:
+    ) -> Optional[bytes]:
         """Get Decision Requirements Diagram by Key
 
         Retrieves the diagram of a decision requirements definition. Returns the diagram for the latest version of the decision requirements  definition which belongs to no tenant.
@@ -1249,7 +1249,7 @@ class DecisionRequirementsDefinitionApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> ApiResponse[bytes]:
+    ) -> ApiResponse[Optional[bytes]]:
         """Get Decision Requirements Diagram by Key
 
         Retrieves the diagram of a decision requirements definition. Returns the diagram for the latest version of the decision requirements  definition which belongs to no tenant.
@@ -1456,7 +1456,7 @@ class DecisionRequirementsDefinitionApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> bytes:
+    ) -> Optional[bytes]:
         """Get Decision Requirements Diagram by Key and Tenant ID
 
         Retrieves the diagram of a decision requirements definition. Returns the diagram of the latest version of the decision requirements  definition for a tenant.
@@ -1531,7 +1531,7 @@ class DecisionRequirementsDefinitionApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> ApiResponse[bytes]:
+    ) -> ApiResponse[Optional[bytes]]:
         """Get Decision Requirements Diagram by Key and Tenant ID
 
         Retrieves the diagram of a decision requirements definition. Returns the diagram of the latest version of the decision requirements  definition for a tenant.

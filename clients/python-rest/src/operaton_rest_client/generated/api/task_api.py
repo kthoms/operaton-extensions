@@ -323,20 +323,9 @@ class TaskApi:
             )
 
         # set the HTTP header `Content-Type`
-        if _content_type:
-            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None and not any(
-                key.lower() == 'content-type' for key in _header_params
-            ):
-                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+        self.api_client._apply_content_type(
+            _header_params, 'application/json', _headers, _content_type
+        )
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -378,7 +367,7 @@ class TaskApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> Dict[str, VariableValueDto]:
+    ) -> Optional[Dict[str, VariableValueDto]]:
         """Complete
 
         Completes a task and updates process variables.
@@ -453,7 +442,7 @@ class TaskApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> ApiResponse[Dict[str, VariableValueDto]]:
+    ) -> ApiResponse[Optional[Dict[str, VariableValueDto]]]:
         """Complete
 
         Completes a task and updates process variables.
@@ -628,20 +617,9 @@ class TaskApi:
             )
 
         # set the HTTP header `Content-Type`
-        if _content_type:
-            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None and not any(
-                key.lower() == 'content-type' for key in _header_params
-            ):
-                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+        self.api_client._apply_content_type(
+            _header_params, 'application/json', _headers, _content_type
+        )
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -915,20 +893,9 @@ class TaskApi:
             )
 
         # set the HTTP header `Content-Type`
-        if _content_type:
-            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None and not any(
-                key.lower() == 'content-type' for key in _header_params
-            ):
-                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+        self.api_client._apply_content_type(
+            _header_params, 'application/json', _headers, _content_type
+        )
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -1214,20 +1181,9 @@ class TaskApi:
             )
 
         # set the HTTP header `Content-Type`
-        if _content_type:
-            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None and not any(
-                key.lower() == 'content-type' for key in _header_params
-            ):
-                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+        self.api_client._apply_content_type(
+            _header_params, 'application/json', _headers, _content_type
+        )
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -7372,20 +7328,9 @@ class TaskApi:
             )
 
         # set the HTTP header `Content-Type`
-        if _content_type:
-            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None and not any(
-                key.lower() == 'content-type' for key in _header_params
-            ):
-                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+        self.api_client._apply_content_type(
+            _header_params, 'application/json', _headers, _content_type
+        )
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -7680,20 +7625,9 @@ class TaskApi:
             )
 
         # set the HTTP header `Content-Type`
-        if _content_type:
-            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None and not any(
-                key.lower() == 'content-type' for key in _header_params
-            ):
-                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+        self.api_client._apply_content_type(
+            _header_params, 'application/json', _headers, _content_type
+        )
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -8001,20 +7935,9 @@ class TaskApi:
             )
 
         # set the HTTP header `Content-Type`
-        if _content_type:
-            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None and not any(
-                key.lower() == 'content-type' for key in _header_params
-            ):
-                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+        self.api_client._apply_content_type(
+            _header_params, 'application/json', _headers, _content_type
+        )
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -8288,20 +8211,9 @@ class TaskApi:
             )
 
         # set the HTTP header `Content-Type`
-        if _content_type:
-            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None and not any(
-                key.lower() == 'content-type' for key in _header_params
-            ):
-                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+        self.api_client._apply_content_type(
+            _header_params, 'application/json', _headers, _content_type
+        )
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -8590,20 +8502,9 @@ class TaskApi:
             )
 
         # set the HTTP header `Content-Type`
-        if _content_type:
-            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None and not any(
-                key.lower() == 'content-type' for key in _header_params
-            ):
-                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+        self.api_client._apply_content_type(
+            _header_params, 'application/json', _headers, _content_type
+        )
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -8889,20 +8790,9 @@ class TaskApi:
             )
 
         # set the HTTP header `Content-Type`
-        if _content_type:
-            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None and not any(
-                key.lower() == 'content-type' for key in _header_params
-            ):
-                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+        self.api_client._apply_content_type(
+            _header_params, 'application/json', _headers, _content_type
+        )
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -8944,7 +8834,7 @@ class TaskApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> Dict[str, VariableValueDto]:
+    ) -> Optional[Dict[str, VariableValueDto]]:
         """Submit Form
 
         Completes a task and updates process variables using a form submit. There are two difference between this method and the `complete` method:  * If the task is in state `PENDING` - i.e., has been delegated before, it is not completed but resolved. Otherwise it will be completed. * If the task has Form Field Metadata defined, the process engine will perform backend validation for any form fields which have validators defined. See the [Generated Task Forms](https://docs.operaton.org/docs/documentation/user-guide/task-forms/#generated-task-forms) section of the [User Guide](https://docs.operaton.org/docs/documentation/user-guide/) for more information.
@@ -9019,7 +8909,7 @@ class TaskApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> ApiResponse[Dict[str, VariableValueDto]]:
+    ) -> ApiResponse[Optional[Dict[str, VariableValueDto]]]:
         """Submit Form
 
         Completes a task and updates process variables using a form submit. There are two difference between this method and the `complete` method:  * If the task is in state `PENDING` - i.e., has been delegated before, it is not completed but resolved. Otherwise it will be completed. * If the task has Form Field Metadata defined, the process engine will perform backend validation for any form fields which have validators defined. See the [Generated Task Forms](https://docs.operaton.org/docs/documentation/user-guide/task-forms/#generated-task-forms) section of the [User Guide](https://docs.operaton.org/docs/documentation/user-guide/) for more information.
@@ -9194,20 +9084,9 @@ class TaskApi:
             )
 
         # set the HTTP header `Content-Type`
-        if _content_type:
-            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None and not any(
-                key.lower() == 'content-type' for key in _header_params
-            ):
-                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+        self.api_client._apply_content_type(
+            _header_params, 'application/json', _headers, _content_type
+        )
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -9768,20 +9647,9 @@ class TaskApi:
             )
 
         # set the HTTP header `Content-Type`
-        if _content_type:
-            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None and not any(
-                key.lower() == 'content-type' for key in _header_params
-            ):
-                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+        self.api_client._apply_content_type(
+            _header_params, 'application/json', _headers, _content_type
+        )
 
         # authentication setting
         _auth_settings: List[str] = [

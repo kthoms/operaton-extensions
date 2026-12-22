@@ -21,7 +21,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import pytest
 import urllib3
@@ -367,16 +367,36 @@ def test_retries_repeat_a_put_after_a_read_timeout_and_send_a_post_once(stub: St
     assert len(stub.received) == 4
 
 
-def test_retries_repeat_a_connection_error_for_every_method(stub: Stub) -> None:
-    config = sdk.configuration(stub.url, timeout=5)
-    config.retries = 3
+class _CountingRetry(urllib3.Retry):
+    """Counts every failed attempt the retry is told about, over all copies of it."""
+
+    attempts: ClassVar[list[str | None]] = []
+
+    def increment(self, method=None, *args, **kwargs):  # type: ignore[no-untyped-def]
+        self.attempts.append(method)
+        return super().increment(method, *args, **kwargs)
+
+
+@pytest.mark.parametrize("method", ["GET", "POST", "PUT", "DELETE"])
+def test_retries_repeat_a_refused_connection_for_every_method(method: str) -> None:
+    import socket
+
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]  # nothing listens here once the socket is closed
+    config = sdk.configuration(f"http://127.0.0.1:{port}/engine-rest", timeout=2)
+    config.retries = _CountingRetry(3, backoff_factor=0)
     client = sdk.ApiClient(config)
-    stub.reply(drop=True)
-    stub.reply(drop=True)
-    stub.reply({"id": "t"})
-    stub.received.clear()
-    assert TaskApi(client).get_task("t").id == "t"
-    assert len(stub.received) == 3
+    calls = {
+        "GET": lambda: TaskApi(client).get_task("t"),
+        "POST": lambda: TaskApi(client).complete("t", None),
+        "PUT": lambda: TaskApi(client).update_task("t", task_dto=None),
+        "DELETE": lambda: TaskApi(client).delete_task("t"),
+    }
+    _CountingRetry.attempts.clear()
+    with pytest.raises(urllib3.exceptions.HTTPError):
+        calls[method]()
+    assert _CountingRetry.attempts == [method] * 4
 
 
 # ------------------------------------------------------------------ every setting has an effect
@@ -478,6 +498,16 @@ def test_every_public_setting_of_the_configuration_is_tested_for_its_effect() ->
     }  # fmt: skip
     assert set(inspect.signature(sdk.Configuration).parameters) == tested
 
+    # and a test other than this list mentions each of them
+    here = Path(__file__).read_text()
+    start = here.index("    tested = {")
+    here = here[:start] + here[here.index("}  # fmt: skip", start) :]
+    others = "".join(
+        p.read_text() for p in Path(__file__).parent.glob("test_*.py") if p != Path(__file__)
+    )
+    for name in tested:
+        assert re.search(rf"\b{name}\b", here + others), f"no test mentions {name}"
+
 
 def test_credentials_of_the_configuration_are_applied_after_every_header_the_caller_sets(
     stub: Stub,
@@ -528,3 +558,63 @@ def test_a_missing_password_an_empty_user_name_and_an_empty_token_are_refused(
 ) -> None:
     with pytest.raises(ValueError):
         sdk.configuration("http://localhost:8080/engine-rest", **settings)
+
+
+# ------------------------------------------------------------------ charset names
+
+
+@pytest.mark.parametrize(
+    "content_type",
+    [
+        "application/json; CHARSET=ISO-8859-1",
+        "application/json; Charset=iso-8859-1",
+        'application/json; charset="ISO-8859-1"',
+    ],
+)
+def test_a_charset_parameter_is_read_without_regard_to_case(
+    stub: Stub, client: sdk.ApiClient, content_type: str
+) -> None:
+    stub.reply('{"id": "t1", "name": "M\u00fcller"}'.encode("latin-1"), content_type=content_type)
+    assert TaskApi(client).get_task("t1").name == "M\u00fcller"
+    stub.reply(
+        '{"type": "RestException", "message": "M\u00fcller"}'.encode("latin-1"),
+        status=404,
+        content_type=content_type,
+    )
+    with pytest.raises(sdk.ApiException) as error:
+        TaskApi(client).get_task("t1")
+    assert error.value.body is not None and "M\u00fcller" in error.value.body
+
+
+def test_a_codec_that_turns_the_bytes_of_an_error_into_nothing_does_not_empty_the_body(
+    stub: Stub, client: sdk.ApiClient
+) -> None:
+    stub.reply(b"\xfcbel", status=500, content_type="text/plain; charset=punycode")
+    with pytest.raises(sdk.ApiException) as error:
+        TaskApi(client).get_task("t1")
+    assert error.value.status == 500 and error.value.body
+
+
+# ------------------------------------------------------------ every status outside 2xx is an error
+
+
+# (100 is not here: http.client consumes a `100 Continue` itself, it is no answer)
+@pytest.mark.parametrize("status", [101, 199, 300, 304, 400, 404, 500, 599, 600, 999])
+def test_every_status_outside_2xx_is_an_error_for_a_model_a_void_and_a_raw_operation(
+    stub: Stub, client: sdk.ApiClient, status: int
+) -> None:
+    for call in (
+        lambda: TaskApi(client).get_task("t1"),
+        lambda: TaskApi(client).unclaim("t1"),
+        lambda: TaskApi(client).get_task_without_preload_content("t1"),
+    ):
+        stub.reply({"id": "t1"}, status=status)
+        try:
+            outcome = call()
+        except sdk.ApiException as error:
+            assert error.status == status
+        except Exception:
+            raise
+        else:
+            # the raw variant returns the response for any status, by contract
+            assert hasattr(outcome, "status") and outcome.status == status

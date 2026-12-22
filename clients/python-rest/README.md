@@ -98,8 +98,9 @@ instance = ProcessDefinitionApi(client).start_process_instance_by_key(
 task_id = present(task.id, "task id")
 due = datetime.now(timezone.utc) + timedelta(days=2)
 # PUT /task/{id} replaces the whole task: a field that is not sent is cleared (assignee, owner,
-# description, follow-up date, priority). Start from the task that was read.
-update = TaskDto.model_validate(task.to_dict())
+# description, follow-up date, priority). Start from the task that was read; `from_dict` ignores the
+# fields of the answer that a TaskDto does not have (a request model refuses unknown fields).
+update = present(TaskDto.from_dict(task.to_dict()), "task")
 update.due = due
 TaskApi(client).update_task(task_id, task_dto=update)
 print(task.name, "due", TaskApi(client).get_task(task_id).due)
@@ -148,7 +149,13 @@ engine (`api_key`, `api_key_prefix`, `refresh_api_key_hook`, `safe_chars_for_pat
 
 A parameter an operation requires is never filled in for you: `None` is refused with a `ValueError` before a request
 is sent. Every header you set (a default header, `user_agent`, `_headers=`) is checked at the call: a name that is not
-an RFC 9110 token, a value with a line break or one that is not latin-1 text is refused with the header's name.
+an RFC 9110 token, a value with a line break or one that is not latin-1 text is refused with the header's name. A value
+with characters outside ASCII but inside latin-1 (`Müller`) is sent as latin-1 bytes, as `http.client` writes headers; the
+headers of an answer, also of an error, are found without regard to the case of their names. A text that goes to the
+engine (a path value, a query parameter, a form field, a body, a variable name) that holds a lone surrogate (`"a\ud800"`)
+is refused before anything is sent, with where it is and not what it is: it would arrive as U+FFFD, another name.
+The credentials and the host are read once per call, so another thread that changes them meanwhile never makes a call
+go out half set.
 
 The client has no interceptor or middleware hook. The credentials of the configuration are applied last: a
 default header or a per-call `_headers=` named `Authorization` is replaced by them, so a header can never remove
@@ -170,7 +177,8 @@ The engine reads one date form only, `2030-01-23T13:42:42.000+0200`: it answers 
 to missing milliseconds, and takes microseconds for milliseconds, which shifts the time. The client sends every
 `datetime` of a body, a query parameter or a form field in that form: three fraction digits, finer digits cut off
 towards the past (not rounded), the offset without a colon. A `datetime` without a time zone is refused with a
-`ValueError` that says so, everywhere, also when a model is built or assigned. Reading accepts `+0200`,
+`ValueError` that says so, everywhere, also when a model is built or assigned (also as an untyped variable value,
+`VariableValueDto(value=naive)`, at any depth). Reading accepts `+0200`,
 `+02:00`, `Z` and zero to nine fraction digits.
 
 The date filters of `GET /task` (`due_after`, `created_on`, ...) and `due_dates` of `GET /job` are plain
@@ -245,9 +253,12 @@ except NotFoundException as error:
 ```
 
 A body field the engine does not know is ignored by the engine, on every declared minor (an integration test
-proves it): a filter this client does not have, or one that a newer engine has, does not narrow the result but
-leaves it as wide as without the filter. The models of this client drop a field they do not know, so they never
-send one.
+proves it): a misspelled filter, or one that a newer engine has, does not narrow the result but leaves it as wide
+as without the filter. A bulk delete with such a filter would delete everything. So the request models of this
+client **refuse** a field they do not know: a model or a dict body with a misspelled `processDefinitionKey`
+raises a `pydantic.ValidationError` that names the field (not its value), before anything is sent, at any depth.
+To send a field of a newer engine, build the request with `client.param_serialize(...)` and `call_api` yourself.
+Answers stay tolerant: an unknown field in an answer is ignored.
 
 Redirects are never followed: a write that was redirected to a login page is not a success, and a `307`
 would send the variables and headers to another host. This holds whatever `Configuration.retries` is, a `urllib3.Retry` that allows redirects included. An error
@@ -257,7 +268,11 @@ if it has user info, a query or a fragment; default headers are not in any text 
 
 Three names that appear in every method: `_request_timeout=` is the timeout of this call, `_headers=` adds
 headers to this call (one that cannot be sent is refused with its name only; the order is: the operation's own
-headers, then the client's default headers, then these, then `_content_type=`, names compared without case), and the
+headers, then the client's default headers, then these, then `_content_type=`, names compared without case; a
+`Content-Type` of the client's default headers that is not the kind of body of the operation, such as `application/json`
+for an upload, is not used for that operation, and one for this call of another kind, such as `text/plain` for a JSON
+operation or `application/json` for an upload, is refused with the header's name: the body of an operation is JSON, or
+multipart for the six uploads), and the
 `<operation>_without_preload_content` variant returns the raw `urllib3` response instead of a model. The raw
 variant **never raises for a status**: a 401, a 500 or a 3xx comes back as a normal response, so check
 `response.status` yourself (the CSV snippet below does).
@@ -268,6 +283,12 @@ document lists only `200`: `JobApi.get_stacktrace` (a job without a failure),
 `HistoricExternalTaskLogApi.get_error_details_historic_external_task_log` (a creation entry). Their result is
 `Optional[str]`: `None` for the 204, so check it before use. Any other operation answered with a status its
 document does not name raises, a `204` included.
+
+These 18 operations declare that there may be no result, `Optional[...]`, as their `_with_http_info` variants do: the nine
+diagrams (`get_process_definition_diagram*`, `get_decision_definition_diagram*`,
+`get_decision_requirements_definition_diagram*`), `get_external_task_error_details`,
+`execute_filter_single_result`, `post_execute_filter_single_result`, `deliver_message`, `complete`, `submit` and the three text
+operations above. A test derives the list from the generated code and runs each with a 204.
 
 A form the engine answers as JSON (`operaton-forms:deployment:f.form`) is returned as the text the engine sent,
 not parsed and printed again.
@@ -357,7 +378,9 @@ unless `Configuration.retries` is set.
 - `Configuration.retries = 3` makes `urllib3` repeat a request that could not connect, for every method. After a
   read timeout or a dropped answer it repeats only the idempotent methods (`GET`, `PUT`, `DELETE`, ...), and
   answers 413, 429 and 503 with `Retry-After` likewise: a `POST` that times out while reading is sent once, a `PUT`
-  four times (both are tests). To retry reads only, name the methods. The settings of the pool (retries, proxy, TLS,
+  four times (both are tests). A retry that is used up returns the last answer, whatever its status: the
+  `ApiException` has that status and body (also with `status_forcelist`), and the `urllib3.Retry` you pass is copied, not
+  changed. Redirects stay unfollowed. To retry reads only, name the methods. The settings of the pool (retries, proxy, TLS,
   pool size) are read when `ApiClient(...)` is created, so set them first:
 
 ```python
@@ -442,7 +465,9 @@ print(TaskApi(client).get_tasks_count(_request_timeout=5.0).count, "tasks")
 - Importing the package builds every model, which takes about a second.
 - `Decimal` values in an untyped variable are sent as strings; use `type="Double"` or a string with the type you
   mean. `bytes`, sets and `date` (not `datetime`) in an untyped value are refused with a `ValueError`.
-- `update_task` (`PUT /task/{id}`) replaces the whole task: send the task you read, with your change.
+- `update_task` (`PUT /task/{id}`) replaces the whole task: send the task you read, with your change (build the
+  request model with `TaskDto.from_dict(task.to_dict())`: a request model refuses the fields it does not know,
+  and the answer of `get_tasks` has `variables`, `attachment` and `comment`, which a `TaskDto` has not).
 
 ### Clean up
 
@@ -465,7 +490,7 @@ DeploymentApi(client).delete_deployment(present(two_files.id, "deployment id"), 
 | `timeout` | `30.0` | seconds; a number, `(connect, read)`, or `None` for no limit; not the total time of a call | every call |
 | `Configuration.retries` | none (no retries) | `urllib3` retry setting: `3` repeats a connection error of any method, a read error or a 413/429/503 only of the idempotent ones | at `ApiClient(...)` |
 | `Configuration.verify_ssl` | `True` | verify the TLS certificate of the engine | at `ApiClient(...)` |
-| `Configuration.ssl_ca_cert`, `ca_cert_data` | none | CA certificates to trust, a file or the text | at `ApiClient(...)` |
+| `Configuration.ssl_ca_cert`, `ca_cert_data` | none | CA certificates to trust: a file, or `ca_cert_data` as PEM text (`str`) or DER bytes | at `ApiClient(...)` |
 | `Configuration.cert_file`, `key_file` | none | client certificate and key (mutual TLS) | at `ApiClient(...)` |
 | `Configuration.connection_pool_maxsize` | 5 times the number of CPUs | connections kept per host | at `ApiClient(...)` |
 | `Configuration.proxy`, `no_proxy`, `proxy_headers` | from the environment | see below | at `ApiClient(...)` |

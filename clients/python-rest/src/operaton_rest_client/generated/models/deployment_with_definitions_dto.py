@@ -66,6 +66,7 @@ class DeploymentWithDefinitionsDto(BaseModel):
         validate_assignment=True,
         hide_input_in_errors=True,
         protected_namespaces=(),
+        extra='forbid',
     )
 
 

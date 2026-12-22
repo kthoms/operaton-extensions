@@ -307,20 +307,9 @@ class FilterApi:
             )
 
         # set the HTTP header `Content-Type`
-        if _content_type:
-            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None and not any(
-                key.lower() == 'content-type' for key in _header_params
-            ):
-                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+        self.api_client._apply_content_type(
+            _header_params, 'application/json', _headers, _content_type
+        )
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -1220,7 +1209,7 @@ class FilterApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> object:
+    ) -> Optional[object]:
         """Execute Filter Single Result
 
         Executes the saved query of the filter by id and returns the single result.
@@ -1293,7 +1282,7 @@ class FilterApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> ApiResponse[object]:
+    ) -> ApiResponse[Optional[object]]:
         """Execute Filter Single Result
 
         Executes the saved query of the filter by id and returns the single result.
@@ -3339,20 +3328,9 @@ class FilterApi:
             )
 
         # set the HTTP header `Content-Type`
-        if _content_type:
-            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None and not any(
-                key.lower() == 'content-type' for key in _header_params
-            ):
-                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+        self.api_client._apply_content_type(
+            _header_params, 'application/json', _headers, _content_type
+        )
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -3681,20 +3659,9 @@ class FilterApi:
             )
 
         # set the HTTP header `Content-Type`
-        if _content_type:
-            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None and not any(
-                key.lower() == 'content-type' for key in _header_params
-            ):
-                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+        self.api_client._apply_content_type(
+            _header_params, 'application/json', _headers, _content_type
+        )
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -3736,7 +3703,7 @@ class FilterApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> object:
+    ) -> Optional[object]:
         """Execute Filter Single Result
 
         Executes the saved query of the filter by id and returns the single result. This method is slightly more powerful then the [Get Execute Filter Single Result](#tag/Filter/operation/executeFilterSingleResult) method because it allows to extend the saved query of the filter.
@@ -3813,7 +3780,7 @@ class FilterApi:
         _content_type: Optional[StrictStr] = None,
         _headers: Optional[Dict[StrictStr, Any]] = None,
         _host_index: Annotated[StrictInt, Field(ge=0, le=0)] = 0,
-    ) -> ApiResponse[object]:
+    ) -> ApiResponse[Optional[object]]:
         """Execute Filter Single Result
 
         Executes the saved query of the filter by id and returns the single result. This method is slightly more powerful then the [Get Execute Filter Single Result](#tag/Filter/operation/executeFilterSingleResult) method because it allows to extend the saved query of the filter.
@@ -3992,20 +3959,9 @@ class FilterApi:
             )
 
         # set the HTTP header `Content-Type`
-        if _content_type:
-            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None and not any(
-                key.lower() == 'content-type' for key in _header_params
-            ):
-                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+        self.api_client._apply_content_type(
+            _header_params, 'application/json', _headers, _content_type
+        )
 
         # authentication setting
         _auth_settings: List[str] = [
@@ -4300,20 +4256,9 @@ class FilterApi:
             )
 
         # set the HTTP header `Content-Type`
-        if _content_type:
-            self.api_client._set_header(_header_params, 'Content-Type', _content_type)
-        else:
-            _default_content_type = (
-                self.api_client.select_header_content_type(
-                    [
-                        'application/json'
-                    ]
-                )
-            )
-            if _default_content_type is not None and not any(
-                key.lower() == 'content-type' for key in _header_params
-            ):
-                self.api_client._set_header(_header_params, 'Content-Type', _default_content_type)
+        self.api_client._apply_content_type(
+            _header_params, 'application/json', _headers, _content_type
+        )
 
         # authentication setting
         _auth_settings: List[str] = [

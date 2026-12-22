@@ -274,7 +274,16 @@ edit("rest.py",
      "            pool_args['retries'] = configuration.retries\n",
      "        # no retries unless configured: urllib3 retries connection and read errors three times\n"
      "        # when it is not told otherwise, and follows redirects\n"
-     "        pool_args['retries'] = configuration.retries if configuration.retries is not None else False\n")
+     "        # a retry that is used up returns the last answer, never raises for its status: the\n"
+     "        # caller's object is copied, not changed\n"
+     "        retries = configuration.retries\n"
+     "        if retries is None:\n"
+     "            retries = False\n"
+     "        elif isinstance(retries, urllib3.Retry):\n"
+     "            retries = retries.new(raise_on_status=False)\n"
+     "        elif isinstance(retries, int) and not isinstance(retries, bool):\n"
+     "            retries = urllib3.Retry(retries, raise_on_status=False)\n"
+     "        pool_args['retries'] = retries\n")
 
 # --- answers: text of any content type is text, every failure to read an answer keeps its status
 edit("api_client.py",
@@ -985,6 +994,177 @@ edit("api_client.py", "raise rest.ApiException(", "raise ApiException(", 3)
 edit("api_client.py",
      "        response_types_map: Optional[Dict[str, ApiResponseT]]=None\n    ) -> ApiResponse[ApiResponseT]:\n",
      "        response_types_map: Dict[str, Optional[str]],\n    ) -> ApiResponse[Any]:\n")
+
+# --- a caller's Content-Type never damages a body: the body of an operation is JSON or multipart, and
+# the encoder is chosen by the header. A default header of another kind does not decide for one
+# operation (the generated one stays); a header of this call of another kind is refused by name
+edit("api_client.py",
+     "    def select_header_content_type(self, content_types):\n",
+     "    @staticmethod\n"
+     "    def _body_kind(content_type):\n"
+     "        media = str(content_type).split(';')[0].strip().lower()\n"
+     "        if media == 'multipart/form-data':\n"
+     "            return 'multipart'\n"
+     "        if media == 'application/json' or media.endswith('+json'):\n"
+     "            return 'json'\n"
+     "        return media\n\n"
+     "    def _apply_content_type(self, header_params, generated, call_headers, forced):\n"
+     "        \"\"\"Set `Content-Type` of an operation whose body is encoded as `generated`.\n\n"
+     "        A default header of the client is used only when it has the same kind of body (JSON,\n"
+     "        multipart); one of another kind would turn the body into something else (a JSON default\n"
+     "        header empties an upload) and is not used. A header given for this call (`_headers=`,\n"
+     "        `_content_type=`) of another kind is refused with its name.\n"
+     "        \"\"\"\n"
+     "        call = {str(name).lower(): value for name, value in (call_headers or {}).items()}\n"
+     "        wanted = forced if forced else call.get('content-type')\n"
+     "        if wanted is not None and self._body_kind(wanted) != self._body_kind(generated):\n"
+     "            raise ApiValueError(\n"
+     "                'the header Content-Type of this call does not fit the body of this operation, '\n"
+     "                'which is ' + self._body_kind(generated)\n"
+     "            )\n"
+     "        for name in [n for n in header_params if n.lower() == 'content-type']:\n"
+     "            if wanted is None and self._body_kind(header_params[name]) != self._body_kind(generated):\n"
+     "                del header_params[name]\n"
+     "        if forced:\n"
+     "            self._set_header(header_params, 'Content-Type', forced)\n"
+     "        elif not any(n.lower() == 'content-type' for n in header_params):\n"
+     "            self._set_header(header_params, 'Content-Type', generated)\n\n"
+     "    def select_header_content_type(self, content_types):\n")
+edit_all(
+    "api/*.py",
+    r"        # set the HTTP header `Content-Type`\n        if _content_type:\n"
+    r"            self\.api_client\._set_header\(_header_params, 'Content-Type', _content_type\)\n"
+    r"        else:\n            _default_content_type = \(\n"
+    r"                self\.api_client\.select_header_content_type\(\n"
+    r"                    \[\n                        '([a-z/-]+)'\n                    \]\n"
+    r"                \)\n            \)\n"
+    r"            if _default_content_type is not None and not any\(\n"
+    r"                key\.lower\(\) == 'content-type' for key in _header_params\n"
+    r"            \):\n                self\.api_client\._set_header\(_header_params, 'Content-Type', _default_content_type\)\n",
+    "        # set the HTTP header `Content-Type`\n"
+    "        self.api_client._apply_content_type(\n"
+    "            _header_params, '\\1', _headers, _content_type\n"
+    "        )\n",
+    149, regex=True)
+
+# --- an unknown field in a request model never disappears silently: a misspelled filter of a bulk
+# delete would delete everything. Models refuse it when they are built from the caller's input (a
+# model or a dict as a body); answers are read by `from_dict`, which takes the fields it knows
+edit_all("models/*.py",
+         "        protected_namespaces=(),\n    )\n",
+         "        protected_namespaces=(),\n        extra='forbid',\n    )\n", 209)
+
+# --- every operation whose document lists a 204 next to a typed 200 declares that there may be no
+# result: `Optional[...]` (the three text operations above got it first)
+_optional_result = re.compile(
+    r"(    def \w+\(\n(?:(?!\n    def ).)*?\n    \) -> )(?!Optional\[|RESTResponseType|ApiResponse\[Optional\[)(ApiResponse\[)?([^\n]+?)(\]?):\n"
+    r"((?:(?!\n    def ).)*?_response_types_map: Dict\[str, Optional\[str\]\] = \{\s*'200': \"[^\"]+\",\s*'204': None)",
+    re.S,
+)
+
+
+def _make_optional(match):
+    head, wrapper, result, closing, tail = match.groups()
+    if wrapper:
+        return f"{head}ApiResponse[Optional[{result}]]:\n{tail}"
+    return f"{head}Optional[{result}{closing}]:\n{tail}"
+
+
+_made = 0
+for _path in sorted(root.glob("api/*.py")):
+    _text = _path.read_text()
+    _text, _n = _optional_result.subn(_make_optional, _text)
+    if _n:
+        _path.write_text(_text)
+        _made += _n
+if _made != 30:
+    sys.exit(f"postprocess: expected 30 results made optional, found {_made}")
+
+# --- a lone surrogate in a path, a query, a form field or a body is refused: it would be sent as
+# U+FFFD, and a variable name with one would name another variable
+edit("api_client.py",
+     "            post_params = self.sanitize_for_serialization(post_params)\n",
+     "            post_params = self.sanitize_for_serialization(post_params)\n"
+     "            check_text(post_params, 'a form field')\n")
+edit("api_client.py",
+     "            body = self.sanitize_for_serialization(body)\n",
+     "            body = self.sanitize_for_serialization(body)\n"
+     "            check_text(body, 'the body')\n")
+edit("api_client.py",
+     "            query_params = self.sanitize_for_serialization(query_params)\n",
+     "            query_params = self.sanitize_for_serialization(query_params)\n"
+     "            check_text(query_params, 'a query parameter')\n")
+edit("api_client.py",
+     "    check_upload_file_name,\n",
+     "    check_text,\n    check_upload_file_name,\n")
+
+# --- the credentials are read once per call: a token that another thread clears between the checks
+# and the header never goes out as an empty `Bearer `
+_configuration = root / "configuration.py"
+_text = _configuration.read_text()
+_start = _text.index("        auth: AuthSettings = {}\n        basic = self.username is not None")
+_end = _text.index("        return auth\n", _start) + len("        return auth\n")
+_text = _text[:_start] + (
+    "        auth: AuthSettings = {}\n"
+    "        # one read of each setting for this call: another thread may change them meanwhile\n"
+    "        username, password, token = self.username, self.password, self.access_token\n"
+    "        basic = username is not None or password is not None\n"
+    "        try:\n"
+    "            check_basic_credentials(username, password)\n"
+    "            check_token(token)\n"
+    "        except ValueError as e:\n"
+    "            raise ApiValueError(str(e)) from None  # the message never holds a credential\n"
+    "        if basic and token is not None:\n"
+    "            raise ApiValueError(\n"
+    "                'use either basic authentication (username, password) or a bearer token '\n"
+    "                '(access_token), not both'\n"
+    "            )\n"
+    "        if basic and (username is None or password is None):\n"
+    "            raise ApiValueError('basic authentication needs both username and password')\n"
+    "        if token is not None:\n"
+    "            if not token:\n"
+    "                raise ApiValueError('access_token is empty')\n"
+    "            # the document declares one scheme, basicAuth, and names it in every operation:\n"
+    "            # under that name the Authorization header carries the bearer token\n"
+    "            auth['basicAuth'] = {\n"
+    "                'type': 'bearer',\n"
+    "                'in': 'header',\n"
+    "                'key': 'Authorization',\n"
+    "                'value': 'Bearer ' + token\n"
+    "            }\n"
+    "        elif basic:\n"
+    "            auth['basicAuth'] = {\n"
+    "                'type': 'basic',\n"
+    "                'in': 'header',\n"
+    "                'key': 'Authorization',\n"
+    "                'value': basic_authorization(username or '', password or '')\n"
+    "            }\n"
+    "        return auth\n"
+) + _text[_end:]
+_configuration.write_text(_text)
+
+# --- the host is read once per call, checked and used as read
+edit("api_client.py",
+     "        check_base_url(self.configuration.host if _host is None else _host)\n"
+     "        if _host is None:\n"
+     "            url = self.configuration.host.rstrip('/') + resource_path\n"
+     "        else:\n"
+     "            # use server/host defined in path or operation instead\n"
+     "            url = _host.rstrip('/') + resource_path\n",
+     "        host = self.configuration.host if _host is None else _host\n"
+     "        check_base_url(host)\n"
+     "        url = host.rstrip('/') + resource_path\n")
+
+# --- the headers of an answer keep the case-insensitive lookup of the HTTP library: pydantic would
+# turn the mapping into a plain dict, and `headers["Retry-After"]` would not find `retry-after`
+edit("api_response.py", "from pydantic import Field, StrictInt, StrictBytes, BaseModel\n",
+     "from pydantic import Field, StrictInt, StrictBytes, BaseModel, SkipValidation\n"
+     "from typing import Annotated\n")
+edit("api_response.py",
+     "    headers: Optional[Mapping[str, str]] = Field(None, description=\"HTTP headers\")\n",
+     "    headers: Annotated[Optional[Mapping[str, str]], SkipValidation] = Field(\n"
+     "        None, description=\"HTTP headers, looked up without regard to case\"\n"
+     "    )\n")
 
 # --- license header: two files of the generator carry none (its templates api_response and api/__init__)
 HEADER = "".join(
