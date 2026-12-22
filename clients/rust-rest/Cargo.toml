@@ -1,0 +1,36 @@
+[package]
+name = "operaton-rest-client"
+version = "0.1.0-SNAPSHOT"
+edition = "2021"
+rust-version = "1.88"
+description = "Client for the whole Operaton REST API (Operaton 1.0 to 2.2), generated from its OpenAPI document, with the engine's date form, errors, uploads and timeouts handled."
+license = "Apache-2.0"
+repository = "https://github.com/kthoms/operaton-extensions"
+homepage = "https://github.com/kthoms/operaton-extensions/tree/main/clients/rust-rest"
+readme = "README.md"
+keywords = ["operaton", "bpmn", "rest", "openapi", "camunda"]
+categories = ["api-bindings", "asynchronous"]
+exclude = ["example/", "target/", "openapi/", "tests/"]
+
+[lib]
+name = "operaton_rest_client"
+path = "src/lib.rs"
+
+[features]
+default = []
+# Integration tests against a real engine (OPERATON_URL, OPERATON_VERSION), see README.
+integration = []
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["std", "serde"] }
+encoding_rs = "0.8"
+percent-encoding = "2"
+reqwest = { version = "0.13", default-features = false, features = ["charset", "json", "multipart", "query", "rustls", "system-proxy"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+serde_with = { version = "3", default-features = false, features = ["std", "macros"] }
+tokio = { version = "1", default-features = false, features = ["fs"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "net", "io-util", "sync"] }
+wiremock = "0.6"

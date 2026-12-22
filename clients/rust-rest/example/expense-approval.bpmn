@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  targetNamespace="http://example.org/expense-approval">
+  <bpmn:process id="expense-approval" name="Expense approval" isExecutable="true" operaton:historyTimeToLive="30">
+    <bpmn:startEvent id="submitted" name="Expense submitted" />
+    <bpmn:sequenceFlow id="toApprove" sourceRef="submitted" targetRef="approve" />
+    <bpmn:userTask id="approve" name="Approve expense" operaton:candidateGroups="accounting" />
+    <bpmn:sequenceFlow id="toDecision" sourceRef="approve" targetRef="decision" />
+    <bpmn:exclusiveGateway id="decision" name="Expense approved?" default="rejected" />
+    <bpmn:sequenceFlow id="approved" name="approved" sourceRef="decision" targetRef="paid">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${approved == true}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="rejected" name="rejected" sourceRef="decision" targetRef="notPaid" />
+    <bpmn:endEvent id="paid" name="Expense paid" />
+    <bpmn:endEvent id="notPaid" name="Expense rejected" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="diagram">
+    <bpmndi:BPMNPlane id="plane" bpmnElement="expense-approval">
+      <bpmndi:BPMNShape id="submitted_di" bpmnElement="submitted">
+        <dc:Bounds x="152" y="102" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="128" y="145" width="85" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="approve_di" bpmnElement="approve">
+        <dc:Bounds x="250" y="80" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="decision_di" bpmnElement="decision" isMarkerVisible="true">
+        <dc:Bounds x="405" y="95" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="391" y="65" width="78" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="paid_di" bpmnElement="paid">
+        <dc:Bounds x="522" y="52" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="503" y="95" width="75" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="notPaid_di" bpmnElement="notPaid">
+        <dc:Bounds x="522" y="152" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="497" y="195" width="86" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="toApprove_di" bpmnElement="toApprove">
+        <di:waypoint x="188" y="120" /><di:waypoint x="250" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toDecision_di" bpmnElement="toDecision">
+        <di:waypoint x="350" y="120" /><di:waypoint x="405" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="approved_di" bpmnElement="approved">
+        <di:waypoint x="430" y="95" /><di:waypoint x="430" y="70" /><di:waypoint x="522" y="70" />
+        <bpmndi:BPMNLabel><dc:Bounds x="451" y="52" width="44" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="rejected_di" bpmnElement="rejected">
+        <di:waypoint x="430" y="145" /><di:waypoint x="430" y="170" /><di:waypoint x="522" y="170" />
+        <bpmndi:BPMNLabel><dc:Bounds x="451" y="152" width="40" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

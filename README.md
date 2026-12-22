@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**26 plugins · 53 connectors · 10 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
+**26 plugins · 53 connectors · 11 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -152,6 +152,7 @@ yet shows its status, "Incubating".
 | [TypeScript / JavaScript (REST API)](clients/js-rest/README.md) | `@kthoms/operaton-rest-client` (npm) | Calls the whole engine from TypeScript and JavaScript: a typed client for the Operaton REST API, 1.0 to 2.2, generated from its OpenAPI document. | 1.0, 1.1, 2.0, 2.1, 2.2 | Incubating |
 | [C# / .NET (REST API)](clients/dotnet-rest/README.md) | `Kthoms.Operaton.RestClient` (NuGet) | Calls the whole engine from C#: a typed client for the Operaton REST API, 1.0 to 2.2, generated from its OpenAPI document. | 1.0, 1.1, 2.0, 2.1, 2.2 | Incubating |
 | [Python (REST API)](clients/python-rest/README.md) | `operaton-rest-client` (PyPI) | Calls the whole engine from Python: a typed client for the Operaton REST API, 1.0 to 2.2, generated from its OpenAPI document. | 1.0, 1.1, 2.0, 2.1, 2.2 | Incubating |
+| [Rust (REST API)](clients/rust-rest/README.md) | `operaton-rest-client` (crates.io) | Calls the whole engine from Rust: an async client for the Operaton REST API, 1.0 to 2.2, generated from its OpenAPI document, with the engine's date form, errors, uploads and timeouts handled. | 1.0, 1.1, 2.0, 2.1, 2.2 | Incubating |
 <!-- catalog:clients:end -->
 
 ## Quick start
