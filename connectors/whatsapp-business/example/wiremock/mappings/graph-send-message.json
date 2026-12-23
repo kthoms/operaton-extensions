@@ -1,0 +1,13 @@
+{
+  "request": { "method": "POST", "urlPattern": "/v21\\.0/[0-9]+/messages" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "messaging_product": "whatsapp",
+      "contacts": [ { "input": "{{jsonPath request.body '$.to'}}", "wa_id": "{{jsonPath request.body '$.to'}}" } ],
+      "messages": [ { "id": "wamid.{{randomValue length=24 type='ALPHANUMERIC'}}", "message_status": "accepted" } ]
+    },
+    "transformers": ["response-template"]
+  }
+}
