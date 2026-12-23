@@ -82,6 +82,7 @@ extensions:
   - include: plugins/correlation-inbox/extension.yml
   - include: plugins/custom-batch/extension.yml
   - include: plugins/dmn-xlsx/extension.yml
+  - include: plugins/feature-flags/extension.yml
   - include: plugins/graphql-api/extension.yml
   - include: plugins/grpc-external-tasks/extension.yml
   - include: plugins/health-probes/extension.yml
