@@ -81,11 +81,9 @@ public final class WhatsappAccount {
      */
     public SendResult send(WhatsappCall call) {
         String key = call.idempotencyKey();
-        LOG.debug("DBGSEND key={}", key);
         if (key == null) {
             return client.send(call.payload());
         }
-        LOG.debug("DBGKEY {}", key);
         String digest = digest(Json.write(call.payload()));
         // one lock per key: two executions of one step must not both send, but unrelated sends must not wait for each
         // other
