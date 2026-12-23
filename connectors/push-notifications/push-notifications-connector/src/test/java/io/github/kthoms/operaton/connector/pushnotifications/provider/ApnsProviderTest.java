@@ -287,6 +287,16 @@ class ApnsProviderTest {
     }
 
     @Test
+    void anUnreadableErrorBodyIsNamedInTheFailureWithoutQuotingIt() {
+        wireMock.stubFor(
+                post(urlEqualTo(PATH)).willReturn(aResponse().withStatus(400).withBody("x")));
+
+        assertThatThrownBy(() -> provider().send(message(TOKEN), TOKEN, budget()))
+                .hasMessageContaining("HTTP 400")
+                .hasMessageEndingWith(" (the error answer is not a JSON object)");
+    }
+
+    @Test
     void aTokenThatIsNoHexStringIsInvalidWithoutARequest() {
         for (String bad : List.of("../../v1/evil", "zz".repeat(32), "ab", TOKEN + "?x=1")) {
             TokenResult result = provider().send(message(bad), bad, budget());

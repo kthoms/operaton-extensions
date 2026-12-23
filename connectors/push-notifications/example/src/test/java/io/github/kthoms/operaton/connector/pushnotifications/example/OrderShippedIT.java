@@ -64,6 +64,9 @@ class OrderShippedIT {
     OrderShipments shipments;
 
     @Autowired
+    DemoController demo;
+
+    @Autowired
     DeviceTokens deviceTokens;
 
     @Autowired
@@ -163,6 +166,23 @@ class OrderShippedIT {
                 .isZero();
         assertThat(deviceTokens.of("erik")).containsExactly("rate-limited-erik");
         FCM.verify(1, requestsTo("rate-limited-erik"));
+    }
+
+    @Test
+    void theDemoEntryPointRegistersADeviceAndShipsAnOrder() {
+        demo.registerDevice(new DemoController.DeviceRegistration("frida", "phone-frida"));
+
+        var started = demo.shipped("A-1004", "frida");
+
+        String instanceId = started.get("processInstanceId");
+        await().atMost(Duration.ofSeconds(30))
+                .until(() -> runtimeService
+                                .createProcessInstanceQuery()
+                                .processInstanceId(instanceId)
+                                .count()
+                        == 0);
+        assertThat(demo.devices("frida")).containsExactly("phone-frida");
+        FCM.verify(1, requestsTo("phone-frida"));
     }
 
     private Object variable(ProcessInstance instance, String name) {

@@ -192,17 +192,31 @@ public final class ApnsProvider implements PushProvider {
         }
     }
 
+    private static boolean unreadable(Http.Response response) {
+        if (response.body().isBlank()) {
+            return false;
+        }
+        try {
+            Json.readObject(response.body());
+            return false;
+        } catch (PushNotificationsException e) {
+            return true;
+        }
+    }
+
     private TokenResult interpret(Http.Response response, String reason, String token, String apnsId) {
         if (response.successful()) {
             String id = response.header("apns-id");
             return TokenResult.sent(token, id == null ? apnsId : id);
         }
-        if (response.status() == 410 || (response.status() == 400 && INVALID_TOKEN_REASONS.contains(reason))) {
+        if (response.status() == 410
+                || (response.status() == 400 && reason != null && INVALID_TOKEN_REASONS.contains(reason))) {
             return TokenResult.invalid(token, reason == null ? "Unregistered" : reason, reason == null ? "" : reason);
         }
         throw new PushSendException(
                 "APNs rejected the notification of push provider configuration '" + name + "' with HTTP "
-                        + response.status() + (reason == null ? "" : " " + reason),
+                        + response.status() + (reason == null ? "" : " " + reason)
+                        + (reason == null && unreadable(response) ? " (the error answer is not a JSON object)" : ""),
                 ID,
                 response.status(),
                 false);
