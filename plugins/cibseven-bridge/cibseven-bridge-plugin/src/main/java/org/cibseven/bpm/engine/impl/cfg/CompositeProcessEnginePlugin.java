@@ -6,7 +6,6 @@ package org.cibseven.bpm.engine.impl.cfg;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import org.cibseven.bpm.engine.ProcessEngine;
@@ -44,9 +43,9 @@ public class CompositeProcessEnginePlugin extends AbstractProcessEnginePlugin {
         return this;
     }
 
-    /** The plugins, unmodifiable. */
+    /** The plugins: the live list, as in CIB seven 2.2.0 (changes to it change what the composite runs). */
     public List<ProcessEnginePlugin> getPlugins() {
-        return Collections.unmodifiableList(plugins);
+        return plugins;
     }
 
     public void postInit(ProcessEngineConfigurationImpl processEngineConfiguration) {

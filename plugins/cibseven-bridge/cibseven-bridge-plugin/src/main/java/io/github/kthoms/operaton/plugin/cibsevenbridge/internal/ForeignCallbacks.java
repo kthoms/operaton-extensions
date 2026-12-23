@@ -7,9 +7,11 @@ package io.github.kthoms.operaton.plugin.cibsevenbridge.internal;
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.Bridge;
 import java.util.ArrayList;
 import java.util.List;
-import org.operaton.bpm.engine.ClassLoadingException;
 import org.operaton.bpm.engine.impl.bpmn.parser.FieldDeclaration;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.impl.util.ClassDelegateUtil;
+import org.operaton.bpm.engine.impl.util.ClassLoaderUtil;
 import org.operaton.bpm.engine.impl.util.ReflectUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,23 +52,46 @@ final class ForeignCallbacks {
     private ForeignCallbacks() {}
 
     /**
-     * Whether {@code className}, loaded as the engine loads delegate classes ({@link ReflectUtil#loadClass}), implements
-     * a CIB seven type of {@code kind}. A class that cannot be loaded at deployment is left to Operaton (it fails or
-     * succeeds there exactly as without the bridge), logged at INFO naming the element.
+     * Whether {@code className} implements a CIB seven type of {@code kind}. The class is looked up with the class
+     * loaders the engine uses for delegate classes, in its order ({@code ReflectUtil.loadClass}: the configuration's
+     * class loader, the thread context class loader, the engine's own), but without initializing it: deploying never
+     * runs a delegate's static initializer, with or without the bridge. A class that cannot be found then is left to
+     * Operaton (it fails or succeeds there exactly as without the bridge), logged at INFO naming the element.
      */
     static boolean isForeignClass(String className, Kind kind, String elementId) {
-        Class<?> type;
-        try {
-            type = ReflectUtil.loadClass(className);
-        } catch (ClassLoadingException notLoadable) {
-            LOG.info(
-                    "CIB seven bridge: class {} of element {} cannot be loaded at deployment, left to Operaton: {}",
-                    className,
-                    elementId,
-                    notLoadable.getMessage());
-            return false;
+        Throwable firstFailure = null;
+        for (ClassLoader loader : engineClassLoaders()) {
+            try {
+                return kind.matches(Class.forName(className, false, loader));
+            } catch (ClassNotFoundException | LinkageError notHere) {
+                if (firstFailure == null) {
+                    firstFailure = notHere;
+                }
+            }
         }
-        return kind.matches(type);
+        LOG.info(
+                "CIB seven bridge: class {} of element {} cannot be loaded at deployment, left to Operaton: {}",
+                className,
+                elementId,
+                firstFailure == null ? "no class loader available" : firstFailure.toString());
+        return false;
+    }
+
+    private static List<ClassLoader> engineClassLoaders() {
+        List<ClassLoader> loaders = new ArrayList<>(3);
+        ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
+        if (configuration != null && configuration.getClassLoader() != null) {
+            loaders.add(configuration.getClassLoader());
+        }
+        ClassLoader context = ClassLoaderUtil.getContextClassloader();
+        if (context != null) {
+            loaders.add(context);
+        }
+        ClassLoader engine = ClassLoaderUtil.getClassloader(ReflectUtil.class);
+        if (engine != null) {
+            loaders.add(engine);
+        }
+        return loaders;
     }
 
     /** Whether the object implements any CIB seven interface or class (an {@code org.cibseven.} type). */

@@ -100,8 +100,8 @@ implementations (file and object values keep their state). The engine wiring (`C
 behaviours and listeners it subclasses or rebuilds (`ClassDelegate*`, `DelegateExpression*`,
 `ServiceTask*ActivityBehavior`, `CallActivityBehavior`), the parse model it reads (`BpmnParse` constants,
 `FieldDeclaration`, `FixedValue`, `TaskDefinition`, `CoreModelElement`, `UserTaskActivityBehavior`,
-`HumanTaskActivityBehavior`), `ClassDelegateUtil` and `ReflectUtil` (instantiating and loading delegate classes as the
-engine does), and `JuelExpressionManager` (its expression factory is wrapped so method expressions pass CIB seven
+`HumanTaskActivityBehavior`), `ClassDelegateUtil`, `ReflectUtil` and `ClassLoaderUtil` (instantiating delegate
+classes as the engine does, and looking them up at deployment with the engine's class loaders without initializing them), and `JuelExpressionManager` (its expression factory is wrapped so method expressions pass CIB seven
 arguments; the current factory is read from its protected `expressionFactory` field, which has no getter, by
 reflection; the engine fails to start, naming the field, where that read is refused).
 
@@ -127,7 +127,7 @@ reflection; the engine fails to start, naming the field, where that read is refu
 - `org.operaton.bpm.engine.impl.pvm.process`: `ActivityImpl`, `ScopeImpl`, `TransitionImpl`
 - `org.operaton.bpm.engine.impl.task`: `TaskDefinition`
 - `org.operaton.bpm.engine.impl.task.listener`: `ClassDelegateTaskListener`, `DelegateExpressionTaskListener`
-- `org.operaton.bpm.engine.impl.util`: `ClassDelegateUtil`, `EnsureUtil`, `ReflectUtil`
+- `org.operaton.bpm.engine.impl.util`: `ClassDelegateUtil`, `ClassLoaderUtil`, `EnsureUtil`, `ReflectUtil`
 - `org.operaton.bpm.engine.impl.util.xml`: `Element`
 - `org.operaton.bpm.engine.impl.variable`: `VariableDeclaration`
 - `org.operaton.bpm.engine.impl.variable.listener`: `ClassDelegateCaseVariableListener`, `DelegateExpressionCaseVariableListener`

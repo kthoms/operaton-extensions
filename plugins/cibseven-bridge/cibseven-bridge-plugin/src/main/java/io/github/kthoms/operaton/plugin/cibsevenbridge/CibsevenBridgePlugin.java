@@ -6,8 +6,7 @@ package io.github.kthoms.operaton.plugin.cibsevenbridge;
 
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.Bridge;
 import io.github.kthoms.operaton.plugin.cibsevenbridge.internal.BridgeExpressionFactory;
-import io.github.kthoms.operaton.plugin.cibsevenbridge.internal.DelegateSwapParseListener;
-import io.github.kthoms.operaton.plugin.cibsevenbridge.internal.DelegateSwapTransformListener;
+import io.github.kthoms.operaton.plugin.cibsevenbridge.internal.EngineWiring;
 import jakarta.el.ExpressionFactory;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -24,6 +23,8 @@ import org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin;
 import org.operaton.bpm.engine.impl.cmmn.transformer.CmmnTransformListener;
 import org.operaton.bpm.engine.impl.el.ExpressionManager;
 import org.operaton.bpm.engine.impl.el.JuelExpressionManager;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Runs CIB seven process engine plugins, delegates and listeners on an Operaton engine.
@@ -34,9 +35,12 @@ import org.operaton.bpm.engine.impl.el.JuelExpressionManager;
  * {@code postInit} it lets method expressions pass Operaton objects to CIB seven-typed parameters, then runs each
  * plugin's {@code postInit}; at {@code postProcessEngineBuild} each plugin gets the CIB seven view of the engine.
  *
- * <p>The plugin keeps no per-engine state: one instance may serve several engines.
+ * <p>The plugin instance keeps no per-engine state: one instance may serve several engines, and several instances
+ * on one engine install the swap once and run each CIB seven plugin once ({@link EngineWiring}).
  */
 public class CibsevenBridgePlugin extends AbstractProcessEnginePlugin {
+
+    private static final Logger LOG = LoggerFactory.getLogger(CibsevenBridgePlugin.class);
 
     private final List<org.cibseven.bpm.engine.impl.cfg.ProcessEnginePlugin> foreignPlugins = new ArrayList<>();
 
@@ -63,36 +67,96 @@ public class CibsevenBridgePlugin extends AbstractProcessEnginePlugin {
     @Override
     public void preInit(ProcessEngineConfigurationImpl configuration) {
         Bridge.ensureRegistered();
-        List<BpmnParseListener> postParseListeners = configuration.getCustomPostBPMNParseListeners();
-        if (postParseListeners == null) {
-            postParseListeners = new ArrayList<>();
-            configuration.setCustomPostBPMNParseListeners(postParseListeners);
+        boolean[] created = new boolean[1];
+        EngineWiring wiring = EngineWiring.forConfiguration(configuration, created);
+        if (created[0]) {
+            postParseListeners(configuration).add(wiring.parseListener());
+            postTransformListeners(configuration).add(wiring.transformListener());
         }
-        postParseListeners.add(new DelegateSwapParseListener(configuration));
-        List<CmmnTransformListener> postTransformListeners = configuration.getCustomPostCmmnTransformListeners();
-        if (postTransformListeners == null) {
-            postTransformListeners = new ArrayList<>();
-            configuration.setCustomPostCmmnTransformListeners(postTransformListeners);
-        }
-        postTransformListeners.add(new DelegateSwapTransformListener(configuration));
         for (org.cibseven.bpm.engine.impl.cfg.ProcessEnginePlugin plugin : foreignPlugins) {
-            asOperaton(plugin).preInit(configuration);
+            if (wiring.firstRun(EngineWiring.Phase.PRE_INIT, plugin)) {
+                asOperaton(plugin).preInit(configuration);
+                keepSwapListeners(configuration, wiring, plugin);
+            }
         }
     }
 
     @Override
     public void postInit(ProcessEngineConfigurationImpl configuration) {
         installExpressionFactory(configuration);
+        EngineWiring wiring = EngineWiring.installedOn(configuration);
         for (org.cibseven.bpm.engine.impl.cfg.ProcessEnginePlugin plugin : foreignPlugins) {
-            asOperaton(plugin).postInit(configuration);
+            if (wiring.firstRun(EngineWiring.Phase.POST_INIT, plugin)) {
+                asOperaton(plugin).postInit(configuration);
+            }
         }
     }
 
     @Override
     public void postProcessEngineBuild(ProcessEngine processEngine) {
+        EngineWiring wiring = EngineWiring.installedOn(
+                (ProcessEngineConfigurationImpl) processEngine.getProcessEngineConfiguration());
         for (org.cibseven.bpm.engine.impl.cfg.ProcessEnginePlugin plugin : foreignPlugins) {
-            asOperaton(plugin).postProcessEngineBuild(processEngine);
+            if (wiring.firstRun(EngineWiring.Phase.POST_PROCESS_ENGINE_BUILD, plugin)) {
+                asOperaton(plugin).postProcessEngineBuild(processEngine);
+            }
         }
+    }
+
+    private static List<BpmnParseListener> postParseListeners(ProcessEngineConfigurationImpl configuration) {
+        List<BpmnParseListener> listeners = configuration.getCustomPostBPMNParseListeners();
+        if (listeners == null) {
+            listeners = new ArrayList<>();
+            configuration.setCustomPostBPMNParseListeners(listeners);
+        }
+        return listeners;
+    }
+
+    private static List<CmmnTransformListener> postTransformListeners(ProcessEngineConfigurationImpl configuration) {
+        List<CmmnTransformListener> listeners = configuration.getCustomPostCmmnTransformListeners();
+        if (listeners == null) {
+            listeners = new ArrayList<>();
+            configuration.setCustomPostCmmnTransformListeners(listeners);
+        }
+        return listeners;
+    }
+
+    /**
+     * A CIB seven plugin may replace the custom post parse or transform listener list (CIB seven allows it, and an
+     * extension setting a fresh list is common). The bridge's swap listeners are then appended to the new list, at the
+     * end like any custom post listener added after it, and a warning names the plugin: refusing the engine would
+     * reject an extension that works on CIB seven, while running without the swap would leave every CIB seven delegate
+     * failing at run time.
+     */
+    private static void keepSwapListeners(
+            ProcessEngineConfigurationImpl configuration,
+            EngineWiring wiring,
+            org.cibseven.bpm.engine.impl.cfg.ProcessEnginePlugin plugin) {
+        List<BpmnParseListener> parseListeners = postParseListeners(configuration);
+        if (!containsSame(parseListeners, wiring.parseListener())) {
+            LOG.warn(
+                    "CIB seven bridge: plugin {} replaced the custom post BPMN parse listeners; the bridge's delegate"
+                            + " swap listener was added to the new list",
+                    plugin);
+            parseListeners.add(wiring.parseListener());
+        }
+        List<CmmnTransformListener> transformListeners = postTransformListeners(configuration);
+        if (!containsSame(transformListeners, wiring.transformListener())) {
+            LOG.warn(
+                    "CIB seven bridge: plugin {} replaced the custom post CMMN transform listeners; the bridge's"
+                            + " delegate swap listener was added to the new list",
+                    plugin);
+            transformListeners.add(wiring.transformListener());
+        }
+    }
+
+    private static boolean containsSame(List<?> list, Object element) {
+        for (Object candidate : list) {
+            if (candidate == element) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The plugin's reverse adapter: converts the arguments to CIB seven views and the exceptions back to Operaton. */

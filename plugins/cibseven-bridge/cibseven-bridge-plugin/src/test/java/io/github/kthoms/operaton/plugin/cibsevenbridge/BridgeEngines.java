@@ -55,6 +55,27 @@ final class BridgeEngines {
                 .deploy();
     }
 
+    /** A CMMN definitions document with the camunda extension namespace: case {@code key}, one human task. */
+    static String cmmnWithHumanTask(String key, String humanTaskExtensions) {
+        return """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <definitions xmlns="http://www.omg.org/spec/CMMN/20151109/MODEL"
+                             xmlns:camunda="http://camunda.org/schema/1.0/cmmn"
+                             targetNamespace="http://operaton.org/test">
+                  <case id="%s">
+                    <casePlanModel id="plan">
+                      <planItem id="PI_review" definitionRef="review"/>
+                      <humanTask id="review">
+                        <extensionElements>
+                          %s
+                        </extensionElements>
+                      </humanTask>
+                    </casePlanModel>
+                  </case>
+                </definitions>
+                """.formatted(key, humanTaskExtensions);
+    }
+
     /** A BPMN definitions document with the camunda extension namespace around the given process XML. */
     static String bpmn(String processXml) {
         return """

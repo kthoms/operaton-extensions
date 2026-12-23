@@ -60,11 +60,12 @@ public final class DelegateSwapParseListener implements BpmnParseListener {
 
     private static final String TIMEOUT = TaskListener.EVENTNAME_TIMEOUT;
 
-    private final ProcessEngineConfigurationImpl configuration;
+    /** Weak: {@link EngineWiring} keeps this listener in a map weakly keyed by the configuration. */
+    private final java.lang.ref.WeakReference<ProcessEngineConfigurationImpl> configuration;
 
     /** @param configuration the engine's configuration; its expression manager builds the rebuilt expressions */
     public DelegateSwapParseListener(ProcessEngineConfigurationImpl configuration) {
-        this.configuration = Objects.requireNonNull(configuration, "configuration");
+        this.configuration = new java.lang.ref.WeakReference<>(Objects.requireNonNull(configuration, "configuration"));
     }
 
     @Override
@@ -398,7 +399,11 @@ public final class DelegateSwapParseListener implements BpmnParseListener {
     }
 
     private ExpressionManager expressionManager() {
-        ExpressionManager expressionManager = configuration.getExpressionManager();
+        ProcessEngineConfigurationImpl current = configuration.get();
+        if (current == null) {
+            throw new IllegalStateException("CIB seven bridge: the engine configuration of this swap listener is gone");
+        }
+        ExpressionManager expressionManager = current.getExpressionManager();
         if (expressionManager == null) {
             throw new IllegalStateException("CIB seven bridge: the engine has no expression manager while parsing");
         }

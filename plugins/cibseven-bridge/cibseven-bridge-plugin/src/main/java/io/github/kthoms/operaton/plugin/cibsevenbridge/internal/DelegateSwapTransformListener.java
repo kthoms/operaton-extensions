@@ -39,10 +39,11 @@ import org.operaton.bpm.model.cmmn.instance.Task;
  */
 public final class DelegateSwapTransformListener implements CmmnTransformListener {
 
-    private final ProcessEngineConfigurationImpl configuration;
+    /** Weak: {@link EngineWiring} keeps this listener in a map weakly keyed by the configuration. */
+    private final java.lang.ref.WeakReference<ProcessEngineConfigurationImpl> configuration;
 
     public DelegateSwapTransformListener(ProcessEngineConfigurationImpl configuration) {
-        this.configuration = Objects.requireNonNull(configuration, "configuration");
+        this.configuration = new java.lang.ref.WeakReference<>(Objects.requireNonNull(configuration, "configuration"));
     }
 
     @Override
@@ -167,7 +168,11 @@ public final class DelegateSwapTransformListener implements CmmnTransformListene
     }
 
     private ExpressionManager expressionManager() {
-        ExpressionManager expressionManager = configuration.getExpressionManager();
+        ProcessEngineConfigurationImpl current = configuration.get();
+        if (current == null) {
+            throw new IllegalStateException("CIB seven bridge: the engine configuration of this swap listener is gone");
+        }
+        ExpressionManager expressionManager = current.getExpressionManager();
         if (expressionManager == null) {
             throw new IllegalStateException(
                     "CIB seven bridge: the engine has no expression manager while transforming");

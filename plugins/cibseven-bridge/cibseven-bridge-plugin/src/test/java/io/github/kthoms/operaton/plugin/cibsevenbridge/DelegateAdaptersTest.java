@@ -9,6 +9,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,11 +39,20 @@ import org.operaton.bpm.engine.impl.pvm.delegate.ActivityExecution;
 import org.operaton.bpm.engine.runtime.CaseExecution;
 import org.operaton.bpm.engine.runtime.Job;
 import org.operaton.bpm.engine.task.Task;
+import reference.BoxedCountGuard;
+import reference.CountGuard;
 import reference.GreetingDelegate;
 import reference.Guard;
+import reference.LabelCaseExecutionListener;
+import reference.LabelCaseVariableListener;
+import reference.LabelDelegate;
+import reference.LabelExecutionListener;
+import reference.LabelTaskListener;
 import reference.MappingDelegate;
 import reference.OptimisticLockingDelegate;
+import reference.OverloadedCountGuard;
 import reference.Recorder;
+import reference.ThrowOnSecondDelegate;
 
 /**
  * CIB seven delegates, listeners, variable mappings and method expressions in Operaton processes and cases, on a real
@@ -72,6 +82,7 @@ class DelegateAdaptersTest {
     void clearRecorder() {
         Recorder.clear();
         OptimisticLockingDelegate.RUNS.set(0);
+        ThrowOnSecondDelegate.SECOND_INSTANCE_ATTEMPTS.set(0);
     }
 
     private static Map<Object, Object> beans() {
@@ -79,6 +90,14 @@ class DelegateAdaptersTest {
         beans.put("greeter", new GreetingDelegate());
         beans.put("guard", new Guard());
         beans.put("mapper", new MappingDelegate());
+        beans.put("countGuard", new CountGuard());
+        beans.put("boxedCountGuard", new BoxedCountGuard());
+        beans.put("overloadedCountGuard", new OverloadedCountGuard());
+        beans.put("labelExecutionListener", new LabelExecutionListener());
+        beans.put("labelTaskListener", new LabelTaskListener());
+        beans.put("labelCaseExecutionListener", new LabelCaseExecutionListener());
+        beans.put("labelCaseVariableListener", new LabelCaseVariableListener());
+        beans.put("labelDelegate", new LabelDelegate());
         return beans;
     }
 
@@ -600,15 +619,36 @@ class DelegateAdaptersTest {
                 """);
         String id = runtime.startProcessInstanceByKey("miError").getId();
 
+        List<Throwable> failures = new ArrayList<>();
+        List<Integer> retriesAfterFailure = new ArrayList<>();
+        int jobsExecuted = 0;
         for (int round = 0; round < 10; round++) {
             Job job = management.createJobQuery().processInstanceId(id).singleResult();
             if (job == null) {
                 break;
             }
-            management.executeJob(job.getId());
+            jobsExecuted++;
+            Throwable failure = catchThrowable(() -> management.executeJob(job.getId()));
+            if (failure != null) {
+                failures.add(failure);
+                retriesAfterFailure.add(management
+                        .createJobQuery()
+                        .jobId(job.getId())
+                        .singleResult()
+                        .getRetries());
+            }
         }
 
-        assertThat(Recorder.events()).containsExactly("run:0", "run:1");
+        // one job per inner instance (asyncBefore on the loop characteristics; on the activity it marks the
+        // multi-instance body): instance 0, instance 1 (fails), its retry (error)
+        assertThat(jobsExecuted).isEqualTo(3);
+        assertThat(Recorder.events()).containsExactly("run:0", "run:1", "run:1");
+        assertThat(failures)
+                .singleElement()
+                .satisfies(failure -> assertThat(failure)
+                        .isInstanceOf(IllegalStateException.class)
+                        .hasMessage("transient"));
+        assertThat(retriesAfterFailure).containsExactly(2);
         assertThat(activeActivities(id)).containsExactly("afterError");
         assertThat(runtime.createExecutionQuery().processInstanceId(id).count()).isEqualTo(1);
         assertThat(management.createJobQuery().processInstanceId(id).count()).isZero();
@@ -781,6 +821,125 @@ class DelegateAdaptersTest {
         assertThat(seen.get(1)).isSameAs(seen.get(0));
         assertThat(seen.get(3)).isSameAs(seen.get(2));
         assertThat(seen.get(2)).isNotSameAs(seen.get(0));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"countGuard", "boxedCountGuard", "overloadedCountGuard"})
+    void methodExpressionLeavesNonForeignArgumentsToTheEngine(String bean) {
+        String key = "coerced-" + bean;
+        deploy(
+                key + ".bpmn",
+                around(key, "<serviceTask id=\"work\" camunda:expression=\"${" + bean + ".check(execution, 5)}\"/>"));
+
+        runtime.startProcessInstanceByKey(key);
+
+        // the execution became the CIB seven object, the literal 5 (a Long in EL) was coerced by the engine
+        String expected = switch (bean) {
+            case "countGuard" -> "int:5:work";
+            case "boxedCountGuard" -> "Integer:5:work";
+            default -> null;
+        };
+        if (expected != null) {
+            assertThat(Recorder.events()).containsExactly(expected);
+        } else {
+            assertThat(Recorder.events()).singleElement().asString().matches("(int|Integer):5:work");
+        }
+    }
+
+    static Stream<Arguments> foreignListenerBeansWithFields() {
+        String field = "<camunda:field name=\"label\" stringValue=\"x\"/>";
+        return Stream.of(
+                Arguments.of(
+                        "execution listener",
+                        (Runnable) () -> runBpmn(
+                                "labelExecution",
+                                "<task id=\"work\"><extensionElements>"
+                                        + "<camunda:executionListener event=\"start\" delegateExpression=\"${labelExecutionListener}\">"
+                                        + field + "</camunda:executionListener></extensionElements></task>"),
+                        "execution:x"),
+                Arguments.of(
+                        "task listener",
+                        (Runnable) () -> runBpmn(
+                                "labelTask",
+                                "<userTask id=\"work\"><extensionElements>"
+                                        + "<camunda:taskListener event=\"create\" delegateExpression=\"${labelTaskListener}\">"
+                                        + field + "</camunda:taskListener></extensionElements></userTask>"),
+                        "task:x"),
+                Arguments.of(
+                        "JavaDelegate as execution listener (delegateExpression)",
+                        (Runnable) () -> runBpmn(
+                                "labelDelegateExpression",
+                                "<task id=\"work\"><extensionElements>"
+                                        + "<camunda:executionListener event=\"start\" delegateExpression=\"${labelDelegate}\">"
+                                        + field + "</camunda:executionListener></extensionElements></task>"),
+                        "delegate:x"),
+                Arguments.of(
+                        "JavaDelegate as execution listener (class)",
+                        (Runnable) () -> runBpmn(
+                                "labelDelegateClass",
+                                "<task id=\"work\"><extensionElements>"
+                                        + "<camunda:executionListener event=\"start\" class=\"reference.LabelDelegate\">"
+                                        + field + "</camunda:executionListener></extensionElements></task>"),
+                        "delegate:x"),
+                Arguments.of(
+                        "CMMN case execution listener",
+                        (Runnable) () -> runCase(
+                                "labelCase",
+                                "<camunda:caseExecutionListener event=\"create\""
+                                        + " delegateExpression=\"${labelCaseExecutionListener}\">" + field
+                                        + "</camunda:caseExecutionListener>"),
+                        "case:x"),
+                Arguments.of(
+                        "CMMN case variable listener",
+                        (Runnable) () -> runCase(
+                                "labelVariable",
+                                "<camunda:variableListener event=\"create\""
+                                        + " delegateExpression=\"${labelCaseVariableListener}\">" + field
+                                        + "</camunda:variableListener>"),
+                        "variable:x"));
+    }
+
+    private static void runBpmn(String key, String work) {
+        deploy(key + ".bpmn", around(key, work));
+        runtime.startProcessInstanceByKey(key);
+    }
+
+    /** Creates the case and sets a variable on its human task (for variable listeners). */
+    private static void runCase(String key, String extensions) {
+        BridgeEngines.deploy(engine, key + ".cmmn", BridgeEngines.cmmnWithHumanTask(key, extensions));
+        String caseInstance =
+                engine.getCaseService().createCaseInstanceByKey(key).getId();
+        CaseExecution review = engine.getCaseService()
+                .createCaseExecutionQuery()
+                .caseInstanceId(caseInstance)
+                .activityId("PI_review")
+                .singleResult();
+        engine.getCaseService().setVariableLocal(review.getId(), "decision", "approve");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("foreignListenerBeansWithFields")
+    void foreignListenerWithFieldOnEveryListenerKind(String kind, Runnable run, String expected) {
+        run.run();
+
+        assertThat(Recorder.events()).as(kind).containsExactly(expected);
+    }
+
+    @Test
+    void deploymentDoesNotInitializeDelegateClasses() {
+        assertThat(StaticInitProbe.delegateInitialized).isFalse();
+        deploy(
+                "static-init.bpmn",
+                around(
+                        "staticInit",
+                        "<serviceTask id=\"work\" camunda:class=\"" + StaticInitDelegate.class.getName() + "\"/>"));
+        // a class literal loads the class without initializing it
+
+        assertThat(StaticInitProbe.delegateInitialized).isFalse();
+
+        String id = runtime.startProcessInstanceByKey("staticInit").getId();
+        assertThat(StaticInitProbe.delegateInitialized).isTrue();
+        assertThat(runtime.getVariable(id, "staticInitDelegateRan")).isEqualTo(true);
     }
 
     /** An Operaton delegate in the same process as CIB seven ones. */

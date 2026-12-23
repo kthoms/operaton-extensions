@@ -9,6 +9,10 @@ import jakarta.el.ELContext;
 import jakarta.el.ELResolver;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -31,42 +35,81 @@ final class BridgeElResolver extends ELResolver {
     }
 
     /**
-     * The arguments converted for the single public method of {@code base}'s class with this name and arity that
-     * takes CIB seven parameter types and accepts every argument after conversion; the arguments unchanged when there
-     * is none.
+     * Per class: its public instance methods with at least one CIB seven parameter type, by name. Built once per
+     * class (method expressions on a bean run on every evaluation).
+     */
+    private static final ClassValue<Map<String, List<Method>>> FOREIGN_METHODS = new ClassValue<>() {
+        @Override
+        protected Map<String, List<Method>> computeValue(Class<?> type) {
+            Map<String, List<Method>> byName = new HashMap<>();
+            for (Method method : type.getMethods()) {
+                if (!Modifier.isStatic(method.getModifiers()) && hasForeignParameter(method)) {
+                    byName.computeIfAbsent(method.getName(), name -> new ArrayList<>())
+                            .add(method);
+                }
+            }
+            byName.replaceAll((name, methods) -> List.copyOf(methods));
+            return Map.copyOf(byName);
+        }
+    };
+
+    private static boolean hasForeignParameter(Method method) {
+        for (Class<?> type : method.getParameterTypes()) {
+            if (isForeignType(type)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isForeignType(Class<?> type) {
+        return type.getName().startsWith("org.cibseven.");
+    }
+
+    /**
+     * The arguments with each one at a CIB seven-typed parameter position converted to its CIB seven object, for the
+     * public methods of {@code base}'s class with this name and arity that take CIB seven types; arguments at other
+     * positions stay as they are, for the engine's own coercion and overload choice. When several such methods would
+     * convert the arguments differently, the call is ambiguous for the bridge and the arguments stay unchanged.
      */
     static Object[] foreignArguments(Object base, Object method, Object[] params) {
         if (base == null || params == null || params.length == 0 || !(method instanceof String name)) {
             return params;
         }
+        List<Method> candidates = FOREIGN_METHODS.get(base.getClass()).get(name);
+        if (candidates == null) {
+            return params;
+        }
         Object[] match = null;
-        for (Method candidate : base.getClass().getMethods()) {
-            if (!candidate.getName().equals(name)
-                    || candidate.getParameterCount() != params.length
-                    || Modifier.isStatic(candidate.getModifiers())) {
+        for (Method candidate : candidates) {
+            if (candidate.getParameterCount() != params.length) {
                 continue;
             }
             Object[] converted = convert(candidate.getParameterTypes(), params);
-            if (converted != null) {
-                if (match != null) {
-                    return params; // ambiguous: left to the engine's own lookup
-                }
-                match = converted;
+            if (converted == null) {
+                continue;
             }
+            if (match != null && !sameElements(match, converted)) {
+                return params; // ambiguous for the bridge: left to the engine's own lookup
+            }
+            match = converted;
         }
         return match == null ? params : match;
     }
 
-    /** {@code null} when the method takes no CIB seven parameter an argument needs converting for, or one won't fit. */
+    /**
+     * The arguments converted at the CIB seven-typed positions; {@code null} when no argument needed converting or one
+     * at a CIB seven position cannot be converted to that type.
+     */
     private static Object[] convert(Class<?>[] types, Object[] params) {
         Object[] out = params.clone();
         boolean converted = false;
         for (int i = 0; i < types.length; i++) {
             Object param = params[i];
-            if (param == null || types[i].isInstance(param)) {
+            if (!isForeignType(types[i]) || param == null || types[i].isInstance(param)) {
                 continue;
             }
-            if (!types[i].getName().startsWith("org.cibseven.") || !Bridge.isRegistered(types[i])) {
+            if (!Bridge.isRegistered(types[i])) {
                 return null;
             }
             Object foreign = Bridge.toForeign(param, types[i]);
@@ -77,6 +120,15 @@ final class BridgeElResolver extends ELResolver {
             converted = true;
         }
         return converted ? out : null;
+    }
+
+    private static boolean sameElements(Object[] a, Object[] b) {
+        for (int i = 0; i < a.length; i++) {
+            if (a[i] != b[i]) {
+                return false;
+            }
+        }
+        return true;
     }
 
     @Override
