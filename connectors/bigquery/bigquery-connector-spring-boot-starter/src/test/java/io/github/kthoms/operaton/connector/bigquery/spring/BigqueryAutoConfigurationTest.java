@@ -188,6 +188,27 @@ class BigqueryAutoConfigurationTest {
     }
 
     @Test
+    void durationsAboveTheirCeilingFailTheStartupAndTheCeilingItselfStarts() {
+        runner.withPropertyValues(CONN + "retry-delay=5m", CONN + "job-timeout=24h", CONN + "max-call-duration=24h")
+                .run(context -> assertThat(context).hasNotFailed());
+        runner.withPropertyValues(CONN + "retry-delay=301s")
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasStackTraceContaining("BigQuery connection 'main': retry-delay must be at most PT5M"));
+        runner.withPropertyValues(CONN + "job-timeout=86401s")
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasStackTraceContaining("job-timeout must be at most PT24H"));
+        runner.withPropertyValues(CONN + "max-call-duration=86401s")
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasStackTraceContaining("max-call-duration must be at most PT24H"));
+    }
+
+    @Test
     void canBeSwitchedOff() {
         runner.withPropertyValues(PREFIX + "enabled=false").run(context -> {
             assertThat(context).hasNotFailed();

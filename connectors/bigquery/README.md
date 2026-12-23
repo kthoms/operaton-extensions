@@ -1,6 +1,6 @@
 # BigQuery Connector
 
-Runs parameterised Google BigQuery queries, streams rows into tables and starts load jobs from Cloud Storage from BPMN processes. Every call is capped (rows, result bytes, bytes billed, time) and every write is idempotent, so an engine job retry does not repeat it. For process authors who report from, or write back to, a data warehouse.
+Runs parameterised BigQuery queries, streams rows into tables and starts load jobs from Cloud Storage from BPMN processes, with row, byte and cost caps. Every call is capped (rows, result bytes, bytes billed, time) and every write is idempotent, so an engine job retry does not repeat it. For process authors who report from, or write back to, a data warehouse.
 
 Three connectors (`bigquery-query`, `bigquery-insert`, `bigquery-load`), the same three as delegate beans for Spring, and a Java API. Built on `google-cloud-bigquery` (Apache-2.0).
 
@@ -47,7 +47,30 @@ processEngineConfiguration.getProcessEnginePlugins().add(plugin);
 </dependency>
 ```
 
-**Shared engine / distribution**: not supported. The connections are configured in the plugin bean and the connector needs the plugin of the engine it runs in; put the jars into the application, not into a shared `lib/` folder.
+**Shared engine / distribution**: put `bigquery-connector-VERSION.jar` and its dependencies into the engine's `lib/`. The plugin's `connections` are objects, which the `bpm-platform.xml` property mapping (text, int, long, float, boolean only) cannot set, so a shared engine needs a small subclass of `BigqueryPlugin` that builds its connections in the constructor from environment variables, registered in `bpm-platform.xml` by its class name. The connector needs the plugin of the engine it runs in; the subclass is that plugin.
+
+```java
+public class EnvBigqueryPlugin extends BigqueryPlugin {
+    public EnvBigqueryPlugin() {
+        this(System::getenv);
+    }
+
+    EnvBigqueryPlugin(UnaryOperator<String> env) {
+        BigqueryConnectionConfig config = new BigqueryConnectionConfig();
+        config.setProjectId(env.apply("BIGQUERY_PROJECT_ID"));
+        config.setCredentialsFile(env.apply("BIGQUERY_CREDENTIALS_FILE"));
+        setConnections(Map.of("default", config));
+    }
+}
+```
+
+```xml
+<plugin>
+  <class>com.example.EnvBigqueryPlugin</class>
+</plugin>
+```
+
+`SharedEnginePluginTest` registers this subclass with no property and checks that the engine starts, and that it refuses to start without its environment. Add `config.setQueries(...)` for the named queries a process needs.
 
 ## Usage
 
@@ -55,9 +78,9 @@ All three are connectors: `<operaton:connectorId>` and input and output paramete
 
 | Connector id | Parameters | Response parameters |
 |---|---|---|
-| `bigquery-query` | `queryName` or `query` (exactly one), `parameters` (map), `maxRows`, `truncate`, `timeout`, `maximumBytesBilled`, `connection`, `idempotencyKey` | `rowsJson`, `rows`, `rowCount`, `truncated`, `totalRows`, `jobId`, `jobReused`, `location`, `statementType`, `bytesProcessed`, `bytesBilled`, `cacheHit`, `numDmlAffectedRows` |
+| `bigquery-query` | `queryName` or `query` (exactly one), `parameters` (map), `maxRows` (integer, default `default-row-limit`), `truncate` (boolean, default `false`), `timeout` (ISO-8601 duration), `maximumBytesBilled` (integer bytes, at most the connection's ceiling), `connection`, `idempotencyKey` | `rowsJson`, `rows`, `rowCount`, `truncated`, `totalRows`, `jobId`, `jobReused`, `location`, `statementType`, `bytesProcessed`, `bytesBilled`, `cacheHit`, `numDmlAffectedRows` |
 | `bigquery-insert` | `dataset`*, `table`*, `rows`* (list of maps, a map, or JSON text), `connection`, `idempotencyKey` | `insertedRows`, `insertIdPrefix`, `dataset`, `table` |
-| `bigquery-load` | `dataset`*, `table`*, `sourceUris`* (`gs://bucket/path`, one or a list; one `*` wildcard per URI), `format` (`NEWLINE_DELIMITED_JSON` default, `CSV`, `AVRO`, `PARQUET`, `ORC`), `writeDisposition` (`WRITE_APPEND` default, `WRITE_TRUNCATE`, `WRITE_EMPTY`), `createDisposition` (`CREATE_NEVER` default, `CREATE_IF_NEEDED`), `autodetect`, `skipLeadingRows` (CSV), `maxBadRecords`, `timeout`, `connection`, `idempotencyKey` | `jobId`, `jobReused`, `location`, `dataset`, `table`, `outputRows`, `outputBytes`, `inputBytes`, `badRecords` |
+| `bigquery-load` | `dataset`*, `table`*, `sourceUris`* (`gs://bucket/path`, one or a list; one `*` wildcard per URI), `format` (`NEWLINE_DELIMITED_JSON` default, `CSV`, `AVRO`, `PARQUET`, `ORC`), `writeDisposition` (`WRITE_APPEND` default, `WRITE_TRUNCATE`, `WRITE_EMPTY`), `createDisposition` (`CREATE_NEVER` default, `CREATE_IF_NEEDED`), `autodetect` (boolean, default `false`; BigQuery infers the schema), `skipLeadingRows` (integer ≥ 0, CSV only, default: BigQuery's 0), `maxBadRecords` (integer ≥ 0, rows BigQuery may skip as invalid before the load fails, default: BigQuery's 0), `timeout`, `connection`, `idempotencyKey` | `jobId`, `jobReused`, `location`, `dataset`, `table`, `outputRows`, `outputBytes`, `inputBytes`, `badRecords` |
 
 Query, in a service task (the SQL is the configured query `monthly-totals`; only the parameters come from the process):
 
@@ -162,12 +185,12 @@ Properties of the Spring Boot starter under `operaton.extensions.connector.bigqu
 | `connections.<name>.max-result-bytes` | `1048576` | Cap of the JSON text of a result (1 to 67108864) |
 | `connections.<name>.max-insert-rows` | `1000` | Rows of one insert (1 to 10000) |
 | `connections.<name>.max-insert-bytes` | `1048576` | Cap of the JSON of the rows of one insert (1 to 10485760, the 10 MB request limit of `insertAll`: [BigQuery quotas](https://cloud.google.com/bigquery/quotas#streaming_inserts)) |
-| `connections.<name>.job-timeout` | `60s` | Default time a job may run |
-| `connections.<name>.max-call-duration` | `120s` | Upper bound of one whole call (at least `job-timeout`) |
+| `connections.<name>.job-timeout` | `60s` | Default time a job may run (positive, at most 24 hours) |
+| `connections.<name>.max-call-duration` | `120s` | Upper bound of one whole call (at least `job-timeout`, at most 24 hours) |
 | `connections.<name>.connect-timeout` | `10s` | HTTP connect timeout (at most 2147483647 ms) |
 | `connections.<name>.read-timeout` | `60s` | HTTP read timeout of one request (at most 2147483647 ms) |
 | `connections.<name>.max-retries` | `3` | Repetitions of a request that failed with a connection error, 408, 429, 5xx or the reason `rateLimitExceeded` (sent with 403) (0 to 10) |
-| `connections.<name>.retry-delay` | `500ms` | Base of the exponential backoff between repetitions |
+| `connections.<name>.retry-delay` | `500ms` | Base of the exponential backoff between repetitions (positive, at most 5 minutes) |
 | `connections.<name>.max-retry-wait` | `10s` | Longest `Retry-After` that is waited for (positive, at most 5 minutes); a longer one fails the call at once and the engine's job retry takes over |
 | `connections.<name>.allow-insecure-http` | `false` | Allows `http://` to a host that is not loopback (credentials travel in clear text; a warning is logged) |
 
@@ -205,12 +228,16 @@ Docker is required: the tests start the BigQuery emulator `ghcr.io/goccy/bigquer
 
 **Design notes and best-guess decisions.**
 
-- This is a connector, not an engine plugin: it uses only public Operaton API (`ConnectorProvider`, `JavaDelegate`, the plugin hook for configuration). The delegates and connectors find their connections through the plugin registered in the running engine.
+- This is a connector, not an engine plugin: it uses the public Operaton API (`ConnectorProvider`, `JavaDelegate`, `ProcessEnginePlugin` as the hook for configuration) and a few engine internals, all listed under [Internal API](#internal-api). The delegates and connectors find their connections through the plugin registered in the running engine.
 - Queries are named in the configuration and inline SQL is off by default. The brief said "parameterised query, named parameters only"; whether SQL may come from a variable was undecided, so the safe default is "no".
 - The connector retries requests itself instead of using the client library's retry (which did not retry job creation in our fixtures), under one deadline (`max-call-duration`); it polls job state on its own and cancels on timeout.
-- Result rows are read with `jobs.getQueryResults` page by page (at most 10000 rows per request, a 16 MiB cap per response) instead of the client's `TableResult`, which needs the job's destination table.
+- Result rows are read with `jobs.getQueryResults` page by page (at most 10000 rows per request, a cap of the answer text of all pages together, see [Result rows](#result-rows)) instead of the client's `TableResult`, which needs the job's destination table.
 - `rows` of a query result is also returned as a list; storing `rowsJson` is the recommended way.
 - Decimals are checked against BigQuery's range (76 integer, 38 fractional digits) before they are expanded or converted, so a value such as `1e500000000` is refused instead of computed.
+- Cost and row caps: a query may bill at most 1 GiB (`maximum-bytes-billed`; a call may only lower it), returns 1000 rows by default and at most 100000 (`default-row-limit`, `max-row-limit`). The limits are best guesses that protect the bill and the engine's memory; raise them per connection.
+- Insert ids are derived from the job key (the engine job and the position of the call in it) and the content of the rows, so a retried job streams the same ids and BigQuery deduplicates them on a best-effort basis.
+- Upper bounds of the durations: `retry-delay` at most 5 minutes, `job-timeout` and `max-call-duration` at most 24 hours (best guesses: larger values only overflow the backoff and deadline arithmetic or outlive any job lock; the configuration is refused at startup).
+- The example binds to loopback (`SERVER_ADDRESS`, default `127.0.0.1`) because it ships throwaway emulator credentials and a Postgres password.
 - `CallContext` (idempotency key derivation) is copied from the [Stripe connector](../stripe/) of this repository. `LongText` is ported from CIB seven `connect/ai-agent` (`AgentResponseImpl`) via `connectors/ai-llm` and copied from [`connectors/gcs`](../gcs/) of this repository (see `NOTICE`).
 - No data is changed by the connector outside the calls: it never creates datasets or tables, and `insert` with `skipInvalidRows` and `ignoreUnknownValues` off fails on any row BigQuery rejects.
 
@@ -222,11 +249,14 @@ Known limits, each with its way around:
 
 ### Internal API
 
-The connector uses public Operaton API, except for deriving the idempotency key of a call inside an engine job (`internal/CallContext`), which reads engine internals. `CallContextKeyEngineTest` drives the derivation in an embedded engine; the build runs it against every declared Operaton minor:
+The connector uses the public Operaton API (`ConnectorProvider`, `JavaDelegate`, `ProcessEnginePlugin`) and the engine internals below: the plugin base class and the engine configuration (configuration and lookup of the registry), the job executor (lock time warning), and the derivation of the idempotency key of a call inside an engine job (`internal/CallContext`). `CallContextKeyEngineTest` drives the key derivation, and the engine tests (`EmulatorEngineTest`, `CredentialsStartupTest`, `SharedEnginePluginTest`) the others in an embedded engine; the build runs them against every declared Operaton minor:
 
 | Type (`org.operaton.bpm.engine.impl…`) | Used for |
 |---|---|
-| `context.Context`, `context.BpmnExecutionContext` | the command and the execution a connector call runs in |
+| `cfg.AbstractProcessEnginePlugin`, `cfg.ProcessEngineConfigurationImpl` | `BigqueryPlugin` (base class, `preInit`, `postInit`); the configuration is also read by `LongText` (the JSON serializer check) and `AbstractBigqueryDelegate` (finding the plugin) |
+| `cfg.ProcessEnginePlugin`, `cfg.CompositeProcessEnginePlugin` | `BigqueryConnectionRegistry.current()` looks for the `BigqueryPlugin` among the engine's plugins, also inside a composite plugin |
+| `jobexecutor.JobExecutor` (`getLockTimeInMillis`) | `BigqueryPlugin` warns at startup when `max-call-duration` is longer than the job lock time |
+| `context.Context`, `context.BpmnExecutionContext` | the command and the execution a connector call runs in (`CallContext`); the engine configuration of the current command (`BigqueryConnectionRegistry`, `AbstractBigqueryDelegate`) |
 | `interceptor.CommandContext` (`getCurrentJob`, `getDbEntityManager`) | the job the call runs in; the key of the per-run call counter (held in a weak map owned by the connection registry) |
 | `persistence.entity.JobEntity` | the job id |
 | `persistence.entity.ExecutionEntity` (`getParent`, `getSuperExecution`, `getProcessDefinition`, `getVariableLocal("loopCounter")`) | the structural path of the call |

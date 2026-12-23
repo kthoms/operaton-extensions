@@ -131,6 +131,22 @@ class BigqueryConnectionConfigTest {
     }
 
     @Test
+    void theDurationsHaveUpperBoundsThatAreAcceptedAtTheLimitAndRefusedOneUnitAbove() {
+        accepts(c -> c.setRetryDelay(Duration.ofMinutes(5)));
+        rejects(c -> c.setRetryDelay(Duration.ofMinutes(5).plusMillis(1)), "retry-delay must be at most PT5M");
+        accepts(c -> {
+            c.setJobTimeout(Duration.ofHours(24));
+            c.setMaxCallDuration(Duration.ofHours(24));
+        });
+        rejects(c -> c.setJobTimeout(Duration.ofHours(24).plusMillis(1)), "job-timeout must be at most PT24H");
+        rejects(
+                c -> c.setMaxCallDuration(Duration.ofHours(24).plusMillis(1)),
+                "max-call-duration must be at most PT24H");
+        rejects(c -> c.setMaxCallDuration(Duration.ofDays(365L * 300)), "max-call-duration must be at most PT24H");
+        rejects(c -> c.setRetryDelay(Duration.ofMillis(Long.MAX_VALUE)), "retry-delay must be at most PT5M");
+    }
+
+    @Test
     void theMaxRetryWaitDefaultsToTenSeconds() {
         assertThat(new BigqueryConnectionConfig().getMaxRetryWait()).isEqualTo(Duration.ofSeconds(10));
     }

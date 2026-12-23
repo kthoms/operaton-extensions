@@ -10,7 +10,6 @@
             <operaton:inputParameter name="parameters">${reportData.parameters(month)}</operaton:inputParameter>
             <operaton:outputParameter name="totalsJson">${rowsJson}</operaton:outputParameter>
             <operaton:outputParameter name="queryJobId">${jobId}</operaton:outputParameter>
-            <operaton:outputParameter name="bytesBilled">${bytesBilled}</operaton:outputParameter>
           </operaton:inputOutput>
           <operaton:connectorId>bigquery-query</operaton:connectorId>
         </operaton:connector>

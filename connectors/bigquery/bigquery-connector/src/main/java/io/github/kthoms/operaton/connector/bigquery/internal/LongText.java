@@ -14,7 +14,7 @@
  *  See the License for the specific language governing permissions and
  *  limitations under the License.
  *
- * Ported from https://github.com/cibseven/cibseven/object/main/connect/ai-agent/src/main/java/org/cibseven/connect/ai/agent/impl/AgentResponseImpl.java (Apache-2.0)
+ * Ported from https://github.com/cibseven/cibseven/blob/main/connect/ai-agent/src/main/java/org/cibseven/connect/ai/agent/impl/AgentResponseImpl.java (Apache-2.0)
  * Copied from connectors/gcs (internal/LongText.java) of this repository, which copied it from connectors/ai-llm.
  * Changes: Operaton packages, the check for a JSON serializer, a configurable limit
  * (string-variable-limit, default 2000), the BigQuery exception and messages.

@@ -61,6 +61,12 @@ public class BigqueryConnectionConfig {
     /** Ceiling of {@code max-retry-wait}: 5 minutes. */
     static final Duration MAX_RETRY_WAIT_CEILING = Duration.ofMinutes(5);
 
+    /** Ceiling of {@code retry-delay}: 5 minutes (the backoff doubles it up to 1024 times). */
+    static final Duration RETRY_DELAY_CEILING = Duration.ofMinutes(5);
+
+    /** Ceiling of {@code job-timeout} and {@code max-call-duration}: 24 hours. */
+    static final Duration CALL_DURATION_CEILING = Duration.ofHours(24);
+
     /** The most rows one insert call may carry (the limit of the streaming API is 50,000 rows per request). */
     public static final int MAX_INSERT_ROWS_CEILING = 10_000;
 
@@ -422,6 +428,9 @@ public class BigqueryConnectionConfig {
         checkPositive(where, "read-timeout", readTimeout);
         checkPositive(where, "retry-delay", retryDelay);
         checkPositive(where, "max-retry-wait", maxRetryWait);
+        checkAtMost(where, "retry-delay", retryDelay, RETRY_DELAY_CEILING);
+        checkAtMost(where, "job-timeout", jobTimeout, CALL_DURATION_CEILING);
+        checkAtMost(where, "max-call-duration", maxCallDuration, CALL_DURATION_CEILING);
         if (maxRetryWait.compareTo(MAX_RETRY_WAIT_CEILING) > 0) {
             throw new BigqueryConnectorException(
                     where + "max-retry-wait must be at most " + MAX_RETRY_WAIT_CEILING + ", was " + maxRetryWait);
@@ -512,6 +521,12 @@ public class BigqueryConnectionConfig {
     private static void checkPositive(String where, String property, Duration value) {
         if (value == null || value.isZero() || value.isNegative()) {
             throw new BigqueryConnectorException(where + property + " must be a positive duration, was " + value);
+        }
+    }
+
+    private static void checkAtMost(String where, String property, Duration value, Duration ceiling) {
+        if (value.compareTo(ceiling) > 0) {
+            throw new BigqueryConnectorException(where + property + " must be at most " + ceiling + ", was " + value);
         }
     }
 

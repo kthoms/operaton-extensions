@@ -39,7 +39,7 @@ At startup `DemoData` creates the dataset `sales` with the tables `orders` and `
 
 Start the process from Cockpit ("Start process", variable `month` = `2026-01`, type String) or from code with `runtimeService.startProcessInstanceByKey("month-end-report", Map.of("month", "2026-01"))`.
 
-1. The first job runs the query. Its `totalsJson` is `[{"orders":3,"total":"115.49"}]`; `queryJobId` is `operaton-q-…`, and `bytesBilled` is set when the emulator reports it.
+1. The first job runs the query. Its `totalsJson` is `[{"orders":3,"total":"115.49"}]`; and `queryJobId` is `operaton-q-…`. The statistics of the job (`bytesBilled` and others) are not mapped: they may be unset (see the connector README), so the model leaves them out.
 2. The second job inserts `2026-01 | 115.49 | 3` into `sales.audit`; the instance ends.
 3. Failure: start with the additional variable `auditTable` = `no_such_table`. The insert fails with `insert into sales.no_such_table failed: HTTP 404 ...`, the job retries and finally becomes an incident in Cockpit. Nothing was written.
 4. Retry safety: the job ids and the insert ids come from the instance and the job, so the same job running twice sends the same ids.
