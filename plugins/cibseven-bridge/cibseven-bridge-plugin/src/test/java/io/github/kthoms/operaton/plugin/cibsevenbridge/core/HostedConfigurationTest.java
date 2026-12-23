@@ -133,6 +133,28 @@ class HostedConfigurationTest {
     }
 
     @Test
+    void settingTheSamePluginsTwiceOnALiveConfigurationLeavesEachPluginOnce() {
+        ForeignRecordingPlugin first = new ForeignRecordingPlugin();
+        ForeignRecordingPlugin second = new ForeignRecordingPlugin();
+        StandaloneInMemProcessEngineConfiguration configuration =
+                named(new StandaloneInMemProcessEngineConfiguration(), "cb-hosted-plugins-twice");
+        configuration.setProcessEnginePlugins(List.of(first));
+
+        ProcessEngine engine = configuration.buildProcessEngine();
+        try {
+            org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl host =
+                    ProcessEngineConfigurationImpl.operatonOf(configuration);
+            configuration.setProcessEnginePlugins(List.of(first, second));
+            configuration.setProcessEnginePlugins(List.of(first, second));
+            configuration.setProcessEnginePlugins(List.of(second));
+
+            assertThat(bridgePlugin(host).getForeignPlugins()).containsExactly(first, second);
+        } finally {
+            engine.close();
+        }
+    }
+
+    @Test
     void pluginsListedInCamundaCfgXmlRunOnTheEngine() {
         org.operaton.bpm.engine.ProcessEngine engine = TestSupport.engine("hosted/plugins.cfg.xml");
         try {
