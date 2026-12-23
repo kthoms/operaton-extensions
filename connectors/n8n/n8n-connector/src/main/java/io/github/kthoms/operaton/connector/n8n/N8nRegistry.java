@@ -104,7 +104,8 @@ public final class N8nRegistry {
 
     /**
      * Runs one operation in the context of the current execution: the idempotency key of {@code
-     * trigger} defaults to the execution and activity id.
+     * trigger} defaults to the process instance id and the activity id (plus the loop counter of a multi-instance
+     * task).
      *
      * @see N8nClient#execute(Map, JobContext)
      */

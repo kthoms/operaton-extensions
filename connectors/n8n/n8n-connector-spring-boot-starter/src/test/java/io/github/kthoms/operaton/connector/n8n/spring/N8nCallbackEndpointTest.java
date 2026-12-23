@@ -95,6 +95,18 @@ class N8nCallbackEndpointTest {
     }
 
     @Test
+    void aSwitchedOnEndpointWithoutAProcessEngineStopsTheStartup() {
+        new WebApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(N8nAutoConfiguration.class))
+                .withPropertyValues(PREFIX + "base-url=http://localhost:5678")
+                .withPropertyValues(callbackProperties())
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasStackTraceContaining("needs a ProcessEngine bean"));
+    }
+
+    @Test
     void aPathWithATrailingSlashStopsTheStartup() {
         runner.withPropertyValues(callbackProperties())
                 .withPropertyValues(PREFIX + "callback.path=/x/")

@@ -42,6 +42,32 @@ class JsonTest {
                 .isEqualTo(java.util.Arrays.asList("aä", null, false, new java.math.BigDecimal("1.5")));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"1e500000000", "1.5e500000000", "1e1000", "-1E+2147483647"})
+    void anAbsurdIntegerIsRefusedAtOnce(String number) {
+        org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(1), () -> {
+            assertThatThrownBy(() -> Json.readObject("{\"a\":" + number + "}"))
+                    .isInstanceOf(N8nException.class)
+                    .hasMessageContaining("integer digits");
+        });
+    }
+
+    @Test
+    void anIntegerOf1000DigitsParses() {
+        String digits = "9".repeat(1000);
+        assertThat(Json.readObject("{\"a\":" + digits + "}")).containsEntry("a", new java.math.BigInteger(digits));
+    }
+
+    @Test
+    void ordinaryNumbersParseAsBefore() {
+        assertThat(Json.readObject("{\"a\":1e5,\"b\":12,\"c\":-3,\"d\":1.5,\"e\":1e-2}"))
+                .containsEntry("a", java.math.BigInteger.valueOf(100000))
+                .containsEntry("b", java.math.BigInteger.valueOf(12))
+                .containsEntry("c", java.math.BigInteger.valueOf(-3))
+                .containsEntry("d", new java.math.BigDecimal("1.5"))
+                .containsEntry("e", new java.math.BigDecimal("1e-2"));
+    }
+
     @Test
     void rejectsTrailingCharacters() {
         assertThatThrownBy(() -> Json.read("{} x")).isInstanceOf(N8nException.class);

@@ -9,6 +9,7 @@ import io.github.kthoms.operaton.connector.n8n.N8nPlugin;
 import io.github.kthoms.operaton.connector.n8n.N8nRegistry;
 import io.github.kthoms.operaton.connector.n8n.delegate.N8nDelegate;
 import org.operaton.bpm.engine.ProcessEngine;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -77,8 +78,13 @@ public class N8nAutoConfiguration {
 
         @Bean
         @ConditionalOnMissingBean
-        @ConditionalOnBean(ProcessEngine.class)
-        N8nCallbackHandler n8nCallbackHandler(ProcessEngine processEngine, N8nProperties properties) {
+        N8nCallbackHandler n8nCallbackHandler(ObjectProvider<ProcessEngine> processEngines, N8nProperties properties) {
+            ProcessEngine processEngine = processEngines.getIfAvailable();
+            if (processEngine == null) {
+                throw new IllegalStateException(
+                        "operaton.extensions.connector.n8n.callback.enabled=true needs a ProcessEngine bean to correlate"
+                                + " and start with, but the application context has none");
+            }
             String path = properties.getCallback().getPath();
             if (path == null || !path.startsWith("/") || path.endsWith("/")) {
                 throw new IllegalArgumentException(

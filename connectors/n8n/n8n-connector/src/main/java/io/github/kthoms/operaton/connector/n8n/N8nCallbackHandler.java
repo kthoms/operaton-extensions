@@ -18,7 +18,6 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Collections;
 import java.util.HexFormat;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -79,7 +78,27 @@ public final class N8nCallbackHandler {
     private final CallbackConfig config;
     private final Clock clock;
     private final byte[] key;
-    private final Map<String, Instant> seen;
+    private final Object ledger = new Object();
+    // guarded by ledger: signature -> entry; insertion ordered
+    private final Map<String, Seen> seen = new LinkedHashMap<>();
+    private final int capacity;
+
+    /** A signature that was claimed: running, or finished with effect. Guarded by {@code ledger}. */
+    private static final class Seen {
+        private final Instant sent;
+        private boolean done;
+
+        Seen(Instant sent) {
+            this.sent = sent;
+        }
+    }
+
+    private enum Claim {
+        CLAIMED,
+        DUPLICATE,
+        IN_PROGRESS,
+        FULL
+    }
 
     /**
      * @param runtimeService the service that correlates and starts
@@ -103,15 +122,9 @@ public final class N8nCallbackHandler {
         this.config = snapshot;
         this.clock = clock;
         this.key = snapshot.getSecret().getBytes(StandardCharsets.UTF_8);
-        int capacity = snapshot.getRememberedSignatures();
-        this.seen = Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, false) {
-            private static final long serialVersionUID = 1L;
-
-            @Override
-            protected boolean removeEldestEntry(Map.Entry<String, Instant> eldest) {
-                return size() > capacity;
-            }
-        });
+        this.capacity = snapshot.getRememberedSignatures();
+        // fail when the handler is built, not on the first callback: a callback that cannot be correlated is lost
+        executionsOnly(runtimeService.createMessageCorrelation("n8n-startup-check"));
     }
 
     /**
@@ -162,16 +175,80 @@ public final class N8nCallbackHandler {
                             + config.getTimestampTolerance());
         }
         String replayKey = HexFormat.of().formatHex(given);
-        if (seen.putIfAbsent(replayKey, sent) != null) {
-            LOG.info("n8n callback with an already accepted signature: nothing done again");
-            return new Response(200, "{\"result\":\"duplicate\"}");
+        switch (claim(replayKey, sent)) {
+            case DUPLICATE -> {
+                LOG.info("n8n callback with an already accepted signature: nothing done again");
+                return new Response(200, "{\"result\":\"duplicate\"}");
+            }
+            case IN_PROGRESS ->
+                throw new CallbackRejectedException(
+                        503,
+                        "in_progress",
+                        "the same callback is still being processed; send it again, as its outcome is not known yet");
+            case FULL ->
+                throw new CallbackRejectedException(
+                        503,
+                        "busy",
+                        "the replay memory holds " + capacity
+                                + " callbacks that are still inside the timestamp tolerance; send it again later");
+            case CLAIMED -> {
+                // continue below
+            }
         }
+        boolean taken = false;
         try {
-            return dispatch(parse(body));
-        } catch (RuntimeException e) {
-            // a callback that did not take effect may be sent again
+            Response response = dispatch(parse(body));
+            taken = true;
+            return response;
+        } finally {
+            if (taken) {
+                complete(replayKey);
+            } else {
+                // a callback that did not take effect may be sent again
+                release(replayKey);
+            }
+        }
+    }
+
+    /**
+     * Records the signature as running. An entry stays until its timestamp is outside the tolerance (after that
+     * the signature is refused as stale anyway), so a captured callback cannot be replayed inside the window; when
+     * the memory is full of such entries, new callbacks are refused (retryable) instead of an entry being evicted.
+     */
+    private Claim claim(String replayKey, Instant sent) {
+        synchronized (ledger) {
+            Seen known = seen.get(replayKey);
+            if (known != null) {
+                return known.done ? Claim.DUPLICATE : Claim.IN_PROGRESS;
+            }
+            if (seen.size() >= capacity) {
+                Instant now = clock.instant();
+                Duration tolerance = config.getTimestampTolerance();
+                seen.values()
+                        .removeIf(entry ->
+                                entry.done && Duration.between(entry.sent, now).compareTo(tolerance) > 0);
+                if (seen.size() >= capacity) {
+                    return Claim.FULL;
+                }
+            }
+            seen.put(replayKey, new Seen(sent));
+            return Claim.CLAIMED;
+        }
+    }
+
+    private void complete(String replayKey) {
+        synchronized (ledger) {
+            Seen entry = seen.get(replayKey);
+            if (entry == null) {
+                throw new IllegalStateException("the replay entry of a running callback vanished");
+            }
+            entry.done = true;
+        }
+    }
+
+    private void release(String replayKey) {
+        synchronized (ledger) {
             seen.remove(replayKey);
-            throw e;
         }
     }
 
@@ -280,6 +357,14 @@ public final class N8nCallbackHandler {
                                 : result.getProcessInstance().getId();
                 return new Response(200, "{\"result\":\"correlated\",\"processInstanceId\":" + Json.write(id) + "}");
             } catch (MismatchingMessageCorrelationException e) {
+                if (String.valueOf(e.getMessage()).contains("ENGINE-13031")) {
+                    // several waiting executions match: sending it again cannot help
+                    throw new CallbackRejectedException(
+                            409,
+                            "ambiguous",
+                            "more than one process instance waits for the message '" + message
+                                    + "' with these correlation keys");
+                }
                 // the process may not have reached the message event yet: n8n retries on 404
                 throw new CallbackRejectedException(
                         404, "no_match", "no process instance waits for the message '" + message + "'");

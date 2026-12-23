@@ -272,6 +272,8 @@ final class Json {
             }
         }
 
+        private static final int MAX_INTEGER_DIGITS = 1000;
+
         private Object number() {
             int start = offset;
             while (!atEnd()) {
@@ -288,7 +290,15 @@ final class Json {
             }
             try {
                 BigDecimal number = new BigDecimal(token);
-                return number.scale() <= 0 ? (Object) number.toBigIntegerExact() : number;
+                if (number.scale() <= 0) {
+                    // 1e500000000 parses in constant time; expanding it to an integer would compute 10^500000000
+                    if ((long) number.precision() - number.scale() > MAX_INTEGER_DIGITS) {
+                        throw new N8nException("JSON number at offset " + start + " has more than " + MAX_INTEGER_DIGITS
+                                + " integer digits");
+                    }
+                    return number.toBigIntegerExact();
+                }
+                return number;
             } catch (NumberFormatException | ArithmeticException e) {
                 throw new N8nException("Invalid JSON number at offset " + start, e);
             }

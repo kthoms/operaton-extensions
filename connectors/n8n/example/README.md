@@ -1,6 +1,6 @@
 # n8n connector: example
 
-An employee-onboarding process: a new employee starts an n8n workflow that creates their accounts, the process waits until n8n reports the result with a signed callback, then reads the execution from the n8n API.
+An employee-onboarding process: a new employee starts an n8n workflow that creates their accounts, the process waits until n8n reports the result with a signed callback.
 
 ## What it shows
 
@@ -34,6 +34,11 @@ docker compose -f example/compose.yaml up -d --wait  # PostgreSQL 5432, n8n 5678
 n8n runs from the pinned image `docker.n8n.io/n8nio/n8n:2.50.18` on http://localhost:5678; its entrypoint (see `compose.yaml`) imports `n8n/onboarding.workflow.json`, publishes it and starts n8n, so the webhook `/webhook/onboarding-9f2c` is live without any setup in the editor. The workflow calls the application back on `http://host.docker.internal:8080/operaton-n8n/callback` with the throwaway secret `example-callback-secret-0123456789abcdef`, which `application.yaml` uses too; n8n's own state uses the throwaway encryption key `example-n8n-encryption-key-0123456789`; PostgreSQL uses the throwaway database, user and password `operaton` (`compose.yaml`, `application.yaml`). The n8n editor is at http://localhost:5678 (it asks for an owner account on first use; the workflow runs without one).
 
 To use another n8n set `N8N_BASE_URL` and `N8N_CALLBACK_SECRET` together, put the webhook path of your workflow in the `webhooks` of `application.yaml`, and give your workflow's last node the same signature step as in the workflow file.
+
+## Secrets and deduplication
+
+- The callback secret in the workflow file is typed into the Crypto node and so stored in plain text in the workflow JSON. It is a throwaway for local use only; in a real workflow keep the secret in an n8n credential or an environment variable (see the main README, "Receive the callback").
+- The workflow does not deduplicate on the `idempotencyKey` the connector sends (header `Idempotency-Key`): a retried trigger after a `5xx` would start a second execution. That is left out to keep the example short; the main README (the "Idempotency" design note and the warning on effects in n8n) explains why a workflow whose side effects must not run twice has to check that key itself.
 
 ## Walkthrough
 
