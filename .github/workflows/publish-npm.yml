@@ -23,13 +23,15 @@ on:
     inputs:
       extension:
         description: 'npm client to publish'
+        # the first entry is a placeholder the run rejects, so that no client is preselected; the others are
         # every extension with buildSystem npm (test_ext.py PublishNpmChoiceTest fails on a difference)
         type: choice
         options:
+          - 'choose a client'
           - clients/js
           - clients/js-rest
         required: true
-        default: 'clients/js'
+        default: 'choose a client'
       version:
         description: 'Released version, e.g. 1.0.0 (the tag <extension>/v<version> and its GitHub release must exist)'
         type: string
@@ -79,6 +81,8 @@ jobs:
           OTP: ${{ inputs.otp }}
         run: |
           # [[ =~ ]] matches the whole value (a grep matches per line); the values are not echoed back
+          [[ "$EXT" != 'choose a client' ]] ||
+            { echo "::error::choose a client in the extension input"; exit 1; }
           [[ "$EXT" =~ ^clients/[a-z0-9]+(-[a-z0-9]+)*$ ]] ||
             { echo "::error::the extension input is not a client path (clients/<name>)"; exit 1; }
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
