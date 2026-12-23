@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_key-derive-parent-of-async" targetNamespace="http://operaton.org/extensions/a2a/test">
+  <!-- Calls a child whose first task is asynchronous, then sends itself: the job runs in the child, which existed before it -->
+  <bpmn:process id="key-derive-parent-of-async" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:callActivity id="call" calledElement="key-derive-child-async"/>
+    <bpmn:serviceTask id="after" operaton:class="io.github.kthoms.operaton.connector.a2a.KeyProbe$Record"/>
+    <bpmn:serviceTask id="fail" operaton:class="io.github.kthoms.operaton.connector.a2a.KeyProbe$Fail"/>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="call"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="call" targetRef="after"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="after" targetRef="fail"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="fail" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>
