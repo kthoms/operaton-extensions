@@ -288,4 +288,68 @@ class IdempotencyKeyTableTest extends AbstractEngineTest {
                     .isEqualTo(first);
         }
     }
+
+    // ---- the key changes form at 255 / 256 characters and for non-ASCII ids, inside a job
+
+    private static final String PADDED_PROCESS = "keyboundary";
+
+    /** Deploys an asynchronous-before process whose task id is {@code activityId}; returns its job's single key. */
+    private static String keySentByJobOf(String processKey, String activityId) {
+        deployModels(send(
+                        Bpmn.createExecutableProcess(processKey)
+                                .operatonHistoryTimeToLive(1)
+                                .startEvent()
+                                .operatonAsyncBefore(),
+                        activityId)
+                .endEvent()
+                .done());
+        var instance = engine.getRuntimeService().startProcessInstanceByKey(processKey);
+        Job job = engine.getManagementService()
+                .createJobQuery()
+                .processInstanceId(instance.getId())
+                .singleResult();
+        engine.getManagementService().executeJob(job.getId());
+        var requests = WIREMOCK.findAll(postRequestedFor(urlEqualTo(WEBHOOK)));
+        assertThat(requests).hasSize(1);
+        WIREMOCK.resetRequests();
+        return requests.get(0).getHeader(N8nClient.IDEMPOTENCY_HEADER) + "|" + job.getId() + "|" + instance.getId();
+    }
+
+    private static String fullKey(String jobId, String instanceId, String processKey, String activityId) {
+        return "n8n:" + jobId + ":" + instanceId + ":" + processKey + "/" + activityId + ":1";
+    }
+
+    @org.junit.jupiter.api.Test
+    void aJobKeyOfExactly255CharactersIsSentUnchangedAndOneMoreIsSentHashed() {
+        // probe: the length of the key for a one-character activity id (the job and instance ids have a fixed length
+        // within this test class run, and the final length is asserted below, so a shift fails loudly)
+        String[] probe = keySentByJobOf(PADDED_PROCESS + "0", "a").split("\\|");
+        int padding = 255 - probe[0].length();
+        String at255 = "a".repeat(1 + padding);
+        String over = "a".repeat(2 + padding);
+
+        String[] exact = keySentByJobOf(PADDED_PROCESS + "1", at255).split("\\|");
+        String[] longer = keySentByJobOf(PADDED_PROCESS + "2", over).split("\\|");
+
+        String exactFull = fullKey(exact[1], exact[2], PADDED_PROCESS + "1", at255);
+        assertThat(exactFull)
+                .as("the test built a key of exactly 255 characters")
+                .hasSize(255);
+        assertThat(exact[0]).isEqualTo(exactFull);
+        String longerFull = fullKey(longer[1], longer[2], PADDED_PROCESS + "2", over);
+        assertThat(longerFull)
+                .as("the test built a key of exactly 256 characters")
+                .hasSize(256);
+        assertThat(longer[0])
+                .isEqualTo("n8n:" + TestSupport.sha256Hex(longerFull))
+                .hasSize(68);
+    }
+
+    @org.junit.jupiter.api.Test
+    void aJobKeyFromANonAsciiActivityIdIsSentAsTheSha256OfTheFullKey() {
+        String[] sent = keySentByJobOf("keycyrillic", "задача").split("\\|");
+
+        String full = fullKey(sent[1], sent[2], "keycyrillic", "задача");
+        assertThat(sent[0]).isEqualTo("n8n:" + TestSupport.sha256Hex(full)).matches("[ -~]+");
+    }
 }

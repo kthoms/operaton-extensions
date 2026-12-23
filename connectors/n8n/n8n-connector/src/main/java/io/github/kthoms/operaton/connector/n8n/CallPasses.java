@@ -18,6 +18,8 @@ public final class CallPasses {
 
     private final Map<CommandContext, Map<String, Integer>> passes = new WeakHashMap<>();
 
+    CallPasses() {}
+
     /** The number of this call of {@code key} within the run of {@code commandContext}, starting at 1. */
     int next(CommandContext commandContext, String key) {
         synchronized (passes) {

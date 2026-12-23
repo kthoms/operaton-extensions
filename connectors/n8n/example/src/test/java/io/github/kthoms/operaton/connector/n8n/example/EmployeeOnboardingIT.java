@@ -68,7 +68,8 @@ class EmployeeOnboardingIT {
 
     @Container
     @ServiceConnection
-    static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
+    static PostgreSQLContainer postgres =
+            new PostgreSQLContainer("postgres:17-alpine").withTmpFs(Map.of("/var/lib/postgresql/data", "rw"));
 
     @Container
     static GenericContainer<?> n8n = new GenericContainer<>(N8N_IMAGE)

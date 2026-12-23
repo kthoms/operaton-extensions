@@ -302,7 +302,15 @@ class EngineTest extends AbstractEngineTest {
         var requests = WIREMOCK.findAll(postRequestedFor(urlEqualTo("/webhook/onboarding-abc")));
         assertThat(requests).hasSize(1);
         String key = requests.get(0).getHeader("Idempotency-Key");
-        assertThat(key).startsWith("n8n:").matches("n8n:[0-9a-f]{64}").matches("[ -~]+");
+        String activityInstanceId = engine.getHistoryService()
+                .createHistoricActivityInstanceQuery()
+                .processInstanceId(instance.getId())
+                .activityId("задача-n8n")
+                .singleResult()
+                .getId();
+        assertThat(key)
+                .matches("[ -~]+")
+                .isEqualTo("n8n:" + TestSupport.sha256Hex(instance.getId() + ":" + activityInstanceId));
         assertThat(key).doesNotContain(instance.getId());
     }
 

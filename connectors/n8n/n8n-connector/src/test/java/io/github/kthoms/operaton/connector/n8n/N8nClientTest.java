@@ -16,6 +16,9 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.http.Fault;
 import com.github.tomakehurst.wiremock.stubbing.Scenario;
@@ -32,6 +35,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 
 /** Rounds 1 to 3 of the client against WireMock: the happy paths, bad input and provider failures. */
 class N8nClientTest {
@@ -335,6 +339,64 @@ class N8nClientTest {
 
         assertThat(result).containsEntry("statusCode", "200");
         server.verify(1, postRequestedFor(urlEqualTo("/webhook/onboarding-abc")));
+    }
+
+    @Test
+    void theWarningAfterAConfirmedTriggerWithAnUnreadableAnswerNamesTheWebhookAndTheKeyButNoPayload() {
+        server.stubFor(post(urlEqualTo("/webhook/onboarding-abc"))
+                .willReturn(aResponse().withStatus(200).withFault(Fault.MALFORMED_RESPONSE_CHUNK)));
+        Logger logger = (Logger) LoggerFactory.getLogger(N8nClient.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            client().execute(
+                            params(
+                                    "operation",
+                                    "trigger",
+                                    "webhook",
+                                    "onboarding",
+                                    "idempotencyKey",
+                                    "key-7",
+                                    "payload",
+                                    Map.of("secret", "payload-value-1")),
+                            JOB);
+        } finally {
+            logger.detachAppender(appender);
+        }
+
+        assertThat(appender.list)
+                .extracting(ILoggingEvent::getFormattedMessage)
+                .singleElement()
+                .asString()
+                .startsWith("n8n trigger of webhook 'onboarding' (idempotency key key-7) was accepted (HTTP 200)"
+                        + " but its answer was not readable: ")
+                .endsWith("; executionId and response stay unset")
+                .doesNotContain("payload-value-1");
+    }
+
+    @Test
+    void theWarningForAnInvalidExecutionIdNamesTheWebhookAndTheKey() {
+        server.stubFor(post(urlEqualTo("/webhook/onboarding-abc"))
+                .willReturn(aResponse().withStatus(200).withBody("{\"executionId\":\"../x\"}")));
+        Logger logger = (Logger) LoggerFactory.getLogger(N8nClient.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        Map<String, Object> result;
+        try {
+            result = client().execute(
+                            params("operation", "trigger", "webhook", "onboarding", "idempotencyKey", "key-8"), JOB);
+        } finally {
+            logger.detachAppender(appender);
+        }
+
+        assertThat(result).containsEntry("executionId", null);
+        assertThat(appender.list)
+                .extracting(ILoggingEvent::getFormattedMessage)
+                .singleElement()
+                .isEqualTo("The executionId of the answer of n8n webhook 'onboarding' (idempotency key key-8) is not a"
+                        + " valid execution id and is ignored");
     }
 
     @Test

@@ -148,7 +148,8 @@ public final class N8nClient {
         }
         if (key == null) {
             throw new N8nException("trigger: parameter 'idempotencyKey' is required when the call runs outside a"
-                    + " process instance (it defaults to the process instance id and the activity id inside one)");
+                    + " process instance (inside one it is derived from the job, or from the process instance and activity"
+                    + " instance ids)");
         }
         checkKey(key);
         Map<String, Object> body = new LinkedHashMap<>();
@@ -170,7 +171,7 @@ public final class N8nClient {
         }
         String json = Json.write(body);
         Answer answer = send("trigger", request, HttpRequest.BodyPublishers.ofString(json), MAX_TRIGGER_ANSWER_BYTES);
-        return triggered(answer, includeResponse);
+        return triggered(name, key, answer, includeResponse);
     }
 
     private static void checkKey(String key) {
@@ -243,7 +244,8 @@ public final class N8nClient {
      * mapping {@code ${executionId}} must resolve after n8n ran, or the job fails and its retry triggers the workflow
      * again.
      */
-    private static Map<String, Object> triggered(Answer answer, boolean includeResponse) {
+    private static Map<String, Object> triggered(
+            String webhook, String idempotencyKey, Answer answer, boolean includeResponse) {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("statusCode", String.valueOf(answer.status()));
         result.put("executionId", null);
@@ -252,7 +254,10 @@ public final class N8nClient {
         }
         if (answer.problem() != null) {
             LOG.warn(
-                    "n8n trigger was accepted (HTTP {}) but its answer was not readable: {}",
+                    "n8n trigger of webhook '{}' (idempotency key {}) was accepted (HTTP {}) but its answer was not"
+                            + " readable: {}; executionId and response stay unset",
+                    webhook,
+                    idempotencyKey,
                     answer.status(),
                     answer.problem());
             return result;
@@ -271,7 +276,11 @@ public final class N8nClient {
                 if (EXECUTION_ID.matcher(id).matches()) {
                     result.put("executionId", id);
                 } else {
-                    LOG.warn("The executionId of the n8n webhook answer is not a valid execution id and is ignored");
+                    LOG.warn(
+                            "The executionId of the answer of n8n webhook '{}' (idempotency key {}) is not a valid"
+                                    + " execution id and is ignored",
+                            webhook,
+                            idempotencyKey);
                 }
             }
         } catch (N8nException notJson) {

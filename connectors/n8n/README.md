@@ -143,10 +143,10 @@ A service task with the connector `n8n`. The `webhook` is a name from the config
 </bpmn:serviceTask>
 ```
 
-The workflow receives this JSON in the Webhook node (`$json.body`), with the header `Idempotency-Key`:
+The workflow receives this JSON in the Webhook node (`$json.body`), with the header `Idempotency-Key` (here the key of a task that runs in the caller's transaction: `<processInstanceId>:<activityInstanceId>`; inside a job it has the form described under Idempotency):
 
 ```json
-{"idempotencyKey": "12:trigger-workflow", "processInstanceId": "12", "businessKey": "emp-001", "data": {"employee": "Alice Example"}}
+{"idempotencyKey": "12:trigger-workflow:15", "processInstanceId": "12", "businessKey": "emp-001", "data": {"employee": "Alice Example"}}
 ```
 
 The same with the delegate, sending selected process variables (`variables` lists their names; a name that `payload` also has is an error):
@@ -192,7 +192,7 @@ Headers: `X-Operaton-Timestamp` is the time in seconds since the epoch; `X-Opera
 | `processDefinitionKey` | Starts the latest version of this process; must be in `callback.allowed-process-definitions`. |
 | `businessKey` | Correlation key of a message, or business key of the started instance. |
 | `processInstanceId` | Correlates the message with this instance (with `messageName` only). |
-| `variables` | Object of at most 100 variables; names `[A-Za-z_][A-Za-z0-9_]*`. Numbers, booleans and strings become typed variables (a string longer than `callback.string-variable-limit` is refused); an object or array becomes its JSON text. Any other field is refused. |
+| `variables` | Object of at most 100 variables; names `[A-Za-z_][A-Za-z0-9_]*`. Booleans and strings become typed variables (a string longer than `callback.string-variable-limit` is refused); an integer becomes a Long (more than 63 bits: `400 malformed`), a decimal becomes a Double only when a double holds it exactly as written, else `400 malformed` (send such values as strings); an object or array becomes its JSON text. Any other field is refused. |
 
 Answers: `200` with `{"result":"correlated"|"started","processInstanceId":...}` or `{"result":"duplicate"}` (the same signature was already accepted and took effect; nothing is done again, so an n8n retry is harmless); `400 malformed`; `401 missing_signature | invalid_signature | missing_timestamp | invalid_timestamp | stale_timestamp`; `403 not_allowed`; `404 no_match` (no instance waits for the message yet; n8n can retry, and the refused attempt is not remembered); `409 ambiguous` (several waiting instances match the business key or instance id, ENGINE-13031; **not retryable**, nothing was changed, the correlation keys must be made unique); `413 too_large` (body over 64 KiB); `500` when the engine fails (an allow-listed process definition that is not deployed, an exception in a listener or delegate of the continued process): the signature is released, so the same callback may be sent again once the cause is fixed; `503 in_progress` (the same signature is still being processed, its outcome is not known yet) and `503 busy` (the replay memory is full of callbacks that are still inside `callback.timestamp-tolerance`): both are **retryable**. Let the n8n HTTP Request node retry on `404`, `500` and `503` only: `400`, `401`, `403`, `409` and `413` repeat the same answer for the same request. A signature is remembered until its timestamp leaves the tolerance window and is never evicted before; a callback that failed is forgotten at once and may be sent again. The memory is per engine node and lost on restart, so within the tolerance window a captured callback can still be replayed against another node or after a restart. Variables a callback sets overwrite process variables of the same name: allow-list only the messages and process definitions you accept that from.
 
@@ -305,7 +305,7 @@ Sources and attribution: written from scratch against the public n8n documentati
 
 ### Internal API
 
-The connector uses these non-public engine types (in `src/main`), verified on Operaton 2.0 and 2.2 by the tests of every declared minor:
+The connector uses these non-public engine types (in `src/main`), verified on Operaton 2.0, 2.1 and 2.2 by the tests of every declared minor:
 
 | Type | Used for | Public alternative considered |
 |---|---|---|

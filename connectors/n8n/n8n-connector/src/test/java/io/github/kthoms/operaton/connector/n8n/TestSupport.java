@@ -8,6 +8,10 @@ package io.github.kthoms.operaton.connector.n8n;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 
 /** Shared test fixtures: the one way every n8n test starts a WireMock server. */
 final class TestSupport {
@@ -39,5 +43,15 @@ final class TestSupport {
     /** The base URL of a server started by {@link #startServer()}. */
     static String baseUrl(WireMockServer server) {
         return "http://127.0.0.1:" + server.port();
+    }
+
+    /** Lower-case hex SHA-256 of the UTF-8 bytes of {@code text}: the expected value of a hashed key. */
+    static String sha256Hex(String text) {
+        try {
+            return HexFormat.of()
+                    .formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is required of every Java platform", e);
+        }
     }
 }
