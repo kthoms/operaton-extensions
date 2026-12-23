@@ -326,7 +326,10 @@ public final class AzureConnection implements AutoCloseable {
      * refuses the receive link of a missing consumer group, which fails the check. That part is timed, not
      * deterministic: when the refusal takes longer than the probe (a slow link), a missing consumer group passes the
      * check and is reported by the running consumer instead (logged at ERROR, {@code lastError()}). The probe holds one
-     * of the five readers Event Hubs allows per partition and consumer group while it listens.
+     * of the five readers Event Hubs allows per partition and consumer group while it listens. When another processor of
+     * the group already reads that partition (another instance of the application), the service refuses the probe's
+     * link with {@code LINK_STOLEN}, as it refuses a reader without owner level next to one with it: that refusal names
+     * an existing consumer group, so the check passes.
      *
      * @param eventHub the event hub name
      * @param consumerGroup the consumer group
@@ -349,10 +352,22 @@ public final class AzureConnection implements AutoCloseable {
             String partition = properties.getPartitionIds().stream()
                     .findFirst()
                     .orElseThrow(() -> new AzureEventHubsException("event hub '" + eventHub + "' has no partition"));
-            consumer.receiveFromPartition(partition, EventPosition.latest())
-                    .take(CONSUMER_GROUP_PROBE)
-                    .timeout(timeout)
-                    .blockLast(timeout.plus(CONSUMER_GROUP_PROBE));
+            try {
+                consumer.receiveFromPartition(partition, EventPosition.latest())
+                        .take(CONSUMER_GROUP_PROBE)
+                        .timeout(timeout)
+                        .blockLast(timeout.plus(CONSUMER_GROUP_PROBE));
+            } catch (RuntimeException e) {
+                if (!Failures.isLinkStolen(e)) {
+                    throw e;
+                }
+                LOG.info(
+                        "The consumer group check of {} (Azure Event Hubs connection '{}') found partition {} read by"
+                                + " another processor of the group: the consumer group exists",
+                        what,
+                        name,
+                        partition);
+            }
         } catch (AzureEventHubsException e) {
             throw e;
         } catch (RuntimeException e) {

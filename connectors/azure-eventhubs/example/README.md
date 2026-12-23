@@ -23,8 +23,9 @@ JDK 21, Docker (Compose, and Testcontainers for the tests).
 starting them accepts [Microsoft's emulator licence](https://github.com/Azure/azure-event-hubs-emulator-installer/blob/main/EMULATOR_EULA.md)
 on your behalf. Read it first and do not run them if you do not accept it.
 
-**Throwaway credentials.** The database credentials `operaton` / `operaton`, the emulator's key `SAS_KEY_VALUE` and the
-Azurite account `devstoreaccount1` with its public well-known key are fixed development values, not secrets. The ports
+**Throwaway credentials.** The database credentials `operaton` / `operaton`, the Operaton admin user `demo` / `demo`
+(`application.yaml`), the emulator's key `SAS_KEY_VALUE` and the Azurite account `devstoreaccount1` with its public
+well-known key are fixed development values, not secrets. The ports
 are published on `127.0.0.1` only. For Azure, remove them and use Microsoft Entra ID as `application.yaml` describes.
 
 ## Run it

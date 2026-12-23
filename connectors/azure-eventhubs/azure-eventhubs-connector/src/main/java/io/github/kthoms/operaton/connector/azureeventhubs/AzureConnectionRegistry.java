@@ -16,6 +16,8 @@ import org.operaton.bpm.engine.impl.cfg.CompositeProcessEnginePlugin;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin;
 import org.operaton.bpm.engine.impl.context.Context;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The named Azure Event Hubs connections of one process engine and the {@link MessageSender} that uses them. Validated when
@@ -24,6 +26,8 @@ import org.operaton.bpm.engine.impl.context.Context;
  * <p>Thread-safe: the configuration is copied and never modified, connections are created atomically.
  */
 public final class AzureConnectionRegistry implements AutoCloseable {
+
+    private static final Logger LOG = LoggerFactory.getLogger(AzureConnectionRegistry.class);
 
     /**
      * The default of {@code string-variable-limit}: 2000 characters, the width of the engine's text column on Oracle.
@@ -87,6 +91,16 @@ public final class AzureConnectionRegistry implements AutoCloseable {
             throw new AzureEventHubsException("The default Azure Event Hubs connection '" + defaultConnection
                     + "' is not configured; configured: " + configs.keySet());
         }
+        snapshots.forEach((name, snapshot) -> {
+            if (snapshot.isEmulator()) {
+                // the setting that switches TLS off must never be on unnoticed (copied from the example to production)
+                LOG.warn(
+                        "Azure Event Hubs connection '{}' runs in emulator mode (emulator: true): TLS is off for Event"
+                                + " Hubs and a plain-http checkpoint store is accepted, so keys travel unencrypted; use"
+                                + " it only with the local emulator and Azurite",
+                        name);
+            }
+        });
         this.configs = snapshots;
         this.defaultConnection = defaultConnection == null || defaultConnection.isBlank() ? null : defaultConnection;
         this.sender = new MessageSender(Objects.requireNonNull(failureHandler, "failureHandler"));

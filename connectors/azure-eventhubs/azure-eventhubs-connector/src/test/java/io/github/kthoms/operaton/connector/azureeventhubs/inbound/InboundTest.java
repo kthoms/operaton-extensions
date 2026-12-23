@@ -205,10 +205,13 @@ class InboundTest {
     @Deployment(resources = "bpmn/recording-start.bpmn")
     void everyPartitionIsConsumedAndCheckpointed() {
         String token = token();
+        // other tests' events are in this hub too (RebalanceTest's, without "id"): they do not fit and are skipped
         InboundSubscription subscription = base("multi", EmulatorSupport.IN2, "multi")
                 .startProcess("start-route")
                 .businessKey("$.id")
                 .variable("partition", "partitionId")
+                .onFailure(FailureHandling.SKIP)
+                .maxAttempts(1)
                 .build();
         EventHubsProcessConsumer consumer = consumer(subscription);
         consumer.start();
@@ -222,13 +225,28 @@ class InboundTest {
                     .until(() -> engine.getRuntimeService()
                                     .createProcessInstanceQuery()
                                     .processDefinitionKey("start-route")
+                                    .processInstanceBusinessKeyLike(token + "-%")
                                     .count()
                             == 12);
-            long partitions =
-                    engine.getRuntimeService().createVariableInstanceQuery().variableName("partition").list().stream()
-                            .map(v -> v.getValue())
-                            .distinct()
-                            .count();
+            String[] ours = engine
+                    .getRuntimeService()
+                    .createProcessInstanceQuery()
+                    .processDefinitionKey("start-route")
+                    .processInstanceBusinessKeyLike(token + "-%")
+                    .list()
+                    .stream()
+                    .map(ProcessInstance::getId)
+                    .toArray(String[]::new);
+            long partitions = engine
+                    .getRuntimeService()
+                    .createVariableInstanceQuery()
+                    .variableName("partition")
+                    .processInstanceIdIn(ours)
+                    .list()
+                    .stream()
+                    .map(v -> v.getValue())
+                    .distinct()
+                    .count();
             assertThat(partitions).isEqualTo(2);
             await().atMost(WAIT).until(() -> EmulatorSupport.checkpointBlobs("cp-multi") >= 2);
         } finally {

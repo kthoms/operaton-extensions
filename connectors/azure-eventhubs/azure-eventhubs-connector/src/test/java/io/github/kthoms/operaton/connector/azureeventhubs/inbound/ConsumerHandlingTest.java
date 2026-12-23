@@ -741,45 +741,99 @@ class ConsumerHandlingTest {
         assertThat(instances("start-route")).isEqualTo(1);
     }
 
-    private static com.azure.messaging.eventhubs.models.CloseContext closed(
-            String partitionId, com.azure.messaging.eventhubs.models.CloseReason reason) {
-        return new com.azure.messaging.eventhubs.models.CloseContext(
-                new com.azure.messaging.eventhubs.models.PartitionContext("ns", "hub", "$Default", partitionId),
-                reason);
-    }
-
     @Test
     @Deployment(resources = "bpmn/recording-start.bpmn")
-    void aBlockRetryOnALostPartitionStopsWithoutCheckpointAndTheNextRoundOfThePartitionRuns() {
+    void aRetryWhoseOwnershipCheckReportsALossStopsTheRoundWithoutCheckpoint() {
         EventHubsProcessConsumer consumer = consumer(start().build());
         AtomicInteger checkpoints = new AtomicInteger();
-        CompletableFuture<Void> round = CompletableFuture.runAsync(
-                () -> consumer.handleBatch(List.of(event(100, "not json")), checkpoints::incrementAndGet));
-        await().atMost(Duration.ofSeconds(20)).until(() -> consumer.errorCount() >= 2);
-
-        // another partition, and a close that is no loss, do not stop the round
-        consumer.onPartitionClose(
-                closed("1", com.azure.messaging.eventhubs.models.CloseReason.LOST_PARTITION_OWNERSHIP));
-        consumer.onPartitionClose(
-                closed("0", com.azure.messaging.eventhubs.models.CloseReason.EVENT_PROCESSOR_SHUTDOWN));
-        long errors = consumer.errorCount();
-        await().atMost(Duration.ofSeconds(20)).until(() -> consumer.errorCount() >= errors + 2);
+        AtomicInteger checks = new AtomicInteger();
+        java.util.concurrent.atomic.AtomicBoolean lost = new java.util.concurrent.atomic.AtomicBoolean();
+        Runnable requireOwned = () -> {
+            checks.incrementAndGet();
+            if (lost.get()) {
+                throw new EventHubsProcessConsumer.PartitionLostException("lost in test");
+            }
+        };
+        CompletableFuture<Void> round = CompletableFuture.runAsync(() ->
+                consumer.handleBatch(List.of(event(100, "not json")), requireOwned, checkpoints::incrementAndGet));
+        // the ownership is checked before every retry
+        await().atMost(Duration.ofSeconds(20)).until(() -> consumer.errorCount() >= 3 && checks.get() >= 2);
         assertThat(round).isNotDone();
 
-        consumer.onPartitionClose(
-                closed("0", com.azure.messaging.eventhubs.models.CloseReason.LOST_PARTITION_OWNERSHIP));
+        lost.set(true);
 
         assertThatThrownBy(() -> round.orTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
                         .join())
                 .hasCauseInstanceOf(EventHubsProcessConsumer.PartitionLostException.class);
         assertThat(checkpoints).hasValue(0);
         assertThat(consumer.skippedCount()).isZero();
-        // this instance owns the partition again later: a new round of it is handled and checkpointed
-        consumer.handleBatch(
-                List.of(event(101, "{\"orderId\":\"re-owned\",\"amount\":1}")), checkpoints::incrementAndGet);
-        assertThat(checkpoints).hasValue(1);
-        assertThat(instances("start-route")).isEqualTo(1);
     }
+
+    @Test
+    @Deployment(resources = "bpmn/recording-start.bpmn")
+    void theOwnershipIsCheckedBeforeTheCheckpointAndALossSkipsIt() {
+        EventHubsProcessConsumer consumer = consumer(start().build());
+        AtomicInteger checkpoints = new AtomicInteger();
+
+        assertThatThrownBy(() -> consumer.handleBatch(
+                        List.of(event(130, "{\"orderId\":\"own-1\",\"amount\":1}")),
+                        () -> {
+                            throw new EventHubsProcessConsumer.PartitionLostException("lost in test");
+                        },
+                        checkpoints::incrementAndGet))
+                .isInstanceOf(EventHubsProcessConsumer.PartitionLostException.class);
+        // the engine call committed; the new owner's redelivery is dropped as a duplicate
+        assertThat(instances("start-route")).isEqualTo(1);
+        assertThat(checkpoints).hasValue(0);
+    }
+
+    @Test
+    void anOwnershipRecordMakesThisProcessorTheOwnerOnlyWhenItNamesItAndHasNotExpired() {
+        Duration expiration = Duration.ofSeconds(10);
+        long now = 1_000_000L;
+        com.azure.messaging.eventhubs.models.PartitionOwnership mine = ownership("me", now - 9_999);
+        assertThat(EventHubsProcessConsumer.ownershipLoss(mine, "me", expiration, now))
+                .isNull();
+        assertThat(EventHubsProcessConsumer.ownershipLoss(ownership("me", null), "me", expiration, now))
+                .isNull();
+        assertThat(EventHubsProcessConsumer.ownershipLoss(ownership("me", now - 10_000), "me", expiration, now))
+                .isEqualTo("this processor's ownership expired");
+        assertThat(EventHubsProcessConsumer.ownershipLoss(ownership("other", now), "me", expiration, now))
+                .isEqualTo("another processor owns it");
+        assertThat(EventHubsProcessConsumer.ownershipLoss(ownership("", now), "me", expiration, now))
+                .isEqualTo("its ownership was released");
+        assertThat(EventHubsProcessConsumer.ownershipLoss(null, "me", expiration, now))
+                .isEqualTo("the partition has no ownership record");
+    }
+
+    private static com.azure.messaging.eventhubs.models.PartitionOwnership ownership(String owner, Long modified) {
+        return new com.azure.messaging.eventhubs.models.PartitionOwnership()
+                .setFullyQualifiedNamespace("ns")
+                .setEventHubName("hub")
+                .setConsumerGroup("$Default")
+                .setPartitionId("0")
+                .setOwnerId(owner)
+                .setLastModifiedTime(modified);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/recording-start.bpmn")
+    void aRoundOfAConsumerThatWasNeverStartedFailsLoudlyAndIsCounted() {
+        EventHubsProcessConsumer consumer = consumer(start().build());
+        List<com.azure.messaging.eventhubs.models.Checkpoint> stored =
+                new java.util.concurrent.CopyOnWriteArrayList<>();
+
+        assertThatThrownBy(() -> consumer.onBatch(batch(
+                        checkpointStore(stored, false), received("{\"orderId\":\"unstarted\",\"amount\":1}", 140))))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("the consumer is not started");
+        assertThat(stored).isEmpty();
+        assertThat(consumer.failedRoundCount()).isEqualTo(1);
+        assertThat(consumer.errorCount()).isEqualTo(1);
+        assertThat(consumer.lastError()).isInstanceOf(IllegalStateException.class);
+    }
+
+    private static final String OWNER = "me";
 
     /** A checkpoint store of the SDK's interface that answers no checkpoint write, or records it. */
     private static com.azure.messaging.eventhubs.CheckpointStore checkpointStore(
@@ -788,7 +842,8 @@ class ConsumerHandlingTest {
             @Override
             public reactor.core.publisher.Flux<com.azure.messaging.eventhubs.models.PartitionOwnership> listOwnership(
                     String namespace, String eventHub, String consumerGroup) {
-                return reactor.core.publisher.Flux.empty();
+                // partition 0 is owned by "me", renewed just now
+                return reactor.core.publisher.Flux.just(ownership(OWNER, System.currentTimeMillis()));
             }
 
             @Override
@@ -829,6 +884,8 @@ class ConsumerHandlingTest {
                 consumer(start().checkpointTimeout(Duration.ofSeconds(1)).build());
         List<com.azure.messaging.eventhubs.models.Checkpoint> stored =
                 new java.util.concurrent.CopyOnWriteArrayList<>();
+        // the hanging store answers the ownership read: only the checkpoint write hangs
+        consumer.useOwnership(checkpointStore(stored, true), OWNER);
 
         long begin = System.nanoTime();
         assertThatThrownBy(() -> consumer.onBatch(
@@ -841,6 +898,10 @@ class ConsumerHandlingTest {
 
         assertThat(took).isGreaterThanOrEqualTo(Duration.ofMillis(900)).isLessThan(Duration.ofSeconds(10));
         assertThat(stored).isEmpty();
+        // a failed round is counted: the client closes the partition without calling processError
+        assertThat(consumer.failedRoundCount()).isEqualTo(1);
+        assertThat(consumer.errorCount()).isEqualTo(1);
+        assertThat(consumer.lastError()).hasMessageContaining("cannot store the checkpoint of partition 0");
         // the engine call committed before the checkpoint; the redelivery is dropped as a duplicate
         assertThat(instances("start-route")).isEqualTo(1);
 

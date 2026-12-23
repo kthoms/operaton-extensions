@@ -22,6 +22,43 @@ class AzureConnectionRegistryTest {
     }
 
     @Test
+    void anEmulatorConnectionIsWarnedAboutOnceWhenTheRegistryIsBuiltAndAnotherIsNot() {
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(AzureConnectionRegistry.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            AzureConnectionConfig emulator = new AzureConnectionConfig();
+            emulator.setConnectionString("Endpoint=sb://localhost:5672;SharedAccessKeyName=k;SharedAccessKey=c2VjcmV0;"
+                    + "UseDevelopmentEmulator=true;");
+            emulator.setEmulator(true);
+            Map<String, AzureConnectionConfig> configs = new LinkedHashMap<>();
+            configs.put("local", emulator);
+            configs.put("cloud", config());
+            AzureConnectionRegistry registry = new AzureConnectionRegistry(configs, "cloud", (m, f) -> {});
+            try {
+                registry.connection("local");
+                registry.connection("local");
+            } finally {
+                registry.close();
+            }
+        } finally {
+            logger.detachAppender(appender);
+        }
+        assertThat(appender.list)
+                .filteredOn(e -> e.getLevel() == ch.qos.logback.classic.Level.WARN)
+                .singleElement()
+                .satisfies(e -> {
+                    assertThat(e.getFormattedMessage())
+                            .contains("connection 'local' runs in emulator mode")
+                            .contains("TLS is off")
+                            .doesNotContain("c2VjcmV0");
+                });
+    }
+
+    @Test
     void resolvesTheDefaultAndNamedConnectionsAndSharesOneConnectionPerName() {
         Map<String, AzureConnectionConfig> configs = new LinkedHashMap<>();
         configs.put("a", config());

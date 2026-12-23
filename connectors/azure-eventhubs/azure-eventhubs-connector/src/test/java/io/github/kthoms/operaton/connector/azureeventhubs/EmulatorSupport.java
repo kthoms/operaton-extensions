@@ -14,9 +14,14 @@ import com.azure.messaging.eventhubs.models.EventPosition;
 import com.azure.messaging.eventhubs.models.PartitionEvent;
 import com.azure.storage.blob.BlobContainerClient;
 import com.azure.storage.blob.BlobContainerClientBuilder;
+import com.azure.storage.blob.models.BlobItem;
+import com.azure.storage.blob.models.BlobListDetails;
+import com.azure.storage.blob.models.ListBlobsOptions;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import org.testcontainers.azure.AzuriteContainer;
 import org.testcontainers.azure.EventHubsEmulatorContainer;
 import org.testcontainers.containers.Network;
@@ -41,7 +46,7 @@ public final class EmulatorSupport {
 
     static final String AZURITE_IMAGE = "mcr.microsoft.com/azure-storage/azurite:3.38.0";
 
-    /** Two partitions: the outbound tests. */
+    /** Two partitions: the outbound tests, and the inbound tests of {@link #OUT_GROUPS}. */
     public static final String OUT = "out";
     /** One partition, many consumer groups: the inbound tests. */
     public static final String IN = "in";
@@ -61,6 +66,13 @@ public final class EmulatorSupport {
             "nocontainer",
             "engine",
             "rebalance");
+
+    /**
+     * The consumer groups of {@link #OUT}, for the inbound tests that need two partitions and must not put events into
+     * {@link #IN} or {@link #IN2}, whose consumers fail on foreign events (the outbound tests read {@link #OUT} with
+     * {@code $Default} and only the events of their own token).
+     */
+    public static final List<String> OUT_GROUPS = List.of("ownership", "cpfail");
 
     /** The inbound tests that own a hub, so that one test's events (a poison event) never reach another's consumer. */
     static final List<String> OWN_HUBS =
@@ -88,6 +100,14 @@ public final class EmulatorSupport {
                     .append(group)
                     .append("\"}");
         }
+        StringBuilder outGroups = new StringBuilder();
+        for (String group : OUT_GROUPS) {
+            outGroups
+                    .append(outGroups.length() == 0 ? "" : ",")
+                    .append("{\"Name\":\"")
+                    .append(group)
+                    .append("\"}");
+        }
         StringBuilder own = new StringBuilder();
         for (String test : OWN_HUBS) {
             own.append(
@@ -95,11 +115,11 @@ public final class EmulatorSupport {
         }
         return """
                 {"UserConfig":{"NamespaceConfig":[{"Type":"EventHub","Name":"emulatorNs1","Entities":[
-                  {"Name":"%s","PartitionCount":"2","ConsumerGroups":[]},
+                  {"Name":"%s","PartitionCount":"2","ConsumerGroups":[%s]},
                   {"Name":"%s","PartitionCount":"1","ConsumerGroups":[%s]},
                   {"Name":"%s","PartitionCount":"2","ConsumerGroups":[%s]}%s
                 ]}],"LoggingConfig":{"Type":"File"}}}
-                """.formatted(OUT, IN, groups, IN2, groups, own.toString());
+                """.formatted(OUT, outGroups, IN, groups, IN2, groups, own.toString());
     }
 
     public static synchronized void ensureStarted() {
@@ -171,6 +191,53 @@ public final class EmulatorSupport {
             }
             producer.send(batch);
         }
+    }
+
+    /** Sends one event to one partition of the hub, independent of the code under test. */
+    public static void sendToPartition(String hub, String partitionId, String body) {
+        try (EventHubProducerClient producer = new EventHubClientBuilder()
+                .connectionString(connectionString(), hub)
+                .buildProducerClient()) {
+            EventDataBatch batch = producer.createBatch(new CreateBatchOptions().setPartitionId(partitionId));
+            if (!batch.tryAdd(new EventData(body))) {
+                throw new IllegalStateException("event too large for a batch");
+            }
+            producer.send(batch);
+        }
+    }
+
+    /** The sequence number of the last event in a partition of the hub, -1 when it is empty. */
+    public static long lastSequenceNumber(String hub, String partitionId) {
+        try (EventHubConsumerClient consumer = new EventHubClientBuilder()
+                .connectionString(connectionString(), hub)
+                .consumerGroup("$Default")
+                .buildConsumerClient()) {
+            return consumer.getPartitionProperties(partitionId).getLastEnqueuedSequenceNumber();
+        }
+    }
+
+    /**
+     * The metadata value {@code key} of the checkpoint ({@code kind} {@code checkpoint}) or ownership ({@code kind}
+     * {@code ownership}) blobs of a container, by partition id, read independent of the code under test. The blob
+     * checkpoint store keeps the sequence number as {@code sequencenumber} and the owner as {@code ownerid}.
+     */
+    public static Map<String, String> blobMetadata(String container, String kind, String key) {
+        BlobContainerClient client = checkpointContainer(container);
+        Map<String, String> values = new TreeMap<>();
+        if (!client.exists()) {
+            return values;
+        }
+        ListBlobsOptions options = new ListBlobsOptions().setDetails(new BlobListDetails().setRetrieveMetadata(true));
+        for (BlobItem blob : client.listBlobs(options, null)) {
+            String marker = "/" + kind + "/";
+            int at = blob.getName().lastIndexOf(marker);
+            if (at >= 0 && blob.getMetadata() != null && blob.getMetadata().get(key) != null) {
+                values.put(
+                        blob.getName().substring(at + marker.length()),
+                        blob.getMetadata().get(key));
+            }
+        }
+        return values;
     }
 
     /** One event as read back from a hub. */

@@ -37,6 +37,22 @@ public final class Failures {
     private Failures() {}
 
     /**
+     * Whether the service refused or took a receive link because another reader with an owner level holds the
+     * partition ({@code amqp:link:stolen}, anywhere in the cause chain).
+     */
+    public static boolean isLinkStolen(Throwable failure) {
+        for (Throwable current = failure; current != null; current = current.getCause()) {
+            if (current instanceof AmqpException amqp && amqp.getErrorCondition() == AmqpErrorCondition.LINK_STOLEN) {
+                return true;
+            }
+            if (current.getCause() == current) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Whether a failure means that the client (a producer) cannot be used again: an {@link AmqpException} with one of
      * the entity or connection conditions, anywhere in the cause chain.
      */
