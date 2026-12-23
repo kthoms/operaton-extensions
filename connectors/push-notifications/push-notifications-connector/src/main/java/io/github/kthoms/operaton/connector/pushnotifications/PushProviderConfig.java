@@ -169,6 +169,10 @@ public class PushProviderConfig {
         if (key instanceof String pem && !pem.isBlank()) {
             String escaped = Json.write(pem);
             secrets.add(pem);
+            if (!pem.strip().equals(pem)) {
+                // a text that quotes the key without its trailing line break is cleaned too
+                secrets.add(pem.strip());
+            }
             secrets.add(escaped.substring(1, escaped.length() - 1));
         }
     }
