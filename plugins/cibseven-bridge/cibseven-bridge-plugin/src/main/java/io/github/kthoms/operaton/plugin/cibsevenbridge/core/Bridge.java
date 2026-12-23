@@ -149,6 +149,23 @@ public final class Bridge {
     }
 
     /**
+     * Registers the facade of a hand-written engine entity that backs only what the extensions call on the entity
+     * type itself ({@code ExecutionEntity}, {@code EventSubscriptionEntity}): like a placeholder, it serves a request
+     * for its own type (or an unmapped supertype of it), never an interface slot the entity implements that has its
+     * own mapping ({@code ProcessInstance}, {@code EventSubscription}), so those keep their full facades. Cached like
+     * {@link #register}.
+     *
+     * @throws IllegalStateException if either type is already registered
+     */
+    public static void registerOwnTypeOnly(
+            Class<?> foreignType,
+            Class<?> operatonType,
+            Function<Object, Object> toForeign,
+            Function<Object, Object> toOperaton) {
+        register(foreignType, operatonType, toForeign, toOperaton, true, true);
+    }
+
+    /**
      * Registers a mapping pair with value semantics: every conversion calls the function again, nothing is cached (see
      * the class comment).
      *
@@ -168,7 +185,7 @@ public final class Bridge {
             Function<Object, Object> toForeign,
             Function<Object, Object> toOperaton,
             boolean cached,
-            boolean placeholder) {
+            boolean ownTypeOnly) {
         Objects.requireNonNull(foreignType, "foreignType");
         Objects.requireNonNull(operatonType, "operatonType");
         Objects.requireNonNull(toForeign, "toForeign");
@@ -180,7 +197,7 @@ public final class Bridge {
             if (BY_OPERATON.containsKey(operatonType)) {
                 throw new IllegalStateException("bridge mapping registered twice for " + operatonType.getName());
             }
-            Mapping mapping = new Mapping(foreignType, operatonType, toForeign, toOperaton, cached, placeholder);
+            Mapping mapping = new Mapping(foreignType, operatonType, toForeign, toOperaton, cached, ownTypeOnly);
             BY_FOREIGN.put(foreignType, mapping);
             BY_OPERATON.put(operatonType, mapping);
             synchronized (CACHE_LOCK) {
@@ -567,9 +584,10 @@ public final class Bridge {
         for (Mapping candidate : (toForeign ? BY_OPERATON : BY_FOREIGN).values()) {
             Class<?> source = source(candidate, toForeign);
             Class<?> target = toForeign ? candidate.foreignType : candidate.operatonType;
-            // a placeholder serves only a request for its own type, never an interface slot that is mapped otherwise
+            // a placeholder or own-type-only facade serves only a request for its own type, never an interface slot
+            // that is mapped otherwise
             if (candidate != best
-                    && !(candidate.placeholder && best != null)
+                    && !(candidate.ownTypeOnly && best != null)
                     && source.isAssignableFrom(runtimeClass)
                     && requested.isAssignableFrom(target)) {
                 applicable.add(candidate);
@@ -670,8 +688,11 @@ public final class Bridge {
         final WeakIdentityCache<Object, Object> operatonCache = new WeakIdentityCache<>();
         /** {@code false} for {@link #registerValue}: every conversion builds a new object. */
         final boolean cached;
-        /** A {@link #registerPlaceholder} mapping: serves only a request for its own type. */
-        final boolean placeholder;
+        /**
+         * A {@link #registerPlaceholder} or {@link #registerOwnTypeOnly} mapping: serves only a request for its own
+         * type.
+         */
+        final boolean ownTypeOnly;
 
         Mapping(
                 Class<?> foreignType,
@@ -679,9 +700,9 @@ public final class Bridge {
                 Function<Object, Object> toForeign,
                 Function<Object, Object> toOperaton,
                 boolean cached,
-                boolean placeholder) {
+                boolean ownTypeOnly) {
             this.cached = cached;
-            this.placeholder = placeholder;
+            this.ownTypeOnly = ownTypeOnly;
             this.foreignType = foreignType;
             this.operatonType = operatonType;
             this.toForeign = toForeign;

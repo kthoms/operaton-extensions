@@ -1,0 +1,38 @@
+// Derived from https://github.com/cibseven/cibseven (Apache-2.0), tag v2.2.0, API signatures only.
+// Copyright Camunda Services GmbH and CIB seven contributors; modifications for Operaton by the operaton-extensions
+// authors.
+// HAND-WRITTEN
+package org.cibseven.bpm.spring.boot.starter.configuration.impl;
+
+import java.util.Map;
+import java.util.StringJoiner;
+import java.util.function.Supplier;
+import org.cibseven.bpm.spring.boot.starter.util.SpringBootProcessEnginePlugin;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * CIB seven's base of the Spring Boot starter's configuration beans, which extensions subclass to change the engine
+ * configuration in {@code preInit(SpringProcessEngineConfiguration)}: such a bean is a CIB seven plugin bean, which the
+ * bridge's starter adds to the bridge plugin. CIB seven's {@code camundaBpmProperties} (the {@code camunda.bpm.*}
+ * properties, which Operaton's starter does not read) and {@code LOG} (CIB seven's starter logger) are not declared:
+ * a subclass that uses one fails with {@code NoSuchFieldError}.
+ */
+public class AbstractCamundaConfiguration extends SpringBootProcessEnginePlugin {
+
+    protected final Logger logger = LoggerFactory.getLogger(getClass());
+
+    public AbstractCamundaConfiguration() {
+        super();
+    }
+
+    protected static Supplier<IllegalStateException> fail(String message) {
+        return () -> new IllegalStateException(message);
+    }
+
+    protected String createToString(Map<String, Object> attributes) {
+        StringJoiner joiner = new StringJoiner(",", getClass().getSimpleName() + "[", "]");
+        attributes.entrySet().forEach(entry -> joiner.add(entry.getKey() + "=" + entry.getValue()));
+        return joiner.toString();
+    }
+}

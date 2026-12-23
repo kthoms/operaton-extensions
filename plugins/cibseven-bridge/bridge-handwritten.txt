@@ -88,12 +88,16 @@ org.cibseven.bpm.engine.impl.util.xml.Element
 # Task 10: process-test-coverage
 org.cibseven.bpm.engine.impl.bpmn.helper.BpmnProperties
 org.cibseven.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration
+org.cibseven.bpm.engine.impl.cfg.StandaloneProcessEngineConfiguration
+org.cibseven.bpm.engine.impl.context.CoreExecutionContext
+org.cibseven.bpm.engine.impl.context.ExecutionContext
 org.cibseven.bpm.engine.impl.core.model.PropertyKey
 org.cibseven.bpm.engine.impl.event.CompensationEventHandler
 org.cibseven.bpm.engine.impl.interceptor.CommandContext
 org.cibseven.bpm.engine.impl.persistence.entity.EventSubscriptionEntity
 org.cibseven.bpm.engine.impl.persistence.entity.ExecutionEntity
 org.cibseven.bpm.engine.impl.persistence.entity.ProcessDefinitionEntity
+org.cibseven.bpm.engine.impl.pvm.runtime.PvmExecutionImpl
 # Task 11: keycloak
 org.cibseven.bpm.engine.impl.AbstractQuery
 org.cibseven.bpm.engine.impl.Direction

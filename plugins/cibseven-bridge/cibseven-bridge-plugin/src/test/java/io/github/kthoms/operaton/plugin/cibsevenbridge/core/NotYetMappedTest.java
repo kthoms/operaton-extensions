@@ -30,15 +30,18 @@ class NotYetMappedTest {
     }
 
     /**
-     * The class-level form of the shadowing rule: for every listed type, an Operaton object of it converts to each
-     * mapped CIB seven interface it implements (the placeholder never shadows that mapping), while a request for the
-     * listed type itself fails as not implemented.
+     * The class-level form of the shadowing rule, over the placeholders and the own-type-only entity facades: for every
+     * listed type, an Operaton object of it converts to each mapped CIB seven interface it implements (neither
+     * shadows that mapping), while a request for the listed type itself fails as not implemented (placeholder) or
+     * gives the entity facade over the same object (own-type-only).
      */
     @Test
     void noPlaceholderShadowsAnInterfaceItsTypeImplements() throws Exception {
         Bridge.ensureRegistered();
+        java.util.List<Class<?>> narrow = new java.util.ArrayList<>(HandwrittenRegistrations.NOT_YET_MAPPED);
+        narrow.addAll(HandwrittenRegistrations.OWN_TYPE_ONLY);
         int checkedInterfaces = 0;
-        for (Class<?> foreign : HandwrittenRegistrations.NOT_YET_MAPPED) {
+        for (Class<?> foreign : narrow) {
             Class<?> operaton = Class.forName("org.operaton" + foreign.getName().substring("org.cibseven".length()));
             Object value = mock(operaton);
             for (Class<?> type : interfacesOf(operaton)) {
@@ -51,22 +54,29 @@ class NotYetMappedTest {
                 } catch (ClassNotFoundException e) {
                     continue; // no CIB seven counterpart: nothing to shadow
                 }
-                if (!Bridge.isRegistered(counterpart)
-                        || HandwrittenRegistrations.NOT_YET_MAPPED.contains(counterpart)) {
+                if (!Bridge.isRegistered(counterpart) || narrow.contains(counterpart)) {
                     continue;
                 }
-                assertThat(Bridge.toForeign(value, counterpart))
+                Object converted = Bridge.toForeign(value, counterpart);
+                assertThat(converted)
                         .as(operaton.getName() + " as " + counterpart.getName())
-                        .isInstanceOf(counterpart);
+                        .isInstanceOf(counterpart)
+                        .isNotInstanceOf(foreign);
                 checkedInterfaces++;
             }
-            assertThatThrownBy(() -> Bridge.toForeign(value, foreign))
-                    .as(foreign.getName())
-                    .isInstanceOf(UnsupportedOperationException.class)
-                    .hasMessageContaining("<conversion from ");
+            if (HandwrittenRegistrations.OWN_TYPE_ONLY.contains(foreign)) {
+                Object facade = Bridge.toForeign(value, foreign);
+                assertThat(facade).as(foreign.getName()).isInstanceOf(foreign).isInstanceOf(Adapter.class);
+                assertThat(((Adapter<?>) facade).unwrap()).isSameAs(value);
+            } else {
+                assertThatThrownBy(() -> Bridge.toForeign(value, foreign))
+                        .as(foreign.getName())
+                        .isInstanceOf(UnsupportedOperationException.class)
+                        .hasMessageContaining("<conversion from ");
+            }
         }
-        // the table is not vacuous: EventSubscriptionEntity (EventSubscription), ...
-        assertThat(checkedInterfaces).isPositive();
+        // the table is not vacuous: EventSubscriptionEntity (EventSubscription), ExecutionEntity (ProcessInstance, ...)
+        assertThat(checkedInterfaces).isGreaterThanOrEqualTo(2);
     }
 
     private static java.util.Set<Class<?>> interfacesOf(Class<?> type) {
@@ -81,11 +91,11 @@ class NotYetMappedTest {
     }
 
     /**
-     * An engine entity that is a listed type and also an interface with its own mapping converts to the interface:
-     * the placeholder serves only a request for the entity type itself.
+     * An engine entity with an own-type-only facade that is also an interface with its own mapping converts to the
+     * interface: the entity facade serves only a request for the entity type itself.
      */
     @Test
-    void placeholderDoesNotShadowTheInterfaceMapping() {
+    void ownTypeOnlyFacadeDoesNotShadowTheInterfaceMapping() {
         org.operaton.bpm.engine.impl.persistence.entity.EventSubscriptionEntity entity =
                 mock(org.operaton.bpm.engine.impl.persistence.entity.EventSubscriptionEntity.class);
         org.mockito.Mockito.when(entity.getEventName()).thenReturn("order-placed");
@@ -94,10 +104,19 @@ class NotYetMappedTest {
                 Bridge.toForeign(entity, org.cibseven.bpm.engine.runtime.EventSubscription.class);
 
         assertThat(subscription.getEventName()).isEqualTo("order-placed");
-        assertThatThrownBy(() -> Bridge.toForeign(
+        assertThat(subscription)
+                .isNotInstanceOf(org.cibseven.bpm.engine.impl.persistence.entity.EventSubscriptionEntity.class);
+        org.cibseven.bpm.engine.impl.persistence.entity.EventSubscriptionEntity facade =
+                Bridge.toForeign(entity, org.cibseven.bpm.engine.impl.persistence.entity.EventSubscriptionEntity.class);
+        assertThat(facade)
+                .isInstanceOf(
+                        org.cibseven.bpm.engine.impl.persistence.entity.bridge.EventSubscriptionEntityFacade.class);
+        assertThat(Bridge.toForeign(
                         entity, org.cibseven.bpm.engine.impl.persistence.entity.EventSubscriptionEntity.class))
+                .isSameAs(facade);
+        assertThatThrownBy(facade::getEventName)
                 .isInstanceOf(UnsupportedOperationException.class)
-                .hasMessageStartingWith("not implemented in the CIB seven bridge: EventSubscriptionEntity#");
+                .hasMessage("not implemented in the CIB seven bridge: EventSubscriptionEntity#getEventName");
     }
 
     /** A type that got its real mapping while still listed fails registration, naming the stale entry. */

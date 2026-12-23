@@ -61,6 +61,8 @@ public final class HandwrittenRegistrations {
         registerCommandFacades();
         registerJobFacades();
         registerParseObjectFacades();
+        registerEntityFacades();
+        registerOptionalModules();
         // last: a type mapped above (or by the generated registrations) and still listed fails here, naming the entry
         registerNotYetMapped();
     }
@@ -79,11 +81,10 @@ public final class HandwrittenRegistrations {
                 org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl.class,
                 o -> new org.cibseven.bpm.engine.impl.cfg.bridge.ProcessEngineConfigurationImplFacade(
                         (org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl) o),
-                f -> {
-                    throw new IllegalStateException(
-                            "no bridge mapping from " + f.getClass().getName()
-                                    + " to an Operaton ProcessEngineConfigurationImpl: only the bridge facade converts");
-                });
+                // a hosted configuration (StandaloneInMemProcessEngineConfiguration, ...) converts to its host; one
+                // with no Operaton configuration behind it fails
+                f -> org.cibseven.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl.operatonOf(
+                        (org.cibseven.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl) f));
         Bridge.register(
                 org.cibseven.bpm.engine.impl.ProcessEngineImpl.class,
                 org.operaton.bpm.engine.impl.ProcessEngineImpl.class,
@@ -298,6 +299,67 @@ public final class HandwrittenRegistrations {
     }
 
     /**
+     * The engine entities with a facade that serves only a slot of the entity type itself
+     * ({@link Bridge#registerOwnTypeOnly}): the execution of a BPMN execution context
+     * ({@code Context.getBpmnExecutionContext().getExecution()}) and the event subscription a CIB seven event handler
+     * receives. In a {@code DelegateExecution}, {@code ProcessInstance}, {@code Execution} or {@code EventSubscription}
+     * slot the entity keeps the facade of that interface. A CIB seven entity of these classes that is not a facade
+     * cannot be built (the constructors throw {@link NotImplemented}), so the reverse direction only unwraps facades,
+     * which {@link Bridge} does before the function is reached.
+     */
+    static final java.util.List<Class<?>> OWN_TYPE_ONLY = java.util.List.of(
+            org.cibseven.bpm.engine.impl.persistence.entity.ExecutionEntity.class,
+            org.cibseven.bpm.engine.impl.persistence.entity.EventSubscriptionEntity.class);
+
+    private static void registerEntityFacades() {
+        Bridge.registerOwnTypeOnly(
+                org.cibseven.bpm.engine.impl.persistence.entity.ExecutionEntity.class,
+                org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity.class,
+                o -> new org.cibseven.bpm.engine.impl.persistence.entity.bridge.ExecutionEntityFacade(
+                        (org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity) o),
+                f -> {
+                    throw new IllegalStateException(
+                            "no bridge mapping from " + f.getClass().getName()
+                                    + " to an Operaton ExecutionEntity: only the bridge facade converts");
+                });
+        Bridge.registerOwnTypeOnly(
+                org.cibseven.bpm.engine.impl.persistence.entity.EventSubscriptionEntity.class,
+                org.operaton.bpm.engine.impl.persistence.entity.EventSubscriptionEntity.class,
+                o -> new org.cibseven.bpm.engine.impl.persistence.entity.bridge.EventSubscriptionEntityFacade(
+                        (org.operaton.bpm.engine.impl.persistence.entity.EventSubscriptionEntity) o),
+                f -> {
+                    throw new IllegalStateException(
+                            "no bridge mapping from " + f.getClass().getName()
+                                    + " to an Operaton EventSubscriptionEntity: only the bridge facade converts");
+                });
+    }
+
+    /**
+     * The registrations of the bridge's optional modules, each a class with a static {@code registerAll()} in the
+     * module's jar: run when the class is on the classpath, skipped when the module is not (the core alone). A
+     * present class whose registration fails fails the whole registration, like a generated one.
+     */
+    static final java.util.List<String> OPTIONAL_MODULE_REGISTRATIONS =
+            java.util.List.of("io.github.kthoms.operaton.plugin.cibsevenbridge.spring.SpringRegistrations");
+
+    private static void registerOptionalModules() {
+        ClassLoader loader = HandwrittenRegistrations.class.getClassLoader();
+        for (String className : OPTIONAL_MODULE_REGISTRATIONS) {
+            if (loader.getResource(className.replace('.', '/') + ".class") == null) {
+                continue; // the module is not on the classpath
+            }
+            try {
+                Class.forName(className, true, loader).getMethod("registerAll").invoke(null);
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                throw new IllegalStateException(
+                        "registering the bridge mappings of " + className + " failed: " + e.getCause(), e.getCause());
+            } catch (ReflectiveOperationException | LinkageError e) {
+                throw new IllegalStateException("cannot run " + className + ".registerAll(): " + e, e);
+            }
+        }
+    }
+
+    /**
      * The command-level facades a CIB seven extension reaches from a command: the command context
      * ({@code Context.getCommandContext()}, the argument of a CIB seven command or query), its authorization manager,
      * and the command executor ({@code getCommandExecutorTxRequired()}, which runs CIB seven commands as Operaton
@@ -488,8 +550,7 @@ public final class HandwrittenRegistrations {
             org.cibseven.bpm.engine.identity.Picture.class,
             org.cibseven.bpm.engine.management.TableMetaData.class,
             org.cibseven.bpm.engine.management.TablePage.class,
-            org.cibseven.bpm.engine.repository.DiagramLayout.class,
-            org.cibseven.bpm.engine.impl.persistence.entity.EventSubscriptionEntity.class);
+            org.cibseven.bpm.engine.repository.DiagramLayout.class);
 
     private static void registerNotYetMapped() {
         for (Class<?> foreign : NOT_YET_MAPPED) {

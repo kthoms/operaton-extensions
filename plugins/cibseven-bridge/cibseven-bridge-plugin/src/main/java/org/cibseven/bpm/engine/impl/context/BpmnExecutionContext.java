@@ -6,9 +6,13 @@ package org.cibseven.bpm.engine.impl.context;
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.NotImplemented;
 import org.cibseven.bpm.engine.impl.persistence.entity.ExecutionEntity;
 
+/**
+ * The BPMN execution context, as {@link Context#getBpmnExecutionContext()} returns it: the CIB seven view of the
+ * execution of Operaton's current BPMN execution context ({@link #getExecution()}).
+ */
 public class BpmnExecutionContext extends ExecutionContext {
     public BpmnExecutionContext(ExecutionEntity execution) {
-        throw NotImplemented.of(BpmnExecutionContext.class, "<init>");
+        super(execution);
     }
 
     protected String getDeploymentId() {

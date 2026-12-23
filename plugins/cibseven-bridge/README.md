@@ -114,27 +114,34 @@ and `QueryMaxResultsLimitUtil` (the engine's query result limit on a CIB seven q
 through them `TaskDefinition` and the activity behaviours, `ActivityBehavior` and `CmmnActivityBehavior` among them)
 use those types' public members only; the engine's plugin list is shown to CIB seven code with Operaton's
 `CompositeProcessEnginePlugin` (the Spring Boot starter's composite of the plugin beans) as a CIB seven composite.
+The CIB seven configuration classes an extension instantiates or subclasses (`StandaloneInMemProcessEngineConfiguration`)
+are built over Operaton's `StandaloneInMemProcessEngineConfiguration` (subclassed, so the extension's `init()` runs
+inside Operaton's); the test support reads a `camunda.cfg.xml` as Operaton's `BeansConfigurationHelper` does, with its
+`SpringBeanFactoryProxyMap`. A CIB seven event handler that subclasses `CompensationEventHandler` reaches Operaton's;
+the compensation boundary event is read under Operaton's `BpmnProperties` key, and the execution of the current
+`BpmnExecutionContext` is shown as a CIB seven `ExecutionEntity` (its engine services only).
 
 - `org.operaton.bpm.engine.impl`: `AbstractQuery`, `Direction`, `GroupQueryImpl`, `GroupQueryProperty`, `Page`, `ProcessEngineImpl`, `QueryOrderingProperty`, `TenantQueryImpl`, `TenantQueryProperty`, `UserQueryImpl`, `UserQueryProperty`
 - `org.operaton.bpm.engine.impl.bpmn.behavior`: `CallActivityBehavior`, `ClassDelegateActivityBehavior`, `ServiceTaskDelegateExpressionActivityBehavior`, `ServiceTaskJavaDelegateActivityBehavior`, `UserTaskActivityBehavior`
+- `org.operaton.bpm.engine.impl.bpmn.helper`: `BpmnProperties`
 - `org.operaton.bpm.engine.impl.bpmn.listener`: `ClassDelegateExecutionListener`, `DelegateExpressionExecutionListener`
 - `org.operaton.bpm.engine.impl.bpmn.parser`: `BpmnParse`, `BpmnParseListener`, `FieldDeclaration`
 - `org.operaton.bpm.engine.impl.calendar`: `DurationHelper`
-- `org.operaton.bpm.engine.impl.cfg`: `AbstractProcessEnginePlugin`, `CompositeProcessEnginePlugin`, `ProcessEngineConfigurationImpl`, `ProcessEnginePlugin`
+- `org.operaton.bpm.engine.impl.cfg`: `AbstractProcessEnginePlugin`, `CompositeProcessEnginePlugin`, `ProcessEngineConfigurationImpl`, `ProcessEnginePlugin`, `SpringBeanFactoryProxyMap`, `StandaloneInMemProcessEngineConfiguration`
 - `org.operaton.bpm.engine.impl.cmmn.behavior`: `CmmnActivityBehavior`, `HumanTaskActivityBehavior`
 - `org.operaton.bpm.engine.impl.cmmn.execution`: `CaseExecutionState`
 - `org.operaton.bpm.engine.impl.cmmn.listener`: `ClassDelegateCaseExecutionListener`, `DelegateExpressionCaseExecutionListener`
 - `org.operaton.bpm.engine.impl.cmmn.model`: `CmmnActivity`, `CmmnCaseDefinition`, `CmmnSentryDeclaration`
 - `org.operaton.bpm.engine.impl.cmmn.transformer`: `CmmnTransformListener`
-- `org.operaton.bpm.engine.impl.context`: `Context`
+- `org.operaton.bpm.engine.impl.context`: `BpmnExecutionContext`, `Context`
 - `org.operaton.bpm.engine.impl.core.model`: `CoreModelElement`
 - `org.operaton.bpm.engine.impl.core.variable.mapping`: `IoMapping`
 - `org.operaton.bpm.engine.impl.el`: `Expression`, `ExpressionManager`, `FixedValue`, `JuelExpressionManager`
 - `org.operaton.bpm.engine.impl.errorcode`: `BuiltinExceptionCode`
-- `org.operaton.bpm.engine.impl.event`: `EventHandler`
+- `org.operaton.bpm.engine.impl.event`: `CompensationEventHandler`, `EventHandler`
 - `org.operaton.bpm.engine.impl.identity`: `Authentication`, `IdentityProviderException`, `ReadOnlyIdentityProvider`
 - `org.operaton.bpm.engine.impl.interceptor`: `Command`, `CommandContext`, `CommandExecutor`, `Session`, `SessionFactory`
-- `org.operaton.bpm.engine.impl.persistence.entity`: `AuthorizationEntity`, `AuthorizationManager`, `EventSubscriptionEntity`, `GroupEntity`, `JobEntity`, `ProcessDefinitionEntity`, `TimerEntity`, `UserEntity`
+- `org.operaton.bpm.engine.impl.persistence.entity`: `AuthorizationEntity`, `AuthorizationManager`, `EventSubscriptionEntity`, `ExecutionEntity`, `GroupEntity`, `JobEntity`, `ProcessDefinitionEntity`, `TimerEntity`, `UserEntity`
 - `org.operaton.bpm.engine.impl.pvm.delegate`: `ActivityBehavior`, `ActivityExecution`
 - `org.operaton.bpm.engine.impl.pvm.process`: `ActivityImpl`, `ScopeImpl`, `TransitionImpl`
 - `org.operaton.bpm.engine.impl.task`: `TaskDefinition`

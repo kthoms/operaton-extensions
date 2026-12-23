@@ -4,11 +4,20 @@
 package org.cibseven.bpm.engine.impl.bpmn.helper;
 
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.NotImplemented;
+import org.cibseven.bpm.engine.impl.core.model.PropertyKey;
+import org.cibseven.bpm.engine.impl.pvm.process.ActivityImpl;
 
 /**
- * Not generated (hand-write them): CAMUNDA_ERROR_EVENT_DEFINITION (org.cibseven.bpm.engine.impl.core.model.PropertyListKey, static, not a compile-time constant), COMPENSATION_BOUNDARY_EVENT (org.cibseven.bpm.engine.impl.core.model.PropertyKey, static, not a compile-time constant), CONDITIONAL_EVENT_DEFINITION (org.cibseven.bpm.engine.impl.core.model.PropertyKey, static, not a compile-time constant), ERROR_EVENT_DEFINITIONS (org.cibseven.bpm.engine.impl.core.model.PropertyListKey, static, not a compile-time constant), ESCALATION_EVENT_DEFINITIONS (org.cibseven.bpm.engine.impl.core.model.PropertyListKey, static, not a compile-time constant), EVENT_SUBSCRIPTION_DECLARATIONS (org.cibseven.bpm.engine.impl.core.model.PropertyMapKey, static, not a compile-time constant), EXTENSION_PROPERTIES (org.cibseven.bpm.engine.impl.core.model.PropertyKey, static, not a compile-time constant), HAS_CONDITIONAL_EVENTS (org.cibseven.bpm.engine.impl.core.model.PropertyKey, static, not a compile-time constant), INITIAL_ACTIVITY (org.cibseven.bpm.engine.impl.core.model.PropertyKey, static, not a compile-time constant), TIMEOUT_LISTENER_DECLARATIONS (org.cibseven.bpm.engine.impl.core.model.PropertyMapKey, static, not a compile-time constant), TIMER_DECLARATIONS (org.cibseven.bpm.engine.impl.core.model.PropertyMapKey, static, not a compile-time constant), TRIGGERED_BY_EVENT (org.cibseven.bpm.engine.impl.core.model.PropertyKey, static, not a compile-time constant), TYPE (org.cibseven.bpm.engine.impl.core.model.PropertyKey, static, not a compile-time constant).
+ * Not generated (hand-write them): CAMUNDA_ERROR_EVENT_DEFINITION (org.cibseven.bpm.engine.impl.core.model.PropertyListKey, static, not a compile-time constant), CONDITIONAL_EVENT_DEFINITION (org.cibseven.bpm.engine.impl.core.model.PropertyKey, static, not a compile-time constant), ERROR_EVENT_DEFINITIONS (org.cibseven.bpm.engine.impl.core.model.PropertyListKey, static, not a compile-time constant), ESCALATION_EVENT_DEFINITIONS (org.cibseven.bpm.engine.impl.core.model.PropertyListKey, static, not a compile-time constant), EVENT_SUBSCRIPTION_DECLARATIONS (org.cibseven.bpm.engine.impl.core.model.PropertyMapKey, static, not a compile-time constant), EXTENSION_PROPERTIES (org.cibseven.bpm.engine.impl.core.model.PropertyKey, static, not a compile-time constant), HAS_CONDITIONAL_EVENTS (org.cibseven.bpm.engine.impl.core.model.PropertyKey, static, not a compile-time constant), INITIAL_ACTIVITY (org.cibseven.bpm.engine.impl.core.model.PropertyKey, static, not a compile-time constant), TIMEOUT_LISTENER_DECLARATIONS (org.cibseven.bpm.engine.impl.core.model.PropertyMapKey, static, not a compile-time constant), TIMER_DECLARATIONS (org.cibseven.bpm.engine.impl.core.model.PropertyMapKey, static, not a compile-time constant), TRIGGERED_BY_EVENT (org.cibseven.bpm.engine.impl.core.model.PropertyKey, static, not a compile-time constant), TYPE (org.cibseven.bpm.engine.impl.core.model.PropertyKey, static, not a compile-time constant).
  */
 public class BpmnProperties {
+    /**
+     * The compensation boundary event of a compensation handler: the key of Operaton's property of that name, so a
+     * CIB seven listener reads it from the activity facade's {@code getProperty(name)}.
+     */
+    public static final PropertyKey<ActivityImpl> COMPENSATION_BOUNDARY_EVENT = new PropertyKey<>(
+            org.operaton.bpm.engine.impl.bpmn.helper.BpmnProperties.COMPENSATION_BOUNDARY_EVENT.name());
+
     public BpmnProperties() {
         throw NotImplemented.of(BpmnProperties.class, "<init>");
     }

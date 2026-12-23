@@ -28,8 +28,24 @@ public class Context {
         throw NotImplemented.of(Context.class, "executeWithinProcessApplication");
     }
 
+    /**
+     * The BPMN execution context of the running BPMN operation: a CIB seven context holding the CIB seven view of the
+     * execution of Operaton's current one (the bridge's {@code ExecutionEntityFacade}); {@code null} when none is
+     * active, as in CIB seven and Operaton. A new context object on each call, over the same execution facade.
+     */
     public static BpmnExecutionContext getBpmnExecutionContext() {
-        throw NotImplemented.of(Context.class, "getBpmnExecutionContext");
+        org.operaton.bpm.engine.impl.context.BpmnExecutionContext current;
+        ExecutionEntity execution;
+        try {
+            current = org.operaton.bpm.engine.impl.context.Context.getBpmnExecutionContext();
+            if (current == null) {
+                return null;
+            }
+            execution = Bridge.toForeign(current.getExecution(), ExecutionEntity.class);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+        return new BpmnExecutionContext(execution);
     }
 
     /**

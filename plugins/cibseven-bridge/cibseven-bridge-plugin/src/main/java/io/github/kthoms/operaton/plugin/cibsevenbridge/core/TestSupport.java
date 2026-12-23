@@ -28,18 +28,55 @@ public final class TestSupport {
 
     private TestSupport() {}
 
+    /** The bean a configuration resource declares the engine configuration as, as in CIB seven and Operaton. */
+    static final String CONFIGURATION_BEAN_NAME = "processEngineConfiguration";
+
     /**
-     * The Operaton engine of a configuration resource (an Operaton engine configuration, as CIB seven's
-     * {@code camunda.cfg.xml} would declare a CIB seven one), built once and then looked up by its name, with the
-     * bridge plugin added to the configuration when it has none.
+     * The Operaton engine of a configuration resource, built once and then looked up by its name, with the bridge
+     * plugin added to the configuration when it has none. The {@code processEngineConfiguration} bean of the resource
+     * is an Operaton engine configuration, or a CIB seven one the bridge hosts ({@code
+     * org.cibseven.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration} or a subclass, as an extension's
+     * {@code camunda.cfg.xml} names it): the engine is built from the Operaton configuration behind it, so an
+     * {@code init()} the subclass overrides runs.
      *
-     * @throws IllegalStateException when the engine of that name already exists without the bridge plugin
+     * @throws IllegalStateException when the engine of that name already exists without the bridge plugin, or the
+     *     bean is neither an Operaton nor a hosted CIB seven configuration
      */
     public static ProcessEngine engine(String configurationResource) {
         Objects.requireNonNull(configurationResource, "configurationResource");
-        ProcessEngine engine = TestHelper.getProcessEngine(configurationResource, bridgePluginAdder());
+        ProcessEngineConfigurationImpl configuration = parseConfiguration(configurationResource);
+        ProcessEngine engine = TestHelper.getProcessEngine(configuration, bridgePluginAdder());
         requireBridgePlugin(engine, configurationResource);
         return engine;
+    }
+
+    /**
+     * What Operaton's {@code BeansConfigurationHelper} does (an XSD-validated Spring bean file, the beans available to
+     * expressions), without its cast to an Operaton configuration: a CIB seven configuration bean converts to the
+     * Operaton configuration behind it.
+     */
+    private static ProcessEngineConfigurationImpl parseConfiguration(String configurationResource) {
+        org.springframework.beans.factory.support.DefaultListableBeanFactory beanFactory =
+                new org.springframework.beans.factory.support.DefaultListableBeanFactory();
+        org.springframework.beans.factory.xml.XmlBeanDefinitionReader reader =
+                new org.springframework.beans.factory.xml.XmlBeanDefinitionReader(beanFactory);
+        reader.setValidationMode(org.springframework.beans.factory.xml.XmlBeanDefinitionReader.VALIDATION_XSD);
+        reader.loadBeanDefinitions(new org.springframework.core.io.ClassPathResource(configurationResource));
+        Object bean = beanFactory.getBean(CONFIGURATION_BEAN_NAME);
+        ProcessEngineConfigurationImpl configuration;
+        if (bean instanceof ProcessEngineConfigurationImpl operaton) {
+            configuration = operaton;
+        } else if (bean instanceof org.cibseven.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl foreign) {
+            configuration = org.cibseven.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl.operatonOf(foreign);
+        } else {
+            throw new IllegalStateException("the bean '" + CONFIGURATION_BEAN_NAME + "' of " + configurationResource
+                    + " is a " + bean.getClass().getName()
+                    + ", neither an Operaton nor a CIB seven ProcessEngineConfigurationImpl");
+        }
+        if (configuration.getBeans() == null) {
+            configuration.setBeans(new org.operaton.bpm.engine.impl.cfg.SpringBeanFactoryProxyMap(beanFactory));
+        }
+        return configuration;
     }
 
     private static Consumer<ProcessEngineConfigurationImpl> bridgePluginAdder() {
