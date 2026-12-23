@@ -103,7 +103,9 @@ public final class GoCardlessApi implements BankingApi {
         int historicalDays = p.integer("maxHistoricalDays", 1, 730, 90);
         int validDays = p.integer("accessValidForDays", 1, 730, 90);
         String language = p.string("userLanguage");
-        if (language != null && !language.matches("[A-Za-z]{2,3}")) {
+        // user_language: "A two-letter country code (ISO 639-1)", RequisitionRequest in
+        // https://bankaccountdata.gocardless.com/api/v2/swagger.json
+        if (language != null && !language.matches("[A-Za-z]{2}")) {
             throw new OpenBankingException(op.id() + ": parameter 'userLanguage' must be a two-letter language code");
         }
         boolean accountSelection = p.bool("accountSelection", false);
@@ -121,7 +123,7 @@ public final class GoCardlessApi implements BankingApi {
     public Map<String, Object> consentStatus(Op op) {
         Map<String, Object> requisition = requisition(op, op.params().id("consentId"));
         Map<String, Object> result = consentFields(op, requisition);
-        List<String> accounts = Doc.strings(op.id(), requisition, "accounts");
+        List<String> accounts = Doc.requiredStrings(op.id(), requisition, "accounts");
         result.put("accountIds", String.join(",", accounts));
         result.put("accountCount", accounts.size());
         return result;
@@ -192,13 +194,14 @@ public final class GoCardlessApi implements BankingApi {
             Map<String, Object> agreement = get(
                             op, "/api/v2/agreements/enduser/" + Http.segment(op.id(), oldAgreementId) + "/")
                     .body();
-            List<String> scope = Doc.strings(op.id(), agreement, "access_scope");
+            // the renewal grants what the old agreement granted: a missing scope fails, it never widens to the full one
+            List<String> scope = Doc.requiredStrings(op.id(), agreement, "access_scope");
             String agreementId = createAgreement(
                     op,
                     institution,
                     (int) number(op, agreement, "max_historical_days"),
                     (int) number(op, agreement, "access_valid_for_days"),
-                    scope.isEmpty() ? ACCESS_SCOPE : scope);
+                    scope);
             renewed = createRequisition(
                     op,
                     institution,
@@ -223,7 +226,7 @@ public final class GoCardlessApi implements BankingApi {
         requireLinked(op, requisition);
         List<Map<String, Object>> accounts = new ArrayList<>();
         List<String> ids = new ArrayList<>();
-        for (String id : Doc.strings(op.id(), requisition, "accounts")) {
+        for (String id : Doc.requiredStrings(op.id(), requisition, "accounts")) {
             String path = "/api/v2/accounts/" + Http.segment(op.id(), id) + "/";
             Map<String, Object> meta = get(op, path).body();
             Map<String, Object> account = Results.map();
@@ -264,7 +267,7 @@ public final class GoCardlessApi implements BankingApi {
         String booked = null;
         String available = null;
         String bookedCurrency = null;
-        for (Map<String, Object> item : Doc.objects(op.id(), body, "balances")) {
+        for (Map<String, Object> item : Doc.requiredObjects(op.id(), body, "balances")) {
             Map<String, Object> amount = Doc.requiredObject(op.id(), item, "balanceAmount");
             String type = Doc.requiredText(op.id(), item, "balanceType");
             String value = Money.plain(op.id(), amount.get("amount"));
@@ -325,11 +328,16 @@ public final class GoCardlessApi implements BankingApi {
         Map<String, Object> body =
                 Doc.requiredObject(op.id(), get(op, path.toString()).body(), "transactions");
         List<Map<String, Object>> all = new ArrayList<>();
-        for (Map<String, Object> item : Doc.objects(op.id(), body, "booked")) {
+        for (Map<String, Object> item : Doc.requiredObjects(op.id(), body, "booked")) {
             all.add(transaction(op, item, "BOOKED"));
         }
-        for (Map<String, Object> item : Doc.objects(op.id(), body, "pending")) {
-            all.add(transaction(op, item, "PENDING"));
+        // optional: BankTransaction lists only 'booked' as required
+        // (https://bankaccountdata.gocardless.com/api/v2/swagger.json, components.schemas.BankTransaction)
+        List<Map<String, Object>> pending = Doc.optionalObjects(op.id(), body, "pending");
+        if (pending != null) {
+            for (Map<String, Object> item : pending) {
+                all.add(transaction(op, item, "PENDING"));
+            }
         }
         List<Map<String, Object>> kept = Results.cap(op.id(), all, limit, allowTruncation);
         Map<String, Object> result = result();
@@ -360,8 +368,10 @@ public final class GoCardlessApi implements BankingApi {
                 debit ? (creditor != null ? creditor : debtor) : (debtor != null ? debtor : creditor));
         String description = Doc.text(op.id(), item, "remittanceInformationUnstructured");
         if (description == null) {
-            List<String> lines = Doc.strings(op.id(), item, "remittanceInformationUnstructuredArray");
-            description = lines.isEmpty() ? null : String.join(" ", lines);
+            // optional: TransactionSchema requires only 'transactionAmount'
+            // (https://bankaccountdata.gocardless.com/api/v2/swagger.json, components.schemas.TransactionSchema)
+            List<String> lines = Doc.optionalStrings(op.id(), item, "remittanceInformationUnstructuredArray");
+            description = lines == null || lines.isEmpty() ? null : String.join(" ", lines);
         }
         Results.putIfPresent(out, "description", description);
         Results.putIfPresent(out, "reference", Doc.text(op.id(), item, "endToEndId"));
@@ -381,7 +391,7 @@ public final class GoCardlessApi implements BankingApi {
         for (int page = 0; page < op.config().getMaxListPages(); page++) {
             Map<String, Object> body = get(op, "/api/v2/requisitions/?limit=" + PAGE + "&offset=" + offset)
                     .body();
-            for (Map<String, Object> candidate : Doc.objects(op.id(), body, "results")) {
+            for (Map<String, Object> candidate : Doc.requiredObjects(op.id(), body, "results")) {
                 if (reference.equals(Doc.text(op.id(), candidate, "reference"))
                         && institution.equals(Doc.text(op.id(), candidate, "institution_id"))
                         && !Doc.requiredText(op.id(), candidate, "id").equals(excludeId)
@@ -524,7 +534,7 @@ public final class GoCardlessApi implements BankingApi {
 
     /** The account id when it belongs to the consent: another applicant's account is never read through it. */
     private String member(Op op, Map<String, Object> requisition, String accountId) {
-        if (!Doc.strings(op.id(), requisition, "accounts").contains(accountId)) {
+        if (!Doc.requiredStrings(op.id(), requisition, "accounts").contains(accountId)) {
             throw new OpenBankingException(
                     op.id() + ": the account '" + accountId + "' does not belong to the consent");
         }

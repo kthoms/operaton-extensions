@@ -393,7 +393,9 @@ class TinkApiTest {
                 .isInstanceOfSatisfying(
                         OpenBankingConsentException.class,
                         e -> assertThat(e.kind()).isEqualTo(OpenBankingConsentException.Kind.CONSENT_EXPIRED));
-        WIREMOCK.stubFor(get(urlPathEqualTo("/api/v1/provider-consents")).willReturn(json(200, "{}")));
+        // no consent is an empty list; an answer without the list fails instead (MissingArrayTest)
+        WIREMOCK.stubFor(
+                get(urlPathEqualTo("/api/v1/provider-consents")).willReturn(json(200, "{\"providerConsents\":[]}")));
         assertThatThrownBy(() -> run(registry, OpenBankingAction.ACCOUNTS_LIST, "consentId", USER))
                 .isInstanceOfSatisfying(
                         OpenBankingConsentException.class,

@@ -26,7 +26,7 @@
 
   <properties>
     <wiremock.version>3.13.2</wiremock.version>
-    <!-- tests only: the documented script output mapping that keeps the consent link transient -->
+    <!-- the documented script output mapping that keeps the consent link transient (tests and the example) -->
     <groovy.version>5.1.4</groovy.version>
   </properties>
 

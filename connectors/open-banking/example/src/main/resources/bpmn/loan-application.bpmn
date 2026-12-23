@@ -141,12 +141,12 @@
       <bpmndi:BPMNShape id="readBalances_di" bpmnElement="readBalances"><dc:Bounds x="1160" y="240" width="100" height="80"/></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="readTransactions_di" bpmnElement="readTransactions"><dc:Bounds x="1320" y="240" width="100" height="80"/></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="reviewApplication_di" bpmnElement="reviewApplication"><dc:Bounds x="1480" y="240" width="100" height="80"/></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="gwDecision_di" bpmnElement="gwDecision" isMarkerVisible="true"><dc:Bounds x="1640" y="255" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="1615" y="225" width="100" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="gwDecision_di" bpmnElement="gwDecision" isMarkerVisible="true"><dc:Bounds x="1640" y="255" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="1696" y="284" width="64" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="approved_di" bpmnElement="approved"><dc:Bounds x="1750" y="180" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1720" y="220" width="96" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="declined_di" bpmnElement="declined"><dc:Bounds x="1750" y="360" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1720" y="400" width="96" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="noConsent_di" bpmnElement="noConsent"><dc:Bounds x="897" y="370" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="867" y="410" width="96" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="consentExpired_di" bpmnElement="consentExpired"><dc:Bounds x="1132" y="370" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1102" y="410" width="96" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="expired_di" bpmnElement="expired"><dc:Bounds x="1032" y="302" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1002" y="342" width="96" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="expired_di" bpmnElement="expired"><dc:Bounds x="1032" y="302" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="940" y="342" width="86" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1"><di:waypoint x="186" y="280"/><di:waypoint x="250" y="280"/></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2"><di:waypoint x="350" y="280"/><di:waypoint x="410" y="280"/></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="f2b_di" bpmnElement="f2b"><di:waypoint x="510" y="280"/><di:waypoint x="570" y="280"/></bpmndi:BPMNEdge>
@@ -158,7 +158,7 @@
       <bpmndi:BPMNEdge id="f8_di" bpmnElement="f8"><di:waypoint x="1260" y="280"/><di:waypoint x="1320" y="280"/></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="f9_di" bpmnElement="f9"><di:waypoint x="1420" y="280"/><di:waypoint x="1480" y="280"/></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="f10_di" bpmnElement="f10"><di:waypoint x="1580" y="280"/><di:waypoint x="1640" y="280"/></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f11_di" bpmnElement="f11"><di:waypoint x="1665" y="255"/><di:waypoint x="1665" y="198"/><di:waypoint x="1750" y="198"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f11_di" bpmnElement="f11"><di:waypoint x="1665" y="255"/><di:waypoint x="1665" y="198"/><di:waypoint x="1750" y="198"/><bpmndi:BPMNLabel><dc:Bounds x="1698" y="178" width="20" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="fDeclined_di" bpmnElement="fDeclined"><di:waypoint x="1665" y="305"/><di:waypoint x="1665" y="378"/><di:waypoint x="1750" y="378"/></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="f13_di" bpmnElement="f13"><di:waypoint x="1050" y="338"/><di:waypoint x="1050" y="388"/><di:waypoint x="1132" y="388"/></bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>

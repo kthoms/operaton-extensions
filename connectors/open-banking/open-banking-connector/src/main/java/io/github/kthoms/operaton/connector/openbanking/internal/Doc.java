@@ -33,17 +33,33 @@ final class Doc {
     static Map<String, Object> requiredObject(String context, Map<String, Object> from, String key) {
         Map<String, Object> value = object(context, from, key);
         if (value == null) {
-            throw new OpenBankingException(context + ": the answer of the provider has no '" + key + "'");
+            throw missing(context, key);
         }
         return value;
     }
 
-    /** The objects of the array under {@code key}; an absent key is an empty list (the providers omit empty lists). */
+    /**
+     * The objects of the array under {@code key}; fails when absent. An answer without an array the API reference
+     * always sends is a changed or broken answer, never an empty list (an empty list decides behaviour: no earlier
+     * requisition, no consent, no account).
+     */
+    static List<Map<String, Object>> requiredObjects(String context, Map<String, Object> from, String key) {
+        List<Map<String, Object>> value = optionalObjects(context, from, key);
+        if (value == null) {
+            throw missing(context, key);
+        }
+        return value;
+    }
+
+    /**
+     * The objects of the array under {@code key}, or {@code null} when absent. Only for a field the provider's API
+     * reference marks optional; the caller cites that reference.
+     */
     @SuppressWarnings("unchecked")
-    static List<Map<String, Object>> objects(String context, Map<String, Object> from, String key) {
+    static List<Map<String, Object>> optionalObjects(String context, Map<String, Object> from, String key) {
         Object value = from.get(key);
         if (value == null) {
-            return List.of();
+            return null;
         }
         if (!(value instanceof List<?> list)) {
             throw wrongType(context, key, "an array");
@@ -56,11 +72,23 @@ final class Doc {
         return (List<Map<String, Object>>) list;
     }
 
-    /** The strings of the array under {@code key}; empty when absent. */
-    static List<String> strings(String context, Map<String, Object> from, String key) {
+    /** The strings of the array under {@code key}; fails when absent (see {@link #requiredObjects}). */
+    static List<String> requiredStrings(String context, Map<String, Object> from, String key) {
+        List<String> value = optionalStrings(context, from, key);
+        if (value == null) {
+            throw missing(context, key);
+        }
+        return value;
+    }
+
+    /**
+     * The strings of the array under {@code key}, or {@code null} when absent. Only for a field the provider's API
+     * reference marks optional; the caller cites that reference.
+     */
+    static List<String> optionalStrings(String context, Map<String, Object> from, String key) {
         Object value = from.get(key);
         if (value == null) {
-            return List.of();
+            return null;
         }
         if (!(value instanceof List<?> list)) {
             throw wrongType(context, key, "an array");
@@ -90,7 +118,7 @@ final class Doc {
     static String requiredText(String context, Map<String, Object> from, String key) {
         String value = text(context, from, key);
         if (value == null) {
-            throw new OpenBankingException(context + ": the answer of the provider has no '" + key + "'");
+            throw missing(context, key);
         }
         return value;
     }
@@ -102,6 +130,10 @@ final class Doc {
         } catch (DateTimeParseException e) {
             throw new OpenBankingException(context + ": the provider reported '" + key + "' that is no timestamp");
         }
+    }
+
+    private static OpenBankingException missing(String context, String key) {
+        return new OpenBankingException(context + ": the answer of the provider has no '" + key + "'");
     }
 
     private static OpenBankingException wrongType(String context, String key, String expected) {

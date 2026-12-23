@@ -90,6 +90,31 @@ Every operation exists as a connector (`open-banking-<operation>`, input and out
 | Consent expiry | `open-banking-consent-expiry` | `consentId`, `renewBeforeDays` (default 7), `credentialsId` (Tink) | `expiresAt`, `expired`, `daysRemaining`, `renewalDueAt`, `status` |
 | Renew consent | `open-banking-consent-renew` | `consentId`, `redirect`, `reference`, `credentialsId` (Tink) | new `consentId`, `previousConsentId`, `link`, `status` |
 
+The parameters, as the code checks them (a text parameter is at most 2048 characters; blank counts as absent; a parameter an operation or provider does not take fails the call instead of being ignored):
+
+| Parameter | Operations | Type | Required | Default | Bounds |
+|---|---|---|---|---|---|
+| `connection` | all | text | no | `default-connection`, or the only connection | a configured connection name |
+| `bpmnErrorOn` | all | text, comma or semicolon separated | no | none (every failure is an incident) | `CONSENT_EXPIRED`, `CONSENT_NOT_GRANTED` |
+| `country` | institutions-list | text | yes | | two letters |
+| `includeTestProviders` | institutions-list (Tink only) | boolean | no | `false` | |
+| `institution` | consent-create | id | GoCardless: yes; Tink: no (preselects the bank) | | 1-128 of `A-Z a-z 0-9 _ . -`, not only dots |
+| `redirect` | consent-create, consent-renew | URL | yes; GoCardless consent-renew: no | GoCardless consent-renew: the redirect of the consent it renews | absolute `http(s)` URL with a host, at most 1024 characters, no credentials or fragment |
+| `reference` | consent-create, consent-renew (GoCardless only) | text | GoCardless: no; Tink: yes | GoCardless: derived from the job (outside a job it is required) | GoCardless: 1-256 printable ASCII characters, no whitespace, on renew different from the old consent's; Tink: 1-64 of `a-z 0-9 -` (the external user id) |
+| `userLanguage` | consent-create (GoCardless only) | text | no | not sent (the provider's default) | two letters (ISO 639-1) |
+| `maxHistoricalDays` | consent-create (GoCardless only) | whole number | no | `90` | 1-730 |
+| `accessValidForDays` | consent-create (GoCardless only) | whole number | no | `90` | 1-730 |
+| `accountSelection` | consent-create (GoCardless only) | boolean | no | `false` | |
+| `consentId` | consent-status, accounts-list, balances-read, transactions-read, consent-expiry, consent-renew | id | yes | | GoCardless: 1-128 of `A-Z a-z 0-9 _ . -`, not only dots; Tink: 1-64 of `a-z 0-9 -` |
+| `accountId` | balances-read, transactions-read | id | yes | | 1-128 of `A-Z a-z 0-9 _ . -`, not only dots; must belong to the consent |
+| `includeDetails` | accounts-list (GoCardless only) | boolean | no | `false` | |
+| `dateFrom`, `dateTo` | transactions-read | date `yyyy-MM-dd` | no | not sent (the provider's default range) | `dateFrom` not after `dateTo` |
+| `maxTransactions` | transactions-read | whole number | no | the connection's `max-transactions` (1000) | 1 to `max-transactions` (at most 10000) |
+| `allowTruncation` | transactions-read | boolean | no | `false` (more transactions than allowed fail) | |
+| `renewBeforeDays` | consent-expiry | whole number | no | `7` | 0-365 |
+| `credentialsId` | consent-expiry, consent-renew (Tink only) | id | no | the linked or expired consent that expires first | 1-128 of `A-Z a-z 0-9 _ . -`, not only dots |
+| `resultPrefix` | all delegates | text | no | `openBanking` | |
+
 Every result also has `provider` (`gocardless` or `tink`). A connector task that asks the applicant for consent and then reads the balances:
 
 ```xml
@@ -257,6 +282,19 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 ![Loan application](example/src/main/resources/bpmn/loan-application.png)
 
+Run it from the extension's root, which has its own Maven Wrapper (JDK 21 and Docker; the compose file starts PostgreSQL and WireMock with the mappings of `example/wiremock/mappings`):
+
+```bash
+cd connectors/open-banking
+docker compose -f example/compose.yaml up -d --wait
+./mvnw install -Dmaven.test.skip
+./mvnw -pl example spring-boot:run
+# Cockpit / Tasklist: http://localhost:8080 (demo / demo)
+./mvnw verify   # the extension's tests and the example's LoanApplicationIT (Testcontainers)
+```
+
+The walkthrough, including the two error paths, is in [`example/README.md`](example/README.md).
+
 ## Development
 
 ```bash
@@ -265,9 +303,9 @@ cd connectors/open-banking   # the extension's root, with its own Maven Wrapper
 ./mvnw -B -pl open-banking-connector -am verify -Doperaton.version=2.0.0   # another Operaton version
 ```
 
-**API versions.** The tests follow GoCardless Bank Account Data API v2 and Tink API v1 (OAuth, users, providers) with data v2 (accounts, balances, transactions), stubbed with WireMock; neither provider is called with real credentials.
+**API versions.** The tests follow GoCardless Bank Account Data API v2 and Tink API v1 (OAuth, users, providers) with data v2 (accounts, balances, transactions), stubbed with WireMock; neither provider is called with real credentials. GoCardless Bank Account Data and Tink are hosted APIs with no emulator or container image, so the tests stub them with WireMock; the fixtures follow the API references listed below, not recorded responses.
 
-**Tests.** Three rounds, all against WireMock in the response shapes of the providers' public API references, on a real embedded engine (H2) for the connectors and delegates: the happy paths of every operation for both providers (`GoCardlessApiTest`, `TinkApiTest`, `OpenBankingEngineTest`, the starter's `OpenBankingAutoConfigurationTest`), bad input and configuration (`InputValidationTest`, `ConfigurationTest`, `JsonTest`), and provider failures: `429` with and without a usable `Retry-After`, `5xx`, timeouts including a stalled body, oversized answers, a lost answer to a creating request followed by the job retry (`ProviderFailureTest`, and on the engine with a real failed and retried job in `OpenBankingEngineTest`). `EveryOperationEngineTest` runs every operation from BPMN, as connector and as delegate; `IdempotencyKeyTableTest` checks the derived keys for parallel multi-instance tasks, loops, called processes, the receivers of a signal and a timer start, including a failed and retried job; `OpenBankingEngineWithoutJsonSerializerTest` and `SharedEnginePluginTest` cover an engine without Spin and the shared-engine plugin subclass. The example's `LoanApplicationIT` runs the whole process on PostgreSQL and WireMock in Testcontainers.
+**Tests.** Three rounds, all against WireMock in the response shapes of the providers' public API references, on a real embedded engine (H2) for the connectors and delegates: the happy paths of every operation for both providers (`GoCardlessApiTest`, `TinkApiTest`, `OpenBankingEngineTest`, the starter's `OpenBankingAutoConfigurationTest`), bad input and configuration (`InputValidationTest`, `ConfigurationTest`, `JsonTest`), answers that lack an array the API reference always sends, which fail naming the operation and the key instead of reading as an empty list (`MissingArrayTest`, one row per site), and provider failures: `429` with and without a usable `Retry-After`, `5xx`, timeouts including a stalled body, oversized answers, a lost answer to a creating request followed by the job retry (`ProviderFailureTest`, and on the engine with a real failed and retried job in `OpenBankingEngineTest`). `EveryOperationEngineTest` runs every operation from BPMN, as connector and as delegate; `IdempotencyKeyTableTest` checks the derived keys for parallel multi-instance tasks, loops, called processes, the receivers of a signal and a timer start, including a failed and retried job; `OpenBankingEngineWithoutJsonSerializerTest` and `SharedEnginePluginTest` cover an engine without Spin and the shared-engine plugin subclass. The example's `LoanApplicationIT` runs the whole process on PostgreSQL and WireMock in Testcontainers.
 
 **API references** the response shapes come from:
 
@@ -290,21 +328,18 @@ cd connectors/open-banking   # the extension's root, with its own Maven Wrapper
 
 ### Internal API
 
-These engine implementation classes (not public API) are used; each exists with the same signature in every declared minor, which the build verifies:
-
-`DbEntityCache#isTransient` (reached through `CommandContext#getDbEntityManager` and `DbEntityManager#getDbEntityCache`) is in the table below. Verified on 2.0, 2.1, 2.2.
+These engine implementation classes (not public API) are used; each exists with the same signature in every declared minor (2.0, 2.1, 2.2), which the build verifies by compiling and running the engine tests against each pinned version. Checked against `grep -rn "org.operaton.bpm.engine.impl" */src/main` and the method chains that reach classes without an import (`DbEntityManager`, `DbEntityCache`).
 
 | Class | Used for | Where |
 |---|---|---|
-| `org.operaton.bpm.engine.impl.context.Context`, `BpmnExecutionContext` | the command context and the executing activity of a connector call | `internal/CallContext.java` |
-| `org.operaton.bpm.engine.impl.interceptor.CommandContext#getCurrentJob`, `#getDbEntityManager` | the job a call runs in | `internal/CallContext.java` |
-| `org.operaton.bpm.engine.impl.db.entitymanager.cache.DbEntityCache#isTransient` | whether the root instance was created in this job (the key's anchor) | `internal/CallContext.java` |
-| `org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity`, `JobEntity` | the process levels, loop counters and super executions of the path | `internal/CallContext.java`, `delegate/AbstractOpenBankingDelegate.java` |
-| `org.operaton.bpm.engine.impl.core.variable.mapping.IoMapping` | the delegate's input parameters | `delegate/AbstractOpenBankingDelegate.java` |
-| `org.operaton.bpm.engine.impl.core.variable.mapping.InputParameter` | the names of those input parameters | `delegate/AbstractOpenBankingDelegate.java` |
-| `org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl` | the variable serializers (is Spin JSON there?), the engine's plugins | `delegate/LongText.java`, `delegate/AbstractOpenBankingDelegate.java`, `OpenBankingPlugin.java`, `OpenBankingRegistry.java` |
+| `org.operaton.bpm.engine.impl.context.Context` | the command context, the executing activity of a connector call, the running engine's configuration | `internal/CallContext.java`, `OpenBankingRegistry.java`, `delegate/AbstractOpenBankingDelegate.java` |
+| `org.operaton.bpm.engine.impl.context.BpmnExecutionContext` | the execution a connector call runs in | `internal/CallContext.java` |
+| `org.operaton.bpm.engine.impl.interceptor.CommandContext` (`#getCurrentJob`, `#getDbEntityManager`) | the job a call runs in; the weak key of the per-run pass counter | `internal/CallContext.java`, `internal/PassCounter.java` |
+| `org.operaton.bpm.engine.impl.db.entitymanager.DbEntityManager#getDbEntityCache`, `org.operaton.bpm.engine.impl.db.entitymanager.cache.DbEntityCache#isTransient` | whether the root instance was created in this job (the key's anchor) | `internal/CallContext.java` |
+| `org.operaton.bpm.engine.impl.persistence.entity.JobEntity` | the job of the call | `internal/CallContext.java` |
+| `org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity` | the process levels, loop counters and super executions of the path; the activity of a delegate | `internal/CallContext.java`, `delegate/AbstractOpenBankingDelegate.java` |
+| `org.operaton.bpm.engine.impl.core.variable.mapping.IoMapping`, `InputParameter` | the names of the delegate's input parameters | `delegate/AbstractOpenBankingDelegate.java` |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl` | the variable serializers (is Spin JSON there?), the engine's plugins, the job executor | `delegate/LongText.java`, `delegate/AbstractOpenBankingDelegate.java`, `OpenBankingPlugin.java`, `OpenBankingRegistry.java` |
 | `org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin`, `ProcessEnginePlugin`, `CompositeProcessEnginePlugin` | the plugin itself, and finding it in the running engine | `OpenBankingPlugin.java`, `OpenBankingRegistry.java` |
 | `org.operaton.bpm.engine.impl.jobexecutor.JobExecutor` | the job lock time the call times are compared with | `OpenBankingPlugin.java` |
-| `org.operaton.bpm.engine.impl.context.Context` | the running engine's configuration | `OpenBankingRegistry.java`, `delegate/AbstractOpenBankingDelegate.java` |
-| `org.operaton.bpm.engine.impl.interceptor.CommandContext` | the weak key of the per-run pass counter | `internal/PassCounter.java`, `internal/CallContext.java` |
 | `org.operaton.connect.impl.AbstractConnector`, `AbstractConnectorRequest`, `AbstractConnectorResponse`, `AbstractRequestInvocation` | the base classes of the connector, its request and response | `connector/OpenBankingConnector.java`, `connector/OpenBankingRequest.java`, `connector/OpenBankingResponse.java` |

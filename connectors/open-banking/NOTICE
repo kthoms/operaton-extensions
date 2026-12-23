@@ -25,5 +25,6 @@ Source: https://github.com/cibseven/cibseven/blob/v3.0.0/NOTICE
 
 Ported files (original header kept, "Ported from" line added):
 - open-banking-connector/src/main/java/io/github/kthoms/operaton/connector/openbanking/delegate/LongText.java
-  (from AgentResponseImpl via connectors/notion delegate/LongText.java and connectors/ai-llm internal/LongText.java:
+  (from AgentResponseImpl via connectors/stripe delegate/LongText.java, connectors/notion delegate/LongText.java and
+  connectors/ai-llm internal/LongText.java:
   texts over the string-variable-limit stored as JSON object values)

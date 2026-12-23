@@ -99,7 +99,7 @@ public final class TinkApi implements BankingApi {
                                 + "?includeTestProviders=" + test)
                 .body();
         List<Map<String, Object>> institutions = new ArrayList<>();
-        for (Map<String, Object> item : Doc.objects(op.id(), body, "providers")) {
+        for (Map<String, Object> item : Doc.requiredObjects(op.id(), body, "providers")) {
             Map<String, Object> out = Results.map();
             out.put("id", Doc.requiredText(op.id(), item, "name"));
             out.put("name", Doc.requiredText(op.id(), item, "displayName"));
@@ -179,13 +179,13 @@ public final class TinkApi implements BankingApi {
                 aggregate = status;
                 providerStatus = (String) consent.get("providerStatus");
             }
-            for (String id : Doc.strings(op.id(), consent, "accountIds")) {
+            for (String id : Doc.requiredStrings(op.id(), consent, "accountIds")) {
                 if (!accounts.contains(id)) {
                     accounts.add(id);
                 }
             }
             Map<String, Object> view = new LinkedHashMap<>(consent);
-            view.put("accountIds", String.join(",", Doc.strings(op.id(), consent, "accountIds")));
+            view.put("accountIds", String.join(",", Doc.requiredStrings(op.id(), consent, "accountIds")));
             shown.add(view);
         }
         result.put("status", aggregate);
@@ -260,7 +260,7 @@ public final class TinkApi implements BankingApi {
                             token,
                             "/data/v2/accounts" + (pageToken == null ? "" : "?pageToken=" + Http.encode(pageToken)))
                     .body();
-            for (Map<String, Object> item : Doc.objects(op.id(), body, "accounts")) {
+            for (Map<String, Object> item : Doc.requiredObjects(op.id(), body, "accounts")) {
                 accounts.add(account(op, item));
             }
             pageToken = Doc.text(op.id(), body, "nextPageToken");
@@ -381,7 +381,7 @@ public final class TinkApi implements BankingApi {
                 path.append("&pageToken=").append(Http.encode(pageToken));
             }
             Map<String, Object> body = get(op, token, path.toString()).body();
-            for (Map<String, Object> item : Doc.objects(op.id(), body, "transactions")) {
+            for (Map<String, Object> item : Doc.requiredObjects(op.id(), body, "transactions")) {
                 all.add(transaction(op, item));
             }
             pageToken = Doc.text(op.id(), body, "nextPageToken");
@@ -452,14 +452,14 @@ public final class TinkApi implements BankingApi {
         Map<String, Object> body =
                 get(op, Auth.user(externalUserId), "/api/v1/provider-consents").body();
         List<Map<String, Object>> consents = new ArrayList<>();
-        for (Map<String, Object> item : Doc.objects(op.id(), body, "providerConsents")) {
+        for (Map<String, Object> item : Doc.requiredObjects(op.id(), body, "providerConsents")) {
             Map<String, Object> out = Results.map();
             out.put("credentialsId", Doc.requiredText(op.id(), item, "credentialsId"));
             Results.putIfPresent(out, "providerName", Doc.text(op.id(), item, "providerName"));
             String providerStatus = Doc.requiredText(op.id(), item, "status");
             out.put("providerStatus", providerStatus);
             out.put("status", status(op, providerStatus));
-            out.put("accountIds", Doc.strings(op.id(), item, "accountIds"));
+            out.put("accountIds", Doc.requiredStrings(op.id(), item, "accountIds"));
             String expiry = Doc.text(op.id(), item, "sessionExpiryDate");
             if (expiry != null) {
                 try {
@@ -517,7 +517,7 @@ public final class TinkApi implements BankingApi {
         boolean expired = false;
         for (Map<String, Object> consent : consents) {
             boolean holds = accountId == null
-                    || Doc.strings(op.id(), consent, "accountIds").contains(accountId);
+                    || Doc.requiredStrings(op.id(), consent, "accountIds").contains(accountId);
             if (!holds) {
                 continue;
             }
@@ -528,7 +528,8 @@ public final class TinkApi implements BankingApi {
         }
         if (accountId != null
                 && consents.stream()
-                        .noneMatch(c -> Doc.strings(op.id(), c, "accountIds").contains(accountId))) {
+                        .noneMatch(c ->
+                                Doc.requiredStrings(op.id(), c, "accountIds").contains(accountId))) {
             throw new OpenBankingException(
                     op.id() + ": the account '" + accountId + "' does not belong to the consent");
         }

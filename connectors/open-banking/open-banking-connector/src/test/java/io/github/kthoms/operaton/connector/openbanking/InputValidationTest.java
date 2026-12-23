@@ -224,6 +224,18 @@ class InputValidationTest {
                         "accessValidForDays",
                         0))
                 .hasMessageContaining("accessValidForDays");
+        assertThatThrownBy(() -> run(
+                        gc,
+                        OpenBankingAction.CONSENT_CREATE,
+                        "institution",
+                        INST,
+                        "reference",
+                        "r",
+                        "redirect",
+                        "https://app.example.com/x",
+                        "userLanguage",
+                        "eng"))
+                .hasMessageContaining("'userLanguage' must be a two-letter language code");
         assertThatThrownBy(() -> run(gc, OpenBankingAction.CONSENT_EXPIRY, "consentId", REQ, "renewBeforeDays", -1))
                 .hasMessageContaining("renewBeforeDays");
         nothingSent();
