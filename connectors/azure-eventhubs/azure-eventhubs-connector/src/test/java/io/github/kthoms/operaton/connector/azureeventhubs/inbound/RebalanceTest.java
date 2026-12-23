@@ -83,7 +83,7 @@ class RebalanceTest {
 
     @Test
     @Deployment(resources = "bpmn/recording-start.bpmn")
-    void twoConsumersShareThePartitionsHandleEachEventOnceAndOneTakesOverWhenTheOtherStops() {
+    void twoConsumersShareThePartitionsHandleSettledEventsOnceAndOneTakesOverWhenTheOtherStops() {
         String token = "reb-" + UUID.randomUUID().toString().substring(0, 8);
         EventHubsProcessConsumer first = consumer();
         EventHubsProcessConsumer second = consumer();
@@ -108,7 +108,17 @@ class RebalanceTest {
                     .as("events handled by the second consumer")
                     .isPositive();
             await().atMost(Duration.ofSeconds(90)).until(() -> keys.stream().allMatch(k -> instances(k) >= 1));
-            assertThat(keys).allSatisfy(k -> assertThat(instances(k)).as(k).isEqualTo(1));
+            // While the balancing hands a partition from one consumer to the other, both can handle the same event at
+            // the same time: the duplicate check of each does not see the other's uncommitted instance (README,
+            // "Duplicates": racing instances are not covered). So these events only arrive at least once.
+
+            // Settled (each consumer owns one partition): every event is handled exactly once.
+            List<String> settled = new ArrayList<>();
+            for (int i = 0; i < 6; i++) {
+                settled.add(send(token, 500 + i));
+            }
+            await().atMost(Duration.ofSeconds(90)).until(() -> settled.stream().allMatch(k -> instances(k) >= 1));
+            assertThat(settled).allSatisfy(k -> assertThat(instances(k)).as(k).isEqualTo(1));
 
             // the first one stops: the second takes over its partition at the last checkpoint
             first.close();
@@ -118,7 +128,8 @@ class RebalanceTest {
             }
             await().atMost(Duration.ofSeconds(120)).until(() -> later.stream().allMatch(k -> instances(k) >= 1));
             assertThat(later).allSatisfy(k -> assertThat(instances(k)).as(k).isEqualTo(1));
-            assertThat(keys).allSatisfy(k -> assertThat(instances(k)).as(k).isEqualTo(1));
+            // the takeover starts at the last checkpoint: what the first consumer handled is not started again
+            assertThat(settled).allSatisfy(k -> assertThat(instances(k)).as(k).isEqualTo(1));
         } finally {
             first.close();
             second.close();
