@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Local services for running the example: docker compose up -d --wait
 # PostgreSQL 5432 and n8n 5678 (http://localhost:5678) with the workflow n8n/onboarding.workflow.json imported
 # and active. n8n calls the application back on http://host.docker.internal:8080/operaton-n8n/callback.

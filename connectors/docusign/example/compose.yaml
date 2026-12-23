@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Local services for running the example: docker compose -f example/compose.yaml up -d --wait
 # DocuSign has no local server: "docusign" is a WireMock stand-in with canned answers (see wiremock/mappings).
 # Throwaway credentials, public: the ports are published on the loopback interface only.

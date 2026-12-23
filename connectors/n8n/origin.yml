@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Upstream source of this port; read by tools/backport/backport_check.py.
 # See docs/conventions/licensing-and-attribution.md#ports-and-direct-copies.
 # Only LongText is ported (from connect/ai-agent AgentResponseImpl, via connectors/ai-llm and connectors/notion); the check tracks the

@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Local services for running the example: docker compose -f example/compose.yaml up -d --wait
 # PostgreSQL on 5432 and a WireMock server on http://localhost:8089 that plays GoCardless Bank Account Data with the
 # response shapes of its API reference (example/wiremock/mappings). Skip the "gocardless" service and set

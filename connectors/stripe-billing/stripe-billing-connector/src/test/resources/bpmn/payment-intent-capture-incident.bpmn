@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_payment-intent-capture-incident" targetNamespace="http://operaton.org/extensions/stripe-billing/test">
   <!-- No bpmnErrorOn: every Stripe failure fails the job, and the retry must repeat the call with the same key -->
   <bpmn:process id="payment-intent-capture-incident" isExecutable="true" operaton:historyTimeToLive="P1D">
