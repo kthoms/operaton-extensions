@@ -291,7 +291,7 @@ jobs:
         if: matrix.build == 'maven'
         run: |
           # a *-bridge extension's verification modules test against the shared generator (tools/bridge-generator),
-          # which is not a child of the extension's aggregator: -am -amd on the extension alone leaves it out
+          # which -pl <extension> -am -amd does not select (the aggregator lists it, but -pl picks only the named project)
           PROJECTS="$EXT"
           case "$EXT" in
             plugins/*-bridge) PROJECTS="$EXT,tools/bridge-generator" ;;

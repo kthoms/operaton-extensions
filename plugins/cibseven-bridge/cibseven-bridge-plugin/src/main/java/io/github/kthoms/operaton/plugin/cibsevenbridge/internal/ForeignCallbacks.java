@@ -80,16 +80,19 @@ final class ForeignCallbacks {
                     firstFailure = notHere;
                 }
             } catch (LinkageError linkage) {
-                // a later class loader may still link the class: fail only when none does
-                if (linkageFailure == null) {
-                    linkageFailure = linkage;
+                // a later class loader may still link the class: fail only when none does. Only a missing CIB seven
+                // type is the bridge's to report; any other linkage error is left to Operaton, as without the bridge.
+                if (missingForeignType(linkage) != null) {
+                    if (linkageFailure == null) {
+                        linkageFailure = linkage;
+                    }
+                } else if (firstFailure == null) {
+                    firstFailure = linkage;
                 }
             }
         }
         if (linkageFailure != null) {
-            String missing = linkageFailure instanceof NoClassDefFoundError && linkageFailure.getMessage() != null
-                    ? linkageFailure.getMessage().replace('/', '.')
-                    : linkageFailure.toString();
+            String missing = missingForeignType(linkageFailure);
             throw new ProcessEngineException(
                     "CIB seven bridge: class " + className + " of element " + elementId
                             + " cannot be linked at deployment, a type it needs is missing: " + missing
@@ -102,6 +105,17 @@ final class ForeignCallbacks {
                 elementId,
                 firstFailure == null ? "no class loader available" : firstFailure.toString());
         return false;
+    }
+
+    /** The CIB seven type a linkage error names as missing, or {@code null} when it names none. */
+    private static String missingForeignType(LinkageError linkage) {
+        if (linkage instanceof NoClassDefFoundError && linkage.getMessage() != null) {
+            String missing = linkage.getMessage().replace('/', '.');
+            if (missing.startsWith("org.cibseven.")) {
+                return missing;
+            }
+        }
+        return null;
     }
 
     private static List<ClassLoader> engineClassLoaders() {

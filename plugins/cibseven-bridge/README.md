@@ -335,13 +335,17 @@ the decision service (`foreign-references.txt` names the type and `ProcessEngine
 
 Other members that are not backed:
 
-- Writable CIB seven identity providers (`WritableIdentityProvider`): the engine fails at start with "not implemented in
-  the CIB seven bridge: writable identity providers (<provider type>)"; only read-only providers (such as Keycloak) are backed.
-- A CIB seven class that none of the engine's class loaders can link (it needs a type the bridge does not provide)
-  fails its deployment with a
-  `ProcessEngineException` "CIB seven bridge: class <class> of element <id> cannot be linked at deployment, a type it
-  needs is missing: <type>; the CIB seven bridge does not provide it" (the class is loaded, without running its static
-  initializer, when the process is deployed; a class that cannot be found at all is left to Operaton as before).
+- Writable CIB seven identity providers: the bridge does not provide `WritableIdentityProvider`, so a writable
+  provider class fails with a `NoClassDefFoundError` naming that type when it is loaded. Should the type reach the
+  bridge anyway (the CIB seven engine on the class path, which the bridge's Enforcer rule bans), the engine fails at
+  start with `not implemented in the CIB seven bridge: writable identity providers (<provider type>)`. Only read-only
+  providers (such as Keycloak) are backed.
+- A CIB seven class that none of the engine's class loaders can link because it needs a CIB seven type the bridge
+  does not provide fails its deployment with a `ProcessEngineException`: `CIB seven bridge: class <class> of element
+  <id> cannot be linked at deployment, a type it needs is missing: <type>; the CIB seven bridge does not provide it`.
+  The class is loaded, without running its static initializer, when the process is deployed. A class that cannot be
+  found at all, and any other linkage error (a missing non-CIB seven type, a class file version), is left to Operaton
+  exactly as without the bridge.
 - Members of a CIB seven type that no listed extension calls throw `UnsupportedOperationException("not implemented in the CIB seven
   bridge: <Type>#<method>")`, built in one place (`NotImplemented.of`).
 - `IoMapping` parameters and the on-parts and if-part of `CmmnSentryDeclaration`: the listeners receive the objects, but
@@ -493,8 +497,8 @@ The tests that need an external system (Keycloak, Mailpit) run it with Testconta
 Colima, Testcontainers' Ryuk container cannot mount the Docker socket: run with `TESTCONTAINERS_RYUK_DISABLED=true`, or
 point Testcontainers at the socket inside the VM with `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`.
 Run against one Operaton version with `-Doperaton.version=<x.y.z>` (the versions are in
-`compatibility/operaton-<minor>/pom.xml` at the repository's root), one run per declared minor, from the repository's root, with the shared generator (`tools/bridge-generator`, not a child of the
-extension's aggregator when `-pl` selects modules) as CI does:
+`compatibility/operaton-<minor>/pom.xml` at the repository's root), one run per declared minor, from the repository's root, with the shared generator (`tools/bridge-generator`: the extension's aggregator lists it as a module, but `-pl <extension> -am -amd` does
+not select it) as CI does:
 
 ```bash
 ./mvnw -B -pl plugins/cibseven-bridge,tools/bridge-generator -am -amd verify -Doperaton.version=2.1.6

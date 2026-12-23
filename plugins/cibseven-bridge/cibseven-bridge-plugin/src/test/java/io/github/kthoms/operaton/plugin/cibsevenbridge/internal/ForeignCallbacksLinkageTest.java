@@ -13,18 +13,24 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.operaton.bpm.engine.ProcessEngineException;
 
-/** The class loaders are tried in Operaton's order; a class no loader can link fails loudly, naming the type. */
+/**
+ * The class loaders are tried in Operaton's order; a class no loader can link because a CIB seven type is missing fails
+ * loudly, naming the type; any other linkage error is left to Operaton.
+ */
 class ForeignCallbacksLinkageTest {
 
-    /** Defines {@code reference.NeedsMissingType} itself and cannot see {@code reference.MissingType}. */
+    /** Defines {@code reference.NeedsMissingType} itself and cannot see the type named {@code hidden}. */
     private static final class HidingLoader extends ClassLoader {
-        HidingLoader() {
+        private final String hidden;
+
+        HidingLoader(String hidden) {
             super(ForeignCallbacksLinkageTest.class.getClassLoader());
+            this.hidden = hidden;
         }
 
         @Override
         protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
-            if (name.equals("reference.MissingType")) {
+            if (name.equals(hidden)) {
                 throw new ClassNotFoundException(name);
             }
             if (name.equals("reference.NeedsMissingType")) {
@@ -45,17 +51,19 @@ class ForeignCallbacksLinkageTest {
         }
     }
 
+    private static final String CIBSEVEN_TYPE = "org.cibseven.bpm.engine.delegate.JavaDelegate";
+
     @Test
-    void aClassNoLoaderCanLinkFailsNamingTheMissingType() {
+    void aClassNoLoaderCanLinkFailsNamingTheMissingCibsevenType() {
         assertThatThrownBy(() -> ForeignCallbacks.isForeignClass(
                         "reference.NeedsMissingType",
                         ForeignCallbacks.Kind.ACTIVITY_BEHAVIOR,
                         "work",
-                        List.of(new HidingLoader())))
+                        List.of(new HidingLoader(CIBSEVEN_TYPE))))
                 .isInstanceOf(ProcessEngineException.class)
                 .hasMessage("CIB seven bridge: class reference.NeedsMissingType of element work cannot be linked at"
-                        + " deployment, a type it needs is missing: reference.MissingType; the CIB seven bridge does"
-                        + " not provide it")
+                        + " deployment, a type it needs is missing: org.cibseven.bpm.engine.delegate.JavaDelegate;"
+                        + " the CIB seven bridge does not provide it")
                 .hasCauseInstanceOf(NoClassDefFoundError.class);
     }
 
@@ -65,8 +73,18 @@ class ForeignCallbacksLinkageTest {
                         "reference.NeedsMissingType",
                         ForeignCallbacks.Kind.ACTIVITY_BEHAVIOR,
                         "work",
-                        List.of(new HidingLoader(), ForeignCallbacksLinkageTest.class.getClassLoader())))
+                        List.of(new HidingLoader(CIBSEVEN_TYPE), ForeignCallbacksLinkageTest.class.getClassLoader())))
                 .isTrue();
+    }
+
+    @Test
+    void aMissingTypeThatIsNotCibsevenIsLeftToOperatonAsWithoutTheBridge() {
+        assertThat(ForeignCallbacks.isForeignClass(
+                        "reference.NeedsMissingType",
+                        ForeignCallbacks.Kind.ACTIVITY_BEHAVIOR,
+                        "work",
+                        List.of(new HidingLoader("reference.MissingType"))))
+                .isFalse();
     }
 
     @Test
@@ -75,7 +93,7 @@ class ForeignCallbacksLinkageTest {
                         "reference.DoesNotExist",
                         ForeignCallbacks.Kind.ACTIVITY_BEHAVIOR,
                         "work",
-                        List.of(new HidingLoader())))
+                        List.of(new HidingLoader(CIBSEVEN_TYPE))))
                 .isFalse();
     }
 }

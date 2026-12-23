@@ -209,6 +209,7 @@ updates:
   # ---------------------------------------------------------------- release: Java
   # The release branch holds every released extension at its latest released minor line (and the
   # not yet released ones as carried from main): minor and patch updates only, no major.
+  # tools/bridge-generator is not listed here: it is not on the release branch until a bridge is released.
   - package-ecosystem: "maven"
     directories:
       - "/parent"
