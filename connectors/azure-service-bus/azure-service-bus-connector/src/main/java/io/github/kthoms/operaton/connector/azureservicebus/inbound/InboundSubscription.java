@@ -33,6 +33,25 @@ public final class InboundSubscription {
     /** The longest business key: the width of the engine's business key column. */
     public static final int MAX_BUSINESS_KEY_LENGTH = 255;
 
+    /**
+     * The largest {@code maxBodyBytes}: 100 MB, the largest message Service Bus accepts (Premium tier; Standard allows
+     * 256 KB), see https://learn.microsoft.com/azure/service-bus-messaging/service-bus-quotas. No message the service
+     * delivers can be larger.
+     */
+    public static final long MAX_MAX_BODY_BYTES = 100_000_000L;
+
+    /**
+     * The largest {@code prefetchCount}: an operational ceiling, the same as the Event Hubs connector's. The SDK sets
+     * no maximum, but every prefetched message is locked at the service while it waits and its lock is not renewed.
+     */
+    public static final int MAX_PREFETCH_COUNT = 8000;
+
+    /**
+     * The largest {@code concurrency} and {@code maxConcurrentSessions}: an operational ceiling, the SDK sets no
+     * maximum. Each is a handler thread (and an engine transaction) held at once.
+     */
+    public static final int MAX_CONCURRENCY = 1000;
+
     /** The default of {@link #maxBodyBytes()}: 10 MiB. */
     public static final long DEFAULT_MAX_BODY_BYTES = 10L * 1024 * 1024;
 
@@ -116,8 +135,8 @@ public final class InboundSubscription {
                 throw invalid(name, "source '%s' needs JSON, but bodyFormat is TEXT".formatted(source));
             }
         }
-        if (b.concurrency < 1) {
-            throw invalid(name, "concurrency must be at least 1");
+        if (b.concurrency < 1 || b.concurrency > MAX_CONCURRENCY) {
+            throw invalid(name, "concurrency must be between 1 and " + MAX_CONCURRENCY + ", was " + b.concurrency);
         }
         if (b.sessions && b.concurrency != 1) {
             // the client's concurrency is per session: more than one handler would take the messages of one session
@@ -128,39 +147,46 @@ public final class InboundSubscription {
                             + " concurrency must be 1, use maxConcurrentSessions to serve several sessions at once");
         }
         this.concurrency = b.concurrency;
-        if (b.prefetchCount < 0) {
-            throw invalid(name, "prefetchCount must not be negative");
+        if (b.prefetchCount < 0 || b.prefetchCount > MAX_PREFETCH_COUNT) {
+            throw invalid(
+                    name, "prefetch-count must be between 0 and " + MAX_PREFETCH_COUNT + ", was " + b.prefetchCount);
         }
         this.prefetchCount = b.prefetchCount;
         if (b.maxLockRenewal == null
                 || b.maxLockRenewal.isNegative()
                 || b.maxLockRenewal.compareTo(Duration.ofHours(24)) > 0) {
-            throw invalid(name, "maxLockRenewal must be between 0 (no renewal) and 24 hours");
+            throw invalid(name, "max-lock-renewal must be between 0 (no renewal) and 24 hours");
         }
         this.maxLockRenewal = b.maxLockRenewal;
         if (b.retryBackoff == null || b.retryBackoff.isNegative()) {
-            throw invalid(name, "retryBackoff must not be negative");
+            throw invalid(name, "retry-backoff must not be negative");
         }
         if (b.retryBackoff.compareTo(b.maxLockRenewal) > 0) {
             // the message is held for the backoff with its lock renewed; without renewal the lock would expire
             throw invalid(
                     name,
-                    ("retryBackoff (%s) must not exceed maxLockRenewal (%s): the message is held, with its lock"
+                    ("retry-backoff (%s) must not exceed max-lock-renewal (%s): the message is held, with its lock"
                                     + " renewed, for the backoff")
                             .formatted(b.retryBackoff, b.maxLockRenewal));
         }
         this.retryBackoff = b.retryBackoff;
         this.sessions = b.sessions;
-        if (b.maxConcurrentSessions < 1) {
-            throw invalid(name, "maxConcurrentSessions must be at least 1");
+        if (b.maxConcurrentSessions < 1 || b.maxConcurrentSessions > MAX_CONCURRENCY) {
+            throw invalid(
+                    name,
+                    "max-concurrent-sessions must be between 1 and " + MAX_CONCURRENCY + ", was "
+                            + b.maxConcurrentSessions);
         }
         if (!sessions && b.maxConcurrentSessions != 1) {
-            throw invalid(name, "maxConcurrentSessions needs sessions=true");
+            throw invalid(name, "max-concurrent-sessions needs sessions=true");
         }
         this.maxConcurrentSessions = b.maxConcurrentSessions;
         this.onPoison = Objects.requireNonNull(b.onPoison, "onPoison");
-        if (b.maxBodyBytes < 1) {
-            throw invalid(name, "maxBodyBytes must be at least 1");
+        if (b.maxBodyBytes < 1 || b.maxBodyBytes > MAX_MAX_BODY_BYTES) {
+            throw invalid(
+                    name,
+                    "max-body-bytes must be between 1 and " + MAX_MAX_BODY_BYTES
+                            + " (the largest message Service Bus accepts), was " + b.maxBodyBytes);
         }
         this.maxBodyBytes = b.maxBodyBytes;
     }
