@@ -52,6 +52,32 @@
       <artifactId>cibseven-dmn-model</artifactId>
       <version>${cibseven.version}</version>
     </dependency>
+    <!-- Spin values cross the boundary when both sides have Spin: optional, users who need it have it already -->
+    <dependency>
+      <groupId>org.cibseven.spin</groupId>
+      <artifactId>cibseven-spin-core</artifactId>
+      <version>${cibseven.version}</version>
+      <optional>true</optional>
+    </dependency>
+    <dependency>
+      <groupId>org.cibseven.spin</groupId>
+      <artifactId>cibseven-spin-dataformat-json-jackson</artifactId>
+      <version>${cibseven.version}</version>
+      <optional>true</optional>
+      <exclusions>
+        <!-- the host's Jackson (Operaton's) stays: two Jackson lines break jackson-module-scala and others -->
+        <exclusion>
+          <groupId>com.fasterxml.jackson.core</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.operaton.bpm</groupId>
+      <artifactId>operaton-engine-plugin-spin</artifactId>
+      <scope>provided</scope>
+      <optional>true</optional>
+    </dependency>
 
     <dependency>
       <groupId>org.junit.jupiter</groupId>
@@ -71,11 +97,6 @@
     <dependency>
       <groupId>com.h2database</groupId>
       <artifactId>h2</artifactId>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>org.operaton.bpm</groupId>
-      <artifactId>operaton-engine-plugin-spin</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>

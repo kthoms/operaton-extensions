@@ -71,6 +71,9 @@ The foreign engine (`org.cibseven.bpm:cibseven-engine*`, `cibseven-bpm-junit5`, 
 is banned from every module but the verification modules by the Enforcer rule `ban-foreign-engine`, and
 each released module's `NoForeignEngineOnClasspathTest` checks the test classpath on every build.
 
+The `## Internal API` list below is derived mechanically: a `grep` for `org.operaton.**.impl.*` type names over the
+core module's `src/main/java` and `src/main/generated` (the command is in that section).
+
 ### Sources and attribution
 
 The API declarations derive from CIB seven 2.2.0 (tag `v2.2.0`, Apache-2.0); see [NOTICE](NOTICE). The CIB seven
@@ -86,5 +89,34 @@ whitelisted for `*-bridge` plugins in [internal-api.md](../../docs/conventions/i
 
 ## Internal API
 
-Under construction: no production code uses Operaton internal types yet. Each `impl` type the bridge uses is
-listed here per package when it is used.
+The Operaton `impl` types production code uses (hand-written and generated, in `cibseven-bridge-plugin`), per
+package. Almost all appear because the CIB seven API itself declares them (callbacks such as `ProcessEnginePlugin`,
+`BpmnParseListener`, `CommandContext`, the parse model): the bridge pairs each with Operaton's. The hand-written
+code adds `BuiltinExceptionCode` (the default error code), `EnsureUtil` (the `BpmnError` setters) and the typed value
+implementations (file and object values keep their state).
+
+- `org.operaton.bpm.engine.impl.bpmn.parser`: `BpmnParseListener`
+- `org.operaton.bpm.engine.impl.cfg`: `ProcessEngineConfigurationImpl`, `ProcessEnginePlugin`
+- `org.operaton.bpm.engine.impl.cmmn.model`: `CmmnActivity`, `CmmnCaseDefinition`, `CmmnSentryDeclaration`
+- `org.operaton.bpm.engine.impl.cmmn.transformer`: `CmmnTransformListener`
+- `org.operaton.bpm.engine.impl.core.variable.mapping`: `IoMapping`
+- `org.operaton.bpm.engine.impl.errorcode`: `BuiltinExceptionCode`
+- `org.operaton.bpm.engine.impl.event`: `EventHandler`
+- `org.operaton.bpm.engine.impl.identity`: `Authentication`, `ReadOnlyIdentityProvider`
+- `org.operaton.bpm.engine.impl.interceptor`: `Command`, `CommandContext`, `Session`, `SessionFactory`
+- `org.operaton.bpm.engine.impl.persistence.entity`: `EventSubscriptionEntity`, `ProcessDefinitionEntity`
+- `org.operaton.bpm.engine.impl.pvm.process`: `ActivityImpl`, `ScopeImpl`, `TransitionImpl`
+- `org.operaton.bpm.engine.impl.util`: `EnsureUtil`
+- `org.operaton.bpm.engine.impl.util.xml`: `Element`
+- `org.operaton.bpm.engine.impl.variable`: `VariableDeclaration`
+- `org.operaton.bpm.engine.variable.impl.value`: `FileValueImpl`, `ObjectValueImpl`
+- `org.operaton.bpm.model.cmmn.impl.instance`: `CasePlanModel`
+
+The list is derived from the code, not kept by hand: from `plugins/cibseven-bridge`, run
+
+```bash
+grep -rhoE "org\.operaton\.[a-z0-9_.]*\.impl(\.[a-z0-9_]+)*\.[A-Z][A-Za-z0-9_]*" \
+  cibseven-bridge-plugin/src/main/java cibseven-bridge-plugin/src/main/generated | sort -u
+```
+
+and update this section when its output changes (after regenerating, or when hand-written code uses a new type).

@@ -94,6 +94,11 @@
                   <version>${cibseven.version}</version>
                 </artifactItem>
                 <artifactItem>
+                  <groupId>org.cibseven.connect</groupId>
+                  <artifactId>cibseven-connect-core</artifactId>
+                  <version>${cibseven.version}</version>
+                </artifactItem>
+                <artifactItem>
                   <groupId>org.cibseven.bpm.model</groupId>
                   <artifactId>cibseven-xml-model</artifactId>
                   <version>${cibseven.version}</version>

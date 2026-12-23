@@ -75,7 +75,10 @@ public abstract class ProcessEngines {
     @SuppressWarnings("unchecked")
     public static List<ProcessEngineInfo> getProcessEngineInfos() {
         try {
-            return Bridge.toForeign(org.operaton.bpm.engine.ProcessEngines.getProcessEngineInfos(), List.class);
+            return Bridge.toForeign(
+                    org.operaton.bpm.engine.ProcessEngines.getProcessEngineInfos(),
+                    List.class,
+                    ProcessEngineInfo.class);
         } catch (RuntimeException e) {
             throw Exceptions.toForeign(e);
         }
@@ -84,7 +87,8 @@ public abstract class ProcessEngines {
     @SuppressWarnings("unchecked")
     public static Map<String, ProcessEngine> getProcessEngines() {
         try {
-            return Bridge.toForeign(org.operaton.bpm.engine.ProcessEngines.getProcessEngines(), Map.class);
+            return Bridge.toForeign(
+                    org.operaton.bpm.engine.ProcessEngines.getProcessEngines(), Map.class, ProcessEngine.class);
         } catch (RuntimeException e) {
             throw Exceptions.toForeign(e);
         }

@@ -218,6 +218,43 @@ class TypedValuesTest {
     }
 
     @Test
+    void spinJsonVariableCrossesBothWays() {
+        org.operaton.bpm.engine.RuntimeService operaton = engine.getRuntimeService();
+        // a CIB seven Spin node set via the facade is Operaton's JSON value
+        runtime.setVariable(processInstanceId, "spinForeign", org.cibseven.spin.Spin.JSON("{\"name\":\"Ada\"}"));
+        org.operaton.bpm.engine.variable.value.TypedValue stored =
+                operaton.getVariableTyped(processInstanceId, "spinForeign", true);
+        assertThat(stored.getType().getName()).isEqualTo("json");
+        assertThat(stored.getValue()).isInstanceOf(org.operaton.spin.json.SpinJsonNode.class);
+        assertThat(((org.operaton.spin.json.SpinJsonNode) stored.getValue())
+                        .prop("name")
+                        .stringValue())
+                .isEqualTo("Ada");
+
+        // an Operaton JSON value reads via the facade as a CIB seven Spin node, deserialized or not
+        operaton.setVariable(
+                processInstanceId,
+                "spinOperaton",
+                org.operaton.spin.plugin.variable.SpinValues.jsonValue("{\"age\":36}")
+                        .create());
+        Object read = runtime.getVariable(processInstanceId, "spinOperaton");
+        assertThat(read).isInstanceOf(org.cibseven.spin.json.SpinJsonNode.class);
+        assertThat(((org.cibseven.spin.json.SpinJsonNode) read).prop("age").numberValue())
+                .isEqualTo(36);
+        TypedValue serialized = runtime.getVariableTyped(processInstanceId, "spinOperaton", false);
+        assertThat(((org.cibseven.spin.json.SpinJsonNode) serialized.getValue())
+                        .prop("age")
+                        .numberValue())
+                .isEqualTo(36);
+        // and set back via the facade it stays JSON
+        runtime.setVariable(processInstanceId, "spinBack", read);
+        assertThat(operaton.getVariableTyped(processInstanceId, "spinBack", true)
+                        .getType()
+                        .getName())
+                .isEqualTo("json");
+    }
+
+    @Test
     void typedValueSetByForeignReadByOperatonAfterEngineRestart() {
         String name = "restart-" + UUID.randomUUID();
         String url = "jdbc:h2:file:" + Path.of("target", "h2", name).toAbsolutePath() + ";DB_CLOSE_ON_EXIT=FALSE";

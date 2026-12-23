@@ -63,10 +63,16 @@ import java.util.function.Function;
  * Operaton constant, not to an interface facade. When two such mappings are unrelated, the requested type's mapping
  * is used.
  *
- * <p><b>Lock order.</b> {@code Registrations.registerAll()} runs while the registry lock is held and must only call
- * {@link #register} and {@link Exceptions#register}, never a conversion from another thread; a conversion on the
- * loading thread is a no-op for the load. The static initializer of {@code Registrations} must not wait for another
- * thread that converts, or the two deadlock.
+ * <p><b>Lock order.</b> {@code Registrations.registerAll()} (with {@code HandwrittenRegistrations.registerAll()} at
+ * its end) runs while the registry lock is held. It must only call {@link #register}, {@link #registerValue},
+ * {@link Exceptions#register} and {@link Exceptions#addStateCopier} (taking the registry lock, then the cache lock, then
+ * {@code Exceptions}' own lock, always in this order; {@code Exceptions} never takes a {@code Bridge} lock while holding
+ * its own, and the state copiers are a lock-free list), never a conversion from another thread; a
+ * conversion on the loading thread is a no-op for the load. Classes it initializes on the way ({@code Values}, whose
+ * static initializer reads the value type constants and checks for Spin with {@code Class.forName(name, false, ...)},
+ * {@code Models}, {@code SpinConversions}, the hand-written foreign types) must not convert or wait for another thread
+ * either. The static initializer of {@code Registrations} must not wait for another thread that converts, or the two
+ * deadlock.
  */
 public final class Bridge {
 
@@ -76,20 +82,24 @@ public final class Bridge {
     private static final Object LOCK = new Object();
     private static final ConcurrentHashMap<Class<?>, Mapping> BY_FOREIGN = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<Class<?>, Mapping> BY_OPERATON = new ConcurrentHashMap<>();
-    /** Runtime class → mapping, filled on hits only, cleared on every registration. */
-    private static final ConcurrentHashMap<Class<?>, Mapping> FOREIGN_BY_RUNTIME_CLASS = new ConcurrentHashMap<>();
-
-    private static final ConcurrentHashMap<Class<?>, Mapping> OPERATON_BY_RUNTIME_CLASS = new ConcurrentHashMap<>();
-    /** (runtime class, requested type) → the mapping a typed conversion uses, per direction; cleared on registration. */
-    private static final ConcurrentHashMap<List<Class<?>>, Mapping> TYPED_TO_FOREIGN = new ConcurrentHashMap<>();
-
-    private static final ConcurrentHashMap<List<Class<?>>, Mapping> TYPED_TO_OPERATON = new ConcurrentHashMap<>();
     /**
-     * Runtime classes with no mapping, per direction (weak keys, so a class loader can still go away), cleared on
-     * every registration; guarded by itself, together with {@link #registrationGeneration}.
+     * The caches keyed by runtime class, per direction. All keys are weak, so a class loader whose classes passed the
+     * bridge can still go away; all are cleared on every registration and guarded by {@link #CACHE_LOCK}, together
+     * with {@link #registrationGeneration}.
+     *
+     * <ul>
+     *   <li>runtime class → the mapping of its most specific registered type (hits only);
+     *   <li>runtime class → requested type → the mapping a typed conversion uses;
+     *   <li>runtime classes with no mapping.
+     * </ul>
      */
-    private static final Map<Class<?>, Boolean> UNMAPPED_TO_FOREIGN = new WeakHashMap<>();
+    private static final Object CACHE_LOCK = new Object();
 
+    private static final Map<Class<?>, Mapping> FOREIGN_BY_RUNTIME_CLASS = new WeakHashMap<>();
+    private static final Map<Class<?>, Mapping> OPERATON_BY_RUNTIME_CLASS = new WeakHashMap<>();
+    private static final Map<Class<?>, Map<Class<?>, Mapping>> TYPED_TO_FOREIGN = new WeakHashMap<>();
+    private static final Map<Class<?>, Map<Class<?>, Mapping>> TYPED_TO_OPERATON = new WeakHashMap<>();
+    private static final Map<Class<?>, Boolean> UNMAPPED_TO_FOREIGN = new WeakHashMap<>();
     private static final Map<Class<?>, Boolean> UNMAPPED_TO_OPERATON = new WeakHashMap<>();
     /** Bumped by every registration: a lookup computed before it is not cached after it. */
     private static long registrationGeneration;
@@ -153,7 +163,7 @@ public final class Bridge {
             Mapping mapping = new Mapping(foreignType, operatonType, toForeign, toOperaton, cached);
             BY_FOREIGN.put(foreignType, mapping);
             BY_OPERATON.put(operatonType, mapping);
-            synchronized (UNMAPPED_TO_FOREIGN) {
+            synchronized (CACHE_LOCK) {
                 registrationGeneration++;
                 FOREIGN_BY_RUNTIME_CLASS.clear();
                 OPERATON_BY_RUNTIME_CLASS.clear();
@@ -469,91 +479,107 @@ public final class Bridge {
      * The mapping a typed conversion of a {@code runtimeClass} value to {@code requested} uses: the requested type's
      * mapping, or a more specific one of the runtime class whose target is a subtype of {@code requested} (see the class
      * comment); {@code null} when there is none.
+     *
+     * <p>Every applicable mapping is collected (its source is a supertype of the runtime class, its target a subtype of
+     * the requested type); the maximal ones are those no other applicable mapping is more specific than. A single
+     * maximal mapping that is at least as specific as the requested type's is used; otherwise (none, or several
+     * unrelated ones) the requested type's mapping. The result does not depend on the registry's iteration order.
      */
     private static Mapping typedMapping(Class<?> runtimeClass, Class<?> requested, boolean toForeign) {
-        ConcurrentHashMap<List<Class<?>>, Mapping> cache = toForeign ? TYPED_TO_FOREIGN : TYPED_TO_OPERATON;
-        List<Class<?>> key = List.of(runtimeClass, requested);
-        Mapping known = cache.get(key);
-        if (known != null) {
-            return known;
-        }
+        Map<Class<?>, Map<Class<?>, Mapping>> cache = toForeign ? TYPED_TO_FOREIGN : TYPED_TO_OPERATON;
         long generation;
-        synchronized (UNMAPPED_TO_FOREIGN) {
+        synchronized (CACHE_LOCK) {
+            Map<Class<?>, Mapping> known = cache.get(runtimeClass);
+            Mapping hit = known == null ? null : known.get(requested);
+            if (hit != null) {
+                return hit;
+            }
             generation = registrationGeneration;
         }
         Mapping best = (toForeign ? BY_FOREIGN : BY_OPERATON).get(requested);
-        Mapping specific = null;
-        boolean ambiguous = false;
+        List<Mapping> applicable = new ArrayList<>();
         for (Mapping candidate : (toForeign ? BY_OPERATON : BY_FOREIGN).values()) {
-            Class<?> source = toForeign ? candidate.operatonType : candidate.foreignType;
+            Class<?> source = source(candidate, toForeign);
             Class<?> target = toForeign ? candidate.foreignType : candidate.operatonType;
-            if (candidate == best || !source.isAssignableFrom(runtimeClass) || !requested.isAssignableFrom(target)) {
-                continue;
-            }
-            if (specific == null) {
-                specific = candidate;
-                continue;
-            }
-            Class<?> specificSource = toForeign ? specific.operatonType : specific.foreignType;
-            if (specificSource.isAssignableFrom(source)) {
-                specific = candidate;
-                ambiguous = false;
-            } else if (!source.isAssignableFrom(specificSource)) {
-                ambiguous = true;
+            if (candidate != best && source.isAssignableFrom(runtimeClass) && requested.isAssignableFrom(target)) {
+                applicable.add(candidate);
             }
         }
-        Class<?> bestSource = best == null ? null : toForeign ? best.operatonType : best.foreignType;
-        if (specific != null && !ambiguous) {
-            Class<?> specificSource = toForeign ? specific.operatonType : specific.foreignType;
-            if (bestSource == null || bestSource.isAssignableFrom(specificSource)) {
-                best = specific;
+        List<Mapping> maximal = maximal(applicable, toForeign);
+        if (maximal.size() == 1) {
+            Class<?> specificSource = source(maximal.get(0), toForeign);
+            if (best == null || source(best, toForeign).isAssignableFrom(specificSource)) {
+                best = maximal.get(0);
             }
         }
         if (best != null) {
-            synchronized (UNMAPPED_TO_FOREIGN) {
+            synchronized (CACHE_LOCK) {
                 if (generation == registrationGeneration) { // no registration since the scan began
-                    cache.put(key, best);
+                    cache.computeIfAbsent(runtimeClass, c -> new WeakHashMap<>())
+                            .put(requested, best);
                 }
             }
         }
         return best;
     }
 
+    /** The mappings of {@code applicable} no other one is more specific than (by source type); order independent. */
+    private static List<Mapping> maximal(List<Mapping> applicable, boolean toForeign) {
+        List<Mapping> maximal = new ArrayList<>();
+        for (Mapping candidate : applicable) {
+            Class<?> source = source(candidate, toForeign);
+            boolean dominated = false;
+            for (Mapping other : applicable) {
+                Class<?> otherSource = source(other, toForeign);
+                if (otherSource != source && source.isAssignableFrom(otherSource)) {
+                    dominated = true; // other is more specific
+                    break;
+                }
+            }
+            if (!dominated) {
+                maximal.add(candidate);
+            }
+        }
+        return maximal;
+    }
+
+    private static Class<?> source(Mapping mapping, boolean toForeign) {
+        return toForeign ? mapping.operatonType : mapping.foreignType;
+    }
+
     /** The mapping whose type (Operaton side when {@code toForeign}, else foreign side) is the most specific supertype. */
     private static Mapping resolveByRuntimeClass(Class<?> runtimeClass, boolean toForeign) {
-        ConcurrentHashMap<Class<?>, Mapping> resolved =
-                toForeign ? OPERATON_BY_RUNTIME_CLASS : FOREIGN_BY_RUNTIME_CLASS;
-        Mapping known = resolved.get(runtimeClass);
-        if (known != null) {
-            return known;
-        }
+        Map<Class<?>, Mapping> resolved = toForeign ? OPERATON_BY_RUNTIME_CLASS : FOREIGN_BY_RUNTIME_CLASS;
         Map<Class<?>, Boolean> unmapped = toForeign ? UNMAPPED_TO_FOREIGN : UNMAPPED_TO_OPERATON;
         long generation;
-        synchronized (UNMAPPED_TO_FOREIGN) {
+        synchronized (CACHE_LOCK) {
+            Mapping known = resolved.get(runtimeClass);
+            if (known != null) {
+                return known;
+            }
             if (unmapped.containsKey(runtimeClass)) {
                 return null;
             }
             generation = registrationGeneration;
         }
-        Mapping best = null;
+        List<Mapping> applicable = new ArrayList<>();
         for (Mapping candidate : (toForeign ? BY_OPERATON : BY_FOREIGN).values()) {
-            Class<?> candidateType = toForeign ? candidate.operatonType : candidate.foreignType;
-            if (!candidateType.isAssignableFrom(runtimeClass)) {
-                continue;
-            }
-            if (best == null) {
-                best = candidate;
-                continue;
-            }
-            Class<?> bestType = toForeign ? best.operatonType : best.foreignType;
-            if (bestType.isAssignableFrom(candidateType)) {
-                best = candidate;
-            } else if (!candidateType.isAssignableFrom(bestType)) {
-                throw new IllegalStateException("ambiguous bridge mapping for " + runtimeClass.getName() + ": "
-                        + bestType.getName() + " and " + candidateType.getName());
+            if (source(candidate, toForeign).isAssignableFrom(runtimeClass)) {
+                applicable.add(candidate);
             }
         }
-        synchronized (UNMAPPED_TO_FOREIGN) {
+        List<Mapping> maximal = maximal(applicable, toForeign);
+        if (maximal.size() > 1) {
+            List<String> names = new ArrayList<>();
+            for (Mapping m : maximal) {
+                names.add(source(m, toForeign).getName());
+            }
+            names.sort(null);
+            throw new IllegalStateException(
+                    "ambiguous bridge mapping for " + runtimeClass.getName() + ": " + String.join(" and ", names));
+        }
+        Mapping best = maximal.isEmpty() ? null : maximal.get(0);
+        synchronized (CACHE_LOCK) {
             if (generation == registrationGeneration) { // no registration since the scan began
                 if (best != null) {
                     resolved.put(runtimeClass, best);

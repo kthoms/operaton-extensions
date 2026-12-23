@@ -13,9 +13,9 @@
 # The drift test generatedSourcesAreUpToDate runs this script with GEN_CLASSPATH, GEN_JAVA, GEN_INPUT, GEN_OUT,
 # GEN_SKELETON_OUT and GEN_META_OUT set (no Maven call), so both use the same generator arguments.
 #
-# --ignore-references skips what other modules cover: engine-spring and the Spring Boot starter (Tasks 10, 11), the
-# test support (Task 8) and connect (cibseven-connect-core is the connect module's library, Task 6); the skipped owners
-# are listed in bridge-ignored-references.txt.
+# --ignore-references skips what other modules cover: engine-spring and the Spring Boot starter (Tasks 10, 11) and the
+# test support (Task 8); the skipped owners are listed in bridge-ignored-references.txt. cibseven-connect-core (the
+# connect module's library, Task 6) is a --library: the engine API's references to it are checked, not skipped.
 set -euo pipefail
 
 BRIDGE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -35,7 +35,7 @@ if [[ -z "${GEN_CLASSPATH:-}" ]]; then
 fi
 
 for jar in cibseven-engine cibseven-engine-dmn cibseven-engine-feel-api cibseven-commons-typed-values \
-    cibseven-commons-logging cibseven-xml-model cibseven-bpmn-model cibseven-cmmn-model cibseven-dmn-model \
+    cibseven-commons-logging cibseven-connect-core cibseven-xml-model cibseven-bpmn-model cibseven-cmmn-model cibseven-dmn-model \
     operaton-engine operaton-commons-typed-values; do
     [[ -f "$INPUT/$jar.jar" ]] || { echo "generate.sh: missing input $INPUT/$jar.jar" >&2; exit 1; }
 done
@@ -44,7 +44,7 @@ done
     --foreign "$INPUT/cibseven-engine.jar" "$INPUT/cibseven-engine-dmn.jar" "$INPUT/cibseven-engine-feel-api.jar" \
     --library "$INPUT/cibseven-commons-typed-values.jar" "$INPUT/cibseven-commons-logging.jar" \
         "$INPUT/cibseven-xml-model.jar" "$INPUT/cibseven-bpmn-model.jar" "$INPUT/cibseven-cmmn-model.jar" \
-        "$INPUT/cibseven-dmn-model.jar" \
+        "$INPUT/cibseven-dmn-model.jar" "$INPUT/cibseven-connect-core.jar" \
     --foreign-prefix org.cibseven --foreign-label Camunda \
     --operaton "$INPUT/operaton-engine.jar" "$INPUT/operaton-commons-typed-values.jar" \
     --operaton-prefix org.operaton \
@@ -55,7 +55,7 @@ done
     --handwritten "$BRIDGE/bridge-handwritten.txt" \
     --references "$BRIDGE/foreign-references.txt" \
     --ignore-references 'org.cibseven.bpm.engine.spring.**' 'org.cibseven.bpm.engine.test.**' \
-        'org.cibseven.bpm.spring.boot.**' 'org.cibseven.connect.**' \
+        'org.cibseven.bpm.spring.boot.**' \
     --header "$BRIDGE/bridge-header.txt" \
     --core-package io.github.kthoms.operaton.plugin.cibsevenbridge.core \
     --out "$OUT" \

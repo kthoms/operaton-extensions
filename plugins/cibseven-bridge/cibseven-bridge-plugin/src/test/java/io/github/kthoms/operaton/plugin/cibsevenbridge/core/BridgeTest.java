@@ -595,4 +595,131 @@ class BridgeTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("is not a java.util.List");
     }
+
+    /**
+     * A lattice of mapped interfaces, loaded once per registration order by its own class loader (the registry has no
+     * unregister): Root, A and B below it, D below A only, C below A and B; the foreign side mirrors it.
+     */
+    public static final class Lattice {
+        private Lattice() {}
+
+        public interface OpRoot {}
+
+        public interface OpA extends OpRoot {}
+
+        public interface OpB extends OpRoot {}
+
+        public interface OpD extends OpA {}
+
+        public interface OpC extends OpA, OpB {}
+
+        public interface FRoot {}
+
+        public interface FA extends FRoot {}
+
+        public interface FB extends FRoot {}
+
+        public interface FD extends FA {}
+
+        public interface FC extends FA, FB {}
+    }
+
+    /** Loads the {@link Lattice} types anew; everything else from the test's loader. */
+    private static final class LatticeLoader extends ClassLoader {
+        LatticeLoader() {
+            super(BridgeTest.class.getClassLoader());
+        }
+
+        @Override
+        protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+            if (!name.startsWith(Lattice.class.getName() + "$")) {
+                return super.loadClass(name, resolve);
+            }
+            synchronized (getClassLoadingLock(name)) {
+                Class<?> loaded = findLoadedClass(name);
+                if (loaded != null) {
+                    return loaded;
+                }
+                try (java.io.InputStream in = getParent().getResourceAsStream(name.replace('.', '/') + ".class")) {
+                    if (in == null) {
+                        throw new ClassNotFoundException(name);
+                    }
+                    byte[] bytes = in.readAllBytes();
+                    return defineClass(name, bytes, 0, bytes.length);
+                } catch (java.io.IOException e) {
+                    throw new ClassNotFoundException(name, e);
+                }
+            }
+        }
+    }
+
+    /** Registers the named pairs of a fresh lattice in the given order and converts {@code runtime} to FRoot. */
+    private static String convertInOrder(List<String> order, String... runtimeInterfaces) throws Exception {
+        ClassLoader loader = new LatticeLoader();
+        String prefix = Lattice.class.getName() + "$";
+        for (String name : order) {
+            Class<?> foreign = loader.loadClass(prefix + "F" + name);
+            Class<?> operaton = loader.loadClass(prefix + "Op" + name);
+            Bridge.register(
+                    foreign,
+                    operaton,
+                    o -> java.lang.reflect.Proxy.newProxyInstance(
+                            loader, new Class<?>[] {foreign}, (proxy, method, args) -> switch (method.getName()) {
+                                case "toString" -> name;
+                                case "hashCode" -> System.identityHashCode(proxy);
+                                case "equals" -> proxy == args[0];
+                                default -> throw new UnsupportedOperationException(method.getName());
+                            }),
+                    f -> {
+                        throw new IllegalStateException("not used");
+                    });
+        }
+        Class<?>[] interfaces = new Class<?>[runtimeInterfaces.length];
+        for (int i = 0; i < interfaces.length; i++) {
+            interfaces[i] = loader.loadClass(prefix + "Op" + runtimeInterfaces[i]);
+        }
+        Object runtime = java.lang.reflect.Proxy.newProxyInstance(loader, interfaces, (proxy, method, args) -> {
+            throw new UnsupportedOperationException(method.getName());
+        });
+        return Bridge.toForeign(runtime, loader.loadClass(prefix + "FRoot")).toString();
+    }
+
+    private static List<List<String>> permutations(List<String> items) {
+        if (items.isEmpty()) {
+            return List.of(List.of());
+        }
+        List<List<String>> out = new ArrayList<>();
+        for (String first : items) {
+            List<String> rest = new ArrayList<>(items);
+            rest.remove(first);
+            for (List<String> tail : permutations(rest)) {
+                List<String> order = new ArrayList<>();
+                order.add(first);
+                order.addAll(tail);
+                out.add(order);
+            }
+        }
+        return out;
+    }
+
+    @Test
+    void theTypedMappingDoesNotDependOnTheRegistrationOrder() throws Exception {
+        // a value that is a D (below A) and a B: D and B are unrelated maximal mappings, so the requested type's
+        // mapping is used, whatever order A, B and D were registered in
+        // (the registry iterates in hash order, which follows the classes' identity hashes: each order is repeated with
+        // freshly loaded classes so the iteration order varies too)
+        for (int round = 0; round < 10; round++) {
+            for (List<String> order : permutations(List.of("A", "B", "D"))) {
+                List<String> all = new ArrayList<>(List.of("Root"));
+                all.addAll(order);
+                assertThat(convertInOrder(all, "D", "B")).as("order %s", order).isEqualTo("Root");
+            }
+            // a value that is a C (below A and B): C is the single maximal mapping in every order
+            for (List<String> order : permutations(List.of("A", "B", "C"))) {
+                List<String> all = new ArrayList<>(List.of("Root"));
+                all.addAll(order);
+                assertThat(convertInOrder(all, "C")).as("order %s", order).isEqualTo("C");
+            }
+        }
+    }
 }

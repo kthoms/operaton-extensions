@@ -21,7 +21,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -66,6 +68,7 @@ class GeneratedFacadesTest {
     void everyFacadeMethodDelegatesOrThrowsNotImplemented() throws Exception {
         List<Class<?>> facades = facadeClasses();
         assertThat(facades).hasSizeGreaterThan(200);
+        Map<String, String> nameMap = operatonMethodNames();
         List<String> failures = new ArrayList<>();
         int delegated = 0;
         int notImplemented = 0;
@@ -91,7 +94,21 @@ class GeneratedFacadesTest {
                     if (mockingDetails(delegate).getInvocations().isEmpty()) {
                         failures.add(name + ": returned without calling the Operaton object");
                     } else {
-                        delegated++;
+                        // the call reached the Operaton method the name map pairs it with (label renames included)
+                        String expected = expectedOperatonName(facade, method, nameMap);
+                        String called = mockingDetails(delegate)
+                                .getInvocations()
+                                .iterator()
+                                .next()
+                                .getMethod()
+                                .getName();
+                        if (expected == null) {
+                            failures.add(name + ": no entry in bridge-name-map.txt");
+                        } else if (!expected.equals(called)) {
+                            failures.add(name + ": called " + called + ", the name map says " + expected);
+                        } else {
+                            delegated++;
+                        }
                     }
                 } catch (InvocationTargetException e) {
                     Throwable cause = e.getCause();
@@ -109,6 +126,92 @@ class GeneratedFacadesTest {
         assertThat(failures).isEmpty();
         assertThat(delegated).isGreaterThan(2000);
         assertThat(notImplemented).isPositive();
+    }
+
+    @Test
+    void aMemberReachingAnUnmappedHandWrittenTypeThrowsNotImplemented() {
+        org.operaton.bpm.engine.ProcessEngine engine = TestEngines.inMemory("not-yet-mapped");
+        try {
+            org.cibseven.bpm.engine.ProcessEngine foreign = TestEngines.facade(engine);
+            org.assertj.core.api.Assertions.assertThatThrownBy(foreign::getProcessEngineConfiguration)
+                    .isInstanceOf(UnsupportedOperationException.class)
+                    .hasMessageStartingWith(NOT_IMPLEMENTED + "ProcessEngineConfigurationImpl#<conversion from ");
+        } finally {
+            engine.close();
+        }
+    }
+
+    /** The README's Internal API list is exactly the Operaton impl types production code names. */
+    @Test
+    void readmeListsEveryOperatonImplTypeInUse() throws IOException {
+        java.util.regex.Pattern implType = java.util.regex.Pattern.compile(
+                "org\\.operaton\\.[a-z0-9_.]*\\.impl(\\.[a-z0-9_]+)*\\.[A-Z][A-Za-z0-9_]*");
+        java.util.TreeSet<String> used = new java.util.TreeSet<>();
+        for (Path root : List.of(Path.of("src", "main", "java"), GENERATED)) {
+            try (Stream<Path> files = Files.walk(root)) {
+                for (Path file :
+                        files.filter(f -> f.toString().endsWith(".java")).toList()) {
+                    java.util.regex.Matcher m = implType.matcher(Files.readString(file, StandardCharsets.UTF_8));
+                    while (m.find()) {
+                        used.add(m.group());
+                    }
+                }
+            }
+        }
+        java.util.TreeSet<String> listed = new java.util.TreeSet<>();
+        String readme = Files.readString(EXTENSION.resolve("README.md"), StandardCharsets.UTF_8);
+        String section = readme.substring(readme.indexOf("## Internal API"));
+        java.util.regex.Matcher line =
+                java.util.regex.Pattern.compile("(?m)^- `([a-z0-9_.]+)`: (.+)$").matcher(section);
+        while (line.find()) {
+            java.util.regex.Matcher type =
+                    java.util.regex.Pattern.compile("`([A-Za-z0-9_]+)`").matcher(line.group(2));
+            while (type.find()) {
+                listed.add(line.group(1) + "." + type.group(1));
+            }
+        }
+        assertThat(listed).isEqualTo(used);
+    }
+
+    /** {@code <foreign type>#<method>(<parameter types>)} → the Operaton method name, from bridge-name-map.txt. */
+    private static Map<String, String> operatonMethodNames() throws IOException {
+        Map<String, String> out = new HashMap<>();
+        for (String line : listFile(EXTENSION.resolve("bridge-name-map.txt"))) {
+            int arrow = line.indexOf(" -> ");
+            if (arrow < 0 || !line.substring(0, arrow).contains("(")) {
+                continue;
+            }
+            String target = line.substring(arrow + 4);
+            int hash = target.indexOf('#');
+            int paren = target.indexOf('(');
+            if (target.startsWith("org.operaton.") && hash > 0 && paren > hash) {
+                out.put(line.substring(0, arrow), target.substring(hash + 1, paren));
+            }
+        }
+        return out;
+    }
+
+    /** The name map's Operaton method for a facade method, looked up on the foreign interface and its supertypes. */
+    private static String expectedOperatonName(Class<?> facade, Method method, Map<String, String> nameMap) {
+        String signature = method.getName() + "("
+                + Arrays.stream(method.getParameterTypes())
+                        .map(Class::getTypeName)
+                        .collect(java.util.stream.Collectors.joining(","))
+                + ")";
+        java.util.Deque<Class<?>> todo = new java.util.ArrayDeque<>(List.of(facade.getInterfaces()));
+        Set<Class<?>> seen = new java.util.HashSet<>();
+        while (!todo.isEmpty()) {
+            Class<?> type = todo.pop();
+            if (!seen.add(type)) {
+                continue;
+            }
+            String found = nameMap.get(type.getName() + "#" + signature);
+            if (found != null) {
+                return found;
+            }
+            todo.addAll(List.of(type.getInterfaces()));
+        }
+        return null;
     }
 
     @Test

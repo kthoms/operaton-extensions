@@ -34,7 +34,9 @@ import org.cibseven.bpm.engine.variable.value.TypedValue;
  *       the same value and the same transient flag ({@code NUMBER}, an abstract type, too).
  *   <li>File values keep file name, MIME type, encoding and bytes; object values keep the serialization format, the
  *       object type name, the serialized value and (when deserialized) the object, which converts by its runtime class.
- *   <li>Any other value type (Spin's JSON and XML values, a custom type) fails with an
+ *   <li>Spin: with Spin on both sides ({@link #SPIN}) a Spin object and Operaton's JSON and XML values convert as
+ *       {@link SpinConversions} describes.
+ *   <li>Any other value type (a custom type, Spin's values without Spin on both sides) fails with an
  *       {@link IllegalArgumentException} naming it: it is never handed across unconverted.
  * </ul>
  *
@@ -49,7 +51,25 @@ public final class Values {
             org.operaton.bpm.engine.variable.type.ValueType.class,
             org.operaton.bpm.engine.variable.type.ValueType.class);
 
+    /**
+     * Whether both sides have Spin ({@code cibseven-spin-core}, {@code operaton-engine-plugin-spin}, optional
+     * dependencies): only then is {@link SpinConversions} loaded. Checked without initializing a Spin class.
+     */
+    static final boolean SPIN = present("org.cibseven.spin.Spin")
+            && present("org.operaton.spin.Spin")
+            && present("org.operaton.spin.plugin.variable.SpinValues");
+
     private Values() {}
+
+    private static boolean present(String className) {
+        try {
+            Class.forName(className, false, Values.class.getClassLoader());
+            return true;
+        } catch (ClassNotFoundException e) {
+            // an absent optional dependency: Spin values are not converted and fail loudly as unsupported types
+            return false;
+        }
+    }
 
     /** Registers the typed-value, variable-map and value-type conversions with {@link Bridge}. */
     static void registerAll() {
@@ -68,6 +88,9 @@ public final class Values {
                 org.operaton.bpm.engine.variable.type.ValueType.class,
                 o -> toForeign((org.operaton.bpm.engine.variable.type.ValueType) o),
                 f -> toOperaton((ValueType) f));
+        if (SPIN) {
+            SpinConversions.register();
+        }
     }
 
     /** Converts a CIB seven typed value; {@code null} for {@code null}. */
@@ -78,6 +101,9 @@ public final class Values {
         boolean isTransient = value.isTransient();
         ValueType type = value.getType();
         if (type == null) {
+            if (SPIN && SpinConversions.isForeignSpin(value.getValue())) {
+                return SpinConversions.toOperatonValue((org.cibseven.spin.Spin<?>) value.getValue(), isTransient);
+            }
             return org.operaton.bpm.engine.variable.Variables.untypedValue(
                     Bridge.toOperaton(value.getValue(), Object.class), isTransient);
         }
@@ -130,6 +156,9 @@ public final class Values {
                     file.getEncoding());
             out.setTransient(isTransient);
             return out;
+        }
+        if (SPIN && SpinConversions.isSpinValue(value)) {
+            return SpinConversions.toForeign(value);
         }
         if (value instanceof org.operaton.bpm.engine.variable.value.ObjectValue object) {
             ObjectValueImpl out = new ObjectValueImpl(

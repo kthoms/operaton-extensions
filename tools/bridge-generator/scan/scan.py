@@ -14,8 +14,10 @@ that none of the given jars defines is printed, one per line, sorted and unique:
     org.cibseven.bpm.engine.delegate.DelegateExecution#getVariable(Ljava/lang/String;)Ljava/lang/Object;
     org.cibseven.bpm.engine.impl.ProcessEngineImpl#FIELD processEngineConfiguration:Lorg/...;
 
-A line without '#' is a referenced type (class literal, cast, instanceof, supertype, new, or a type in
-the descriptor or generic signature of a declared or referenced member); a line
+A line without '#' is a referenced type (class literal, cast, instanceof, supertype, new, a caught
+exception type of an exception table, a type of a method's throws clause, or a type in the descriptor
+or generic signature of a declared or referenced member: the first five and the catch and throws types
+are Class entries of the constant pool, which javap -v lists and this script reads); a line
 with '#' is a method or field reference with its JVM descriptor.
 
 Overrides: a method an extension class declares (non-private, non-static) that a foreign supertype
