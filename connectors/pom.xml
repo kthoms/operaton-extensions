@@ -69,6 +69,7 @@
     <module>zendesk</module>
     <module>kubernetes-job</module>
     <module>tika</module>
+    <module>open-banking</module>
     <!-- extensions:end -->
   </modules>
 </project>

@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**26 plugins · 53 connectors · 11 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
+**26 plugins · 54 connectors · 11 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -84,6 +84,7 @@ yet shows its status, "Incubating".
 | [NATS connector](connectors/nats/README.md) | Publishes to NATS subjects and JetStream streams after the engine transaction committed (JetStream publish with acknowledgement), requests and awaits replies, and starts processes or correlates messages from JetStream durable consumers, acknowledging only after the engine call succeeded. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Notion connector](connectors/notion/README.md) | Creates and updates Notion pages, queries databases and appends blocks from BPMN processes through the Notion API, with an integration token, rate-limit handling and a pinned API version. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [OData connector](connectors/odata/README.md) | Reads, creates, updates and deletes entities and calls actions and functions of OData v4 services (SAP S/4HANA, Dynamics 365, SharePoint lists) from BPMN service tasks, with filter values bound as literals and server-driven paging. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
+| [Open Banking connector](connectors/open-banking/README.md) | Read bank accounts, balances and transactions through the PSD2 aggregators GoCardless Bank Account Data and Tink from BPMN processes, with the end user consent flow as a user task. | 2.0, 2.1, 2.2 | Incubating |
 | [OpenSearch connector](connectors/opensearch/README.md) | Index, get, update, delete, search and bulk-index documents in OpenSearch from BPMN service tasks, with query results mapped to process variables. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 | [PagerDuty connector](connectors/pagerduty/README.md) | Triggers, acknowledges and resolves PagerDuty incidents and sends change events from BPMN processes through the PagerDuty Events API v2. | 2.0, 2.1, 2.2 | Incubating |
 | [PDF connector](connectors/pdf/README.md) | Generate PDF documents from templates and process variables, extract text from PDFs and merge PDFs in service tasks. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |

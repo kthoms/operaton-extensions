@@ -1,0 +1,27 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      open-banking:
+        default-connection: bank
+        connections:
+          bank:
+            provider: gocardless
+            # the demo values only work against the WireMock service of compose.yaml
+            secret-id: ${GOCARDLESS_SECRET_ID:demo-secret-id}
+            secret-key: ${GOCARDLESS_SECRET_KEY:demo-secret-key}
+            # loopback only; set GOCARDLESS_BASE_URL to an empty value to call the real GoCardless
+            test-base-url: ${GOCARDLESS_BASE_URL:http://localhost:8089}
+# The demo REST API (/engine-rest) is unauthenticated: listen on loopback only.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
