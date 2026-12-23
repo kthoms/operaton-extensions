@@ -1,0 +1,25 @@
+# Local services for running the example: docker compose -f example/compose.yaml up -d --wait
+# PostgreSQL 5432 and stripe-mock, Stripe's own mock server built from its OpenAPI spec, on http://localhost:12111.
+# It accepts any test key (sk_test_...), validates every request against the real API and answers with fixtures.
+# Skip the "stripe" service and set STRIPE_API_KEY and STRIPE_BASE_URL (see the README) to run against Stripe's test mode.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: operaton
+      POSTGRES_USER: operaton
+      POSTGRES_PASSWORD: operaton
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U operaton"]
+      interval: 5s
+      retries: 10
+  stripe:
+    image: stripe/stripe-mock:v0.207.0
+    ports:
+      - "127.0.0.1:12111:12111"
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z localhost 12111"]
+      interval: 5s
+      retries: 10

@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**27 plugins · 59 connectors · 11 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
+**27 plugins · 60 connectors · 11 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -101,6 +101,7 @@ yet shows its status, "Incubating".
 | [SMS connector](connectors/sms/README.md) | Sends SMS from BPMN through Twilio, Vonage or a generic HTTP gateway after the engine transaction commits and correlates delivery-status callbacks back into the process. | 2.0, 2.1, 2.2 | Incubating |
 | [Spreadsheet connector](connectors/spreadsheet/README.md) | Read CSV and XLSX files into lists of maps and write them back in service tasks, with typed columns, header mapping and limits against hostile files. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [SSH Connector](connectors/ssh/README.md) | Run commands on remote hosts over SSH from BPMN processes, with verified host keys, timeouts, and the exit code, stdout and stderr as process variables. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [Stripe Billing connector](connectors/stripe-billing/README.md) | Calls the Stripe API from BPMN processes: subscriptions (create, update, cancel), payment intent capture and cancel, and payouts, with idempotency keys derived from the job, so a job retry repeats a write with the same key. | 2.0, 2.1, 2.2 | Incubating |
 | [Stripe connector](connectors/stripe/README.md) | Calls the Stripe API from BPMN processes: customers, payment intents, refunds, charges, invoices and checkout sessions, with idempotency keys derived from the process so a job retry never charges twice. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 | [Telegram connector](connectors/telegram/README.md) | Sends Telegram messages, files and inline keyboards from BPMN and starts processes or correlates messages from bot updates (long polling or webhook). | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 | [Twilio connector](connectors/twilio/README.md) | Sends SMS, MMS and WhatsApp messages, runs Verify one-time-code checks and fetches message status through the Twilio REST API from BPMN service tasks. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |

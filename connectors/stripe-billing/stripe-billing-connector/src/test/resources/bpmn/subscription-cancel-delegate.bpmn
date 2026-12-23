@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_subscription-cancel-delegate" targetNamespace="http://operaton.org/extensions/stripe-billing/test">
+  <!-- Cancels a subscription now (HTTP DELETE, no idempotency key) -->
+  <bpmn:process id="subscription-cancel-delegate" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="cancelSubscription" name="Cancel subscription"
+                      operaton:class="io.github.kthoms.operaton.connector.stripebilling.delegate.SubscriptionCancelDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="account">${account}</operaton:inputParameter>
+          <operaton:inputParameter name="subscriptionId">${subscriptionId}</operaton:inputParameter>
+          <operaton:inputParameter name="invoiceNow">${invoiceNow}</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">sub</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="cancelSubscription"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="cancelSubscription" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>
