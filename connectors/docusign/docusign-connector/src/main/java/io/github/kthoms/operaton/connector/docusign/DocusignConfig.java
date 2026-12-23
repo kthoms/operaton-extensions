@@ -27,6 +27,12 @@ public class DocusignConfig {
     /** The default largest Connect request body: 1 MiB. */
     public static final int DEFAULT_CONNECT_MAX_BODY_BYTES = 1024 * 1024;
 
+    /** The upper bound of {@code connect.max-body-bytes}: 16 MiB (the controller reads one byte more than the cap). */
+    public static final int MAX_CONNECT_MAX_BODY_BYTES = 16 * 1024 * 1024;
+
+    /** The upper bound of {@code max-call-duration}: one hour. */
+    public static final Duration MAX_CALL_DURATION_LIMIT = Duration.ofHours(1);
+
     /** DocuSign environment: the host of the OAuth server. */
     public enum Environment {
         /** The developer sandbox, {@code account-d.docusign.com}. */
@@ -56,9 +62,9 @@ public class DocusignConfig {
     private boolean allowInsecureHttp;
     private Duration connectTimeout = Duration.ofSeconds(5);
     private Duration requestTimeout = Duration.ofSeconds(15);
-    private Duration maxCallDuration = Duration.ofSeconds(60);
+    private Duration maxCallDuration = Duration.ofMinutes(2);
     private int maxRetries = 2;
-    private Duration maxRetryAfter = Duration.ofSeconds(10);
+    private Duration maxRetryWait = Duration.ofSeconds(10);
     private long maxDocumentBytes = DEFAULT_MAX_DOCUMENT_BYTES;
     private List<String> connectHmacKeys = new ArrayList<>();
     private Duration connectTolerance = Duration.ofHours(24);
@@ -164,7 +170,10 @@ public class DocusignConfig {
         return connectTimeout;
     }
 
-    /** Timeout until the response headers arrive, per HTTP request, default 15 s. */
+    /**
+     * The longest one attempt (one HTTP request, response body included) may take, default 15 s. What is left of
+     * {@code max-call-duration} caps it further.
+     */
     public void setRequestTimeout(Duration requestTimeout) {
         this.requestTimeout = requestTimeout;
     }
@@ -173,7 +182,11 @@ public class DocusignConfig {
         return requestTimeout;
     }
 
-    /** The longest one HTTP exchange may take, response body included, default 60 s. */
+    /**
+     * The longest a whole connector call may take: every request of it (token, userinfo, lookup, the operation, the
+     * repeat after a 401) and the waits between attempts. At least {@code request-timeout}, at most one hour; the
+     * default of 2 minutes stays below the job executor's default lock time of 5 minutes.
+     */
     public void setMaxCallDuration(Duration maxCallDuration) {
         this.maxCallDuration = maxCallDuration;
     }
@@ -191,13 +204,16 @@ public class DocusignConfig {
         return maxRetries;
     }
 
-    /** The longest the connector waits for a {@code Retry-After} before a retry, default 10 s. */
-    public void setMaxRetryAfter(Duration maxRetryAfter) {
-        this.maxRetryAfter = maxRetryAfter;
+    /**
+     * The longest the connector waits before a retry, default 10 s. A {@code Retry-After} that asks for more fails the
+     * call at once (the job's own retry takes over); it is never shortened.
+     */
+    public void setMaxRetryWait(Duration maxRetryWait) {
+        this.maxRetryWait = maxRetryWait;
     }
 
-    public Duration getMaxRetryAfter() {
-        return maxRetryAfter;
+    public Duration getMaxRetryWait() {
+        return maxRetryWait;
     }
 
     /** The largest document the download operation accepts, in bytes, default 25 MiB. */
@@ -239,7 +255,10 @@ public class DocusignConfig {
         return connectTolerance;
     }
 
-    /** The largest Connect request body accepted, in bytes, default 1 MiB; a larger one is answered with 413. */
+    /**
+     * The largest Connect request body accepted, in bytes, default 1 MiB, at most 16 MiB; a larger one is answered
+     * with 413.
+     */
     public void setConnectMaxBodyBytes(int connectMaxBodyBytes) {
         this.connectMaxBodyBytes = connectMaxBodyBytes;
     }
@@ -304,20 +323,29 @@ public class DocusignConfig {
         positive(problems, connectTimeout, "connect-timeout");
         positive(problems, requestTimeout, "request-timeout");
         positive(problems, maxCallDuration, "max-call-duration");
+        if (maxCallDuration != null
+                && requestTimeout != null
+                && !maxCallDuration.isNegative()
+                && !requestTimeout.isNegative()
+                && maxCallDuration.compareTo(requestTimeout) < 0) {
+            problems.add("max-call-duration must be at least request-timeout, was " + maxCallDuration
+                    + " against request-timeout " + requestTimeout);
+        }
+        if (maxCallDuration != null && maxCallDuration.compareTo(MAX_CALL_DURATION_LIMIT) > 0) {
+            problems.add("max-call-duration must be at most " + MAX_CALL_DURATION_LIMIT + ", was " + maxCallDuration);
+        }
         if (maxRetries < 0 || maxRetries > 10) {
             problems.add("max-retries must be 0 to 10");
         }
-        if (maxRetryAfter == null || maxRetryAfter.isNegative()) {
-            problems.add("max-retry-after must not be negative");
-        }
+        positive(problems, maxRetryWait, "max-retry-wait");
         if (maxDocumentBytes < 1 || maxDocumentBytes > Integer.MAX_VALUE) {
             problems.add("max-document-bytes must be 1 to " + Integer.MAX_VALUE);
         }
         if (connectTolerance == null || connectTolerance.isNegative()) {
             problems.add("connect.tolerance must not be negative (zero turns the replay check off)");
         }
-        if (connectMaxBodyBytes < 1) {
-            problems.add("connect.max-body-bytes must be positive");
+        if (connectMaxBodyBytes < 1 || connectMaxBodyBytes > MAX_CONNECT_MAX_BODY_BYTES) {
+            problems.add("connect.max-body-bytes must be 1 to " + MAX_CONNECT_MAX_BODY_BYTES);
         }
         if (connectHmacKeys != null) {
             for (String key : connectHmacKeys) {

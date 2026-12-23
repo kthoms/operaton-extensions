@@ -18,10 +18,11 @@ operaton:
         user-id: ${DOCUSIGN_USER_ID:example-user-id}
         # PEM text; the stand-in of compose.yaml does not check it, DocuSign does (see the README)
         private-key: ${DOCUSIGN_PRIVATE_KEY}
-        # without DOCUSIGN_AUTH_HOST the example talks to the stand-in of compose.yaml
-        auth-host: ${DOCUSIGN_AUTH_HOST:localhost:8089}
-        allowed-hosts: ${DOCUSIGN_ALLOWED_HOSTS:localhost}
-        allow-insecure-http: ${DOCUSIGN_ALLOW_INSECURE_HTTP:true}
+        # the DocuSign developer sandbox by default: TLS only, DocuSign's hosts only (see the README for the local
+        # stand-in of compose.yaml, which needs the three DOCUSIGN_* variables below set to plain HTTP on localhost)
+        auth-host: ${DOCUSIGN_AUTH_HOST:account-d.docusign.com}
+        allowed-hosts: ${DOCUSIGN_ALLOWED_HOSTS:*.docusign.net,*.docusign.com}
+        allow-insecure-http: ${DOCUSIGN_ALLOW_INSECURE_HTTP:false}
         connect:
           enabled: true
           hmac-keys: ${DOCUSIGN_CONNECT_HMAC_KEY:example-connect-key}

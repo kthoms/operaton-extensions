@@ -21,7 +21,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
-import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 import io.github.kthoms.operaton.connector.docusign.internal.Json;
 import java.nio.charset.StandardCharsets;
 import java.security.Signature;
@@ -71,8 +70,7 @@ class DocusignClientTest {
 
     @BeforeEach
     void start() {
-        server = new WireMockServer(WireMockConfiguration.options().dynamicPort());
-        server.start();
+        server = TestSupport.startServer();
         TestSupport.stubOAuth(server, 3600);
         clock = new MutableClock();
         client = new DocusignClient(TestSupport.config(server), clock, sleeps::add);
@@ -362,15 +360,14 @@ class DocusignClientTest {
 
     // ---- round 3
 
-    @Test
-    void a429IsRetriedAfterACappedRetryAfter() {
+    private void stub429Then200(String retryAfter) {
         stubEnvelope();
         server.stubFor(get(urlPathEqualTo(api("/envelopes/" + ENVELOPE)))
                 .inScenario("rate")
                 .whenScenarioStateIs("Started")
                 .willReturn(aResponse()
                         .withStatus(429)
-                        .withHeader("Retry-After", "3600")
+                        .withHeader("Retry-After", retryAfter)
                         .withBody("{\"errorCode\":\"HOURLY_APICALL_LIMIT_EXCEEDED\"}"))
                 .willSetStateTo("ok"));
         server.stubFor(get(urlPathEqualTo(api("/envelopes/" + ENVELOPE)))
@@ -379,9 +376,53 @@ class DocusignClientTest {
                 .willReturn(aResponse()
                         .withStatus(200)
                         .withBody("{\"envelopeId\":\"" + ENVELOPE + "\",\"status\":\"sent\"}")));
+    }
+
+    @Test
+    void aRetryAfterWithinMaxRetryWaitIsHonouredAndTheCallRetried() {
+        stub429Then200("3");
 
         assertThat(client.getEnvelope(ENVELOPE).status()).isEqualTo("sent");
+        assertThat(sleeps).containsExactly(Duration.ofSeconds(3));
+    }
+
+    @Test
+    void aRetryAfterExactlyAtMaxRetryWaitIsStillHonoured() {
+        stub429Then200("10"); // the default max-retry-wait
+        DocusignConfig config = TestSupport.config(server);
+        config.setMaxCallDuration(Duration.ofMinutes(1)); // room for a 10 s wait and one more attempt
+        DocusignClient patient = new DocusignClient(config, clock, sleeps::add);
+
+        assertThat(patient.getEnvelope(ENVELOPE).status()).isEqualTo("sent");
         assertThat(sleeps).containsExactly(Duration.ofSeconds(10));
+    }
+
+    @Test
+    void aRetryAfterOneSecondAboveMaxRetryWaitFailsAtOnceWithoutSleeping() {
+        stub429Then200("11");
+
+        assertThatThrownBy(() -> client.getEnvelope(ENVELOPE))
+                .isInstanceOfSatisfying(DocusignApiException.class, e -> {
+                    assertThat(e.getStatus()).isEqualTo(429);
+                    assertThat(e.getRetryAfter()).isEqualTo(Duration.ofSeconds(11));
+                    assertThat(e.getMessage()).contains("max-retry-wait").contains("HOURLY_APICALL_LIMIT_EXCEEDED");
+                })
+                .isNotInstanceOf(org.operaton.bpm.engine.delegate.BpmnError.class);
+        assertThat(sleeps).isEmpty();
+        server.verify(1, getRequestedFor(urlPathEqualTo(api("/envelopes/" + ENVELOPE))));
+    }
+
+    @Test
+    void aBackoffLongerThanMaxRetryWaitFailsAtOnceToo() {
+        server.stubFor(get(urlPathEqualTo(api("/envelopes/" + ENVELOPE)))
+                .willReturn(aResponse().withStatus(503)));
+        DocusignConfig config = TestSupport.config(server);
+        config.setMaxRetryWait(Duration.ofMillis(400)); // the first backoff is 500 ms
+        DocusignClient strict = new DocusignClient(config, clock, sleeps::add);
+
+        assertThatThrownBy(() -> strict.getEnvelope(ENVELOPE)).isInstanceOf(DocusignApiException.class);
+        assertThat(sleeps).isEmpty();
+        server.verify(1, getRequestedFor(urlPathEqualTo(api("/envelopes/" + ENVELOPE))));
     }
 
     @Test
@@ -412,21 +453,144 @@ class DocusignClientTest {
     }
 
     @Test
-    void aSlowAnswerEndsAtTheMaxCallDurationAndIsRetried() {
+    void aSlowAnswerEndsAtTheRequestTimeoutAndIsRetried() {
         server.stubFor(get(urlPathEqualTo(api("/envelopes/" + ENVELOPE)))
                 .willReturn(aResponse().withStatus(200).withFixedDelay(5000).withBody("{}")));
         DocusignConfig config = TestSupport.config(server);
-        config.setMaxCallDuration(Duration.ofMillis(400));
         config.setRequestTimeout(Duration.ofMillis(300));
+        config.setMaxCallDuration(Duration.ofSeconds(5));
         config.setMaxRetries(1);
         DocusignClient fast = new DocusignClient(config, clock, sleeps::add);
 
         long start = System.nanoTime();
         assertThatThrownBy(() -> fast.getEnvelope(ENVELOPE))
                 .isInstanceOf(DocusignException.class)
+                .hasMessageContaining("request took longer")
                 .matches(e -> ((DocusignException) e).isRetryable());
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(4));
         assertThat(sleeps).hasSize(1);
+        server.verify(2, getRequestedFor(urlPathEqualTo(api("/envelopes/" + ENVELOPE))));
+    }
+
+    @Test
+    void aBodyThatStallsAfterTheHeadersFailsAtTheRequestTimeout() {
+        server.stubFor(get(urlPathEqualTo(api("/envelopes/" + ENVELOPE)))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withBody("{\"envelopeId\":\"" + ENVELOPE + "\",\"status\":\"sent\"}")
+                        .withChunkedDribbleDelay(10, 4000)));
+        DocusignConfig config = TestSupport.config(server);
+        config.setRequestTimeout(Duration.ofMillis(500));
+        config.setMaxRetries(0);
+        DocusignClient fast = new DocusignClient(config, clock, sleeps::add);
+
+        long start = System.nanoTime();
+        assertThatThrownBy(() -> fast.getEnvelope(ENVELOPE)).hasMessageContaining("request took longer");
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(3));
+    }
+
+    @Test
+    void retriesThatWouldPassMaxCallDurationAreNotMadeAndTheCallFailsWithinTheBudget() {
+        server.stubFor(get(urlPathEqualTo(api("/envelopes/" + ENVELOPE)))
+                .willReturn(aResponse().withStatus(503).withBody("{\"errorCode\":\"SERVICE_UNAVAILABLE\"}")));
+        DocusignConfig config = TestSupport.config(server);
+        config.setRequestTimeout(Duration.ofSeconds(1));
+        config.setMaxCallDuration(Duration.ofSeconds(3));
+        config.setMaxRetries(5);
+        config.setMaxRetryWait(Duration.ofSeconds(10));
+        DocusignClient bounded = new DocusignClient(config, clock, sleeps::add);
+
+        long start = System.nanoTime();
+        assertThatThrownBy(() -> bounded.getEnvelope(ENVELOPE))
+                .isInstanceOfSatisfying(
+                        DocusignApiException.class,
+                        e -> assertThat(e.getStatus()).isEqualTo(503));
+        // backoffs 0.5 s, 1 s, then 2 s: 1.5 s waited plus 2 s for the next attempt does not fit into 3 s
+        assertThat(sleeps).containsExactly(Duration.ofMillis(500), Duration.ofSeconds(1));
+        server.verify(3, getRequestedFor(urlPathEqualTo(api("/envelopes/" + ENVELOPE))));
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(3));
+    }
+
+    @Test
+    void theTokenAndUserinfoRequestsCountAgainstMaxCallDuration() {
+        server.stubFor(post(urlPathEqualTo("/oauth/token"))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withFixedDelay(800)
+                        .withBody("{\"access_token\":\"tok-1\",\"token_type\":\"Bearer\",\"expires_in\":3600}")));
+        server.stubFor(get(urlPathEqualTo("/oauth/userinfo"))
+                .willReturn(aResponse().withStatus(200).withFixedDelay(800).withBody("{}")));
+        stubEnvelope();
+        DocusignConfig config = TestSupport.config(server);
+        config.setRequestTimeout(Duration.ofSeconds(1));
+        config.setMaxCallDuration(Duration.ofMillis(1500));
+        DocusignClient bounded = new DocusignClient(config, clock, sleeps::add);
+
+        long start = System.nanoTime();
+        assertThatThrownBy(() -> bounded.getEnvelope(ENVELOPE)).hasMessageContaining("request took longer");
+        // the token took 0.8 s, so userinfo had 0.7 s left of the 1.5 s: it is cut there, and no retry fits
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofMillis(2500));
+        assertThat(sleeps).isEmpty();
+        server.verify(0, getRequestedFor(urlPathEqualTo(api("/envelopes/" + ENVELOPE))));
+    }
+
+    @Test
+    void anOAuthTokenEndpointThatAnswers5xxIsRetried() {
+        stubEnvelope();
+        server.stubFor(post(urlPathEqualTo("/oauth/token"))
+                .inScenario("token")
+                .whenScenarioStateIs("Started")
+                .willReturn(aResponse().withStatus(503).withBody("{\"error\":\"unavailable\"}"))
+                .willSetStateTo("up"));
+
+        assertThat(client.getEnvelope(ENVELOPE).status()).isEqualTo("sent");
+
+        server.verify(2, postRequestedFor(urlPathEqualTo("/oauth/token")));
+        assertThat(sleeps).hasSize(1);
+    }
+
+    @Test
+    void anExistingEnvelopeOfTheTransactionIsReturnedWhateverItsStatusAndNothingIsCreated() {
+        for (String status : List.of("voided", "completed", "declined", "created")) {
+            server.resetRequests();
+            server.stubFor(get(urlPathEqualTo(api("/envelopes")))
+                    .willReturn(aResponse()
+                            .withStatus(200)
+                            .withBody("{\"resultSetSize\":\"1\",\"envelopes\":[{\"envelopeId\":\"" + ENVELOPE
+                                    + "\",\"status\":\"" + status + "\"}]}")));
+
+            EnvelopeSummary found = client.createEnvelope(request("job-" + status));
+
+            assertThat(found.envelopeId()).isEqualTo(ENVELOPE);
+            assertThat(found.status()).isEqualTo(status);
+            server.verify(0, postRequestedFor(urlPathEqualTo(api("/envelopes"))));
+        }
+    }
+
+    @Test
+    void allowInsecureHttpIsLoggedAsAWarningAtStartupAndOnlyThen() {
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(DocusignClient.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            new DocusignClient(TestSupport.config(server), clock, sleeps::add);
+            assertThat(appender.list).anySatisfy(event -> {
+                assertThat(event.getLevel()).isEqualTo(ch.qos.logback.classic.Level.WARN);
+                assertThat(event.getFormattedMessage()).contains("allow-insecure-http");
+            });
+            appender.list.clear();
+            DocusignConfig secure = TestSupport.config(server);
+            secure.setAllowInsecureHttp(false);
+            secure.setAuthHost("account-d.docusign.com");
+            secure.setAllowedHosts(List.of("*.docusign.com"));
+            new DocusignClient(secure, clock, sleeps::add);
+            assertThat(appender.list).isEmpty();
+        } finally {
+            logger.detachAppender(appender);
+        }
     }
 
     @Test

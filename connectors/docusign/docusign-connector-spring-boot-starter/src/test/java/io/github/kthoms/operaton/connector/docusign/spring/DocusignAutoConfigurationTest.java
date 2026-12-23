@@ -94,7 +94,7 @@ class DocusignAutoConfigurationTest {
                 PREFIX + "request-timeout=PT2S",
                 PREFIX + "max-call-duration=PT3S",
                 PREFIX + "max-retries=4",
-                PREFIX + "max-retry-after=PT5S",
+                PREFIX + "max-retry-wait=PT5S",
                 PREFIX + "max-document-bytes=1234",
                 PREFIX + "connect.enabled=true",
                 PREFIX + "connect.path=/hooks/docusign",
@@ -120,7 +120,7 @@ class DocusignAutoConfigurationTest {
             assertThat(c.getRequestTimeout()).isEqualTo(Duration.ofSeconds(2));
             assertThat(c.getMaxCallDuration()).isEqualTo(Duration.ofSeconds(3));
             assertThat(c.getMaxRetries()).isEqualTo(4);
-            assertThat(c.getMaxRetryAfter()).isEqualTo(Duration.ofSeconds(5));
+            assertThat(c.getMaxRetryWait()).isEqualTo(Duration.ofSeconds(5));
             assertThat(c.getMaxDocumentBytes()).isEqualTo(1234);
             assertThat(c.getConnectHmacKeyCount()).isEqualTo(2);
             assertThat(c.getConnectTolerance()).isEqualTo(Duration.ofHours(6));
@@ -149,6 +149,29 @@ class DocusignAutoConfigurationTest {
         runner.withPropertyValues(PREFIX + "environment=staging")
                 .run(context ->
                         assertThat(context).hasFailed().getFailure().hasStackTraceContaining(PREFIX + "environment"));
+    }
+
+    @Test
+    void theLimitsAreCheckedAtStartupAndTheMessageNamesTheProperty() {
+        String[] tooBig = java.util.stream.Stream.concat(
+                        java.util.Arrays.stream(required()),
+                        java.util.stream.Stream.of(PREFIX + "connect.max-body-bytes=" + (16 * 1024 * 1024 + 1)))
+                .toArray(String[]::new);
+        runner.withPropertyValues(tooBig).run(context -> {
+            DocusignPlugin plugin = context.getBean(DocusignPlugin.class);
+            org.assertj.core.api.Assertions.assertThatThrownBy(engineConfiguration(plugin)::buildProcessEngine)
+                    .hasStackTraceContaining("connect.max-body-bytes must be 1 to 16777216");
+        });
+        String[] shortCall = java.util.stream.Stream.concat(
+                        java.util.Arrays.stream(required()),
+                        java.util.stream.Stream.of(
+                                PREFIX + "request-timeout=PT30S", PREFIX + "max-call-duration=PT10S"))
+                .toArray(String[]::new);
+        runner.withPropertyValues(shortCall).run(context -> {
+            DocusignPlugin plugin = context.getBean(DocusignPlugin.class);
+            org.assertj.core.api.Assertions.assertThatThrownBy(engineConfiguration(plugin)::buildProcessEngine)
+                    .hasStackTraceContaining("max-call-duration must be at least request-timeout");
+        });
     }
 
     @Test

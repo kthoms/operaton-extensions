@@ -42,8 +42,10 @@ import org.slf4j.LoggerFactory;
  * the exact bytes against {@code X-DocuSign-Signature-1..n} for every configured key, compared in constant time
  * (403), JSON and envelope id (400), {@code generatedDateTime} inside the replay window (403). Nothing is parsed
  * before the signature is valid. A delivery for an envelope no waiting process instance holds is answered with 404 so
- * that DocuSign redelivers it, unless an instance with that envelope id ran already (history), which is a duplicate
- * and answered with 200.
+ * that DocuSign redelivers it, unless an instance with that envelope id ran already, which is a duplicate and answered
+ * with 200. "Ran already" is read from the history (a historic variable instance): it needs history level {@code
+ * activity} or higher and an instance that history cleanup has not removed; without it a late or duplicate event gets
+ * 404 until {@code connect.tolerance} makes it a 403.
  *
  * <p>Thread-safe. Plain engines call {@link #handle(Map, byte[])} from their own servlet or router; the Spring Boot
  * starter does it.
@@ -93,6 +95,8 @@ public final class DocusignConnectHandler {
         this.messagePrefix = config.getMessagePrefix();
         this.envelopeIdVariable = config.getEnvelopeIdVariable();
         this.statusVariable = config.getStatusVariable();
+        // fail when the handler is built, not on the first callback: an event that cannot be correlated is lost
+        executionsOnly(runtimeService.createMessageCorrelation(messagePrefix + "completed"));
     }
 
     /** The largest body the handler accepts, in bytes. */
@@ -172,7 +176,6 @@ public final class DocusignConnectHandler {
         }
         boolean known = historyService
                         .createHistoricVariableInstanceQuery()
-                        .variableName(envelopeIdVariable)
                         .variableValueEquals(envelopeIdVariable, envelopeId)
                         .count()
                 > 0;

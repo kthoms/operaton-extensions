@@ -25,11 +25,15 @@ cd connectors/docusign
 docker compose -f example/compose.yaml up -d --wait
 ./mvnw install -Dmaven.test.skip
 export DOCUSIGN_PRIVATE_KEY="$(openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048)"
+# the stand-in speaks plain HTTP on localhost: that must be asked for explicitly (the defaults are TLS and DocuSign's hosts)
+export DOCUSIGN_AUTH_HOST=localhost:8089 DOCUSIGN_ALLOWED_HOSTS=localhost DOCUSIGN_ALLOW_INSECURE_HTTP=true
 ./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
 
-To use the DocuSign developer sandbox instead, skip the `docusign` service and set `DOCUSIGN_ACCOUNT_ID`, `DOCUSIGN_INTEGRATION_KEY`, `DOCUSIGN_USER_ID`, `DOCUSIGN_PRIVATE_KEY`, `DOCUSIGN_AUTH_HOST=account-d.docusign.com`, `DOCUSIGN_ALLOWED_HOSTS='*.docusign.net,*.docusign.com'`, `DOCUSIGN_ALLOW_INSECURE_HTTP=false` and `DOCUSIGN_CONNECT_HMAC_KEY`; Connect needs a public URL for `/operaton-docusign/connect` (a tunnel).
+`allow-insecure-http` defaults to `false` in `application.yaml` (`DOCUSIGN_ALLOW_INSECURE_HTTP`), and so do the allowed hosts to DocuSign's own (`*.docusign.net,*.docusign.com`): only the local stand-in run above, and `ContractSigningIT` (which sets `allow-insecure-http=true` and `allowed-hosts=localhost` as test properties), switch to plain HTTP on localhost. With the flag on, the connector logs a warning at startup.
+
+To use the DocuSign developer sandbox instead, skip the `docusign` service and the three stand-in variables, and set `DOCUSIGN_ACCOUNT_ID`, `DOCUSIGN_INTEGRATION_KEY`, `DOCUSIGN_USER_ID`, `DOCUSIGN_PRIVATE_KEY` and `DOCUSIGN_CONNECT_HMAC_KEY` (the defaults already point at `account-d.docusign.com` with TLS); Connect needs a public URL for `/operaton-docusign/connect` (a tunnel).
 
 ## Walkthrough
 

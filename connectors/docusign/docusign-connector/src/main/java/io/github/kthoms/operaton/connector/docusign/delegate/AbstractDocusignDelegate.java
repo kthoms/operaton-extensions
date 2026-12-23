@@ -37,6 +37,7 @@ public abstract class AbstractDocusignDelegate implements JavaDelegate {
 
     @Override
     public final void execute(DelegateExecution execution) {
+        Params.rejectForbidden(execution);
         DocusignClient c = client != null ? client : DocusignPlugin.current().client();
         run(c, execution);
     }

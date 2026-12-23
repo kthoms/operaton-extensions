@@ -96,21 +96,37 @@ Mark the create task `operaton:asyncBefore="true"`: the job id is what makes a r
 
 | Status | Meaning |
 |---|---|
-| 200 | correlated; ignored (an event that is not completed/declined/voided); or a duplicate (an instance with that envelope id already ran) |
+| 200 | correlated; ignored (an event that is not completed/declined/voided); or a duplicate (an instance with that envelope id already ran and its history is still there, see [Duplicate events and history](#duplicate-events-and-history)) |
 | 401 | no `X-DocuSign-Signature-1` header |
 | 403 | no configured key produces a signature of the body, or `generatedDateTime` is outside the replay window |
 | 400 | not JSON, or no event name, or no valid `data.envelopeId` |
-| 404 | no process instance holds that envelope id yet: DocuSign redelivers, which covers an event that arrives before the process reached its wait state |
+| 404 | no waiting process instance holds that envelope id, and no history of one: DocuSign redelivers, which covers an event that arrives before the process reached its wait state. It is also the answer to a late or duplicate event when the history is not kept (history level below `audit`, or the instance already removed by history cleanup): DocuSign then redelivers until `connect.tolerance` (default 24 h) makes the delivery a 403 (stale) |
 | 413 | the body is larger than `connect.max-body-bytes` |
 | 503 | the engine is not built yet |
 
 The signature is checked over the raw bytes before anything is parsed, in constant time, against every key in `connect.hmac-keys` and every `X-DocuSign-Signature-<n>` header, so keys can be rotated: configure old and new, switch DocuSign, remove the old one.
 
+#### Duplicate events and history
+
+The 200 answer for a duplicate (or late) event is read from the engine's history: the handler looks for a historic variable instance of the envelope id variable with that envelope id. That needs **history level `audit` or `full`** (the engine writes historic variable instances from `audit` on; at `activity` and `none` it writes none) **and** an instance that history cleanup has not removed yet (`historyTimeToLive` of the process). Without it, an event for an envelope that no instance waits for is indistinguishable from an event that came too early, and is answered with 404 (`unknown_envelope`): DocuSign redelivers it until `connect.tolerance` makes it a 403 (`stale_delivery`, default after 24 h), which ends the redelivery. This is harmless for the process (nothing is correlated twice) but noisy for the DocuSign Connect log, and it is covered by tests at the history levels `full`, `audit`, `activity` and `none`.
+
+### What a process author can reach
+
+A process author chooses the operation and its business inputs only: the template, the signers, an envelope id, a reason. The connector calls **only the configured DocuSign account's API** through the four operations. There is no URL, host or header input: the OAuth host comes from `environment`/`auth-host`, the API root from the account's `base_uri` (from `base-uri` or the userinfo answer, and in both cases the host must match `allowed-hosts`, the scheme must be `https`, redirects are never followed), and envelope ids are checked to be GUIDs before they are put in a path. The account id, the integration key, the user and the private key are configuration, never process variables.
+
+For the same reason a delegate refuses a **local variable** (for example an input parameter) whose name is a credential or endpoint name: `token`, `accessToken`, `password`, `secret`, `privateKey`, `hmacKeys`, `integrationKey`, `url`, `baseUrl`, `baseUri`, `authHost`, `host` (case-insensitive). The task fails with a message naming the variable, never its value. Other local variables belong to the modeller and are ignored.
+
 ### Failures and retries
 
-A failed call fails the job: the engine retries it (default 3 attempts) and raises an incident when they are used up. Inside one attempt the connector repeats an operation after a timeout, 429 or 5xx up to `max-retries` times, waiting the server's `Retry-After` capped at `max-retry-after`. A 4xx other than 429 is not repeated. Every network call, the OAuth ones included, is bounded by `connect-timeout`, `request-timeout` and `max-call-duration`.
+A failed call fails the job: the engine retries it (default 3 attempts) and raises an incident when they are used up. Inside one attempt the connector repeats an operation after a timeout, 429 or 5xx up to `max-retries` times. A 4xx other than 429 is not repeated.
 
-**A retried job never creates a second envelope.** The create task sends a DocuSign `transactionId` derived from the job, the activity and the pass, and looks the envelope up by it (`GET /envelopes?transaction_ids=`) before every create. DocuSign keeps transaction ids for seven days, so a retry later than that creates a new envelope. **Void** reads the status first: an envelope that is voided already counts as success, a completed or declined one fails the task. Reads and the download are plain repeats.
+Three settings bound the time, none of them is exceeded silently:
+
+- `request-timeout` bounds **one HTTP request** (one attempt), headers and body: a server that stalls the body is cut there. What is left of `max-call-duration` caps it further.
+- `max-call-duration` bounds the **whole connector call**: every request of it (the OAuth token and userinfo requests, the lookup, the operation, the repeat after a 401) and the waits between attempts. Before each repeat the connector fails the call at once when the wait plus one more `request-timeout` would pass it. The engine refuses to start when it is smaller than `request-timeout` or larger than one hour. Its default of 2 minutes stays below the job executor's default lock time of 5 minutes: raise it only together with the job's lock time.
+- `max-retry-wait` caps a wait before a repeat. A `Retry-After` (or backoff) **longer than `max-retry-wait` is not slept**: the call fails at once with a `DocusignApiException` carrying the HTTP status (never a BPMN error), and the job's own retry takes over. A wait of exactly `max-retry-wait` is honoured.
+
+**A retried job never creates a second envelope.** The create task sends a DocuSign `transactionId` derived from the job, the activity and the pass, and looks the envelope up by it (`GET /envelopes?transaction_ids=`) before every create. An envelope found by it is returned **whatever its status** (`created`, `sent`, `completed`, `declined`, `voided`): it is the envelope this job made, and the task reports its current status rather than creating another one. DocuSign keeps transaction ids for seven days, so a retry later than that creates a new envelope. **Void** reads the status first: an envelope that is voided already counts as success, a completed or declined one fails the task. Reads and the download are plain repeats.
 
 ## Configuration
 
@@ -127,18 +143,18 @@ Plugin settings are the setters of `DocusignConfig`; in Spring Boot the properti
 | `auth-host` | from `environment` | Overrides the OAuth host (`host[:port]`); must be in `allowed-hosts`. |
 | `base-uri` | from userinfo | Overrides the account's `base_uri`; must be in `allowed-hosts`. |
 | `allowed-hosts` | `*.docusign.net,*.docusign.com` | Hosts the connector may call: exact names or `*.suffix` (not the suffix itself). The `base_uri` DocuSign reports is accepted only if its host matches. |
-| `allow-insecure-http` | `false` | Accept `http` URLs and talk plain HTTP to the OAuth host. Tests and local stand-ins only. |
+| `allow-insecure-http` | `false` | Accept `http` URLs and talk plain HTTP to the OAuth host, which sends the JWT assertion and the access token unencrypted. Tests and local stand-ins only; a warning is logged at startup when it is on. |
 | `connect-timeout` | `PT5S` | TCP connect timeout. |
-| `request-timeout` | `PT15S` | Time until the response headers arrive, per request. |
-| `max-call-duration` | `PT60S` | Longest one exchange, body included. |
+| `request-timeout` | `PT15S` | Longest one attempt (one HTTP request, response body included). |
+| `max-call-duration` | `PT2M` | Longest the whole connector call may take: every request of it (token and userinfo included) and the waits between attempts. At least `request-timeout`, at most `PT1H`; keep it below the job lock time (5 min by default). |
 | `max-retries` | `2` | Repeats after a timeout, 429 or 5xx (0 to 10). |
-| `max-retry-after` | `PT10S` | Longest wait for a `Retry-After`. |
+| `max-retry-wait` | `PT10S` | Longest wait before a repeat. A longer `Retry-After` fails the call at once (the job's retry takes over); it is never shortened or slept. Positive. |
 | `max-document-bytes` | `26214400` | Largest PDF the download accepts. The file is stored in the engine's database: keep it small. |
 | `connect.enabled` | `false` | Registers the Connect endpoint (Spring Boot, servlet). |
 | `connect.path` | `/operaton-docusign/connect` | The endpoint path. |
 | `connect.hmac-keys` | none | Connect HMAC keys; at least one is needed to receive callbacks. Secret. |
 | `connect.tolerance` | `PT24H` | A delivery whose `generatedDateTime` is further from the clock is refused (403). `PT0S` turns the check off. DocuSign redelivers a failed delivery with its original timestamp, so keep it longer than an outage you want to survive. |
-| `connect.max-body-bytes` | `1048576` | Largest accepted Connect body. |
+| `connect.max-body-bytes` | `1048576` | Largest accepted Connect body, in bytes: 1 to 16777216 (16 MiB), checked at startup. |
 | `connect.message-prefix` | `docusign-envelope-` | Message names are this prefix plus `completed`, `declined`, `voided`. |
 | `connect.envelope-id-variable` | `docusignEnvelopeId` | The process variable matched against the envelope id. |
 | `connect.status-variable` | `docusignEnvelopeStatus` | The variable that receives the status. |
@@ -165,7 +181,7 @@ cd connectors/docusign   # the extension's root, with its own Maven Wrapper
 ./mvnw -B -pl docusign-connector,docusign-connector-spring-boot-starter -am verify -Doperaton.version=2.0.0
 ```
 
-Tests run against a real embedded engine (H2) and WireMock for DocuSign's REST and OAuth endpoints: signed Connect payload fixtures (valid, rotated key, wrong key, tampered body, stale, one byte over the cap, hostile JSON), JWT claims and signature, token cache and renewal, a refused `base_uri`, 429 with `Retry-After`, 5xx, timeouts and a retried job that finds its envelope. A Connect event never starts a process, not even one with a message start event of the same name.
+Tests run against a real embedded engine (H2) and WireMock for DocuSign's REST and OAuth endpoints: signed Connect payload fixtures (valid, rotated key, wrong key, tampered body, stale, one byte over the cap, hostile JSON), JWT claims and signature, token cache and renewal, a refused `base_uri`, 429 with `Retry-After` at and above `max-retry-wait`, 5xx (the token endpoint included), a stalled body, `max-call-duration` across token, userinfo and retries, the delegates in a real process (with `resultPrefix`), the duplicate answer at each history level, and a retried job that finds its envelope. A Connect event never starts a process, not even one with a message start event of the same name.
 
 Fixture source: the WireMock responses and the Connect payloads are written by hand in the shapes of the [eSignature REST API v2.1 reference](https://developers.docusign.com/docs/esign-rest-api/reference/) (Envelopes: create, get, list status changes; EnvelopeDocuments: get), the [JWT grant and userinfo documentation](https://developers.docusign.com/platform/auth/jwt/jwt-get-token/) and the [Connect JSON SIM event format](https://developers.docusign.com/platform/webhooks/connect/json-sim-event-model/) with its [HMAC signature](https://developers.docusign.com/platform/webhooks/connect/hmac/). They are not recorded from DocuSign's servers; behaviour of the hosted service beyond those documents is not covered by a test.
 
@@ -179,3 +195,7 @@ Design decisions (best guesses, change them by issue):
 - **Secrets** are never read from process variables, never in messages, logs or `toString()`.
 - **Copied code:** `internal/Json.java` and `internal/CallContext.java` come from `connectors/stripe` (same repository, same license), with a "Copied from" note in the header.
 - **Dependencies:** none at runtime. Test: WireMock standalone (Apache-2.0).
+
+## Internal API
+
+The Connect handler uses one non-public engine API: `MessageCorrelationBuilderImpl#executionsOnly()` (`org.operaton.bpm.engine.impl`). The public `MessageCorrelationBuilder` has no way to say "correlate to waiting executions only", and without it the engine starts a process through a message start event of the same name when no execution matches (an ended instance, a replayed event), answering as if the event had been correlated. A Connect event must never start a process, so the handler restricts every correlation with it. The method is present in Operaton 2.0, 2.1 and 2.2 (covered by the tests of each). On an engine whose builder is another class, or which lacks the method, the handler refuses to be built: the engine fails at startup (or at the first use, for a handler created by hand), never on a callback. Everything else uses the public engine API.

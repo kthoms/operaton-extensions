@@ -5,7 +5,6 @@
 package io.github.kthoms.operaton.connector.docusign;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
-import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 import java.time.Clock;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -25,8 +24,7 @@ abstract class AbstractEngineTest {
 
     @BeforeEach
     void startEngine() {
-        server = new WireMockServer(WireMockConfiguration.options().dynamicPort());
-        server.start();
+        server = TestSupport.startServer();
         TestSupport.stubOAuth(server, 3600);
         config = TestSupport.config(server);
         customise(config);
@@ -37,9 +35,14 @@ abstract class AbstractEngineTest {
         configuration.setProcessEngineName("docusign-" + UUID.randomUUID());
         configuration.setJdbcUrl("jdbc:h2:mem:" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1");
         configuration.setJobExecutorActivate(false);
-        configuration.setHistory("full");
+        configuration.setHistory(historyLevel());
         configuration.getProcessEnginePlugins().add(plugin);
         engine = configuration.buildProcessEngine();
+    }
+
+    /** The history level of the engine; tests of the duplicate detection change it. */
+    protected String historyLevel() {
+        return "full";
     }
 
     /** Hook for tests that need other settings. */

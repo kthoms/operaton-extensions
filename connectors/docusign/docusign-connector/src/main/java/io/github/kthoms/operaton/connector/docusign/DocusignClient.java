@@ -20,17 +20,21 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.Supplier;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
  * The DocuSign eSignature REST API v2.1 over the JDK HTTP client: JWT grant authentication with a thread-safe token
- * cache, and the four operations of the connector. Every network call has a connect timeout, a request timeout and a
- * cap on its whole duration, including the OAuth calls; the host of the account's {@code base_uri} must be on the
- * allow-list; a timeout, 429 or 5xx is repeated up to {@code max-retries} times, waiting a capped {@code
- * Retry-After}. Every operation is safe to repeat: create looks the envelope up by its transaction id first, void
+ * cache, and the four operations of the connector. Every request has a connect timeout and an attempt deadline
+ * ({@code request-timeout}, headers and body), and the whole connector call, every request of it (the OAuth ones, a
+ * repeat after a 401) and the waits between attempts, is bounded by {@code max-call-duration}; the host of the
+ * account's {@code base_uri} must be on the allow-list; a timeout, 429 or 5xx is repeated up to {@code max-retries}
+ * times, waiting at most {@code max-retry-wait}: a {@code Retry-After} that asks for more fails the call at once.
+ * Every operation is safe to repeat: create looks the envelope up by its transaction id first, void
  * reads the status first, the rest only read. Thread-safe.
  */
 public final class DocusignClient {
@@ -54,7 +58,7 @@ public final class DocusignClient {
     private final PrivateKey privateKey;
     private final Clock clock;
     private final Sleeper sleeper;
-    private final Object sessionLock = new Object();
+    private final ReentrantLock sessionLock = new ReentrantLock();
     private Session session;
 
     /** Builds a client with the system clock and real sleeps. */
@@ -80,7 +84,41 @@ public final class DocusignClient {
             hosts.require(config.getBaseUri().trim(), "base-uri");
         }
         this.privateKey = Rsa.parsePrivateKey(config.privateKey());
-        this.http = new DocusignHttp(config.getConnectTimeout(), config.getMaxCallDuration());
+        this.http = new DocusignHttp(config.getConnectTimeout());
+        if (config.isAllowInsecureHttp()) {
+            LOG.warn("DocuSign: allow-insecure-http is set: the OAuth host and the account's base_uri may be reached"
+                    + " over plain HTTP, without TLS. Use it for tests and local stand-ins only");
+        }
+    }
+
+    /** The clock of one connector call: what is left of {@code max-call-duration}. */
+    private final class Budget {
+        private final long start = System.nanoTime();
+        private Duration slept = Duration.ZERO;
+
+        /** Time used: the real time, or the waits asked of the sleeper when that is more (a sleeper that skips). */
+        Duration elapsed() {
+            Duration real = Duration.ofNanos(System.nanoTime() - start);
+            return slept.compareTo(real) > 0 ? slept : real;
+        }
+
+        Duration remaining() {
+            return config.getMaxCallDuration().minus(elapsed());
+        }
+
+        /** The deadline of the next request: {@code request-timeout}, or less when the call has less time left. */
+        Duration attemptTimeout() {
+            Duration left = remaining();
+            if (left.isZero() || left.isNegative()) {
+                throw new DocusignException(
+                        "docusign: max-call-duration (" + config.getMaxCallDuration() + ") is used up");
+            }
+            return left.compareTo(config.getRequestTimeout()) < 0 ? left : config.getRequestTimeout();
+        }
+
+        void sleptFor(Duration wait) {
+            slept = slept.plus(wait);
+        }
     }
 
     // ---------------------------------------------------------------- operations
@@ -91,8 +129,8 @@ public final class DocusignClient {
      * @throws DocusignException when DocuSign refuses or cannot be reached
      */
     public EnvelopeSummary createEnvelope(EnvelopeRequest request) {
-        return retrying("create envelope", () -> {
-            EnvelopeSummary existing = findByTransactionId(request.transactionId());
+        return retrying("create envelope", budget -> {
+            EnvelopeSummary existing = findByTransactionId(budget, request.transactionId());
             if (existing != null) {
                 LOG.info(
                         "DocuSign envelope for transaction {} exists already, not creating another",
@@ -100,7 +138,7 @@ public final class DocusignClient {
                 return existing;
             }
             Map<String, Object> answer = Json.readObject(
-                    utf8(call("POST", "/envelopes", request.toJson(), "application/json", MAX_JSON_BYTES)));
+                    utf8(call(budget, "POST", "/envelopes", request.toJson(), "application/json", MAX_JSON_BYTES)));
             return summary(answer, "statusDateTime");
         });
     }
@@ -108,7 +146,7 @@ public final class DocusignClient {
     /** Reads an envelope's status. */
     public EnvelopeSummary getEnvelope(String envelopeId) {
         String id = requireEnvelopeId(envelopeId);
-        return retrying("get envelope", () -> readEnvelope(id));
+        return retrying("get envelope", budget -> readEnvelope(budget, id));
     }
 
     /**
@@ -120,7 +158,8 @@ public final class DocusignClient {
         String id = requireEnvelopeId(envelopeId);
         return retrying(
                 "download documents",
-                () -> call(
+                budget -> call(
+                        budget,
                         "GET",
                         "/envelopes/" + id + "/documents/combined",
                         null,
@@ -139,8 +178,8 @@ public final class DocusignClient {
         if (reason == null || reason.isBlank()) {
             throw new DocusignException("docusign: a reason is required to void an envelope");
         }
-        return retrying("void envelope", () -> {
-            EnvelopeSummary current = readEnvelope(id);
+        return retrying("void envelope", budget -> {
+            EnvelopeSummary current = readEnvelope(budget, id);
             String status = current.status() == null ? "" : current.status().toLowerCase(Locale.ROOT);
             if (status.equals("voided")) {
                 LOG.info("DocuSign envelope {} is voided already", id);
@@ -152,23 +191,24 @@ public final class DocusignClient {
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("status", "voided");
             body.put("voidedReason", reason);
-            call("PUT", "/envelopes/" + id, Json.write(body), "application/json", MAX_JSON_BYTES);
+            call(budget, "PUT", "/envelopes/" + id, Json.write(body), "application/json", MAX_JSON_BYTES);
             return new EnvelopeSummary(id, "voided", clock.instant().toString(), reason);
         });
     }
 
     // ---------------------------------------------------------------- reads
 
-    private EnvelopeSummary readEnvelope(String id) {
-        Map<String, Object> answer =
-                Json.readObject(utf8(call("GET", "/envelopes/" + id, null, "application/json", MAX_JSON_BYTES)));
+    private EnvelopeSummary readEnvelope(Budget budget, String id) {
+        Map<String, Object> answer = Json.readObject(
+                utf8(call(budget, "GET", "/envelopes/" + id, null, "application/json", MAX_JSON_BYTES)));
         return summary(answer, "statusChangedDateTime");
     }
 
-    private EnvelopeSummary findByTransactionId(String transactionId) {
+    private EnvelopeSummary findByTransactionId(Budget budget, String transactionId) {
         String from = clock.instant().minus(TRANSACTION_ID_VALIDITY).toString();
         String path = "/envelopes?transaction_ids=" + enc(transactionId) + "&from_date=" + enc(from);
-        Map<String, Object> answer = Json.readObject(utf8(call("GET", path, null, "application/json", MAX_JSON_BYTES)));
+        Map<String, Object> answer =
+                Json.readObject(utf8(call(budget, "GET", path, null, "application/json", MAX_JSON_BYTES)));
         Object envelopes = answer.get("envelopes");
         if (envelopes == null) {
             return null;
@@ -210,11 +250,12 @@ public final class DocusignClient {
     // ---------------------------------------------------------------- HTTP
 
     /** One authenticated call; a 401 drops the token and repeats the call once with a new one. */
-    private byte[] call(String method, String pathAndQuery, String body, String accept, long maxBytes) {
+    private byte[] call(Budget budget, String method, String pathAndQuery, String body, String accept, long maxBytes) {
         for (int attempt = 0; ; attempt++) {
-            Session current = session();
+            Session current = session(budget);
+            Duration deadline = budget.attemptTimeout();
             HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(current.apiRoot() + pathAndQuery))
-                    .timeout(config.getRequestTimeout())
+                    .timeout(deadline)
                     .header("Authorization", "Bearer " + current.token())
                     .header("Accept", accept);
             if (body == null) {
@@ -223,7 +264,7 @@ public final class DocusignClient {
                 builder.header("Content-Type", "application/json")
                         .method(method, HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8));
             }
-            DocusignHttp.Response response = http.exchange(builder.build(), maxBytes);
+            DocusignHttp.Response response = http.exchange(builder.build(), maxBytes, deadline);
             if (response.status() == 401 && attempt == 0) {
                 invalidate(current);
                 continue;
@@ -272,15 +313,38 @@ public final class DocusignClient {
 
     // ---------------------------------------------------------------- retries
 
-    private <T> T retrying(String operation, Supplier<T> action) {
+    private <T> T retrying(String operation, Function<Budget, T> action) {
+        Budget budget = new Budget();
         for (int attempt = 0; ; attempt++) {
             try {
-                return action.get();
+                return action.apply(budget);
             } catch (DocusignException e) {
                 if (!e.isRetryable() || attempt >= config.getMaxRetries()) {
                     throw e;
                 }
                 Duration wait = waitBefore(e, attempt);
+                if (wait.compareTo(config.getMaxRetryWait()) > 0) {
+                    LOG.warn(
+                            "DocuSign operation '{}' failed ({}) and asks for a wait of {}, longer than max-retry-wait"
+                                    + " {}: not waiting, the job's own retry takes over",
+                            operation,
+                            e.getMessage(),
+                            wait,
+                            config.getMaxRetryWait());
+                    throw tooLongToWait(e, wait);
+                }
+                // max-call-duration: the next attempt must be able to finish inside it, whatever it takes
+                if (budget.elapsed().plus(wait).plus(config.getRequestTimeout()).compareTo(config.getMaxCallDuration())
+                        > 0) {
+                    LOG.warn(
+                            "DocuSign operation '{}' failed ({}); not retrying: another attempt after {} could pass"
+                                    + " max-call-duration {}",
+                            operation,
+                            e.getMessage(),
+                            wait,
+                            config.getMaxCallDuration());
+                    throw e;
+                }
                 LOG.warn(
                         "DocuSign operation '{}' failed ({}), attempt {} of {}, retrying in {}",
                         operation,
@@ -288,6 +352,7 @@ public final class DocusignClient {
                         attempt + 1,
                         config.getMaxRetries() + 1,
                         wait);
+                budget.sleptFor(wait);
                 try {
                     sleeper.sleep(wait);
                 } catch (InterruptedException interrupted) {
@@ -298,15 +363,26 @@ public final class DocusignClient {
         }
     }
 
-    private Duration waitBefore(DocusignException e, int attempt) {
-        Duration cap = config.getMaxRetryAfter();
-        Duration wait;
-        if (e instanceof DocusignApiException api && api.getRetryAfter() != null) {
-            wait = api.getRetryAfter();
-        } else {
-            wait = Duration.ofMillis(500L << Math.min(attempt, 10));
+    /** The failure to throw when the wait asked for is over {@code max-retry-wait}: the same status, with the reason. */
+    private DocusignException tooLongToWait(DocusignException e, Duration wait) {
+        String reason = e.getMessage() + " (asked to wait " + wait + ", more than max-retry-wait "
+                + config.getMaxRetryWait() + ": not retried inside the call)";
+        if (e instanceof DocusignApiException api) {
+            return new DocusignApiException(reason, api.getStatus(), api.getErrorCode(), api.getRetryAfter());
         }
-        return wait.compareTo(cap) > 0 ? cap : wait;
+        return new DocusignException(reason, e, true);
+    }
+
+    /** What the server asked for ({@code Retry-After}), or the exponential backoff; not capped here. */
+    private static Duration waitBeforeBackoff(int attempt) {
+        return Duration.ofMillis(500L << Math.min(attempt, 10));
+    }
+
+    private Duration waitBefore(DocusignException e, int attempt) {
+        if (e instanceof DocusignApiException api && api.getRetryAfter() != null) {
+            return api.getRetryAfter();
+        }
+        return waitBeforeBackoff(attempt);
     }
 
     // ---------------------------------------------------------------- authentication
@@ -315,35 +391,53 @@ public final class DocusignClient {
         return (config.isAllowInsecureHttp() ? "http://" : "https://") + config.effectiveAuthHost();
     }
 
-    private Session session() {
-        synchronized (sessionLock) {
+    private Session session(Budget budget) {
+        Duration left = budget.attemptTimeout();
+        boolean locked;
+        try {
+            locked = sessionLock.tryLock(left.toNanos(), TimeUnit.NANOSECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new DocusignException("docusign: interrupted while waiting for the access token", e);
+        }
+        if (!locked) {
+            throw new DocusignException(
+                    "docusign: another call was still getting the access token after " + left, null, true);
+        }
+        try {
             Instant now = clock.instant();
             if (session == null || !now.plus(TOKEN_MARGIN).isBefore(session.expiresAt())) {
-                session = openSession(now);
+                session = openSession(budget, now);
             }
             return session;
+        } finally {
+            sessionLock.unlock();
         }
     }
 
     private void invalidate(Session stale) {
-        synchronized (sessionLock) {
+        sessionLock.lock();
+        try {
             if (session == stale) {
                 session = null;
             }
+        } finally {
+            sessionLock.unlock();
         }
     }
 
-    /** JWT grant, then (unless base-uri is configured) userinfo for the account's base URI. One attempt each. */
-    private Session openSession(Instant now) {
+    /** JWT grant, then (unless base-uri is configured) userinfo for the account's base URI. One request each. */
+    private Session openSession(Budget budget, Instant now) {
         String assertion = jwt(now);
         String form = "grant_type=" + enc("urn:ietf:params:oauth:grant-type:jwt-bearer") + "&assertion=" + assertion;
+        Duration tokenDeadline = budget.attemptTimeout();
         HttpRequest tokenRequest = HttpRequest.newBuilder(URI.create(authBase() + "/oauth/token"))
-                .timeout(config.getRequestTimeout())
+                .timeout(tokenDeadline)
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .header("Accept", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(form, StandardCharsets.UTF_8))
                 .build();
-        DocusignHttp.Response tokenResponse = http.exchange(tokenRequest, MAX_JSON_BYTES);
+        DocusignHttp.Response tokenResponse = http.exchange(tokenRequest, MAX_JSON_BYTES, tokenDeadline);
         if (tokenResponse.status() != 200) {
             throw tokenError(tokenResponse);
         }
@@ -354,21 +448,22 @@ public final class DocusignClient {
         }
         String baseUri = config.getBaseUri() != null && !config.getBaseUri().isBlank()
                 ? config.getBaseUri().trim()
-                : baseUriFromUserinfo(accessToken);
+                : baseUriFromUserinfo(budget, accessToken);
         URI base = hosts.require(baseUri, "the base_uri of account " + config.getAccountId());
         String root = base.toString().replaceAll("/+$", "") + "/restapi/v2.1/accounts/"
                 + config.getAccountId().trim();
         return new Session(accessToken, now.plusSeconds(expiresIn.longValue()), root);
     }
 
-    private String baseUriFromUserinfo(String accessToken) {
+    private String baseUriFromUserinfo(Budget budget, String accessToken) {
+        Duration deadline = budget.attemptTimeout();
         HttpRequest request = HttpRequest.newBuilder(URI.create(authBase() + "/oauth/userinfo"))
-                .timeout(config.getRequestTimeout())
+                .timeout(deadline)
                 .header("Authorization", "Bearer " + accessToken)
                 .header("Accept", "application/json")
                 .GET()
                 .build();
-        DocusignHttp.Response response = http.exchange(request, MAX_JSON_BYTES);
+        DocusignHttp.Response response = http.exchange(request, MAX_JSON_BYTES, deadline);
         if (response.status() != 200) {
             throw apiError(response);
         }

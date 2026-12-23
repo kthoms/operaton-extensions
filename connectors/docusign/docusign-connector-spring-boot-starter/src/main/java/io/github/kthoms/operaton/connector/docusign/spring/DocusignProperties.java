@@ -36,9 +36,9 @@ public class DocusignProperties {
     private boolean allowInsecureHttp;
     private Duration connectTimeout = Duration.ofSeconds(5);
     private Duration requestTimeout = Duration.ofSeconds(15);
-    private Duration maxCallDuration = Duration.ofSeconds(60);
+    private Duration maxCallDuration = Duration.ofMinutes(2);
     private int maxRetries = 2;
-    private Duration maxRetryAfter = Duration.ofSeconds(10);
+    private Duration maxRetryWait = Duration.ofSeconds(10);
     private long maxDocumentBytes = DocusignConfig.DEFAULT_MAX_DOCUMENT_BYTES;
     private final Connect connect = new Connect();
 
@@ -233,12 +233,12 @@ public class DocusignProperties {
         this.maxRetries = maxRetries;
     }
 
-    public Duration getMaxRetryAfter() {
-        return maxRetryAfter;
+    public Duration getMaxRetryWait() {
+        return maxRetryWait;
     }
 
-    public void setMaxRetryAfter(Duration maxRetryAfter) {
-        this.maxRetryAfter = maxRetryAfter;
+    public void setMaxRetryWait(Duration maxRetryWait) {
+        this.maxRetryWait = maxRetryWait;
     }
 
     public long getMaxDocumentBytes() {
@@ -274,7 +274,7 @@ public class DocusignProperties {
         config.setRequestTimeout(requestTimeout);
         config.setMaxCallDuration(maxCallDuration);
         config.setMaxRetries(maxRetries);
-        config.setMaxRetryAfter(maxRetryAfter);
+        config.setMaxRetryWait(maxRetryWait);
         config.setMaxDocumentBytes(maxDocumentBytes);
         config.setConnectHmacKeys(connect.hmacKeys);
         config.setConnectTolerance(connect.tolerance);

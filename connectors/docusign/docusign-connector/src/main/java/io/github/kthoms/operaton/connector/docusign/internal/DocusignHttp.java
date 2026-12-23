@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.util.List;
@@ -22,8 +23,8 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * One HTTP exchange with a connect timeout, a request timeout, a cap on the whole exchange (body included) and a cap
- * on the body size; redirects are never followed. Failures that repeating can fix (timeout, I/O) are reported as
+ * One HTTP exchange with a connect timeout, a deadline for the whole exchange (headers and body, set by the caller per
+ * attempt) and a cap on the body size; redirects are never followed. Failures that repeating can fix (timeout, I/O) are reported as
  * retryable {@link DocusignException}s. Not API.
  */
 public final class DocusignHttp {
@@ -32,22 +33,21 @@ public final class DocusignHttp {
     public record Response(int status, String retryAfter, String contentType, byte[] body) {}
 
     private final HttpClient client;
-    private final Duration maxCallDuration;
 
-    public DocusignHttp(Duration connectTimeout, Duration maxCallDuration) {
+    public DocusignHttp(Duration connectTimeout) {
         this.client = HttpClient.newBuilder()
                 .connectTimeout(connectTimeout)
                 .followRedirects(HttpClient.Redirect.NEVER)
                 .build();
-        this.maxCallDuration = maxCallDuration;
     }
 
     /**
-     * Sends the request and reads at most {@code maxBodyBytes} of the body.
+     * Sends the request and reads at most {@code maxBodyBytes} of the body, all within {@code deadline}.
      *
+     * @param deadline the longest the whole exchange, body included, may take; positive
      * @throws DocusignException retryable on a timeout or I/O failure; not retryable when the body is too large
      */
-    public Response exchange(HttpRequest request, long maxBodyBytes) {
+    public Response exchange(HttpRequest request, long maxBodyBytes, Duration deadline) {
         AtomicReference<BoundedSubscriber> subscriber = new AtomicReference<>();
         CompletableFuture<HttpResponse<byte[]>> future = client.sendAsync(request, info -> {
             BoundedSubscriber bounded = new BoundedSubscriber(maxBodyBytes);
@@ -55,7 +55,7 @@ public final class DocusignHttp {
             return bounded;
         });
         try {
-            HttpResponse<byte[]> response = future.get(maxCallDuration.toMillis(), TimeUnit.MILLISECONDS);
+            HttpResponse<byte[]> response = future.get(Math.max(1, deadline.toMillis()), TimeUnit.MILLISECONDS);
             return new Response(
                     response.statusCode(),
                     response.headers().firstValue("Retry-After").orElse(null),
@@ -63,8 +63,7 @@ public final class DocusignHttp {
                     response.body());
         } catch (TimeoutException e) {
             future.cancel(true);
-            throw new DocusignException(
-                    "docusign: the call took longer than max-call-duration (" + maxCallDuration + ")", e, true);
+            throw timedOut(deadline, e);
         } catch (InterruptedException e) {
             future.cancel(true);
             Thread.currentThread().interrupt();
@@ -76,6 +75,10 @@ public final class DocusignHttp {
             if (cause instanceof TooLargeException || (bounded != null && bounded.tooLarge)) {
                 throw new DocusignException(new TooLargeException(maxBodyBytes).getMessage(), cause);
             }
+            if (cause instanceof HttpTimeoutException) {
+                // the request's own timeout is the same deadline and may fire first
+                throw timedOut(deadline, cause);
+            }
             if (cause instanceof IOException) {
                 throw new DocusignException(
                         "docusign: the call failed: " + cause.getClass().getSimpleName() + " " + oneLine(cause),
@@ -84,6 +87,14 @@ public final class DocusignHttp {
             }
             throw new DocusignException("docusign: the call failed: " + cause, cause);
         }
+    }
+
+    private static DocusignException timedOut(Duration deadline, Throwable cause) {
+        return new DocusignException(
+                "docusign: the request took longer than " + deadline
+                        + " (request-timeout, or what was left of max-call-duration)",
+                cause,
+                true);
     }
 
     /** The first line of the message, cut: a message from the network stack must not flood or forge a log line. */
