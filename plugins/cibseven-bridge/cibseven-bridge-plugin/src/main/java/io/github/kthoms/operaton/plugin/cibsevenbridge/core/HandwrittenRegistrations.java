@@ -46,7 +46,6 @@ public final class HandwrittenRegistrations {
                         : new org.operaton.bpm.engine.delegate.BpmnError(source.getErrorCode(), message, cause));
         Exceptions.addStateCopier(HandwrittenRegistrations::copyCode);
         registerEngineExceptions();
-        registerNotYetMapped();
 
         Bridge.register(
                 Permissions.class,
@@ -58,12 +57,13 @@ public final class HandwrittenRegistrations {
                 org.operaton.bpm.engine.authorization.Resources.class,
                 o -> Resources.valueOf(((Enum<?>) o).name()),
                 f -> org.operaton.bpm.engine.authorization.Resources.valueOf(((Enum<?>) f).name()));
+        // last: a type mapped above (or by the generated registrations) and still listed fails here, naming the entry
+        registerNotYetMapped();
     }
 
     /**
      * The hand-written engine exceptions with an Operaton counterpart, keeping message, cause and state. Not registered:
-     * {@code AuthenticationException} (Operaton's keeps no user id, so the message cannot be rebuilt) and
-     * {@code BpmnParseException} (its {@code Element} is not converted yet); an Operaton one of those maps to the
+     * {@code BpmnParseException} (its {@code Element} is not converted until Task 9); an Operaton one maps to the
      * nearest registered superclass, {@code ProcessEngineException}, with its message.
      */
     @SuppressWarnings("unchecked")
@@ -104,6 +104,23 @@ public final class HandwrittenRegistrations {
                 org.operaton.bpm.engine.AuthorizationException.class,
                 (source, message, cause) -> withCause(foreignAuthorization(source, message), cause),
                 (source, message, cause) -> withCause(operatonAuthorization(source, message), cause));
+        Exceptions.register(
+                org.cibseven.bpm.engine.AuthenticationException.class,
+                org.operaton.bpm.engine.AuthenticationException.class,
+                (source, message, cause) -> withCause(
+                        authentication(
+                                message,
+                                org.cibseven.bpm.engine.AuthenticationException::new,
+                                org.cibseven.bpm.engine.AuthenticationException::new,
+                                org.cibseven.bpm.engine.AuthenticationException::new),
+                        cause),
+                (source, message, cause) -> withCause(
+                        authentication(
+                                message,
+                                org.operaton.bpm.engine.AuthenticationException::new,
+                                org.operaton.bpm.engine.AuthenticationException::new,
+                                org.operaton.bpm.engine.AuthenticationException::new),
+                        cause));
         Exceptions.register(
                 org.cibseven.bpm.engine.ClassLoadingException.class,
                 org.operaton.bpm.engine.ClassLoadingException.class,
@@ -169,7 +186,11 @@ public final class HandwrittenRegistrations {
      * Hand-written foreign types that generated members convert to or from but that no task has mapped yet (later
      * tasks replace an entry here with the real mapping). Registered so that such a conversion, and an object of the
      * Operaton type passing an {@code Object} slot, fails with {@link NotImplemented} naming the type, instead of a
-     * missing-mapping error or an Operaton object leaking to the foreign side unconverted.
+     * missing-mapping error or an Operaton object leaking to the foreign side unconverted. Registered last: an entry
+     * whose type got mapped meanwhile fails with "stale NOT_YET_MAPPED entry".
+     *
+     * <p>{@code BpmnParseException} is not translated with its state either (it is an exception, not a Bridge
+     * mapping): it stays unregistered until Task 9 maps {@code Element}, and maps to {@code ProcessEngineException}.
      */
     static final java.util.List<Class<?>> NOT_YET_MAPPED = java.util.List.of(
             org.cibseven.bpm.engine.ProcessEngineConfiguration.class,
@@ -189,23 +210,77 @@ public final class HandwrittenRegistrations {
 
     private static void registerNotYetMapped() {
         for (Class<?> foreign : NOT_YET_MAPPED) {
-            String operatonName = "org.operaton" + foreign.getName().substring("org.cibseven".length());
-            Class<?> operaton;
-            try {
-                operaton = Class.forName(operatonName, false, HandwrittenRegistrations.class.getClassLoader());
-            } catch (ClassNotFoundException e) {
-                throw new IllegalStateException(
-                        "no Operaton counterpart " + operatonName + " for " + foreign.getName(), e);
+            registerPlaceholder(foreign);
+        }
+    }
+
+    /** Registers one NOT_YET_MAPPED placeholder; fails, naming the stale entry, when the type is mapped already. */
+    static void registerPlaceholder(Class<?> foreign) {
+        if (Bridge.isRegistered(foreign)) {
+            throw new IllegalStateException("stale NOT_YET_MAPPED entry " + foreign.getName()
+                    + ": the type is mapped now, remove it from HandwrittenRegistrations.NOT_YET_MAPPED");
+        }
+        String operatonName = "org.operaton" + foreign.getName().substring("org.cibseven".length());
+        Class<?> operaton;
+        try {
+            operaton = Class.forName(operatonName, false, HandwrittenRegistrations.class.getClassLoader());
+        } catch (ClassNotFoundException e) {
+            throw new IllegalStateException("no Operaton counterpart " + operatonName + " for " + foreign.getName(), e);
+        }
+        Bridge.register(
+                foreign,
+                operaton,
+                o -> {
+                    throw NotImplemented.of(foreign, "<conversion from " + operaton.getName() + ">");
+                },
+                f -> {
+                    throw NotImplemented.of(foreign, "<conversion to " + operaton.getName() + ">");
+                });
+    }
+
+    private static final java.util.regex.Pattern LOCKED_PERMANENTLY = java.util.regex.Pattern.compile(
+            "The user with id '(.*)' is permanently locked\\. Please contact your admin to unlock the account\\.",
+            java.util.regex.Pattern.DOTALL);
+    private static final java.util.regex.Pattern LOCKED_UNTIL = java.util.regex.Pattern.compile(
+            "The user with id '(.*)' is locked\\. The lock will expire at (.*)", java.util.regex.Pattern.DOTALL);
+    private static final java.util.regex.Pattern LOGIN_FAILED = java.util.regex.Pattern.compile(
+            "The user with id '(.*)' tries to login without success\\. (.*)", java.util.regex.Pattern.DOTALL);
+
+    /**
+     * An AuthenticationException has no message-taking constructor and no getters on either side: each constructor
+     * builds the message from the user id (Operaton's texts; the CIB seven constructors call Operaton's). The arguments
+     * are recovered from the message (the lock expiry as {@link java.util.Date#toString()} prints it) and the
+     * exception is rebuilt with them; a rebuilt message that is not the source's verbatim fails loudly.
+     */
+    private static <T extends RuntimeException> T authentication(
+            String message,
+            java.util.function.Function<String, T> byUser,
+            java.util.function.BiFunction<String, java.util.Date, T> byLockExpiry,
+            java.util.function.BiFunction<String, String, T> byText) {
+        T rebuilt = null;
+        if (message != null) {
+            java.util.regex.Matcher m = LOCKED_PERMANENTLY.matcher(message);
+            if (m.matches()) {
+                rebuilt = byUser.apply(m.group(1));
+            } else if ((m = LOCKED_UNTIL.matcher(message)).matches()) {
+                rebuilt = byLockExpiry.apply(m.group(1), parseDateToString(m.group(2), message));
+            } else if ((m = LOGIN_FAILED.matcher(message)).matches()) {
+                rebuilt = byText.apply(m.group(1), m.group(2));
             }
-            Bridge.register(
-                    foreign,
-                    operaton,
-                    o -> {
-                        throw NotImplemented.of(foreign, "<conversion from " + operaton.getName() + ">");
-                    },
-                    f -> {
-                        throw NotImplemented.of(foreign, "<conversion to " + operaton.getName() + ">");
-                    });
+        }
+        if (rebuilt == null || !message.equals(rebuilt.getMessage())) {
+            throw new IllegalStateException("cannot rebuild an AuthenticationException with its message verbatim: '"
+                    + message + "'" + (rebuilt == null ? "" : " became '" + rebuilt.getMessage() + "'"));
+        }
+        return rebuilt;
+    }
+
+    private static java.util.Date parseDateToString(String text, String message) {
+        try {
+            return new java.text.SimpleDateFormat("EEE MMM dd HH:mm:ss zzz yyyy", java.util.Locale.US).parse(text);
+        } catch (java.text.ParseException e) {
+            throw new IllegalStateException(
+                    "cannot read the lock expiry of the AuthenticationException '" + message + "'", e);
         }
     }
 

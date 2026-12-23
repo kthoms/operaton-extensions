@@ -175,6 +175,11 @@ public final class Bridge {
         }
     }
 
+    /** Whether a mapping is registered for this foreign type (registration-time checks). */
+    static boolean isRegistered(Class<?> foreignType) {
+        return BY_FOREIGN.containsKey(foreignType);
+    }
+
     /**
      * Converts an Operaton object to {@code foreignType}.
      *

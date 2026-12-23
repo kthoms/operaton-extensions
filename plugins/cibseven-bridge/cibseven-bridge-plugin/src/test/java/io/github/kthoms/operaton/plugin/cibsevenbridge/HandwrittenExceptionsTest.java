@@ -63,6 +63,19 @@ class HandwrittenExceptionsTest {
                         AuthorizationException.class,
                         (Function<Object, String>) e -> "-"),
                 Arguments.of(
+                        withCause(new org.operaton.bpm.engine.AuthenticationException("ada")),
+                        org.cibseven.bpm.engine.AuthenticationException.class,
+                        (Function<Object, String>) e -> "-"),
+                Arguments.of(
+                        withCause(new org.operaton.bpm.engine.AuthenticationException(
+                                "o'brien", new java.util.Date(1_774_745_999_000L))),
+                        org.cibseven.bpm.engine.AuthenticationException.class,
+                        (Function<Object, String>) e -> "-"),
+                Arguments.of(
+                        withCause(new org.operaton.bpm.engine.AuthenticationException("ada", "wrong password.\nagain")),
+                        org.cibseven.bpm.engine.AuthenticationException.class,
+                        (Function<Object, String>) e -> "-"),
+                Arguments.of(
                         new org.operaton.bpm.engine.ClassLoadingException("cannot load", "com.example.X", CAUSE),
                         ClassLoadingException.class,
                         (Function<Object, String>) e -> e instanceof ClassLoadingException f
@@ -121,6 +134,25 @@ class HandwrittenExceptionsTest {
         assertThat(((org.operaton.bpm.engine.ProcessEngineException) back).getCode())
                 .isEqualTo(40_001);
         assertThat(state.apply(back)).isEqualTo(state.apply(operaton));
+    }
+
+    /** A CIB seven AuthenticationException, from each constructor, reaches Operaton with class and message verbatim. */
+    @Test
+    void foreignAuthenticationExceptionsTranslateVerbatim() {
+        for (org.cibseven.bpm.engine.AuthenticationException foreign : List.of(
+                new org.cibseven.bpm.engine.AuthenticationException("ada"),
+                new org.cibseven.bpm.engine.AuthenticationException("ada", new java.util.Date(0)),
+                new org.cibseven.bpm.engine.AuthenticationException("ada", "custom text"))) {
+            Exception operaton = Exceptions.toOperaton(foreign);
+            assertThat(operaton)
+                    .isExactlyInstanceOf(org.operaton.bpm.engine.AuthenticationException.class)
+                    .hasMessage(foreign.getMessage());
+            assertThat(operaton.getCause()).isSameAs(foreign);
+            RuntimeException back = Exceptions.toForeign((RuntimeException) operaton);
+            assertThat(back)
+                    .isExactlyInstanceOf(org.cibseven.bpm.engine.AuthenticationException.class)
+                    .hasMessage(foreign.getMessage());
+        }
     }
 
     /** The foreign constructors build the same messages as Operaton's for the same arguments. */

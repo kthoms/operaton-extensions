@@ -5,6 +5,11 @@ package org.cibseven.bpm.engine;
 
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.NotImplemented;
 
+/**
+ * Declaration only until Task 9 maps {@code org.cibseven.bpm.engine.impl.util.xml.Element} (its state): not registered
+ * with {@code Exceptions}, so an Operaton {@code BpmnParseException} reaches CIB seven code as a
+ * {@code ProcessEngineException} with its message.
+ */
 public class BpmnParseException extends ProcessEngineException {
     protected BpmnParseException() {
         throw NotImplemented.of(BpmnParseException.class, "<init>");
