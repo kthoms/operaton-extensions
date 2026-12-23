@@ -294,6 +294,45 @@ class SendEngineTest extends AbstractWhatsappTest {
                 .hasMessageContaining("already used for a different message");
     }
 
+    /** SEC R2: a caller-supplied key (it may hold a phone number) is neither logged nor quoted in the exception. */
+    @Test
+    void aCallerSuppliedIdempotencyKeyIsNeverLoggedOrQuoted() {
+        startEngine(config());
+        wiremock.stubFor(sendRequest().willReturn(accepted("wamid.L", Fixtures.PHONE)));
+        WhatsappAccount account = plugin.getAccount();
+        String key = "confirm-+4915112345678";
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(WhatsappAccount.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        ch.qos.logback.classic.Level before = logger.getLevel();
+        logger.setLevel(ch.qos.logback.classic.Level.INFO);
+        logger.addAppender(appender);
+        try {
+            Map<String, Object> first = Map.of("to", Fixtures.PHONE, "text", "one", "idempotencyKey", key);
+            WhatsappActions.execute(account, first, true, Set.of());
+            WhatsappActions.execute(account, first, true, Set.of());
+            assertThat(appender.list).isNotEmpty();
+            assertThat(appender.list)
+                    .allSatisfy(e -> assertThat(e.getFormattedMessage())
+                            .doesNotContain(key)
+                            .doesNotContain("4915112345678"));
+            assertThatThrownBy(() -> WhatsappActions.execute(
+                            account,
+                            Map.of("to", Fixtures.PHONE, "text", "two", "idempotencyKey", key),
+                            true,
+                            Set.of()))
+                    .isInstanceOf(WhatsappBusinessException.class)
+                    .hasMessageContaining("SHA-256 prefix")
+                    .hasMessageNotContaining(key)
+                    .hasMessageNotContaining("4915112345678");
+        } finally {
+            logger.detachAppender(appender);
+            logger.setLevel(before);
+        }
+    }
+
     @Test
     void connectorOutsideACommandFailsWithAClearMessage() {
         assertThatThrownBy(WhatsappAccount::current)

@@ -48,6 +48,14 @@ public class WhatsappWebhookController {
             @RequestHeader(name = WhatsappWebhookHandler.SIGNATURE_HEADER, required = false) String signature,
             HttpServletRequest http)
             throws IOException {
+        if (http.getContentLengthLong() > WhatsappWebhookHandler.MAX_BODY_BYTES) {
+            // declared too large: refuse before reading anything; chunked bodies (length -1) get the bounded read below
+            LOG.warn(
+                    "WhatsApp Business: webhook delivery of {} declared bytes refused (limit {})",
+                    http.getContentLengthLong(),
+                    WhatsappWebhookHandler.MAX_BODY_BYTES);
+            return ResponseEntity.status(413).contentType(MediaType.TEXT_PLAIN).body("body too large");
+        }
         byte[] body;
         try (InputStream in = http.getInputStream()) {
             body = in.readNBytes(WhatsappWebhookHandler.MAX_BODY_BYTES + 1);

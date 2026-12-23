@@ -47,6 +47,36 @@ class ConfigTest {
         accepts(c -> c.setBusinessAccountId("102290129340398"));
     }
 
+    /** SEC R1: a secret with surrounding whitespace or a control character is refused, naming the setting only. */
+    @Test
+    void secretsWithWhitespaceOrControlCharactersAreRefused() {
+        String leaked = "s3cr3t-value";
+        java.util.Map<String, Consumer<WhatsappBusinessConfig>> valid = java.util.Map.of(
+                "access-token", c -> c.setAccessToken(leaked),
+                "app-secret", c -> c.setAppSecret(leaked),
+                "webhook-verify-token", c -> c.setWebhookVerifyToken(leaked));
+        for (String setting : valid.keySet()) {
+            java.util.function.Function<String, Consumer<WhatsappBusinessConfig>> with = value -> c -> {
+                c.setAccessToken("t");
+                c.setAppSecret("a");
+                c.setWebhookVerifyToken("v");
+                switch (setting) {
+                    case "access-token" -> c.setAccessToken(value);
+                    case "app-secret" -> c.setAppSecret(value);
+                    default -> c.setWebhookVerifyToken(value);
+                }
+            };
+            rejects(with.apply(leaked + "\n"), setting);
+            rejects(with.apply(" " + leaked), setting);
+            rejects(with.apply(leaked.substring(0, 3) + "\t" + leaked.substring(3)), setting);
+            rejects(with.apply(leaked.substring(0, 3) + "\0" + leaked.substring(3)), setting);
+            accepts(with.apply(leaked));
+            WhatsappBusinessConfig c = valid();
+            with.apply(leaked + "\n").accept(c);
+            assertThatThrownBy(c::validate).hasMessageNotContaining(leaked);
+        }
+    }
+
     @Test
     void apiVersionBaseUrlAndTransport() {
         accepts(c -> c.setApiVersion("v99.9"));

@@ -312,6 +312,7 @@ public class WhatsappBusinessConfig {
         if (!notBlank(accessToken)) {
             throw invalid("access-token", "is required (the access token of the WhatsApp Business account)");
         }
+        checkSecretForm("access-token", accessToken);
         if (phoneNumberId == null || !DIGITS.matcher(phoneNumberId.strip()).matches()) {
             throw invalid("phone-number-id", "is required and must be digits only");
         }
@@ -342,6 +343,8 @@ public class WhatsappBusinessConfig {
                             + (notBlank(appSecret) ? "app-secret" : "webhook-verify-token")
                             + " is set: the webhook needs both");
         }
+        checkSecretForm("app-secret", appSecret);
+        checkSecretForm("webhook-verify-token", webhookVerifyToken);
         if (inboundConfigured()) {
             messageName("reply-message-name", replyMessageName);
             messageName("status-message-name", statusMessageName);
@@ -408,6 +411,22 @@ public class WhatsappBusinessConfig {
 
     private static boolean notBlank(String value) {
         return value != null && !value.isBlank();
+    }
+
+    /**
+     * A secret with surrounding whitespace or a control character (typically a trailing newline from a secret file)
+     * would be rejected by the HTTP stack on the first send, or never match; names the setting, never the value.
+     */
+    private static void checkSecretForm(String setting, String value) {
+        if (!notBlank(value)) {
+            return;
+        }
+        if (!value.equals(value.strip())) {
+            throw invalid(setting, "has leading or trailing whitespace (for example a newline from a secret file)");
+        }
+        if (value.chars().anyMatch(Character::isISOControl)) {
+            throw invalid(setting, "contains a control character");
+        }
     }
 
     private static WhatsappBusinessException invalid(String setting, String problem) {

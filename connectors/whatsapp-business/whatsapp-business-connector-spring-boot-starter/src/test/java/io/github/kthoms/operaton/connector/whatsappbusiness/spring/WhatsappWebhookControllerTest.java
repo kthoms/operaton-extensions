@@ -129,6 +129,28 @@ class WhatsappWebhookControllerTest {
                 .andExpect(status().is(413));
     }
 
+    /** SEC S3: a declared Content-Length above the cap is refused before the body is read. */
+    @Test
+    void aDeclaredLengthOverTheCapIsRefusedBeforeReadingTheBody() throws Exception {
+        org.springframework.mock.web.MockHttpServletRequest request =
+                new org.springframework.mock.web.MockHttpServletRequest("POST", PATH) {
+                    @Override
+                    public jakarta.servlet.ServletInputStream getInputStream() {
+                        throw new AssertionError("the body must not be read");
+                    }
+
+                    @Override
+                    public long getContentLengthLong() {
+                        return WhatsappWebhookHandler.MAX_BODY_BYTES + 1L;
+                    }
+                };
+        request.addHeader(WhatsappWebhookHandler.SIGNATURE_HEADER, "sha256=00");
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request(
+                                org.springframework.http.HttpMethod.POST, PATH)
+                        .with(r -> request))
+                .andExpect(status().is(413));
+    }
+
     @Test
     void anEndpointWhoseEngineIsNotBuiltYetAnswers503SoThatMetaRetries() throws Exception {
         WhatsappBusinessPlugin unready = new WhatsappBusinessPlugin();

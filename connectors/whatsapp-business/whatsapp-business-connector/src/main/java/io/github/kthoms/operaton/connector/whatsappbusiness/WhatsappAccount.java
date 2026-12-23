@@ -105,13 +105,14 @@ public final class WhatsappAccount {
                 }
                 if (earlier != null) {
                     if (!earlier.payloadDigest().equals(digest)) {
-                        throw new WhatsappBusinessException(
-                                "The idempotencyKey '" + key + "' was already used for a different message");
+                        throw new WhatsappBusinessException("The idempotencyKey with the SHA-256 prefix " + keyRef(key)
+                                + " was already used for a different message");
                     }
                     LOG.info(
-                            "WhatsApp Business: the {} for idempotencyKey '{}' was already sent; nothing is sent again",
+                            "WhatsApp Business: the {} for the idempotencyKey with the SHA-256 prefix {} was already sent;"
+                                    + " nothing is sent again",
                             call.description(),
-                            key);
+                            keyRef(key));
                     return earlier.result();
                 }
                 SendResult result = client.send(call.payload());
@@ -151,6 +152,11 @@ public final class WhatsappAccount {
     /** How many keys have a lock right now: zero when no send is running. For tests. */
     int lockedKeys() {
         return locks.size();
+    }
+
+    /** A short SHA-256 prefix of a key that the caller chose (it may hold personal data): safe to log and to quote. */
+    private static String keyRef(String key) {
+        return digest(key).substring(0, 8);
     }
 
     private static String digest(String text) {
