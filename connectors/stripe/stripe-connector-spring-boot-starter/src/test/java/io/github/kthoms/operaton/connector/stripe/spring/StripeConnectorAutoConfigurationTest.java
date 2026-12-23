@@ -41,6 +41,8 @@ class StripeConnectorAutoConfigurationTest {
                         P + "accounts.shop.request-timeout=PT10S",
                         P + "accounts.shop.max-retries=4",
                         P + "accounts.shop.max-response-bytes=2048",
+                        P + "accounts.shop.allowed-routing-parameters=transfer_data,on_behalf_of",
+                        P + "accounts.shop.allowed-redirect-urls[0]=https://shop.example.com/checkout",
                         P + "accounts.platform.api-key=rk_live_abc123",
                         P + "accounts.platform.stripe-account=acct_1Abc23")
                 .run(context -> {
@@ -66,6 +68,14 @@ class StripeConnectorAutoConfigurationTest {
                             .isEqualTo(4);
                     assertThat(registry.account("shop").config().getMaxResponseBytes())
                             .isEqualTo(2048);
+                    assertThat(registry.account("shop").config().getAllowedRoutingParameters())
+                            .containsExactly("transfer_data", "on_behalf_of");
+                    assertThat(registry.account("shop").config().getAllowedRedirectUrls())
+                            .containsExactly("https://shop.example.com/checkout");
+                    assertThat(registry.account("platform").config().getAllowedRoutingParameters())
+                            .isEmpty();
+                    assertThat(registry.account("platform").config().getAllowedRedirectUrls())
+                            .isEmpty();
                     assertThat(registry.account("platform").config().getStripeAccount())
                             .isEqualTo("acct_1Abc23");
                     assertThat(registry.account("platform").config().getBaseUrl())
