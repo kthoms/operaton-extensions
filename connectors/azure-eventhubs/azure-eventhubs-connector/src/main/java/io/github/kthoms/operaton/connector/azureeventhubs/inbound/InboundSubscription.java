@@ -400,12 +400,12 @@ public final class InboundSubscription {
         return deduplicate;
     }
 
-    /** How often the consumers of the group rebalance the partitions, {@code null} for the client's default (10 s). */
+    /** How often the consumers of the group rebalance the partitions, {@code null} for the client's default (30 s). */
     public Duration loadBalancingInterval() {
         return loadBalancingInterval;
     }
 
-    /** How long a partition stays owned without an update, {@code null} for the client's default (30 s). */
+    /** How long a partition stays owned without an update, {@code null} for the client's default (2 min). */
     public Duration ownershipExpiration() {
         return ownershipExpiration;
     }

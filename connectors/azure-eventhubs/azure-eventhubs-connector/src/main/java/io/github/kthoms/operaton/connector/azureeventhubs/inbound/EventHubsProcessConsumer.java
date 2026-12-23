@@ -121,6 +121,14 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
     private volatile CheckpointStore ownershipStore;
 
     private volatile String ownerId;
+
+    /** For tests: runs at the start of each round and may throw to fail it. */
+    @FunctionalInterface
+    interface RoundFault {
+        void beforeRound(String partitionId, List<EventData> events);
+    }
+
+    private volatile RoundFault roundFault;
     /** Released by {@link #close()}: ends every retry backoff at once. */
     private final CountDownLatch stopSignal = new CountDownLatch(1);
 
@@ -319,6 +327,11 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
         this.ownerId = Objects.requireNonNull(owner, "owner");
     }
 
+    /** For tests: fails rounds the way a failure inside a round does, {@code null} to stop. */
+    void roundFault(RoundFault fault) {
+        this.roundFault = fault;
+    }
+
     /** This processor's owner id in the ownership records, {@code null} before {@link #start()}. */
     String ownerId() {
         return ownerId;
@@ -327,14 +340,19 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
     /**
      * One round of events of a partition, called by the client on the thread of the partition. A round that fails is
      * counted and logged here and thrown on: the client then closes the partition (it reports that as {@code
-     * LOST_PARTITION_OWNERSHIP}, see {@link #onPartitionClose}) without calling {@code processError}, and the partition
-     * is read again from its last checkpoint once its ownership expired ({@code ownership-expiration}) or another
-     * instance claimed it.
+     * LOST_PARTITION_OWNERSHIP}, see {@link #onPartitionClose}) without calling {@code processError}; {@link
+     * #onPartitionClose} releases the ownership, so the partition is read again from its last checkpoint within one
+     * {@code load-balancing-interval} (at the latest after {@code ownership-expiration} plus one interval when the
+     * release fails).
      */
     void onBatch(EventBatchContext context) {
         PartitionContext partition = context.getPartitionContext();
         String partitionId = partition.getPartitionId();
         try {
+            RoundFault fault = roundFault;
+            if (fault != null) {
+                fault.beforeRound(partitionId, context.getEvents());
+            }
             handleEvents(
                     partitionId,
                     context.getEvents(),
@@ -357,12 +375,15 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
             LOG.error(
                     "Subscription '{}' (event hub '{}', consumer group '{}', partition {}): the round failed and is not"
                             + " checkpointed: {}; the partition pauses until it is read again from its last checkpoint"
-                            + " (after ownership-expiration, or when another instance claims it)",
+                            + " (within load-balancing-interval {} once its ownership is released, at the latest after"
+                            + " ownership-expiration {} plus that interval)",
                     subscription.name(),
                     subscription.eventHub(),
                     subscription.consumerGroup(),
                     partitionId,
                     Failures.reason(e),
+                    loadBalancingInterval(),
+                    ownershipExpiration(),
                     e);
             throw e;
         }
@@ -461,28 +482,166 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
     }
 
     /**
-     * The client closed the processing of a partition. It reports {@code LOST_PARTITION_OWNERSHIP} both for a lost
-     * ownership and after a round that failed (the client closes the partition after any exception of a round), so the
-     * log says neither. Logging only: a running round learns of a loss through {@link #requireOwned}.
+     * The longest a release blocks the close callback, for both of its requests and the one retry together (or {@code
+     * checkpoint-timeout} when that is shorter): far below the client's stop timeout, so a close never holds the
+     * partition's thread (and with it the removal of its pump) for long.
+     */
+    static final Duration RELEASE_TIMEOUT = Duration.ofSeconds(5);
+
+    /** When a closed partition is read again, as far as its ownership record decides it. */
+    enum Recovery {
+        /** The record has no owner (or there is none): the next balancing cycle claims the partition. */
+        NEXT_CYCLE,
+        /** Another processor owns the partition and reads it; this instance does not wait for it. */
+        OTHER_OWNER,
+        /** The record is still this processor's: the partition waits until the record expires. */
+        AFTER_EXPIRATION
+    }
+
+    /**
+     * What {@link #releaseOwnership} did: {@code released}, or why the ownership record was left as it was, and when
+     * the partition is read again because of that.
+     */
+    record Release(boolean released, String detail, Recovery recovery) {
+        static Release done() {
+            return new Release(true, "released", Recovery.NEXT_CYCLE);
+        }
+
+        static Release notReleased(String detail, Recovery recovery) {
+            return new Release(false, detail, recovery);
+        }
+    }
+
+    /**
+     * The client closed the processing of a partition: after a failed round or an error of the receive link ({@code
+     * LOST_PARTITION_OWNERSHIP}), or because the link completed ({@code EVENT_PROCESSOR_SHUTDOWN}, which the client
+     * also reports when it stops). In every case the client then drops the partition's reader and no longer renews its
+     * ownership (it renews only partitions with a reader), so without help the partition would stay unread until its
+     * ownership record expired ({@code ownership-expiration}, default 2 minutes) and the next balancing cycle claimed
+     * it. While this consumer is not stopping, this method releases the record when it is still this processor's (see
+     * {@link #releaseOwnership}): the client's balancer treats a record without owner as free and claims it in its next
+     * cycle, so the partition is read again within one {@code load-balancing-interval} by this or another instance.
+     * Every outcome is logged at WARN with what now applies ({@link Recovery}): a free record (released now, released
+     * already, or none) is claimed in the next balancing cycle; a record another processor holds is read by it; a
+     * record still this processor's (the release failed, timed out or lost twice) waits for its expiry. While the consumer stops ({@link #close()} sets
+     * the flag before it stops the client) nothing is released: the client releases the partitions itself.
      */
     void onPartitionClose(CloseContext context) {
         String partitionId = context.getPartitionContext().getPartitionId();
-        if (context.getCloseReason() == CloseReason.LOST_PARTITION_OWNERSHIP) {
-            LOG.warn(
-                    "Subscription '{}' closed partition {} of event hub '{}' after a failed round or a lost ownership;"
-                            + " it is read again from its last checkpoint by its next owner (this instance after"
-                            + " ownership-expiration {})",
-                    subscription.name(),
-                    partitionId,
-                    subscription.eventHub(),
-                    ownershipExpiration());
-        } else {
+        if (stopping) {
             LOG.debug(
-                    "Subscription '{}' closed partition {} ({})",
+                    "Subscription '{}' closed partition {} ({}) while stopping",
                     subscription.name(),
                     partitionId,
                     context.getCloseReason());
+            return;
         }
+        Release release = releaseOwnership(context.getPartitionContext());
+        if (release.recovery() == Recovery.NEXT_CYCLE) {
+            LOG.warn(
+                    "Subscription '{}' closed partition {} of event hub '{}' ({}); its ownership is free ({}): it is"
+                            + " read again from its last checkpoint after the next balancing cycle (load-balancing-interval"
+                            + " {}) by this or another instance",
+                    subscription.name(),
+                    partitionId,
+                    subscription.eventHub(),
+                    closeDescription(context.getCloseReason()),
+                    release.detail(),
+                    loadBalancingInterval());
+        } else if (release.recovery() == Recovery.OTHER_OWNER) {
+            LOG.warn(
+                    "Subscription '{}' closed partition {} of event hub '{}' ({}); {}: that processor reads it",
+                    subscription.name(),
+                    partitionId,
+                    subscription.eventHub(),
+                    closeDescription(context.getCloseReason()),
+                    release.detail());
+        } else {
+            LOG.warn(
+                    "Subscription '{}' closed partition {} of event hub '{}' ({}); its ownership was not released ({}):"
+                            + " it is read again from its last checkpoint after ownership-expiration ({}) and the next"
+                            + " balancing cycle",
+                    subscription.name(),
+                    partitionId,
+                    subscription.eventHub(),
+                    closeDescription(context.getCloseReason()),
+                    release.detail(),
+                    ownershipExpiration());
+        }
+    }
+
+    private static String closeDescription(CloseReason reason) {
+        return reason == CloseReason.LOST_PARTITION_OWNERSHIP
+                ? "after a failed round, an error of the receive link or a lost ownership"
+                : "reason " + reason;
+    }
+
+    /**
+     * Releases this processor's ownership record of the partition, as the client does for the partitions it owns when
+     * it stops: the record is rewritten without an owner, conditionally on the ETag that was read, so a record that
+     * another processor claimed meanwhile is left alone. When the write loses because the record changed and the
+     * fresh record is still this processor's (the client's balancer renewed it), it is tried once more. Public API only
+     * ({@link CheckpointStore}). Blocks at most {@link #RELEASE_TIMEOUT} (or {@code checkpoint-timeout} when shorter) in
+     * all. Never throws: whatever prevented the release is in the result.
+     */
+    Release releaseOwnership(PartitionContext partition) {
+        CheckpointStore store = ownershipStore;
+        String owner = ownerId;
+        String partitionId = partition.getPartitionId();
+        if (store == null || owner == null) {
+            return Release.notReleased("the consumer is not started", Recovery.AFTER_EXPIRATION);
+        }
+        Duration budget = subscription.checkpointTimeout().compareTo(RELEASE_TIMEOUT) < 0
+                ? subscription.checkpointTimeout()
+                : RELEASE_TIMEOUT;
+        long deadline = System.nanoTime() + budget.toNanos();
+        try {
+            for (int attempt = 1; attempt <= 2; attempt++) {
+                List<PartitionOwnership> records = store.listOwnership(
+                                partition.getFullyQualifiedNamespace(),
+                                partition.getEventHubName(),
+                                partition.getConsumerGroup())
+                        .filter(record -> partitionId.equals(record.getPartitionId()))
+                        .collectList()
+                        .block(remaining(deadline));
+                if (records == null || records.isEmpty()) {
+                    return Release.notReleased("the partition has no ownership record", Recovery.NEXT_CYCLE);
+                }
+                PartitionOwnership current = records.get(0);
+                if (!owner.equals(current.getOwnerId())) {
+                    return current.getOwnerId() == null || current.getOwnerId().isEmpty()
+                            ? Release.notReleased("its ownership is released already", Recovery.NEXT_CYCLE)
+                            : Release.notReleased("another processor holds it", Recovery.OTHER_OWNER);
+                }
+                PartitionOwnership release = new PartitionOwnership()
+                        .setFullyQualifiedNamespace(current.getFullyQualifiedNamespace())
+                        .setEventHubName(current.getEventHubName())
+                        .setConsumerGroup(current.getConsumerGroup())
+                        .setPartitionId(partitionId)
+                        .setOwnerId("")
+                        .setETag(current.getETag());
+                List<PartitionOwnership> claimed =
+                        store.claimOwnership(List.of(release)).collectList().block(remaining(deadline));
+                if (claimed != null && !claimed.isEmpty()) {
+                    return Release.done();
+                }
+            }
+            return Release.notReleased("the record changed during the release, twice", Recovery.AFTER_EXPIRATION);
+        } catch (RuntimeException e) {
+            return Release.notReleased("the release failed: " + Failures.reason(e), Recovery.AFTER_EXPIRATION);
+        }
+    }
+
+    /** The time left until {@code deadline}, at least a millisecond (a block with zero or less would not wait). */
+    private static Duration remaining(long deadline) {
+        long left = deadline - System.nanoTime();
+        return Duration.ofNanos(Math.max(left, TimeUnit.MILLISECONDS.toNanos(1)));
+    }
+
+    private Duration loadBalancingInterval() {
+        return subscription.loadBalancingInterval() != null
+                ? subscription.loadBalancingInterval()
+                : EventProcessorClientBuilder.DEFAULT_LOAD_BALANCING_UPDATE_INTERVAL;
     }
 
     /**
