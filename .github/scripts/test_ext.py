@@ -820,6 +820,15 @@ class BuildSelectionTest(unittest.TestCase):
             ("origin.yml next to a source change",
              {"connectors/s3/origin.yml": append("x: y\n"), "connectors/s3/s3-connector/pom.xml": append("\n")},
              ["connectors/s3"]),
+            ("a module added to connectors/pom.xml (module list only, as tools/new-extension.sh does)",
+             {"connectors/pom.xml": lambda t: t.replace("<module>s3</module>", "<module>s3</module>\n    <module>zz-test</module>")},
+             []),
+            ("a module added to plugins/pom.xml (module list only)",
+             {"plugins/pom.xml": lambda t: t.replace("  </modules>", "    <module>zz-test</module>\n  </modules>")},
+             []),
+            ("a module added to clients/pom.xml (module list only)",
+             {"clients/pom.xml": lambda t: t.replace("  </modules>", "    <module>zz-test</module>\n  </modules>")},
+             []),
         ]
         for name, edits, expected in cases:
             with self.subTest(name):
@@ -833,6 +842,15 @@ class BuildSelectionTest(unittest.TestCase):
             with self.subTest(script):
                 self.change({f".github/scripts/{script}": append("# x\n")})
                 self.assertEqual(sorted(self.selected()), every)
+                self.tearDown()
+        # a non-module edit to an aggregator POM (a property, a comment) still selects the whole kind,
+        # even together with a module-list edit in the same diff
+        for file, prefix in (("connectors/pom.xml", "connectors/"), ("plugins/pom.xml", "plugins/")):
+            with self.subTest(file):
+                self.change({file: lambda t: t.replace("<maven.deploy.skip>true</maven.deploy.skip>",
+                                                       "<maven.deploy.skip>true</maven.deploy.skip>\n  <!-- x -->")
+                             .replace("  </modules>", "    <module>zz-test</module>\n  </modules>")})
+                self.assertEqual(sorted(self.selected()), [e for e in every if e.startswith(prefix)])
                 self.tearDown()
         # a client built with Maven (clients/java-rest) goes with the Maven scripts, not the client scripts
         self.add_rest_clients()
