@@ -71,3 +71,5 @@ with the mail extension's own `MailConnectorException` ("Failed to send mail: Co
 `ExampleApplicationTest` starts the application against a Mailpit container, places order 42 and asserts exactly one mail
 (subject `Order 42`, to `ada@example.org`) and exactly one end event seen by the subscriber. `MailServerDownTest` is the
 error path: with no mail server the start is rolled back and the caller gets the `MailConnectorException`.
+The mail extension keeps its configuration in static singletons, so each test class runs in its own JVM (surefire
+`reuseForks=false` in [`pom.xml`](pom.xml)).
