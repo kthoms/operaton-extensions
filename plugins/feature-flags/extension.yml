@@ -1,0 +1,22 @@
+id: feature-flags
+kind: plugin
+title: "Feature flags plugin"
+shortDescription: "Adds a flag() expression function backed by OpenFeature so process models can branch on feature flags."
+icon: "🧩"
+buildSystem: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating
+operatonVersion: "2.2"
+tags:
+  - { label: "Java", category: runtime }
+  - { label: "OpenFeature", category: protocol }
+  - { label: "Feature flags", category: concept }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: maven, groupId: "io.github.kthoms.operaton.plugin.feature-flags", artifactId: feature-flags-plugin }
+  - { type: maven, groupId: "io.github.kthoms.operaton.plugin.feature-flags", artifactId: feature-flags-plugin-spring-boot-starter, label: "Spring Boot starter" }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/HEAD/plugins/feature-flags/README.md"
