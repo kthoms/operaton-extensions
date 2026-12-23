@@ -59,7 +59,7 @@ public class CaseExecutionEntity extends CmmnExecution implements CaseExecution,
     protected String superExecutionId;
 
     public CaseExecutionEntity() {
-        throw NotImplemented.of(CaseExecutionEntity.class, "<init>");
+        super();
     }
 
     public void create(Map<String, Object> variables) {

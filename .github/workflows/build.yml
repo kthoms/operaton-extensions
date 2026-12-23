@@ -47,6 +47,7 @@ jobs:
         run: |
           python3 tools/generate-catalog.py --check
           python3 -m unittest discover -s .github/scripts -p 'test_*.py'
+          python3 -m unittest discover -s tools/bridge-generator/scan -p 'test_*.py'
 
       - name: The backport check's unit tests pass
         run: python3 -m unittest discover -s tools/backport/tests

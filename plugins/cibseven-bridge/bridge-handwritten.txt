@@ -56,6 +56,8 @@ org.cibseven.bpm.engine.impl.context.Context
 # Task 7: bpm-data, mockito
 org.cibseven.bpm.engine.impl.cmmn.entity.runtime.CaseExecutionEntity
 org.cibseven.bpm.engine.impl.cmmn.execution.CaseExecutionState
+org.cibseven.bpm.engine.impl.cmmn.execution.CmmnExecution
+org.cibseven.bpm.engine.impl.core.instance.CoreExecution
 org.cibseven.bpm.engine.impl.core.variable.scope.AbstractVariableScope
 org.cibseven.bpm.engine.impl.core.variable.scope.SimpleVariableInstance
 org.cibseven.bpm.engine.impl.core.variable.scope.VariableStore

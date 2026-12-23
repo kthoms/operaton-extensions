@@ -109,7 +109,7 @@ the bridge implements as subclasses of Operaton's `UserQueryImpl`, `GroupQueryIm
 the criteria, the paging (`Page`, `AbstractQuery`) and the orderings (`QueryOrderingProperty`, `Direction`, the
 `*QueryProperty` constants) onto the provider's own query; the entities a provider builds (`UserEntity`,
 `GroupEntity`, `AuthorizationEntity`), the `AuthorizationManager` of the command context, `IdentityProviderException`
-and `QueryMaxResultsLimitUtil` (the engine's query result limit on a CIB seven query, as in CIB seven).
+and `QueryMaxResultsLimitUtil` (the engine's query result limit on a CIB seven query, as in CIB seven); Operaton's `CaseExecutionState`, whose state codes and names the hand-written CIB seven `CaseExecutionState` constants carry.
 
 - `org.operaton.bpm.engine.impl`: `AbstractQuery`, `Direction`, `GroupQueryImpl`, `GroupQueryProperty`, `Page`, `ProcessEngineImpl`, `QueryOrderingProperty`, `TenantQueryImpl`, `TenantQueryProperty`, `UserQueryImpl`, `UserQueryProperty`
 - `org.operaton.bpm.engine.impl.bpmn.behavior`: `CallActivityBehavior`, `ClassDelegateActivityBehavior`, `ServiceTaskDelegateExpressionActivityBehavior`, `ServiceTaskJavaDelegateActivityBehavior`, `UserTaskActivityBehavior`
@@ -117,6 +117,7 @@ and `QueryMaxResultsLimitUtil` (the engine's query result limit on a CIB seven q
 - `org.operaton.bpm.engine.impl.bpmn.parser`: `BpmnParse`, `BpmnParseListener`, `FieldDeclaration`
 - `org.operaton.bpm.engine.impl.cfg`: `AbstractProcessEnginePlugin`, `ProcessEngineConfigurationImpl`, `ProcessEnginePlugin`
 - `org.operaton.bpm.engine.impl.cmmn.behavior`: `HumanTaskActivityBehavior`
+- `org.operaton.bpm.engine.impl.cmmn.execution`: `CaseExecutionState`
 - `org.operaton.bpm.engine.impl.cmmn.listener`: `ClassDelegateCaseExecutionListener`, `DelegateExpressionCaseExecutionListener`
 - `org.operaton.bpm.engine.impl.cmmn.model`: `CmmnActivity`, `CmmnCaseDefinition`, `CmmnSentryDeclaration`
 - `org.operaton.bpm.engine.impl.cmmn.transformer`: `CmmnTransformListener`
@@ -148,3 +149,7 @@ grep -rhoE "org\.operaton\.[a-z0-9_.]*\.impl(\.[a-z0-9_]+)*\.[A-Z][A-Za-z0-9_]*"
 ```
 
 and update this section when its output changes (after regenerating, or when hand-written code uses a new type).
+
+The test module (`cibseven-bridge-plugin-test`) uses one more type, `org.operaton.bpm.engine.impl.mock.Mocks`: the
+registry behind CIB seven's `org.cibseven.bpm.engine.test.mock.Mocks`, which the CIB seven mockito extension registers
+its mocks in.
