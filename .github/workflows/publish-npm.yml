@@ -22,8 +22,12 @@ on:
   workflow_dispatch:
     inputs:
       extension:
-        description: 'npm client to publish, e.g. clients/js'
-        type: string
+        description: 'npm client to publish'
+        # every extension with buildSystem npm (test_ext.py PublishNpmChoiceTest fails on a difference)
+        type: choice
+        options:
+          - clients/js
+          - clients/js-rest
         required: true
         default: 'clients/js'
       version:
