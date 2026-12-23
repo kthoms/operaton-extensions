@@ -534,6 +534,18 @@ echo "not the pinned file" > "$out"
         self.assertEqual(left, [])
 
 
+class PublishNpmChoiceTest(unittest.TestCase):
+    """The extension dropdown of publish-npm.yml is a static list: it must offer exactly the npm extensions."""
+
+    def test_the_dropdown_lists_every_npm_extension(self):
+        workflow = (ROOT / ".github/workflows/publish-npm.yml").read_text(encoding="utf-8")
+        block = re.search(r"(?m)^      extension:\n((?:        .*\n)+)", workflow).group(1)
+        options = re.findall(r"(?m)^          - (\S+)$", block)
+        npm = [str(m.parent.relative_to(ROOT)) for m in ROOT.glob("*/*/extension.yml")
+               if re.search(r"(?m)^buildSystem: npm\b", m.read_text(encoding="utf-8"))]
+        self.assertEqual(sorted(options), sorted(npm))
+
+
 class ReleaseInfoTest(unittest.TestCase):
     def test_released_version_at_ref(self):
         out = subprocess.run([sys.executable, str(ROOT / ".github/scripts/ext.py"), "released-version",
