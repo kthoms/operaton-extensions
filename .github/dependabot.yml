@@ -48,6 +48,10 @@ updates:
       # a new Jackson minor follows the supported Operaton matrix deliberately.
       - dependency-name: "com.fasterxml.jackson:jackson-bom"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # The CIB seven bridge mirrors one CIB seven version (cibseven.version) and verifies named
+      # extension versions: pinned facts, changed only by regenerating and re-verifying the bridge.
+      - dependency-name: "org.cibseven.*"
+      - dependency-name: "org.cibseven.community.*"
     # One pull request per library across all extensions, examples and the parent (group-by
     # dependency-name): without it Dependabot opens one pull request per library per folder.
     groups:
@@ -226,6 +230,10 @@ updates:
       # a new Operaton minor is a deliberate change on main, never on a patch line
       - dependency-name: "org.operaton.bpm:*"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # The CIB seven bridge mirrors one CIB seven version (cibseven.version) and verifies named
+      # extension versions: pinned facts, changed only by regenerating and re-verifying the bridge.
+      - dependency-name: "org.cibseven.*"
+      - dependency-name: "org.cibseven.community.*"
     groups:
       libraries:
         group-by: dependency-name

@@ -834,6 +834,31 @@ class BuildSelectionTest(unittest.TestCase):
                 self.assertEqual(sorted(self.selected(base)), expected)
                 self.git("reset", "-q", "--hard", base)
 
+    def test_bridge_generator_selects_the_bridge_plugins(self):
+        # tools/bridge-generator/ generates code of every plugins/*-bridge: a code change selects them all
+        # (and nothing else), a Markdown-only change selects nothing
+        for name in ("demo-bridge", "other-bridge"):
+            manifest = self.dir / "plugins" / name / "extension.yml"
+            manifest.parent.mkdir(parents=True)
+            manifest.write_text(f"id: {name}\nkind: plugin\nbuildSystem: maven\ncompatibility: [2.2]\n", encoding="utf-8")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "bridge plugins")
+        base = self.git("rev-parse", "HEAD").strip()
+        bridges = ["plugins/demo-bridge", "plugins/other-bridge"]
+        cases = [
+            ("a source file", {"tools/bridge-generator/src/main/java/Generator.java": lambda t: t + "// x\n"}, bridges),
+            ("a POM", {"tools/bridge-generator/pom.xml": lambda t: t + "\n"}, bridges),
+            ("Markdown only", {"tools/bridge-generator/scan/README.md": lambda t: t + "x\n",
+                               "tools/bridge-generator/docs/design.md": lambda t: t + "x\n"}, []),
+            ("Markdown and code", {"tools/bridge-generator/README.md": lambda t: t + "x\n",
+                                   "tools/bridge-generator/Generator.java": lambda t: t + "// x\n"}, bridges),
+        ]
+        for name, edits, expected in cases:
+            with self.subTest(name):
+                self.change(edits)
+                self.assertEqual(sorted(self.selected(base)), expected)
+                self.git("reset", "-q", "--hard", base)
+
     def add_rest_clients(self):
         """Commits a Java and a Python REST API client (manifests only) where the repository has none."""
         for name, build in (("java-rest", "maven"), ("python-rest", "python")):

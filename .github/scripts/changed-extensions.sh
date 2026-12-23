@@ -16,7 +16,8 @@
 #     covered by the changes job itself: their tests and the structure check of every extension.
 # A change to plugins/pom.xml or connectors/pom.xml selects every extension of that kind, a change
 # to clients/pom.xml the clients built with Maven. A change to tools/rest-client/ selects the REST
-# API clients whose code it generates (clients/*-rest, except the ones built with Maven).
+# API clients whose code it generates (clients/*-rest, except the ones built with Maven). A change to
+# tools/bridge-generator/ (not Markdown-only) selects every bridge plugin (plugins/*-bridge).
 # A change inside an extension selects it, unless every changed file of it is documentation or
 # metadata that no build reads: Markdown files and its docs/ folder (outside any src/ folder; a
 # client's own README.md and CHANGELOG.md excepted, which its package carries), origin.yml (the
@@ -134,6 +135,10 @@ $(clients_built_with maven)"
       clients="$(clients_built_with other)" # on its own: a failure must not end in the filter's || true
       SELECTED="$SELECTED
 $(grep -E -- '-rest$' <<<"$clients" || true)" ;;
+    tools/bridge-generator/*)
+      case "$f" in *.md) continue ;; esac
+      SELECTED="$SELECTED
+$(printf '%s\n' "$ALL_EXTENSIONS" | grep -E '^plugins/[^/]+-bridge$' || true)" ;;
     clients/pom.xml)
       SELECTED="$SELECTED
 $(clients_built_with maven)" ;;
