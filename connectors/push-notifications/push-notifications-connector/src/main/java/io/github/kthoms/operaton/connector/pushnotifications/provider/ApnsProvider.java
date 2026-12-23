@@ -84,7 +84,7 @@ public final class ApnsProvider implements PushProvider {
             this.baseUri =
                     PushProviderConfig.SANDBOX.equals(config.getEnvironment().trim()) ? SANDBOX_HOST : PRODUCTION_HOST;
         }
-        this.http = new Http(name, ID, config, sleeper, HttpClient.Version.HTTP_2);
+        this.http = new Http(name, ID, config, clock, sleeper, HttpClient.Version.HTTP_2);
     }
 
     String endpoint() {

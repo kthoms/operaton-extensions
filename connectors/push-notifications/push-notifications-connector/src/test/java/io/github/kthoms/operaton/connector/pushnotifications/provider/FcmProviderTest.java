@@ -626,7 +626,7 @@ class FcmProviderTest {
     @Test
     void secretsAreCleanedFromQuotedTextEvenWhenTheyHoldLineBreaks() {
         PushProviderConfig config = TestSupport.fcm(null);
-        Http http = new Http("fcm", "fcm", config, sleeper, java.net.http.HttpClient.Version.HTTP_1_1);
+        Http http = new Http("fcm", "fcm", config, clock, sleeper, java.net.http.HttpClient.Version.HTTP_1_1);
         String pem = TestSupport.pem(TestSupport.RSA.getPrivate());
 
         assertThat(http.quote("bad key " + pem + " given"))
@@ -658,5 +658,94 @@ class FcmProviderTest {
                     URLDecoder.decode(pair.substring(equals + 1), StandardCharsets.UTF_8));
         }
         return fields;
+    }
+
+    private void rateLimitedOnceWith(String retryAfter) {
+        wireMock.resetAll();
+        tokenEndpointAnswers("ya29.first", 3600);
+        wireMock.stubFor(post(urlEqualTo(SEND))
+                .inScenario("date")
+                .whenScenarioStateIs("Started")
+                .willSetStateTo("open")
+                .willReturn(aResponse()
+                        .withStatus(429)
+                        .withHeader("Retry-After", retryAfter)
+                        .withBody("{}")));
+        wireMock.stubFor(post(urlEqualTo(SEND))
+                .inScenario("date")
+                .whenScenarioStateIs("open")
+                .willReturn(aResponse().withStatus(200).withBody("{\"name\":\"projects/p/messages/1\"}")));
+    }
+
+    private java.util.List<ch.qos.logback.classic.spi.ILoggingEvent> sendCapturingHttpLog() {
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(Http.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            assertThat(provider().send(message(TOKEN), TOKEN, budget()).status())
+                    .isEqualTo(TokenResult.Status.SENT);
+        } finally {
+            logger.detachAppender(appender);
+        }
+        return appender.list;
+    }
+
+    @Test
+    void anHttpDateRetryAfterWithinMaxRetryWaitIsWaitedFor() {
+        rateLimitedOnceWith("Mon, 01 Jun 2026 10:00:20 GMT");
+
+        assertThat(provider().send(message(TOKEN), TOKEN, budget()).status()).isEqualTo(TokenResult.Status.SENT);
+        assertThat(sleeper.waits()).containsExactly(Duration.ofSeconds(20));
+    }
+
+    @Test
+    void anHttpDateRetryAfterInThePastGivesNoWait() {
+        rateLimitedOnceWith("Mon, 01 Jun 2026 09:59:00 GMT");
+
+        assertThat(provider().send(message(TOKEN), TOKEN, budget()).status()).isEqualTo(TokenResult.Status.SENT);
+        assertThat(sleeper.waits()).containsExactly(Duration.ZERO);
+    }
+
+    @Test
+    void anHttpDateRetryAfterOverMaxRetryWaitFailsAtOnceWithoutSleeping() {
+        rateLimitedOnceWith("Mon, 01 Jun 2026 10:01:00 GMT");
+
+        assertThatThrownBy(() -> provider().send(message(TOKEN), TOKEN, budget()))
+                .isInstanceOfSatisfying(PushSendException.class, e -> {
+                    assertThat(e.isRetryable()).isTrue();
+                    assertThat(e.getMessage()).contains("60 s").contains("max-retry-wait of 30 s");
+                });
+        assertThat(sleeper.waits()).isEmpty();
+        assertThat(wireMock.findAll(postRequestedFor(urlEqualTo(SEND)))).hasSize(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"soon", "1.5", "Mon, 99 Foo 2026 10:00:20 GMT"})
+    void anUnparseableRetryAfterIsLoggedAtWarnAndTheBackoffApplies(String garbage) {
+        rateLimitedOnceWith(garbage);
+
+        var events = sendCapturingHttpLog();
+
+        assertThat(sleeper.waits()).containsExactly(Duration.ofSeconds(1));
+        assertThat(events).hasSize(1).allSatisfy(event -> {
+            assertThat(event.getLevel()).isEqualTo(ch.qos.logback.classic.Level.WARN);
+            assertThat(event.getFormattedMessage()).contains("Retry-After").doesNotContain(garbage);
+        });
+    }
+
+    @Test
+    void aNegativeRetryAfterIsLoggedAtWarnAndTheBackoffApplies() {
+        rateLimitedOnceWith("-5");
+
+        var events = sendCapturingHttpLog();
+
+        assertThat(sleeper.waits()).containsExactly(Duration.ofSeconds(1));
+        assertThat(events).hasSize(1).allSatisfy(event -> {
+            assertThat(event.getLevel()).isEqualTo(ch.qos.logback.classic.Level.WARN);
+            assertThat(event.getFormattedMessage()).contains("negative Retry-After");
+        });
     }
 }

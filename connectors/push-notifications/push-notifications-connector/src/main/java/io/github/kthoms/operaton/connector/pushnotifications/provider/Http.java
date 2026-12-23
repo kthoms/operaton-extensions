@@ -10,6 +10,7 @@ import io.github.kthoms.operaton.connector.pushnotifications.PushSendException;
 import io.github.kthoms.operaton.connector.pushnotifications.Sleeper;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.math.BigInteger;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpHeaders;
@@ -18,7 +19,11 @@ import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -27,6 +32,8 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Flow;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The HTTP calls of one provider configuration: every exchange is bounded by the request timeout and the rest of the
@@ -37,6 +44,7 @@ import java.util.concurrent.TimeoutException;
  */
 final class Http {
 
+    private static final Logger LOG = LoggerFactory.getLogger(Http.class);
     static final int MAX_BODY_BYTES = 256 * 1024;
     private static final int MAX_QUOTED = 300;
     private static final long MAX_RETRY_AFTER_SECONDS = 86_400;
@@ -65,12 +73,20 @@ final class Http {
     private final String name;
     private final PushProviderConfig config;
     private final Sleeper sleeper;
+    private final Clock clock;
     private final HttpClient client;
 
-    Http(String name, String provider, PushProviderConfig config, Sleeper sleeper, HttpClient.Version version) {
+    Http(
+            String name,
+            String provider,
+            PushProviderConfig config,
+            Clock clock,
+            Sleeper sleeper,
+            HttpClient.Version version) {
         this.name = name;
         this.provider = provider;
         this.config = config;
+        this.clock = clock;
         this.sleeper = sleeper;
         this.client = HttpClient.newBuilder()
                 .version(version)
@@ -158,10 +174,10 @@ final class Http {
             throw new PushSendException(
                     what + " after " + attempt + " attempt(s) (max-attempts)", provider, response.status(), true);
         }
-        Long retryAfter = retryAfterSeconds(response.header("retry-after"));
+        Duration retryAfter = retryAfter(response.header("retry-after"));
         Duration wait;
         if (retryAfter != null) {
-            wait = Duration.ofSeconds(Math.min(retryAfter, MAX_RETRY_AFTER_SECONDS));
+            wait = retryAfter;
         } else {
             wait = Duration.ofSeconds(1L << Math.min(attempt - 1, 20));
             if (wait.compareTo(config.getMaxRetryWait()) > 0) {
@@ -187,16 +203,40 @@ final class Http {
         return wait;
     }
 
-    /** {@code Retry-After} in seconds; an HTTP date or any other form counts as absent. */
-    private static Long retryAfterSeconds(String header) {
+    /**
+     * The wait the provider asked for in {@code Retry-After}: whole seconds or an RFC 1123 HTTP date (a date in the
+     * past gives zero), capped at one day; {@code null} when the header is absent. A negative or unparseable value
+     * is logged at WARN (without quoting it) and counts as absent, so the normal backoff applies.
+     */
+    private Duration retryAfter(String header) {
         if (header == null || header.isBlank()) {
             return null;
         }
         String value = header.trim();
-        if (value.length() > 12 || !value.chars().allMatch(Character::isDigit)) {
+        Duration cap = Duration.ofSeconds(MAX_RETRY_AFTER_SECONDS);
+        if (value.matches("[0-9]+")) {
+            BigInteger seconds = new BigInteger(value);
+            return seconds.compareTo(BigInteger.valueOf(MAX_RETRY_AFTER_SECONDS)) > 0
+                    ? cap
+                    : Duration.ofSeconds(seconds.longValueExact());
+        }
+        if (value.matches("-[0-9]+")) {
+            LOG.warn("Ignoring a negative Retry-After from {}; the normal backoff applies", describe());
             return null;
         }
-        return Long.parseLong(value);
+        try {
+            Duration until = Duration.between(
+                    ZonedDateTime.now(clock), ZonedDateTime.parse(value, DateTimeFormatter.RFC_1123_DATE_TIME));
+            if (until.isNegative()) {
+                return Duration.ZERO;
+            }
+            return until.compareTo(cap) > 0 ? cap : until;
+        } catch (DateTimeParseException notDate) {
+            LOG.warn(
+                    "Ignoring a Retry-After from {} that is neither whole seconds nor an HTTP date; the normal backoff applies",
+                    describe());
+            return null;
+        }
     }
 
     /** {@code text} cut to a readable length, cleaned of this configuration's secrets. */

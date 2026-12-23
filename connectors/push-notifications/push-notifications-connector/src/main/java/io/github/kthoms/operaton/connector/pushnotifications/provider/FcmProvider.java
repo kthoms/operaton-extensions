@@ -90,7 +90,7 @@ public final class FcmProvider implements PushProvider {
                     name,
                     base);
         }
-        this.http = new Http(name, ID, config, sleeper, HttpClient.Version.HTTP_1_1);
+        this.http = new Http(name, ID, config, clock, sleeper, HttpClient.Version.HTTP_1_1);
     }
 
     /** The provider id. */
