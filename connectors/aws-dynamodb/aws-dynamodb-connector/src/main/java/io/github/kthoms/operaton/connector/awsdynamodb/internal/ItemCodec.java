@@ -133,17 +133,30 @@ public final class ItemCodec {
         return BigDecimal.valueOf(d).toPlainString();
     }
 
-    /** DynamoDB numbers have at most 38 significant digits and a magnitude of 1E-130 to 9.99E+125. */
     private static String checkedPlainString(BigDecimal big, String path) {
+        return inDynamoDbRange(big, path + " is").toPlainString();
+    }
+
+    /**
+     * {@code big} when it is within DynamoDB's number range: at most 38 significant digits and a magnitude of 1E-130
+     * to 9.99E+125. Checked before any plain expansion: {@code 1E+999999999} is 12 characters, but about 1 GB written
+     * without an exponent.
+     */
+    private static BigDecimal inDynamoDbRange(BigDecimal big, String subject) {
         if (big.signum() != 0) {
             BigDecimal stripped = big.stripTrailingZeros();
             long adjusted = (long) stripped.precision() - stripped.scale() - 1; // exponent of the leading digit
             if (stripped.precision() > 38 || adjusted > 125 || adjusted < -130) {
-                throw new DynamoDbConnectorException(path + " is a number outside DynamoDB's range (at most 38 digits,"
+                throw new DynamoDbConnectorException(subject + " a number outside DynamoDB's range (at most 38 digits,"
                         + " magnitude 1E-130 to 9.9999999999999999999999999999999999999E+125)");
             }
         }
-        return big.toPlainString();
+        return big;
+    }
+
+    /** A number DynamoDB returned: refused outside DynamoDB's range before it is expanded or kept. */
+    private static BigDecimal returnedNumber(String text) {
+        return inDynamoDbRange(new BigDecimal(text), "DynamoDB returned");
     }
 
     /** Reads an item into plain Java values; the attributes are sorted by name. */
@@ -180,7 +193,7 @@ public final class ItemCodec {
                 return value.ss().stream().sorted().toList();
             case NS:
                 return value.ns().stream()
-                        .map(BigDecimal::new)
+                        .map(ItemCodec::returnedNumber)
                         .sorted()
                         .map(n -> number(n.toPlainString()))
                         .toList();
@@ -197,7 +210,7 @@ public final class ItemCodec {
 
     /** A whole number that fits a long as {@code Long}, a number that a double holds exactly as {@code Double}, else {@link BigDecimal}. */
     static Object number(String text) {
-        BigDecimal big = new BigDecimal(text);
+        BigDecimal big = returnedNumber(text);
         try {
             return big.longValueExact();
         } catch (ArithmeticException notAWholeNumberOrTooLarge) {

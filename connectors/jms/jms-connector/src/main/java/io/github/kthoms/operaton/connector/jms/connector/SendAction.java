@@ -296,12 +296,12 @@ public final class SendAction {
             if (value == null) {
                 throw new IllegalArgumentException("JMS: property '%s' has no value".formatted(name));
             }
-            properties.put(name, propertyValue(value));
+            properties.put(name, propertyValue(name, value));
         }
     }
 
     /** Booleans and primitive numbers stay typed; everything else (including decimals) is text. */
-    private static Object propertyValue(Object value) {
+    private static Object propertyValue(String name, Object value) {
         if (value instanceof Boolean
                 || value instanceof Integer
                 || value instanceof Long
@@ -312,9 +312,21 @@ public final class SendAction {
             return value;
         }
         if (value instanceof BigDecimal decimal) {
+            if (expandsPastLimit(decimal)) {
+                throw new IllegalArgumentException(
+                        "JMS: property '%s' is a number whose plain text would exceed 1000 digits, the limit"
+                                .formatted(name));
+            }
             return decimal.toPlainString();
         }
         return Values.toText(value);
+    }
+
+    /** Refuses a decimal whose plain text would exceed 1000 digits: {@code 1e500000000} is 12 characters but expands to about 500 MB. */
+    private static boolean expandsPastLimit(BigDecimal decimal) {
+        long scale = decimal.scale();
+        long integerDigits = (long) decimal.precision() - scale;
+        return Math.abs(scale) > 1000 || integerDigits > 1000;
     }
 
     private static void addIfPresent(Map<String, Object> properties, String name, String value) {

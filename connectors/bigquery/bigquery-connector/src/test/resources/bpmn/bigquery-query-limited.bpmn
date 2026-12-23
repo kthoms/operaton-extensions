@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_bigquery-query-limited" targetNamespace="http://operaton.org/extensions/bigquery/test">
+  <bpmn:process id="bigquery-query-limited" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="query" name="run limited query">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+          <operaton:inputParameter name="queryName">orders-by-customer</operaton:inputParameter>
+          <operaton:inputParameter name="parameters"><operaton:map><operaton:entry key="customer">${customer}</operaton:entry></operaton:map></operaton:inputParameter>
+          <operaton:inputParameter name="maxRows">${maxRows}</operaton:inputParameter>
+          <operaton:inputParameter name="truncate">${truncate}</operaton:inputParameter>
+          <operaton:outputParameter name="rowsJson">${rowsJson}</operaton:outputParameter>
+          <operaton:outputParameter name="rowCount">${rowCount}</operaton:outputParameter>
+          <operaton:outputParameter name="truncated">${truncated}</operaton:outputParameter>
+          <operaton:outputParameter name="jobId">${jobId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>bigquery-query</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="query"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="query" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

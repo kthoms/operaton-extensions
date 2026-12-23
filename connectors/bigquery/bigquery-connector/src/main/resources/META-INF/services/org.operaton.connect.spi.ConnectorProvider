@@ -1,0 +1,3 @@
+io.github.kthoms.operaton.connector.bigquery.connector.BigqueryQueryConnectorProvider
+io.github.kthoms.operaton.connector.bigquery.connector.BigqueryInsertConnectorProvider
+io.github.kthoms.operaton.connector.bigquery.connector.BigqueryLoadConnectorProvider
