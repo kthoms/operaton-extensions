@@ -69,7 +69,13 @@ public enum BigqueryAction {
                     p.bool("truncate", false),
                     p.duration("timeout"),
                     p.longValue("maximumBytesBilled"),
-                    key(p, context, false));
+                    // a statement that may change data (DML, DDL, a script) is a write: it needs a key, like the others
+                    key(
+                            p,
+                            context,
+                            readsOnly(sql)
+                                    ? null
+                                    : "the SQL is not a single SELECT or WITH statement, so it counts as a write"));
         }
     },
     INSERT("bigquery-insert", Set.of("connection", "dataset", "table", "rows", "idempotencyKey")) {
@@ -79,7 +85,7 @@ public enum BigqueryAction {
                     p.requiredString("dataset"),
                     p.requiredString("table"),
                     rows(p, connection.config()),
-                    key(p, context, true));
+                    key(p, context, "it writes"));
         }
     },
     LOAD(
@@ -118,7 +124,7 @@ public enum BigqueryAction {
                     p.intValue("skipLeadingRows"),
                     p.intValue("maxBadRecords"),
                     p.duration("timeout"),
-                    key(p, context, true));
+                    key(p, context, "it writes"));
         }
     };
 
@@ -137,7 +143,10 @@ public enum BigqueryAction {
         return id;
     }
 
-    /** Whether the operation changes data in BigQuery (insert, load); a query may, when its SQL is a DML statement. */
+    /**
+     * Whether the operation changes data in BigQuery (insert, load); a query may, when its SQL is a DML statement, and
+     * then needs a key as well (see {@link #readsOnly(String)}).
+     */
     public boolean writes() {
         return this != QUERY;
     }
@@ -178,18 +187,54 @@ public enum BigqueryAction {
      * The idempotency key: the one the call gives, else the one derived from the job and activity, else (a query
      * only) none, which gives the job a random id. A write without a key fails before anything is sent.
      */
-    private static String key(BigqueryParams p, CallContext context, boolean required) {
+    private static String key(BigqueryParams p, CallContext context, String requiredBecause /* null: optional */) {
         String explicit = p.string("idempotencyKey");
         if (explicit != null) {
             return explicit;
         }
         String derived = context.idempotencyKey();
-        if (derived == null && required) {
-            throw new BigqueryConnectorException("The call needs an idempotency key so that a job retry does not repeat"
-                    + " it, and none can be derived: " + context.missingKeyReason()
+        if (derived == null && requiredBecause != null) {
+            throw new BigqueryConnectorException("The call needs an idempotency key (" + requiredBecause + ") so that"
+                    + " a job retry does not repeat it, and none can be derived: " + context.missingKeyReason()
                     + ". Set the parameter 'idempotencyKey' or run the step in a job.");
         }
         return derived;
+    }
+
+    /**
+     * Whether the SQL is certainly one statement that only reads: after comments, whitespace and opening parentheses
+     * it starts with {@code SELECT} or {@code WITH} (in GoogleSQL a {@code WITH} clause leads only a query), and it has
+     * no {@code ;} other than one at its end (a script could hold a DML statement). Anything else (DML, DDL, {@code
+     * EXPORT DATA}, a script, or a {@code ;} inside a literal) counts as a write; the cost of a wrong "write" is only
+     * that the call needs a key.
+     */
+    static boolean readsOnly(String sql) {
+        int i = 0;
+        int n = sql.length();
+        while (i < n) {
+            char c = sql.charAt(i);
+            if (Character.isWhitespace(c) || c == '(') {
+                i++;
+            } else if (sql.startsWith("--", i) || c == '#') {
+                int end = sql.indexOf('\n', i);
+                i = end < 0 ? n : end + 1;
+            } else if (sql.startsWith("/*", i)) {
+                int end = sql.indexOf("*/", i + 2);
+                i = end < 0 ? n : end + 2;
+            } else {
+                break;
+            }
+        }
+        String rest = sql.substring(i);
+        String keyword = rest.split("[^A-Za-z]", 2)[0].toUpperCase(Locale.ROOT);
+        if (!keyword.equals("SELECT") && !keyword.equals("WITH")) {
+            return false;
+        }
+        String body = rest.stripTrailing();
+        if (body.endsWith(";")) {
+            body = body.substring(0, body.length() - 1);
+        }
+        return body.indexOf(';') < 0;
     }
 
     private static List<Map<String, Object>> rows(BigqueryParams p, BigqueryConnectionConfig config) {

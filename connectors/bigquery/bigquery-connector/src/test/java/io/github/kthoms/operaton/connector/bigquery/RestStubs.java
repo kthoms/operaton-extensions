@@ -10,9 +10,10 @@ import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 
+import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.MappingBuilder;
 import com.github.tomakehurst.wiremock.client.ResponseDefinitionBuilder;
-import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 
 /**
  * Stubs and bodies of the BigQuery REST API, in the shapes the API reference documents
@@ -26,12 +27,48 @@ final class RestStubs {
 
     private RestStubs() {}
 
+    /**
+     * A started WireMock server (response templating on) on a free port, bound to the IPv4 loopback address only. A
+     * server bound to the wildcard address can be handed a port on which another process on the machine (a
+     * container's forwarded port, another build's server) already listens on 127.0.0.1 or ::1: the OS allows both, a
+     * connection to localhost then reaches the other listener and the test sees its 404. Bound to 127.0.0.1 itself, a
+     * taken port fails the start loudly, and the next free port is tried.
+     */
+    static WireMockServer startServer() {
+        RuntimeException last = null;
+        for (int attempt = 1; attempt <= 5; attempt++) {
+            WireMockServer server = new WireMockServer(WireMockConfiguration.options()
+                    .dynamicPort()
+                    .bindAddress("127.0.0.1")
+                    .globalTemplating(true));
+            try {
+                server.start();
+                return server;
+            } catch (RuntimeException e) {
+                last = e;
+            }
+        }
+        throw new IllegalStateException("could not start a WireMock server on 127.0.0.1 in 5 attempts", last);
+    }
+
+    /** Fails when the server received a request no stub matched, then forgets stubs and requests. */
+    static void verifyNoUnmatchedAndReset(WireMockServer server) {
+        try {
+            if (!server.findAllUnmatchedRequests().isEmpty()) {
+                throw new AssertionError(
+                        "WireMock received requests no stub matched: " + server.findAllUnmatchedRequests());
+            }
+        } finally {
+            server.resetAll();
+        }
+    }
+
     /** A connection configuration pointing at the server; no retries, short waits. */
-    static BigqueryConnectionConfig config(WireMockExtension wm) {
+    static BigqueryConnectionConfig config(WireMockServer wm) {
         BigqueryConnectionConfig config = new BigqueryConnectionConfig();
         config.setProjectId(PROJECT);
         config.setLocation("EU");
-        config.setEndpoint("http://localhost:" + wm.getPort());
+        config.setEndpoint("http://127.0.0.1:" + wm.port());
         config.setAnonymous(true);
         config.setAllowInlineQueries(true);
         config.setMaxRetries(0);

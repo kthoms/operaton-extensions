@@ -115,7 +115,11 @@ public final class Rows {
                     return Double.parseDouble(v.getAsString());
                 }
                 case "BOOLEAN", "BOOL" -> {
-                    return Boolean.parseBoolean(v.getAsString());
+                    String text = v.getAsString();
+                    if (text.equals("true") || text.equals("false")) {
+                        return text.equals("true");
+                    }
+                    throw new IllegalStateException("not true or false");
                 }
                 case "TIMESTAMP" -> {
                     return timestamp(v.getAsString());

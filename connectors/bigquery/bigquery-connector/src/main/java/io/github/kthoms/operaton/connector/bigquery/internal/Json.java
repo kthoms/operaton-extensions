@@ -6,7 +6,6 @@ package io.github.kthoms.operaton.connector.bigquery.internal;
 
 import io.github.kthoms.operaton.connector.bigquery.BigqueryConnectorException;
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.time.temporal.TemporalAccessor;
 import java.util.Base64;
 import java.util.Collection;
@@ -23,12 +22,15 @@ public final class Json {
     /** The deepest nesting of maps and lists that is written. */
     public static final int MAX_DEPTH = 64;
 
-    private final StringBuilder out = new StringBuilder();
+    /** The text written, {@code null} when only the length is measured. */
+    private final StringBuilder out;
+
     private final long maxBytes;
     private final String what;
     private long bytes;
 
-    private Json(long maxBytes, String what) {
+    private Json(long maxBytes, String what, boolean measureOnly) {
+        this.out = measureOnly ? null : new StringBuilder();
         this.maxBytes = maxBytes;
         this.what = what;
     }
@@ -41,9 +43,19 @@ public final class Json {
      * @throws BigqueryConnectorException when the text exceeds the cap or nests deeper than {@link #MAX_DEPTH}
      */
     public static String write(Object value, long maxBytes, String what) {
-        Json json = new Json(maxBytes, what);
+        Json json = new Json(maxBytes, what, false);
         json.value(value, 0);
         return json.out.toString();
+    }
+
+    /**
+     * The UTF-8 length of the JSON text of {@code value}, failing like {@link #write} when it exceeds {@code
+     * maxBytes}.
+     */
+    public static long byteLength(Object value, long maxBytes, String what) {
+        Json json = new Json(maxBytes, what, true);
+        json.value(value, 0);
+        return json.bytes;
     }
 
     private void value(Object value, int depth) {
@@ -108,10 +120,12 @@ public final class Json {
         }
     }
 
+    /** Writes text as a JSON string, counting its UTF-8 bytes code point by code point. */
     private void quote(String text) {
         raw("\"");
-        for (int i = 0; i < text.length(); i++) {
-            char c = text.charAt(i);
+        for (int i = 0; i < text.length(); ) {
+            int c = text.codePointAt(i);
+            i += Character.charCount(c);
             switch (c) {
                 case '"' -> raw("\\\"");
                 case '\\' -> raw("\\\\");
@@ -122,9 +136,12 @@ public final class Json {
                 case '\f' -> raw("\\f");
                 default -> {
                     if (c < 0x20) {
-                        raw(String.format("\\u%04x", (int) c));
+                        raw(String.format("\\u%04x", c));
                     } else {
-                        raw(String.valueOf(c));
+                        count(utf8Length(c));
+                        if (out != null) {
+                            out.appendCodePoint(c);
+                        }
                     }
                 }
             }
@@ -132,11 +149,35 @@ public final class Json {
         raw("\"");
     }
 
+    /**
+     * The UTF-8 length of a code point: a pair of surrogates is one code point of 4 bytes; a lone surrogate half is
+     * written by Java's encoder as {@code ?}, 1 byte.
+     */
+    private static int utf8Length(int codePoint) {
+        if (codePoint < 0x80) {
+            return 1;
+        }
+        if (codePoint < 0x800) {
+            return 2;
+        }
+        if (Character.isSurrogate((char) codePoint) && codePoint <= 0xFFFF) {
+            return 1;
+        }
+        return codePoint < 0x10000 ? 3 : 4;
+    }
+
+    /** Text without characters outside ASCII (JSON punctuation, numbers, literals). */
     private void raw(String text) {
-        bytes += text.getBytes(StandardCharsets.UTF_8).length;
+        count(text.length());
+        if (out != null) {
+            out.append(text);
+        }
+    }
+
+    private void count(int n) {
+        bytes += n;
         if (bytes > maxBytes) {
             throw new BigqueryConnectorException(what + " exceed " + maxBytes + " bytes of JSON (the configured cap)");
         }
-        out.append(text);
     }
 }

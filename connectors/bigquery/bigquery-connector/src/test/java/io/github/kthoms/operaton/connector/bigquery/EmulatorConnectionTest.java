@@ -268,10 +268,11 @@ class EmulatorConnectionTest {
 
     @Test
     void aSyntaxErrorFailsWithTheJobIdAndBigQuerysMessage() {
-        assertThatThrownBy(() -> query("SELEC 1", Map.of())).isInstanceOfSatisfying(BigqueryJobException.class, e -> {
-            assertThat(e.getJobId()).startsWith("operaton-q-");
-            assertThat(e.getMessage()).contains("query failed: job " + e.getJobId());
-        });
+        assertThatThrownBy(() -> query("SELECT 1 +", Map.of()))
+                .isInstanceOfSatisfying(BigqueryJobException.class, e -> {
+                    assertThat(e.getJobId()).startsWith("operaton-q-");
+                    assertThat(e.getMessage()).contains("query failed: job " + e.getJobId());
+                });
     }
 
     @Test

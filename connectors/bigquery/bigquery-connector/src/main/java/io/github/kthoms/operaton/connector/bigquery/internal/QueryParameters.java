@@ -250,7 +250,12 @@ public final class QueryParameters {
         if (value instanceof byte[] bytes) {
             return bytes;
         }
-        return java.util.Base64.getDecoder().decode(value.toString().trim());
+        try {
+            return java.util.Base64.getDecoder().decode(value.toString().trim());
+        } catch (IllegalArgumentException e) {
+            // the value is not echoed: it may be long binary content
+            throw new BigqueryConnectorException("is not valid Base64 for BYTES (" + e.getMessage() + ")", e);
+        }
     }
 
     private static long toMicros(Object value) {

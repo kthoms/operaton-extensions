@@ -172,4 +172,78 @@ class QueryParametersAndJsonTest {
         assertThat(one(Map.of("type", "NUMERIC", "value", "1e5")).getValue()).isEqualTo("100000");
         assertThat(Rows.timestamp("1772600767000000")).isEqualTo("2026-03-04T05:06:07Z");
     }
+
+    @Test
+    void anEmojiCountsAsItsFourUtf8BytesAtTheCap() {
+        String emoji = "\uD83D\uDE00"; // U+1F600, one code point, 4 bytes in UTF-8, 2 Java chars
+        List<String> list = List.of("a" + emoji);
+        String json = Json.write(list, 100, "the rows");
+        long size = json.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+        assertThat(size).isEqualTo(9); // [ " a 😀(4) " ]
+        assertThat(Json.write(list, size, "the rows")).isEqualTo("[\"a" + emoji + "\"]");
+        assertThat(Json.byteLength(list, size, "the rows")).isEqualTo(size);
+        assertThatThrownBy(() -> Json.write(list, size - 1, "the rows"))
+                .isInstanceOf(BigqueryConnectorException.class)
+                .hasMessageContaining("exceed 8 bytes");
+        assertThatThrownBy(() -> Json.byteLength(list, size - 1, "the rows"))
+                .isInstanceOf(BigqueryConnectorException.class);
+        // a lone surrogate half is written by Java's UTF-8 encoder as '?', 1 byte
+        List<String> lone = List.of("\uD83D");
+        assertThat(Json.byteLength(lone, 100, "the rows"))
+                .isEqualTo(Json.write(lone, 100, "the rows").getBytes(java.nio.charset.StandardCharsets.UTF_8).length);
+    }
+
+    @Test
+    void badBase64ForBytesFailsAsTheConnectorsExceptionNamingTheParameter() {
+        assertThatThrownBy(() -> QueryParameters.of("query", Map.of("blob", Map.of("type", "BYTES", "value", "%%%"))))
+                .isInstanceOf(BigqueryConnectorException.class)
+                .hasMessageContaining("query parameter 'blob'")
+                .hasMessageContaining("is not valid Base64 for BYTES");
+        assertThat(one(Map.of("type", "BYTES", "value", "AQID")).getValue()).isEqualTo("AQID");
+    }
+
+    @Test
+    void aBooleanResultCellIsTrueOrFalseAndNothingElse() {
+        List<Rows.Column> columns = List.of(new Rows.Column("b", "BOOLEAN", false, List.of()));
+        assertThat(Rows.row(columns, cell("true"))).containsEntry("b", true);
+        assertThat(Rows.row(columns, cell("false"))).containsEntry("b", false);
+        for (String bad : new String[] {"yes", "TRUE", "1", ""}) {
+            assertThatThrownBy(() -> Rows.row(columns, cell(bad)))
+                    .isInstanceOf(BigqueryConnectorException.class)
+                    .hasMessageContaining("Column 'b' (BOOLEAN) has a value in an unexpected form");
+        }
+    }
+
+    private static com.google.gson.JsonObject cell(String value) {
+        return com.google.gson.JsonParser.parseString("{\"f\":[{\"v\":\"" + value + "\"}]}")
+                .getAsJsonObject();
+    }
+
+    @Test
+    void onlyASingleSelectCountsAsReadingOnly() {
+        for (String sql : new String[] {
+            "SELECT 1",
+            "  select * from t",
+            "-- comment\nSELECT 1;",
+            "/* c */ (SELECT 1) UNION ALL (SELECT 2)",
+            "# c\nWITH a AS (SELECT 1) SELECT * FROM a",
+        }) {
+            assertThat(BigqueryAction.readsOnly(sql)).as(sql).isTrue();
+        }
+        for (String sql : new String[] {
+            "INSERT INTO t VALUES (1)",
+            "update t set a = 1 where true",
+            "DELETE FROM t WHERE true",
+            "MERGE t USING s ON false WHEN NOT MATCHED THEN INSERT ROW",
+            "TRUNCATE TABLE t",
+            "CREATE TABLE t (a INT64)",
+            "EXPORT DATA OPTIONS(uri='gs://b/*') AS SELECT 1",
+            "SELECT 1; DELETE FROM t WHERE true",
+            "BEGIN SELECT 1; END",
+            "DECLARE x INT64",
+            "/* SELECT */ DELETE FROM t WHERE true",
+        }) {
+            assertThat(BigqueryAction.readsOnly(sql)).as(sql).isFalse();
+        }
+    }
 }

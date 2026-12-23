@@ -98,7 +98,7 @@ Parameter values are typed from their Java type (text, whole numbers `INT64`, fl
 
 ### Result rows
 
-`rowsJson` is the JSON text of the rows (a list of objects in column order) and the variable to store: whole numbers are JSON numbers, floating point numbers too, `NUMERIC`/`BIGNUMERIC` are text (exact), timestamps ISO-8601 text in UTC, `BYTES` Base64, records objects, repeated fields arrays. `rows` is the same as a Java list; it is a `Serializable` list of maps, so map it to a variable only if you want that. More rows than `maxRows` (default `default-row-limit`, at most `max-row-limit`) **fail the call** unless `truncate=true`, which keeps the first `maxRows` and sets `truncated=true`; JSON longer than `max-result-bytes` fails it too. Nothing is cut silently.
+`rowsJson` is the JSON text of the rows (a list of objects in column order) and the variable to store: whole numbers are JSON numbers, floating point numbers too, `NUMERIC`/`BIGNUMERIC` are text (exact), timestamps ISO-8601 text in UTC, `BYTES` Base64, records objects, repeated fields arrays. `rows` is the same as a Java list; it is a `Serializable` list of maps, so map it to a variable only if you want that. More rows than `maxRows` (default `default-row-limit`, at most `max-row-limit`) **fail the call** unless `truncate=true`, which keeps the first `maxRows` and sets `truncated=true`; JSON longer than `max-result-bytes` fails it too; the size is checked row by row while the pages are read, so reading stops at the cap (and the answer text of all pages together is capped at four times `max-result-bytes`, at least 16 MiB). Nothing is cut silently.
 
 `bytesProcessed`, `bytesBilled`, `cacheHit`, `statementType`, `numDmlAffectedRows` (and `outputRows`, ... of a load) are read from the job's statistics **after** the effect is confirmed. If they cannot be read the step still succeeds, a warning is logged and those variables stay **unset**: test with `execution.hasVariable('bytesBilled')`, do not assume them.
 
@@ -111,11 +111,21 @@ Parameter values are typed from their Java type (text, whole numbers `INT64`, fl
 
 ### Idempotency and job retries
 
-An engine job that fails after BigQuery did the work is retried, so every write has a **key**. The key is `idempotencyKey` if you give one, otherwise it is derived from the process instance, the job and the activity (the same on every retry of the same job). A write that runs outside a job and has no `idempotencyKey` **fails before anything is sent**: put `operaton:asyncBefore="true"` on the service task, or set the key.
+An engine job that fails after BigQuery did the work is retried, so every write has a **key**. The key is `idempotencyKey` if you give one, otherwise it is derived from the engine job the call runs in (the same on every retry of the same job, see below). A write that runs outside a job and has no `idempotencyKey` **fails before anything is sent**: put `operaton:asyncBefore="true"` on the service task, or set the key.
 
-- **Load and query jobs** get the id `operaton-<l|q>-<hash of the key>-<n>`. A retry sends the same id; BigQuery answers 409, the connector fetches that job and **reuses it** (`jobReused=true`) instead of starting a second one. If the earlier job ended with an error, the next id of the key is used (`-1`, `-2`, up to 10).
-- **Streaming inserts** carry the insert ids `<hash of the key>-<row index>`. BigQuery drops duplicates of an insert id on a best-effort basis (about one minute), so a retry within that window is not written twice; a retry after it can be. If duplicates are unacceptable, load with `bigquery-load` or deduplicate in SQL.
-- A **query that is a DML statement** (`INSERT`, `UPDATE`, `MERGE`, `DELETE`) is idempotent only through its job id, the same way, and only when the call has a key. A SELECT without a key gets a random job id.
+- **Load and query jobs** get the id `operaton-<l|q>-<hash of the key>-<hash of the request>-<n>`. The request is what decides the job's effect: for a query the SQL text as sent (a named query resolved from the configuration), the parameters with their types and the default dataset; for a load the destination, the source URIs, the format and its options and the dispositions. Caps and timeouts are not part of it. A retry of the same call sends the same id; BigQuery answers 409, the connector fetches that job and **reuses it** (`jobReused=true`) instead of starting a second one. The same key with **another request** (other parameters, another table, a named query an operator changed in between) gets another id and runs its own job: it never receives the first call's result. If the earlier job ended with an error, the next id is used (`-1`, `-2`, up to 10).
+- **Streaming inserts** carry the insert ids `<hash of the key>-<hash of the row's content>-<row index>` (`insertIdPrefix` is the first part). BigQuery drops duplicates of an insert id on a best-effort basis (about one minute), so a retry within that window is not written twice; a retry after it can be. Rows with other content under the same key get other ids and are never dropped as duplicates; the same row twice in one call keeps its index apart. If duplicates are unacceptable, load with `bigquery-load` or deduplicate in SQL.
+- A **query that may change data** is a write: anything but a single `SELECT` or `WITH` statement (DML such as `INSERT`, `UPDATE`, `MERGE`, `DELETE`, DDL, `EXPORT DATA`, a script with `;`) needs a key, and outside a job without `idempotencyKey` it fails before anything is sent. It is then idempotent through its job id, the same way. A `SELECT` without a key gets a random job id.
+- **Reusing a job needs its location.** BigQuery finds a job only in its location, except in `US` and `EU`. Set `location` for datasets in a region (`europe-west3`); without it the connector takes the location from BigQuery's conflict answer, and when that does not name one the call fails with a message that names the `location` setting.
+- An explicit key should name one logical call: the results of a query job are kept by BigQuery for about 24 hours, so a key reused days later for the same request finds a job whose results are gone, and the call fails.
+
+**The derived key.** Inside an engine job the key is built only from what is the same on every run of that job: the job id; the root process instance (or, for an instance the job itself created, such as one started by a timer, message or signal start event, its process definition key); the path from the root process down to the activity (process definition keys, the `loopCounter` of each multi-instance level, the call activities in between); and a counter of the calls on that path within the run (a loop back, two calls of one activity). So the instances of a multi-instance activity, the children of a multi-instance call activity and the instances a signal throw continues each get their own key, and a retry sends the same keys. For a call in the job's own process instance, outside any multi-instance and call activity, the key keeps the form of earlier versions (`operaton-<process instance>-<job>-<activity>-<n>`), so a job that failed before an upgrade is retried with its old key. What the derived key cannot cover (set `idempotencyKey` yourself where it matters):
+
+- a multi-instance collection that evaluates differently on the retry (the key names position *i*, not the element), or a model changed between the runs (a redeployment picked up by `binding="latest"`, a migration);
+- several tokens of one process instance on the identical path continued by one throw: they are told apart only by the order in which the engine delivers the event, which changes when the set of waiting receivers changes;
+- delegate code whose number of calls depends on time, randomness or external reads;
+- a retry under a new job id (a restart, a process instance modification, the next timer cycle) is new work;
+- engines with the numeric id generator (the plain-engine default) in separate databases, or a database restored from a backup, produce equal job and instance ids: when several such engines write to one BigQuery project, use the UUID id generator (`StrongUuidGenerator`, the Spring Boot default) or explicit keys.
 
 ### Errors
 
@@ -123,7 +133,9 @@ Every failure throws an exception with the operation, the job id and BigQuery's 
 
 ### Credentials and connections
 
-Credentials come from a service account file (`credentials-file`), its content (`credentials-json`, for a secret), or, when neither is set, from Application Default Credentials (workload identity, `GOOGLE_APPLICATION_CREDENTIALS`). The endpoint is fixed in the configuration; **no host or URL comes from a process variable**, so a process cannot redirect a call (SSRF). Name a connection with the `connection` parameter, or leave it out for the default.
+Credentials come from a service account key file (`credentials-file`), its content (`credentials-json`, for a secret), or, when neither is set, from Application Default Credentials (workload identity, `GOOGLE_APPLICATION_CREDENTIALS`). `credentials-file` and `credentials-json` accept only a key of type `service_account`: other types (`external_account`, `authorized_user`, `impersonated_service_account`) are refused at startup, because an `external_account` configuration makes the client read files and fetch URLs named in the JSON; use Application Default Credentials for them. The endpoint is fixed in the configuration; **no host or URL comes from a process variable**, so a process cannot redirect a call (SSRF). Name a connection with the `connection` parameter, or leave it out for the default.
+
+**What a process can reach.** The connection's service account bounds every call: by default a process model can stream rows into, and load with `writeDisposition=WRITE_TRUNCATE` (replacing the contents of) any table of the project the service account may write, and load from any Cloud Storage bucket the service account may read. Give each connection a least-privilege service account (BigQuery Data Editor on the datasets it writes, Job User on the project, Storage Object Viewer on the buckets it loads from), and set `allowed-datasets` to restrict inserts and loads to named datasets.
 
 ## Configuration
 
@@ -135,7 +147,7 @@ Properties of the Spring Boot starter under `operaton.extensions.connector.bigqu
 | `default-connection` | the only connection | Connection used when a call names none |
 | `string-variable-limit` | `2000` | Longest text a delegate stores as a string variable, 1 to 4000 (2000 is the Oracle column width). Longer text is stored as a JSON object value, which needs Spin JSON; without it the call fails (operations that change data are refused **before** the call) |
 | `connections.<name>.project-id` | required | Google Cloud project that runs and bills the jobs |
-| `connections.<name>.location` | BigQuery's choice | Location of jobs (`EU`, `europe-west3`); set it when your datasets are not in the US |
+| `connections.<name>.location` | BigQuery's choice | Location of jobs (`EU`, `europe-west3`); set it when your datasets are not in the US, and always for datasets in a region (finding an earlier job on a retry needs it) |
 | `connections.<name>.endpoint` | `https://bigquery.googleapis.com` | Service endpoint; set for an emulator. `http://` is accepted only for a loopback host unless `allow-insecure-http` |
 | `connections.<name>.credentials-file` | none | Path of a service account key file |
 | `connections.<name>.credentials-json` | none | Content of a service account key (a secret) |
@@ -154,11 +166,23 @@ Properties of the Spring Boot starter under `operaton.extensions.connector.bigqu
 | `connections.<name>.max-call-duration` | `120s` | Upper bound of one whole call (at least `job-timeout`) |
 | `connections.<name>.connect-timeout` | `10s` | HTTP connect timeout |
 | `connections.<name>.read-timeout` | `60s` | HTTP read timeout of one request |
-| `connections.<name>.max-retries` | `3` | Repetitions of a request that failed with a connection error, 408, 429 or 5xx (0 to 10) |
+| `connections.<name>.max-retries` | `3` | Repetitions of a request that failed with a connection error, 408, 429, 5xx or the reason `rateLimitExceeded` (sent with 403) (0 to 10) |
 | `connections.<name>.retry-delay` | `500ms` | Base of the exponential backoff between repetitions |
 | `connections.<name>.allow-insecure-http` | `false` | Allows `http://` to a host that is not loopback (credentials travel in clear text; a warning is logged) |
 
-`credentials-file`, `credentials-json` and `anonymous` are mutually exclusive. Retried requests are safe to repeat (jobs have a fixed id, streamed rows have insert ids). The Google client does not read `Retry-After`; the backoff above applies.
+`credentials-file`, `credentials-json` and `anonymous` are mutually exclusive. Retried requests are safe to repeat (jobs have a fixed id, streamed rows have insert ids). The wait before a repetition is `retry-delay` doubled per attempt, or BigQuery's `Retry-After` (seconds or an HTTP date) when that is longer; a `Retry-After` that does not fit in what is left of `max-call-duration` fails the call at once instead of sleeping.
+
+## Internal API
+
+The connector uses public Operaton API, except for deriving the idempotency key of a call inside an engine job (`internal/CallContext`), which reads engine internals. `CallContextKeyEngineTest` drives the derivation in an embedded engine; the build runs it against every declared Operaton minor:
+
+| Type (`org.operaton.bpm.engine.impl…`) | Used for |
+|---|---|
+| `context.Context`, `context.BpmnExecutionContext` | the command and the execution a connector call runs in |
+| `interceptor.CommandContext` (`getCurrentJob`, `getDbEntityManager`) | the job the call runs in; the per-run call counter |
+| `persistence.entity.JobEntity` | the job id |
+| `persistence.entity.ExecutionEntity` (`getParent`, `getSuperExecution`, `getProcessDefinition`, `getVariableLocal("loopCounter")`) | the structural path of the call |
+| `db.entitymanager.DbEntityManager`, `db.entitymanager.cache.DbEntityCache` (`isTransient`) | whether the root process instance was created inside this job |
 
 ## Compatibility
 

@@ -7,6 +7,7 @@ package io.github.kthoms.operaton.connector.bigquery;
 import com.google.api.gax.retrying.RetrySettings;
 import com.google.auth.Credentials;
 import com.google.auth.oauth2.GoogleCredentials;
+import com.google.auth.oauth2.ServiceAccountCredentials;
 import com.google.cloud.NoCredentials;
 import com.google.cloud.ServiceOptions;
 import com.google.cloud.bigquery.BigQuery;
@@ -28,6 +29,9 @@ import com.google.cloud.bigquery.QueryJobConfiguration;
 import com.google.cloud.bigquery.QueryParameterValue;
 import com.google.cloud.bigquery.TableId;
 import com.google.cloud.http.HttpTransportOptions;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
 import io.github.kthoms.operaton.connector.bigquery.internal.Decimals;
 import io.github.kthoms.operaton.connector.bigquery.internal.Json;
 import java.io.ByteArrayInputStream;
@@ -51,6 +55,7 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
@@ -61,9 +66,11 @@ import org.slf4j.LoggerFactory;
  * bounded by the limits of its {@link BigqueryConnectionConfig}. Thread-safe: the SDK client is, and a call keeps its
  * state in local variables.
  *
- * <p>Every job gets an id derived from the idempotency key of the call (see the README), so the repeat of a failed
- * Operaton job finds the BigQuery job of the first run instead of starting a second one; streamed rows carry insert
- * ids derived from the same key, which BigQuery uses to drop duplicates (best effort, for about one minute).
+ * <p>Every job gets an id derived from the idempotency key of the call and a fingerprint of its request (see the
+ * README), so the repeat of a failed Operaton job finds the BigQuery job of the first run instead of starting a second
+ * one, and another request under the same key never gets the first one's job; streamed rows carry insert ids derived
+ * from the same key and each row's content, which BigQuery uses to drop duplicates (best effort, for about one
+ * minute).
  */
 public final class BigqueryConnection {
 
@@ -73,8 +80,12 @@ public final class BigqueryConnection {
     static final int MAX_JOB_ATTEMPTS = 10;
 
     private static final Pattern SECRET = Pattern.compile(
-            "(access_token[\"']?\\s*[:=]\\s*[\"']?|Bearer\\s+|private_key[\"']?\\s*[:=]\\s*[\"']?)[^&;\\s\"']+",
+            "((?:access_token|refresh_token|id_token|client_secret|private_key)[\"']?\\s*[:=]\\s*[\"']?|Bearer\\s+)"
+                    + "[^&;\\s\"']+",
             Pattern.CASE_INSENSITIVE);
+    /** A Google OAuth access token without a {@code Bearer} or {@code access_token} in front of it. */
+    private static final Pattern BARE_TOKEN = Pattern.compile("\\bya29\\.[A-Za-z0-9._~+/=-]+");
+
     private static final Pattern PRIVATE_KEY = Pattern.compile(
             "-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(-----END [A-Z ]*PRIVATE KEY-----|$)", Pattern.DOTALL);
     private static final Pattern SOURCE_URI = Pattern.compile("gs://[a-z0-9][a-z0-9._-]{1,220}/[^\\r\\n]{1,1024}");
@@ -99,10 +110,10 @@ public final class BigqueryConnection {
                 .setMaxRetryDelayDuration(max(config.getRetryDelay(), Duration.ofSeconds(10)))
                 .setTotalTimeoutDuration(config.getMaxCallDuration())
                 .build();
-        HttpTransportOptions transport = HttpTransportOptions.newBuilder()
-                .setConnectTimeout(Math.toIntExact(config.getConnectTimeout().toMillis()))
-                .setReadTimeout(Math.toIntExact(config.getReadTimeout().toMillis()))
-                .build();
+        // records the Retry-After of every answer, which a BigQueryException does not carry (see retrying(...))
+        HttpTransportOptions transport = RetryAfter.transportOptions(
+                Math.toIntExact(config.getConnectTimeout().toMillis()),
+                Math.toIntExact(config.getReadTimeout().toMillis()));
         BigQueryOptions.Builder builder = BigQueryOptions.newBuilder()
                 .setProjectId(config.getProjectId())
                 .setCredentials(credentials)
@@ -180,12 +191,23 @@ public final class BigqueryConnection {
         if (config.getDefaultDataset() != null) {
             job.setDefaultDataset(DatasetId.of(config.getProjectId(), config.getDefaultDataset()));
         }
-        JobRun run = runJob("query", job.build(), "q", idempotencyKey, jobTimeout, overall);
+        JobRun run = runJob(
+                "query",
+                job.build(),
+                "q",
+                idempotencyKey,
+                queryFingerprint(sql, parameters, config.getDefaultDataset()),
+                jobTimeout,
+                overall);
 
         ResultReader.Result result;
         try {
             result = results.read(
-                    run.job().getJobId().getJob(), run.job().getJobId().getLocation(), rowLimit, overall);
+                    run.job().getJobId().getJob(),
+                    run.job().getJobId().getLocation(),
+                    rowLimit,
+                    overall,
+                    "query: the result rows of job " + run.job().getJobId().getJob() + " (max-result-bytes)");
         } catch (BigqueryConnectorException e) {
             throw e;
         } catch (RuntimeException e) {
@@ -223,7 +245,8 @@ public final class BigqueryConnection {
 
     /**
      * Streams rows into a table (the {@code insertAll} API). Each row carries an insert id derived from the
-     * idempotency key and its position, so a repeated call does not duplicate rows BigQuery still remembers.
+     * idempotency key, its content and its position, so a repeated call does not duplicate rows BigQuery still
+     * remembers, and other rows under the same key are never taken for duplicates.
      *
      * @param idempotencyKey the key the insert ids derive from; required
      */
@@ -253,7 +276,7 @@ public final class BigqueryConnection {
         InsertAllRequest.Builder request =
                 InsertAllRequest.newBuilder(tableId).setSkipInvalidRows(false).setIgnoreUnknownValues(false);
         for (int i = 0; i < normalized.size(); i++) {
-            request.addRow(prefix + "-" + i, normalized.get(i));
+            request.addRow(insertId(prefix, i, normalized.get(i)), normalized.get(i));
         }
         InsertAllResponse response;
         InsertAllRequest built = request.build();
@@ -274,6 +297,33 @@ public final class BigqueryConnection {
         out.put("dataset", dataset);
         out.put("table", table);
         return out;
+    }
+
+    /**
+     * The insert id of a row: {@code <hash of the key>-<hash of the row's content>-<index>}. A retry of the same call
+     * sends the same rows, so the same ids, and BigQuery drops the duplicates; a call with the same key but other
+     * rows gets other ids, so its rows are never dropped as duplicates of the first call's.
+     */
+    static String insertId(String prefix, int index, Map<String, Object> normalizedRow) {
+        String content = Json.write(canonical(normalizedRow), Long.MAX_VALUE, "insert: a row");
+        return prefix + "-" + hash(content).substring(0, 24) + "-" + index;
+    }
+
+    /** The value with every map's keys sorted, so equal content gives equal JSON text whatever the map type. */
+    private static Object canonical(Object value) {
+        if (value instanceof Map<?, ?> map) {
+            Map<String, Object> sorted = new TreeMap<>();
+            map.forEach((k, v) -> sorted.put(String.valueOf(k), canonical(v)));
+            return sorted;
+        }
+        if (value instanceof Collection<?> collection) {
+            List<Object> list = new ArrayList<>();
+            for (Object element : collection) {
+                list.add(canonical(element));
+            }
+            return list;
+        }
+        return value;
     }
 
     private static BigqueryJobException insertFailure(String dataset, String table, InsertAllResponse response) {
@@ -301,7 +351,7 @@ public final class BigqueryConnection {
                 }
             }
         }
-        return new BigqueryJobException(redact(message.toString()), null, firstReason, firstLocation);
+        return new BigqueryJobException(truncate(redact(message.toString())), null, firstReason, firstLocation);
     }
 
     // ------------------------------------------------------------------------------------------ load
@@ -310,7 +360,8 @@ public final class BigqueryConnection {
      * Starts a load job from Cloud Storage and waits for it.
      *
      * @param sourceUris {@code gs://bucket/object} URIs; one {@code *} wildcard per URI is allowed
-     * @param format {@code CSV}, {@code NEWLINE_DELIMITED_JSON}, {@code PARQUET}, {@code AVRO} or {@code ORC}
+     * @param format {@code CSV}, {@code NEWLINE_DELIMITED_JSON}, {@code PARQUET}, {@code AVRO} or {@code ORC};
+     *     {@code null} for {@code NEWLINE_DELIMITED_JSON}
      * @param idempotencyKey the key the job id derives from; required
      */
     public Map<String, Object> load(
@@ -341,8 +392,10 @@ public final class BigqueryConnection {
                         + " gs://bucket/object with at most one '*'");
             }
         }
+        // the documented default, for callers of this Java API too (the connectors and delegates default it as well)
+        String sourceFormat = format == null ? "NEWLINE_DELIMITED_JSON" : format;
         FormatOptions formatOptions;
-        switch (format) {
+        switch (sourceFormat) {
             case "CSV" -> {
                 CsvOptions.Builder csv = CsvOptions.newBuilder();
                 if (skipLeadingRows != null) {
@@ -350,13 +403,14 @@ public final class BigqueryConnection {
                 }
                 formatOptions = csv.build();
             }
-            case "NEWLINE_DELIMITED_JSON", "PARQUET", "AVRO", "ORC" -> formatOptions = FormatOptions.of(format);
+            case "NEWLINE_DELIMITED_JSON", "PARQUET", "AVRO", "ORC" -> formatOptions = FormatOptions.of(sourceFormat);
             default ->
                 throw new BigqueryConnectorException("load: format must be CSV, NEWLINE_DELIMITED_JSON, PARQUET,"
-                        + " AVRO or ORC, was '" + format + "'");
+                        + " AVRO or ORC, was '" + sourceFormat + "'");
         }
-        if (skipLeadingRows != null && !format.equals("CSV")) {
-            throw new BigqueryConnectorException("load: skipLeadingRows applies to CSV only, the format is " + format);
+        if (skipLeadingRows != null && !sourceFormat.equals("CSV")) {
+            throw new BigqueryConnectorException(
+                    "load: skipLeadingRows applies to CSV only, the format is " + sourceFormat);
         }
         if (skipLeadingRows != null && skipLeadingRows < 0) {
             throw new BigqueryConnectorException("load: skipLeadingRows must not be negative, was " + skipLeadingRows);
@@ -372,7 +426,16 @@ public final class BigqueryConnection {
         if (maxBadRecords != null) {
             job.setMaxBadRecords(maxBadRecords);
         }
-        JobRun run = runJob("load", job.build(), "l", idempotencyKey, jobTimeout, overall);
+        String fingerprint = loadFingerprint(
+                tableId,
+                sourceUris,
+                sourceFormat,
+                skipLeadingRows,
+                writeDisposition,
+                createDisposition,
+                autodetect,
+                maxBadRecords);
+        JobRun run = runJob("load", job.build(), "l", idempotencyKey, fingerprint, jobTimeout, overall);
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("dataset", dataset);
@@ -409,18 +472,22 @@ public final class BigqueryConnection {
     private record JobRun(Job job, boolean reused) {}
 
     /**
-     * Creates the job (or finds the job of an earlier run of the same idempotency key), waits for it within the
-     * deadlines and fails with reason and location when it ended with an error.
+     * Creates the job (or finds the job of an earlier run of the same idempotency key and the same request), waits for
+     * it within the deadlines and fails with reason and location when it ended with an error.
+     *
+     * @param requestFingerprint what the job does ({@link #queryFingerprint}, {@link #loadFingerprint}): part of the
+     *     job id, so the same key with another request never reuses the job of the first one
      */
     private JobRun runJob(
             String operation,
             com.google.cloud.bigquery.JobConfiguration configuration,
             String kind,
             String idempotencyKey,
+            String requestFingerprint,
             Duration jobTimeout,
             Deadline overall) {
         Deadline waitDeadline = new Deadline(jobTimeout);
-        String base = idempotencyKey == null ? null : jobIdBase(kind, idempotencyKey);
+        String base = idempotencyKey == null ? null : jobIdBase(kind, idempotencyKey, requestFingerprint);
         int attempts = base == null ? 1 : MAX_JOB_ATTEMPTS;
         for (int attempt = 0; attempt < attempts; attempt++) {
             String jobName = base == null ? "operaton-" + kind + "-" + UUID.randomUUID() : base + "-" + attempt;
@@ -437,10 +504,25 @@ public final class BigqueryConnection {
                 if (e.getCode() != 409 || base == null) {
                     throw failure(operation, jobName, e);
                 }
+                // jobs.get needs the job's location unless it is US or EU: the configured one, else the one BigQuery
+                // names in its conflict answer
+                String location = config.getLocation() != null
+                        ? config.getLocation()
+                        : locationInConflict(e.getMessage(), jobName);
+                JobId existing = JobId.newBuilder()
+                        .setProject(config.getProjectId())
+                        .setLocation(location)
+                        .setJob(jobName)
+                        .build();
                 try {
-                    job = retrying(operation, overall, () -> bigquery.getJob(jobId));
+                    job = retrying(operation, overall, () -> bigquery.getJob(existing));
                 } catch (BigQueryException again) {
                     throw failure(operation, jobName, again);
+                }
+                if (job == null && location == null) {
+                    throw new BigqueryConnectorException(operation + ": job " + jobName + " exists from an earlier run"
+                            + " of this step, but BigQuery does not find it without its location; set 'location' of"
+                            + " connection '" + name + "' to the location of the datasets (for example europe-west3)");
                 }
                 if (job == null) {
                     throw failure(operation, jobName, e);
@@ -482,15 +564,25 @@ public final class BigqueryConnection {
      */
     private <T> T retrying(String operation, Deadline deadline, java.util.function.Supplier<T> call) {
         for (int attempt = 0; ; attempt++) {
+            RetryAfter.clear();
             try {
                 return call.get();
             } catch (BigQueryException e) {
                 if (!retryable(e) || attempt >= config.getMaxRetries() || deadline.expired()) {
                     throw e;
                 }
-                long delay = Math.min(
-                        config.getRetryDelay().toMillis() << Math.min(attempt, 10),
-                        Math.max(1, deadline.remaining().toMillis() - 1));
+                Duration retryAfter = RetryAfter.last();
+                long delay;
+                try {
+                    delay = RetryAfter.checkFits(
+                            RetryAfter.waitMillis(config.getRetryDelay(), attempt, retryAfter),
+                            retryAfter,
+                            deadline,
+                            operation + " failed (HTTP " + e.getCode() + " " + e.getReason() + ")");
+                } catch (BigqueryConnectorException tooLong) {
+                    tooLong.addSuppressed(sanitized(e));
+                    throw tooLong;
+                }
                 LOG.warn(
                         "BigQuery connection '{}': {} failed (HTTP {} {}), attempt {} of {} after {} ms",
                         name,
@@ -512,15 +604,32 @@ public final class BigqueryConnection {
     }
 
     private static boolean retryable(BigQueryException e) {
-        int code = e.getCode();
-        if (code == 408 || code == 429 || code >= 500 && code < 600) {
-            return true;
-        }
-        String reason = e.getReason();
-        return "rateLimitExceeded".equals(reason)
-                || "backendError".equals(reason)
-                || "internalError".equals(reason)
+        return retryable(e.getCode(), e.getReason())
                 || e.getCode() == BigQueryException.UNKNOWN_CODE && e.getCause() instanceof java.io.IOException;
+    }
+
+    /**
+     * Whether an answer of BigQuery may be repeated: HTTP 408, 429 and 5xx, and the reasons {@code rateLimitExceeded}
+     * (which BigQuery sends with HTTP 403), {@code backendError} and {@code internalError}. The one predicate of both
+     * retry loops (this class and {@link ResultReader}).
+     */
+    static boolean retryable(int code, String reason) {
+        return code == 408
+                || code == 429
+                || code >= 500 && code < 600
+                || "rateLimitExceeded".equals(reason)
+                || "backendError".equals(reason)
+                || "internalError".equals(reason);
+    }
+
+    /** The location in BigQuery's conflict answer "Already Exists: Job project:location.job", or {@code null}. */
+    static String locationInConflict(String message, String jobName) {
+        if (message == null) {
+            return null;
+        }
+        java.util.regex.Matcher m = Pattern.compile(":([A-Za-z][A-Za-z0-9-]{0,62})\\." + Pattern.quote(jobName))
+                .matcher(message);
+        return m.find() ? m.group(1) : null;
     }
 
     private Job awaitDone(String operation, Job start, Deadline waitDeadline, Deadline overall) {
@@ -551,29 +660,59 @@ public final class BigqueryConnection {
                 job = fresh;
             }
         } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new BigqueryConnectorException(
-                    operation + ": interrupted while waiting for job "
-                            + job.getJobId().getJob(),
-                    e);
+            throw interrupted(operation, job, e);
+        } catch (BigqueryConnectorException e) {
+            if (e.getCause() instanceof InterruptedException interrupted) {
+                // interrupted while waiting to repeat a reload (retrying(...) has set the interrupt flag again)
+                Thread.interrupted();
+                throw interrupted(operation, job, interrupted);
+            }
+            throw e;
         } catch (BigQueryException e) {
             throw failure(operation, job.getJobId().getJob(), e);
         }
         return job;
     }
 
+    /**
+     * The thread waiting for a job was interrupted (engine shutdown, a cancelled job executor thread): the job is
+     * cancelled, best effort, so it does not keep running and billing, and the interrupt flag is set again.
+     */
+    private BigqueryConnectorException interrupted(String operation, Job job, InterruptedException cause) {
+        // cancel before setting the flag again: an I/O call on an interrupted thread can fail at once
+        String cancellation = cancel(job);
+        LOG.warn(
+                "BigQuery connection '{}': interrupted while waiting for job {}; {}",
+                name,
+                job.getJobId().getJob(),
+                cancellation);
+        Thread.currentThread().interrupt();
+        return new BigqueryConnectorException(
+                operation + ": interrupted while waiting for job "
+                        + job.getJobId().getJob() + "; " + cancellation,
+                cause);
+    }
+
     private BigqueryConnectorException timeout(String operation, Job job, String limit) {
         String jobName = job.getJobId().getJob();
-        String cancellation;
+        return new BigqueryConnectorException(
+                operation + ": job " + jobName + " did not finish within " + limit + "; " + cancel(job));
+    }
+
+    /** Cancels a job, best effort; says what happened. */
+    private String cancel(Job job) {
         try {
-            cancellation = bigquery.cancel(job.getJobId())
+            return bigquery.cancel(job.getJobId())
                     ? "the job was cancelled"
                     : "BigQuery did not find the job to cancel it";
-        } catch (BigQueryException e) {
-            cancellation = "cancelling the job failed too: " + redact(e.getMessage());
+        } catch (RuntimeException e) {
+            LOG.warn(
+                    "BigQuery connection '{}': cancelling job {} failed: {}",
+                    name,
+                    job.getJobId().getJob(),
+                    redact(e.toString()));
+            return "cancelling the job failed too: " + redact(e.getMessage());
         }
-        return new BigqueryConnectorException(
-                operation + ": job " + jobName + " did not finish within " + limit + "; " + cancellation);
     }
 
     private void jobFacts(Map<String, Object> out, JobRun run) {
@@ -750,9 +889,87 @@ public final class BigqueryConnection {
 
     // ------------------------------------------------------------------------------------------ helpers
 
-    /** The base of the job ids of one idempotency key, {@code operaton-<kind>-<hash>}; a letter-digit-dash id. */
-    static String jobIdBase(String kind, String idempotencyKey) {
-        return "operaton-" + kind + "-" + hash(idempotencyKey).substring(0, 40);
+    /**
+     * The base of the job ids of one idempotency key and one request, {@code operaton-<kind>-<hash of the key>-<hash of
+     * the request>}; a letter-digit-dash id. The same key with the same request gives the same base (a retry finds the
+     * first run's job), the same key with another request another one (it starts its own job).
+     */
+    static String jobIdBase(String kind, String idempotencyKey, String requestFingerprint) {
+        return jobIdKeyPrefix(kind, idempotencyKey) + "-" + requestFingerprint;
+    }
+
+    /** The part of the job ids that derives from the key alone: {@code operaton-<kind>-<hash of the key>}. */
+    static String jobIdKeyPrefix(String kind, String idempotencyKey) {
+        return "operaton-" + kind + "-" + hash(idempotencyKey).substring(0, 32);
+    }
+
+    /**
+     * The fingerprint of a query: what decides its result (the SQL text as sent, the parameters with their types, the
+     * default dataset). Caps and timeouts are left out: they do not change the result, and a changed cap must not run
+     * a DML statement a second time.
+     */
+    static String queryFingerprint(String sql, Map<String, QueryParameterValue> parameters, String defaultDataset) {
+        Map<String, Object> request = new TreeMap<>();
+        request.put("sql", sql);
+        request.put("parameters", canonicalParameters(parameters));
+        request.put("defaultDataset", defaultDataset);
+        return fingerprint(request);
+    }
+
+    /** The fingerprint of a load: its destination, sources, format and options; the timeout is left out. */
+    static String loadFingerprint(
+            TableId destination,
+            List<String> sourceUris,
+            String format,
+            Integer skipLeadingRows,
+            JobInfo.WriteDisposition writeDisposition,
+            JobInfo.CreateDisposition createDisposition,
+            boolean autodetect,
+            Integer maxBadRecords) {
+        Map<String, Object> request = new TreeMap<>();
+        request.put(
+                "destination",
+                destination.getProject() + "." + destination.getDataset() + "." + destination.getTable());
+        request.put("sourceUris", List.copyOf(sourceUris));
+        request.put("format", format);
+        request.put("skipLeadingRows", skipLeadingRows == null ? null : skipLeadingRows.toString());
+        request.put("writeDisposition", String.valueOf(writeDisposition));
+        request.put("createDisposition", String.valueOf(createDisposition));
+        request.put("autodetect", String.valueOf(autodetect));
+        request.put("maxBadRecords", maxBadRecords == null ? null : maxBadRecords.toString());
+        return fingerprint(request);
+    }
+
+    /** The fingerprint of a request given as canonical values (sorted maps, lists, text and {@code null}). */
+    private static String fingerprint(Map<String, Object> request) {
+        return hash(Json.write(request, Long.MAX_VALUE, "the job request")).substring(0, 24);
+    }
+
+    /** Query parameters as canonical values: sorted by name, each with its type and value, arrays element by element. */
+    static Map<String, Object> canonicalParameters(Map<String, QueryParameterValue> parameters) {
+        Map<String, Object> result = new TreeMap<>();
+        parameters.forEach((name, value) -> result.put(name, canonical(value)));
+        return result;
+    }
+
+    private static Map<String, Object> canonical(QueryParameterValue value) {
+        Map<String, Object> result = new TreeMap<>();
+        result.put("type", String.valueOf(value.getType()));
+        result.put("value", value.getValue());
+        if (value.getArrayType() != null) {
+            result.put("arrayType", String.valueOf(value.getArrayType()));
+        }
+        if (value.getArrayValues() != null) {
+            List<Object> elements = new ArrayList<>();
+            for (QueryParameterValue element : value.getArrayValues()) {
+                elements.add(canonical(element));
+            }
+            result.put("arrayValues", elements);
+        }
+        if (value.getStructValues() != null) {
+            result.put("structValues", canonicalParameters(value.getStructValues()));
+        }
+        return result;
     }
 
     private static String hash(String text) {
@@ -772,18 +989,18 @@ public final class BigqueryConnection {
         try {
             if (config.getCredentialsFile() != null) {
                 Path file = Path.of(config.getCredentialsFile());
-                try (InputStream in = Files.newInputStream(file)) {
-                    return GoogleCredentials.fromStream(in);
+                byte[] content;
+                try {
+                    content = Files.readAllBytes(file);
                 } catch (NoSuchFileException e) {
                     throw new BigqueryConnectorException(
                             "BigQuery connection '" + name + "': credentials-file " + file + " does not exist");
                 }
+                return serviceAccount(name, "credentials-file", content);
             }
             if (config.getCredentialsJson() != null) {
-                try (InputStream in =
-                        new ByteArrayInputStream(config.getCredentialsJson().getBytes(StandardCharsets.UTF_8))) {
-                    return GoogleCredentials.fromStream(in);
-                }
+                return serviceAccount(
+                        name, "credentials-json", config.getCredentialsJson().getBytes(StandardCharsets.UTF_8));
             }
             if (config.isAnonymous()) {
                 return NoCredentials.getInstance();
@@ -803,18 +1020,55 @@ public final class BigqueryConnection {
         }
     }
 
+    /**
+     * A service account key, and nothing else: {@code GoogleCredentials.fromStream} would also accept an {@code
+     * external_account} configuration, which makes the client read files and fetch URLs named in the JSON. The type
+     * is checked before the key is parsed; the message names it, never the content.
+     */
+    private static Credentials serviceAccount(String name, String setting, byte[] content) throws IOException {
+        String type;
+        try {
+            JsonElement json = JsonParser.parseString(new String(content, StandardCharsets.UTF_8));
+            JsonElement typeElement =
+                    json.isJsonObject() ? json.getAsJsonObject().get("type") : null;
+            type = typeElement instanceof JsonPrimitive primitive && primitive.isString()
+                    ? primitive.getAsString()
+                    : null;
+        } catch (RuntimeException e) {
+            // the parser's message can quote the text; only the kind of failure is kept
+            throw new BigqueryConnectorException("BigQuery connection '" + name + "': cannot load the credentials ("
+                    + setting + "): it is not valid JSON (" + e.getClass().getSimpleName() + ")");
+        }
+        if (!"service_account".equals(type)) {
+            String shown = type == null
+                    ? "no type"
+                    : type.matches("[A-Za-z0-9_]{1,40}") ? "type '" + type + "'" : "an unrecognised type";
+            throw new BigqueryConnectorException("BigQuery connection '" + name + "': " + setting + " must be a service"
+                    + " account key (\"type\": \"service_account\"), it has " + shown + "; other credential types"
+                    + " (external_account, authorized_user, impersonated_service_account) are refused, use Application"
+                    + " Default Credentials for them");
+        }
+        try (InputStream in = new ByteArrayInputStream(content)) {
+            return ServiceAccountCredentials.fromStream(in);
+        }
+    }
+
     /** Releases the SDK client; the HTTP client holds no connection that needs closing, so this only marks it. */
     void close() {
         LOG.debug("BigQuery connection '{}' closed", name);
     }
 
-    /** Replaces bearer tokens and private keys in {@code text}; {@code null} stays {@code null}. */
+    /**
+     * Replaces bearer and OAuth tokens (access, refresh and id tokens, bare {@code ya29.} tokens), client secrets and
+     * private keys in {@code text}; {@code null} stays {@code null}.
+     */
     static String redact(String text) {
         if (text == null) {
             return null;
         }
         String withoutKeys = PRIVATE_KEY.matcher(text).replaceAll("-----REDACTED PRIVATE KEY-----");
-        return SECRET.matcher(withoutKeys).replaceAll("$1REDACTED");
+        String withoutSecrets = SECRET.matcher(withoutKeys).replaceAll("$1REDACTED");
+        return BARE_TOKEN.matcher(withoutSecrets).replaceAll("ya29.REDACTED");
     }
 
     /**

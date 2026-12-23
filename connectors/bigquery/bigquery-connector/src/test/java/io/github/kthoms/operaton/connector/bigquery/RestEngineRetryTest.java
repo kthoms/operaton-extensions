@@ -10,17 +10,16 @@ import static io.github.kthoms.operaton.connector.bigquery.RestStubs.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
-import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
+import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.RegisterExtension;
 import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.history.HistoricVariableInstance;
 import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
@@ -35,11 +34,7 @@ import org.operaton.spin.plugin.impl.SpinProcessEnginePlugin;
  */
 class RestEngineRetryTest {
 
-    @RegisterExtension
-    static WireMockExtension wm = WireMockExtension.newInstance()
-            .options(WireMockConfiguration.wireMockConfig().dynamicPort().globalTemplating(true))
-            .failOnUnmatchedRequests(true)
-            .build();
+    static final WireMockServer wm = startServer();
 
     private ProcessEngine engine;
     private BigqueryPlugin plugin;
@@ -67,7 +62,12 @@ class RestEngineRetryTest {
     void stopEngine() {
         engine.close();
         plugin.close();
-        wm.resetAll();
+        verifyNoUnmatchedAndReset(wm);
+    }
+
+    @AfterAll
+    static void stopServer() {
+        wm.stop();
     }
 
     @Test

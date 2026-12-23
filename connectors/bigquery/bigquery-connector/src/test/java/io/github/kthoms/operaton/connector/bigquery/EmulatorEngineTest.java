@@ -150,7 +150,7 @@ class EmulatorEngineTest extends AbstractEngineTest {
 
     @Test
     void aSqlErrorFailsTheTaskWithJobIdAndMessage() {
-        assertThatThrownBy(() -> start("bigquery-inline", Map.of("connection", "adhoc", "sql", "SELEC 1")))
+        assertThatThrownBy(() -> start("bigquery-inline", Map.of("connection", "adhoc", "sql", "SELECT 1 +")))
                 .hasMessageContaining("query failed: job operaton-q-");
     }
 
