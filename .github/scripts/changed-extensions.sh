@@ -14,10 +14,14 @@
 #     computation runs (BUILD_SCRIPTS_RE below). A script only the client builds or only the Maven
 #     builds run selects those. The other scripts (release, manifest and catalog tooling) are
 #     covered by the changes job itself: their tests and the structure check of every extension.
-# A change to plugins/pom.xml or connectors/pom.xml selects every extension of that kind, a change
-# to clients/pom.xml the clients built with Maven. A change to tools/rest-client/ selects the REST
-# API clients whose code it generates (clients/*-rest, except the ones built with Maven). A change to
-# tools/bridge-generator/ (not Markdown-only) selects every bridge plugin (plugins/*-bridge).
+# A change to plugins/pom.xml, connectors/pom.xml or clients/pom.xml selects every extension of
+# that kind (every Maven client, for clients/pom.xml) — unless every added or removed line of the
+# diff is a whole <module>...</module> entry (what tools/new-extension.sh does for every new
+# extension, anywhere in the file): that selects nothing by itself, because the new or removed
+# extension's own files already select it (or, for a removal, there is nothing left to build). Any
+# other change to those files (a property, a comment, a module line split across several lines)
+# still selects every extension of that kind. A change to tools/rest-client/ selects the REST API
+# clients whose code it generates (clients/*-rest, except the ones built with Maven).
 # A change inside an extension selects it, unless every changed file of it is documentation or
 # metadata that no build reads: Markdown files and its docs/ folder (outside any src/ folder; a
 # client's own README.md and CHANGELOG.md excepted, which its package carries), origin.yml (the
@@ -107,6 +111,17 @@ clients_built_with() { # maven | other
   done <<<"$ALL_EXTENSIONS"
 }
 
+# true when every added/removed line of <file>'s diff (FROM..HEAD) is a <module>...</module> entry
+# (or blank): an aggregator POM's module-list edit, nothing a build reads
+modules_only_change() {
+  local file="$1" other
+  other="$(git diff --no-renames "$FROM" "$HEAD" -- "$file" \
+    | grep -E '^[+-]' \
+    | grep -Ev '^(\+\+\+ |--- )' \
+    | grep -Ev '^[+-][[:space:]]*<module>[^<]+</module>[[:space:]]*$' || true)"
+  [ -z "$other" ]
+}
+
 # true when the change to <file> of <ext> needs no build
 no_build_needed() {
   local ext="$1" file="$2" rel="${2#"$1"/}"
@@ -155,19 +170,23 @@ $(clients_built_with maven)"
       clients="$(clients_built_with other)" # on its own: a failure must not end in the filter's || true
       SELECTED="$SELECTED
 $(grep -E -- '-rest$' <<<"$clients" || true)" ;;
-    tools/bridge-generator/*)
-      case "$f" in *.md) continue ;; esac
-      SELECTED="$SELECTED
-$(printf '%s\n' "$ALL_EXTENSIONS" | grep -E '^plugins/[^/]+-bridge$' || true)" ;;
     clients/pom.xml)
-      BUILD_FILES+=("$f")
-      SELECTED="$SELECTED
-$(clients_built_with maven)" ;;
+      if modules_only_change "$f"; then
+        echo "$f: only the module list changed, no build needed" >&2
+      else
+        BUILD_FILES+=("$f")
+        SELECTED="$SELECTED
+$(clients_built_with maven)"
+      fi ;;
     plugins/pom.xml | connectors/pom.xml)
-      BUILD_FILES+=("$f")
-      kinds="${f%%/*}"
-      SELECTED="$SELECTED
-$(printf '%s\n' "$ALL_EXTENSIONS" | grep "^$kinds/" || true)" ;;
+      if modules_only_change "$f"; then
+        echo "$f: only the module list changed, no build needed" >&2
+      else
+        BUILD_FILES+=("$f")
+        kinds="${f%%/*}"
+        SELECTED="$SELECTED
+$(printf '%s\n' "$ALL_EXTENSIONS" | grep "^$kinds/" || true)"
+      fi ;;
     plugins/*/* | connectors/*/* | clients/*/*)
       ext="$(echo "$f" | cut -d/ -f1-2)"
       if no_build_needed "$ext" "$f"; then

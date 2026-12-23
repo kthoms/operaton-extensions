@@ -820,6 +820,15 @@ class BuildSelectionTest(unittest.TestCase):
             ("origin.yml next to a source change",
              {"connectors/s3/origin.yml": append("x: y\n"), "connectors/s3/s3-connector/pom.xml": append("\n")},
              ["connectors/s3"]),
+            ("a module added to connectors/pom.xml (module list only, as tools/new-extension.sh does)",
+             {"connectors/pom.xml": lambda t: t.replace("<module>s3</module>", "<module>s3</module>\n    <module>zz-test</module>")},
+             []),
+            ("a module added to plugins/pom.xml (module list only)",
+             {"plugins/pom.xml": lambda t: t.replace("  </modules>", "    <module>zz-test</module>\n  </modules>")},
+             []),
+            ("a module added to clients/pom.xml (module list only)",
+             {"clients/pom.xml": lambda t: t.replace("  </modules>", "    <module>zz-test</module>\n  </modules>")},
+             []),
         ]
         for name, edits, expected in cases:
             with self.subTest(name):
@@ -833,6 +842,15 @@ class BuildSelectionTest(unittest.TestCase):
             with self.subTest(script):
                 self.change({f".github/scripts/{script}": append("# x\n")})
                 self.assertEqual(sorted(self.selected()), every)
+                self.tearDown()
+        # a non-module edit to an aggregator POM (a property, a comment) still selects the whole kind,
+        # even together with a module-list edit in the same diff
+        for file, prefix in (("connectors/pom.xml", "connectors/"), ("plugins/pom.xml", "plugins/")):
+            with self.subTest(file):
+                self.change({file: lambda t: t.replace("<maven.deploy.skip>true</maven.deploy.skip>",
+                                                       "<maven.deploy.skip>true</maven.deploy.skip>\n  <!-- x -->")
+                             .replace("  </modules>", "    <module>zz-test</module>\n  </modules>")})
+                self.assertEqual(sorted(self.selected()), [e for e in every if e.startswith(prefix)])
                 self.tearDown()
         # a client built with Maven (clients/java-rest) goes with the Maven scripts, not the client scripts
         self.add_rest_clients()
@@ -848,35 +866,6 @@ class BuildSelectionTest(unittest.TestCase):
                                ("tools/rest-client/generate.sh", [e for e in other if e.endswith("-rest")])):
             with self.subTest(file):
                 self.change({file: append("# x\n")})
-                self.assertEqual(sorted(self.selected(base)), expected)
-                self.git("reset", "-q", "--hard", base)
-
-    def test_bridge_generator_selects_the_bridge_plugins(self):
-        # tools/bridge-generator/ generates code of every plugins/*-bridge: a code change selects them all
-        # (and nothing else), a Markdown-only change selects nothing
-        for name in ("demo-bridge", "other-bridge"):
-            manifest = self.dir / "plugins" / name / "extension.yml"
-            manifest.parent.mkdir(parents=True)
-            manifest.write_text(f"id: {name}\nkind: plugin\nbuildSystem: maven\ncompatibility: [2.2]\n", encoding="utf-8")
-        self.git("add", "-A")
-        self.git("commit", "-q", "-m", "bridge plugins")
-        base = self.git("rev-parse", "HEAD").strip()
-        # every plugins/*-bridge of the clone (the repository's own bridges and the two added above), not a list of
-        # main's: a bridge added to the repository must not break this test
-        bridges = sorted(str(m.parent.relative_to(self.dir)) for m in self.dir.glob("plugins/*-bridge/extension.yml"))
-        self.assertIn("plugins/demo-bridge", bridges)
-        self.assertIn("plugins/other-bridge", bridges)
-        cases = [
-            ("a source file", {"tools/bridge-generator/src/main/java/Generator.java": lambda t: t + "// x\n"}, bridges),
-            ("a POM", {"tools/bridge-generator/pom.xml": lambda t: t + "\n"}, bridges),
-            ("Markdown only", {"tools/bridge-generator/scan/README.md": lambda t: t + "x\n",
-                               "tools/bridge-generator/docs/design.md": lambda t: t + "x\n"}, []),
-            ("Markdown and code", {"tools/bridge-generator/README.md": lambda t: t + "x\n",
-                                   "tools/bridge-generator/Generator.java": lambda t: t + "// x\n"}, bridges),
-        ]
-        for name, edits, expected in cases:
-            with self.subTest(name):
-                self.change(edits)
                 self.assertEqual(sorted(self.selected(base)), expected)
                 self.git("reset", "-q", "--hard", base)
 

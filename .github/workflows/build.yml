@@ -47,11 +47,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: The catalog is up to date, the manifest, release-metadata and bridge-generator scan scripts pass their tests
+      - name: The catalog is up to date, the manifest and release-metadata scripts pass their tests
         run: |
           python3 tools/generate-catalog.py --check
           python3 -m unittest discover -s .github/scripts -p 'test_*.py'
-          python3 -m unittest discover -s tools/bridge-generator/scan -p 'test_*.py'
 
       - name: The backport check's unit tests pass
         run: python3 -m unittest discover -s tools/backport/tests
@@ -305,14 +304,7 @@ jobs:
       # ITs; Docker is available on the runner) at the default Operaton version of the parent POM
       - name: Build the extension
         if: matrix.build == 'maven'
-        run: |
-          # a *-bridge extension's verification modules test against the shared generator (tools/bridge-generator),
-          # which -pl <extension> -am -amd does not select (the aggregator lists it, but -pl picks only the named project)
-          PROJECTS="$EXT"
-          case "$EXT" in
-            plugins/*-bridge) PROJECTS="$EXT,tools/bridge-generator" ;;
-          esac
-          .github/scripts/mvn-retry.sh -B -ntp -pl "$PROJECTS" -am -amd verify
+        run: .github/scripts/mvn-retry.sh -B -ntp -pl "$EXT" -am -amd verify
 
       # Clients: lint, unit tests and integration tests at the newest declared Operaton version
       - name: Install dependencies
