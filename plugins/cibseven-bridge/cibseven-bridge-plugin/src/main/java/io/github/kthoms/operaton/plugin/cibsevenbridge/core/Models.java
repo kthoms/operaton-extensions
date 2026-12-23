@@ -59,7 +59,7 @@ public final class Models {
 
     private Models() {}
 
-    /** Registers the model conversions with {@link Bridge}. */
+    /** Registers the model conversions with {@link Bridge}, and the model element conversions ({@link ModelElements}). */
     static void registerAll() {
         Bridge.registerValue(
                 BpmnModelInstance.class,
@@ -76,6 +76,7 @@ public final class Models {
                 org.operaton.bpm.model.dmn.DmnModelInstance.class,
                 o -> toForeign((org.operaton.bpm.model.dmn.DmnModelInstance) o),
                 f -> toOperaton((DmnModelInstance) f));
+        ModelElements.registerAll();
     }
 
     /** Converts an Operaton BPMN model; {@code null} for {@code null}. */

@@ -65,7 +65,7 @@ class NotYetMappedTest {
                     .isInstanceOf(UnsupportedOperationException.class)
                     .hasMessageContaining("<conversion from ");
         }
-        // the table is not vacuous: ProcessDefinitionEntity (ProcessDefinition), EventSubscriptionEntity, ...
+        // the table is not vacuous: EventSubscriptionEntity (EventSubscription), ...
         assertThat(checkedInterfaces).isPositive();
     }
 
@@ -86,18 +86,18 @@ class NotYetMappedTest {
      */
     @Test
     void placeholderDoesNotShadowTheInterfaceMapping() {
-        org.operaton.bpm.engine.impl.persistence.entity.ProcessDefinitionEntity entity =
-                mock(org.operaton.bpm.engine.impl.persistence.entity.ProcessDefinitionEntity.class);
-        org.mockito.Mockito.when(entity.getKey()).thenReturn("order");
+        org.operaton.bpm.engine.impl.persistence.entity.EventSubscriptionEntity entity =
+                mock(org.operaton.bpm.engine.impl.persistence.entity.EventSubscriptionEntity.class);
+        org.mockito.Mockito.when(entity.getEventName()).thenReturn("order-placed");
 
-        org.cibseven.bpm.engine.repository.ProcessDefinition definition =
-                Bridge.toForeign(entity, org.cibseven.bpm.engine.repository.ProcessDefinition.class);
+        org.cibseven.bpm.engine.runtime.EventSubscription subscription =
+                Bridge.toForeign(entity, org.cibseven.bpm.engine.runtime.EventSubscription.class);
 
-        assertThat(definition.getKey()).isEqualTo("order");
+        assertThat(subscription.getEventName()).isEqualTo("order-placed");
         assertThatThrownBy(() -> Bridge.toForeign(
-                        entity, org.cibseven.bpm.engine.impl.persistence.entity.ProcessDefinitionEntity.class))
+                        entity, org.cibseven.bpm.engine.impl.persistence.entity.EventSubscriptionEntity.class))
                 .isInstanceOf(UnsupportedOperationException.class)
-                .hasMessageStartingWith("not implemented in the CIB seven bridge: ProcessDefinitionEntity#");
+                .hasMessageStartingWith("not implemented in the CIB seven bridge: EventSubscriptionEntity#");
     }
 
     /** A type that got its real mapping while still listed fails registration, naming the stale entry. */

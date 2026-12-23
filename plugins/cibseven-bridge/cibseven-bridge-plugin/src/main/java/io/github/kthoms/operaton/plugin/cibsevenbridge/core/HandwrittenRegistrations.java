@@ -60,6 +60,7 @@ public final class HandwrittenRegistrations {
         registerEngineFacades();
         registerCommandFacades();
         registerJobFacades();
+        registerParseObjectFacades();
         // last: a type mapped above (or by the generated registrations) and still listed fails here, naming the entry
         registerNotYetMapped();
     }
@@ -124,6 +125,149 @@ public final class HandwrittenRegistrations {
     }
 
     /**
+     * The parse objects a CIB seven BPMN parse listener or CMMN transform listener receives (the activity, its
+     * process definition, a sequence flow, the parsed XML element, a case plan item), what it reaches from them (an
+     * activity's behaviour, a user or human task's task definition), and the bridge plugin as CIB seven code sees it
+     * in the engine's plugin list (a {@code CompositeProcessEnginePlugin} of the CIB seven plugins), as is an Operaton
+     * composite plugin (Operaton's Spring Boot starter runs the plugin beans as one). Each Operaton
+     * object maps to its facade: the more specific mapping wins, so a user task's behaviour maps to the user task
+     * facade and any other behaviour to the generic one, an Operaton process definition entity in a
+     * {@code ProcessDefinition} slot to the entity facade, and the bridge plugin in a {@code ProcessEnginePlugin}
+     * slot to the composite. A CIB seven object of these classes that is not a facade has no Operaton counterpart
+     * (the parse objects' constructors throw {@link NotImplemented}), so the reverse direction only unwraps facades,
+     * which {@link Bridge} does before the function is reached.
+     */
+    private static void registerParseObjectFacades() {
+        Bridge.register(
+                org.cibseven.bpm.engine.impl.pvm.process.ActivityImpl.class,
+                org.operaton.bpm.engine.impl.pvm.process.ActivityImpl.class,
+                o -> new org.cibseven.bpm.engine.impl.pvm.process.bridge.ActivityImplFacade(
+                        (org.operaton.bpm.engine.impl.pvm.process.ActivityImpl) o),
+                f -> {
+                    throw new IllegalStateException("no bridge mapping from "
+                            + f.getClass().getName() + " to an Operaton ActivityImpl: only the bridge facade converts");
+                });
+        Bridge.register(
+                org.cibseven.bpm.engine.impl.pvm.process.TransitionImpl.class,
+                org.operaton.bpm.engine.impl.pvm.process.TransitionImpl.class,
+                o -> new org.cibseven.bpm.engine.impl.pvm.process.bridge.TransitionImplFacade(
+                        (org.operaton.bpm.engine.impl.pvm.process.TransitionImpl) o),
+                f -> {
+                    throw new IllegalStateException(
+                            "no bridge mapping from " + f.getClass().getName()
+                                    + " to an Operaton TransitionImpl: only the bridge facade converts");
+                });
+        Bridge.register(
+                org.cibseven.bpm.engine.impl.persistence.entity.ProcessDefinitionEntity.class,
+                org.operaton.bpm.engine.impl.persistence.entity.ProcessDefinitionEntity.class,
+                o -> new org.cibseven.bpm.engine.impl.persistence.entity.bridge.ProcessDefinitionEntityFacade(
+                        (org.operaton.bpm.engine.impl.persistence.entity.ProcessDefinitionEntity) o),
+                f -> {
+                    throw new IllegalStateException(
+                            "no bridge mapping from " + f.getClass().getName()
+                                    + " to an Operaton ProcessDefinitionEntity: only the bridge facade converts");
+                });
+        Bridge.register(
+                org.cibseven.bpm.engine.impl.cmmn.model.CmmnActivity.class,
+                org.operaton.bpm.engine.impl.cmmn.model.CmmnActivity.class,
+                o -> new org.cibseven.bpm.engine.impl.cmmn.model.bridge.CmmnActivityFacade(
+                        (org.operaton.bpm.engine.impl.cmmn.model.CmmnActivity) o),
+                f -> {
+                    throw new IllegalStateException("no bridge mapping from "
+                            + f.getClass().getName() + " to an Operaton CmmnActivity: only the bridge facade converts");
+                });
+        Bridge.register(
+                org.cibseven.bpm.engine.impl.cmmn.model.CmmnCaseDefinition.class,
+                org.operaton.bpm.engine.impl.cmmn.model.CmmnCaseDefinition.class,
+                o -> new org.cibseven.bpm.engine.impl.cmmn.model.bridge.CmmnCaseDefinitionFacade(
+                        (org.operaton.bpm.engine.impl.cmmn.model.CmmnCaseDefinition) o),
+                f -> {
+                    throw new IllegalStateException(
+                            "no bridge mapping from " + f.getClass().getName()
+                                    + " to an Operaton CmmnCaseDefinition: only the bridge facade converts");
+                });
+        Bridge.register(
+                org.cibseven.bpm.engine.impl.util.xml.Element.class,
+                org.operaton.bpm.engine.impl.util.xml.Element.class,
+                o -> new org.cibseven.bpm.engine.impl.util.xml.bridge.ElementFacade(
+                        (org.operaton.bpm.engine.impl.util.xml.Element) o),
+                f -> {
+                    throw new IllegalStateException("no bridge mapping from "
+                            + f.getClass().getName() + " to an Operaton Element: only the bridge facade converts");
+                });
+        Bridge.register(
+                org.cibseven.bpm.engine.impl.task.TaskDefinition.class,
+                org.operaton.bpm.engine.impl.task.TaskDefinition.class,
+                o -> new org.cibseven.bpm.engine.impl.task.bridge.TaskDefinitionFacade(
+                        (org.operaton.bpm.engine.impl.task.TaskDefinition) o),
+                f -> {
+                    throw new IllegalStateException(
+                            "no bridge mapping from " + f.getClass().getName()
+                                    + " to an Operaton TaskDefinition: only the bridge facade converts");
+                });
+        Bridge.register(
+                org.cibseven.bpm.engine.impl.pvm.delegate.ActivityBehavior.class,
+                org.operaton.bpm.engine.impl.pvm.delegate.ActivityBehavior.class,
+                o -> new org.cibseven.bpm.engine.impl.pvm.delegate.bridge.ActivityBehaviorFacade(
+                        (org.operaton.bpm.engine.impl.pvm.delegate.ActivityBehavior) o),
+                f -> {
+                    throw new IllegalStateException(
+                            "no bridge mapping from " + f.getClass().getName()
+                                    + " to an Operaton ActivityBehavior: only the bridge facade converts");
+                });
+        Bridge.register(
+                org.cibseven.bpm.engine.impl.bpmn.behavior.UserTaskActivityBehavior.class,
+                org.operaton.bpm.engine.impl.bpmn.behavior.UserTaskActivityBehavior.class,
+                o -> new org.cibseven.bpm.engine.impl.bpmn.behavior.bridge.UserTaskActivityBehaviorFacade(
+                        (org.operaton.bpm.engine.impl.bpmn.behavior.UserTaskActivityBehavior) o),
+                f -> {
+                    throw new IllegalStateException(
+                            "no bridge mapping from " + f.getClass().getName()
+                                    + " to an Operaton UserTaskActivityBehavior: only the bridge facade converts");
+                });
+        Bridge.register(
+                org.cibseven.bpm.engine.impl.cmmn.behavior.CmmnActivityBehavior.class,
+                org.operaton.bpm.engine.impl.cmmn.behavior.CmmnActivityBehavior.class,
+                o -> new org.cibseven.bpm.engine.impl.cmmn.behavior.bridge.CmmnActivityBehaviorFacade(
+                        (org.operaton.bpm.engine.impl.cmmn.behavior.CmmnActivityBehavior) o),
+                f -> {
+                    throw new IllegalStateException(
+                            "no bridge mapping from " + f.getClass().getName()
+                                    + " to an Operaton CmmnActivityBehavior: only the bridge facade converts");
+                });
+        Bridge.register(
+                org.cibseven.bpm.engine.impl.cmmn.behavior.HumanTaskActivityBehavior.class,
+                org.operaton.bpm.engine.impl.cmmn.behavior.HumanTaskActivityBehavior.class,
+                o -> new org.cibseven.bpm.engine.impl.cmmn.behavior.bridge.HumanTaskActivityBehaviorFacade(
+                        (org.operaton.bpm.engine.impl.cmmn.behavior.HumanTaskActivityBehavior) o),
+                f -> {
+                    throw new IllegalStateException(
+                            "no bridge mapping from " + f.getClass().getName()
+                                    + " to an Operaton HumanTaskActivityBehavior: only the bridge facade converts");
+                });
+        Bridge.register(
+                org.cibseven.bpm.engine.impl.cfg.bridge.BridgePluginFacade.class,
+                io.github.kthoms.operaton.plugin.cibsevenbridge.CibsevenBridgePlugin.class,
+                o -> new org.cibseven.bpm.engine.impl.cfg.bridge.BridgePluginFacade(
+                        (io.github.kthoms.operaton.plugin.cibsevenbridge.CibsevenBridgePlugin) o),
+                f -> {
+                    throw new IllegalStateException(
+                            "no bridge mapping from " + f.getClass().getName()
+                                    + " to an Operaton CibsevenBridgePlugin: only the bridge facade converts");
+                });
+        Bridge.register(
+                org.cibseven.bpm.engine.impl.cfg.bridge.CompositeProcessEnginePluginFacade.class,
+                org.operaton.bpm.engine.impl.cfg.CompositeProcessEnginePlugin.class,
+                o -> new org.cibseven.bpm.engine.impl.cfg.bridge.CompositeProcessEnginePluginFacade(
+                        (org.operaton.bpm.engine.impl.cfg.CompositeProcessEnginePlugin) o),
+                f -> {
+                    throw new IllegalStateException(
+                            "no bridge mapping from " + f.getClass().getName()
+                                    + " to an Operaton CompositeProcessEnginePlugin: only the bridge facade converts");
+                });
+    }
+
+    /**
      * The command-level facades a CIB seven extension reaches from a command: the command context
      * ({@code Context.getCommandContext()}, the argument of a CIB seven command or query), its authorization manager,
      * and the command executor ({@code getCommandExecutorTxRequired()}, which runs CIB seven commands as Operaton
@@ -172,9 +316,8 @@ public final class HandwrittenRegistrations {
     }
 
     /**
-     * The hand-written engine exceptions with an Operaton counterpart, keeping message, cause and state. Not registered:
-     * {@code BpmnParseException} (its {@code Element} is not converted until Task 9); an Operaton one maps to the
-     * nearest registered superclass, {@code ProcessEngineException}, with its message.
+     * The hand-written engine exceptions with an Operaton counterpart, keeping message, cause and state
+     * ({@code BpmnParseException}: its element's facade).
      */
     @SuppressWarnings("unchecked")
     private static void registerEngineExceptions() {
@@ -250,6 +393,17 @@ public final class HandwrittenRegistrations {
                                 message, source.getLibraryVersion(), source.getDbVersion()),
                         cause));
         Exceptions.register(
+                org.cibseven.bpm.engine.BpmnParseException.class,
+                org.operaton.bpm.engine.BpmnParseException.class,
+                (source, message, cause) -> new org.cibseven.bpm.engine.BpmnParseException(
+                        message,
+                        Bridge.toForeign(source.getElement(), org.cibseven.bpm.engine.impl.util.xml.Element.class),
+                        cause),
+                (source, message, cause) -> new org.operaton.bpm.engine.BpmnParseException(
+                        message,
+                        Bridge.toOperaton(source.getElement(), org.operaton.bpm.engine.impl.util.xml.Element.class),
+                        cause));
+        Exceptions.register(
                 org.cibseven.bpm.engine.ParseException.class,
                 org.operaton.bpm.engine.ParseException.class,
                 (source, message, cause) -> withCause(foreignParse(source, message), cause),
@@ -298,9 +452,6 @@ public final class HandwrittenRegistrations {
      * Operaton type passing an {@code Object} slot, fails with {@link NotImplemented} naming the type, instead of a
      * missing-mapping error or an Operaton object leaking to the foreign side unconverted. Registered last: an entry
      * whose type got mapped meanwhile fails with "stale NOT_YET_MAPPED entry".
-     *
-     * <p>{@code BpmnParseException} is not translated with its state either (it is an exception, not a Bridge
-     * mapping): it stays unregistered until Task 9 maps {@code Element}, and maps to {@code ProcessEngineException}.
      */
     static final java.util.List<Class<?>> NOT_YET_MAPPED = java.util.List.of(
             org.cibseven.bpm.engine.ProcessEngineConfiguration.class,
@@ -308,13 +459,7 @@ public final class HandwrittenRegistrations {
             org.cibseven.bpm.engine.management.TableMetaData.class,
             org.cibseven.bpm.engine.management.TablePage.class,
             org.cibseven.bpm.engine.repository.DiagramLayout.class,
-            org.cibseven.bpm.engine.impl.cmmn.model.CmmnActivity.class,
-            org.cibseven.bpm.engine.impl.pvm.process.ActivityImpl.class,
-            org.cibseven.bpm.engine.impl.pvm.process.ScopeImpl.class,
-            org.cibseven.bpm.engine.impl.pvm.process.TransitionImpl.class,
-            org.cibseven.bpm.engine.impl.util.xml.Element.class,
-            org.cibseven.bpm.engine.impl.persistence.entity.EventSubscriptionEntity.class,
-            org.cibseven.bpm.engine.impl.persistence.entity.ProcessDefinitionEntity.class);
+            org.cibseven.bpm.engine.impl.persistence.entity.EventSubscriptionEntity.class);
 
     private static void registerNotYetMapped() {
         for (Class<?> foreign : NOT_YET_MAPPED) {

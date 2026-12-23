@@ -109,15 +109,19 @@ the bridge implements as subclasses of Operaton's `UserQueryImpl`, `GroupQueryIm
 the criteria, the paging (`Page`, `AbstractQuery`) and the orderings (`QueryOrderingProperty`, `Direction`, the
 `*QueryProperty` constants) onto the provider's own query; the entities a provider builds (`UserEntity`,
 `GroupEntity`, `AuthorizationEntity`), the `AuthorizationManager` of the command context, `IdentityProviderException`
-and `QueryMaxResultsLimitUtil` (the engine's query result limit on a CIB seven query, as in CIB seven); Operaton's `CaseExecutionState`, whose state codes and names the hand-written CIB seven `CaseExecutionState` constants carry.
+and `QueryMaxResultsLimitUtil` (the engine's query result limit on a CIB seven query, as in CIB seven); Operaton's `CaseExecutionState`, whose state codes and names the hand-written CIB seven `CaseExecutionState` constants carry. The facades over the parse objects a CIB seven parse or transform listener receives
+(`ActivityImpl`, `TransitionImpl`, `ProcessDefinitionEntity`, `CmmnActivity`, `CmmnCaseDefinition`, `Element`, and
+through them `TaskDefinition` and the activity behaviours, `ActivityBehavior` and `CmmnActivityBehavior` among them)
+use those types' public members only; the engine's plugin list is shown to CIB seven code with Operaton's
+`CompositeProcessEnginePlugin` (the Spring Boot starter's composite of the plugin beans) as a CIB seven composite.
 
 - `org.operaton.bpm.engine.impl`: `AbstractQuery`, `Direction`, `GroupQueryImpl`, `GroupQueryProperty`, `Page`, `ProcessEngineImpl`, `QueryOrderingProperty`, `TenantQueryImpl`, `TenantQueryProperty`, `UserQueryImpl`, `UserQueryProperty`
 - `org.operaton.bpm.engine.impl.bpmn.behavior`: `CallActivityBehavior`, `ClassDelegateActivityBehavior`, `ServiceTaskDelegateExpressionActivityBehavior`, `ServiceTaskJavaDelegateActivityBehavior`, `UserTaskActivityBehavior`
 - `org.operaton.bpm.engine.impl.bpmn.listener`: `ClassDelegateExecutionListener`, `DelegateExpressionExecutionListener`
 - `org.operaton.bpm.engine.impl.bpmn.parser`: `BpmnParse`, `BpmnParseListener`, `FieldDeclaration`
 - `org.operaton.bpm.engine.impl.calendar`: `DurationHelper`
-- `org.operaton.bpm.engine.impl.cfg`: `AbstractProcessEnginePlugin`, `ProcessEngineConfigurationImpl`, `ProcessEnginePlugin`
-- `org.operaton.bpm.engine.impl.cmmn.behavior`: `HumanTaskActivityBehavior`
+- `org.operaton.bpm.engine.impl.cfg`: `AbstractProcessEnginePlugin`, `CompositeProcessEnginePlugin`, `ProcessEngineConfigurationImpl`, `ProcessEnginePlugin`
+- `org.operaton.bpm.engine.impl.cmmn.behavior`: `CmmnActivityBehavior`, `HumanTaskActivityBehavior`
 - `org.operaton.bpm.engine.impl.cmmn.execution`: `CaseExecutionState`
 - `org.operaton.bpm.engine.impl.cmmn.listener`: `ClassDelegateCaseExecutionListener`, `DelegateExpressionCaseExecutionListener`
 - `org.operaton.bpm.engine.impl.cmmn.model`: `CmmnActivity`, `CmmnCaseDefinition`, `CmmnSentryDeclaration`

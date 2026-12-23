@@ -21,6 +21,7 @@ import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguratio
 import reference.LabelCaseExecutionListener;
 import reference.LabelTaskListener;
 import reference.ListReplacingPlugin;
+import reference.ParseRecordingPlugin;
 import reference.PreInitFailingPlugin;
 import reference.Recorder;
 import reference.ReferencePlugin;
@@ -65,24 +66,61 @@ class CibsevenBridgePluginTest {
     }
 
     /**
-     * BLOCKED (see the task report): every callback of a CIB seven {@code BpmnParseListener} takes an {@code Element}
-     * and a process-model type, which are mapped only by Task 9. Until then the listener reaches Operaton (registered
-     * through the configuration facade), and a deployment fails loudly naming the unmapped type rather than skipping
-     * the listener.
+     * A CIB seven parse listener sees the deployment: each callback gets the parsed element (tag, attributes, children,
+     * text) and the activity, sequence flow or process definition, and a listener it adds to an activity or a sequence
+     * flow runs in the process.
      */
     @Test
-    void foreignParseListenerFailsLoudlyUntilElementIsMapped() {
-        ReferencePlugin plugin = new ReferencePlugin(true);
-        ProcessEngine engine = build(BridgeEngines.configuration("parse-listener", bridge(plugin), Map.of()));
+    void foreignParseListenerSeesDeployment() {
+        ProcessEngine engine = build(BridgeEngines.configuration(
+                "parse-listener", bridge(new ReferencePlugin(true), new ParseRecordingPlugin()), Map.of()));
         ProcessEngineConfigurationImpl cfg = (ProcessEngineConfigurationImpl) engine.getProcessEngineConfiguration();
         assertThat(cfg.getCustomPreBPMNParseListeners()).hasSize(1);
 
-        assertThatThrownBy(() -> TestEngines.deploy(engine, "waiting.bpmn", TestEngines.waitingProcess("waiting")))
-                .hasRootCauseInstanceOf(UnsupportedOperationException.class)
-                .rootCause()
-                .hasMessageStartingWith("not implemented in the CIB seven bridge: ")
-                .hasMessageContaining("Element");
-        assertThat(Recorder.events()).isEmpty();
+        engine.getRepositoryService()
+                .createDeployment()
+                .addString("review.bpmn", """
+                        <?xml version="1.0" encoding="UTF-8"?>
+                        <definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                                     targetNamespace="http://operaton.org/test">
+                          <process id="review" name="Review" isExecutable="true">
+                            <startEvent id="submitted"/>
+                            <sequenceFlow id="toReview" sourceRef="submitted" targetRef="reviewTask"/>
+                            <userTask id="reviewTask" name="Review the request">
+                              <documentation>check the amount</documentation>
+                            </userTask>
+                            <sequenceFlow id="toDone" sourceRef="reviewTask" targetRef="done"/>
+                            <endEvent id="done"/>
+                          </process>
+                        </definitions>
+                        """)
+                .deploy();
+
+        assertThat(Recorder.events())
+                .containsExactly(
+                        "startEvent id=submitted activity=submitted",
+                        "userTask id=reviewTask activity=reviewTask name=Review the request"
+                                + " children=[documentation=check the amount] userTaskBehavior=true",
+                        "endEvent id=done activity=done userTaskBehavior=false",
+                        "sequenceFlow id=toReview submitted->reviewTask",
+                        "sequenceFlow id=toDone reviewTask->done",
+                        "parsed:review",
+                        "process process id=review name=Review key=review");
+
+        Recorder.clear();
+        String processInstanceId =
+                engine.getRuntimeService().startProcessInstanceByKey("review").getId();
+        assertThat(Recorder.events()).containsExactly("taken toReview", "started reviewTask");
+        Recorder.clear();
+        engine.getTaskService()
+                .complete(
+                        engine.getTaskService().createTaskQuery().singleResult().getId());
+        assertThat(Recorder.events()).containsExactly("taken toDone");
+        assertThat(engine.getRuntimeService()
+                        .createProcessInstanceQuery()
+                        .processInstanceId(processInstanceId)
+                        .count())
+                .isZero();
     }
 
     @Test
