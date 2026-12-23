@@ -26,7 +26,7 @@
     <!-- The client's own dependencies, the same in every matrix run: the Operaton BOM that the parent imports
          (operaton.version differs per run) must not decide them, so they are managed below. -->
     <jackson.version>2.21.8</jackson.version>
-    <jackson-annotations.version>2.21</jackson-annotations.version>
+    <jackson-annotations.version>2.23</jackson-annotations.version>
     <jackson-databind-nullable.version>0.2.13</jackson-databind-nullable.version>
     <jspecify.version>1.0.1</jspecify.version>
 
