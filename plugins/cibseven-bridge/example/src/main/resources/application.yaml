@@ -1,0 +1,21 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:orders;DB_CLOSE_DELAY=-1
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+# Settings of the released CIB seven mail extension (its own properties, unchanged)
+camunda:
+  bpm:
+    plugin:
+      mail:
+        smtp:
+          host: localhost
+          port: 1025
+        sender: shop@example.org
+        notification:
+          enabled: false
