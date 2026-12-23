@@ -274,7 +274,7 @@ class AzureEventHubsConnectorAutoConfigurationTest {
                     assertThat(a.onFailure()).isEqualTo(FailureHandling.BLOCK);
                     assertThat(a.deduplicate()).isTrue();
                     assertThat(a.maxBatchSize()).isEqualTo(10);
-                    assertThat(a.maxBodyBytes()).isEqualTo(10L * 1024 * 1024);
+                    assertThat(a.maxBodyBytes()).isEqualTo(1024L * 1024);
                     assertThat(a.bodyFormat()).isEqualTo(BodyFormat.JSON);
                     assertThat(a.connection()).isNull();
                     assertThat(a.checkpointContainer()).isNull();
@@ -292,5 +292,32 @@ class AzureEventHubsConnectorAutoConfigurationTest {
                 .run(context -> assertThat(context.getBean(AzureEventHubsConnectorPlugin.class)
                                 .getConsumers())
                         .isEmpty());
+    }
+
+    @Test
+    void withoutAProcessEngineTheConnectionsAndTheDelegateExistButNoSubscriptionLifecycle() {
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(AzureEventHubsConnectorAutoConfiguration.class))
+                .withPropertyValues(connection())
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).hasSingleBean(AzureConnectionRegistry.class);
+                    assertThat(context.getBean(AzureEventHubsConnectorPlugin.EVENTHUBS_SEND_BEAN))
+                            .isInstanceOf(EventHubsSendDelegate.class);
+                    assertThat(context).doesNotHaveBean(AzureEventHubsInboundLifecycle.class);
+                });
+        runner.withPropertyValues(connection())
+                .run(context -> assertThat(context).hasSingleBean(AzureEventHubsInboundLifecycle.class));
+    }
+
+    @Test
+    void theAutoConfigurationIsOrderedAfterTheOperatonStarter() throws Exception {
+        org.springframework.boot.autoconfigure.AutoConfiguration annotation =
+                AzureEventHubsConnectorAutoConfiguration.class.getAnnotation(
+                        org.springframework.boot.autoconfigure.AutoConfiguration.class);
+        assertThat(annotation.afterName())
+                .containsExactly("org.operaton.bpm.spring.boot.starter.OperatonBpmAutoConfiguration");
+        // the name is a real class, not a typo that Spring would ignore
+        assertThat(Class.forName(annotation.afterName()[0])).isNotNull();
     }
 }

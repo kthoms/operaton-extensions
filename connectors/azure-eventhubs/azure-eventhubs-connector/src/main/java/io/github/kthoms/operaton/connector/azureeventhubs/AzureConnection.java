@@ -13,10 +13,12 @@ import com.azure.identity.DefaultAzureCredentialBuilder;
 import com.azure.messaging.eventhubs.EventHubClientBuilder;
 import com.azure.messaging.eventhubs.EventHubConsumerAsyncClient;
 import com.azure.messaging.eventhubs.EventHubProducerAsyncClient;
+import com.azure.messaging.eventhubs.EventHubProperties;
 import com.azure.messaging.eventhubs.EventProcessorClientBuilder;
 import com.azure.messaging.eventhubs.models.EventPosition;
 import com.azure.storage.blob.BlobContainerAsyncClient;
 import com.azure.storage.blob.BlobContainerClientBuilder;
+import io.github.kthoms.operaton.connector.azureeventhubs.internal.EventHubNames;
 import io.github.kthoms.operaton.connector.azureeventhubs.internal.Failures;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -39,8 +41,10 @@ import org.slf4j.LoggerFactory;
  *
  * <p>Producers are cached per event hub and closed by {@link #close()}; processors are created by the caller, which
  * owns them. The Event Hubs client binds its AMQP connection to one event hub, so each event hub a connection sends to
- * or consumes from has its own AMQP connection, and the producer cache is not bounded: event hubs should be a fixed
- * set, not derived from process data.
+ * or consumes from has its own AMQP connection. The producer cache is bounded by {@code max-event-hubs}: a send to one
+ * more event hub fails loudly. A producer whose send failed because the event hub or the connection cannot be used
+ * (the hub does not exist or is disabled, access was revoked, the service closed the connection) is closed and leaves
+ * the cache, so a mistyped event hub name does not keep a connection open or hold a place in the cache.
  *
  * <p><b>Closing</b> first waits, up to {@code send-timeout}, for the after-commit sends still in flight (the events of
  * a commit are sent one after another, so the later ones of a commit still go out); a send not confirmed by then is
@@ -56,14 +60,21 @@ public final class AzureConnection implements AutoCloseable {
     /** The longest {@link #close()} waits for the producers to close, in seconds. */
     static final int SENDER_CLOSE_SECONDS = 10;
 
+    /** How long the start check listens on a partition, in seconds; see {@link #requireReadable}. */
+    static final int CONSUMER_GROUP_PROBE_SECONDS = 3;
+
     /** How long the start check listens on a partition: a missing consumer group fails the link within that time. */
-    static final Duration CONSUMER_GROUP_PROBE = Duration.ofSeconds(3);
+    static final Duration CONSUMER_GROUP_PROBE = Duration.ofSeconds(CONSUMER_GROUP_PROBE_SECONDS);
 
     private final String name;
     private final AzureConnectionConfig config;
     private final AmqpRetryOptions retryOptions;
     private final ConcurrentMap<String, EventHubProducerAsyncClient> producers = new ConcurrentHashMap<>();
+    /** Serialises the creation of producers, so that the cache never grows past {@code max-event-hubs}. */
+    private final Object producerLock = new Object();
+
     private final Object credentialLock = new Object();
+    private final Supplier<TokenCredential> credentialFactory;
     private TokenCredential credential;
     private volatile boolean closed;
     private final AtomicBoolean closeStarted = new AtomicBoolean();
@@ -71,8 +82,17 @@ public final class AzureConnection implements AutoCloseable {
     private final Map<CompletableFuture<?>, Supplier<? extends Throwable>> pending = new ConcurrentHashMap<>();
 
     AzureConnection(String name, AzureConnectionConfig config) {
+        this(name, config, () -> new DefaultAzureCredentialBuilder().build());
+    }
+
+    /**
+     * @param credentialFactory creates the Entra ID credential on first use (the namespace and checkpoint endpoint
+     *     settings); the SDK's {@code DefaultAzureCredential} outside tests
+     */
+    AzureConnection(String name, AzureConnectionConfig config, Supplier<TokenCredential> credentialFactory) {
         this.name = name;
         this.config = config;
+        this.credentialFactory = credentialFactory;
         this.retryOptions = new AmqpRetryOptions()
                 .setMode(AmqpRetryMode.EXPONENTIAL)
                 .setMaxRetries(config.getMaxRetries())
@@ -97,7 +117,7 @@ public final class AzureConnection implements AutoCloseable {
     private TokenCredential credential() {
         synchronized (credentialLock) {
             if (credential == null) {
-                credential = new DefaultAzureCredentialBuilder().build();
+                credential = credentialFactory.get();
             }
             return credential;
         }
@@ -120,49 +140,59 @@ public final class AzureConnection implements AutoCloseable {
      */
     public EventHubClientBuilder clientBuilder(String eventHub) {
         requireOpen();
-        try {
-            EventHubClientBuilder builder = new EventHubClientBuilder()
-                    .retryOptions(retryOptions)
-                    .transportType(transportOf(config))
-                    .clientOptions(CLIENT_OPTIONS);
-            if (config.getConnectionString() != null) {
-                builder.connectionString(config.getConnectionString(), eventHub);
-            } else {
-                builder.fullyQualifiedNamespace(config.getFullyQualifiedNamespace())
+        EventHubClientBuilder builder = new EventHubClientBuilder()
+                .retryOptions(retryOptions)
+                .transportType(transportOf(config))
+                .clientOptions(CLIENT_OPTIONS);
+        return authenticate(
+                eventHub,
+                () -> builder.connectionString(config.getConnectionString(), eventHub),
+                () -> builder.fullyQualifiedNamespace(config.getFullyQualifiedNamespace())
                         .eventHubName(eventHub)
-                        .credential(credential());
-            }
-            return builder;
-        } catch (RuntimeException e) {
-            // the exception of the client may quote the connection string, which holds the key: describe it only
-            throw new AzureEventHubsException("Azure Event Hubs connection '" + name + "': the connection settings are"
-                    + " not valid for event hub '" + eventHub + "' (" + Failures.reason(e) + ")");
-        }
+                        .credential(credential()),
+                builder);
     }
 
     /**
      * A new processor builder for one event hub and consumer group, with the connection's credentials, transport and
      * retry options. Not API.
+     *
+     * @throws AzureEventHubsException when the connection is closed or the connection settings are not valid
      */
     public EventProcessorClientBuilder processorBuilder(String eventHub, String consumerGroup) {
         requireOpen();
-        try {
-            EventProcessorClientBuilder builder = new EventProcessorClientBuilder()
-                    .retryOptions(retryOptions)
-                    .transportType(transportOf(config))
-                    .clientOptions(CLIENT_OPTIONS)
-                    .consumerGroup(consumerGroup);
-            if (config.getConnectionString() != null) {
-                builder.connectionString(config.getConnectionString(), eventHub);
-            } else {
-                builder.fullyQualifiedNamespace(config.getFullyQualifiedNamespace())
+        EventProcessorClientBuilder builder = new EventProcessorClientBuilder()
+                .retryOptions(retryOptions)
+                .transportType(transportOf(config))
+                .clientOptions(CLIENT_OPTIONS)
+                .consumerGroup(consumerGroup);
+        return authenticate(
+                eventHub,
+                () -> builder.connectionString(config.getConnectionString(), eventHub),
+                () -> builder.fullyQualifiedNamespace(config.getFullyQualifiedNamespace())
                         .eventHubName(eventHub)
-                        .credential(credential());
+                        .credential(credential()),
+                builder);
+    }
+
+    /**
+     * Applies the credentials to a builder: the connection string, or the namespace with the Entra ID credential.
+     * Parsing the connection string is the step whose failure may quote it (and with it the key), so the cause is
+     * chained only as a copy without messages ({@link Failures#withoutMessages}).
+     */
+    private <B> B authenticate(String eventHub, Runnable withConnectionString, Runnable withCredential, B builder) {
+        try {
+            if (config.getConnectionString() != null) {
+                withConnectionString.run();
+            } else {
+                withCredential.run();
             }
             return builder;
         } catch (RuntimeException e) {
-            throw new AzureEventHubsException("Azure Event Hubs connection '" + name + "': the connection settings are"
-                    + " not valid for event hub '" + eventHub + "' (" + Failures.reason(e) + ")");
+            throw new AzureEventHubsException(
+                    "Azure Event Hubs connection '" + name + "': the connection settings are not valid for event hub '"
+                            + eventHub + "' (" + Failures.reason(e) + ")",
+                    Failures.withoutMessages(e));
         }
     }
 
@@ -175,11 +205,30 @@ public final class AzureConnection implements AutoCloseable {
     /**
      * The producer of an event hub, created on first use and shared afterwards.
      *
-     * @throws AzureEventHubsException when the connection is closed or the producer cannot be created
+     * @throws IllegalArgumentException when the event hub name breaks the Event Hubs naming rules
+     * @throws AzureEventHubsException when the connection is closed, already has producers for {@code max-event-hubs}
+     *     other event hubs, or the producer cannot be created
      */
     public EventHubProducerAsyncClient producer(String eventHub) {
+        EventHubNames.check(eventHub);
         requireOpen();
-        EventHubProducerAsyncClient producer = producers.computeIfAbsent(eventHub, this::createProducer);
+        EventHubProducerAsyncClient producer = producers.get(eventHub);
+        if (producer == null) {
+            synchronized (producerLock) {
+                requireOpen();
+                producer = producers.get(eventHub);
+                if (producer == null) {
+                    if (producers.size() >= config.getMaxEventHubs()) {
+                        throw new AzureEventHubsException("Azure Event Hubs connection '" + name + "' already sends to "
+                                + producers.size() + " event hubs, the most max-event-hubs allows: event hub '"
+                                + eventHub + "' would be one more (event hubs should be a fixed set, not derived from"
+                                + " process data; raise max-event-hubs for a namespace with more hubs)");
+                    }
+                    producer = createProducer(eventHub);
+                    producers.put(eventHub, producer);
+                }
+            }
+        }
         if (closed) {
             // close() ran between the check and the insert and may have missed this producer: close it here; the
             // remove decides who closes it, so it is never closed twice
@@ -191,16 +240,46 @@ public final class AzureConnection implements AutoCloseable {
         return producer;
     }
 
+    /**
+     * Closes a producer after a send through it failed because the event hub or the connection cannot be used ({@link
+     * Failures#isEntityOrConnectionFailure}), and takes it out of the cache, so that the next send builds a new one and
+     * a mistyped event hub keeps no connection and no place in the cache. Does nothing when the producer was replaced
+     * or removed already. The close runs on a thread of its own (it waits for the link) and is logged. Not API.
+     *
+     * @return whether this call removed the producer
+     */
+    public boolean discardProducer(String eventHub, EventHubProducerAsyncClient producer) {
+        if (!producers.remove(eventHub, producer)) {
+            return false;
+        }
+        LOG.warn(
+                "Azure Event Hubs connection '{}' closes its producer for event hub '{}' after a send failed because the"
+                        + " event hub or the connection cannot be used; the next send opens a new one",
+                name,
+                eventHub);
+        Thread closer = new Thread(() -> closeProducer(producer), "operaton-eventhubs-discard-" + name);
+        closer.setDaemon(true);
+        closer.start();
+        return true;
+    }
+
+    /** The event hubs this connection holds a producer for, for tests. */
+    java.util.Set<String> producerEventHubs() {
+        return java.util.Set.copyOf(producers.keySet());
+    }
+
     private EventHubProducerAsyncClient createProducer(String eventHub) {
         try {
             return clientBuilder(eventHub).buildAsyncProducerClient();
         } catch (AzureEventHubsException e) {
             throw e;
         } catch (RuntimeException e) {
+            // the connection string was parsed by clientBuilder already, so a failure of the build step cannot quote
+            // it; still, only a copy without messages is chained, as for every client failure of this class
             throw new AzureEventHubsException(
                     "Cannot create the producer for event hub '" + eventHub + "' (Azure Event Hubs connection '" + name
                             + "'): " + Failures.reason(e),
-                    e);
+                    Failures.withoutMessages(e));
         }
     }
 
@@ -227,37 +306,49 @@ public final class AzureConnection implements AutoCloseable {
             }
             return builder.buildAsyncClient();
         } catch (RuntimeException e) {
-            throw new AzureEventHubsException("Azure Event Hubs connection '" + name
-                    + "': the checkpoint store settings are not valid (" + Failures.reason(e) + ")");
+            // parsing the storage connection string may quote it, with the account key: chain a copy without messages
+            throw new AzureEventHubsException(
+                    "Azure Event Hubs connection '" + name + "': the checkpoint store settings are not valid ("
+                            + Failures.reason(e) + ")",
+                    Failures.withoutMessages(e));
         }
     }
 
     /**
-     * Checks that an event hub exists and that the consumer group can be read, to fail at startup and not when the first
-     * event should arrive. Reads the event hub's properties and listens on its first partition for a few seconds (no
-     * event is consumed: nothing is checkpointed).
+     * Checks at startup that an event hub exists and that the consumer group can be read, to fail at startup and not
+     * when the first event should arrive.
+     *
+     * <p>What it detects, and how: the event hub's properties are read ({@code getEventHubProperties}, a management
+     * request answered by the service), so an unreachable namespace, a refused credential and a missing event hub fail
+     * deterministically, within {@code timeout}. The Event Hubs data-plane API has no request that names a consumer
+     * group, so the consumer group is checked by listening on the event hub's first partition for {@value
+     * #CONSUMER_GROUP_PROBE_SECONDS} seconds from the latest event (nothing is consumed or checkpointed): the service
+     * refuses the receive link of a missing consumer group, which fails the check. That part is timed, not
+     * deterministic: when the refusal takes longer than the probe (a slow link), a missing consumer group passes the
+     * check and is reported by the running consumer instead (logged at ERROR, {@code lastError()}). The probe holds one
+     * of the five readers Event Hubs allows per partition and consumer group while it listens.
      *
      * @param eventHub the event hub name
      * @param consumerGroup the consumer group
      * @param timeout how long to wait for the answer
-     * @throws AzureEventHubsException when the event hub or the consumer group does not exist, access is denied or the
-     *     namespace is unreachable
+     * @throws AzureEventHubsException when the event hub does not exist, the consumer group is refused within the probe,
+     *     access is denied or the namespace is unreachable
      */
     public void requireReadable(String eventHub, String consumerGroup, Duration timeout) {
         String what = "event hub '" + eventHub + "', consumer group '" + consumerGroup + "'";
         EventHubConsumerAsyncClient consumer =
                 clientBuilder(eventHub).consumerGroup(consumerGroup).buildAsyncConsumerClient();
         try {
-            String partition =
-                    consumer
-                            .getEventHubProperties()
-                            .timeout(timeout)
-                            .block(timeout.plusSeconds(1))
-                            .getPartitionIds()
-                            .stream()
-                            .findFirst()
-                            .orElseThrow(
-                                    () -> new AzureEventHubsException("event hub '" + eventHub + "' has no partition"));
+            EventHubProperties properties =
+                    consumer.getEventHubProperties().timeout(timeout).block(timeout.plusSeconds(1));
+            if (properties == null) {
+                // an empty answer is no answer: never assume the event hub exists
+                throw new AzureEventHubsException("Cannot read " + what + " (Azure Event Hubs connection '" + name
+                        + "'): the service returned no event hub properties");
+            }
+            String partition = properties.getPartitionIds().stream()
+                    .findFirst()
+                    .orElseThrow(() -> new AzureEventHubsException("event hub '" + eventHub + "' has no partition"));
             consumer.receiveFromPartition(partition, EventPosition.latest())
                     .take(CONSUMER_GROUP_PROBE)
                     .timeout(timeout)

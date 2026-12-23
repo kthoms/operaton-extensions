@@ -128,4 +128,49 @@ class InboundSubscriptionTest {
                         start().ownershipExpiration(Duration.ofSeconds(-1)).build())
                 .hasMessageContaining("ownershipExpiration");
     }
+
+    @Test
+    void prefetchCountAndMaxBodyBytesAreBoundedAtTheEventHubsMaximaAndOnePastIsRefused() {
+        assertThat(start().prefetchCount(0).build().prefetchCount()).isZero();
+        assertThat(start().prefetchCount(InboundSubscription.MAX_PREFETCH_COUNT)
+                        .build()
+                        .prefetchCount())
+                .isEqualTo(8000);
+        assertThatThrownBy(() -> start().prefetchCount(InboundSubscription.MAX_PREFETCH_COUNT + 1)
+                        .build())
+                .hasMessageContaining("prefetchCount must be between 0")
+                .hasMessageContaining("8001");
+        assertThat(start().build().maxBodyBytes()).isEqualTo(1024L * 1024);
+        assertThat(start().maxBodyBytes(1).build().maxBodyBytes()).isEqualTo(1);
+        assertThat(start().maxBodyBytes(InboundSubscription.MAX_MAX_BODY_BYTES)
+                        .build()
+                        .maxBodyBytes())
+                .isEqualTo(1_048_576L);
+        assertThatThrownBy(() -> start().maxBodyBytes(InboundSubscription.MAX_MAX_BODY_BYTES + 1)
+                        .build())
+                .hasMessageContaining("maxBodyBytes must be between 1 and 1048576")
+                .hasMessageContaining("1048577");
+    }
+
+    @Test
+    void theEventHubNameMustFollowTheNamingRule() {
+        for (String bad : java.util.List.of("-hub", "hub-", "a b", "hub/x", "x".repeat(257), "hub#")) {
+            assertThatThrownBy(() -> InboundSubscription.builder("s")
+                            .eventHub(bad)
+                            .startProcess("p")
+                            .build())
+                    .as(bad)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("eventHub")
+                    .hasMessageContaining("not shown");
+        }
+        for (String good : java.util.List.of("h", "a.b-c_d", "Hub9", "x".repeat(256))) {
+            assertThat(InboundSubscription.builder("s")
+                            .eventHub(good)
+                            .startProcess("p")
+                            .build()
+                            .eventHub())
+                    .isEqualTo(good);
+        }
+    }
 }

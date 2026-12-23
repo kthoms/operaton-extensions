@@ -177,4 +177,100 @@ class AzureConnectionConfigTest {
                 .hasMessageContaining("no checkpoint store");
         registry.close();
     }
+
+    @Test
+    void theEmulatorFlagIsFoundInAnyOccurrenceOfARepeatedKey() {
+        String base = "Endpoint=sb://ns.servicebus.windows.net/;SharedAccessKeyName=k;SharedAccessKey=" + KEY;
+        for (String repeated : java.util.List.of(
+                base + ";UseDevelopmentEmulator=false;UseDevelopmentEmulator=true;",
+                base + ";UseDevelopmentEmulator=true;UseDevelopmentEmulator=false;",
+                base + ";usedevelopmentemulator = TRUE ;UseDevelopmentEmulator=false")) {
+            AzureConnectionConfig config = new AzureConnectionConfig();
+            config.setConnectionString(repeated);
+            assertThatThrownBy(() -> registry(config))
+                    .as(repeated)
+                    .hasMessageContaining("UseDevelopmentEmulator=true")
+                    .hasMessageNotContaining(KEY);
+            config.setEmulator(true);
+            registry(config);
+        }
+        AzureConnectionConfig off = new AzureConnectionConfig();
+        off.setConnectionString(base + ";UseDevelopmentEmulator=false;UseDevelopmentEmulator=no;");
+        registry(off);
+    }
+
+    @Test
+    void plainHttpIsFoundInAnyOccurrenceOfARepeatedStorageKey() {
+        String account = "AccountName=a;AccountKey=" + KEY + ";EndpointSuffix=core.windows.net";
+        for (String repeated : java.util.List.of(
+                "DefaultEndpointsProtocol=https;" + account + ";DefaultEndpointsProtocol=http",
+                "DefaultEndpointsProtocol=http;" + account + ";DefaultEndpointsProtocol=https",
+                "DefaultEndpointsProtocol=https;" + account
+                        + ";BlobEndpoint=https://a.blob.core.windows.net;BlobEndpoint=http://a.blob.core.windows.net",
+                "DefaultEndpointsProtocol=https;" + account + ";UseDevelopmentStorage=false")) {
+            AzureConnectionConfig config = config();
+            config.setCheckpointConnectionString(repeated);
+            assertThatThrownBy(() -> registry(config))
+                    .as(repeated)
+                    .hasMessageContaining("plain HTTP")
+                    .hasMessageNotContaining(KEY);
+            config.setEmulator(true);
+            registry(config);
+        }
+    }
+
+    @Test
+    void maxEventHubsIsRangeCheckedAtTheLimitsAndOnePast() {
+        AzureConnectionConfig config = config();
+        assertThat(config.getMaxEventHubs()).isEqualTo(AzureConnectionConfig.DEFAULT_MAX_EVENT_HUBS);
+        config.setMaxEventHubs(0);
+        assertThatThrownBy(() -> registry(config)).hasMessageContaining("max-event-hubs must be between 1 and 1000");
+        config.setMaxEventHubs(AzureConnectionConfig.MAX_MAX_EVENT_HUBS + 1);
+        assertThatThrownBy(() -> registry(config)).hasMessageContaining("max-event-hubs");
+        config.setMaxEventHubs(1);
+        registry(config);
+        config.setMaxEventHubs(AzureConnectionConfig.MAX_MAX_EVENT_HUBS);
+        registry(config);
+    }
+
+    /**
+     * The class guard for the copy the registry validates: every field of the configuration, including one added
+     * later, must reach the copy (a missing one would silently fall back to its default).
+     */
+    @Test
+    void theCopyCarriesEveryField() throws Exception {
+        AzureConnectionConfig original = new AzureConnectionConfig();
+        int n = 0;
+        for (java.lang.reflect.Field field : AzureConnectionConfig.class.getDeclaredFields()) {
+            if (java.lang.reflect.Modifier.isStatic(field.getModifiers())) {
+                continue;
+            }
+            field.setAccessible(true);
+            Class<?> type = field.getType();
+            Object value;
+            if (type == String.class) {
+                value = "value-" + field.getName();
+            } else if (type == int.class) {
+                value = 7 + n;
+            } else if (type == boolean.class) {
+                value = !field.getBoolean(original);
+            } else if (type == Duration.class) {
+                value = Duration.ofSeconds(17 + n);
+            } else if (type == AzureConnectionConfig.Transport.class) {
+                value = AzureConnectionConfig.Transport.AMQP_WEB_SOCKETS;
+            } else {
+                throw new AssertionError("theCopyCarriesEveryField does not know the type of field " + field.getName());
+            }
+            field.set(original, value);
+            n++;
+        }
+        AzureConnectionConfig copy = original.copy();
+        for (java.lang.reflect.Field field : AzureConnectionConfig.class.getDeclaredFields()) {
+            if (!java.lang.reflect.Modifier.isStatic(field.getModifiers())) {
+                field.setAccessible(true);
+                assertThat(field.get(copy)).as(field.getName()).isEqualTo(field.get(original));
+            }
+        }
+        assertThat(n).isGreaterThanOrEqualTo(14);
+    }
 }

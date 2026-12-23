@@ -4,8 +4,11 @@
  */
 package io.github.kthoms.operaton.connector.azureeventhubs.internal;
 
+import com.azure.core.amqp.exception.AmqpErrorCondition;
 import com.azure.core.amqp.exception.AmqpException;
 import com.azure.core.exception.HttpResponseException;
+import java.util.EnumSet;
+import java.util.Set;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
@@ -17,7 +20,54 @@ import java.util.concurrent.TimeoutException;
  */
 public final class Failures {
 
+    /**
+     * The AMQP conditions after which a producer cannot be used again: the event hub does not exist or is disabled,
+     * access was refused or revoked, or the service closed the connection. Link-level conditions are left out: the
+     * client reopens a link by itself.
+     */
+    private static final Set<AmqpErrorCondition> ENTITY_OR_CONNECTION = EnumSet.of(
+            AmqpErrorCondition.NOT_FOUND,
+            AmqpErrorCondition.ENTITY_DISABLED_ERROR,
+            AmqpErrorCondition.UNAUTHORIZED_ACCESS,
+            AmqpErrorCondition.PUBLISHER_REVOKED_ERROR,
+            AmqpErrorCondition.CONNECTION_FORCED,
+            AmqpErrorCondition.CONNECTION_FRAMING_ERROR,
+            AmqpErrorCondition.CONNECTION_REDIRECT);
+
     private Failures() {}
+
+    /**
+     * Whether a failure means that the client (a producer) cannot be used again: an {@link AmqpException} with one of
+     * the entity or connection conditions, anywhere in the cause chain.
+     */
+    public static boolean isEntityOrConnectionFailure(Throwable failure) {
+        for (Throwable current = failure; current != null; current = current.getCause()) {
+            if (current instanceof AmqpException amqp && ENTITY_OR_CONNECTION.contains(amqp.getErrorCondition())) {
+                return true;
+            }
+            if (current.getCause() == current) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * A copy of a failure and its causes without any message: each is a {@link RuntimeException} whose message is only
+     * the class name of the original (and its reason, see {@link #reason}), with the original stack trace. For
+     * failures whose message may quote a connection string, and with it a key: the copy can be chained as a cause and
+     * logged with its stack trace without leaking it.
+     */
+    public static RuntimeException withoutMessages(Throwable failure) {
+        RuntimeException copy = new RuntimeException(
+                failure.getClass().getName() + " (" + reason(failure)
+                        + "; message left out, it may quote a credential)",
+                failure.getCause() == null || failure.getCause() == failure
+                        ? null
+                        : withoutMessages(failure.getCause()));
+        copy.setStackTrace(failure.getStackTrace());
+        return copy;
+    }
 
     /** The failure behind a wrapper exception (the failure of a future), else the failure itself. */
     public static Throwable cause(Throwable failure) {

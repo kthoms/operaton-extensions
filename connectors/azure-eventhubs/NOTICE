@@ -25,5 +25,5 @@ Source: https://github.com/cibseven/cibseven/blob/v3.0.0/NOTICE
 
 Ported files (original header kept, "Ported from" line added):
 - azure-eventhubs-connector/src/main/java/io/github/kthoms/operaton/connector/azureeventhubs/internal/LongText.java
-  (from AgentResponseImpl via connectors/ai-llm internal/LongText.java: texts over the string-variable-limit
-  stored as JSON object values)
+  (from AgentResponseImpl via connectors/ai-llm, connectors/aws-dynamodb and connectors/azure-service-bus
+  internal/LongText.java, copied in that order: texts over the string-variable-limit stored as JSON object values)

@@ -73,7 +73,7 @@ public final class AzureConnectionRegistry implements AutoCloseable {
         Map<String, AzureConnectionConfig> snapshots = new LinkedHashMap<>();
         configs.forEach((name, config) -> {
             if (name == null || name.isBlank()) {
-                throw new AzureEventHubsException("A Azure Event Hubs connection needs a non-blank name");
+                throw new AzureEventHubsException("An Azure Event Hubs connection needs a non-blank name");
             }
             if (config == null) {
                 throw new AzureEventHubsException("Azure Event Hubs connection '" + name + "' has no configuration");

@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.connector.azureeventhubs.inbound;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
+import io.github.kthoms.operaton.connector.azureeventhubs.internal.Failures;
 import io.github.kthoms.operaton.connector.azureeventhubs.internal.Values;
 import java.time.Instant;
 import java.util.Map;
@@ -151,8 +152,11 @@ public final class InboundMessage {
             try {
                 json = Values.MAPPER.readTree(body);
             } catch (JsonProcessingException e) {
-                throw new MappingException("event %s: the body is not valid JSON: %s"
-                        .formatted(coordinates(), Values.describeJsonError(e)));
+                // the parser quotes a fragment of the payload: only a copy without messages is chained
+                throw new MappingException(
+                        "event %s: the body is not valid JSON: %s"
+                                .formatted(coordinates(), Values.describeJsonError(e)),
+                        Failures.withoutMessages(e));
             }
             if (json == null || json.isMissingNode()) {
                 throw new MappingException("event %s: the body is empty, not JSON".formatted(coordinates()));

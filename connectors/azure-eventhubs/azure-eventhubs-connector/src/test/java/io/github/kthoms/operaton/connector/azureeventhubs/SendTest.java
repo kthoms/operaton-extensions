@@ -250,22 +250,25 @@ class SendTest {
 
     @Test
     @Deployment(resources = "bpmn/eventhubs-send.bpmn")
-    void anEventHubThatDoesNotExistIsReportedToTheFailureHandlerWithoutThePayload() {
+    void anEventHubThatDoesNotExistIsReportedToTheFailureHandlerWithoutThePayloadAndItsProducerIsClosed() {
         FAILED.clear();
         FAILURES.clear();
         String token = token();
+        String missing = "no-such-hub-" + token.substring(4, 12);
 
         engine.getRuntimeService()
                 .startProcessInstanceByKey(
                         "eventhubs-send",
-                        Variables.putValue("eventHub", "no-such-hub-" + token.substring(4, 12))
-                                .putValue("message", "PAYLOAD-" + token));
+                        Variables.putValue("eventHub", missing).putValue("message", "PAYLOAD-" + token));
 
         org.awaitility.Awaitility.await().atMost(Duration.ofSeconds(90)).until(() -> !FAILURES.isEmpty());
         assertThat(FAILED)
                 .singleElement()
                 .satisfies(m -> assertThat(m.toString()).doesNotContain("PAYLOAD"));
         assertThat(FAILURES.get(0).getMessage()).doesNotContain("PAYLOAD").contains("no-such-hub");
+        // the producer of the missing hub was closed and left the cache: it holds no connection and no place
+        AzureConnection connection = PLUGIN.getRegistry().connection("azure");
+        assertThat(connection.producerEventHubs()).doesNotContain(missing);
     }
 
     @Test
@@ -293,6 +296,40 @@ class SendTest {
                 });
         assertThat(engine.getRuntimeService().createProcessInstanceQuery().count())
                 .isZero();
+        assertThat(PLUGIN.getRegistry().connection("azure").producerEventHubs())
+                .noneMatch(hub -> hub.startsWith("no-such-hub-" + token.substring(4, 12)));
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/eventhubs-send.bpmn")
+    void moreEventHubsThanMaxEventHubsFailTheStepAndAnInvalidNameIsRefusedBeforeAProducerExists() {
+        AzureConnection connection = PLUGIN.getRegistry().connection("azure");
+        assertThatThrownBy(() -> engine.getRuntimeService()
+                        .startProcessInstanceByKey(
+                                "eventhubs-send",
+                                Variables.putValue("eventHub", "bad name/" + token())
+                                        .putValue("message", "x")))
+                .hasStackTraceContaining("naming rule");
+        int free = AzureConnectionConfig.DEFAULT_MAX_EVENT_HUBS
+                - connection.producerEventHubs().size();
+        // fill the cache with producers for hubs that exist only by name: building a producer opens no connection
+        for (int i = 0; i < free; i++) {
+            connection.producer("filler-" + i);
+        }
+        try {
+            assertThatThrownBy(() -> engine.getRuntimeService()
+                            .startProcessInstanceByKey(
+                                    "eventhubs-send",
+                                    Variables.putValue("eventHub", "one-too-many")
+                                            .putValue("message", "x")))
+                    .hasStackTraceContaining("max-event-hubs");
+            assertThat(engine.getRuntimeService().createProcessInstanceQuery().count())
+                    .isZero();
+        } finally {
+            for (int i = 0; i < free; i++) {
+                connection.discardProducer("filler-" + i, connection.producer("filler-" + i));
+            }
+        }
     }
 
     @Test

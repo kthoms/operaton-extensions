@@ -17,6 +17,7 @@ import io.github.kthoms.operaton.connector.azureeventhubs.AzureEventHubsExceptio
 import io.github.kthoms.operaton.connector.azureeventhubs.internal.Failures;
 import io.github.kthoms.operaton.connector.azureeventhubs.internal.Values;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +25,7 @@ import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Supplier;
 import org.operaton.bpm.engine.HistoryService;
 import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
@@ -218,6 +220,8 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
             processor = client;
             client.start();
         } catch (RuntimeException e) {
+            // the cause is chained: the connection string was parsed by AzureConnection#processorBuilder already, so
+            // building and starting the client cannot quote it
             throw new AzureEventHubsException(
                     "Cannot start consuming event hub '" + subscription.eventHub() + "' (subscription '"
                             + subscription.name() + "'): " + Failures.reason(e),
@@ -255,18 +259,39 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
         }
     }
 
+    /**
+     * One event of a round, converted to an {@link InboundMessage} only when it is handled: a conversion that fails (an
+     * application property that cannot be written as text) is a failure of that event, under the on-failure policy,
+     * and never a failure of the round outside it.
+     */
+    private record Pending(String eventHub, String partitionId, long sequenceNumber, Supplier<InboundMessage> convert) {
+
+        String coordinates() {
+            return eventHub + "/" + partitionId + "/" + sequenceNumber;
+        }
+    }
+
     /** One round of events of a partition, called by the client on the thread of the partition. */
     private void onBatch(EventBatchContext context) {
-        List<EventData> events = context.getEvents();
+        handleEvents(context.getPartitionContext().getPartitionId(), context.getEvents(), context::updateCheckpoint);
+    }
+
+    /**
+     * Handles the events of one round of a partition as the client delivers them; see {@link #handleBatch}.
+     *
+     * @param checkpoint stores the checkpoint at the last event of the round
+     */
+    void handleEvents(String partitionId, List<EventData> events, Runnable checkpoint) {
         if (events.isEmpty()) {
             return;
         }
-        String partitionId = context.getPartitionContext().getPartitionId();
-        List<InboundMessage> messages = new java.util.ArrayList<>(events.size());
+        List<Pending> round = new ArrayList<>(events.size());
         for (EventData event : events) {
-            messages.add(toMessage(partitionId, event));
+            long sequenceNumber = event.getSequenceNumber() == null ? -1 : event.getSequenceNumber();
+            round.add(new Pending(
+                    subscription.eventHub(), partitionId, sequenceNumber, () -> toMessage(partitionId, event)));
         }
-        handleBatch(messages, context::updateCheckpoint);
+        handleRound(round, checkpoint);
     }
 
     /**
@@ -276,6 +301,14 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
      * @param checkpoint stores the checkpoint at the last event of the round
      */
     void handleBatch(List<InboundMessage> messages, Runnable checkpoint) {
+        List<Pending> round = new ArrayList<>(messages.size());
+        for (InboundMessage message : messages) {
+            round.add(new Pending(message.eventHub(), message.partitionId(), message.sequenceNumber(), () -> message));
+        }
+        handleRound(round, checkpoint);
+    }
+
+    private void handleRound(List<Pending> round, Runnable checkpoint) {
         synchronized (lock) {
             if (stopping) {
                 throw new StoppingException();
@@ -284,8 +317,8 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
         }
         HANDLING.set(this);
         try {
-            for (InboundMessage message : messages) {
-                handleWithRetry(message);
+            for (Pending event : round) {
+                handleWithRetry(event);
             }
             checkpoint.run();
         } finally {
@@ -297,7 +330,19 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
         }
     }
 
-    private void handleWithRetry(InboundMessage message) {
+    /** Converts the event; a failure makes it poison (a conversion fails the same way every time). */
+    private static InboundMessage convert(Pending event) {
+        try {
+            return event.convert().get();
+        } catch (MappingException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            throw new MappingException(
+                    "event %s: cannot be converted (%s)".formatted(event.coordinates(), Failures.reason(e)), e);
+        }
+    }
+
+    private void handleWithRetry(Pending event) {
         int attempt = 0;
         Duration backoff = subscription.retryBackoff();
         while (true) {
@@ -305,6 +350,7 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
             RuntimeException failure;
             boolean poison;
             try {
+                InboundMessage message = convert(event);
                 if (message.bodyBytes() > subscription.maxBodyBytes()) {
                     throw new MappingException("event %s: the body is larger than max-body-bytes (%d)"
                             .formatted(message.coordinates(), subscription.maxBodyBytes()));
@@ -326,10 +372,10 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
                         "Subscription '{}' SKIPS event {} (event hub '{}', consumer group '{}', partition {}): {} after"
                                 + " {} attempt(s); the event is lost",
                         subscription.name(),
-                        message.sequenceNumber(),
-                        message.eventHub(),
-                        message.consumerGroup(),
-                        message.partitionId(),
+                        event.sequenceNumber(),
+                        event.eventHub(),
+                        subscription.consumerGroup(),
+                        event.partitionId(),
                         poison ? "it does not fit the mapping" : "the engine keeps failing",
                         attempt,
                         failure);
@@ -340,11 +386,14 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
                     "Subscription '{}' cannot handle event {} (attempt {}, {}): trying again in {}; the events behind"
                             + " it in partition {} wait ({})",
                     subscription.name(),
-                    message.coordinates(),
+                    event.coordinates(),
                     attempt,
-                    poison ? "it does not fit the mapping" : "the engine call failed",
+                    poison
+                            ? "it does not fit the mapping, so trying again cannot help: it needs an operator (fix"
+                                    + " the mapping or the event's producer, or switch to on-failure SKIP)"
+                            : "the engine call failed",
                     backoff,
-                    message.partitionId(),
+                    event.partitionId(),
                     subscription.onFailure() == FailureHandling.BLOCK
                             ? "on-failure BLOCK: no event is lost, the partition stalls until this one works"
                             : "on-failure SKIP after " + subscription.maxAttempts() + " attempts",
@@ -401,6 +450,19 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
             LOG.debug("Subscription '{}' abandoned a round while stopping", subscription.name());
             return;
         }
+        if (stopping && rejectedByStoppingClient(failure)) {
+            // the client shut its own scheduler down while it stops and reports the round it could not hand over any
+            // more: expected on every stop, so not an error of the consumer; the round was not checkpointed
+            LOG.warn(
+                    "Subscription '{}' (partition {}): the Event Hubs client rejected a round while stopping ({}); its"
+                            + " events were not checkpointed and are delivered again after the restart",
+                    subscription.name(),
+                    context.getPartitionContext() == null
+                            ? "-"
+                            : context.getPartitionContext().getPartitionId(),
+                    Failures.reason(failure));
+            return;
+        }
         errors.incrementAndGet();
         lastError = failure;
         LOG.error(
@@ -413,6 +475,18 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
                         : context.getPartitionContext().getPartitionId(),
                 Failures.reason(failure),
                 failure);
+    }
+
+    private static boolean rejectedByStoppingClient(Throwable failure) {
+        for (Throwable current = failure; current != null; current = current.getCause()) {
+            if (current instanceof java.util.concurrent.RejectedExecutionException) {
+                return true;
+            }
+            if (current.getCause() == current) {
+                return false;
+            }
+        }
+        return false;
     }
 
     /** Whether the client is running. */

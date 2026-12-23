@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin;
@@ -213,7 +214,9 @@ public class AzureEventHubsConnectorPlugin extends AbstractProcessEnginePlugin i
      *
      * @param processEngine the engine whose runtime service the consumers use
      * @throws IllegalStateException when already started or the plugin is closed
-     * @throws AzureEventHubsException when a subscription does not exist or a connection is unknown
+     * @throws AzureEventHubsException when a subscription does not exist or a connection is unknown, when two
+     *     subscriptions have the same name, or when two consume the same event hub and consumer group through the
+     *     same connection and checkpoint container (see {@link #checkDistinct})
      */
     public void startConsumers(ProcessEngine processEngine) {
         long myGeneration;
@@ -243,6 +246,7 @@ public class AzureEventHubsConnectorPlugin extends AbstractProcessEnginePlugin i
                         + ", not a ProcessEngineConfigurationImpl: the consumers cannot tell whether the engine can store"
                         + " a text over the string-variable-limit as a JSON object value");
             }
+            checkDistinct(subscriptions, connectionRegistry);
             for (InboundSubscription subscription : subscriptions) {
                 EventHubsProcessConsumer consumer = EventHubsProcessConsumer.create(
                         subscription,
@@ -277,6 +281,44 @@ public class AzureEventHubsConnectorPlugin extends AbstractProcessEnginePlugin i
     }
 
     /**
+     * Refuses subscriptions that cannot run side by side, before any of them starts: two with the same name (logs,
+     * thread names and status would mix them up), and two on the same connection, event hub, consumer group and
+     * checkpoint container. The Event Hubs client balances the partitions of a consumer group between the processors
+     * that share a checkpoint store, so two such subscriptions in one engine would split the partitions between them:
+     * each event would reach only one of the two routes, silently. Event hub and consumer group names are compared
+     * without case, as Event Hubs does.
+     *
+     * @throws AzureEventHubsException naming both subscriptions
+     */
+    static void checkDistinct(List<InboundSubscription> subscriptions, AzureConnectionRegistry registry) {
+        Map<String, InboundSubscription> byName = new HashMap<>();
+        Map<String, InboundSubscription> byPartitions = new HashMap<>();
+        for (InboundSubscription subscription : subscriptions) {
+            InboundSubscription sameName = byName.putIfAbsent(subscription.name(), subscription);
+            if (sameName != null) {
+                throw new AzureEventHubsException("Two Event Hubs subscriptions are named '" + subscription.name()
+                        + "' (event hub '" + sameName.eventHub() + "' and event hub '" + subscription.eventHub()
+                        + "'): subscription names must be unique");
+            }
+            AzureConnection connection = registry.connection(subscription.connection());
+            String container = subscription.checkpointContainer() != null
+                    ? subscription.checkpointContainer()
+                    : connection.config().getCheckpointContainer();
+            String key = connection.name() + "\n" + subscription.eventHub().toLowerCase(Locale.ROOT) + "\n"
+                    + subscription.consumerGroup().toLowerCase(Locale.ROOT) + "\n" + container;
+            InboundSubscription samePartitions = byPartitions.putIfAbsent(key, subscription);
+            if (samePartitions != null) {
+                throw new AzureEventHubsException("Event Hubs subscriptions '" + samePartitions.name() + "' and '"
+                        + subscription.name() + "' both consume event hub '" + subscription.eventHub()
+                        + "', consumer group '" + subscription.consumerGroup() + "' through connection '"
+                        + connection.name() + "' with checkpoint container '" + container
+                        + "': the Event Hubs client would split the partitions between them, so each would get only"
+                        + " part of the events. Give each subscription its own consumer group");
+            }
+        }
+    }
+
+    /**
      * Stops the consumers gracefully; waits for the messages in progress, holding no plugin lock. The consumers stop in
      * parallel, so stopping takes about one {@code shutdown-timeout}, not one per subscription.
      */
@@ -301,9 +343,10 @@ public class AzureEventHubsConnectorPlugin extends AbstractProcessEnginePlugin i
             stopper.start();
             stoppers.add(stopper);
         }
-        // each close() is bounded by the shutdown timeout plus 5 seconds for the client's close; the margin covers it
+        // each close() is bounded by the shutdown timeout plus 10 seconds for the client's stop; 5 more seconds of
+        // margin
         long deadline = System.nanoTime()
-                + Duration.ofMillis(shutdownTimeoutMillis).plusSeconds(10).toNanos();
+                + Duration.ofMillis(shutdownTimeoutMillis).plusSeconds(15).toNanos();
         for (Thread stopper : stoppers) {
             try {
                 stopper.join(Math.max(1, (deadline - System.nanoTime()) / 1_000_000));
@@ -314,7 +357,7 @@ public class AzureEventHubsConnectorPlugin extends AbstractProcessEnginePlugin i
             }
             if (stopper.isAlive()) {
                 LOG.warn(
-                        "A Event Hubs consumer did not stop in time ({}); it goes on in the background",
+                        "An Event Hubs consumer did not stop in time ({}); it goes on in the background",
                         stopper.getName());
             }
         }

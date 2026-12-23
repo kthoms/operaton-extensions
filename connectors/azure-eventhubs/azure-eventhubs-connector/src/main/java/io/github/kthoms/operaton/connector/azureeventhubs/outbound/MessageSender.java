@@ -69,7 +69,9 @@ import reactor.core.scheduler.Schedulers;
  * engine fails the command with a {@code ConcurrentModificationException}).
  *
  * <p>When the connection closes, sends still in flight are waited for up to {@code send-timeout}; those not confirmed
- * by then are reported as failed (see {@link AzureConnection}).
+ * by then are reported as failed (see {@link AzureConnection}). A send that fails because the event hub or the
+ * connection cannot be used closes its producer ({@link AzureConnection#discardProducer}); the next send opens a new
+ * one.
  */
 public final class MessageSender {
 
@@ -334,7 +336,14 @@ public final class MessageSender {
                                 sendFrom(connection, producer, options, run, next, timeout, outcome);
                             }
                         },
-                        t -> outcome.completeExceptionally(failure(connection, first, t, Failures.reason(t))));
+                        t -> {
+                            if (Failures.isEntityOrConnectionFailure(t)) {
+                                // the producer cannot be used again (a missing or disabled event hub, revoked access,
+                                // a closed connection): close it, so it keeps no connection and no place in the cache
+                                connection.discardProducer(first.eventHub(), producer);
+                            }
+                            outcome.completeExceptionally(failure(connection, first, t, Failures.reason(t)));
+                        });
     }
 
     private static Mono<Integer> fill(EventDataBatch batch, Run run, int from, OutboundMessage first) {

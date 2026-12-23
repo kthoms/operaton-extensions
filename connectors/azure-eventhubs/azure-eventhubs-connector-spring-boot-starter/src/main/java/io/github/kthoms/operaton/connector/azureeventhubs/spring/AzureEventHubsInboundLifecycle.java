@@ -9,7 +9,7 @@ import org.operaton.bpm.engine.ProcessEngine;
 import org.springframework.context.SmartLifecycle;
 
 /**
- * Starts the Event Hubs subscribers once the application context is complete (after the engine and the auto-deployment)
+ * Starts the Event Hubs consumers once the application context is complete (after the engine and the auto-deployment)
  * and stops them first on shutdown, before the engine and the Event Hubs clients go away.
  */
 class AzureEventHubsInboundLifecycle implements SmartLifecycle {

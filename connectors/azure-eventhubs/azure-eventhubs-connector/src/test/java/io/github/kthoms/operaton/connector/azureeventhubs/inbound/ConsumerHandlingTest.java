@@ -435,4 +435,131 @@ class ConsumerHandlingTest {
         assertThat(instances("start-route")).isEqualTo(1);
         assertThat(checkpoints).hasValue(1);
     }
+    // ------------------------------------------------------------------------- conversion failures and closing
+
+    /** An event as the Azure client delivers it, with an application property the JSON writer cannot write. */
+    private static com.azure.messaging.eventhubs.EventData unconvertible(String body) {
+        com.azure.messaging.eventhubs.EventData event = new com.azure.messaging.eventhubs.EventData(body);
+        event.getProperties().put("bad", new Object());
+        return event;
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/recording-start.bpmn")
+    void anEventWhosePropertiesCannotBeConvertedIsPoisonAndSkipSkipsItAndHandlesTheRestOfTheRound() {
+        EventHubsProcessConsumer consumer =
+                consumer(start().onFailure(FailureHandling.SKIP).build());
+        AtomicInteger checkpoints = new AtomicInteger();
+        com.azure.messaging.eventhubs.EventData good =
+                new com.azure.messaging.eventhubs.EventData("{\"orderId\":\"conv-ok\",\"amount\":1}");
+        good.getProperties().put("fine", 42);
+
+        consumer.handleEvents(
+                "0",
+                List.of(unconvertible("{\"orderId\":\"conv-bad\",\"amount\":1}"), good),
+                checkpoints::incrementAndGet);
+
+        assertThat(consumer.skippedCount()).isEqualTo(1);
+        assertThat(consumer.handledCount()).isEqualTo(1);
+        assertThat(checkpoints).hasValue(1);
+        assertThat(consumer.lastError())
+                .isInstanceOf(MappingException.class)
+                .hasMessageContaining("cannot be converted")
+                .hasMessageContaining("hub/0/");
+        assertThat(engine.getRuntimeService()
+                        .createProcessInstanceQuery()
+                        .processInstanceBusinessKey("conv-ok")
+                        .count())
+                .isEqualTo(1);
+        assertThat(engine.getRuntimeService()
+                        .createProcessInstanceQuery()
+                        .processInstanceBusinessKey("conv-bad")
+                        .count())
+                .isZero();
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/recording-start.bpmn")
+    void anEventWhosePropertiesCannotBeConvertedBlocksThePartitionUnderBlockWithoutACheckpoint() {
+        EventHubsProcessConsumer consumer = consumer(start().build());
+        AtomicInteger checkpoints = new AtomicInteger();
+        CompletableFuture<Void> round = CompletableFuture.runAsync(() -> consumer.handleEvents(
+                "0",
+                List.of(unconvertible("{\"orderId\":\"conv-block\",\"amount\":1}")),
+                checkpoints::incrementAndGet));
+
+        await().atMost(Duration.ofSeconds(20)).until(() -> consumer.errorCount() >= 2);
+        assertThat(round).isNotDone();
+        assertThat(consumer.lastError()).isInstanceOf(MappingException.class);
+        consumer.close();
+
+        assertThatThrownBy(() -> round.orTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+                        .join())
+                .hasCauseInstanceOf(EventHubsProcessConsumer.StoppingException.class);
+        assertThat(checkpoints).hasValue(0);
+        assertThat(consumer.skippedCount()).isZero();
+    }
+
+    @Test
+    void anEmptyRoundIsNotCheckpointed() {
+        EventHubsProcessConsumer consumer = consumer(start().build());
+        AtomicInteger checkpoints = new AtomicInteger();
+
+        consumer.handleEvents("0", List.of(), checkpoints::incrementAndGet);
+
+        assertThat(checkpoints).hasValue(0);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/recording-start.bpmn")
+    void closeWaitsForTheRoundInProgressAtMostTheShutdownTimeout() throws Exception {
+        MessageHandler handler =
+                new MessageHandler(start().build(), engine.getRuntimeService(), engine.getHistoryService());
+        EventHubsProcessConsumer consumer =
+                EventHubsProcessConsumer.create(start().build(), null, handler, Duration.ofMillis(500));
+        java.util.concurrent.CountDownLatch inCheckpoint = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        CompletableFuture<Void> round = CompletableFuture.runAsync(() ->
+                consumer.handleBatch(List.of(event(70, "{\"orderId\":\"slow\",\"amount\":1}")), () -> {
+                    inCheckpoint.countDown();
+                    try {
+                        release.await(30, java.util.concurrent.TimeUnit.SECONDS);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                }));
+        assertThat(inCheckpoint.await(20, java.util.concurrent.TimeUnit.SECONDS))
+                .isTrue();
+
+        long begin = System.nanoTime();
+        consumer.close();
+        Duration closing = Duration.ofNanos(System.nanoTime() - begin);
+
+        // it waited for the round, and gave up after the shutdown timeout
+        assertThat(closing).isGreaterThanOrEqualTo(Duration.ofMillis(450)).isLessThan(Duration.ofSeconds(5));
+        assertThat(round).isNotDone();
+        release.countDown();
+        round.orTimeout(20, java.util.concurrent.TimeUnit.SECONDS).join();
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/recording-start.bpmn")
+    void closeCalledFromTheConsumersOwnHandlerDoesNotWaitForItself() {
+        EventHubsProcessConsumer consumer = consumer(start().build()); // shutdown timeout 5 s
+        AtomicInteger checkpoints = new AtomicInteger();
+        long[] closing = new long[1];
+
+        consumer.handleBatch(List.of(event(80, "{\"orderId\":\"self\",\"amount\":1}")), () -> {
+            long begin = System.nanoTime();
+            consumer.close();
+            closing[0] = System.nanoTime() - begin;
+            checkpoints.incrementAndGet();
+        });
+
+        assertThat(Duration.ofNanos(closing[0])).isLessThan(Duration.ofSeconds(2));
+        assertThat(checkpoints).hasValue(1);
+        assertThat(consumer.isRunning()).isFalse();
+        assertThatThrownBy(() -> consumer.handleBatch(List.of(event(81, "{}")), () -> {}))
+                .isInstanceOf(EventHubsProcessConsumer.StoppingException.class);
+    }
 }

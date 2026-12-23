@@ -72,8 +72,9 @@ public final class Params {
         try {
             return Integer.valueOf(raw.toString().trim());
         } catch (NumberFormatException e) {
-            // the parser exception is not chained: its message quotes the value
-            throw new IllegalArgumentException("%s: parameter '%s' must be a number".formatted(action, name));
+            // the parser exception's message quotes the value (process data): only a copy without messages is chained
+            throw new IllegalArgumentException(
+                    "%s: parameter '%s' must be a number".formatted(action, name), Failures.withoutMessages(e));
         }
     }
 
@@ -116,9 +117,11 @@ public final class Params {
         try {
             return Enum.valueOf(type, text.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
-            // not chained: Enum.valueOf quotes the value
-            throw new IllegalArgumentException("%s: parameter '%s' must be one of %s"
-                    .formatted(action, name, java.util.Arrays.toString(type.getEnumConstants())));
+            // Enum.valueOf quotes the value (process data): only a copy without messages is chained
+            throw new IllegalArgumentException(
+                    "%s: parameter '%s' must be one of %s"
+                            .formatted(action, name, java.util.Arrays.toString(type.getEnumConstants())),
+                    Failures.withoutMessages(e));
         }
     }
 }

@@ -152,7 +152,7 @@ public class AzureEventHubsConnectorProperties {
         /** How long a round waits for a full batch. */
         private Duration maxWaitTime = InboundSubscription.DEFAULT_MAX_WAIT_TIME;
 
-        /** The client's prefetch count; 0 keeps the client's default. */
+        /** The client's prefetch count, 0 to 8000; 0 keeps the client's default (500). */
         private int prefetchCount = 0;
 
         /** Delay before the first retry of a failed event; it doubles up to maxRetryBackoff. */
@@ -167,7 +167,7 @@ public class AzureEventHubsConnectorProperties {
         /** BLOCK (default: retry in place, nothing is lost) or SKIP (log, checkpoint, lose the event). */
         private FailureHandling onFailure = FailureHandling.BLOCK;
 
-        /** The largest event body in bytes that is handled. */
+        /** The largest event body in bytes that is handled, 1 to 1048576 (1 MiB, the largest event Event Hubs accepts). */
         private long maxBodyBytes = InboundSubscription.DEFAULT_MAX_BODY_BYTES;
 
         /** Drop an event whose instance a start route already started. */

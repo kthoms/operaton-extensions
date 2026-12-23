@@ -6,7 +6,8 @@ package io.github.kthoms.operaton.connector.azureeventhubs;
 
 /**
  * A configuration or connection problem of the Azure Event Hubs connector: an invalid connection, an unknown
- * connection name, a missing topic or subscription. Unchecked: it reaches the engine as a failed job.
+ * connection name, a missing event hub, consumer group or checkpoint container. Unchecked: it reaches the engine as a
+ * failed job.
  */
 public class AzureEventHubsException extends RuntimeException {
 

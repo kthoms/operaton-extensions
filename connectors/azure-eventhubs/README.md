@@ -17,7 +17,7 @@ Not covered by the neighbours: the [Azure Service Bus connector](../azure-servic
 |---|---|
 | Outbound, `AFTER_COMMIT` (default) | The send is started by a transaction listener on `COMMITTED`: nothing is sent when the transaction rolls back, so a retried job sends once (the failed attempts sent nothing). The events of one engine command on one connection are sent one after another in the order the process sent them; consecutive events for the same event hub and partition key travel in one Event Hubs batch. A send that fails after the commit cannot fail the process any more: it is logged at ERROR and handed to the `DeliveryFailureHandler`. |
 | Outbound, `IMMEDIATE` | Sent synchronously inside the transaction; a failure fails the task; a rollback does not recall the event, and a retried job may send it again. |
-| Inbound | At-least-once. A round of events (`max-batch-size`) is handled one by one; the partition is checkpointed only after the engine call of the last event of the round returned. A crash between the engine call and the checkpoint, a failed checkpoint or a rebalance deliver the events again. **Duplicates** are dropped for `start-process` and `start-by-message`: the started instance carries the process variable `eventHubsEventId` (`<hub>/<consumer group>/<partition>/<sequence number>`), and an event whose id is already in the runtime or the history is not started again (`deduplicate: true`, default). `correlate-message` cannot be deduplicated: a repeated correlation reaches the instance again when it waits again. Event Hubs itself has no broker-side deduplication: give events a business id and make the process idempotent where it matters. |
+| Inbound | At-least-once. A round of events (`max-batch-size`) is handled one by one; the partition is checkpointed only after the engine call of the last event of the round returned. A crash between the engine call and the checkpoint, a failed checkpoint or a rebalance deliver the events again. **Duplicates** are dropped for `start-process` and `start-by-message`: the started instance carries the process variable `eventHubsEventId` (`<hub>/<consumer group>/<partition>/<sequence number>`), and an event whose id is already in the runtime or the history is not started again (`deduplicate: true`, default). This needs the history to keep variables: with history level `none` or `activity`, or once history cleanup removed the instance, only running instances are found, and a redelivered event of a finished instance starts a second one. It does not cover two consumers handling the same event at the same time (during a rebalance the old owner may still handle a round that the new owner reads again from the last checkpoint): both can find no instance and both start one. `correlate-message` cannot be deduplicated: a repeated correlation reaches the instance again when it waits again. Event Hubs itself has no broker-side deduplication: give events a business id and make the process idempotent where it matters. |
 
 ## Installation
 
@@ -55,7 +55,9 @@ Spring Boot:
 </dependency>
 ```
 
-and configure at least one connection under `operaton.extensions.connector.azure-eventhubs.connections` (the application refuses to start without one; `enabled: false` switches the integration off). **Inbound consumers are off unless `subscriptions` are configured.** The starter brings `operaton-engine-plugin-connect`; a plain engine adds it itself.
+and configure at least one connection under `operaton.extensions.connector.azure-eventhubs.connections` (the application refuses to start without one; `enabled: false` switches the integration off). **Inbound consumers are off unless `subscriptions` are configured.** The starter brings `operaton-engine-plugin-connect` (a compile dependency of the starter, while the connector itself only tests with it); a plain engine adds it itself.
+
+Start ordering with Spring Boot: the auto-configuration runs after the Operaton starter's (`OperatonBpmAutoConfiguration`), and the lifecycle that starts the subscriptions exists only when the context has a `ProcessEngine` bean (without one the connections and the delegate still work, but no subscription starts). The lifecycle starts the subscriptions once the context is complete (`SmartLifecycle` phase `Integer.MAX_VALUE - 1000`), that is after the embedded web server has started listening. The subscriptions start one after another, and each startup check (below) can take up to `startup-timeout` plus 3 seconds; a check that fails (Event Hubs or Blob storage unreachable at boot, a missing event hub) stops the application, after its HTTP port was already open for that time. Health checks that probe the port see the application up during that window.
 
 Shared engine: put `azure-eventhubs-connector` and its dependencies (`azure-messaging-eventhubs`, `azure-messaging-eventhubs-checkpointstore-blob`, `azure-identity`, the Azure Storage Blob client, Reactor, Netty, Proton-J) into the shared `lib/`. The plugin's connections and subscriptions are objects, so the engine's `bpm-platform.xml` cannot configure them: register the plugin in code. The Azure SDK brings its own Reactor, Netty and Proton-J versions; it uses the Jackson of the engine.
 
@@ -84,7 +86,7 @@ Shared engine: put `azure-eventhubs-connector` and its dependencies (`azure-mess
 | Parameter | Meaning |
 |---|---|
 | `connection` | name of the Azure Event Hubs connection; default: the default connection |
-| `eventHub` | required: the event hub (one AMQP connection is kept per event hub) |
+| `eventHub` | required: the event hub, following the Event Hubs naming rule (1 to 256 letters, digits, `.`, `-`, `_`, starting and ending with a letter or digit; another name fails the task without being quoted). One AMQP connection is kept per event hub, at most `max-event-hubs` of them per connection: a send to one more event hub fails the task. A send that fails because the event hub does not exist or is disabled, access was revoked or the service closed the connection closes that producer again |
 | `message` / `messages` | exactly one is required. `message`: one event; `messages`: a list, one event each (at most 10 000). Text; a map, list or bean is written as JSON, a Spin value as its JSON/XML text; at most `max-body-bytes` of the connection per event (larger fails, never truncates) |
 | `messageId` | optional, one event only, up to 128 characters; default a random UUID. The id the event carries as its message id, for deduplication by consumers |
 | `partitionKey` | optional, up to 128 characters. Events with one key land in one partition and keep their order; without it Event Hubs balances them |
@@ -128,12 +130,13 @@ A trailing `?` makes a source optional. A required source without a value makes 
 
 Failure handling (`on-failure`):
 
-- `BLOCK` (default): the event that fails (poison or engine failure) is **retried in place** after `retry-backoff` (doubling up to `max-retry-backoff`), without limit; the partition waits, no event is lost and nothing is checkpointed behind it. Every failed attempt is logged at ERROR. An operator fixes the cause (deploys the process, corrects the mapping) and the partition goes on.
+- `BLOCK` (default): the event that fails (poison or engine failure) is **retried in place** after `retry-backoff` (doubling up to `max-retry-backoff`), without limit; the partition waits, no event is lost and nothing is checkpointed behind it. Every failed attempt is logged at ERROR; for a poison event the log line says that trying again cannot help. An operator fixes the cause (deploys the process, corrects the mapping) and the partition goes on; a poison event stalls its partition until the mapping is changed or the subscription is switched to `SKIP`.
+- An event whose application properties cannot be converted to text (a value the JSON writer cannot write) is poison like an event that does not fit the mapping, so `BLOCK` and `SKIP` apply to it.
 - `SKIP`: after `max-attempts` failed attempts the event is **logged at ERROR and skipped** (it is lost for this consumer group); a poison event is skipped at once. Event Hubs has no dead-letter queue: choose this only when losing an event is acceptable.
-- An event body over `max-body-bytes` (10 MiB) is poison; it is not decoded.
+- An event body over `max-body-bytes` (default and maximum 1 MiB, the largest event Event Hubs accepts) is poison; it is not decoded.
 - **Start position.** A consumer group without checkpoint starts at the end of each partition (`start-position: latest`, the SDK default); set `earliest` to read what is already in the hub.
 - **Rebalancing and several instances.** Partitions are shared between all consumers of the same consumer group and checkpoint container (the Event Hubs client balances them through ownership blobs); `load-balancing-interval` and `ownership-expiration` tune it. Use one consumer group per independent consumer.
-- **Shutdown** stops receiving; the round in progress finishes (up to `shutdown-timeout`); an event in its retry backoff is abandoned and its partition is not checkpointed, so it is delivered again by the next owner.
+- **Shutdown** stops receiving; the round in progress finishes (up to `shutdown-timeout`, after which the stop goes on and logs a WARN); an event in its retry backoff is abandoned and its partition is not checkpointed, so it is delivered again by the next owner. The Event Hubs client may report a round it could no longer hand over while it stops (`RejectedExecutionException`, "Scheduler unavailable"): that is logged at WARN, not counted as an error, and those events are delivered again after the restart.
 
 ### Long texts and the string-variable-limit
 
@@ -155,17 +158,18 @@ Spring Boot properties `operaton.extensions.connector.azure-eventhubs.*` (the pl
 | `connections.<name>.send-timeout` | `30s` | longest a send may take, retries included; at least `1s`. Also the longest closing waits for after-commit sends in flight |
 | `connections.<name>.max-retries` | `3` | retries of a transient send failure, 0 to 10 |
 | `connections.<name>.retry-delay` | `800ms` | delay before the first retry, growing exponentially |
-| `connections.<name>.max-body-bytes` | `230000` | largest event body accepted for sending, 1 to 1 000 000 (the Standard tier limits an event, with its properties, to 1 MB) |
+| `connections.<name>.max-body-bytes` | `230000` | largest event body accepted for sending, 1 to 1 000 000. The default fits the Basic tier (256 KB per event, with its properties); the Standard, Premium and Dedicated tiers allow 1 MB, raise it there |
+| `connections.<name>.max-event-hubs` | `10` | most distinct event hubs this connection sends to, 1 to 1000 (the default is the event hub limit of a Basic or Standard namespace). Each has its own producer and AMQP connection; a send to one more fails the task instead of opening connections without bound when the event hub comes from process data |
 | `connections.<name>.startup-timeout` | `60s` | longest the startup check of an inbound event hub, consumer group and checkpoint container may take |
 | `connections.<name>.checkpoint-connection-string` | | connection string of the Blob storage account that holds checkpoints and ownership. Exactly one of this and `checkpoint-blob-endpoint` for inbound use |
 | `connections.<name>.checkpoint-blob-endpoint` | | `https://<account>.blob.core.windows.net`; authenticates with Entra ID (`DefaultAzureCredential`); must be https |
 | `connections.<name>.checkpoint-container` | `operaton-eventhubs-checkpoints` | default blob container of the connection's subscriptions |
 | `connections.<name>.create-checkpoint-container` | `true` | create the container at startup when missing; `false` fails the start instead |
 | `consumer.shutdown-timeout` | `30s` | wait for the round in progress on stop |
-| `subscriptions[n].name` | required | unique name (threads, logs) |
+| `subscriptions[n].name` | required | unique name (threads, logs); two subscriptions with one name stop the start |
 | `subscriptions[n].connection` | default | connection |
 | `subscriptions[n].event-hub` | required | the event hub to consume |
-| `subscriptions[n].consumer-group` | `$Default` | the consumer group; it must exist |
+| `subscriptions[n].consumer-group` | `$Default` | the consumer group; it must exist. Two subscriptions on the same connection, event hub, consumer group and checkpoint container stop the start (naming both): the client would split the partitions between them, so each would get only part of the events. Give each its own consumer group |
 | `subscriptions[n].checkpoint-container` | the connection's | blob container for this route's checkpoints |
 | `subscriptions[n].action` | required | `start-process`, `correlate-message` or `start-by-message` |
 | `subscriptions[n].process-definition-key` | | for `start-process` |
@@ -178,16 +182,21 @@ Spring Boot properties `operaton.extensions.connector.azure-eventhubs.*` (the pl
 | `subscriptions[n].start-position` | `LATEST` | `LATEST` or `EARLIEST` for a partition without checkpoint |
 | `subscriptions[n].max-batch-size` | `10` | events per round, checkpointed together (1 to 1000) |
 | `subscriptions[n].max-wait-time` | `1s` | longest wait to fill a round |
-| `subscriptions[n].prefetch-count` | `0` | events fetched ahead (0: the SDK default) |
+| `subscriptions[n].prefetch-count` | `0` | events fetched ahead, 0 to 8000 (the SDK's maximum; 0: the SDK default of 500). They are held in memory, up to 1 MiB each |
 | `subscriptions[n].retry-backoff` / `max-retry-backoff` | `1s` / `30s` | delay before retrying a failed event, doubling up to the maximum |
 | `subscriptions[n].max-attempts` | `5` | attempts before `SKIP` skips an event |
 | `subscriptions[n].on-failure` | `BLOCK` | `BLOCK` or `SKIP` |
-| `subscriptions[n].max-body-bytes` | `10485760` | largest event body accepted, in bytes; a larger event is poison and not decoded |
+| `subscriptions[n].max-body-bytes` | `1048576` | largest event body accepted, 1 to 1048576 bytes (1 MiB, the largest event Event Hubs accepts); a larger event is poison and not decoded |
 | `subscriptions[n].deduplicate` | `true` | drop an event whose `eventHubsEventId` already started an instance (`start-process`, `start-by-message`) |
 | `subscriptions[n].load-balancing-interval` | SDK default | how often the consumer balances partitions |
 | `subscriptions[n].ownership-expiration` | SDK default | when a silent consumer loses its partitions |
 
-Invalid configuration (no connection, both credentials, a malformed value, a subscription that mixes the settings of two actions) stops the application at startup, as does an event hub, consumer group or checkpoint container that does not exist or cannot be read.
+Invalid configuration (no connection, both credentials, a malformed value, a subscription that mixes the settings of two actions, two subscriptions with one name or on the same partitions) stops the application at startup, as does an event hub or checkpoint container that does not exist or cannot be read.
+
+What the startup check of a subscription can and cannot detect:
+
+- **Deterministic** (an answer of the service within `startup-timeout`): an unreachable namespace, a refused credential and a missing event hub (the event hub's properties are read), and a checkpoint container that is missing (with `create-checkpoint-container: false`) or cannot be used.
+- **Timed, not deterministic: the consumer group.** The Event Hubs data-plane API has no request that names a consumer group, so the check listens on the first partition from its latest event for 3 seconds (nothing is consumed or checkpointed); the service refuses the receive link of a missing consumer group, which fails the start. When the refusal takes longer than those 3 seconds (a slow link), a missing consumer group passes the check; the running consumer then reports it, logged at ERROR and in `lastError()`, and reads nothing. While it listens the check holds one of the five readers Event Hubs allows per partition and consumer group.
 
 ## Internal API
 
@@ -195,7 +204,7 @@ The connector uses no non-public engine API except one: the `correlate-message` 
 
 ## Compatibility
 
-Verified in CI against these Operaton versions (from `extension.yml`):
+Verified in CI against these Operaton versions: the CI matrix is derived from `compatibility` in `extension.yml` (`.github/scripts/compat-matrix.sh`), one job per minor with its pin in `compatibility/operaton-<minor>` (the latest patch of that minor). Pull requests into `main` build the newest minor only; pushes to `main` and `release` and pull requests into `release` build every one:
 
 | Operaton | Verified with |
 |---|---|
@@ -209,7 +218,7 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 ## Development
 
-Ported code: `internal/LongText.java` is ported from CIB seven (Apache-2.0) via the Azure Service Bus connector of this repository, see `NOTICE` and `origin.yml`.
+Ported code: `internal/LongText.java` is ported from CIB seven (Apache-2.0, `AgentResponseImpl` of `connect/ai-agent`) via the AI LLM connector of this repository; this copy is taken from the Azure Service Bus connector, which took it from the aws-dynamodb connector (the chain is in the file header). See `NOTICE` and `origin.yml`.
 
 ```bash
 cd connectors/azure-eventhubs   # the extension's root, with its own Maven Wrapper
@@ -228,13 +237,13 @@ Design notes and best-guess decisions:
 - **Source and licence.** Fresh implementation on the Azure SDK for Java (`azure-messaging-eventhubs` 5.22.1, `azure-messaging-eventhubs-checkpointstore-blob` 1.22.1, `azure-identity`, all MIT; versions from the `azure-sdk-bom`). The structure (plugin, connection registry, after-commit sender, source expressions) follows the Service Bus connector; the consumer's loop follows the Kafka connector (consume, hand to the engine, commit the position afterwards).
 - **Checkpoint after commit.** The consumer uses `EventProcessorClient` with `BlobCheckpointStore` and `processEventBatch`; it calls `updateCheckpoint()` only after the engine call of the last event of the round returned.
 - **Failed events are retried in place** (BLOCK) because Event Hubs cannot hold a single event back; `SKIP` is opt-in and logged. Both are decisions, not SDK behaviour.
-- **Duplicates.** Deduplication uses a process variable and a runtime plus history query; it covers a crash between commit and checkpoint, not two instances racing on the same event (partition ownership prevents it).
+- **Duplicates.** Deduplication uses a process variable and a runtime plus history query; it covers a crash between commit and checkpoint and a restart. It does not cover two instances racing on the same event: partition ownership does not prevent that during a rebalance, when the old owner can still be handling a round that the new owner reads again from the last checkpoint. It also needs a history level that keeps variables (see Delivery semantics).
 - **Default start position LATEST** (the SDK's), tests and the example use `earliest`.
 - **One AMQP connection per event hub**, producers and processors are built per hub.
 - **Batches.** The after-commit events of one command with the same hub and partition key go in `EventDataBatch` runs; a run that exceeds the batch size is split and keeps its order.
 - **No blocking in the `COMMITTED` listener.** The listener only starts the asynchronous send; `AfterCommitFailureTest` shows the commit returns at once while the namespace does not answer.
 - **Failures never carry process data.** Exception messages name destinations, ids, the AMQP error condition or the exception class, never payloads, property values, keys or connection strings.
-- **Entra ID** (`fully-qualified-namespace`, `checkpoint-blob-endpoint`) uses `DefaultAzureCredential` and is not covered by an automated test (the emulator accepts only a connection string); the code path only builds the credential and hands it to the SDK.
+- **Entra ID** (`fully-qualified-namespace`, `checkpoint-blob-endpoint`) uses `DefaultAzureCredential`. Covered offline: `EntraIdClientsTest` builds the producer, the processor and the checkpoint blob client from a namespace configuration with a token credential and no connection string, and checks that no connection string is involved. Not covered: a real token exchange and a connection to a namespace with it (the emulator accepts only a connection string), so whether the credential chain finds an identity in your environment shows only when the application starts.
 
 Known limitations:
 

@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.azureeventhubs.outbound;
 
+import io.github.kthoms.operaton.connector.azureeventhubs.internal.EventHubNames;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -15,7 +16,7 @@ import java.util.Objects;
  * runs and not after the transaction committed. The size against the connection's limit is checked by the {@link
  * MessageSender}, which knows the connection.
  *
- * @param eventHub the name of the event hub
+ * @param eventHub the name of the event hub; it must follow the Event Hubs naming rule ({@link EventHubNames})
  * @param messageId the message id, never blank (Event Hubs does not deduplicate: consumers can)
  * @param body the event body (UTF-8 text), not empty
  * @param properties the application properties, sent as text
@@ -40,7 +41,7 @@ public record OutboundMessage(
         if (eventHub == null || eventHub.isBlank()) {
             throw new IllegalArgumentException("an event hub name is required");
         }
-        eventHub = eventHub.trim();
+        eventHub = EventHubNames.check(eventHub.trim());
         String where = "event for event hub '" + eventHub + "': ";
         if (messageId == null || messageId.isBlank()) {
             throw new IllegalArgumentException(where + "the message id is required");

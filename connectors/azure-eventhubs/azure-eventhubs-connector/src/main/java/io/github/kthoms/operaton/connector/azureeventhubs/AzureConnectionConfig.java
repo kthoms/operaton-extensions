@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.connector.azureeventhubs;
 
 import java.time.Duration;
 import java.util.Locale;
+import java.util.function.Predicate;
 
 /**
  * Configuration of one named Azure Event Hubs connection: the namespace, how to authenticate, the timeouts of
@@ -35,6 +36,15 @@ public class AzureConnectionConfig {
     /** The largest {@link #getMaxBodyBytes()}: the 1 MB the larger tiers allow for an event. */
     public static final int MAX_MAX_BODY_BYTES = 1_000_000;
 
+    /**
+     * The default of {@link #getMaxEventHubs()}: the 10 event hubs a Basic or Standard namespace may have, so a
+     * connection never keeps more producers than its namespace can have event hubs.
+     */
+    public static final int DEFAULT_MAX_EVENT_HUBS = 10;
+
+    /** The largest {@link #getMaxEventHubs()}: the 1000 event hubs a Dedicated cluster unit may have. */
+    public static final int MAX_MAX_EVENT_HUBS = 1000;
+
     /** The default blob container for checkpoints. */
     public static final String DEFAULT_CHECKPOINT_CONTAINER = "operaton-eventhubs-checkpoints";
 
@@ -54,6 +64,7 @@ public class AzureConnectionConfig {
     private Duration retryDelay = Duration.ofMillis(800);
     private int maxBodyBytes = DEFAULT_MAX_BODY_BYTES;
     private Duration startupTimeout = Duration.ofSeconds(60);
+    private int maxEventHubs = DEFAULT_MAX_EVENT_HUBS;
     private boolean emulator;
     private String checkpointConnectionString;
     private String checkpointBlobEndpoint;
@@ -148,6 +159,20 @@ public class AzureConnectionConfig {
     }
 
     /**
+     * The most distinct event hubs this connection sends to, 1 to {@value #MAX_MAX_EVENT_HUBS}; default {@value
+     * #DEFAULT_MAX_EVENT_HUBS}. The connection keeps one producer, with its own AMQP connection, per event hub it sent
+     * to, and the event hub of a send can come from process data: a send to one more event hub fails the process step
+     * instead of opening connections without bound. Raise it for a Premium or Dedicated namespace that has more hubs.
+     */
+    public int getMaxEventHubs() {
+        return maxEventHubs;
+    }
+
+    public void setMaxEventHubs(int maxEventHubs) {
+        this.maxEventHubs = maxEventHubs;
+    }
+
+    /**
      * Whether this connection may point at the Event Hubs emulator and a local Azurite: only then is {@code
      * UseDevelopmentEmulator=true} accepted in the connection string, and a plain {@code http} checkpoint endpoint.
      * The emulator mode switches TLS off, so a production connection string that carries the flag by mistake fails at
@@ -212,38 +237,43 @@ public class AzureConnectionConfig {
     }
 
     /**
-     * Whether the connection string sets {@code UseDevelopmentEmulator=true}. Only the key and its value are looked
-     * at; neither is ever put into a message.
+     * Whether the connection string sets {@code UseDevelopmentEmulator=true} in <em>any</em> of its parts: a string that
+     * repeats the key ({@code ...;UseDevelopmentEmulator=false;UseDevelopmentEmulator=true}) counts as setting it, as it
+     * would if the client applied the last occurrence. Only the key and its value are looked at; neither is ever put
+     * into a message.
      */
     static boolean usesDevelopmentEmulator(String connectionString) {
-        String value = valueOf(connectionString, "UseDevelopmentEmulator");
-        return value != null && value.equalsIgnoreCase("true");
+        return anyValue(connectionString, "UseDevelopmentEmulator", value -> value.equalsIgnoreCase("true"));
     }
 
     /**
-     * Whether a storage connection string talks plain HTTP: {@code DefaultEndpointsProtocol=http} or an {@code
-     * http://} {@code BlobEndpoint}, which is how Azurite is addressed.
+     * Whether a storage connection string talks plain HTTP: {@code DefaultEndpointsProtocol=http}, an {@code http://}
+     * {@code BlobEndpoint} or {@code UseDevelopmentStorage}, which is how Azurite is addressed. Every occurrence of a
+     * repeated key counts, so a later {@code DefaultEndpointsProtocol=http} is not hidden by an earlier {@code https}.
      */
     static boolean usesPlainHttp(String storageConnectionString) {
-        String protocol = valueOf(storageConnectionString, "DefaultEndpointsProtocol");
-        String endpoint = valueOf(storageConnectionString, "BlobEndpoint");
-        return (protocol != null && protocol.equalsIgnoreCase("http"))
-                || (endpoint != null && endpoint.toLowerCase(Locale.ROOT).startsWith("http://"))
-                || (storageConnectionString != null
-                        && valueOf(storageConnectionString, "UseDevelopmentStorage") != null);
+        return anyValue(storageConnectionString, "DefaultEndpointsProtocol", value -> value.equalsIgnoreCase("http"))
+                || anyValue(
+                        storageConnectionString,
+                        "BlobEndpoint",
+                        value -> value.toLowerCase(Locale.ROOT).startsWith("http://"))
+                || anyValue(storageConnectionString, "UseDevelopmentStorage", value -> true);
     }
 
-    private static String valueOf(String connectionString, String key) {
+    /** Whether any part {@code key=value} of the connection string (key case-insensitive) has a matching value. */
+    private static boolean anyValue(String connectionString, String key, Predicate<String> matches) {
         if (connectionString == null) {
-            return null;
+            return false;
         }
         for (String part : connectionString.split(";")) {
             int eq = part.indexOf('=');
-            if (eq > 0 && part.substring(0, eq).trim().equalsIgnoreCase(key)) {
-                return part.substring(eq + 1).trim();
+            if (eq > 0
+                    && part.substring(0, eq).trim().equalsIgnoreCase(key)
+                    && matches.test(part.substring(eq + 1).trim())) {
+                return true;
             }
         }
-        return null;
+        return false;
     }
 
     /** Checks the configuration; throws {@link AzureEventHubsException} naming the connection and the problem. */
@@ -310,6 +340,10 @@ public class AzureConnectionConfig {
             throw new AzureEventHubsException(
                     where + "max-body-bytes must be between 1 and " + MAX_MAX_BODY_BYTES + ", was " + maxBodyBytes);
         }
+        if (maxEventHubs < 1 || maxEventHubs > MAX_MAX_EVENT_HUBS) {
+            throw new AzureEventHubsException(
+                    where + "max-event-hubs must be between 1 and " + MAX_MAX_EVENT_HUBS + ", was " + maxEventHubs);
+        }
     }
 
     private static String blankToNull(String value) {
@@ -339,6 +373,7 @@ public class AzureConnectionConfig {
         copy.retryDelay = retryDelay;
         copy.maxBodyBytes = maxBodyBytes;
         copy.startupTimeout = startupTimeout;
+        copy.maxEventHubs = maxEventHubs;
         copy.emulator = emulator;
         copy.checkpointConnectionString = checkpointConnectionString;
         copy.checkpointBlobEndpoint = checkpointBlobEndpoint;

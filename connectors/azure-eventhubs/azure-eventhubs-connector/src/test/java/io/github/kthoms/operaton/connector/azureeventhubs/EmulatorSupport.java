@@ -29,7 +29,7 @@ import org.testcontainers.utility.DockerImageName;
  * Helpers send and read independent of the code under test.
  *
  * <p>The emulator has no management API: every event hub and consumer group a test uses is declared in {@link
- * #config()} and exists from the start. The emulator accepts at most 10 event hubs. Hubs and their events live as long
+ * #config()} and exists from the start. The emulator accepts at most 10 event hubs: all 10 are used. Hubs and their events live as long
  * as the JVM, so a test reads only events that carry a token it made up.
  *
  * <p>Licence terms: starting the emulator accepts Microsoft's Event Hubs emulator licence (see the README).
@@ -59,10 +59,12 @@ public final class EmulatorSupport {
             "failfast",
             "multi",
             "nocontainer",
-            "engine");
+            "engine",
+            "rebalance");
 
     /** The inbound tests that own a hub, so that one test's events (a poison event) never reach another's consumer. */
-    static final List<String> OWN_HUBS = List.of("start", "checkpoint", "correlate", "startmsg", "block", "skip");
+    static final List<String> OWN_HUBS =
+            List.of("start", "checkpoint", "correlate", "startmsg", "block", "skip", "shutdown");
 
     /** The event hub the inbound test of that name owns. */
     public static String hub(String test) {

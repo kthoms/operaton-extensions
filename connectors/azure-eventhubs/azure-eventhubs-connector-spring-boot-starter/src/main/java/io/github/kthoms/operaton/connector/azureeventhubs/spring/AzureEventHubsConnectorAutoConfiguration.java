@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.util.List;
 import org.operaton.bpm.engine.ProcessEngine;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -21,11 +22,15 @@ import org.springframework.context.annotation.Bean;
 
 /**
  * Registers the Azure Event Hubs connections from {@code operaton.extensions.connector.azure-eventhubs.*}, the engine plugin
- * that hands them to the connector, the delegate bean {@code serviceBusSend} and a lifecycle that starts the configured
- * subscriptions' subscribers after the context is complete. Active unless {@code enabled=false}; invalid configuration
- * (including no connection at all) stops the application at startup.
+ * that hands them to the connector, the delegate bean {@code eventHubsSend} and, when the context has a {@link
+ * ProcessEngine}, a lifecycle that starts the configured subscriptions' consumers after the context is complete. Active
+ * unless {@code enabled=false}; invalid configuration (including no connection at all) stops the application at startup.
+ *
+ * <p>Ordered after the Operaton starter's auto-configuration, so that its {@code ProcessEngine} bean definition exists
+ * when {@code @ConditionalOnBean(ProcessEngine.class)} is evaluated; the plugin bean itself is collected by that
+ * starter like every {@code ProcessEnginePlugin} bean, whatever the order.
  */
-@AutoConfiguration
+@AutoConfiguration(afterName = "org.operaton.bpm.spring.boot.starter.OperatonBpmAutoConfiguration")
 @ConditionalOnClass(AzureEventHubsConnectorPlugin.class)
 @ConditionalOnProperty(
         prefix = "operaton.extensions.connector.azure-eventhubs",
@@ -56,7 +61,7 @@ public class AzureEventHubsConnectorAutoConfiguration {
         plugin.setSubscriptions(subscriptions);
         Duration shutdownTimeout = properties.getConsumer().getShutdownTimeout();
         plugin.setShutdownTimeoutMillis(shutdownTimeout.toMillis());
-        // Spring resolves ${serviceBusSend} from the context, and the lifecycle below starts the subscribers
+        // Spring resolves ${eventHubsSend} from the context, and the lifecycle below starts the consumers
         plugin.setRegisterDelegateBeans(false);
         plugin.setAutoStartConsumers(false);
         return plugin;
@@ -64,11 +69,13 @@ public class AzureEventHubsConnectorAutoConfiguration {
 
     @Bean(name = AzureEventHubsConnectorPlugin.EVENTHUBS_SEND_BEAN)
     @ConditionalOnMissingBean(name = AzureEventHubsConnectorPlugin.EVENTHUBS_SEND_BEAN)
-    EventHubsSendDelegate serviceBusSend(AzureConnectionRegistry registry) {
+    EventHubsSendDelegate eventHubsSend(AzureConnectionRegistry registry) {
         return new EventHubsSendDelegate(registry);
     }
 
+    /** Only with an engine in the context: without one there is nothing to start the subscriptions on. */
     @Bean
+    @ConditionalOnBean(ProcessEngine.class)
     AzureEventHubsInboundLifecycle azureEventHubsInboundLifecycle(
             AzureEventHubsConnectorPlugin plugin, ProcessEngine processEngine) {
         return new AzureEventHubsInboundLifecycle(plugin, processEngine);

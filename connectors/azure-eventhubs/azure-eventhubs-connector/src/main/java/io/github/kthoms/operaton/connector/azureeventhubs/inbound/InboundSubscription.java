@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.azureeventhubs.inbound;
 
+import io.github.kthoms.operaton.connector.azureeventhubs.internal.EventHubNames;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -27,8 +28,17 @@ public final class InboundSubscription {
     /** The default consumer group every event hub has. */
     public static final String DEFAULT_CONSUMER_GROUP = "$Default";
 
-    /** The default of {@code maxBodyBytes}: an event larger than this is refused as poison, not stored. */
-    public static final long DEFAULT_MAX_BODY_BYTES = 10L * 1024 * 1024;
+    /**
+     * The largest {@code maxBodyBytes}: 1 MiB, the largest event Event Hubs accepts (on every tier but Basic, which
+     * allows 256 KB); no event that the service delivers can be larger.
+     */
+    public static final long MAX_MAX_BODY_BYTES = 1024L * 1024;
+
+    /** The default of {@code maxBodyBytes}: {@link #MAX_MAX_BODY_BYTES}; a larger event is refused as poison. */
+    public static final long DEFAULT_MAX_BODY_BYTES = MAX_MAX_BODY_BYTES;
+
+    /** The largest {@code prefetchCount}: the maximum of the Event Hubs client ({@code EventHubClientBuilder}). */
+    public static final int MAX_PREFETCH_COUNT = 8000;
 
     /** The name of the process variable that carries the event id on a started instance (deduplication). */
     public static final String EVENT_ID_VARIABLE = "eventHubsEventId";
@@ -71,6 +81,11 @@ public final class InboundSubscription {
         this.eventHub = blankToNull(b.eventHub);
         if (eventHub == null) {
             throw invalid(name, "eventHub is required");
+        }
+        try {
+            EventHubNames.check(eventHub);
+        } catch (IllegalArgumentException e) {
+            throw invalid(name, "eventHub: " + e.getMessage());
         }
         this.consumerGroup =
                 b.consumerGroup == null || b.consumerGroup.isBlank() ? DEFAULT_CONSUMER_GROUP : b.consumerGroup;
@@ -130,8 +145,11 @@ public final class InboundSubscription {
             throw invalid(name, "maxWaitTime must be positive");
         }
         this.maxWaitTime = b.maxWaitTime;
-        if (b.prefetchCount < 0) {
-            throw invalid(name, "prefetchCount must not be negative (0 is the client's default)");
+        if (b.prefetchCount < 0 || b.prefetchCount > MAX_PREFETCH_COUNT) {
+            throw invalid(
+                    name,
+                    "prefetchCount must be between 0 (the client's default of 500) and " + MAX_PREFETCH_COUNT + ", was "
+                            + b.prefetchCount);
         }
         this.prefetchCount = b.prefetchCount;
         if (b.retryBackoff == null || b.retryBackoff.isNegative() || b.retryBackoff.isZero()) {
@@ -147,8 +165,11 @@ public final class InboundSubscription {
         }
         this.maxAttempts = b.maxAttempts;
         this.onFailure = Objects.requireNonNull(b.onFailure, "onFailure");
-        if (b.maxBodyBytes < 1) {
-            throw invalid(name, "maxBodyBytes must be at least 1");
+        if (b.maxBodyBytes < 1 || b.maxBodyBytes > MAX_MAX_BODY_BYTES) {
+            throw invalid(
+                    name,
+                    "maxBodyBytes must be between 1 and " + MAX_MAX_BODY_BYTES
+                            + " (the largest event Event Hubs accepts)," + " was " + b.maxBodyBytes);
         }
         this.maxBodyBytes = b.maxBodyBytes;
         this.deduplicate = b.deduplicate;
@@ -163,7 +184,10 @@ public final class InboundSubscription {
         this.ownershipExpiration = b.ownershipExpiration;
     }
 
-    /** Starts a subscription with this name (unique among the engine's subscriptions; used in logs and thread names). */
+    /**
+     * Starts a subscription with this name: unique among the engine's subscriptions (checked when the consumers start),
+     * used in logs and thread names.
+     */
     public static Builder builder(String name) {
         return new Builder(name);
     }
@@ -470,7 +494,10 @@ public final class InboundSubscription {
             return this;
         }
 
-        /** The client's prefetch count; 0 (the default) keeps the client's default of 500. */
+        /**
+         * The client's prefetch count, 0 to {@value InboundSubscription#MAX_PREFETCH_COUNT}; 0 (the default) keeps the
+         * client's default of 500. Events fetched ahead are held in the heap, up to 1 MiB each.
+         */
         public Builder prefetchCount(int prefetchCount) {
             this.prefetchCount = prefetchCount;
             return this;
