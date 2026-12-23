@@ -100,8 +100,8 @@ Each bridge is a plugin-kind extension: `plugins/<platform>-bridge` with the sta
 `io.github.kthoms.operaton.plugin.<platform>bridge`. Platforms: `cibseven`, `camunda`,
 `fluxnova`, `eximee`. The facade types live in the foreign packages (`org.cibseven.bpm...`) in
 the same jar: a documented exception to "packages equal the groupId", added to
-`docs/conventions/module-structure.md` and to `check-structure.sh` as an allowed second root for
-`*-bridge` plugins only.
+`docs/conventions/module-structure.md` (`check-structure.sh` needs no change: it requires the
+standard package and does not forbid a second root).
 
 Users swap the dependency with a Maven `<exclusion>` of the foreign engine artifacts on the
 extension, plus the bridge (and the bridge starter for Spring Boot). The README gives the exact
@@ -121,8 +121,10 @@ exclusion list per listed extension. The bridge cannot be published under the fo
   Operaton adapter only when it implements a foreign callback type. (An `ArtifactFactory` cannot
   do this: the engine applies field declarations to the object the factory returns, and
   delegate expressions never pass through the factory. Found in plan review.)
-- **Connect and Spin.** Foreign `ConnectorProvider` and Spin `DataFormatProvider` service entries
-  are discovered and registered with Operaton Connect and Spin through adapters.
+- **Connect and Spin.** Foreign `ConnectorProvider` service entries are discovered (the released
+  foreign connect-core finds them) and offered to Operaton Connect through an adapter provider.
+  Foreign Spin values are converted at the variable boundary; Spin data-format providers are not
+  bridged, since no listed extension ships one.
 - **Spring Boot starter.** Exposes foreign-typed beans (`ProcessEngine`, the services,
   `ProcessEngineConfiguration` facade) next to Operaton's, so a foreign starter that autowires
   them starts. Configuration stays Operaton's (`operaton.bpm.*`); the README maps the foreign
