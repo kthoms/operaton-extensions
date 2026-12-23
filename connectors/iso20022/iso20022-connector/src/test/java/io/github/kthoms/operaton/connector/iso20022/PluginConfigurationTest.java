@@ -20,7 +20,7 @@ import org.operaton.connect.ConnectorRequestException;
 /** The plugin's configuration: the limits reach the connector, validation at startup, the freeze. */
 class PluginConfigurationTest {
 
-    static final Iso20022Plugin PLUGIN = new Iso20022Plugin();
+    static final Iso20022ConnectorPlugin PLUGIN = new Iso20022ConnectorPlugin();
 
     static {
         PLUGIN.setMaxEntries(2);
@@ -29,7 +29,7 @@ class PluginConfigurationTest {
     @RegisterExtension
     static ProcessEngineExtension engine = EngineSupport.engine(PLUGIN);
 
-    private static final List<Consumer<Iso20022Plugin>> SETTERS = List.of(
+    private static final List<Consumer<Iso20022ConnectorPlugin>> SETTERS = List.of(
             p -> p.setMaxDocumentBytes(1),
             p -> p.setMaxXmlDepth(8),
             p -> p.setMaxXmlElements(1),
@@ -55,7 +55,7 @@ class PluginConfigurationTest {
     @Test
     void everySetterThrowsAfterTheServiceWasCreated() {
         for (int i = 0; i < SETTERS.size(); i++) {
-            Iso20022Plugin plugin = new Iso20022Plugin();
+            Iso20022ConnectorPlugin plugin = new Iso20022ConnectorPlugin();
             plugin.getService();
             int index = i;
             assertThatThrownBy(() -> SETTERS.get(index).accept(plugin))
@@ -68,7 +68,7 @@ class PluginConfigurationTest {
     @Test
     void everySetterThrowsAfterTheDelegateWasCreated() {
         for (int i = 0; i < SETTERS.size(); i++) {
-            Iso20022Plugin plugin = new Iso20022Plugin();
+            Iso20022ConnectorPlugin plugin = new Iso20022ConnectorPlugin();
             plugin.getDelegate();
             int index = i;
             assertThatThrownBy(() -> SETTERS.get(index).accept(plugin)).isInstanceOf(IllegalStateException.class);
@@ -77,18 +77,18 @@ class PluginConfigurationTest {
 
     @Test
     void invalidLimitsFailWhenTheServiceIsCreatedAndLeaveThePluginConfigurable() {
-        for (Consumer<Iso20022Plugin> invalid : List.<Consumer<Iso20022Plugin>>of(
+        for (Consumer<Iso20022ConnectorPlugin> invalid : List.<Consumer<Iso20022ConnectorPlugin>>of(
                 p -> p.setMaxDocumentBytes(0),
                 p -> p.setMaxXmlDepth(3),
                 p -> p.setMaxXmlDepth(1001),
                 p -> p.setMaxXmlElements(0),
                 p -> p.setMaxEntries(0),
                 p -> p.setMaxPayments(0))) {
-            Iso20022Plugin plugin = new Iso20022Plugin();
+            Iso20022ConnectorPlugin plugin = new Iso20022ConnectorPlugin();
             invalid.accept(plugin);
             assertThatThrownBy(plugin::getService).isInstanceOf(IllegalArgumentException.class);
         }
-        Iso20022Plugin plugin = new Iso20022Plugin();
+        Iso20022ConnectorPlugin plugin = new Iso20022ConnectorPlugin();
         plugin.setMaxEntries(0);
         assertThatThrownBy(plugin::getService).hasMessage("maxEntries must be at least 1, got 0");
         plugin.setMaxEntries(5);
@@ -97,11 +97,11 @@ class PluginConfigurationTest {
 
     @Test
     void setterValuesAreAppliedBeforeTheFreezeAndTheDefaultsAreTheDocumentedOnes() {
-        assertThat(new Iso20022Plugin().getService().settings())
+        assertThat(new Iso20022ConnectorPlugin().getService().settings())
                 .isEqualTo(new io.github.kthoms.operaton.connector.iso20022.message.Settings(
                         10L * 1024 * 1024, 32, 1_000_000, 50_000, 10_000));
 
-        Iso20022Plugin plugin = new Iso20022Plugin();
+        Iso20022ConnectorPlugin plugin = new Iso20022ConnectorPlugin();
         plugin.setMaxDocumentBytes(1000);
         plugin.setMaxXmlDepth(9);
         plugin.setMaxXmlElements(77);

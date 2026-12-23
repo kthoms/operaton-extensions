@@ -16,7 +16,7 @@ public final class EngineSupport {
 
     private EngineSupport() {}
 
-    public static ProcessEngineExtension engine(Iso20022Plugin plugin) {
+    public static ProcessEngineExtension engine(Iso20022ConnectorPlugin plugin) {
         return ProcessEngineExtension.builder()
                 .closeEngineAfterAllTests()
                 .configurator(configuration -> {

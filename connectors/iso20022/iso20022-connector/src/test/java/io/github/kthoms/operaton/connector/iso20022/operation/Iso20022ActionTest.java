@@ -152,7 +152,7 @@ class Iso20022ActionTest {
         parameters.put("resultVariable", "f");
         assertThatThrownBy(() -> Iso20022Action.execute(service, parameters, null))
                 .hasMessage("'resultVariable' needs a process activity to store the variable in");
-        for (String name : new String[] {"../x.xml", "a/b.xml", "a\\b.xml", "..", "a\u0001b.xml"}) {
+        for (String name : new String[] {"../x.xml", "a/b.xml", "a\\b.xml", "..", "a\u0001b.xml", "x".repeat(256)}) {
             Map<String, Object> other = Samples.creditTransfer();
             other.put("operation", "GENERATE_PAIN001");
             other.put("fileName", name);

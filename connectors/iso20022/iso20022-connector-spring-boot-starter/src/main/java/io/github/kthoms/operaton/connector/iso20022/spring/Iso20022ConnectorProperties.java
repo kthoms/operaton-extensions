@@ -4,7 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.iso20022.spring;
 
-import io.github.kthoms.operaton.connector.iso20022.Iso20022Plugin;
+import io.github.kthoms.operaton.connector.iso20022.Iso20022ConnectorPlugin;
 import io.github.kthoms.operaton.connector.iso20022.message.Settings;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.util.unit.DataSize;
@@ -13,8 +13,8 @@ import org.springframework.util.unit.DataSize;
  * Properties {@code operaton.extensions.connector.iso20022.*}; they only map onto the plugin's settings, which the
  * plugin validates (CFG-2).
  */
-@ConfigurationProperties(prefix = Iso20022Properties.PREFIX)
-public class Iso20022Properties {
+@ConfigurationProperties(prefix = Iso20022ConnectorProperties.PREFIX)
+public class Iso20022ConnectorProperties {
 
     /** The property prefix. */
     public static final String PREFIX = "operaton.extensions.connector.iso20022";
@@ -91,8 +91,8 @@ public class Iso20022Properties {
      *
      * @return the plugin
      */
-    public Iso20022Plugin toPlugin() {
-        Iso20022Plugin plugin = new Iso20022Plugin();
+    public Iso20022ConnectorPlugin toPlugin() {
+        Iso20022ConnectorPlugin plugin = new Iso20022ConnectorPlugin();
         plugin.setMaxDocumentBytes(maxDocumentSize.toBytes());
         plugin.setMaxXmlDepth(maxXmlDepth);
         plugin.setMaxXmlElements(maxXmlElements);

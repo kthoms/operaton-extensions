@@ -29,7 +29,7 @@ class PerEngineLimitsTest {
     private static ProcessEngine lenient;
     private static ProcessEngine withoutPlugin;
 
-    private static ProcessEngine build(String name, Iso20022Plugin plugin) {
+    private static ProcessEngine build(String name, Iso20022ConnectorPlugin plugin) {
         StandaloneInMemProcessEngineConfiguration configuration = new StandaloneInMemProcessEngineConfiguration();
         configuration.setProcessEngineName(name);
         configuration.setJdbcUrl("jdbc:h2:mem:" + name + ";DB_CLOSE_DELAY=1000");
@@ -50,9 +50,9 @@ class PerEngineLimitsTest {
 
     @BeforeAll
     static void startEngines() {
-        Iso20022Plugin small = new Iso20022Plugin();
+        Iso20022ConnectorPlugin small = new Iso20022ConnectorPlugin();
         small.setMaxEntries(2);
-        Iso20022Plugin big = new Iso20022Plugin();
+        Iso20022ConnectorPlugin big = new Iso20022ConnectorPlugin();
         big.setMaxEntries(1000);
         // the lenient engine starts last
         strict = build("iso20022-strict", small);

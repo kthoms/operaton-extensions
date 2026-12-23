@@ -92,6 +92,10 @@ public final class Iso20022Action {
     public static final String PAYMENTS = "payments";
     public static final String COLLECTIONS = "collections";
     public static final String FILE_NAME = "fileName";
+
+    /** The longest {@code fileName}, the usual limit of a file name component. */
+    static final int MAX_FILE_NAME_LENGTH = 255;
+
     public static final String RESULT_VARIABLE = "resultVariable";
 
     private static final Set<String> COMMON = Set.of(OPERATION, BPMN_ERROR_CODE);
@@ -268,6 +272,10 @@ public final class Iso20022Action {
         String name = Values.string(parameters, FILE_NAME);
         if (name == null) {
             return defaultName;
+        }
+        if (name.isEmpty() || name.length() > MAX_FILE_NAME_LENGTH) {
+            throw new Iso20022OperationException(
+                    "Parameter 'fileName' must have 1 to %d characters".formatted(MAX_FILE_NAME_LENGTH));
         }
         if (name.contains("/") || name.contains("\\") || name.equals(".") || name.equals("..")) {
             throw new Iso20022OperationException("Parameter 'fileName' must be a file name without a path");

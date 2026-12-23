@@ -33,7 +33,7 @@ import org.operaton.connect.ConnectorRequestException;
  */
 class ProcessTest {
 
-    static final Iso20022Plugin PLUGIN = new Iso20022Plugin();
+    static final Iso20022ConnectorPlugin PLUGIN = new Iso20022ConnectorPlugin();
 
     @RegisterExtension
     static ProcessEngineExtension engine = EngineSupport.engine(PLUGIN);

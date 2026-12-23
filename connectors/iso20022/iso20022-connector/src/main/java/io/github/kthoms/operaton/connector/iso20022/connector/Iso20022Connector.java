@@ -4,7 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.iso20022.connector;
 
-import io.github.kthoms.operaton.connector.iso20022.Iso20022Plugin;
+import io.github.kthoms.operaton.connector.iso20022.Iso20022ConnectorPlugin;
 import io.github.kthoms.operaton.connector.iso20022.message.Iso20022OperationException;
 import io.github.kthoms.operaton.connector.iso20022.message.Iso20022Service;
 import io.github.kthoms.operaton.connector.iso20022.operation.Iso20022Action;
@@ -30,7 +30,7 @@ import org.slf4j.LoggerFactory;
  * The {@code iso20022} connector (adapted from {@code connectors/spreadsheet}: an extension may not depend on another). Registered through {@code META-INF/services} (see
  * {@link Iso20022ConnectorProvider}); the Operaton Connect SPI keeps one instance of it per JVM, so this class is
  * thread-safe and holds no configuration. Every call uses the {@link Iso20022Service} of the
- * {@link Iso20022Plugin} registered with the engine that runs the call, so two engines in one JVM keep
+ * {@link Iso20022ConnectorPlugin} registered with the engine that runs the call, so two engines in one JVM keep
  * their own limits. An engine without the plugin gets the default limits (a warning says so, once).
  */
 public class Iso20022Connector extends AbstractConnector<Iso20022Request, Iso20022Response> {
@@ -57,27 +57,27 @@ public class Iso20022Connector extends AbstractConnector<Iso20022Request, Iso200
             LOG.debug("No engine command is running; using the default ISO 20022 limits", e);
         }
         if (configuration != null) {
-            Iso20022Plugin plugin = find(configuration.getProcessEnginePlugins());
+            Iso20022ConnectorPlugin plugin = find(configuration.getProcessEnginePlugins());
             if (plugin != null) {
                 return plugin.getService();
             }
         }
         if (warnedAboutDefaults.compareAndSet(false, true)) {
             LOG.warn(
-                    "No Iso20022Plugin is registered with the process engine: the '{}' connector uses the default limits",
+                    "No Iso20022ConnectorPlugin is registered with the process engine: the '{}' connector uses the default limits",
                     ID);
         }
         return DEFAULTS;
     }
 
     /** Finds the plugin, also inside the composite plugin that Spring Boot wraps plugins in. */
-    private static Iso20022Plugin find(List<ProcessEnginePlugin> plugins) {
+    private static Iso20022ConnectorPlugin find(List<ProcessEnginePlugin> plugins) {
         for (ProcessEnginePlugin plugin : plugins) {
-            if (plugin instanceof Iso20022Plugin iso) {
+            if (plugin instanceof Iso20022ConnectorPlugin iso) {
                 return iso;
             }
             if (plugin instanceof CompositeProcessEnginePlugin composite) {
-                Iso20022Plugin nested = find(composite.getPlugins());
+                Iso20022ConnectorPlugin nested = find(composite.getPlugins());
                 if (nested != null) {
                     return nested;
                 }

@@ -6,7 +6,7 @@ package io.github.kthoms.operaton.connector.iso20022.spring;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.kthoms.operaton.connector.iso20022.Iso20022Plugin;
+import io.github.kthoms.operaton.connector.iso20022.Iso20022ConnectorPlugin;
 import io.github.kthoms.operaton.connector.iso20022.connector.Iso20022Delegate;
 import io.github.kthoms.operaton.connector.iso20022.message.Iso20022Service;
 import io.github.kthoms.operaton.connector.iso20022.message.Settings;
@@ -24,19 +24,20 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.util.unit.DataSize;
 
 /** Property binding, the switch, the conditional beans and the plugin in a real engine (TEST-11). */
-class Iso20022AutoConfigurationTest {
+class Iso20022ConnectorAutoConfigurationTest {
 
-    private static final String PREFIX = Iso20022Properties.PREFIX + ".";
+    private static final String PREFIX = Iso20022ConnectorProperties.PREFIX + ".";
 
-    private final ApplicationContextRunner runner =
-            new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(Iso20022AutoConfiguration.class));
+    private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withConfiguration(AutoConfigurations.of(Iso20022ConnectorAutoConfiguration.class));
 
     @Test
     void registersThePluginByDefault() {
         runner.run(context -> {
             assertThat(context).hasNotFailed();
-            assertThat(context).hasSingleBean(Iso20022Plugin.class).hasBean("iso20022Plugin");
-            assertThat(context.getBean(Iso20022Properties.class).isEnabled()).isTrue();
+            assertThat(context).hasSingleBean(Iso20022ConnectorPlugin.class).hasBean("iso20022Plugin");
+            assertThat(context.getBean(Iso20022ConnectorProperties.class).isEnabled())
+                    .isTrue();
         });
     }
 
@@ -60,7 +61,7 @@ class Iso20022AutoConfigurationTest {
                     assertThat(context).hasNotFailed();
                     assertThat(context.getBean(Iso20022Service.class).settings())
                             .isEqualTo(new Settings(2L * 1024 * 1024, 12, 345, 67, 89));
-                    Iso20022Properties properties = context.getBean(Iso20022Properties.class);
+                    Iso20022ConnectorProperties properties = context.getBean(Iso20022ConnectorProperties.class);
                     assertThat(properties.getMaxDocumentSize()).isEqualTo(DataSize.ofMegabytes(2));
                     assertThat(properties.getMaxXmlDepth()).isEqualTo(12);
                     assertThat(properties.getMaxXmlElements()).isEqualTo(345);
@@ -92,7 +93,7 @@ class Iso20022AutoConfigurationTest {
     void canBeSwitchedOff() {
         runner.withPropertyValues(PREFIX + "enabled=false").run(context -> {
             assertThat(context).hasNotFailed();
-            assertThat(context).doesNotHaveBean(Iso20022Plugin.class);
+            assertThat(context).doesNotHaveBean(Iso20022ConnectorPlugin.class);
         });
     }
 
@@ -100,8 +101,9 @@ class Iso20022AutoConfigurationTest {
     void enabledTrueBindsExplicitly() {
         runner.withPropertyValues(PREFIX + "enabled=true").run(context -> {
             assertThat(context).hasNotFailed();
-            assertThat(context).hasSingleBean(Iso20022Plugin.class);
-            assertThat(context.getBean(Iso20022Properties.class).isEnabled()).isTrue();
+            assertThat(context).hasSingleBean(Iso20022ConnectorPlugin.class);
+            assertThat(context.getBean(Iso20022ConnectorProperties.class).isEnabled())
+                    .isTrue();
         });
     }
 
@@ -116,15 +118,15 @@ class Iso20022AutoConfigurationTest {
     void aUserBeanReplacesTheDefault() {
         runner.withUserConfiguration(UserPluginConfiguration.class).run(context -> {
             assertThat(context).hasNotFailed();
-            assertThat(context).hasSingleBean(Iso20022Plugin.class);
-            assertThat(context.getBean(Iso20022Plugin.class)).isSameAs(UserPluginConfiguration.PLUGIN);
+            assertThat(context).hasSingleBean(Iso20022ConnectorPlugin.class);
+            assertThat(context.getBean(Iso20022ConnectorPlugin.class)).isSameAs(UserPluginConfiguration.PLUGIN);
         });
     }
 
     @Test
     void theAutoConfiguredPluginRunsInAnEngine() {
         runner.run(context -> {
-            Iso20022Plugin plugin = context.getBean(Iso20022Plugin.class);
+            Iso20022ConnectorPlugin plugin = context.getBean(Iso20022ConnectorPlugin.class);
             ProcessEngineConfigurationImpl configuration = new StandaloneInMemProcessEngineConfiguration();
             configuration.setProcessEngineName("iso20022-" + UUID.randomUUID());
             configuration.setJdbcUrl("jdbc:h2:mem:" + UUID.randomUUID());
@@ -165,10 +167,10 @@ class Iso20022AutoConfigurationTest {
     @Configuration(proxyBeanMethods = false)
     static class UserPluginConfiguration {
 
-        static final Iso20022Plugin PLUGIN = new Iso20022Plugin();
+        static final Iso20022ConnectorPlugin PLUGIN = new Iso20022ConnectorPlugin();
 
         @Bean
-        Iso20022Plugin iso20022Plugin() {
+        Iso20022ConnectorPlugin iso20022Plugin() {
             return PLUGIN;
         }
     }

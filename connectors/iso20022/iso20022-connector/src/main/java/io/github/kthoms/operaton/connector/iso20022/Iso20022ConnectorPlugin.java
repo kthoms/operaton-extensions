@@ -22,7 +22,7 @@ import org.slf4j.LoggerFactory;
  * connector and the {@link Iso20022Delegate}.
  *
  * <pre>{@code
- * Iso20022Plugin iso20022 = new Iso20022Plugin();
+ * Iso20022ConnectorPlugin iso20022 = new Iso20022ConnectorPlugin();
  * iso20022.setMaxEntries(10_000);
  * configuration.getProcessEnginePlugins().add(iso20022);   // next to ConnectProcessEnginePlugin, any order
  * }</pre>
@@ -36,12 +36,12 @@ import org.slf4j.LoggerFactory;
  * invalid limit stops the engine from starting. The configuration is frozen from then on: a setter called after the
  * service was created throws an {@link IllegalStateException}. Thread-safe after configuration. No network access.
  */
-public class Iso20022Plugin extends AbstractProcessEnginePlugin {
+public class Iso20022ConnectorPlugin extends AbstractProcessEnginePlugin {
 
     /** Name of the delegate bean for {@code operaton:delegateExpression}. */
     public static final String DELEGATE_BEAN = "iso20022";
 
-    private static final Logger LOG = LoggerFactory.getLogger(Iso20022Plugin.class);
+    private static final Logger LOG = LoggerFactory.getLogger(Iso20022ConnectorPlugin.class);
 
     private long maxDocumentBytes = Settings.DEFAULT_MAX_DOCUMENT_BYTES;
     private int maxXmlDepth = Settings.DEFAULT_MAX_XML_DEPTH;

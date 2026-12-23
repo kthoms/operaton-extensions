@@ -1,6 +1,6 @@
 # ISO 20022 connector
 
-Generate SEPA credit transfer (pain.001) and direct debit (pain.008) files from process variables and read bank statements and notifications (camt.053, camt.054) into lists of maps in service tasks, with checksum-validated IBANs, exact amounts and a hardened XML parser.
+Generate SEPA credit transfer and direct debit files (pain.001, pain.008) and parse bank statements and notifications (camt.053, camt.054) into process variables, for payment-run and reconciliation processes.
 
 ## When to use
 
@@ -38,7 +38,7 @@ Plain engine or any JVM application:
 Register the plugin next to the connect plugin (the order does not matter). It validates the limits at startup, makes the `iso20022` connector use them and exposes the `iso20022` delegate bean:
 
 ```java
-Iso20022Plugin iso20022 = new Iso20022Plugin();
+Iso20022ConnectorPlugin iso20022 = new Iso20022ConnectorPlugin();
 iso20022.setMaxEntries(20_000);
 configuration.getProcessEnginePlugins().add(new ConnectProcessEnginePlugin());
 configuration.getProcessEnginePlugins().add(iso20022);
@@ -56,7 +56,7 @@ Spring Boot: the starter configures everything from properties.
 </dependency>
 ```
 
-Shared engine or distribution: put `iso20022-connector` and its dependencies (`pw-iso20022`, `pw-swift-core`, `jaxb-impl` and its API, `commons-lang3`, `commons-text`, `gson`) into the engine's `lib` folder, make sure `operaton-engine-plugin-connect` is active, and add the plugin to `bpm-platform.xml` (a `ProcessEnginePlugin` entry with class `io.github.kthoms.operaton.connector.iso20022.Iso20022Plugin` and its properties).
+Shared engine or distribution: put `iso20022-connector` and its dependencies (`pw-iso20022`, `pw-swift-core`, `jaxb-impl` and its API, `commons-lang3`, `commons-text`, `gson`) into the engine's `lib` folder, make sure `operaton-engine-plugin-connect` is active, and add the plugin to `bpm-platform.xml` (a `ProcessEnginePlugin` entry with class `io.github.kthoms.operaton.connector.iso20022.Iso20022ConnectorPlugin` and its properties).
 
 ## Usage
 
@@ -83,7 +83,7 @@ One connector id `iso20022` with an `operation` parameter: `GENERATE_PAIN001`, `
 </serviceTask>
 ```
 
-`debtor` is a map `{name, iban, bic?}`; `payments` is a list of maps `{endToEndId, amount, creditorName, creditorIban, creditorBic?, remittanceInfo?, instructionId?}` with `amount` as `BigDecimal` (or an integer, or a plain decimal string). `GENERATE_PAIN008` takes `creditor` (`{name, iban, creditorId, bic?}`), `requestedCollectionDate`, `sequenceType` (`OOFF`, `FRST`, `RCUR`, `FNAL`), `localInstrument` (`CORE` default, `B2B`) and `collections` (`{endToEndId, amount, debtorName, debtorIban, mandateId, mandateSignatureDate, debtorBic?, remittanceInfo?}`).
+`debtor` is a map `{name, iban, bic?}`; `payments` is a list of maps `{endToEndId, amount, creditorName, creditorIban, creditorBic?, remittanceInfo?, instructionId?, currency?}` with `amount` as `BigDecimal` (or an integer, or a plain decimal string) and `currency`, if given, must be `EUR`. `GENERATE_PAIN008` takes `creditor` (`{name, iban, creditorId, bic?}`), `requestedCollectionDate`, `sequenceType` (`OOFF`, `FRST`, `RCUR`, `FNAL`), `localInstrument` (`CORE` default, `B2B`) and `collections` (`{endToEndId, amount, debtorName, debtorIban, mandateId, mandateSignatureDate, debtorBic?, remittanceInfo?, currency?}`, `currency` again only `EUR`).
 
 ### Read a bank statement
 
@@ -119,16 +119,16 @@ Outputs: `GENERATE_*`: `document` (file value, `application/xml`), `messageId`, 
 
 ## Configuration
 
-| Property | Default | Meaning |
-|---|---|---|
-| `operaton.extensions.connector.iso20022.enabled` | `true` | Whether the Spring Boot auto-configuration is active. |
-| `operaton.extensions.connector.iso20022.max-document-size` | `10MB` | The largest message read or written. |
-| `operaton.extensions.connector.iso20022.max-xml-depth` | `32` | The deepest element nesting accepted (4 to 1000). |
-| `operaton.extensions.connector.iso20022.max-xml-elements` | `1000000` | The largest number of elements in a statement. |
-| `operaton.extensions.connector.iso20022.max-entries` | `50000` | The largest number of entries read from a statement. |
-| `operaton.extensions.connector.iso20022.max-payments` | `10000` | The largest number of payments or collections in one file. |
+Spring Boot properties under `operaton.extensions.connector.iso20022`; the plugin has a setter of the same meaning for each (`setMaxDocumentBytes`, `setMaxXmlDepth`, `setMaxXmlElements`, `setMaxEntries`, `setMaxPayments`) in `Iso20022ConnectorPlugin`, which also has `setRegisterDelegateBean` (default `true`: register the delegate as bean `iso20022`; the starter registers the bean itself). The plugin validates its configuration when the engine starts (an invalid value fails the startup naming the limit) and is frozen from then on. Memory is bounded by the document size: the message is held in memory several times (bytes, text, model, entries).
 
-Plain engine: the same limits as setters of `Iso20022Plugin` (`setMaxDocumentBytes`, `setMaxXmlDepth`, `setMaxXmlElements`, `setMaxEntries`, `setMaxPayments`, `setRegisterDelegateBean`); they are frozen once the engine started, and an invalid value fails the startup naming the limit. Memory is bounded by the document size: the message is held in memory several times (bytes, text, model, entries).
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `enabled` | boolean | `true` | Whether the Spring Boot auto-configuration is active (Spring Boot only). |
+| `max-document-size` | data size | `10MB` | The largest message read or written, in bytes; 1 to 2147483639 (`setMaxDocumentBytes`). |
+| `max-xml-depth` | integer | `32` | The deepest element nesting accepted; 4 to 1000 (`setMaxXmlDepth`). |
+| `max-xml-elements` | integer | `1000000` | The largest number of elements in a statement; at least 1 (`setMaxXmlElements`). |
+| `max-entries` | integer | `50000` | The largest number of entries read from a statement; at least 1 (`setMaxEntries`). |
+| `max-payments` | integer | `10000` | The largest number of payments or collections in one file; at least 1 (`setMaxPayments`). |
 
 ## Compatibility
 
@@ -159,7 +159,8 @@ Tests, in three rounds: happy path (generate pain.001 and pain.008, read camt.05
 Best-guess decisions (recorded for review):
 
 - **Rule-based validation instead of the XSD**, because the XSDs are not bundled (see Behaviour). Rules follow the schema facets and the EPC rulebook.
-- **EUR only**, SEPA countries' IBANs only (non-SEPA countries are rejected).
+- **EUR only**, SEPA countries' IBANs only (non-SEPA countries are rejected). Reconciliation helpers match EUR only because the connector produces EUR-only SEPA payments; matching an entry to an open item is one-to-one.
+- **No `LongText` and no string-variable limit handling**: every string the connector stores in a variable is bounded (`messageId` at most 35 characters, `fileName` at most 255 characters, the other outputs are numbers, counts or IBANs), and statement text lives only inside the `entries` object, never in a string variable.
 - **One payment information block per message**; the agent's BIC is optional and written as `NOTPROVIDED` where the schema demands an agent.
 - **Default namespace output** (no `pain:` prefix); the creation time is written with a UTC offset.
 - **Transliteration is opt-in**: a character outside the SEPA set fails by default instead of changing the data.

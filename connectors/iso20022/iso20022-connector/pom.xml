@@ -12,7 +12,7 @@
   <packaging>jar</packaging>
 
   <name>Operaton ISO 20022 connector</name>
-  <description>Generate SEPA credit transfer (pain.001) and direct debit (pain.008) files and parse bank statements (camt.053) and notifications (camt.054) into process variables, with IBAN and BIC validation and hardened XML parsing.</description>
+  <description>Generate SEPA credit transfer and direct debit files (pain.001, pain.008) and parse bank statements and notifications (camt.053, camt.054) into process variables, for payment-run and reconciliation processes.</description>
   <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/iso20022</url>
 
   <dependencies>

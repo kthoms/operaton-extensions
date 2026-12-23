@@ -4,7 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.iso20022.spring;
 
-import io.github.kthoms.operaton.connector.iso20022.Iso20022Plugin;
+import io.github.kthoms.operaton.connector.iso20022.Iso20022ConnectorPlugin;
 import io.github.kthoms.operaton.connector.iso20022.connector.Iso20022Delegate;
 import io.github.kthoms.operaton.connector.iso20022.message.Iso20022Service;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -15,17 +15,17 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 
 /**
- * Registers the {@link Iso20022Plugin} as a bean, configured from {@code operaton.extensions.connector.iso20022.*};
+ * Registers the {@link Iso20022ConnectorPlugin} as a bean, configured from {@code operaton.extensions.connector.iso20022.*};
  * the Operaton Spring Boot starter adds every {@code ProcessEnginePlugin} bean to the engine. Also declares the
  * {@code iso20022} delegate bean ({@code operaton:delegateExpression="${iso20022}"}) and the
  * {@link Iso20022Service}. Active as soon as the starter is on the classpath; set
  * {@code operaton.extensions.connector.iso20022.enabled=false} to switch it off.
  */
 @AutoConfiguration(afterName = "org.operaton.bpm.spring.boot.starter.OperatonBpmAutoConfiguration")
-@ConditionalOnClass(Iso20022Plugin.class)
-@ConditionalOnProperty(prefix = Iso20022Properties.PREFIX, name = "enabled", matchIfMissing = true)
-@EnableConfigurationProperties(Iso20022Properties.class)
-public class Iso20022AutoConfiguration {
+@ConditionalOnClass(Iso20022ConnectorPlugin.class)
+@ConditionalOnProperty(prefix = Iso20022ConnectorProperties.PREFIX, name = "enabled", matchIfMissing = true)
+@EnableConfigurationProperties(Iso20022ConnectorProperties.class)
+public class Iso20022ConnectorAutoConfiguration {
 
     /**
      * The engine plugin; a bean of the application's own replaces it.
@@ -35,7 +35,7 @@ public class Iso20022AutoConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean
-    public Iso20022Plugin iso20022Plugin(Iso20022Properties properties) {
+    public Iso20022ConnectorPlugin iso20022Plugin(Iso20022ConnectorProperties properties) {
         return properties.toPlugin();
     }
 
@@ -45,9 +45,9 @@ public class Iso20022AutoConfiguration {
      * @param plugin the plugin that holds the configuration
      * @return the delegate
      */
-    @Bean(name = Iso20022Plugin.DELEGATE_BEAN)
-    @ConditionalOnMissingBean(name = Iso20022Plugin.DELEGATE_BEAN)
-    public Iso20022Delegate iso20022(Iso20022Plugin plugin) {
+    @Bean(name = Iso20022ConnectorPlugin.DELEGATE_BEAN)
+    @ConditionalOnMissingBean(name = Iso20022ConnectorPlugin.DELEGATE_BEAN)
+    public Iso20022Delegate iso20022(Iso20022ConnectorPlugin plugin) {
         return plugin.getDelegate();
     }
 
@@ -59,7 +59,7 @@ public class Iso20022AutoConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean
-    public Iso20022Service iso20022Service(Iso20022Plugin plugin) {
+    public Iso20022Service iso20022Service(Iso20022ConnectorPlugin plugin) {
         return plugin.getService();
     }
 }
