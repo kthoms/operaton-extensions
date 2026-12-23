@@ -179,6 +179,9 @@ public class AzureEventHubsConnectorProperties {
         /** How long a partition stays owned without update; default the client's (30 s). */
         private Duration ownershipExpiration;
 
+        /** The longest storing the checkpoint of a round may take, 1s to 10m; a slower one fails the round. */
+        private Duration checkpointTimeout = InboundSubscription.DEFAULT_CHECKPOINT_TIMEOUT;
+
         public String getName() {
             return name;
         }
@@ -379,6 +382,14 @@ public class AzureEventHubsConnectorProperties {
             this.ownershipExpiration = ownershipExpiration;
         }
 
+        public Duration getCheckpointTimeout() {
+            return checkpointTimeout;
+        }
+
+        public void setCheckpointTimeout(Duration checkpointTimeout) {
+            this.checkpointTimeout = checkpointTimeout;
+        }
+
         InboundSubscription toSubscription() {
             return InboundSubscription.builder(name)
                     .connection(connection)
@@ -405,6 +416,7 @@ public class AzureEventHubsConnectorProperties {
                     .deduplicate(deduplicate)
                     .loadBalancingInterval(loadBalancingInterval)
                     .ownershipExpiration(ownershipExpiration)
+                    .checkpointTimeout(checkpointTimeout)
                     .build();
         }
     }

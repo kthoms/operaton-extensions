@@ -1,6 +1,6 @@
 # Azure Event Hubs connector
 
-Send events to Azure Event Hubs from BPMN after the engine transaction commits, and start processes or correlate messages from event hubs, with the consumer's checkpoint taken only after the engine call committed.
+Send events to Azure Event Hubs from BPMN after the engine transaction commits, and start processes or correlate messages from event hubs with checkpoints taken only after the engine committed.
 
 ## When to use
 
@@ -17,7 +17,7 @@ Not covered by the neighbours: the [Azure Service Bus connector](../azure-servic
 |---|---|
 | Outbound, `AFTER_COMMIT` (default) | The send is started by a transaction listener on `COMMITTED`: nothing is sent when the transaction rolls back, so a retried job sends once (the failed attempts sent nothing). A send that is repeated by a retried job after its commit (for example a task that fails later) gets a new `messageId` unless the model sets `messageId` explicitly: use a stable expression such as `${execution.processBusinessKey}-shipped` or `${execution.processInstanceId}-${execution.currentActivityId}` so consumers can deduplicate. The events of one engine command on one connection are sent one after another in the order the process sent them; consecutive events for the same event hub and partition key travel in one Event Hubs batch. A send that fails after the commit cannot fail the process any more: it is logged at ERROR and handed to the `DeliveryFailureHandler`. |
 | Outbound, `IMMEDIATE` | Sent synchronously inside the transaction; a failure fails the task; a rollback does not recall the event, and a retried job may send it again. |
-| Inbound | At-least-once. A round of events (`max-batch-size`) is handled one by one; the partition is checkpointed only after the engine call of the last event of the round returned. A crash between the engine call and the checkpoint, a failed checkpoint or a rebalance deliver the events again. **Duplicates** are dropped for `start-process` and `start-by-message`: the started instance carries the process variable `eventHubsEventId` (`<connection>/<subscription>/<hub>/<consumer group>/<partition>/<sequence number>`, `(default)` for the default connection; the connection and subscription names keep two subscriptions on one hub and group with different checkpoint containers, or hubs of the same name in two namespaces, from dropping each other's events). Two subscriptions on one consumer group with different checkpoint containers each read every event, each keeping its own checkpoints, and an event whose id is already in the runtime or the history is not started again (`deduplicate: true`, default). This needs the history to keep variables: with history level `none` or `activity`, or once history cleanup removed the instance, only running instances are found, and a redelivered event of a finished instance starts a second one. It does not cover two consumers handling the same event at the same time (during a rebalance the old owner may still handle a round that the new owner reads again from the last checkpoint): both can find no instance and both start one. `correlate-message` cannot be deduplicated: a repeated correlation reaches the instance again when it waits again. Event Hubs itself has no broker-side deduplication: give events a business id and make the process idempotent where it matters. |
+| Inbound | At-least-once. A round of events (`max-batch-size`) is handled one by one; the partition is checkpointed only after the engine call of the last event of the round returned. A crash between the engine call and the checkpoint, a failed checkpoint or a rebalance deliver the events again. **Duplicates** are dropped for `start-process` and `start-by-message`: the started instance carries the process variable `eventHubsEventId` (`<connection>/<subscription>/<hub>/<consumer group>/<partition>/<sequence number>`, `(default)` for the default connection; the connection and subscription names keep two subscriptions on one hub and group with different checkpoint containers, or hubs of the same name in two namespaces, from dropping each other's events). Two subscriptions on one consumer group with different checkpoint containers each read every event, each keeping its own checkpoints, and an event whose id is already in the runtime or the history is not started again (`deduplicate: true`, default). This needs the history to keep variables: with history level `none` or `activity`, or once history cleanup removed the instance, only running instances are found, and a redelivered event of a finished instance starts a second one. It does not cover two consumers handling the same event at the same time (during a rebalance the old owner may still handle a round that the new owner reads again from the last checkpoint): both can find no instance and both start one. `correlate-message` cannot be deduplicated: a repeated correlation reaches the instance again when it waits again. When this instance loses a partition to another owner while a round of it still runs (a `BLOCK` retry), the round stops before its next event or retry and is never checkpointed, so an older position cannot overwrite the new owner's checkpoint; a checkpoint that does not complete within `checkpoint-timeout` fails the round, which is delivered again. Event Hubs itself has no broker-side deduplication: give events a business id and make the process idempotent where it matters. |
 
 ## Installation
 
@@ -59,7 +59,31 @@ and configure at least one connection under `operaton.extensions.connector.azure
 
 Start ordering with Spring Boot: the auto-configuration runs after the Operaton starter's (`OperatonBpmAutoConfiguration`), and the lifecycle that starts the subscriptions exists only when the context has a `ProcessEngine` bean (without one the connections and the delegate still work, but no subscription starts). The lifecycle starts the subscriptions once the context is complete (`SmartLifecycle` phase `Integer.MAX_VALUE - 1000`), that is after the embedded web server has started listening. The subscriptions start one after another, and each startup check (below) can take up to `startup-timeout` plus 3 seconds; a check that fails (Event Hubs or Blob storage unreachable at boot, a missing event hub) stops the application, after its HTTP port was already open for that time. Health checks that probe the port see the application up during that window.
 
-Shared engine: put `azure-eventhubs-connector` and its dependencies (`azure-messaging-eventhubs`, `azure-messaging-eventhubs-checkpointstore-blob`, `azure-identity`, the Azure Storage Blob client, Reactor, Netty, Proton-J) into the shared `lib/`. The plugin's connections and subscriptions are objects, so the engine's `bpm-platform.xml` cannot configure them: register the plugin in code. The Azure SDK brings its own Reactor, Netty and Proton-J versions; it uses the Jackson of the engine.
+Shared engine: put `azure-eventhubs-connector` and its dependencies (`azure-messaging-eventhubs`, `azure-messaging-eventhubs-checkpointstore-blob`, `azure-identity`, the Azure Storage Blob client, Reactor, Netty, Proton-J) into the shared `lib/`. The plugin's connections and subscriptions are objects, and the engine's `bpm-platform.xml` converts plugin properties only to `int`, `long`, `float` and `boolean`, so they cannot be set there: add a small subclass of `AzureEventHubsConnectorPlugin` whose constructor calls `setConnections` and `setSubscriptions`, and name that class in `bpm-platform.xml`, where the plain settings (`shutdownTimeoutMillis`, `stringVariableLimit`, `autoStartConsumers`, `registerDelegateBeans`, `defaultConnection`) can be set as properties. The connector finds its connections through the plugin of the engine that runs the task, so several engines in one JVM work. `SharedEnginePluginTest` registers such a subclass the way the container does.
+
+```java
+public class TelemetryEventHubsPlugin extends AzureEventHubsConnectorPlugin {
+    public TelemetryEventHubsPlugin() {
+        AzureConnectionConfig azure = new AzureConnectionConfig();
+        azure.setConnectionString(System.getenv("EVENTHUBS_CONNECTION_STRING"));
+        azure.setCheckpointConnectionString(System.getenv("CHECKPOINT_STORAGE_CONNECTION_STRING"));
+        setConnections(Map.of("azure", azure));
+        setSubscriptions(List.of(InboundSubscription.builder("readings")
+            .eventHub("telemetry").startProcess("cold-chain").businessKey("$.shipmentId").build()));
+    }
+}
+```
+
+```xml
+<plugin>
+  <class>com.example.TelemetryEventHubsPlugin</class>
+  <properties>
+    <property name="shutdownTimeoutMillis">30000</property>
+  </properties>
+</plugin>
+```
+
+Register the `ConnectProcessEnginePlugin` in the same engine for the `eventhubs-send` connector. The Azure SDK brings its own Reactor, Netty and Proton-J versions; it uses the Jackson of the engine. In an application server that provides other versions, use the isolation of the server's module system.
 
 ## Usage
 
@@ -101,7 +125,7 @@ Output parameters: `deliveryMode`, `destination` (for example `event hub 'alerts
 
 ### Delegate
 
-`operaton:delegateExpression="${eventHubsSend}"` (Spring bean from the starter, expression bean registered by the plugin on plain engines), or `operaton:class` with `EventHubsSendDelegate`. The parameters are the connector's, read from the task's input parameters; the id of a single event is written to `<resultPrefix>MessageId`, the count of a batch to `<resultPrefix>Count` (`resultPrefix`, default `eventHubs`).
+`operaton:delegateExpression="${eventHubsSend}"` (Spring bean from the starter, expression bean registered by the plugin on plain engines), or `operaton:class` with `EventHubsSendDelegate`. The parameters are the connector's, read from the task's input parameters; the id of a single event is written to `<resultPrefix>MessageId`, the count of a batch to `<resultPrefix>Count` (`resultPrefix`, default `eventHubs`). Other local variables are ignored, except that a local variable named like a credential or endpoint (`token`, `password`, `secret`, `url`, `connectionString`, `connection-string`, `checkpointConnectionString`, `fullyQualifiedNamespace`, `sharedAccessKey`, `accountKey`, in any case) fails the task with a message that names the variable, never its value: credentials come from the connection's configuration only. The connector refuses the same names as parameters.
 
 ### Receive: subscriptions
 
@@ -122,7 +146,7 @@ Values come from **source expressions**:
 | `eventHub`, `consumerGroup`, `partitionId` | where the event was read |
 | `sequenceNumber`, `offset` | the position in its partition (number, text) |
 | `enqueuedTime` | the time Event Hubs enqueued the event, epoch milliseconds |
-| `property:<name>` | an application property as text |
+| `property:<name>` | an application property as text: strings, numbers and booleans as their text, a UUID in its canonical form (`123e4567-e89b-12d3-a456-426614174000`), an AMQP timestamp as ISO-8601 in UTC (`2026-12-23T10:15:30Z`, milliseconds when not zero: `2026-12-23T10:15:30.250Z`). A correlation key compares this text with the process variable, so the variable must hold the same text (`uuid.toString()`, `instant.toString()`) |
 | `$`, `$.a.b[0]`, `$['a.b']` | a path in the JSON body: text, number or boolean for scalars, compact JSON text for objects and arrays |
 | `const:<text>` | a constant |
 
@@ -136,7 +160,7 @@ Failure handling (`on-failure`):
 - An event body over `max-body-bytes` (default and maximum 1 MiB, the largest event Event Hubs accepts) is poison; it is not decoded.
 - **Start position.** A consumer group without checkpoint starts at the end of each partition (`start-position: latest`, the SDK default); set `earliest` to read what is already in the hub.
 - **Rebalancing and several instances.** Partitions are shared between all consumers of the same consumer group and checkpoint container (the Event Hubs client balances them through ownership blobs); `load-balancing-interval` and `ownership-expiration` tune it. Use one consumer group per independent consumer.
-- **Shutdown** stops receiving; the round in progress finishes (up to `shutdown-timeout`, after which the stop goes on and logs a WARN); an event in its retry backoff is abandoned and its partition is not checkpointed, so it is delivered again by the next owner. The Event Hubs client may report a round it could no longer hand over while it stops (`RejectedExecutionException`, "Scheduler unavailable"): that is logged at WARN, not counted as an error, and those events are delivered again after the restart.
+- **Shutdown** stops receiving; the round in progress finishes (up to `shutdown-timeout`, after which the stop goes on and logs a WARN; when the stop gives up, or the stopping thread is interrupted, the events of the round behind the one in the engine are not handed to the engine and the round is not checkpointed, so they are delivered again by the next owner); an event in its retry backoff is abandoned and its partition is not checkpointed, so it is delivered again by the next owner. The Event Hubs client may report a round it could no longer hand over while it stops (`RejectedExecutionException`, "Scheduler unavailable"): that is logged at WARN, not counted as an error, and those events are delivered again after the restart.
 
 ### Long texts and the string-variable-limit
 
@@ -144,7 +168,7 @@ A string variable is stored in a column of 2000 characters on Oracle and 4000 on
 
 ## Configuration
 
-Spring Boot properties `operaton.extensions.connector.azure-eventhubs.*` (the plugin's setters have the same names in camel case, see `AzureEventHubsConnectorPlugin`). Credentials come from configuration only (environment, secrets) and are never logged, never part of an exception message or `toString`.
+Spring Boot properties `operaton.extensions.connector.azure-eventhubs.*`. On a plain engine the connections (`AzureConnectionConfig`, the setters are the camel-case names of the `connections.<name>.*` properties) and the subscriptions (`InboundSubscription.builder`, the camel-case names of the `subscriptions[n].*` properties) are objects handed to the plugin; the plugin's own setters are in the table after this one, and `consumer.shutdown-timeout` is `setShutdownTimeoutMillis` there, in milliseconds. Credentials come from configuration only (environment, secrets) and are never logged, never part of an exception message or `toString`.
 
 | Property | Default | Meaning |
 |---|---|---|
@@ -165,7 +189,7 @@ Spring Boot properties `operaton.extensions.connector.azure-eventhubs.*` (the pl
 | `connections.<name>.checkpoint-blob-endpoint` | | `https://<account>.blob.core.windows.net`; authenticates with Entra ID (`DefaultAzureCredential`); must be https |
 | `connections.<name>.checkpoint-container` | `operaton-eventhubs-checkpoints` | default blob container of the connection's subscriptions |
 | `connections.<name>.create-checkpoint-container` | `true` | create the container at startup when missing; `false` fails the start instead |
-| `consumer.shutdown-timeout` | `30s` | wait for the round in progress on stop |
+| `consumer.shutdown-timeout` | `30s` | wait for the round in progress on stop, `1ms` to `5m`; a value outside (zero, negative, longer) stops the application at startup |
 | `subscriptions[n].name` | required | unique name (threads, logs); two subscriptions with one name stop the start |
 | `subscriptions[n].connection` | default | connection |
 | `subscriptions[n].event-hub` | required | the event hub to consume |
@@ -190,6 +214,20 @@ Spring Boot properties `operaton.extensions.connector.azure-eventhubs.*` (the pl
 | `subscriptions[n].deduplicate` | `true` | drop an event whose `eventHubsEventId` already started an instance (`start-process`, `start-by-message`) |
 | `subscriptions[n].load-balancing-interval` | SDK default | how often the consumer balances partitions |
 | `subscriptions[n].ownership-expiration` | SDK default | when a silent consumer loses its partitions |
+| `subscriptions[n].checkpoint-timeout` | `30s` | longest storing the checkpoint of a round may take, `1s` to `10m`; a slower checkpoint fails the round, which is not checkpointed and delivered again |
+
+Plain-engine settings of `AzureEventHubsConnectorPlugin` (also `bpm-platform.xml` properties, see Installation):
+
+| Setter | Type | Default | Meaning |
+|---|---|---|---|
+| `setConnections` | `Map<String, AzureConnectionConfig>` | | the connections by name, as `connections.<name>.*` |
+| `setDefaultConnection` | `String` | | as `default-connection` |
+| `setSubscriptions` | `List<InboundSubscription>` | none | as `subscriptions[n].*` |
+| `setStringVariableLimit` | `int` | `2000` | as `string-variable-limit`, 1 to 4000 |
+| `setShutdownTimeoutMillis` | `long` | `30000` | as `consumer.shutdown-timeout`, in milliseconds, 1 to 300000; another value is refused by the setter |
+| `setAutoStartConsumers` | `boolean` | `true` | start the consumers when the engine has been built; `false` to start them yourself with `startConsumers(processEngine)`, for example after the deployments (the Spring Boot starter sets `false` and starts them when the context is complete) |
+| `setRegisterDelegateBeans` | `boolean` | `true` | expose the delegate as the expression bean `eventHubsSend` through the engine's `beans` map; set `false` where expressions resolve beans from a container (the starter does: the bean comes from the Spring context) |
+| `setDeliveryFailureHandler` | `DeliveryFailureHandler` | logs at ERROR | called on a client thread with each after-commit send that failed after the commit; it must not block |
 
 Invalid configuration (no connection, both credentials, a malformed value, a subscription that mixes the settings of two actions, two subscriptions with one name or on the same partitions) stops the application at startup, as does an event hub or checkpoint container that does not exist or cannot be read.
 
@@ -208,9 +246,13 @@ Verified in CI against these Operaton versions: the CI matrix is derived from `c
 | 2.1 | 2.1.x (latest patch) |
 | 2.2 | 2.2.x (latest patch) |
 
+The tests run against the Azure Event Hubs emulator 2.2.1 with Azurite 3.38.0 (Azure SDK for Java BOM 1.3.10: azure-messaging-eventhubs 5.22.1).
+
 ## Example
 
 [`example/`](example/): a cold-chain monitor. Temperature readings from the event hub `telemetry` start one process instance each; a reading above 8 °C sends an alert to the event hub `alerts` after the commit and waits for the inspector's report from the event hub `inspections`, which is correlated by the shipment id.
+
+Run it from `connectors/azure-eventhubs` with `docker compose -f example/compose.yaml up -d --wait`, `./mvnw install -Dmaven.test.skip` and `./mvnw -pl example spring-boot:run`; see its [README](example/README.md).
 
 ## Development
 
@@ -231,7 +273,10 @@ Why this is not covered by `azure-service-bus` or `kafka`: Event Hubs consumers 
 Design notes and best-guess decisions:
 
 - **Source and licence.** Fresh implementation on the Azure SDK for Java (`azure-messaging-eventhubs` 5.22.1, `azure-messaging-eventhubs-checkpointstore-blob` 1.22.1, `azure-identity`, all MIT; versions from the `azure-sdk-bom`). The structure (plugin, connection registry, after-commit sender, source expressions) follows the Service Bus connector; the consumer's loop follows the Kafka connector (consume, hand to the engine, commit the position afterwards).
-- **Checkpoint after commit.** The consumer uses `EventProcessorClient` with `BlobCheckpointStore` and `processEventBatch`; it calls `updateCheckpoint()` only after the engine call of the last event of the round returned.
+- **Checkpoint after commit.** The consumer uses `EventProcessorClient` with `BlobCheckpointStore` and `processEventBatch`; it stores the checkpoint only after the engine call of the last event of the round returned, with `updateCheckpointAsync().block(checkpoint-timeout)`: the SDK's `updateCheckpoint()` is the same call blocked without a bound, and a Blob storage that does not answer would hold the partition and the shutdown for ever.
+- **Lost partitions.** A `processPartitionClose` handler counts the partitions this instance lost (`CloseReason.LOST_PARTITION_OWNERSHIP`); a round that started before the loss stops before its next event or retry and is not checkpointed (`PartitionLostException`, not counted as an error). The handler is called by the client; a round that is inside an engine call finishes that call first.
+- **The event id is a plain string variable.** `eventHubsEventId` does not go through `LongText`: the duplicate check queries it with `variableValueEquals`, which no JSON object value matches. So a deduplicating start route whose longest possible id (connection, subscription, event hub and consumer group names, a partition id of 10 and a sequence number of 20 characters, 5 separators) is longer than the `string-variable-limit` is refused when its consumer is built, naming the subscription; shorten the names or set `deduplicate: false`.
+- **A missing sequence number fails loudly.** The service sets it on every event it delivers; an event without one fails the round with `IllegalStateException` (partition and subscription named) instead of being handled under a made-up number that deduplication would treat as an id.
 - **Failed events are retried in place** (BLOCK) because Event Hubs cannot hold a single event back; `SKIP` is opt-in and logged. Both are decisions, not SDK behaviour.
 - **Duplicates.** Deduplication uses a process variable and a runtime plus history query; it covers a crash between commit and checkpoint and a restart. It does not cover two instances racing on the same event: partition ownership does not prevent that during a rebalance, when the old owner can still be handling a round that the new owner reads again from the last checkpoint. It also needs a history level that keeps variables (see Delivery semantics).
 - **Default start position LATEST** (the SDK's), tests and the example use `earliest`.
@@ -239,6 +284,7 @@ Design notes and best-guess decisions:
 - **Batches.** The after-commit events of one command with the same hub and partition key go in `EventDataBatch` runs; a run that exceeds the batch size is split and keeps its order.
 - **No blocking in the `COMMITTED` listener.** The listener only starts the asynchronous send; `AfterCommitFailureTest` shows the commit returns at once while the namespace does not answer.
 - **Failures never carry process data.** Exception messages name destinations, ids, the AMQP error condition or the exception class, never payloads, property values, keys or connection strings.
+- **Connector id `eventhubs-send`** is not `<name>-<operation>` (`azure-eventhubs-send`): it matches the sibling `servicebus-send` of the Azure Service Bus connector, which drops the vendor prefix the same way, so the two Azure connectors read alike in a model that uses both; the README, tests and example use this id.
 - **Entra ID** (`fully-qualified-namespace`, `checkpoint-blob-endpoint`) uses `DefaultAzureCredential`. Covered offline: `EntraIdClientsTest` builds the producer, the processor and the checkpoint blob client from a namespace configuration with a token credential and no connection string, and checks that no connection string is involved. Not covered: a real token exchange and a connection to a namespace with it (the emulator accepts only a connection string), so whether the credential chain finds an identity in your environment shows only when the application starts.
 
 Known limitations:
@@ -253,4 +299,17 @@ Known limitations:
 
 ### Internal API
 
-The connector uses no non-public engine API except one: the `correlate-message` action restricts the engine's `MessageCorrelationBuilder` to waiting executions with `MessageCorrelationBuilderImpl#executionsOnly()` (a non-public engine class with the same signature in 2.0, 2.1 and 2.2), so that a correlation never starts a process. At startup a correlating subscription checks that the engine's builder is a `MessageCorrelationBuilderImpl` and fails the start otherwise (`MessageHandler#verifyEngine`), instead of failing every event.
+The connector uses these engine-internal types in `src/main` (checked with `grep -rnE "import (static )?org\.operaton\.[a-z.]*\.impl\." */src/main --include='*.java'` and a search for the bare `impl.` prefix; the starter uses none). The behaviour that depends on them is tested on every supported minor (2.0, 2.1, 2.2).
+
+| Type | Used for | Public alternative considered | Whitelisted |
+|---|---|---|---|
+| `org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin` | base class of `AzureEventHubsConnectorPlugin` | none: the plugin mechanism has no public base class | pre-approved (`CODE-6`) |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin` | walking the engine's plugins to find this plugin (`AzureConnectionRegistry#current`) | none | pre-approved (`CODE-6`) |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl` | plugin hooks; the engine's `beans` map for the delegate bean; whether a JSON serializer exists for long texts (`LongText`, `MessageHandler`, the delegate) | none | pre-approved (`CODE-6`) |
+| `org.operaton.bpm.engine.impl.cfg.CompositeProcessEnginePlugin` | finding this plugin inside a composite plugin (`AzureConnectionRegistry#current`) | none: the composite has no public interface | no (not yet asked) |
+| `org.operaton.bpm.engine.impl.context.Context` | the configuration and command context of the running command (`AzureConnectionRegistry#current`, the delegate, `MessageSender`) and the BPMN execution of a connector call (`SendConnector`) | none: a connector and a delegate get no engine handle otherwise | no (not yet asked) |
+| `org.operaton.bpm.engine.impl.context.BpmnExecutionContext` | the execution of a connector call, for the process properties of the event (`SendConnector`) | none: Connect hands a connector no execution | no (not yet asked) |
+| `org.operaton.bpm.engine.impl.interceptor.CommandContext`, `CommandContextListener` | collecting the after-commit events of one command into one ordered batch, and dropping the batch when the command closes or fails (`MessageSender`) | none: the public API has no command lifecycle hook | no (not yet asked) |
+| `org.operaton.bpm.engine.impl.cfg.TransactionState` | sending on `COMMITTED` (`MessageSender`) | none: the transaction listener API is internal | no (not yet asked) |
+| `org.operaton.bpm.engine.impl.MessageCorrelationBuilderImpl` | `executionsOnly()` for `correlate-message`, so that a correlation never starts a process; checked at startup (`MessageHandler#verifyEngine`), which fails the start when the engine's builder is another class | none: the public `MessageCorrelationBuilder` has no such switch | no (not yet asked) |
+| `org.operaton.connect.impl.AbstractConnector`, `AbstractRequestInvocation`, `AbstractConnectorRequest`, `AbstractConnectorResponse` | the `eventhubs-send` connector, its request and response (`connector/`) | none: Connect's SPI offers these base classes for connectors, as every connector of this repository uses them | no (not yet asked) |

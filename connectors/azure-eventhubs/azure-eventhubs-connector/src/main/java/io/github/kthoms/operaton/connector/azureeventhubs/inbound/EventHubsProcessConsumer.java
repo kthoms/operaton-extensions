@@ -8,6 +8,8 @@ import com.azure.messaging.eventhubs.EventData;
 import com.azure.messaging.eventhubs.EventProcessorClient;
 import com.azure.messaging.eventhubs.EventProcessorClientBuilder;
 import com.azure.messaging.eventhubs.checkpointstore.blob.BlobCheckpointStore;
+import com.azure.messaging.eventhubs.models.CloseContext;
+import com.azure.messaging.eventhubs.models.CloseReason;
 import com.azure.messaging.eventhubs.models.ErrorContext;
 import com.azure.messaging.eventhubs.models.EventBatchContext;
 import com.azure.messaging.eventhubs.models.EventPosition;
@@ -22,6 +24,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
@@ -48,9 +52,14 @@ import org.slf4j.LoggerFactory;
  * {@link FailureHandling#BLOCK} that goes on until it works or the consumer stops; with {@link FailureHandling#SKIP}
  * the event is logged at ERROR and skipped after {@code maxAttempts} (at once when it does not fit the mapping).
  *
+ * <p><b>Lost partitions.</b> When the client reports that this instance lost the ownership of a partition (another
+ * instance took it over), a round of that partition that is still running stops before its next event or retry and is
+ * never checkpointed: an older position must not overwrite the checkpoint of the new owner.
+ *
  * <p>{@link #start()} fails loudly: the correlation of the engine, the event hub and consumer group and the checkpoint
  * container are checked first. {@link #close()} stops the handling gracefully: events in the engine finish, and no
- * event after them is read. Thread-safe.
+ * event after them is read; when it gives up after the shutdown timeout (or is interrupted), the rest of the round
+ * does not reach the engine and is not checkpointed. Thread-safe.
  */
 public final class EventHubsProcessConsumer implements AutoCloseable {
 
@@ -74,6 +83,18 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
         }
     }
 
+    /**
+     * Thrown out of a handling round whose partition this instance lost to another owner; the round is not
+     * checkpointed.
+     */
+    static final class PartitionLostException extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
+        PartitionLostException(String message) {
+            super(message, null, false, false);
+        }
+    }
+
     private final InboundSubscription subscription;
     private final AzureConnection connection;
     private final MessageHandler handler;
@@ -86,6 +107,11 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
     private volatile boolean stopping;
     /** Set when close() gave up waiting for a round: that round must not checkpoint any more. */
     private volatile boolean abandoned;
+    /**
+     * Per partition, how often this instance lost its ownership. A round remembers the count it started with; when it
+     * changed, the partition was lost meanwhile (even if this instance owns it again) and the round must stop.
+     */
+    private final ConcurrentMap<String, Long> partitionLosses = new ConcurrentHashMap<>();
     /** Released by {@link #close()}: ends every retry backoff at once. */
     private final CountDownLatch stopSignal = new CountDownLatch(1);
 
@@ -204,6 +230,7 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
                 .checkpointStore(new BlobCheckpointStore(container))
                 .processEventBatch(this::onBatch, subscription.maxBatchSize(), subscription.maxWaitTime())
                 .processError(this::onError)
+                .processPartitionClose(this::onPartitionClose)
                 .initialPartitionEventPosition(partition -> subscription.startPosition() == StartPosition.EARLIEST
                         ? EventPosition.earliest()
                         : EventPosition.latest());
@@ -274,8 +301,53 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
     }
 
     /** One round of events of a partition, called by the client on the thread of the partition. */
-    private void onBatch(EventBatchContext context) {
-        handleEvents(context.getPartitionContext().getPartitionId(), context.getEvents(), context::updateCheckpoint);
+    void onBatch(EventBatchContext context) {
+        String partitionId = context.getPartitionContext().getPartitionId();
+        handleEvents(partitionId, context.getEvents(), () -> checkpoint(context, partitionId));
+    }
+
+    /**
+     * Stores the checkpoint of the round, waiting at most {@link InboundSubscription#checkpointTimeout()}: the SDK's
+     * {@code updateCheckpoint()} blocks without a bound, and a Blob storage that does not answer would hold the
+     * partition (and {@link #close()}) for ever. A checkpoint that fails or times out fails the round: it is not
+     * checkpointed, so its events are delivered again.
+     *
+     * @throws AzureEventHubsException naming the subscription, the partition and the reason
+     */
+    private void checkpoint(EventBatchContext context, String partitionId) {
+        try {
+            context.updateCheckpointAsync().block(subscription.checkpointTimeout());
+        } catch (RuntimeException e) {
+            throw new AzureEventHubsException(
+                    "Subscription '" + subscription.name() + "' cannot store the checkpoint of partition " + partitionId
+                            + " of event hub '" + subscription.eventHub() + "' within checkpoint-timeout "
+                            + subscription.checkpointTimeout() + ": " + Failures.reason(e)
+                            + "; the round is delivered again",
+                    e);
+        }
+    }
+
+    /**
+     * The client closed the processing of a partition. When the ownership was lost, a round of the partition that is
+     * still running (a {@link FailureHandling#BLOCK} retry) stops without a checkpoint.
+     */
+    void onPartitionClose(CloseContext context) {
+        String partitionId = context.getPartitionContext().getPartitionId();
+        if (context.getCloseReason() == CloseReason.LOST_PARTITION_OWNERSHIP) {
+            partitionLosses.merge(partitionId, 1L, Long::sum);
+            LOG.warn(
+                    "Subscription '{}' lost partition {} of event hub '{}' to another owner; a round of it still"
+                            + " running stops without a checkpoint",
+                    subscription.name(),
+                    partitionId,
+                    subscription.eventHub());
+        } else {
+            LOG.debug(
+                    "Subscription '{}' closed partition {} ({})",
+                    subscription.name(),
+                    partitionId,
+                    context.getCloseReason());
+        }
     }
 
     /**
@@ -289,7 +361,7 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
         }
         List<Pending> round = new ArrayList<>(events.size());
         for (EventData event : events) {
-            long sequenceNumber = event.getSequenceNumber() == null ? -1 : event.getSequenceNumber();
+            long sequenceNumber = sequenceNumber(partitionId, event);
             round.add(new Pending(
                     subscription.eventHub(), partitionId, sequenceNumber, () -> toMessage(partitionId, event)));
         }
@@ -310,6 +382,22 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
         handleRound(round, checkpoint);
     }
 
+    /**
+     * The sequence number of a received event. The service sets it on every event it delivers; an event without one
+     * cannot be identified (deduplication, logs) and fails the round loudly instead of being handled under a made-up
+     * number.
+     *
+     * @throws IllegalStateException naming the partition and the subscription
+     */
+    private long sequenceNumber(String partitionId, EventData event) {
+        Long sequenceNumber = event.getSequenceNumber();
+        if (sequenceNumber == null) {
+            throw new IllegalStateException("event without sequence number in partition " + partitionId
+                    + " of subscription '" + subscription.name() + "'");
+        }
+        return sequenceNumber;
+    }
+
     private void handleRound(List<Pending> round, Runnable checkpoint) {
         synchronized (lock) {
             if (stopping) {
@@ -319,9 +407,18 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
         }
         HANDLING.set(this);
         try {
+            String partitionId = round.isEmpty() ? null : round.get(0).partitionId();
+            long losses = losses(partitionId);
             for (Pending event : round) {
-                handleWithRetry(event);
+                if (abandoned) {
+                    // close() stopped waiting: whatever this round hands to the engine now can never be checkpointed,
+                    // so every further event would be a certain duplicate
+                    throw new StoppingException();
+                }
+                requireOwned(partitionId, losses);
+                handleWithRetry(event, partitionId, losses);
             }
+            requireOwned(partitionId, losses);
             if (abandoned) {
                 // close() stopped waiting: another owner may have checkpointed further, an older position must not
                 // overwrite it; the round is delivered again (duplicates are dropped by the start routes)
@@ -340,6 +437,20 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
         }
     }
 
+    private long losses(String partitionId) {
+        return partitionId == null ? 0L : partitionLosses.getOrDefault(partitionId, 0L);
+    }
+
+    /**
+     * @throws PartitionLostException when this instance lost the partition since the round started
+     */
+    private void requireOwned(String partitionId, long lossesAtStart) {
+        if (losses(partitionId) != lossesAtStart) {
+            throw new PartitionLostException("Subscription '" + subscription.name() + "' lost partition " + partitionId
+                    + " while a round of it ran: the round stops without a checkpoint, the new owner reads it again");
+        }
+    }
+
     /** Converts the event; a failure makes it poison (a conversion fails the same way every time). */
     private static InboundMessage convert(Pending event) {
         try {
@@ -352,7 +463,7 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
         }
     }
 
-    private void handleWithRetry(Pending event) {
+    private void handleWithRetry(Pending event, String partitionId, long lossesAtStart) {
         int attempt = 0;
         Duration backoff = subscription.retryBackoff();
         while (true) {
@@ -411,6 +522,7 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
             if (!pause(backoff)) {
                 throw new StoppingException();
             }
+            requireOwned(partitionId, lossesAtStart);
             backoff = backoff.multipliedBy(2).compareTo(subscription.maxRetryBackoff()) > 0
                     ? subscription.maxRetryBackoff()
                     : backoff.multipliedBy(2);
@@ -442,7 +554,7 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
                 subscription.eventHub(),
                 subscription.consumerGroup(),
                 partitionId,
-                event.getSequenceNumber() == null ? -1 : event.getSequenceNumber(),
+                sequenceNumber(partitionId, event),
                 event.getOffsetString(),
                 body,
                 bodyBytes,
@@ -458,6 +570,11 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
         Throwable failure = context.getThrowable();
         if (failure instanceof StoppingException) {
             LOG.debug("Subscription '{}' abandoned a round while stopping", subscription.name());
+            return;
+        }
+        if (failure instanceof PartitionLostException) {
+            // logged at WARN by onPartitionClose; the round was not checkpointed
+            LOG.debug("Subscription '{}': {}", subscription.name(), failure.getMessage());
             return;
         }
         if (stopping && rejectedByStoppingClient(failure)) {
@@ -558,6 +675,12 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
                     TimeUnit.NANOSECONDS.timedWait(lock, left);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
+                    // close() stops waiting without the round: as after the timeout, the round must not checkpoint
+                    abandoned = true;
+                    LOG.warn(
+                            "Subscription '{}': interrupted while waiting for the event in progress; stopping anyway"
+                                    + " (it is delivered again after the restart)",
+                            subscription.name());
                     break;
                 }
             }

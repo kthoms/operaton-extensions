@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.azureeventhubs.spring;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.kthoms.operaton.connector.azureeventhubs.AzureConnectionConfig;
 import io.github.kthoms.operaton.connector.azureeventhubs.AzureConnectionRegistry;
@@ -226,6 +227,7 @@ class AzureEventHubsConnectorAutoConfigurationTest {
                         P + "subscriptions[0].deduplicate=false",
                         P + "subscriptions[0].load-balancing-interval=15s",
                         P + "subscriptions[0].ownership-expiration=2m",
+                        P + "subscriptions[0].checkpoint-timeout=45s",
                         P + "subscriptions[1].name=alerts",
                         P + "subscriptions[1].event-hub=alerts-hub",
                         P + "subscriptions[1].action=correlate-message",
@@ -263,6 +265,7 @@ class AzureEventHubsConnectorAutoConfigurationTest {
                     assertThat(s.deduplicate()).isFalse();
                     assertThat(s.loadBalancingInterval()).isEqualTo(Duration.ofSeconds(15));
                     assertThat(s.ownershipExpiration()).isEqualTo(Duration.ofMinutes(2));
+                    assertThat(s.checkpointTimeout()).isEqualTo(Duration.ofSeconds(45));
 
                     InboundSubscription a = properties.getSubscriptions().get(1).toSubscription();
                     assertThat(a.action()).isEqualTo(InboundAction.CORRELATE_MESSAGE);
@@ -278,12 +281,63 @@ class AzureEventHubsConnectorAutoConfigurationTest {
                     assertThat(a.bodyFormat()).isEqualTo(BodyFormat.JSON);
                     assertThat(a.connection()).isNull();
                     assertThat(a.checkpointContainer()).isNull();
+                    assertThat(a.checkpointTimeout()).isEqualTo(Duration.ofSeconds(30));
 
                     InboundSubscription m = properties.getSubscriptions().get(2).toSubscription();
                     assertThat(m.action()).isEqualTo(InboundAction.START_BY_MESSAGE);
 
                     assertThat(properties.getConsumer().getShutdownTimeout()).isEqualTo(Duration.ofSeconds(3));
                 });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"-1s", "0s", "301s", "PT5M0.001S", "PT-1000000000H"})
+    void aShutdownTimeoutOutsideOneMillisecondToFiveMinutesStopsTheApplicationAtStartup(String timeout) {
+        runner.withPropertyValues(connection(P + "consumer.shutdown-timeout=" + timeout))
+                .run(context -> assertThat(context.getStartupFailure())
+                        .hasStackTraceContaining(
+                                "operaton.extensions.connector.azure-eventhubs.consumer.shutdown-timeout must be"
+                                        + " between 1ms and 5m, was "));
+    }
+
+    @Test
+    void aNullShutdownTimeoutIsRefusedNamingTheProperty() {
+        // property binding keeps the default for an empty value; a null can only come from code
+        AzureEventHubsConnectorProperties properties = new AzureEventHubsConnectorProperties();
+        properties.getConsumer().setShutdownTimeout(null);
+        AzureConnectionConfig config = new AzureConnectionConfig();
+        config.setConnectionString(CONNECTION_STRING);
+        config.setEmulator(true);
+        AzureConnectionRegistry registry =
+                new AzureConnectionRegistry(java.util.Map.of("main", config), null, (m, f) -> {});
+        try {
+            assertThatThrownBy(() -> new AzureEventHubsConnectorAutoConfiguration()
+                            .azureEventHubsConnectorPlugin(registry, properties))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("operaton.extensions.connector.azure-eventhubs.consumer.shutdown-timeout must be"
+                            + " between 1ms and 5m, was null");
+        } finally {
+            registry.close();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1ms", "5m"})
+    void aShutdownTimeoutAtTheBoundsIsAccepted(String timeout) {
+        runner.withPropertyValues(connection(P + "consumer.shutdown-timeout=" + timeout))
+                .run(context -> assertThat(context).hasNotFailed().hasSingleBean(AzureEventHubsConnectorPlugin.class));
+    }
+
+    @Test
+    void aCheckpointTimeoutOutsideItsBoundsStopsTheApplicationAtStartup() {
+        runner.withPropertyValues(connection(
+                        P + "subscriptions[0].name=orders",
+                        P + "subscriptions[0].event-hub=h",
+                        P + "subscriptions[0].action=start-process",
+                        P + "subscriptions[0].process-definition-key=p",
+                        P + "subscriptions[0].checkpoint-timeout=500ms"))
+                .run(context -> assertThat(context.getStartupFailure())
+                        .hasStackTraceContaining("checkpointTimeout must be between PT1S and PT10M, was PT0.5S"));
     }
 
     @Test

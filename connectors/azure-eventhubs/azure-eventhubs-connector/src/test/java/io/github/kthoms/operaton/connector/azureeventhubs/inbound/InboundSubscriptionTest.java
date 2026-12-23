@@ -173,4 +173,63 @@ class InboundSubscriptionTest {
                     .isEqualTo(good);
         }
     }
+
+    @Test
+    void theCheckpointTimeoutDefaultsTo30SecondsAndIsBoundedFrom1SecondTo10Minutes() {
+        assertThat(start().build().checkpointTimeout()).isEqualTo(Duration.ofSeconds(30));
+        assertThat(start().checkpointTimeout(Duration.ofSeconds(1)).build().checkpointTimeout())
+                .isEqualTo(Duration.ofSeconds(1));
+        assertThat(start().checkpointTimeout(Duration.ofMinutes(10)).build().checkpointTimeout())
+                .isEqualTo(Duration.ofMinutes(10));
+        for (Duration invalid : new Duration[] {
+            Duration.ofMillis(999),
+            Duration.ZERO,
+            Duration.ofSeconds(-1),
+            Duration.ofMinutes(10).plusMillis(1)
+        }) {
+            assertThatThrownBy(() -> start().checkpointTimeout(invalid).build())
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("checkpointTimeout must be between PT1S and PT10M, was " + invalid);
+        }
+        assertThatThrownBy(() -> start().checkpointTimeout(null).build())
+                .hasMessageContaining("checkpointTimeout must be between PT1S and PT10M, was null");
+    }
+
+    /** A start route whose longest event id has exactly {@code length} characters. */
+    private static InboundSubscription.Builder withLongestEventId(int length) {
+        // (default) / name / h / $Default / partition (10) / sequence number (20): 9 + 1 + 8 + 10 + 20 + 5 = 53
+        String name = "s".repeat(length - 53);
+        return InboundSubscription.builder(name).eventHub("h").startProcess("p");
+    }
+
+    @Test
+    void aDeduplicatingStartRouteWhoseEventIdCanExceedTheStringVariableLimitIsRefused() {
+        assertThat(MessageHandler.maxEventIdLength(withLongestEventId(100).build()))
+                .isEqualTo(100);
+        // at the limit: accepted
+        MessageHandler.checkEventIdFits(withLongestEventId(100).build(), 100);
+        // one over: refused, naming the subscription and both numbers
+        InboundSubscription over = withLongestEventId(101).build();
+        assertThatThrownBy(() -> MessageHandler.checkEventIdFits(over, 100))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("subscription '" + over.name() + "'")
+                .hasMessageContaining("up to 101 characters, more than the string-variable-limit 100");
+        // the same for start-by-message, through the handler the consumer builds
+        InboundSubscription byMessage = InboundSubscription.builder("s".repeat(48))
+                .eventHub("h")
+                .startByMessage("m")
+                .build();
+        assertThatThrownBy(() -> new MessageHandler(byMessage, null, null, 100, null))
+                .hasMessageContaining("more than the string-variable-limit 100");
+        // no event id is stored without deduplication, nor by a correlating route
+        MessageHandler.checkEventIdFits(
+                withLongestEventId(101).deduplicate(false).build(), 100);
+        MessageHandler.checkEventIdFits(
+                InboundSubscription.builder("s".repeat(100))
+                        .eventHub("h")
+                        .correlateMessage("m")
+                        .correlationKey("k", "$.k")
+                        .build(),
+                100);
+    }
 }

@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.connector.azureeventhubs.delegate;
 
 import io.github.kthoms.operaton.connector.azureeventhubs.AzureConnectionRegistry;
 import io.github.kthoms.operaton.connector.azureeventhubs.internal.LongText;
+import io.github.kthoms.operaton.connector.azureeventhubs.internal.Params;
 import io.github.kthoms.operaton.connector.azureeventhubs.internal.Values;
 import io.github.kthoms.operaton.connector.azureeventhubs.outbound.EventHubsSendAction;
 import io.github.kthoms.operaton.connector.azureeventhubs.outbound.OutboundMessage;
@@ -24,7 +25,9 @@ import org.operaton.bpm.engine.impl.context.Context;
  * Sends an event or a batch to an Event Hub ({@code eventhubs-send}); use as {@code
  * operaton:delegateExpression="${eventHubsSend}"} or {@code operaton:class}. It is the {@link JavaDelegate}
  * alternative to the connector and takes the same parameters, read from the service task's <em>input parameters</em>
- * ({@code operaton:inputOutput}, which are local variables of the activity); other local variables are ignored. For one
+ * ({@code operaton:inputOutput}, which are local variables of the activity); other local variables are ignored, except
+ * that a local variable named like a credential or endpoint ({@link Params#CREDENTIAL_NAMES}: {@code password},
+ * {@code connectionString}, ...) fails the task. For one
  * event the id it carries is written as the process variable {@code <resultPrefix>MessageId} (a longer text than the
  * {@code string-variable-limit} as a JSON object value, see {@link LongText}); for a batch the number of events is
  * written as {@code <resultPrefix>Count}. The prefix is the parameter {@code resultPrefix}, default {@code eventHubs}.
@@ -67,6 +70,9 @@ public class EventHubsSendDelegate implements JavaDelegate {
 
     @Override
     public void execute(DelegateExecution execution) {
+        // a local variable named like a credential (password, connectionString, ...) is refused, not ignored: the
+        // connection's credentials come from configuration only, and the model must not carry them
+        Params.refuseCredentialNames(EventHubsSendAction.ID, execution.getVariableNamesLocal());
         Map<String, Object> parameters = new HashMap<>();
         for (String name : PARAMETERS) {
             if (execution.hasVariableLocal(name)) {

@@ -38,7 +38,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
 /**
- * The cold-chain process end to end: a temperature reading in from Event Hubs, the process on PostgreSQL, an alert out
+ * The cold-chain process end to end (warm reading and inspection, reading in range, spoiled shipment): a temperature reading in from Event Hubs, the process on PostgreSQL, an alert out
  * to Event Hubs after the commit, and the inspector's report correlated back in. The event hubs are the ones {@code
  * eventhubs/Config.json} declares, which {@code compose.yaml} mounts as well.
  */
@@ -139,6 +139,7 @@ class ColdChainIT {
                         .singleResult()
                         .getValue())
                 .isEqualTo("maria");
+        assertThat(endEvents(shipment)).containsExactly("endInspected");
     }
 
     @Test
@@ -154,6 +155,37 @@ class ColdChainIT {
                                 .count()
                         == 1);
         assertThat(readAlerts(shipment, Duration.ofSeconds(3))).isEmpty();
+        assertThat(endEvents(shipment)).containsExactly("endOk");
+    }
+
+    @Test
+    void aSpoiledReadingEndsAtTheErrorEndEventWithoutAnAlert() {
+        String shipment = "s-" + UUID.randomUUID();
+        send("telemetry", shipment, "{\"shipmentId\":\"%s\",\"temperature\":31}".formatted(shipment));
+
+        await().atMost(Duration.ofSeconds(90))
+                .until(() -> historyService
+                                .createHistoricProcessInstanceQuery()
+                                .processInstanceBusinessKey(shipment)
+                                .finished()
+                                .count()
+                        == 1);
+        assertThat(endEvents(shipment)).containsExactly("endSpoiled");
+        assertThat(readAlerts(shipment, Duration.ofSeconds(3))).isEmpty();
+    }
+
+    /** The ids of the end events the shipment's process instance reached. */
+    private List<String> endEvents(String shipment) {
+        String processInstanceId = historyService
+                .createHistoricProcessInstanceQuery()
+                .processInstanceBusinessKey(shipment)
+                .singleResult()
+                .getId();
+        return historyService.createHistoricActivityInstanceQuery().processInstanceId(processInstanceId).list().stream()
+                .filter(activity -> "noneEndEvent".equals(activity.getActivityType())
+                        || "errorEndEvent".equals(activity.getActivityType()))
+                .map(activity -> activity.getActivityId())
+                .toList();
     }
 
     private void send(String hub, String partitionKey, String body) {

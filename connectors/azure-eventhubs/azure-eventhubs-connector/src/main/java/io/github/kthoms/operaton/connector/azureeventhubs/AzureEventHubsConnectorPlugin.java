@@ -124,9 +124,33 @@ public class AzureEventHubsConnectorPlugin extends AbstractProcessEnginePlugin i
         this.subscriptions = List.copyOf(subscriptions);
     }
 
-    /** How long stopping the consumers waits for the message in progress, milliseconds; default 30000. */
+    /** The longest {@code shutdownTimeoutMillis}: 5 minutes, as the shutdown timeouts of the sibling connectors. */
+    public static final long MAX_SHUTDOWN_TIMEOUT_MILLIS = 300_000;
+
+    /**
+     * How long stopping the consumers waits for the round in progress, milliseconds, 1 to {@value
+     * #MAX_SHUTDOWN_TIMEOUT_MILLIS}; default 30000 ({@code consumer.shutdown-timeout} of the starter).
+     *
+     * @throws IllegalArgumentException for a value outside 1 to {@value #MAX_SHUTDOWN_TIMEOUT_MILLIS}: a zero or negative
+     *     wait would abandon every round in progress at once, a longer one holds the engine's shutdown
+     */
     public void setShutdownTimeoutMillis(long shutdownTimeoutMillis) {
-        this.shutdownTimeoutMillis = shutdownTimeoutMillis;
+        this.shutdownTimeoutMillis = checkShutdownTimeoutMillis(shutdownTimeoutMillis);
+    }
+
+    /**
+     * Checks a shutdown timeout ({@code consumer.shutdown-timeout}, {@code shutdownTimeoutMillis}).
+     *
+     * @return the timeout
+     * @throws IllegalArgumentException unless it is between 1 and {@value #MAX_SHUTDOWN_TIMEOUT_MILLIS} milliseconds
+     */
+    public static long checkShutdownTimeoutMillis(long shutdownTimeoutMillis) {
+        if (shutdownTimeoutMillis < 1 || shutdownTimeoutMillis > MAX_SHUTDOWN_TIMEOUT_MILLIS) {
+            throw new IllegalArgumentException(
+                    "consumer.shutdown-timeout (shutdownTimeoutMillis) must be between 1 ms and "
+                            + MAX_SHUTDOWN_TIMEOUT_MILLIS + " ms (5 minutes), was " + shutdownTimeoutMillis + " ms");
+        }
+        return shutdownTimeoutMillis;
     }
 
     /**

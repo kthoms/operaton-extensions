@@ -53,6 +53,52 @@ class MessageHandler {
         this.historyService = historyService;
         this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
         this.configuration = configuration;
+        checkEventIdFits(subscription, this.stringVariableLimit);
+    }
+
+    /** The longest partition id the event id is computed with: partition ids are decimal numbers of an {@code int}. */
+    static final int MAX_PARTITION_ID_LENGTH = 10;
+
+    /** The longest sequence number: a {@code long}, 19 digits, plus a sign. */
+    static final int MAX_SEQUENCE_NUMBER_LENGTH = 20;
+
+    /**
+     * The longest {@link InboundMessage#eventId event id} the subscription can produce: its connection, subscription,
+     * event hub and consumer group names are known, the partition id and the sequence number are counted at their
+     * longest.
+     */
+    static int maxEventIdLength(InboundSubscription subscription) {
+        String connection = subscription.connection() == null ? "(default)" : subscription.connection();
+        return connection.length()
+                + subscription.name().length()
+                + subscription.eventHub().length()
+                + subscription.consumerGroup().length()
+                + MAX_PARTITION_ID_LENGTH
+                + MAX_SEQUENCE_NUMBER_LENGTH
+                + 5; // the separators
+    }
+
+    /**
+     * Refuses, when the consumer is built, a deduplicating start route whose event id could be longer than the
+     * string-variable-limit. The id is stored as a plain string variable, not through {@link LongText}: the duplicate
+     * check queries it with {@code variableValueEquals}, which no JSON object value matches. A longer id would fail the
+     * engine call (the database column) on every delivery of the event.
+     *
+     * @throws IllegalArgumentException naming the subscription, the longest id and the limit
+     */
+    static void checkEventIdFits(InboundSubscription subscription, int stringVariableLimit) {
+        if (!subscription.deduplicate() || subscription.action() == InboundAction.CORRELATE_MESSAGE) {
+            return;
+        }
+        int longest = maxEventIdLength(subscription);
+        if (longest > stringVariableLimit) {
+            throw new IllegalArgumentException(("Event Hubs subscription '%s': the event id (variable %s, connection,"
+                            + " subscription, event hub and consumer group names, partition and sequence number) can"
+                            + " have up to %d characters, more than the string-variable-limit %d; shorten the names"
+                            + " or set deduplicate to false")
+                    .formatted(
+                            subscription.name(), InboundSubscription.EVENT_ID_VARIABLE, longest, stringVariableLimit));
+        }
     }
 
     void handle(InboundMessage message) {

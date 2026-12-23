@@ -6,14 +6,18 @@
              xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
              targetNamespace="http://operaton.org/extensions/azure-eventhubs/example">
   <message id="inspectionCompleted" name="inspection-completed"/>
+  <error id="shipmentSpoiled" name="Shipment spoiled" errorCode="shipment-spoiled"/>
   <process id="cold-chain" name="Cold chain" isExecutable="true" operaton:historyTimeToLive="30">
     <startEvent id="reading" name="Temperature reading received"/>
     <sequenceFlow id="f1" sourceRef="reading" targetRef="tooWarm"/>
-    <exclusiveGateway id="tooWarm" name="Above 8 °C?" default="fOk"/>
-    <sequenceFlow id="fWarm" name="yes" sourceRef="tooWarm" targetRef="alert">
+    <exclusiveGateway id="tooWarm" name="Temperature?" default="fOk"/>
+    <sequenceFlow id="fSpoiled" name="above 25 °C" sourceRef="tooWarm" targetRef="endSpoiled">
+      <conditionExpression>${temperature &gt; 25}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="fWarm" name="above 8 °C" sourceRef="tooWarm" targetRef="alert">
       <conditionExpression>${temperature &gt; 8}</conditionExpression>
     </sequenceFlow>
-    <sequenceFlow id="fOk" name="no" sourceRef="tooWarm" targetRef="endOk"/>
+    <sequenceFlow id="fOk" name="in range" sourceRef="tooWarm" targetRef="endOk"/>
     <serviceTask id="alert" name="Send alert to the alerts event hub">
       <extensionElements>
         <operaton:connector>
@@ -39,6 +43,9 @@
     <sequenceFlow id="f3" sourceRef="waitInspection" targetRef="endInspected"/>
     <endEvent id="endInspected" name="Inspected"/>
     <endEvent id="endOk" name="In range"/>
+    <endEvent id="endSpoiled" name="Spoiled">
+      <errorEventDefinition errorRef="shipmentSpoiled"/>
+    </endEvent>
   </process>
   <bpmndi:BPMNDiagram id="d1">
     <bpmndi:BPMNPlane id="p1" bpmnElement="cold-chain">
@@ -48,6 +55,8 @@
       <bpmndi:BPMNShape id="s_wait" bpmnElement="waitInspection"><dc:Bounds x="522" y="102" width="36" height="36"/></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="s_endInspected" bpmnElement="endInspected"><dc:Bounds x="622" y="102" width="36" height="36"/></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="s_endOk" bpmnElement="endOk"><dc:Bounds x="252" y="222" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="s_endSpoiled" bpmnElement="endSpoiled"><dc:Bounds x="252" y="12" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="eSpoiled" bpmnElement="fSpoiled"><di:waypoint x="270" y="95"/><di:waypoint x="270" y="48"/></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="e1" bpmnElement="f1"><di:waypoint x="188" y="120"/><di:waypoint x="245" y="120"/></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="eWarm" bpmnElement="fWarm"><di:waypoint x="295" y="120"/><di:waypoint x="360" y="120"/></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="eOk" bpmnElement="fOk"><di:waypoint x="270" y="145"/><di:waypoint x="270" y="222"/></bpmndi:BPMNEdge>

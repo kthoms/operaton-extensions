@@ -8,6 +8,9 @@ import com.fasterxml.jackson.core.JsonLocation;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
+import java.time.Instant;
+import java.util.Date;
+import java.util.UUID;
 
 /** Conversions between process values and text. Not API. */
 public final class Values {
@@ -36,8 +39,12 @@ public final class Values {
     }
 
     /**
-     * Text form of a process value: strings, numbers, booleans and enums as their text, byte arrays as UTF-8, Spin
-     * values through their own {@code toString()} (JSON/XML text), everything else (maps, lists, beans) as JSON.
+     * Text form of a process value or an AMQP application property: strings, numbers, booleans and enums as their
+     * text, a {@link UUID} in its canonical form ({@code 123e4567-e89b-12d3-a456-426614174000}), a {@link Date} (an
+     * AMQP timestamp) and an {@link Instant} as ISO-8601 in UTC ({@link Instant#toString()}, for example {@code
+     * 2026-12-23T10:15:30Z}), byte arrays as UTF-8, Spin values through their own {@code toString()} (JSON/XML text),
+     * everything else (maps, lists, beans) as JSON. A {@code property:} correlation key compares this text with the
+     * process variable, so the variable must hold the same text.
      *
      * @return the text, {@code null} for {@code null}
      * @throws IllegalArgumentException when the value cannot be written as JSON
@@ -52,6 +59,16 @@ public final class Values {
                 || value instanceof Character
                 || value instanceof Enum<?>) {
             return value.toString();
+        }
+        if (value instanceof UUID uuid) {
+            return uuid.toString();
+        }
+        if (value instanceof Date date) {
+            // getTime(), not toInstant(): java.sql.Date#toInstant() throws
+            return Instant.ofEpochMilli(date.getTime()).toString();
+        }
+        if (value instanceof Instant instant) {
+            return instant.toString();
         }
         if (value instanceof byte[] bytes) {
             return new String(bytes, java.nio.charset.StandardCharsets.UTF_8);

@@ -49,6 +49,15 @@ public final class InboundSubscription {
     public static final Duration DEFAULT_MAX_RETRY_BACKOFF = Duration.ofSeconds(30);
     public static final int DEFAULT_MAX_ATTEMPTS = 5;
 
+    /** The default of {@code checkpointTimeout}: how long storing the checkpoint of a round may take. */
+    public static final Duration DEFAULT_CHECKPOINT_TIMEOUT = Duration.ofSeconds(30);
+
+    /** The shortest {@code checkpointTimeout}: a Blob storage write takes longer than a few milliseconds. */
+    public static final Duration MIN_CHECKPOINT_TIMEOUT = Duration.ofSeconds(1);
+
+    /** The longest {@code checkpointTimeout}: a partition (and the stop) waits that long for a storage that hangs. */
+    public static final Duration MAX_CHECKPOINT_TIMEOUT = Duration.ofMinutes(10);
+
     private final String name;
     private final String connection;
     private final String eventHub;
@@ -74,6 +83,7 @@ public final class InboundSubscription {
     private final boolean deduplicate;
     private final Duration loadBalancingInterval;
     private final Duration ownershipExpiration;
+    private final Duration checkpointTimeout;
 
     private InboundSubscription(Builder b) {
         this.name = requireText(b.name, "name");
@@ -182,6 +192,15 @@ public final class InboundSubscription {
             throw invalid(name, "ownershipExpiration must be positive");
         }
         this.ownershipExpiration = b.ownershipExpiration;
+        if (b.checkpointTimeout == null
+                || b.checkpointTimeout.compareTo(MIN_CHECKPOINT_TIMEOUT) < 0
+                || b.checkpointTimeout.compareTo(MAX_CHECKPOINT_TIMEOUT) > 0) {
+            throw invalid(
+                    name,
+                    "checkpointTimeout must be between " + MIN_CHECKPOINT_TIMEOUT + " and " + MAX_CHECKPOINT_TIMEOUT
+                            + ", was " + b.checkpointTimeout);
+        }
+        this.checkpointTimeout = b.checkpointTimeout;
     }
 
     /**
@@ -338,6 +357,14 @@ public final class InboundSubscription {
         return ownershipExpiration;
     }
 
+    /**
+     * The longest the checkpoint of a round may take to store; a checkpoint that takes longer fails the round, which is
+     * then delivered again.
+     */
+    public Duration checkpointTimeout() {
+        return checkpointTimeout;
+    }
+
     @Override
     public String toString() {
         return "InboundSubscription[" + name + ": event hub " + eventHub + ", consumer group " + consumerGroup + " -> "
@@ -371,6 +398,7 @@ public final class InboundSubscription {
         private boolean deduplicate = true;
         private Duration loadBalancingInterval;
         private Duration ownershipExpiration;
+        private Duration checkpointTimeout = DEFAULT_CHECKPOINT_TIMEOUT;
 
         private Builder(String name) {
             this.name = name;
@@ -541,6 +569,14 @@ public final class InboundSubscription {
 
         public Builder ownershipExpiration(Duration ownershipExpiration) {
             this.ownershipExpiration = ownershipExpiration;
+            return this;
+        }
+
+        /**
+         * The longest storing the checkpoint of a round may take, 1 second to 10 minutes, default 30 seconds.
+         */
+        public Builder checkpointTimeout(Duration checkpointTimeout) {
+            this.checkpointTimeout = checkpointTimeout;
             return this;
         }
 

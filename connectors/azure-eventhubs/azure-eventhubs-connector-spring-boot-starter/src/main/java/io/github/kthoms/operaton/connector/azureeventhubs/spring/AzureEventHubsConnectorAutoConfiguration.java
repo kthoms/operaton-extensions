@@ -60,6 +60,17 @@ public class AzureEventHubsConnectorAutoConfiguration {
                 .toList();
         plugin.setSubscriptions(subscriptions);
         Duration shutdownTimeout = properties.getConsumer().getShutdownTimeout();
+        // checked on the Duration first: toMillis() of a huge Duration overflows, and null has no millis
+        if (shutdownTimeout == null
+                || shutdownTimeout.isNegative()
+                || shutdownTimeout.isZero()
+                || shutdownTimeout.compareTo(
+                                Duration.ofMillis(AzureEventHubsConnectorPlugin.MAX_SHUTDOWN_TIMEOUT_MILLIS))
+                        > 0) {
+            throw new IllegalArgumentException(
+                    "operaton.extensions.connector.azure-eventhubs.consumer.shutdown-timeout must be between 1ms and 5m,"
+                            + " was " + shutdownTimeout);
+        }
         plugin.setShutdownTimeoutMillis(shutdownTimeout.toMillis());
         // Spring resolves ${eventHubsSend} from the context, and the lifecycle below starts the consumers
         plugin.setRegisterDelegateBeans(false);

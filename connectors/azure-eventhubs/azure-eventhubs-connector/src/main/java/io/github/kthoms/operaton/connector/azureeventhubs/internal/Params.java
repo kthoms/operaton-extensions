@@ -27,15 +27,55 @@ public final class Params {
     }
 
     /**
-     * Fails for a parameter that is not in {@code known}.
+     * Fails for a parameter that looks like a credential (see {@link #refuseCredentialNames}) or is not in {@code
+     * known}.
      *
      * @throws IllegalArgumentException naming the unknown parameter and the known ones
      */
     public void requireKnown(Set<String> known) {
+        refuseCredentialNames(action, values.keySet());
         for (String name : values.keySet()) {
             if (!known.contains(name)) {
                 throw new IllegalArgumentException("Unknown parameter '%s' for %s; known: %s"
                         .formatted(name, action, new java.util.TreeSet<>(known)));
+            }
+        }
+    }
+
+    /**
+     * Names that look like credentials or endpoints, compared without case: those are configuration of the connection
+     * (environment, secrets), never input of a call or a delegate task.
+     */
+    public static final Set<String> CREDENTIAL_NAMES = Set.of(
+            "token",
+            "password",
+            "secret",
+            "url",
+            "connectionstring",
+            "connection-string",
+            "connection_string",
+            "checkpointconnectionstring",
+            "checkpoint-connection-string",
+            "fullyqualifiednamespace",
+            "fully-qualified-namespace",
+            "sharedaccesskey",
+            "accountkey");
+
+    /**
+     * Fails for a name that looks like a credential or an endpoint ({@link #CREDENTIAL_NAMES}). The message names the
+     * variable, never its value.
+     *
+     * @param names the names of the variables or parameters the call sees
+     * @throws IllegalArgumentException naming the first such variable
+     */
+    public static void refuseCredentialNames(String action, Iterable<String> names) {
+        for (String name : names) {
+            if (name != null && CREDENTIAL_NAMES.contains(name.toLowerCase(Locale.ROOT))) {
+                throw new IllegalArgumentException(
+                        ("%s: the variable '%s' looks like a credential or an endpoint, which"
+                                        + " is configuration of the connection (environment, secrets), never input of a task;"
+                                        + " remove it and select the connection with 'connection'")
+                                .formatted(action, name));
             }
         }
     }
@@ -48,34 +88,6 @@ public final class Params {
     public String text(String name) {
         String text = Values.toText(values.get(name));
         return text == null || text.isBlank() ? null : text;
-    }
-
-    /**
-     * @throws IllegalArgumentException when absent or blank
-     */
-    public String requiredText(String name) {
-        String text = text(name);
-        if (text == null) {
-            throw new IllegalArgumentException("%s: parameter '%s' is required".formatted(action, name));
-        }
-        return text;
-    }
-
-    public Integer integer(String name) {
-        Object raw = values.get(name);
-        if (raw == null || raw.toString().isBlank()) {
-            return null;
-        }
-        if (raw instanceof Number number) {
-            return number.intValue();
-        }
-        try {
-            return Integer.valueOf(raw.toString().trim());
-        } catch (NumberFormatException e) {
-            // the parser exception's message quotes the value (process data): only a copy without messages is chained
-            throw new IllegalArgumentException(
-                    "%s: parameter '%s' must be a number".formatted(action, name), Failures.withoutMessages(e));
-        }
     }
 
     public boolean bool(String name, boolean fallback) {

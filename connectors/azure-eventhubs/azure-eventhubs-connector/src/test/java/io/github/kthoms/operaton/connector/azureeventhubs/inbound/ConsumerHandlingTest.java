@@ -501,9 +501,23 @@ class ConsumerHandlingTest {
 
     /** An event as the Azure client delivers it, with an application property the JSON writer cannot write. */
     private static com.azure.messaging.eventhubs.EventData unconvertible(String body) {
-        com.azure.messaging.eventhubs.EventData event = new com.azure.messaging.eventhubs.EventData(body);
+        com.azure.messaging.eventhubs.EventData event = received(body, 60);
         event.getProperties().put("bad", new Object());
         return event;
+    }
+
+    /**
+     * An event as the client delivers it: with the sequence number the service sets on every received event (an
+     * {@code EventData} built by hand has none, and the system properties that carry it cannot be set from outside the
+     * SDK's package).
+     */
+    static com.azure.messaging.eventhubs.EventData received(String body, long sequenceNumber) {
+        return new com.azure.messaging.eventhubs.EventData(body) {
+            @Override
+            public Long getSequenceNumber() {
+                return sequenceNumber;
+            }
+        };
     }
 
     @Test
@@ -512,8 +526,7 @@ class ConsumerHandlingTest {
         EventHubsProcessConsumer consumer =
                 consumer(start().onFailure(FailureHandling.SKIP).build());
         AtomicInteger checkpoints = new AtomicInteger();
-        com.azure.messaging.eventhubs.EventData good =
-                new com.azure.messaging.eventhubs.EventData("{\"orderId\":\"conv-ok\",\"amount\":1}");
+        com.azure.messaging.eventhubs.EventData good = received("{\"orderId\":\"conv-ok\",\"amount\":1}", 61);
         good.getProperties().put("fine", 42);
 
         consumer.handleEvents(
@@ -623,5 +636,253 @@ class ConsumerHandlingTest {
         assertThat(consumer.isRunning()).isFalse();
         assertThatThrownBy(() -> consumer.handleBatch(List.of(event(81, "{}")), () -> {}))
                 .isInstanceOf(EventHubsProcessConsumer.StoppingException.class);
+    }
+
+    // ------------------------------------------------------------------------------------------ review round 1
+
+    @Test
+    @Deployment(resources = "bpmn/recording-start.bpmn")
+    void anEventWithoutSequenceNumberFailsTheRoundWithContextInsteadOfAMadeUpNumber() {
+        EventHubsProcessConsumer consumer = consumer(start().build()); // deduplicate on (the default)
+        AtomicInteger checkpoints = new AtomicInteger();
+
+        assertThatThrownBy(() -> consumer.handleEvents(
+                        "3",
+                        List.of(new com.azure.messaging.eventhubs.EventData("{\"orderId\":\"no-seq\",\"amount\":1}")),
+                        checkpoints::incrementAndGet))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("event without sequence number in partition 3 of subscription 's'");
+
+        assertThat(instances("start-route")).isZero();
+        assertThat(checkpoints).hasValue(0);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/recording-start.bpmn")
+    void afterCloseGaveUpTheRestOfTheRoundDoesNotReachTheEngine() throws Exception {
+        java.util.concurrent.CountDownLatch inHandler = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        AtomicInteger calls = new AtomicInteger();
+        InboundSubscription subscription = start().build();
+        MessageHandler slowFirst =
+                new MessageHandler(subscription, engine.getRuntimeService(), engine.getHistoryService()) {
+                    @Override
+                    void handle(InboundMessage message) {
+                        if (calls.incrementAndGet() == 1) {
+                            inHandler.countDown();
+                            try {
+                                release.await(30, java.util.concurrent.TimeUnit.SECONDS);
+                            } catch (InterruptedException e) {
+                                Thread.currentThread().interrupt();
+                            }
+                        }
+                        super.handle(message);
+                    }
+                };
+        EventHubsProcessConsumer consumer =
+                EventHubsProcessConsumer.create(subscription, null, slowFirst, Duration.ofMillis(100));
+        AtomicInteger checkpoints = new AtomicInteger();
+        CompletableFuture<Void> round = CompletableFuture.runAsync(() -> consumer.handleBatch(
+                List.of(
+                        event(90, "{\"orderId\":\"in-progress\",\"amount\":1}"),
+                        event(91, "{\"orderId\":\"behind\",\"amount\":1}"),
+                        event(92, "{\"orderId\":\"behind-2\",\"amount\":1}")),
+                checkpoints::incrementAndGet));
+        assertThat(inHandler.await(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+
+        consumer.close(); // gives up after 100 ms
+        release.countDown();
+
+        assertThatThrownBy(() -> round.orTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+                        .join())
+                .hasCauseInstanceOf(EventHubsProcessConsumer.StoppingException.class);
+        // the event in progress committed; the two behind it were never handed to the engine
+        assertThat(calls).hasValue(1);
+        assertThat(instances("start-route")).isEqualTo(1);
+        assertThat(checkpoints).hasValue(0);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/recording-start.bpmn")
+    void anInterruptedCloseAbandonsTheRoundLikeATimeout() throws Exception {
+        java.util.concurrent.CountDownLatch inHandler = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        InboundSubscription subscription = start().build();
+        MessageHandler slow = new MessageHandler(subscription, engine.getRuntimeService(), engine.getHistoryService()) {
+            @Override
+            void handle(InboundMessage message) {
+                inHandler.countDown();
+                try {
+                    release.await(30, java.util.concurrent.TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                super.handle(message);
+            }
+        };
+        EventHubsProcessConsumer consumer =
+                EventHubsProcessConsumer.create(subscription, null, slow, Duration.ofSeconds(30));
+        AtomicInteger checkpoints = new AtomicInteger();
+        CompletableFuture<Void> round = CompletableFuture.runAsync(() -> consumer.handleBatch(
+                List.of(event(95, "{\"orderId\":\"interrupted\",\"amount\":1}")), checkpoints::incrementAndGet));
+        assertThat(inHandler.await(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+
+        Thread closer = new Thread(consumer::close, "closer");
+        closer.start();
+        await().atMost(Duration.ofSeconds(10)).until(() -> closer.getState() == Thread.State.TIMED_WAITING);
+        closer.interrupt();
+        closer.join(10_000);
+        assertThat(closer.isAlive()).isFalse();
+        release.countDown();
+        round.orTimeout(20, java.util.concurrent.TimeUnit.SECONDS).join();
+
+        // close() returned without the round: a late checkpoint could overwrite the next owner's
+        assertThat(checkpoints).hasValue(0);
+        assertThat(instances("start-route")).isEqualTo(1);
+    }
+
+    private static com.azure.messaging.eventhubs.models.CloseContext closed(
+            String partitionId, com.azure.messaging.eventhubs.models.CloseReason reason) {
+        return new com.azure.messaging.eventhubs.models.CloseContext(
+                new com.azure.messaging.eventhubs.models.PartitionContext("ns", "hub", "$Default", partitionId),
+                reason);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/recording-start.bpmn")
+    void aBlockRetryOnALostPartitionStopsWithoutCheckpointAndTheNextRoundOfThePartitionRuns() {
+        EventHubsProcessConsumer consumer = consumer(start().build());
+        AtomicInteger checkpoints = new AtomicInteger();
+        CompletableFuture<Void> round = CompletableFuture.runAsync(
+                () -> consumer.handleBatch(List.of(event(100, "not json")), checkpoints::incrementAndGet));
+        await().atMost(Duration.ofSeconds(20)).until(() -> consumer.errorCount() >= 2);
+
+        // another partition, and a close that is no loss, do not stop the round
+        consumer.onPartitionClose(
+                closed("1", com.azure.messaging.eventhubs.models.CloseReason.LOST_PARTITION_OWNERSHIP));
+        consumer.onPartitionClose(
+                closed("0", com.azure.messaging.eventhubs.models.CloseReason.EVENT_PROCESSOR_SHUTDOWN));
+        long errors = consumer.errorCount();
+        await().atMost(Duration.ofSeconds(20)).until(() -> consumer.errorCount() >= errors + 2);
+        assertThat(round).isNotDone();
+
+        consumer.onPartitionClose(
+                closed("0", com.azure.messaging.eventhubs.models.CloseReason.LOST_PARTITION_OWNERSHIP));
+
+        assertThatThrownBy(() -> round.orTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+                        .join())
+                .hasCauseInstanceOf(EventHubsProcessConsumer.PartitionLostException.class);
+        assertThat(checkpoints).hasValue(0);
+        assertThat(consumer.skippedCount()).isZero();
+        // this instance owns the partition again later: a new round of it is handled and checkpointed
+        consumer.handleBatch(
+                List.of(event(101, "{\"orderId\":\"re-owned\",\"amount\":1}")), checkpoints::incrementAndGet);
+        assertThat(checkpoints).hasValue(1);
+        assertThat(instances("start-route")).isEqualTo(1);
+    }
+
+    /** A checkpoint store of the SDK's interface that answers no checkpoint write, or records it. */
+    private static com.azure.messaging.eventhubs.CheckpointStore checkpointStore(
+            List<com.azure.messaging.eventhubs.models.Checkpoint> stored, boolean hang) {
+        return new com.azure.messaging.eventhubs.CheckpointStore() {
+            @Override
+            public reactor.core.publisher.Flux<com.azure.messaging.eventhubs.models.PartitionOwnership> listOwnership(
+                    String namespace, String eventHub, String consumerGroup) {
+                return reactor.core.publisher.Flux.empty();
+            }
+
+            @Override
+            public reactor.core.publisher.Flux<com.azure.messaging.eventhubs.models.PartitionOwnership> claimOwnership(
+                    List<com.azure.messaging.eventhubs.models.PartitionOwnership> requested) {
+                return reactor.core.publisher.Flux.empty();
+            }
+
+            @Override
+            public reactor.core.publisher.Flux<com.azure.messaging.eventhubs.models.Checkpoint> listCheckpoints(
+                    String namespace, String eventHub, String consumerGroup) {
+                return reactor.core.publisher.Flux.empty();
+            }
+
+            @Override
+            public reactor.core.publisher.Mono<Void> updateCheckpoint(
+                    com.azure.messaging.eventhubs.models.Checkpoint checkpoint) {
+                return hang
+                        ? reactor.core.publisher.Mono.never()
+                        : reactor.core.publisher.Mono.fromRunnable(() -> stored.add(checkpoint));
+            }
+        };
+    }
+
+    private static com.azure.messaging.eventhubs.models.EventBatchContext batch(
+            com.azure.messaging.eventhubs.CheckpointStore store, com.azure.messaging.eventhubs.EventData... events) {
+        return new com.azure.messaging.eventhubs.models.EventBatchContext(
+                new com.azure.messaging.eventhubs.models.PartitionContext("ns", "hub", "$Default", "0"),
+                List.of(events),
+                store,
+                null);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/recording-start.bpmn")
+    void aCheckpointThatDoesNotAnswerWithinTheCheckpointTimeoutFailsTheRound() {
+        EventHubsProcessConsumer consumer =
+                consumer(start().checkpointTimeout(Duration.ofSeconds(1)).build());
+        List<com.azure.messaging.eventhubs.models.Checkpoint> stored =
+                new java.util.concurrent.CopyOnWriteArrayList<>();
+
+        long begin = System.nanoTime();
+        assertThatThrownBy(() -> consumer.onBatch(
+                        batch(checkpointStore(stored, true), received("{\"orderId\":\"cp-hang\",\"amount\":1}", 110))))
+                .isInstanceOf(io.github.kthoms.operaton.connector.azureeventhubs.AzureEventHubsException.class)
+                .hasMessageContaining("cannot store the checkpoint of partition 0")
+                .hasMessageContaining("checkpoint-timeout PT1S")
+                .hasMessageContaining("the round is delivered again");
+        Duration took = Duration.ofNanos(System.nanoTime() - begin);
+
+        assertThat(took).isGreaterThanOrEqualTo(Duration.ofMillis(900)).isLessThan(Duration.ofSeconds(10));
+        assertThat(stored).isEmpty();
+        // the engine call committed before the checkpoint; the redelivery is dropped as a duplicate
+        assertThat(instances("start-route")).isEqualTo(1);
+
+        consumer.onBatch(
+                batch(checkpointStore(stored, false), received("{\"orderId\":\"cp-hang\",\"amount\":1}", 110)));
+        assertThat(stored).singleElement().satisfies(c -> {
+            assertThat(c.getSequenceNumber()).isEqualTo(110L);
+            assertThat(c.getPartitionId()).isEqualTo("0");
+        });
+        assertThat(instances("start-route")).isEqualTo(1);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/wait-message.bpmn")
+    void uuidAndTimestampApplicationPropertiesCorrelateAsTheirCanonicalText() {
+        java.util.UUID device = java.util.UUID.fromString("123e4567-e89b-12d3-a456-426614174000");
+        Instant readAt = Instant.parse("2026-12-23T10:15:30Z");
+        ProcessInstance waiting = engine.getRuntimeService()
+                .startProcessInstanceByKey(
+                        "wait-message",
+                        Variables.putValue("deviceId", device.toString()).putValue("readAt", readAt.toString()));
+        InboundSubscription subscription = InboundSubscription.builder("typed")
+                .eventHub("hub")
+                .correlateMessage("alert")
+                .correlationKey("deviceId", "property:deviceId")
+                .correlationKey("readAt", "property:readAt")
+                .variable("device", "property:deviceId")
+                .onFailure(FailureHandling.SKIP)
+                .maxAttempts(1)
+                .build();
+        EventHubsProcessConsumer consumer = consumer(subscription);
+        com.azure.messaging.eventhubs.EventData event = received("{}", 120);
+        event.getProperties().put("deviceId", device);
+        event.getProperties().put("readAt", java.util.Date.from(readAt));
+
+        consumer.handleEvents("0", List.of(event), () -> {});
+
+        assertThat(consumer.skippedCount()).isZero();
+        assertThat(consumer.handledCount()).isEqualTo(1);
+        assertThat(engine.getTaskService().createTaskQuery().singleResult().getProcessInstanceId())
+                .isEqualTo(waiting.getId());
+        assertThat(engine.getRuntimeService().getVariable(waiting.getId(), "device"))
+                .isEqualTo("123e4567-e89b-12d3-a456-426614174000");
     }
 }
