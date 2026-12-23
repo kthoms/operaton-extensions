@@ -94,6 +94,7 @@ org.cibseven.bpm.engine.impl.QueryOrderingProperty
 org.cibseven.bpm.engine.impl.TenantQueryImpl
 org.cibseven.bpm.engine.impl.UserQueryImpl
 org.cibseven.bpm.engine.impl.UserQueryProperty
+org.cibseven.bpm.engine.impl.db.ListQueryParameterObject
 org.cibseven.bpm.engine.impl.identity.IdentityProviderException
 org.cibseven.bpm.engine.impl.persistence.entity.AuthorizationEntity
 org.cibseven.bpm.engine.impl.persistence.entity.AuthorizationManager

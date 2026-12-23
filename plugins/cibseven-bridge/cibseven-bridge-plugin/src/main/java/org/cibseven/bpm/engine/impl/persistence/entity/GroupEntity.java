@@ -14,6 +14,10 @@ import org.cibseven.bpm.engine.identity.Group;
  * holds an Operaton group entity, which the bridge hands to Operaton for it. Backed: the constructors and the
  * {@link Group} members (id, name, type); every other member (the persistent state, revisions) throws
  * {@code NotImplemented}.
+ *
+ * <p>The protected fields of CIB seven's class are kept for signature compatibility only and stay unset: the state
+ * lives in the Operaton delegate, and a subclass reads and writes it through the getters and setters, never the
+ * fields.
  */
 public class GroupEntity
         implements Group, Serializable, Adapter<org.operaton.bpm.engine.impl.persistence.entity.GroupEntity> {

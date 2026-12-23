@@ -8,10 +8,10 @@ import io.github.kthoms.operaton.plugin.cibsevenbridge.CibsevenBridgePlugin;
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.Bridge;
 import org.operaton.bpm.engine.ProcessEngine;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnSingleCandidate;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -25,7 +25,8 @@ import org.springframework.context.annotation.Configuration;
  *       auto-configuration, or one the application defines) joins the CIB seven plugins of every bridge plugin bean,
  *       after the ones the application listed itself; one listed and defined as a bean runs once
  *       ({@link ForeignPluginBeans}).
- *   <li>The CIB seven views of the engine and its services, for CIB seven code that injects them by type: {@code
+ *   <li>With a single engine bean (or a {@code @Primary} one), the CIB seven views of the engine and its services,
+ *       for CIB seven code that injects them by type: {@code
  *       org.cibseven.bpm.engine.ProcessEngine}, {@code RuntimeService}, {@code TaskService} and the others, beside
  *       Operaton's beans of the same names' Operaton types.
  * </ul>
@@ -33,7 +34,7 @@ import org.springframework.context.annotation.Configuration;
  * <p>Off with {@code operaton.extensions.plugin.cibseven-bridge.enabled=false}.
  */
 @AutoConfiguration(afterName = "org.operaton.bpm.spring.boot.starter.OperatonBpmAutoConfiguration")
-@ConditionalOnClass(CibsevenBridgePlugin.class)
+@ConditionalOnClass({CibsevenBridgePlugin.class, ProcessEngine.class})
 @ConditionalOnProperty(
         prefix = "operaton.extensions.plugin.cibseven-bridge",
         name = "enabled",
@@ -52,9 +53,13 @@ public class CibsevenBridgeAutoConfiguration {
         return new ForeignPluginBeans();
     }
 
-    /** The CIB seven views of the application's Operaton engine and its services. */
+    /**
+     * The CIB seven views of the application's Operaton engine and its services: only when there is one engine bean
+     * (or one marked {@code @Primary}); with several, CIB seven code injecting an engine by type could not tell which
+     * one it gets, so no CIB seven view is defined and such code fails at startup, naming the missing bean.
+     */
     @Configuration(proxyBeanMethods = false)
-    @ConditionalOnBean(ProcessEngine.class)
+    @ConditionalOnSingleCandidate(ProcessEngine.class)
     static class ForeignEngineBeans {
 
         @Bean

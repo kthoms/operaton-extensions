@@ -53,12 +53,16 @@ class KeycloakVerificationTest {
     private static final String ADMIN_GROUP = "camunda-admin";
 
     /**
-     * The Keycloak line cibseven-keycloak 2.2.1 is built and tested against (its testcontainers-keycloak 4.1.x runs
-     * Keycloak 26.5). Newer servers answer a wrong password with 400 instead of 401, which the extension reports as
-     * an {@code IdentityProviderException} instead of {@code false}, on CIB seven as on the bridge.
+     * Pinned on purpose: the Keycloak line cibseven-keycloak 2.2.1 is built and tested against (its root POM pins
+     * testcontainers-keycloak 4.1.1, which runs Keycloak 26.5). Keycloak 26.8 answers a wrong password with 400
+     * instead of 401, which the extension reports as an {@code IdentityProviderException} instead of {@code false},
+     * on CIB seven as on the bridge: a newer tag fails {@link #wrongPasswordRejected()} for that reason, not the
+     * bridge's. Move it together with the extension's own tested Keycloak line.
      */
+    static final String KEYCLOAK_IMAGE = "quay.io/keycloak/keycloak:26.5.0";
+
     @Container
-    static final GenericContainer<?> KEYCLOAK = new GenericContainer<>("quay.io/keycloak/keycloak:26.5.0")
+    static final GenericContainer<?> KEYCLOAK = new GenericContainer<>(KEYCLOAK_IMAGE)
             .withExposedPorts(8080)
             .withEnv("KC_BOOTSTRAP_ADMIN_USERNAME", "admin")
             .withEnv("KC_BOOTSTRAP_ADMIN_PASSWORD", "admin")
@@ -174,14 +178,19 @@ class KeycloakVerificationTest {
         // on every resource, through the CIB seven AuthorizationService of the bridge
         assertThat(((ProcessEngineConfigurationImpl) engine.getProcessEngineConfiguration()).getAdminGroups())
                 .contains(ADMIN_GROUP);
+        // grace is the realm's member of /camunda-admin: her groups, resolved through the identity provider
+        List<String> gracesGroups = identityService.createGroupQuery().groupMember("grace").list().stream()
+                .map(Group::getId)
+                .toList();
+        assertThat(gracesGroups).containsExactly(ADMIN_GROUP);
         assertThat(engine.getAuthorizationService()
-                        .isUserAuthorized(
-                                "ada", List.of(ADMIN_GROUP), Permissions.ALL, Resources.PROCESS_DEFINITION, "*"))
+                        .isUserAuthorized("grace", gracesGroups, Permissions.ALL, Resources.PROCESS_DEFINITION, "*"))
                 .isTrue();
 
         List<String> adasGroups = identityService.createGroupQuery().groupMember("ada").list().stream()
                 .map(Group::getId)
                 .toList();
+        assertThat(adasGroups).containsExactly("operators");
         assertThat(engine.getAuthorizationService()
                         .isUserAuthorized("ada", adasGroups, Permissions.ALL, Resources.PROCESS_DEFINITION, "*"))
                 .isFalse();
@@ -212,7 +221,7 @@ class KeycloakVerificationTest {
         assertThatThrownBy(
                         () -> identityService.createUserQuery().userId("grace").singleResult())
                 .isInstanceOf(org.operaton.bpm.engine.impl.identity.IdentityProviderException.class)
-                .hasMessageContaining("Unable to");
+                .hasMessage("Unable to query users");
 
         org.cibseven.bpm.engine.ProcessEngine foreign =
                 Bridge.toForeign(engine, org.cibseven.bpm.engine.ProcessEngine.class);
@@ -221,6 +230,6 @@ class KeycloakVerificationTest {
                         .groupMember("grace")
                         .list())
                 .isInstanceOf(org.cibseven.bpm.engine.impl.identity.IdentityProviderException.class)
-                .hasMessageContaining("Unable to");
+                .hasMessage("Unable to query groups of user grace");
     }
 }

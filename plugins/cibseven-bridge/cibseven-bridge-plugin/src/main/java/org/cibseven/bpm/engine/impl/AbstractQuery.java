@@ -13,6 +13,7 @@ import java.util.Map;
 import org.cibseven.bpm.engine.ProcessEngineException;
 import org.cibseven.bpm.engine.exception.NotValidException;
 import org.cibseven.bpm.engine.impl.context.Context;
+import org.cibseven.bpm.engine.impl.db.ListQueryParameterObject;
 import org.cibseven.bpm.engine.impl.interceptor.Command;
 import org.cibseven.bpm.engine.impl.interceptor.CommandContext;
 import org.cibseven.bpm.engine.impl.interceptor.CommandExecutor;
@@ -22,9 +23,8 @@ import org.cibseven.bpm.engine.query.QueryProperty;
 /**
  * The base of CIB seven's query implementations, for queries an extension implements itself (an identity provider's
  * user query). Backed: the constructors and {@link #setCommandExecutor}; ordering ({@code orderBy}, {@code asc},
- * {@code desc}, {@code direction}, {@link #getOrderingProperties}); paging ({@code getFirstResult},
- * {@code getMaxResults} and their setters, declared on CIB seven's {@code ListQueryParameterObject}, which the bridge
- * folds into this class: an extension calls them on its own subclass, so where they are declared does not show); and
+ * {@code desc}, {@code direction}; the orderings and the paging are {@link ListQueryParameterObject}'s, as in CIB
+ * seven); and
  * running the query: {@code list}, {@code listPage}, {@code count} and {@code singleResult} execute the query as a
  * command on its {@link CommandExecutor} (the bridge's facade over Operaton's, which hands {@link #execute} the CIB
  * seven view of Operaton's command context), or, without one, in the current command
@@ -35,7 +35,8 @@ import org.cibseven.bpm.engine.query.QueryProperty;
  * {@code setExpressions}; {@link #evaluateExpressions} fails when one was set), {@code listIds}, {@code extend},
  * {@code unlimitedList}, {@code getMethod} and the merge helpers.
  */
-public abstract class AbstractQuery<T extends Query<?, ?>, U> implements Command<Object>, Query<T, U>, Serializable {
+public abstract class AbstractQuery<T extends Query<?, ?>, U> extends ListQueryParameterObject
+        implements Command<Object>, Query<T, U>, Serializable {
     public static final String SORTORDER_ASC = "asc";
 
     public static final String SORTORDER_DESC = "desc";
@@ -55,12 +56,6 @@ public abstract class AbstractQuery<T extends Query<?, ?>, U> implements Command
     protected Map<String, String> expressions;
 
     protected boolean maxResultsLimitEnabled;
-
-    protected int firstResult = 0;
-
-    protected int maxResults = Integer.MAX_VALUE;
-
-    protected List<QueryOrderingProperty> orderingProperties = new ArrayList<>();
 
     private ResultType resultType;
 
@@ -195,31 +190,6 @@ public abstract class AbstractQuery<T extends Query<?, ?>, U> implements Command
 
     public Map<String, String> getExpressions() {
         throw NotImplemented.of(AbstractQuery.class, "getExpressions");
-    }
-
-    public int getFirstResult() {
-        return firstResult;
-    }
-
-    public void setFirstResult(int firstResult) {
-        this.firstResult = firstResult;
-    }
-
-    public int getMaxResults() {
-        return maxResults;
-    }
-
-    public void setMaxResults(int maxResults) {
-        this.maxResults = maxResults;
-    }
-
-    /** The orderings, in the order they were added: the live list, as in CIB seven. */
-    public List<QueryOrderingProperty> getOrderingProperties() {
-        return orderingProperties;
-    }
-
-    public void setOrderingProperties(List<QueryOrderingProperty> orderingProperties) {
-        this.orderingProperties = orderingProperties;
     }
 
     protected Method getMethod(String methodName) {

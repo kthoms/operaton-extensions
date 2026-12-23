@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.plugin.cibsevenbridge.internal;
 
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.Bridge;
+import io.github.kthoms.operaton.plugin.cibsevenbridge.core.NotImplemented;
 import java.util.ArrayList;
 import java.util.List;
 import org.cibseven.bpm.engine.impl.AbstractQuery;
@@ -48,6 +49,12 @@ final class BridgeQueries {
     }
 
     private static QueryOrderingProperty ordering(org.operaton.bpm.engine.impl.QueryOrderingProperty operaton) {
+        if (operaton.getRelationConditions() != null
+                && !operaton.getRelationConditions().isEmpty()) {
+            // an identity query orders by its own properties; a relation condition (an ordering by a variable or a
+            // related entity) has no CIB seven counterpart the bridge converts
+            throw NotImplemented.of(QueryOrderingProperty.class, "setRelationConditions");
+        }
         QueryOrderingProperty foreign = new QueryOrderingProperty(
                 operaton.getRelation(), Bridge.toForeign(operaton.getQueryProperty(), QueryProperty.class));
         org.operaton.bpm.engine.impl.Direction direction = operaton.getDirection();

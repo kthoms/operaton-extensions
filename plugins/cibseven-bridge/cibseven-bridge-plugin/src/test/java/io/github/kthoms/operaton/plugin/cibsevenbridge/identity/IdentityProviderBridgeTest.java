@@ -274,6 +274,22 @@ class IdentityProviderBridgeTest {
     }
 
     @Test
+    void anOrderingWithRelationConditionsFailsLoudly() {
+        org.operaton.bpm.engine.impl.QueryOrderingProperty ordering =
+                new org.operaton.bpm.engine.impl.QueryOrderingProperty(
+                        org.operaton.bpm.engine.impl.UserQueryProperty.USER_ID,
+                        org.operaton.bpm.engine.impl.Direction.ASCENDING);
+        ordering.setRelationConditions(
+                java.util.Arrays.asList((org.operaton.bpm.engine.impl.QueryEntityRelationCondition) null));
+        org.operaton.bpm.engine.identity.UserQuery query = identityService.createUserQuery();
+        ((org.operaton.bpm.engine.impl.AbstractQuery<?, ?>) query).orderBy(ordering);
+
+        assertThatThrownBy(query::list)
+                .isInstanceOf(UnsupportedOperationException.class)
+                .hasMessage("not implemented in the CIB seven bridge: QueryOrderingProperty#setRelationConditions");
+    }
+
+    @Test
     void aSessionTypeThatIsNotAnIdentityProviderFailsTheEngineBuild() {
         CibsevenBridgePlugin bridge = new CibsevenBridgePlugin();
         bridge.setForeignPlugins(List.of(new org.cibseven.bpm.engine.impl.cfg.AbstractProcessEnginePlugin() {

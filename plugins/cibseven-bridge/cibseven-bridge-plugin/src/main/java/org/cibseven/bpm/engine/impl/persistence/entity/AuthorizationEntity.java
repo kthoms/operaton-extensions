@@ -25,6 +25,10 @@ import org.cibseven.bpm.engine.authorization.Resource;
  * {@link Authorization} members except the permission arrays ({@code getPermissions(Permission[])},
  * {@code setPermissions(Permission[])}); every other member (the permission bits, the persistent state, revisions,
  * referenced entities) throws {@code NotImplemented}.
+ *
+ * <p>The protected fields of CIB seven's class are kept for signature compatibility only and stay unset: the state
+ * lives in the Operaton delegate, and a subclass reads and writes it through the getters and setters, never the
+ * fields.
  */
 public class AuthorizationEntity
         implements Authorization,

@@ -31,6 +31,40 @@ class AutoConfigurationTest {
                 });
     }
 
+    private static org.operaton.bpm.engine.ProcessEngine engine(String name) {
+        org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration cfg =
+                new org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration();
+        cfg.setProcessEngineName(name);
+        cfg.setJdbcUrl("jdbc:h2:mem:" + name + ";DB_CLOSE_DELAY=1000");
+        cfg.setJobExecutorActivate(false);
+        return cfg.buildProcessEngine();
+    }
+
+    /** Two real engines as beans; the context closes them (an engine bean's {@code close} is its destroy method). */
+    @Test
+    void twoEngineBeansDefineNoCibSevenViewsUnlessOneIsPrimary() {
+        runner.withBean("first", org.operaton.bpm.engine.ProcessEngine.class, () -> engine("starter-two-a1"))
+                .withBean("second", org.operaton.bpm.engine.ProcessEngine.class, () -> engine("starter-two-a2"))
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).doesNotHaveBean(org.cibseven.bpm.engine.ProcessEngine.class);
+                    assertThat(context).doesNotHaveBean(org.cibseven.bpm.engine.RuntimeService.class);
+                });
+        runner.withBean(
+                        "first",
+                        org.operaton.bpm.engine.ProcessEngine.class,
+                        () -> engine("starter-two-b1"),
+                        definition -> definition.setPrimary(true))
+                .withBean("second", org.operaton.bpm.engine.ProcessEngine.class, () -> engine("starter-two-b2"))
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean(org.cibseven.bpm.engine.ProcessEngine.class)
+                                    .getName())
+                            .isEqualTo("starter-two-b1");
+                    assertThat(context).hasSingleBean(org.cibseven.bpm.engine.RuntimeService.class);
+                });
+    }
+
     @Test
     void offWhenDisabled() {
         runner.withPropertyValues("operaton.extensions.plugin.cibseven-bridge.enabled=false")

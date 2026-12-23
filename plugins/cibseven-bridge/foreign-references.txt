@@ -453,6 +453,13 @@ org.cibseven.bpm.engine.impl.Direction#FIELD DESCENDING:Lorg/cibseven/bpm/engine
 org.cibseven.bpm.engine.impl.GroupQueryImpl
 org.cibseven.bpm.engine.impl.GroupQueryImpl#<init>()V
 org.cibseven.bpm.engine.impl.GroupQueryImpl#<init>(Lorg/cibseven/bpm/engine/impl/interceptor/CommandExecutor;)V
+org.cibseven.bpm.engine.impl.GroupQueryImpl#getId()Ljava/lang/String;
+org.cibseven.bpm.engine.impl.GroupQueryImpl#getIds()[Ljava/lang/String;
+org.cibseven.bpm.engine.impl.GroupQueryImpl#getName()Ljava/lang/String;
+org.cibseven.bpm.engine.impl.GroupQueryImpl#getNameLike()Ljava/lang/String;
+org.cibseven.bpm.engine.impl.GroupQueryImpl#getTenantId()Ljava/lang/String;
+org.cibseven.bpm.engine.impl.GroupQueryImpl#getType()Ljava/lang/String;
+org.cibseven.bpm.engine.impl.GroupQueryImpl#getUserId()Ljava/lang/String;
 org.cibseven.bpm.engine.impl.GroupQueryImpl#memberOfTenant(Ljava/lang/String;)Lorg/cibseven/bpm/engine/identity/GroupQuery; override
 org.cibseven.bpm.engine.impl.GroupQueryProperty
 org.cibseven.bpm.engine.impl.GroupQueryProperty#FIELD GROUP_ID:Lorg/cibseven/bpm/engine/query/QueryProperty;
@@ -470,6 +477,15 @@ org.cibseven.bpm.engine.impl.TenantQueryImpl#<init>(Lorg/cibseven/bpm/engine/imp
 org.cibseven.bpm.engine.impl.UserQueryImpl
 org.cibseven.bpm.engine.impl.UserQueryImpl#<init>()V
 org.cibseven.bpm.engine.impl.UserQueryImpl#<init>(Lorg/cibseven/bpm/engine/impl/interceptor/CommandExecutor;)V
+org.cibseven.bpm.engine.impl.UserQueryImpl#getEmail()Ljava/lang/String;
+org.cibseven.bpm.engine.impl.UserQueryImpl#getEmailLike()Ljava/lang/String;
+org.cibseven.bpm.engine.impl.UserQueryImpl#getFirstName()Ljava/lang/String;
+org.cibseven.bpm.engine.impl.UserQueryImpl#getFirstNameLike()Ljava/lang/String;
+org.cibseven.bpm.engine.impl.UserQueryImpl#getGroupId()Ljava/lang/String;
+org.cibseven.bpm.engine.impl.UserQueryImpl#getId()Ljava/lang/String;
+org.cibseven.bpm.engine.impl.UserQueryImpl#getIds()[Ljava/lang/String;
+org.cibseven.bpm.engine.impl.UserQueryImpl#getLastName()Ljava/lang/String;
+org.cibseven.bpm.engine.impl.UserQueryImpl#getLastNameLike()Ljava/lang/String;
 org.cibseven.bpm.engine.impl.UserQueryImpl#memberOfTenant(Ljava/lang/String;)Lorg/cibseven/bpm/engine/identity/UserQuery; override
 org.cibseven.bpm.engine.impl.UserQueryImpl#potentialStarter(Ljava/lang/String;)Lorg/cibseven/bpm/engine/identity/UserQuery; override
 org.cibseven.bpm.engine.impl.UserQueryImpl#userId(Ljava/lang/String;)Lorg/cibseven/bpm/engine/identity/UserQuery;
@@ -592,6 +608,7 @@ org.cibseven.bpm.engine.impl.cmmn.behavior.HumanTaskActivityBehavior
 org.cibseven.bpm.engine.impl.cmmn.behavior.HumanTaskActivityBehavior#getTaskDefinition()Lorg/cibseven/bpm/engine/impl/task/TaskDefinition;
 org.cibseven.bpm.engine.impl.cmmn.entity.runtime.CaseExecutionEntity
 org.cibseven.bpm.engine.impl.cmmn.entity.runtime.CaseExecutionEntity#<init>()V
+org.cibseven.bpm.engine.impl.cmmn.entity.runtime.CaseExecutionEntity#FIELD activityId:Ljava/lang/String;
 org.cibseven.bpm.engine.impl.cmmn.entity.runtime.CaseExecutionEntity#toString()Ljava/lang/String; override
 org.cibseven.bpm.engine.impl.cmmn.execution.CaseExecutionState
 org.cibseven.bpm.engine.impl.cmmn.execution.CaseExecutionState#FIELD ACTIVE:Lorg/cibseven/bpm/engine/impl/cmmn/execution/CaseExecutionState;
@@ -607,8 +624,11 @@ org.cibseven.bpm.engine.impl.cmmn.execution.CaseExecutionState#getStateCode()I
 org.cibseven.bpm.engine.impl.cmmn.execution.CmmnActivityExecution#disable()V override
 org.cibseven.bpm.engine.impl.cmmn.execution.CmmnActivityExecution#enable()V override
 org.cibseven.bpm.engine.impl.cmmn.execution.CmmnActivityExecution#reenable()V override
+org.cibseven.bpm.engine.impl.cmmn.execution.CmmnExecution
+org.cibseven.bpm.engine.impl.cmmn.execution.CmmnExecution#FIELD currentState:I
 org.cibseven.bpm.engine.impl.cmmn.execution.CmmnExecution#disable()V override
 org.cibseven.bpm.engine.impl.cmmn.execution.CmmnExecution#enable()V override
+org.cibseven.bpm.engine.impl.cmmn.execution.CmmnExecution#getCurrentState()Lorg/cibseven/bpm/engine/impl/cmmn/execution/CaseExecutionState;
 org.cibseven.bpm.engine.impl.cmmn.execution.CmmnExecution#reenable()V override
 org.cibseven.bpm.engine.impl.cmmn.execution.CmmnExecution#toString()Ljava/lang/String; override
 org.cibseven.bpm.engine.impl.cmmn.model.CmmnActivity
@@ -638,6 +658,7 @@ org.cibseven.bpm.engine.impl.context.Context#getBpmnExecutionContext()Lorg/cibse
 org.cibseven.bpm.engine.impl.context.Context#getCommandContext()Lorg/cibseven/bpm/engine/impl/interceptor/CommandContext;
 org.cibseven.bpm.engine.impl.context.Context#getProcessEngineConfiguration()Lorg/cibseven/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
 org.cibseven.bpm.engine.impl.core.instance.CoreExecution
+org.cibseven.bpm.engine.impl.core.instance.CoreExecution#FIELD id:Ljava/lang/String;
 org.cibseven.bpm.engine.impl.core.model.PropertyKey
 org.cibseven.bpm.engine.impl.core.model.PropertyKey#getName()Ljava/lang/String;
 org.cibseven.bpm.engine.impl.core.variable.CoreVariableInstance
@@ -648,12 +669,20 @@ org.cibseven.bpm.engine.impl.core.variable.scope.AbstractVariableScope#getVariab
 org.cibseven.bpm.engine.impl.core.variable.scope.AbstractVariableScope#getVariableInstanceLifecycleListeners()Ljava/util/List; override
 org.cibseven.bpm.engine.impl.core.variable.scope.AbstractVariableScope#getVariableScopeKey()Ljava/lang/String; override
 org.cibseven.bpm.engine.impl.core.variable.scope.AbstractVariableScope#getVariableStore()Lorg/cibseven/bpm/engine/impl/core/variable/scope/VariableStore; override
+org.cibseven.bpm.engine.impl.core.variable.scope.AbstractVariableScope#setVariable(Ljava/lang/String;Ljava/lang/Object;)V
+org.cibseven.bpm.engine.impl.core.variable.scope.AbstractVariableScope#setVariableLocal(Ljava/lang/String;Ljava/lang/Object;)V
+org.cibseven.bpm.engine.impl.core.variable.scope.AbstractVariableScope#setVariables(Ljava/util/Map;)V
+org.cibseven.bpm.engine.impl.core.variable.scope.AbstractVariableScope#setVariablesLocal(Ljava/util/Map;)V
 org.cibseven.bpm.engine.impl.core.variable.scope.SimpleVariableInstance
 org.cibseven.bpm.engine.impl.core.variable.scope.SimpleVariableInstance#<init>(Ljava/lang/String;Lorg/cibseven/bpm/engine/variable/value/TypedValue;)V
 org.cibseven.bpm.engine.impl.core.variable.scope.VariableInstanceFactory
 org.cibseven.bpm.engine.impl.core.variable.scope.VariableInstanceLifecycleListener
 org.cibseven.bpm.engine.impl.core.variable.scope.VariableStore
 org.cibseven.bpm.engine.impl.core.variable.scope.VariableStore#<init>()V
+org.cibseven.bpm.engine.impl.db.ListQueryParameterObject
+org.cibseven.bpm.engine.impl.db.ListQueryParameterObject#getFirstResult()I
+org.cibseven.bpm.engine.impl.db.ListQueryParameterObject#getMaxResults()I
+org.cibseven.bpm.engine.impl.db.ListQueryParameterObject#getOrderingProperties()Ljava/util/List;
 org.cibseven.bpm.engine.impl.event.CompensationEventHandler
 org.cibseven.bpm.engine.impl.event.CompensationEventHandler#<init>()V
 org.cibseven.bpm.engine.impl.event.CompensationEventHandler#handleEvent(Lorg/cibseven/bpm/engine/impl/persistence/entity/EventSubscriptionEntity;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/String;Lorg/cibseven/bpm/engine/impl/interceptor/CommandContext;)V
@@ -846,8 +875,10 @@ org.cibseven.bpm.engine.runtime.EventSubscriptionQuery#list()Ljava/util/List;
 org.cibseven.bpm.engine.runtime.EventSubscriptionQuery#processInstanceId(Ljava/lang/String;)Lorg/cibseven/bpm/engine/runtime/EventSubscriptionQuery;
 org.cibseven.bpm.engine.runtime.EventSubscriptionQuery#singleResult()Ljava/lang/Object;
 org.cibseven.bpm.engine.runtime.Execution
+org.cibseven.bpm.engine.runtime.Execution#getId()Ljava/lang/String;
 org.cibseven.bpm.engine.runtime.Execution#getId()Ljava/lang/String; override
 org.cibseven.bpm.engine.runtime.Execution#getProcessDefinitionKey()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.Execution#getProcessInstanceId()Ljava/lang/String;
 org.cibseven.bpm.engine.runtime.Execution#getProcessInstanceId()Ljava/lang/String; override
 org.cibseven.bpm.engine.runtime.Execution#getTenantId()Ljava/lang/String; override
 org.cibseven.bpm.engine.runtime.Execution#isEnded()Z override
@@ -967,6 +998,7 @@ org.cibseven.bpm.engine.task.Task#getDescription()Ljava/lang/String;
 org.cibseven.bpm.engine.task.Task#getDescription()Ljava/lang/String; override
 org.cibseven.bpm.engine.task.Task#getDueDate()Ljava/util/Date;
 org.cibseven.bpm.engine.task.Task#getDueDate()Ljava/util/Date; override
+org.cibseven.bpm.engine.task.Task#getExecutionId()Ljava/lang/String;
 org.cibseven.bpm.engine.task.Task#getExecutionId()Ljava/lang/String; override
 org.cibseven.bpm.engine.task.Task#getFollowUpDate()Ljava/util/Date;
 org.cibseven.bpm.engine.task.Task#getFollowUpDate()Ljava/util/Date; override
@@ -1063,12 +1095,17 @@ org.cibseven.bpm.engine.test.assertions.bpmn.TaskAssert#hasDefinitionKey(Ljava/l
 org.cibseven.bpm.engine.test.assertions.bpmn.TaskAssert#isAssignedTo(Ljava/lang/String;)Lorg/cibseven/bpm/engine/test/assertions/bpmn/TaskAssert;
 org.cibseven.bpm.engine.test.junit5.ProcessEngineExtension
 org.cibseven.bpm.engine.test.junit5.ProcessEngineExtension#<init>()V
+org.cibseven.bpm.engine.test.junit5.ProcessEngineExtension#FIELD processEngine:Lorg/cibseven/bpm/engine/ProcessEngine;
+org.cibseven.bpm.engine.test.junit5.ProcessEngineExtension#FIELD processEngineConfiguration:Lorg/cibseven/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
 org.cibseven.bpm.engine.test.junit5.ProcessEngineExtension#afterAll(Lorg/junit/jupiter/api/extension/ExtensionContext;)V
 org.cibseven.bpm.engine.test.junit5.ProcessEngineExtension#afterAll(Lorg/junit/jupiter/api/extension/ExtensionContext;)V override
 org.cibseven.bpm.engine.test.junit5.ProcessEngineExtension#afterTestExecution(Lorg/junit/jupiter/api/extension/ExtensionContext;)V
 org.cibseven.bpm.engine.test.junit5.ProcessEngineExtension#afterTestExecution(Lorg/junit/jupiter/api/extension/ExtensionContext;)V override
 org.cibseven.bpm.engine.test.junit5.ProcessEngineExtension#beforeTestExecution(Lorg/junit/jupiter/api/extension/ExtensionContext;)V
 org.cibseven.bpm.engine.test.junit5.ProcessEngineExtension#beforeTestExecution(Lorg/junit/jupiter/api/extension/ExtensionContext;)V override
+org.cibseven.bpm.engine.test.junit5.ProcessEngineExtension#configurationResource(Ljava/lang/String;)Lorg/cibseven/bpm/engine/test/junit5/ProcessEngineExtension;
+org.cibseven.bpm.engine.test.junit5.ProcessEngineExtension#initializeProcessEngine()V
+org.cibseven.bpm.engine.test.junit5.ProcessEngineExtension#initializeServices()V
 org.cibseven.bpm.engine.test.junit5.ProcessEngineExtension#postProcessTestInstance(Ljava/lang/Object;Lorg/junit/jupiter/api/extension/ExtensionContext;)V
 org.cibseven.bpm.engine.test.junit5.ProcessEngineExtension#postProcessTestInstance(Ljava/lang/Object;Lorg/junit/jupiter/api/extension/ExtensionContext;)V override
 org.cibseven.bpm.engine.test.mock.Mocks
@@ -1197,19 +1234,30 @@ org.cibseven.bpm.model.xml.type.ModelElementType#getTypeName()Ljava/lang/String;
 org.cibseven.commons.logging.BaseLogger
 org.cibseven.commons.logging.BaseLogger#<init>()V
 org.cibseven.commons.logging.BaseLogger#createLogger(Ljava/lang/Class;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/cibseven/commons/logging/BaseLogger;
+org.cibseven.commons.logging.BaseLogger#isDebugEnabled()Z
+org.cibseven.commons.logging.BaseLogger#logDebug(Ljava/lang/String;Ljava/lang/String;[Ljava/lang/Object;)V
+org.cibseven.commons.logging.BaseLogger#logError(Ljava/lang/String;Ljava/lang/String;[Ljava/lang/Object;)V
+org.cibseven.commons.logging.BaseLogger#logInfo(Ljava/lang/String;Ljava/lang/String;[Ljava/lang/Object;)V
+org.cibseven.commons.logging.BaseLogger#logWarn(Ljava/lang/String;Ljava/lang/String;[Ljava/lang/Object;)V
 org.cibseven.connect.Connectors
 org.cibseven.connect.Connectors#getConnector(Ljava/lang/String;)Lorg/cibseven/connect/spi/Connector;
 org.cibseven.connect.impl.AbstractConnector
 org.cibseven.connect.impl.AbstractConnector#<init>(Ljava/lang/String;)V
+org.cibseven.connect.impl.AbstractConnector#FIELD requestInterceptors:Ljava/util/List;
 org.cibseven.connect.impl.AbstractConnectorRequest
 org.cibseven.connect.impl.AbstractConnectorRequest#<init>(Lorg/cibseven/connect/spi/Connector;)V
+org.cibseven.connect.impl.AbstractConnectorRequest#getRequestParameter(Ljava/lang/String;)Ljava/lang/Object;
 org.cibseven.connect.impl.AbstractConnectorRequest#isRequestValid()Z override
+org.cibseven.connect.impl.AbstractConnectorRequest#setRequestParameter(Ljava/lang/String;Ljava/lang/Object;)V
 org.cibseven.connect.impl.AbstractConnectorResponse
 org.cibseven.connect.impl.AbstractConnectorResponse#<init>()V
 org.cibseven.connect.impl.AbstractConnectorResponse#collectResponseParameters(Ljava/util/Map;)V override
+org.cibseven.connect.impl.AbstractConnectorResponse#getResponseParameter(Ljava/lang/String;)Ljava/lang/Object;
 org.cibseven.connect.impl.AbstractRequestInvocation
 org.cibseven.connect.impl.AbstractRequestInvocation#<init>(Ljava/lang/Object;Lorg/cibseven/connect/spi/ConnectorRequest;Ljava/util/List;)V
+org.cibseven.connect.impl.AbstractRequestInvocation#FIELD target:Ljava/lang/Object;
 org.cibseven.connect.impl.AbstractRequestInvocation#invokeTarget()Ljava/lang/Object; override
+org.cibseven.connect.impl.AbstractRequestInvocation#proceed()Ljava/lang/Object;
 org.cibseven.connect.spi.Connector
 org.cibseven.connect.spi.Connector#createRequest()Lorg/cibseven/connect/spi/ConnectorRequest; override
 org.cibseven.connect.spi.Connector#execute(Lorg/cibseven/connect/spi/ConnectorRequest;)Lorg/cibseven/connect/spi/ConnectorResponse; override
