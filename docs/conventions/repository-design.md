@@ -380,7 +380,7 @@ An npm account with two-factor authentication needs a one-time code for every pu
 lives about 30 seconds: it cannot be typed when a release starts, because the build, the tests and
 the tag come first. So a release of an npm client (`release.yml`) builds, tests, tags and creates the
 GitHub release, and publishes nothing to npm (its `publish-npm` job is a dry run). The package is
-published afterwards by `publish-npm.yml`, started by hand from `main` (or `release`) with the extension, the released version, the id of the release run and a fresh code from the
+published afterwards by `publish-npm.yml`, started by hand from `main` (or `release`) with the extension (chosen from a list with nothing preselected: a new npm client is added to the workflow's `options`), the released version, the id of the release run and a fresh code from the
 authenticator app. It builds nothing: it downloads the package the release run built, tested and tagged
 (its artifact, kept 30 days), checks it against the tag's GitHub release, and runs
 `npm publish --access public --ignore-scripts --provenance` with the code, so no repository code runs
