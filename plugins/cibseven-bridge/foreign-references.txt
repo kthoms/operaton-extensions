@@ -148,61 +148,160 @@ org.cibseven.bpm.engine.batch.BatchStatisticsQuery
 org.cibseven.bpm.engine.batch.history.HistoricBatch
 org.cibseven.bpm.engine.batch.history.HistoricBatchQuery
 org.cibseven.bpm.engine.delegate.BaseDelegateExecution
+org.cibseven.bpm.engine.delegate.BaseDelegateExecution#getBusinessKey()Ljava/lang/String; override
+org.cibseven.bpm.engine.delegate.BaseDelegateExecution#getEventName()Ljava/lang/String; override
 org.cibseven.bpm.engine.delegate.BaseDelegateExecution#getId()Ljava/lang/String;
+org.cibseven.bpm.engine.delegate.BaseDelegateExecution#getId()Ljava/lang/String; override
 org.cibseven.bpm.engine.delegate.BpmnError
 org.cibseven.bpm.engine.delegate.BpmnError#<init>(Ljava/lang/String;)V
 org.cibseven.bpm.engine.delegate.BpmnError#<init>(Ljava/lang/String;Ljava/lang/String;)V
 org.cibseven.bpm.engine.delegate.BpmnModelExecutionContext
 org.cibseven.bpm.engine.delegate.BpmnModelExecutionContext#getBpmnModelElementInstance()Lorg/cibseven/bpm/model/bpmn/instance/FlowElement;
+org.cibseven.bpm.engine.delegate.BpmnModelExecutionContext#getBpmnModelElementInstance()Lorg/cibseven/bpm/model/bpmn/instance/FlowElement; override
+org.cibseven.bpm.engine.delegate.BpmnModelExecutionContext#getBpmnModelInstance()Lorg/cibseven/bpm/model/bpmn/BpmnModelInstance; override
 org.cibseven.bpm.engine.delegate.CaseExecutionListener
 org.cibseven.bpm.engine.delegate.CaseExecutionListener#notify(Lorg/cibseven/bpm/engine/delegate/DelegateCaseExecution;)V
 org.cibseven.bpm.engine.delegate.CaseVariableListener
 org.cibseven.bpm.engine.delegate.CmmnModelExecutionContext
 org.cibseven.bpm.engine.delegate.CmmnModelExecutionContext#getCmmnModelElementInstance()Lorg/cibseven/bpm/model/cmmn/instance/CmmnElement;
+org.cibseven.bpm.engine.delegate.CmmnModelExecutionContext#getCmmnModelElementInstance()Lorg/cibseven/bpm/model/cmmn/instance/CmmnElement; override
+org.cibseven.bpm.engine.delegate.CmmnModelExecutionContext#getCmmnModelInstance()Lorg/cibseven/bpm/model/cmmn/CmmnModelInstance; override
 org.cibseven.bpm.engine.delegate.DelegateCaseExecution
 org.cibseven.bpm.engine.delegate.DelegateCaseExecution#getActivityId()Ljava/lang/String;
+org.cibseven.bpm.engine.delegate.DelegateCaseExecution#getActivityId()Ljava/lang/String; override
+org.cibseven.bpm.engine.delegate.DelegateCaseExecution#getActivityName()Ljava/lang/String; override
+org.cibseven.bpm.engine.delegate.DelegateCaseExecution#getCaseBusinessKey()Ljava/lang/String; override
 org.cibseven.bpm.engine.delegate.DelegateCaseExecution#getCaseDefinitionId()Ljava/lang/String;
+org.cibseven.bpm.engine.delegate.DelegateCaseExecution#getCaseDefinitionId()Ljava/lang/String; override
 org.cibseven.bpm.engine.delegate.DelegateCaseExecution#getCaseInstanceId()Ljava/lang/String;
+org.cibseven.bpm.engine.delegate.DelegateCaseExecution#getCaseInstanceId()Ljava/lang/String; override
 org.cibseven.bpm.engine.delegate.DelegateCaseExecution#getEventName()Ljava/lang/String;
+org.cibseven.bpm.engine.delegate.DelegateCaseExecution#getEventName()Ljava/lang/String; override
 org.cibseven.bpm.engine.delegate.DelegateCaseExecution#getId()Ljava/lang/String;
+org.cibseven.bpm.engine.delegate.DelegateCaseExecution#getId()Ljava/lang/String; override
+org.cibseven.bpm.engine.delegate.DelegateCaseExecution#getParentId()Ljava/lang/String; override
 org.cibseven.bpm.engine.delegate.DelegateCaseExecution#getProcessEngineServices()Lorg/cibseven/bpm/engine/ProcessEngineServices;
 org.cibseven.bpm.engine.delegate.DelegateCaseExecution#getTenantId()Ljava/lang/String;
+org.cibseven.bpm.engine.delegate.DelegateCaseExecution#getTenantId()Ljava/lang/String; override
+org.cibseven.bpm.engine.delegate.DelegateCaseExecution#isActive()Z override
+org.cibseven.bpm.engine.delegate.DelegateCaseExecution#isAvailable()Z override
+org.cibseven.bpm.engine.delegate.DelegateCaseExecution#isClosed()Z override
+org.cibseven.bpm.engine.delegate.DelegateCaseExecution#isCompleted()Z override
+org.cibseven.bpm.engine.delegate.DelegateCaseExecution#isDisabled()Z override
+org.cibseven.bpm.engine.delegate.DelegateCaseExecution#isEnabled()Z override
+org.cibseven.bpm.engine.delegate.DelegateCaseExecution#isFailed()Z override
+org.cibseven.bpm.engine.delegate.DelegateCaseExecution#isSuspended()Z override
+org.cibseven.bpm.engine.delegate.DelegateCaseExecution#isTerminated()Z override
 org.cibseven.bpm.engine.delegate.DelegateCaseVariableInstance
+org.cibseven.bpm.engine.delegate.DelegateCaseVariableInstance#getEventName()Ljava/lang/String; override
+org.cibseven.bpm.engine.delegate.DelegateCaseVariableInstance#getSourceExecution()Lorg/cibseven/bpm/engine/delegate/BaseDelegateExecution; override
+org.cibseven.bpm.engine.delegate.DelegateCaseVariableInstance#getSourceExecution()Lorg/cibseven/bpm/engine/delegate/DelegateCaseExecution; override
 org.cibseven.bpm.engine.delegate.DelegateExecution
+org.cibseven.bpm.engine.delegate.DelegateExecution#createIncident(Ljava/lang/String;Ljava/lang/String;)Lorg/cibseven/bpm/engine/runtime/Incident; override
+org.cibseven.bpm.engine.delegate.DelegateExecution#createIncident(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/cibseven/bpm/engine/runtime/Incident; override
+org.cibseven.bpm.engine.delegate.DelegateExecution#getActivityInstanceId()Ljava/lang/String; override
 org.cibseven.bpm.engine.delegate.DelegateExecution#getBpmnModelElementInstance()Lorg/cibseven/bpm/model/bpmn/instance/FlowElement;
 org.cibseven.bpm.engine.delegate.DelegateExecution#getBpmnModelInstance()Lorg/cibseven/bpm/model/bpmn/BpmnModelInstance;
 org.cibseven.bpm.engine.delegate.DelegateExecution#getCurrentActivityId()Ljava/lang/String;
+org.cibseven.bpm.engine.delegate.DelegateExecution#getCurrentActivityId()Ljava/lang/String; override
 org.cibseven.bpm.engine.delegate.DelegateExecution#getCurrentActivityName()Ljava/lang/String;
+org.cibseven.bpm.engine.delegate.DelegateExecution#getCurrentActivityName()Ljava/lang/String; override
 org.cibseven.bpm.engine.delegate.DelegateExecution#getCurrentTransitionId()Ljava/lang/String;
+org.cibseven.bpm.engine.delegate.DelegateExecution#getCurrentTransitionId()Ljava/lang/String; override
 org.cibseven.bpm.engine.delegate.DelegateExecution#getEventName()Ljava/lang/String;
 org.cibseven.bpm.engine.delegate.DelegateExecution#getId()Ljava/lang/String;
+org.cibseven.bpm.engine.delegate.DelegateExecution#getParentActivityInstanceId()Ljava/lang/String; override
+org.cibseven.bpm.engine.delegate.DelegateExecution#getParentId()Ljava/lang/String; override
+org.cibseven.bpm.engine.delegate.DelegateExecution#getProcessBusinessKey()Ljava/lang/String; override
 org.cibseven.bpm.engine.delegate.DelegateExecution#getProcessDefinitionId()Ljava/lang/String;
+org.cibseven.bpm.engine.delegate.DelegateExecution#getProcessDefinitionId()Ljava/lang/String; override
 org.cibseven.bpm.engine.delegate.DelegateExecution#getProcessEngineServices()Lorg/cibseven/bpm/engine/ProcessEngineServices;
+org.cibseven.bpm.engine.delegate.DelegateExecution#getProcessInstance()Lorg/cibseven/bpm/engine/delegate/DelegateExecution; override
 org.cibseven.bpm.engine.delegate.DelegateExecution#getProcessInstanceId()Ljava/lang/String;
+org.cibseven.bpm.engine.delegate.DelegateExecution#getProcessInstanceId()Ljava/lang/String; override
+org.cibseven.bpm.engine.delegate.DelegateExecution#getSuperExecution()Lorg/cibseven/bpm/engine/delegate/DelegateExecution; override
 org.cibseven.bpm.engine.delegate.DelegateExecution#getTenantId()Ljava/lang/String;
+org.cibseven.bpm.engine.delegate.DelegateExecution#getTenantId()Ljava/lang/String; override
+org.cibseven.bpm.engine.delegate.DelegateExecution#isCanceled()Z override
+org.cibseven.bpm.engine.delegate.DelegateExecution#resolveIncident(Ljava/lang/String;)V override
+org.cibseven.bpm.engine.delegate.DelegateExecution#setProcessBusinessKey(Ljava/lang/String;)V override
+org.cibseven.bpm.engine.delegate.DelegateExecution#setVariable(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/String;)V override
 org.cibseven.bpm.engine.delegate.DelegateExecution#setVariables(Ljava/util/Map;)V
 org.cibseven.bpm.engine.delegate.DelegateListener
+org.cibseven.bpm.engine.delegate.DelegateListener#notify(Lorg/cibseven/bpm/engine/delegate/BaseDelegateExecution;)V override
 org.cibseven.bpm.engine.delegate.DelegateTask
+org.cibseven.bpm.engine.delegate.DelegateTask#addCandidateGroup(Ljava/lang/String;)V override
+org.cibseven.bpm.engine.delegate.DelegateTask#addCandidateGroups(Ljava/util/Collection;)V override
+org.cibseven.bpm.engine.delegate.DelegateTask#addCandidateUser(Ljava/lang/String;)V override
+org.cibseven.bpm.engine.delegate.DelegateTask#addCandidateUsers(Ljava/util/Collection;)V override
+org.cibseven.bpm.engine.delegate.DelegateTask#addGroupIdentityLink(Ljava/lang/String;Ljava/lang/String;)V override
+org.cibseven.bpm.engine.delegate.DelegateTask#addUserIdentityLink(Ljava/lang/String;Ljava/lang/String;)V override
+org.cibseven.bpm.engine.delegate.DelegateTask#complete()V override
+org.cibseven.bpm.engine.delegate.DelegateTask#deleteCandidateGroup(Ljava/lang/String;)V override
+org.cibseven.bpm.engine.delegate.DelegateTask#deleteCandidateUser(Ljava/lang/String;)V override
+org.cibseven.bpm.engine.delegate.DelegateTask#deleteGroupIdentityLink(Ljava/lang/String;Ljava/lang/String;)V override
+org.cibseven.bpm.engine.delegate.DelegateTask#deleteUserIdentityLink(Ljava/lang/String;Ljava/lang/String;)V override
+org.cibseven.bpm.engine.delegate.DelegateTask#getAssignee()Ljava/lang/String; override
+org.cibseven.bpm.engine.delegate.DelegateTask#getBpmnModelElementInstance()Lorg/cibseven/bpm/model/bpmn/instance/FlowElement; override
+org.cibseven.bpm.engine.delegate.DelegateTask#getBpmnModelElementInstance()Lorg/cibseven/bpm/model/bpmn/instance/UserTask; override
 org.cibseven.bpm.engine.delegate.DelegateTask#getCandidates()Ljava/util/Set;
+org.cibseven.bpm.engine.delegate.DelegateTask#getCandidates()Ljava/util/Set; override
 org.cibseven.bpm.engine.delegate.DelegateTask#getCaseDefinitionId()Ljava/lang/String;
+org.cibseven.bpm.engine.delegate.DelegateTask#getCaseDefinitionId()Ljava/lang/String; override
+org.cibseven.bpm.engine.delegate.DelegateTask#getCaseExecution()Lorg/cibseven/bpm/engine/delegate/DelegateCaseExecution; override
+org.cibseven.bpm.engine.delegate.DelegateTask#getCaseExecutionId()Ljava/lang/String; override
+org.cibseven.bpm.engine.delegate.DelegateTask#getCaseInstanceId()Ljava/lang/String; override
+org.cibseven.bpm.engine.delegate.DelegateTask#getCreateTime()Ljava/util/Date; override
+org.cibseven.bpm.engine.delegate.DelegateTask#getDeleteReason()Ljava/lang/String; override
+org.cibseven.bpm.engine.delegate.DelegateTask#getDescription()Ljava/lang/String; override
+org.cibseven.bpm.engine.delegate.DelegateTask#getDueDate()Ljava/util/Date; override
 org.cibseven.bpm.engine.delegate.DelegateTask#getEventName()Ljava/lang/String;
+org.cibseven.bpm.engine.delegate.DelegateTask#getEventName()Ljava/lang/String; override
+org.cibseven.bpm.engine.delegate.DelegateTask#getExecution()Lorg/cibseven/bpm/engine/delegate/DelegateExecution; override
+org.cibseven.bpm.engine.delegate.DelegateTask#getExecutionId()Ljava/lang/String; override
+org.cibseven.bpm.engine.delegate.DelegateTask#getFollowUpDate()Ljava/util/Date; override
 org.cibseven.bpm.engine.delegate.DelegateTask#getId()Ljava/lang/String;
+org.cibseven.bpm.engine.delegate.DelegateTask#getId()Ljava/lang/String; override
+org.cibseven.bpm.engine.delegate.DelegateTask#getLastUpdated()Ljava/util/Date; override
 org.cibseven.bpm.engine.delegate.DelegateTask#getName()Ljava/lang/String;
+org.cibseven.bpm.engine.delegate.DelegateTask#getName()Ljava/lang/String; override
+org.cibseven.bpm.engine.delegate.DelegateTask#getOwner()Ljava/lang/String; override
+org.cibseven.bpm.engine.delegate.DelegateTask#getPriority()I override
 org.cibseven.bpm.engine.delegate.DelegateTask#getProcessDefinitionId()Ljava/lang/String;
+org.cibseven.bpm.engine.delegate.DelegateTask#getProcessDefinitionId()Ljava/lang/String; override
 org.cibseven.bpm.engine.delegate.DelegateTask#getProcessEngineServices()Lorg/cibseven/bpm/engine/ProcessEngineServices;
+org.cibseven.bpm.engine.delegate.DelegateTask#getProcessInstanceId()Ljava/lang/String; override
 org.cibseven.bpm.engine.delegate.DelegateTask#getTaskDefinitionKey()Ljava/lang/String;
+org.cibseven.bpm.engine.delegate.DelegateTask#getTaskDefinitionKey()Ljava/lang/String; override
+org.cibseven.bpm.engine.delegate.DelegateTask#getTenantId()Ljava/lang/String; override
+org.cibseven.bpm.engine.delegate.DelegateTask#setAssignee(Ljava/lang/String;)V override
+org.cibseven.bpm.engine.delegate.DelegateTask#setDescription(Ljava/lang/String;)V override
+org.cibseven.bpm.engine.delegate.DelegateTask#setDueDate(Ljava/util/Date;)V override
+org.cibseven.bpm.engine.delegate.DelegateTask#setFollowUpDate(Ljava/util/Date;)V override
+org.cibseven.bpm.engine.delegate.DelegateTask#setName(Ljava/lang/String;)V override
+org.cibseven.bpm.engine.delegate.DelegateTask#setOwner(Ljava/lang/String;)V override
+org.cibseven.bpm.engine.delegate.DelegateTask#setPriority(I)V override
+org.cibseven.bpm.engine.delegate.DelegateVariableInstance#getEventName()Ljava/lang/String; override
+org.cibseven.bpm.engine.delegate.DelegateVariableInstance#getSourceExecution()Lorg/cibseven/bpm/engine/delegate/BaseDelegateExecution; override
 org.cibseven.bpm.engine.delegate.ExecutionListener
+org.cibseven.bpm.engine.delegate.ExecutionListener#notify(Lorg/cibseven/bpm/engine/delegate/BaseDelegateExecution;)V override
 org.cibseven.bpm.engine.delegate.ExecutionListener#notify(Lorg/cibseven/bpm/engine/delegate/DelegateExecution;)V
+org.cibseven.bpm.engine.delegate.ExecutionListener#notify(Lorg/cibseven/bpm/engine/delegate/DelegateExecution;)V override
 org.cibseven.bpm.engine.delegate.JavaDelegate
 org.cibseven.bpm.engine.delegate.JavaDelegate#execute(Lorg/cibseven/bpm/engine/delegate/DelegateExecution;)V
+org.cibseven.bpm.engine.delegate.JavaDelegate#execute(Lorg/cibseven/bpm/engine/delegate/DelegateExecution;)V override
 org.cibseven.bpm.engine.delegate.ProcessEngineServicesAware
 org.cibseven.bpm.engine.delegate.ProcessEngineServicesAware#getProcessEngine()Lorg/cibseven/bpm/engine/ProcessEngine;
+org.cibseven.bpm.engine.delegate.ProcessEngineServicesAware#getProcessEngine()Lorg/cibseven/bpm/engine/ProcessEngine; override
 org.cibseven.bpm.engine.delegate.ProcessEngineServicesAware#getProcessEngineServices()Lorg/cibseven/bpm/engine/ProcessEngineServices;
+org.cibseven.bpm.engine.delegate.ProcessEngineServicesAware#getProcessEngineServices()Lorg/cibseven/bpm/engine/ProcessEngineServices; override
 org.cibseven.bpm.engine.delegate.TaskListener
 org.cibseven.bpm.engine.delegate.TaskListener#notify(Lorg/cibseven/bpm/engine/delegate/DelegateTask;)V
+org.cibseven.bpm.engine.delegate.TaskListener#notify(Lorg/cibseven/bpm/engine/delegate/DelegateTask;)V override
 org.cibseven.bpm.engine.delegate.VariableScope
 org.cibseven.bpm.engine.delegate.VariableScope#getVariable(Ljava/lang/String;)Ljava/lang/Object;
 org.cibseven.bpm.engine.delegate.VariableScope#getVariableLocal(Ljava/lang/String;)Ljava/lang/Object;
+org.cibseven.bpm.engine.delegate.VariableScope#getVariableScopeKey()Ljava/lang/String; override
 org.cibseven.bpm.engine.delegate.VariableScope#getVariablesLocalTyped()Lorg/cibseven/bpm/engine/variable/VariableMap;
 org.cibseven.bpm.engine.delegate.VariableScope#getVariablesTyped()Lorg/cibseven/bpm/engine/variable/VariableMap;
 org.cibseven.bpm.engine.delegate.VariableScope#removeVariable(Ljava/lang/String;)V
@@ -214,20 +313,37 @@ org.cibseven.bpm.engine.delegate.VariableScope#setVariablesLocal(Ljava/util/Map;
 org.cibseven.bpm.engine.externaltask.ExternalTask
 org.cibseven.bpm.engine.externaltask.ExternalTask#getActivityId()Ljava/lang/String;
 org.cibseven.bpm.engine.externaltask.ExternalTask#getActivityInstanceId()Ljava/lang/String;
+org.cibseven.bpm.engine.externaltask.ExternalTask#getActivityInstanceId()Ljava/lang/String; override
+org.cibseven.bpm.engine.externaltask.ExternalTask#getBusinessKey()Ljava/lang/String; override
 org.cibseven.bpm.engine.externaltask.ExternalTask#getCreateTime()Ljava/util/Date;
+org.cibseven.bpm.engine.externaltask.ExternalTask#getCreateTime()Ljava/util/Date; override
 org.cibseven.bpm.engine.externaltask.ExternalTask#getErrorMessage()Ljava/lang/String;
+org.cibseven.bpm.engine.externaltask.ExternalTask#getErrorMessage()Ljava/lang/String; override
 org.cibseven.bpm.engine.externaltask.ExternalTask#getExtensionProperties()Ljava/util/Map;
+org.cibseven.bpm.engine.externaltask.ExternalTask#getExtensionProperties()Ljava/util/Map; override
 org.cibseven.bpm.engine.externaltask.ExternalTask#getId()Ljava/lang/String;
+org.cibseven.bpm.engine.externaltask.ExternalTask#getId()Ljava/lang/String; override
 org.cibseven.bpm.engine.externaltask.ExternalTask#getLockExpirationTime()Ljava/util/Date;
+org.cibseven.bpm.engine.externaltask.ExternalTask#getLockExpirationTime()Ljava/util/Date; override
 org.cibseven.bpm.engine.externaltask.ExternalTask#getPriority()J
+org.cibseven.bpm.engine.externaltask.ExternalTask#getPriority()J override
 org.cibseven.bpm.engine.externaltask.ExternalTask#getProcessDefinitionId()Ljava/lang/String;
+org.cibseven.bpm.engine.externaltask.ExternalTask#getProcessDefinitionId()Ljava/lang/String; override
 org.cibseven.bpm.engine.externaltask.ExternalTask#getProcessDefinitionKey()Ljava/lang/String;
+org.cibseven.bpm.engine.externaltask.ExternalTask#getProcessDefinitionKey()Ljava/lang/String; override
+org.cibseven.bpm.engine.externaltask.ExternalTask#getProcessDefinitionVersionTag()Ljava/lang/String; override
 org.cibseven.bpm.engine.externaltask.ExternalTask#getProcessInstanceId()Ljava/lang/String;
+org.cibseven.bpm.engine.externaltask.ExternalTask#getProcessInstanceId()Ljava/lang/String; override
 org.cibseven.bpm.engine.externaltask.ExternalTask#getRetries()Ljava/lang/Integer;
+org.cibseven.bpm.engine.externaltask.ExternalTask#getRetries()Ljava/lang/Integer; override
 org.cibseven.bpm.engine.externaltask.ExternalTask#getTenantId()Ljava/lang/String;
+org.cibseven.bpm.engine.externaltask.ExternalTask#getTenantId()Ljava/lang/String; override
 org.cibseven.bpm.engine.externaltask.ExternalTask#getTopicName()Ljava/lang/String;
+org.cibseven.bpm.engine.externaltask.ExternalTask#getTopicName()Ljava/lang/String; override
 org.cibseven.bpm.engine.externaltask.ExternalTask#getWorkerId()Ljava/lang/String;
+org.cibseven.bpm.engine.externaltask.ExternalTask#getWorkerId()Ljava/lang/String; override
 org.cibseven.bpm.engine.externaltask.ExternalTask#isSuspended()Z
+org.cibseven.bpm.engine.externaltask.ExternalTask#isSuspended()Z override
 org.cibseven.bpm.engine.externaltask.ExternalTaskQuery
 org.cibseven.bpm.engine.externaltask.ExternalTaskQuery#executionId(Ljava/lang/String;)Lorg/cibseven/bpm/engine/externaltask/ExternalTaskQuery;
 org.cibseven.bpm.engine.externaltask.ExternalTaskQuery#list()Ljava/util/List;
@@ -239,9 +355,29 @@ org.cibseven.bpm.engine.externaltask.ExternalTaskQueryTopicBuilder
 org.cibseven.bpm.engine.externaltask.ExternalTaskQueryTopicBuilder#execute()Ljava/util/List;
 org.cibseven.bpm.engine.externaltask.LockedExternalTask
 org.cibseven.bpm.engine.externaltask.LockedExternalTask#getActivityId()Ljava/lang/String;
+org.cibseven.bpm.engine.externaltask.LockedExternalTask#getActivityId()Ljava/lang/String; override
+org.cibseven.bpm.engine.externaltask.LockedExternalTask#getActivityInstanceId()Ljava/lang/String; override
+org.cibseven.bpm.engine.externaltask.LockedExternalTask#getBusinessKey()Ljava/lang/String; override
+org.cibseven.bpm.engine.externaltask.LockedExternalTask#getCreateTime()Ljava/util/Date; override
+org.cibseven.bpm.engine.externaltask.LockedExternalTask#getErrorDetails()Ljava/lang/String; override
+org.cibseven.bpm.engine.externaltask.LockedExternalTask#getErrorMessage()Ljava/lang/String; override
+org.cibseven.bpm.engine.externaltask.LockedExternalTask#getExecutionId()Ljava/lang/String; override
+org.cibseven.bpm.engine.externaltask.LockedExternalTask#getExtensionProperties()Ljava/util/Map; override
 org.cibseven.bpm.engine.externaltask.LockedExternalTask#getId()Ljava/lang/String;
+org.cibseven.bpm.engine.externaltask.LockedExternalTask#getId()Ljava/lang/String; override
+org.cibseven.bpm.engine.externaltask.LockedExternalTask#getLockExpirationTime()Ljava/util/Date; override
+org.cibseven.bpm.engine.externaltask.LockedExternalTask#getPriority()J override
+org.cibseven.bpm.engine.externaltask.LockedExternalTask#getProcessDefinitionId()Ljava/lang/String; override
+org.cibseven.bpm.engine.externaltask.LockedExternalTask#getProcessDefinitionKey()Ljava/lang/String; override
+org.cibseven.bpm.engine.externaltask.LockedExternalTask#getProcessDefinitionVersionTag()Ljava/lang/String; override
+org.cibseven.bpm.engine.externaltask.LockedExternalTask#getProcessInstanceId()Ljava/lang/String; override
+org.cibseven.bpm.engine.externaltask.LockedExternalTask#getRetries()Ljava/lang/Integer; override
+org.cibseven.bpm.engine.externaltask.LockedExternalTask#getTenantId()Ljava/lang/String; override
 org.cibseven.bpm.engine.externaltask.LockedExternalTask#getTopicName()Ljava/lang/String;
+org.cibseven.bpm.engine.externaltask.LockedExternalTask#getTopicName()Ljava/lang/String; override
 org.cibseven.bpm.engine.externaltask.LockedExternalTask#getVariables()Lorg/cibseven/bpm/engine/variable/VariableMap;
+org.cibseven.bpm.engine.externaltask.LockedExternalTask#getVariables()Lorg/cibseven/bpm/engine/variable/VariableMap; override
+org.cibseven.bpm.engine.externaltask.LockedExternalTask#getWorkerId()Ljava/lang/String; override
 org.cibseven.bpm.engine.filter.Filter
 org.cibseven.bpm.engine.filter.FilterQuery
 org.cibseven.bpm.engine.form.CamundaFormRef
@@ -296,6 +432,7 @@ org.cibseven.bpm.engine.identity.Group#getName()Ljava/lang/String;
 org.cibseven.bpm.engine.identity.Group#getType()Ljava/lang/String;
 org.cibseven.bpm.engine.identity.GroupQuery
 org.cibseven.bpm.engine.identity.GroupQuery#groupId(Ljava/lang/String;)Lorg/cibseven/bpm/engine/identity/GroupQuery;
+org.cibseven.bpm.engine.identity.GroupQuery#memberOfTenant(Ljava/lang/String;)Lorg/cibseven/bpm/engine/identity/GroupQuery; override
 org.cibseven.bpm.engine.identity.GroupQuery#singleResult()Ljava/lang/Object;
 org.cibseven.bpm.engine.identity.NativeUserQuery
 org.cibseven.bpm.engine.identity.Tenant
@@ -306,12 +443,17 @@ org.cibseven.bpm.engine.identity.User#getFirstName()Ljava/lang/String;
 org.cibseven.bpm.engine.identity.User#getId()Ljava/lang/String;
 org.cibseven.bpm.engine.identity.User#getLastName()Ljava/lang/String;
 org.cibseven.bpm.engine.identity.UserQuery
+org.cibseven.bpm.engine.identity.UserQuery#memberOfTenant(Ljava/lang/String;)Lorg/cibseven/bpm/engine/identity/UserQuery; override
+org.cibseven.bpm.engine.identity.UserQuery#potentialStarter(Ljava/lang/String;)Lorg/cibseven/bpm/engine/identity/UserQuery; override
 org.cibseven.bpm.engine.identity.UserQuery#singleResult()Ljava/lang/Object;
+org.cibseven.bpm.engine.impl.AbstractQuery#executeCount(Lorg/cibseven/bpm/engine/impl/interceptor/CommandContext;)J override
+org.cibseven.bpm.engine.impl.AbstractQuery#executeList(Lorg/cibseven/bpm/engine/impl/interceptor/CommandContext;Lorg/cibseven/bpm/engine/impl/Page;)Ljava/util/List; override
 org.cibseven.bpm.engine.impl.Direction
 org.cibseven.bpm.engine.impl.Direction#FIELD DESCENDING:Lorg/cibseven/bpm/engine/impl/Direction;
 org.cibseven.bpm.engine.impl.GroupQueryImpl
 org.cibseven.bpm.engine.impl.GroupQueryImpl#<init>()V
 org.cibseven.bpm.engine.impl.GroupQueryImpl#<init>(Lorg/cibseven/bpm/engine/impl/interceptor/CommandExecutor;)V
+org.cibseven.bpm.engine.impl.GroupQueryImpl#memberOfTenant(Ljava/lang/String;)Lorg/cibseven/bpm/engine/identity/GroupQuery; override
 org.cibseven.bpm.engine.impl.GroupQueryProperty
 org.cibseven.bpm.engine.impl.GroupQueryProperty#FIELD GROUP_ID:Lorg/cibseven/bpm/engine/query/QueryProperty;
 org.cibseven.bpm.engine.impl.GroupQueryProperty#FIELD NAME:Lorg/cibseven/bpm/engine/query/QueryProperty;
@@ -328,6 +470,8 @@ org.cibseven.bpm.engine.impl.TenantQueryImpl#<init>(Lorg/cibseven/bpm/engine/imp
 org.cibseven.bpm.engine.impl.UserQueryImpl
 org.cibseven.bpm.engine.impl.UserQueryImpl#<init>()V
 org.cibseven.bpm.engine.impl.UserQueryImpl#<init>(Lorg/cibseven/bpm/engine/impl/interceptor/CommandExecutor;)V
+org.cibseven.bpm.engine.impl.UserQueryImpl#memberOfTenant(Ljava/lang/String;)Lorg/cibseven/bpm/engine/identity/UserQuery; override
+org.cibseven.bpm.engine.impl.UserQueryImpl#potentialStarter(Ljava/lang/String;)Lorg/cibseven/bpm/engine/identity/UserQuery; override
 org.cibseven.bpm.engine.impl.UserQueryImpl#userId(Ljava/lang/String;)Lorg/cibseven/bpm/engine/identity/UserQuery;
 org.cibseven.bpm.engine.impl.UserQueryProperty
 org.cibseven.bpm.engine.impl.UserQueryProperty#FIELD EMAIL:Lorg/cibseven/bpm/engine/query/QueryProperty;
@@ -340,12 +484,77 @@ org.cibseven.bpm.engine.impl.bpmn.helper.BpmnProperties
 org.cibseven.bpm.engine.impl.bpmn.helper.BpmnProperties#FIELD COMPENSATION_BOUNDARY_EVENT:Lorg/cibseven/bpm/engine/impl/core/model/PropertyKey;
 org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener
 org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#<init>()V
+org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseBoundaryErrorEventDefinition(Lorg/cibseven/bpm/engine/impl/util/xml/Element;ZLorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseBoundaryEvent(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseBoundaryMessageEventDefinition(Lorg/cibseven/bpm/engine/impl/util/xml/Element;ZLorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseBoundarySignalEventDefinition(Lorg/cibseven/bpm/engine/impl/util/xml/Element;ZLorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseBoundaryTimerEventDefinition(Lorg/cibseven/bpm/engine/impl/util/xml/Element;ZLorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseBusinessRuleTask(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseCallActivity(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseCompensateEventDefinition(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseEndEvent(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseEventBasedGateway(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseExclusiveGateway(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseInclusiveGateway(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseIntermediateCatchEvent(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseIntermediateMessageCatchEventDefinition(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseIntermediateSignalCatchEventDefinition(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseIntermediateThrowEvent(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseIntermediateTimerEventDefinition(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseManualTask(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseMultiInstanceLoopCharacteristics(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseParallelGateway(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseProcess(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/persistence/entity/ProcessDefinitionEntity;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseReceiveTask(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseScriptTask(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseSendTask(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseSequenceFlow(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/TransitionImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseServiceTask(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseStartEvent(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseSubProcess(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseTask(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseTransaction(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseUserTask(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
 org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener
+org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseBoundaryErrorEventDefinition(Lorg/cibseven/bpm/engine/impl/util/xml/Element;ZLorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseBoundaryEvent(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseBoundaryMessageEventDefinition(Lorg/cibseven/bpm/engine/impl/util/xml/Element;ZLorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseBoundarySignalEventDefinition(Lorg/cibseven/bpm/engine/impl/util/xml/Element;ZLorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseBoundaryTimerEventDefinition(Lorg/cibseven/bpm/engine/impl/util/xml/Element;ZLorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseBusinessRuleTask(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseCallActivity(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseCompensateEventDefinition(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseEndEvent(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseEventBasedGateway(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseExclusiveGateway(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseInclusiveGateway(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseIntermediateCatchEvent(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseIntermediateMessageCatchEventDefinition(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseIntermediateSignalCatchEventDefinition(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseIntermediateThrowEvent(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseIntermediateTimerEventDefinition(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseManualTask(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseMultiInstanceLoopCharacteristics(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseParallelGateway(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseProcess(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/persistence/entity/ProcessDefinitionEntity;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseReceiveTask(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseScriptTask(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseSendTask(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseSequenceFlow(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/TransitionImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseServiceTask(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseStartEvent(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseSubProcess(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseTask(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseTransaction(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseUserTask(Lorg/cibseven/bpm/engine/impl/util/xml/Element;Lorg/cibseven/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/cibseven/bpm/engine/impl/pvm/process/ActivityImpl;)V override
 org.cibseven.bpm.engine.impl.calendar.DurationHelper
 org.cibseven.bpm.engine.impl.calendar.DurationHelper#<init>(Ljava/lang/String;)V
 org.cibseven.bpm.engine.impl.calendar.DurationHelper#getDateAfter()Ljava/util/Date;
 org.cibseven.bpm.engine.impl.cfg.AbstractProcessEnginePlugin
 org.cibseven.bpm.engine.impl.cfg.AbstractProcessEnginePlugin#<init>()V
+org.cibseven.bpm.engine.impl.cfg.AbstractProcessEnginePlugin#postInit(Lorg/cibseven/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;)V override
+org.cibseven.bpm.engine.impl.cfg.AbstractProcessEnginePlugin#postProcessEngineBuild(Lorg/cibseven/bpm/engine/ProcessEngine;)V override
+org.cibseven.bpm.engine.impl.cfg.AbstractProcessEnginePlugin#preInit(Lorg/cibseven/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;)V override
 org.cibseven.bpm.engine.impl.cfg.CompositeProcessEnginePlugin
 org.cibseven.bpm.engine.impl.cfg.CompositeProcessEnginePlugin#getPlugins()Ljava/util/List;
 org.cibseven.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl
@@ -359,6 +568,7 @@ org.cibseven.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCustomPreCmmn
 org.cibseven.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getEventHandler(Ljava/lang/String;)Lorg/cibseven/bpm/engine/impl/event/EventHandler;
 org.cibseven.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getProcessEngineName()Ljava/lang/String;
 org.cibseven.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getProcessEnginePlugins()Ljava/util/List;
+org.cibseven.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#init()V override
 org.cibseven.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#isAuthorizationEnabled()Z
 org.cibseven.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setAdminGroups(Ljava/util/List;)V
 org.cibseven.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setAdminUsers(Ljava/util/List;)V
@@ -369,8 +579,11 @@ org.cibseven.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setCustomPreCmmn
 org.cibseven.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setIdentityProviderSessionFactory(Lorg/cibseven/bpm/engine/impl/interceptor/SessionFactory;)V
 org.cibseven.bpm.engine.impl.cfg.ProcessEnginePlugin
 org.cibseven.bpm.engine.impl.cfg.ProcessEnginePlugin#postInit(Lorg/cibseven/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;)V
+org.cibseven.bpm.engine.impl.cfg.ProcessEnginePlugin#postInit(Lorg/cibseven/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;)V override
 org.cibseven.bpm.engine.impl.cfg.ProcessEnginePlugin#postProcessEngineBuild(Lorg/cibseven/bpm/engine/ProcessEngine;)V
+org.cibseven.bpm.engine.impl.cfg.ProcessEnginePlugin#postProcessEngineBuild(Lorg/cibseven/bpm/engine/ProcessEngine;)V override
 org.cibseven.bpm.engine.impl.cfg.ProcessEnginePlugin#preInit(Lorg/cibseven/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;)V
+org.cibseven.bpm.engine.impl.cfg.ProcessEnginePlugin#preInit(Lorg/cibseven/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;)V override
 org.cibseven.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration
 org.cibseven.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration#<init>()V
 org.cibseven.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration#init()V
@@ -379,6 +592,7 @@ org.cibseven.bpm.engine.impl.cmmn.behavior.HumanTaskActivityBehavior
 org.cibseven.bpm.engine.impl.cmmn.behavior.HumanTaskActivityBehavior#getTaskDefinition()Lorg/cibseven/bpm/engine/impl/task/TaskDefinition;
 org.cibseven.bpm.engine.impl.cmmn.entity.runtime.CaseExecutionEntity
 org.cibseven.bpm.engine.impl.cmmn.entity.runtime.CaseExecutionEntity#<init>()V
+org.cibseven.bpm.engine.impl.cmmn.entity.runtime.CaseExecutionEntity#toString()Ljava/lang/String; override
 org.cibseven.bpm.engine.impl.cmmn.execution.CaseExecutionState
 org.cibseven.bpm.engine.impl.cmmn.execution.CaseExecutionState#FIELD ACTIVE:Lorg/cibseven/bpm/engine/impl/cmmn/execution/CaseExecutionState;
 org.cibseven.bpm.engine.impl.cmmn.execution.CaseExecutionState#FIELD AVAILABLE:Lorg/cibseven/bpm/engine/impl/cmmn/execution/CaseExecutionState;
@@ -390,12 +604,33 @@ org.cibseven.bpm.engine.impl.cmmn.execution.CaseExecutionState#FIELD FAILED:Lorg
 org.cibseven.bpm.engine.impl.cmmn.execution.CaseExecutionState#FIELD SUSPENDED:Lorg/cibseven/bpm/engine/impl/cmmn/execution/CaseExecutionState;
 org.cibseven.bpm.engine.impl.cmmn.execution.CaseExecutionState#FIELD TERMINATED:Lorg/cibseven/bpm/engine/impl/cmmn/execution/CaseExecutionState;
 org.cibseven.bpm.engine.impl.cmmn.execution.CaseExecutionState#getStateCode()I
+org.cibseven.bpm.engine.impl.cmmn.execution.CmmnActivityExecution#disable()V override
+org.cibseven.bpm.engine.impl.cmmn.execution.CmmnActivityExecution#enable()V override
+org.cibseven.bpm.engine.impl.cmmn.execution.CmmnActivityExecution#reenable()V override
+org.cibseven.bpm.engine.impl.cmmn.execution.CmmnExecution#disable()V override
+org.cibseven.bpm.engine.impl.cmmn.execution.CmmnExecution#enable()V override
+org.cibseven.bpm.engine.impl.cmmn.execution.CmmnExecution#reenable()V override
+org.cibseven.bpm.engine.impl.cmmn.execution.CmmnExecution#toString()Ljava/lang/String; override
 org.cibseven.bpm.engine.impl.cmmn.model.CmmnActivity
 org.cibseven.bpm.engine.impl.cmmn.model.CmmnActivity#addListener(Ljava/lang/String;Lorg/cibseven/bpm/engine/delegate/DelegateListener;)V
 org.cibseven.bpm.engine.impl.cmmn.model.CmmnActivity#getActivityBehavior()Lorg/cibseven/bpm/engine/impl/cmmn/behavior/CmmnActivityBehavior;
 org.cibseven.bpm.engine.impl.cmmn.transformer.AbstractCmmnTransformListener
 org.cibseven.bpm.engine.impl.cmmn.transformer.AbstractCmmnTransformListener#<init>()V
+org.cibseven.bpm.engine.impl.cmmn.transformer.AbstractCmmnTransformListener#transformCasePlanModel(Lorg/cibseven/bpm/model/cmmn/impl/instance/CasePlanModel;Lorg/cibseven/bpm/engine/impl/cmmn/model/CmmnActivity;)V override
+org.cibseven.bpm.engine.impl.cmmn.transformer.AbstractCmmnTransformListener#transformCaseTask(Lorg/cibseven/bpm/model/cmmn/instance/PlanItem;Lorg/cibseven/bpm/model/cmmn/instance/CaseTask;Lorg/cibseven/bpm/engine/impl/cmmn/model/CmmnActivity;)V override
+org.cibseven.bpm.engine.impl.cmmn.transformer.AbstractCmmnTransformListener#transformEventListener(Lorg/cibseven/bpm/model/cmmn/instance/PlanItem;Lorg/cibseven/bpm/model/cmmn/instance/EventListener;Lorg/cibseven/bpm/engine/impl/cmmn/model/CmmnActivity;)V override
+org.cibseven.bpm.engine.impl.cmmn.transformer.AbstractCmmnTransformListener#transformHumanTask(Lorg/cibseven/bpm/model/cmmn/instance/PlanItem;Lorg/cibseven/bpm/model/cmmn/instance/HumanTask;Lorg/cibseven/bpm/engine/impl/cmmn/model/CmmnActivity;)V override
+org.cibseven.bpm.engine.impl.cmmn.transformer.AbstractCmmnTransformListener#transformMilestone(Lorg/cibseven/bpm/model/cmmn/instance/PlanItem;Lorg/cibseven/bpm/model/cmmn/instance/Milestone;Lorg/cibseven/bpm/engine/impl/cmmn/model/CmmnActivity;)V override
+org.cibseven.bpm.engine.impl.cmmn.transformer.AbstractCmmnTransformListener#transformProcessTask(Lorg/cibseven/bpm/model/cmmn/instance/PlanItem;Lorg/cibseven/bpm/model/cmmn/instance/ProcessTask;Lorg/cibseven/bpm/engine/impl/cmmn/model/CmmnActivity;)V override
+org.cibseven.bpm.engine.impl.cmmn.transformer.AbstractCmmnTransformListener#transformStage(Lorg/cibseven/bpm/model/cmmn/instance/PlanItem;Lorg/cibseven/bpm/model/cmmn/instance/Stage;Lorg/cibseven/bpm/engine/impl/cmmn/model/CmmnActivity;)V override
 org.cibseven.bpm.engine.impl.cmmn.transformer.CmmnTransformListener
+org.cibseven.bpm.engine.impl.cmmn.transformer.CmmnTransformListener#transformCasePlanModel(Lorg/cibseven/bpm/model/cmmn/impl/instance/CasePlanModel;Lorg/cibseven/bpm/engine/impl/cmmn/model/CmmnActivity;)V override
+org.cibseven.bpm.engine.impl.cmmn.transformer.CmmnTransformListener#transformCaseTask(Lorg/cibseven/bpm/model/cmmn/instance/PlanItem;Lorg/cibseven/bpm/model/cmmn/instance/CaseTask;Lorg/cibseven/bpm/engine/impl/cmmn/model/CmmnActivity;)V override
+org.cibseven.bpm.engine.impl.cmmn.transformer.CmmnTransformListener#transformEventListener(Lorg/cibseven/bpm/model/cmmn/instance/PlanItem;Lorg/cibseven/bpm/model/cmmn/instance/EventListener;Lorg/cibseven/bpm/engine/impl/cmmn/model/CmmnActivity;)V override
+org.cibseven.bpm.engine.impl.cmmn.transformer.CmmnTransformListener#transformHumanTask(Lorg/cibseven/bpm/model/cmmn/instance/PlanItem;Lorg/cibseven/bpm/model/cmmn/instance/HumanTask;Lorg/cibseven/bpm/engine/impl/cmmn/model/CmmnActivity;)V override
+org.cibseven.bpm.engine.impl.cmmn.transformer.CmmnTransformListener#transformMilestone(Lorg/cibseven/bpm/model/cmmn/instance/PlanItem;Lorg/cibseven/bpm/model/cmmn/instance/Milestone;Lorg/cibseven/bpm/engine/impl/cmmn/model/CmmnActivity;)V override
+org.cibseven.bpm.engine.impl.cmmn.transformer.CmmnTransformListener#transformProcessTask(Lorg/cibseven/bpm/model/cmmn/instance/PlanItem;Lorg/cibseven/bpm/model/cmmn/instance/ProcessTask;Lorg/cibseven/bpm/engine/impl/cmmn/model/CmmnActivity;)V override
+org.cibseven.bpm.engine.impl.cmmn.transformer.CmmnTransformListener#transformStage(Lorg/cibseven/bpm/model/cmmn/instance/PlanItem;Lorg/cibseven/bpm/model/cmmn/instance/Stage;Lorg/cibseven/bpm/engine/impl/cmmn/model/CmmnActivity;)V override
 org.cibseven.bpm.engine.impl.context.BpmnExecutionContext
 org.cibseven.bpm.engine.impl.context.BpmnExecutionContext#getExecution()Lorg/cibseven/bpm/engine/impl/core/instance/CoreExecution;
 org.cibseven.bpm.engine.impl.context.Context
@@ -408,6 +643,11 @@ org.cibseven.bpm.engine.impl.core.model.PropertyKey#getName()Ljava/lang/String;
 org.cibseven.bpm.engine.impl.core.variable.CoreVariableInstance
 org.cibseven.bpm.engine.impl.core.variable.scope.AbstractVariableScope
 org.cibseven.bpm.engine.impl.core.variable.scope.AbstractVariableScope#<init>()V
+org.cibseven.bpm.engine.impl.core.variable.scope.AbstractVariableScope#getParentVariableScope()Lorg/cibseven/bpm/engine/impl/core/variable/scope/AbstractVariableScope; override
+org.cibseven.bpm.engine.impl.core.variable.scope.AbstractVariableScope#getVariableInstanceFactory()Lorg/cibseven/bpm/engine/impl/core/variable/scope/VariableInstanceFactory; override
+org.cibseven.bpm.engine.impl.core.variable.scope.AbstractVariableScope#getVariableInstanceLifecycleListeners()Ljava/util/List; override
+org.cibseven.bpm.engine.impl.core.variable.scope.AbstractVariableScope#getVariableScopeKey()Ljava/lang/String; override
+org.cibseven.bpm.engine.impl.core.variable.scope.AbstractVariableScope#getVariableStore()Lorg/cibseven/bpm/engine/impl/core/variable/scope/VariableStore; override
 org.cibseven.bpm.engine.impl.core.variable.scope.SimpleVariableInstance
 org.cibseven.bpm.engine.impl.core.variable.scope.SimpleVariableInstance#<init>(Ljava/lang/String;Lorg/cibseven/bpm/engine/variable/value/TypedValue;)V
 org.cibseven.bpm.engine.impl.core.variable.scope.VariableInstanceFactory
@@ -417,18 +657,35 @@ org.cibseven.bpm.engine.impl.core.variable.scope.VariableStore#<init>()V
 org.cibseven.bpm.engine.impl.event.CompensationEventHandler
 org.cibseven.bpm.engine.impl.event.CompensationEventHandler#<init>()V
 org.cibseven.bpm.engine.impl.event.CompensationEventHandler#handleEvent(Lorg/cibseven/bpm/engine/impl/persistence/entity/EventSubscriptionEntity;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/String;Lorg/cibseven/bpm/engine/impl/interceptor/CommandContext;)V
+org.cibseven.bpm.engine.impl.event.CompensationEventHandler#handleEvent(Lorg/cibseven/bpm/engine/impl/persistence/entity/EventSubscriptionEntity;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/String;Lorg/cibseven/bpm/engine/impl/interceptor/CommandContext;)V override
 org.cibseven.bpm.engine.impl.event.EventHandler
+org.cibseven.bpm.engine.impl.event.EventHandler#handleEvent(Lorg/cibseven/bpm/engine/impl/persistence/entity/EventSubscriptionEntity;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/String;Lorg/cibseven/bpm/engine/impl/interceptor/CommandContext;)V override
 org.cibseven.bpm.engine.impl.identity.IdentityProviderException
 org.cibseven.bpm.engine.impl.identity.IdentityProviderException#<init>(Ljava/lang/String;)V
 org.cibseven.bpm.engine.impl.identity.IdentityProviderException#<init>(Ljava/lang/String;Ljava/lang/Throwable;)V
 org.cibseven.bpm.engine.impl.identity.ReadOnlyIdentityProvider
+org.cibseven.bpm.engine.impl.identity.ReadOnlyIdentityProvider#checkPassword(Ljava/lang/String;Ljava/lang/String;)Z override
+org.cibseven.bpm.engine.impl.identity.ReadOnlyIdentityProvider#createGroupQuery()Lorg/cibseven/bpm/engine/identity/GroupQuery; override
+org.cibseven.bpm.engine.impl.identity.ReadOnlyIdentityProvider#createGroupQuery(Lorg/cibseven/bpm/engine/impl/interceptor/CommandContext;)Lorg/cibseven/bpm/engine/identity/GroupQuery; override
+org.cibseven.bpm.engine.impl.identity.ReadOnlyIdentityProvider#createNativeUserQuery()Lorg/cibseven/bpm/engine/identity/NativeUserQuery; override
+org.cibseven.bpm.engine.impl.identity.ReadOnlyIdentityProvider#createTenantQuery()Lorg/cibseven/bpm/engine/identity/TenantQuery; override
+org.cibseven.bpm.engine.impl.identity.ReadOnlyIdentityProvider#createTenantQuery(Lorg/cibseven/bpm/engine/impl/interceptor/CommandContext;)Lorg/cibseven/bpm/engine/identity/TenantQuery; override
+org.cibseven.bpm.engine.impl.identity.ReadOnlyIdentityProvider#createUserQuery()Lorg/cibseven/bpm/engine/identity/UserQuery; override
+org.cibseven.bpm.engine.impl.identity.ReadOnlyIdentityProvider#createUserQuery(Lorg/cibseven/bpm/engine/impl/interceptor/CommandContext;)Lorg/cibseven/bpm/engine/identity/UserQuery; override
+org.cibseven.bpm.engine.impl.identity.ReadOnlyIdentityProvider#findGroupById(Ljava/lang/String;)Lorg/cibseven/bpm/engine/identity/Group; override
+org.cibseven.bpm.engine.impl.identity.ReadOnlyIdentityProvider#findTenantById(Ljava/lang/String;)Lorg/cibseven/bpm/engine/identity/Tenant; override
+org.cibseven.bpm.engine.impl.identity.ReadOnlyIdentityProvider#findUserById(Ljava/lang/String;)Lorg/cibseven/bpm/engine/identity/User; override
 org.cibseven.bpm.engine.impl.interceptor.CommandContext
 org.cibseven.bpm.engine.impl.interceptor.CommandContext#getAuthenticatedUserId()Ljava/lang/String;
 org.cibseven.bpm.engine.impl.interceptor.CommandContext#getAuthorizationManager()Lorg/cibseven/bpm/engine/impl/persistence/entity/AuthorizationManager;
 org.cibseven.bpm.engine.impl.interceptor.CommandContext#getReadOnlyIdentityProvider()Lorg/cibseven/bpm/engine/impl/identity/ReadOnlyIdentityProvider;
 org.cibseven.bpm.engine.impl.interceptor.CommandExecutor
 org.cibseven.bpm.engine.impl.interceptor.Session
+org.cibseven.bpm.engine.impl.interceptor.Session#close()V override
+org.cibseven.bpm.engine.impl.interceptor.Session#flush()V override
 org.cibseven.bpm.engine.impl.interceptor.SessionFactory
+org.cibseven.bpm.engine.impl.interceptor.SessionFactory#getSessionType()Ljava/lang/Class; override
+org.cibseven.bpm.engine.impl.interceptor.SessionFactory#openSession()Lorg/cibseven/bpm/engine/impl/interceptor/Session; override
 org.cibseven.bpm.engine.impl.persistence.entity.AuthorizationEntity
 org.cibseven.bpm.engine.impl.persistence.entity.AuthorizationEntity#<init>(I)V
 org.cibseven.bpm.engine.impl.persistence.entity.AuthorizationEntity#addPermission(Lorg/cibseven/bpm/engine/authorization/Permission;)V
@@ -514,9 +771,14 @@ org.cibseven.bpm.engine.repository.DeploymentBuilder#addModelInstance(Ljava/lang
 org.cibseven.bpm.engine.repository.DeploymentBuilder#deploy()Lorg/cibseven/bpm/engine/repository/Deployment;
 org.cibseven.bpm.engine.repository.DeploymentQuery
 org.cibseven.bpm.engine.repository.ProcessDefinition
+org.cibseven.bpm.engine.repository.ProcessDefinition#getDescription()Ljava/lang/String; override
 org.cibseven.bpm.engine.repository.ProcessDefinition#getId()Ljava/lang/String;
 org.cibseven.bpm.engine.repository.ProcessDefinition#getKey()Ljava/lang/String;
 org.cibseven.bpm.engine.repository.ProcessDefinition#getVersionTag()Ljava/lang/String;
+org.cibseven.bpm.engine.repository.ProcessDefinition#getVersionTag()Ljava/lang/String; override
+org.cibseven.bpm.engine.repository.ProcessDefinition#hasStartFormKey()Z override
+org.cibseven.bpm.engine.repository.ProcessDefinition#isStartableInTasklist()Z override
+org.cibseven.bpm.engine.repository.ProcessDefinition#isSuspended()Z override
 org.cibseven.bpm.engine.repository.ProcessDefinitionQuery
 org.cibseven.bpm.engine.repository.ProcessDefinitionQuery#latestVersion()Lorg/cibseven/bpm/engine/repository/ProcessDefinitionQuery;
 org.cibseven.bpm.engine.repository.ProcessDefinitionQuery#list()Ljava/util/List;
@@ -524,21 +786,56 @@ org.cibseven.bpm.engine.repository.ProcessDefinitionQuery#processDefinitionId(Lj
 org.cibseven.bpm.engine.repository.ProcessDefinitionQuery#processDefinitionKey(Ljava/lang/String;)Lorg/cibseven/bpm/engine/repository/ProcessDefinitionQuery;
 org.cibseven.bpm.engine.repository.ProcessDefinitionQuery#singleResult()Ljava/lang/Object;
 org.cibseven.bpm.engine.repository.ResourceDefinition
+org.cibseven.bpm.engine.repository.ResourceDefinition#getCategory()Ljava/lang/String; override
+org.cibseven.bpm.engine.repository.ResourceDefinition#getDeploymentId()Ljava/lang/String; override
+org.cibseven.bpm.engine.repository.ResourceDefinition#getDiagramResourceName()Ljava/lang/String; override
+org.cibseven.bpm.engine.repository.ResourceDefinition#getHistoryTimeToLive()Ljava/lang/Integer; override
+org.cibseven.bpm.engine.repository.ResourceDefinition#getId()Ljava/lang/String; override
 org.cibseven.bpm.engine.repository.ResourceDefinition#getKey()Ljava/lang/String;
+org.cibseven.bpm.engine.repository.ResourceDefinition#getKey()Ljava/lang/String; override
+org.cibseven.bpm.engine.repository.ResourceDefinition#getName()Ljava/lang/String; override
+org.cibseven.bpm.engine.repository.ResourceDefinition#getResourceName()Ljava/lang/String; override
+org.cibseven.bpm.engine.repository.ResourceDefinition#getTenantId()Ljava/lang/String; override
+org.cibseven.bpm.engine.repository.ResourceDefinition#getVersion()I override
 org.cibseven.bpm.engine.runtime.ActivityInstantiationBuilder
 org.cibseven.bpm.engine.runtime.CaseExecution
+org.cibseven.bpm.engine.runtime.CaseExecution#getActivityDescription()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.CaseExecution#getActivityId()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.CaseExecution#getActivityName()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.CaseExecution#getActivityType()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.CaseExecution#getCaseDefinitionId()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.CaseExecution#getCaseInstanceId()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.CaseExecution#getId()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.CaseExecution#getParentId()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.CaseExecution#getTenantId()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.CaseExecution#isActive()Z override
+org.cibseven.bpm.engine.runtime.CaseExecution#isAvailable()Z override
+org.cibseven.bpm.engine.runtime.CaseExecution#isDisabled()Z override
+org.cibseven.bpm.engine.runtime.CaseExecution#isEnabled()Z override
+org.cibseven.bpm.engine.runtime.CaseExecution#isRequired()Z override
+org.cibseven.bpm.engine.runtime.CaseExecution#isTerminated()Z override
 org.cibseven.bpm.engine.runtime.CaseExecutionQuery
 org.cibseven.bpm.engine.runtime.CaseInstance
+org.cibseven.bpm.engine.runtime.CaseInstance#getBusinessKey()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.CaseInstance#isCompleted()Z override
 org.cibseven.bpm.engine.runtime.CaseInstanceQuery
 org.cibseven.bpm.engine.runtime.EventSubscription
 org.cibseven.bpm.engine.runtime.EventSubscription#getActivityId()Ljava/lang/String;
+org.cibseven.bpm.engine.runtime.EventSubscription#getActivityId()Ljava/lang/String; override
 org.cibseven.bpm.engine.runtime.EventSubscription#getCreated()Ljava/util/Date;
+org.cibseven.bpm.engine.runtime.EventSubscription#getCreated()Ljava/util/Date; override
 org.cibseven.bpm.engine.runtime.EventSubscription#getEventName()Ljava/lang/String;
+org.cibseven.bpm.engine.runtime.EventSubscription#getEventName()Ljava/lang/String; override
 org.cibseven.bpm.engine.runtime.EventSubscription#getEventType()Ljava/lang/String;
+org.cibseven.bpm.engine.runtime.EventSubscription#getEventType()Ljava/lang/String; override
 org.cibseven.bpm.engine.runtime.EventSubscription#getExecutionId()Ljava/lang/String;
+org.cibseven.bpm.engine.runtime.EventSubscription#getExecutionId()Ljava/lang/String; override
 org.cibseven.bpm.engine.runtime.EventSubscription#getId()Ljava/lang/String;
+org.cibseven.bpm.engine.runtime.EventSubscription#getId()Ljava/lang/String; override
 org.cibseven.bpm.engine.runtime.EventSubscription#getProcessInstanceId()Ljava/lang/String;
+org.cibseven.bpm.engine.runtime.EventSubscription#getProcessInstanceId()Ljava/lang/String; override
 org.cibseven.bpm.engine.runtime.EventSubscription#getTenantId()Ljava/lang/String;
+org.cibseven.bpm.engine.runtime.EventSubscription#getTenantId()Ljava/lang/String; override
 org.cibseven.bpm.engine.runtime.EventSubscriptionQuery
 org.cibseven.bpm.engine.runtime.EventSubscriptionQuery#activityId(Ljava/lang/String;)Lorg/cibseven/bpm/engine/runtime/EventSubscriptionQuery;
 org.cibseven.bpm.engine.runtime.EventSubscriptionQuery#count()J
@@ -549,8 +846,30 @@ org.cibseven.bpm.engine.runtime.EventSubscriptionQuery#list()Ljava/util/List;
 org.cibseven.bpm.engine.runtime.EventSubscriptionQuery#processInstanceId(Ljava/lang/String;)Lorg/cibseven/bpm/engine/runtime/EventSubscriptionQuery;
 org.cibseven.bpm.engine.runtime.EventSubscriptionQuery#singleResult()Ljava/lang/Object;
 org.cibseven.bpm.engine.runtime.Execution
+org.cibseven.bpm.engine.runtime.Execution#getId()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.Execution#getProcessDefinitionKey()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.Execution#getProcessInstanceId()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.Execution#getTenantId()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.Execution#isEnded()Z override
+org.cibseven.bpm.engine.runtime.Execution#isSuspended()Z override
 org.cibseven.bpm.engine.runtime.ExecutionQuery
 org.cibseven.bpm.engine.runtime.Incident
+org.cibseven.bpm.engine.runtime.Incident#getActivityId()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.Incident#getAnnotation()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.Incident#getCauseIncidentId()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.Incident#getConfiguration()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.Incident#getExecutionId()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.Incident#getFailedActivityId()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.Incident#getHistoryConfiguration()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.Incident#getId()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.Incident#getIncidentMessage()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.Incident#getIncidentTimestamp()Ljava/util/Date; override
+org.cibseven.bpm.engine.runtime.Incident#getIncidentType()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.Incident#getJobDefinitionId()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.Incident#getProcessDefinitionId()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.Incident#getProcessInstanceId()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.Incident#getRootCauseIncidentId()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.Incident#getTenantId()Ljava/lang/String; override
 org.cibseven.bpm.engine.runtime.IncidentQuery
 org.cibseven.bpm.engine.runtime.InstantiationBuilder
 org.cibseven.bpm.engine.runtime.Job
@@ -568,15 +887,20 @@ org.cibseven.bpm.engine.runtime.MessageCorrelationBuilder#correlate()V
 org.cibseven.bpm.engine.runtime.MessageCorrelationBuilder#setVariables(Ljava/util/Map;)Lorg/cibseven/bpm/engine/runtime/MessageCorrelationBuilder;
 org.cibseven.bpm.engine.runtime.ProcessInstance
 org.cibseven.bpm.engine.runtime.ProcessInstance#getBusinessKey()Ljava/lang/String;
+org.cibseven.bpm.engine.runtime.ProcessInstance#getBusinessKey()Ljava/lang/String; override
 org.cibseven.bpm.engine.runtime.ProcessInstance#getCaseInstanceId()Ljava/lang/String;
+org.cibseven.bpm.engine.runtime.ProcessInstance#getCaseInstanceId()Ljava/lang/String; override
 org.cibseven.bpm.engine.runtime.ProcessInstance#getId()Ljava/lang/String;
 org.cibseven.bpm.engine.runtime.ProcessInstance#getProcessDefinitionId()Ljava/lang/String;
+org.cibseven.bpm.engine.runtime.ProcessInstance#getProcessDefinitionId()Ljava/lang/String; override
 org.cibseven.bpm.engine.runtime.ProcessInstance#getProcessDefinitionKey()Ljava/lang/String;
 org.cibseven.bpm.engine.runtime.ProcessInstance#getProcessInstanceId()Ljava/lang/String;
 org.cibseven.bpm.engine.runtime.ProcessInstance#getRootProcessInstanceId()Ljava/lang/String;
+org.cibseven.bpm.engine.runtime.ProcessInstance#getRootProcessInstanceId()Ljava/lang/String; override
 org.cibseven.bpm.engine.runtime.ProcessInstance#getTenantId()Ljava/lang/String;
 org.cibseven.bpm.engine.runtime.ProcessInstance#isEnded()Z
 org.cibseven.bpm.engine.runtime.ProcessInstance#isSuspended()Z
+org.cibseven.bpm.engine.runtime.ProcessInstance#isSuspended()Z override
 org.cibseven.bpm.engine.runtime.ProcessInstanceQuery
 org.cibseven.bpm.engine.runtime.ProcessInstanceQuery#active()Lorg/cibseven/bpm/engine/runtime/ProcessInstanceQuery;
 org.cibseven.bpm.engine.runtime.ProcessInstanceQuery#list()Ljava/util/List;
@@ -590,6 +914,21 @@ org.cibseven.bpm.engine.runtime.ProcessInstantiationBuilder#setVariables(Ljava/u
 org.cibseven.bpm.engine.runtime.ProcessInstantiationBuilder#startAfterActivity(Ljava/lang/String;)Lorg/cibseven/bpm/engine/runtime/InstantiationBuilder;
 org.cibseven.bpm.engine.runtime.ProcessInstantiationBuilder#startBeforeActivity(Ljava/lang/String;)Lorg/cibseven/bpm/engine/runtime/InstantiationBuilder;
 org.cibseven.bpm.engine.runtime.VariableInstance
+org.cibseven.bpm.engine.runtime.VariableInstance#getActivityInstanceId()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.VariableInstance#getBatchId()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.VariableInstance#getCaseExecutionId()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.VariableInstance#getCaseInstanceId()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.VariableInstance#getErrorMessage()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.VariableInstance#getExecutionId()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.VariableInstance#getId()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.VariableInstance#getName()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.VariableInstance#getProcessDefinitionId()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.VariableInstance#getProcessInstanceId()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.VariableInstance#getTaskId()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.VariableInstance#getTenantId()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.VariableInstance#getTypeName()Ljava/lang/String; override
+org.cibseven.bpm.engine.runtime.VariableInstance#getTypedValue()Lorg/cibseven/bpm/engine/variable/value/TypedValue; override
+org.cibseven.bpm.engine.runtime.VariableInstance#getValue()Ljava/lang/Object; override
 org.cibseven.bpm.engine.runtime.VariableInstanceQuery
 org.cibseven.bpm.engine.spring.SpringProcessEngineConfiguration
 org.cibseven.bpm.engine.spring.SpringProcessEngineConfiguration#<init>()V
@@ -597,48 +936,94 @@ org.cibseven.bpm.engine.spring.SpringProcessEngineConfiguration#init()V
 org.cibseven.bpm.engine.task.DelegationState
 org.cibseven.bpm.engine.task.IdentityLink
 org.cibseven.bpm.engine.task.IdentityLink#getGroupId()Ljava/lang/String;
+org.cibseven.bpm.engine.task.IdentityLink#getGroupId()Ljava/lang/String; override
+org.cibseven.bpm.engine.task.IdentityLink#getId()Ljava/lang/String; override
+org.cibseven.bpm.engine.task.IdentityLink#getProcessDefId()Ljava/lang/String; override
+org.cibseven.bpm.engine.task.IdentityLink#getTaskId()Ljava/lang/String; override
+org.cibseven.bpm.engine.task.IdentityLink#getTenantId()Ljava/lang/String; override
 org.cibseven.bpm.engine.task.IdentityLink#getType()Ljava/lang/String;
+org.cibseven.bpm.engine.task.IdentityLink#getType()Ljava/lang/String; override
 org.cibseven.bpm.engine.task.IdentityLink#getUserId()Ljava/lang/String;
+org.cibseven.bpm.engine.task.IdentityLink#getUserId()Ljava/lang/String; override
 org.cibseven.bpm.engine.task.IdentityLinkType
 org.cibseven.bpm.engine.task.Task
 org.cibseven.bpm.engine.task.Task#delegate(Ljava/lang/String;)V
+org.cibseven.bpm.engine.task.Task#delegate(Ljava/lang/String;)V override
 org.cibseven.bpm.engine.task.Task#getAssignee()Ljava/lang/String;
+org.cibseven.bpm.engine.task.Task#getAssignee()Ljava/lang/String; override
 org.cibseven.bpm.engine.task.Task#getCamundaFormRef()Lorg/cibseven/bpm/engine/form/CamundaFormRef;
+org.cibseven.bpm.engine.task.Task#getCamundaFormRef()Lorg/cibseven/bpm/engine/form/CamundaFormRef; override
 org.cibseven.bpm.engine.task.Task#getCaseDefinitionId()Ljava/lang/String;
+org.cibseven.bpm.engine.task.Task#getCaseDefinitionId()Ljava/lang/String; override
 org.cibseven.bpm.engine.task.Task#getCaseExecutionId()Ljava/lang/String;
+org.cibseven.bpm.engine.task.Task#getCaseExecutionId()Ljava/lang/String; override
 org.cibseven.bpm.engine.task.Task#getCaseInstanceId()Ljava/lang/String;
+org.cibseven.bpm.engine.task.Task#getCaseInstanceId()Ljava/lang/String; override
 org.cibseven.bpm.engine.task.Task#getCreateTime()Ljava/util/Date;
+org.cibseven.bpm.engine.task.Task#getCreateTime()Ljava/util/Date; override
 org.cibseven.bpm.engine.task.Task#getDelegationState()Lorg/cibseven/bpm/engine/task/DelegationState;
+org.cibseven.bpm.engine.task.Task#getDelegationState()Lorg/cibseven/bpm/engine/task/DelegationState; override
 org.cibseven.bpm.engine.task.Task#getDescription()Ljava/lang/String;
+org.cibseven.bpm.engine.task.Task#getDescription()Ljava/lang/String; override
 org.cibseven.bpm.engine.task.Task#getDueDate()Ljava/util/Date;
+org.cibseven.bpm.engine.task.Task#getDueDate()Ljava/util/Date; override
+org.cibseven.bpm.engine.task.Task#getExecutionId()Ljava/lang/String; override
 org.cibseven.bpm.engine.task.Task#getFollowUpDate()Ljava/util/Date;
+org.cibseven.bpm.engine.task.Task#getFollowUpDate()Ljava/util/Date; override
 org.cibseven.bpm.engine.task.Task#getFormKey()Ljava/lang/String;
+org.cibseven.bpm.engine.task.Task#getFormKey()Ljava/lang/String; override
 org.cibseven.bpm.engine.task.Task#getId()Ljava/lang/String;
+org.cibseven.bpm.engine.task.Task#getId()Ljava/lang/String; override
 org.cibseven.bpm.engine.task.Task#getLastUpdated()Ljava/util/Date;
+org.cibseven.bpm.engine.task.Task#getLastUpdated()Ljava/util/Date; override
 org.cibseven.bpm.engine.task.Task#getName()Ljava/lang/String;
+org.cibseven.bpm.engine.task.Task#getName()Ljava/lang/String; override
 org.cibseven.bpm.engine.task.Task#getOwner()Ljava/lang/String;
+org.cibseven.bpm.engine.task.Task#getOwner()Ljava/lang/String; override
 org.cibseven.bpm.engine.task.Task#getParentTaskId()Ljava/lang/String;
+org.cibseven.bpm.engine.task.Task#getParentTaskId()Ljava/lang/String; override
 org.cibseven.bpm.engine.task.Task#getPriority()I
+org.cibseven.bpm.engine.task.Task#getPriority()I override
 org.cibseven.bpm.engine.task.Task#getProcessDefinitionId()Ljava/lang/String;
+org.cibseven.bpm.engine.task.Task#getProcessDefinitionId()Ljava/lang/String; override
 org.cibseven.bpm.engine.task.Task#getProcessInstanceId()Ljava/lang/String;
+org.cibseven.bpm.engine.task.Task#getProcessInstanceId()Ljava/lang/String; override
 org.cibseven.bpm.engine.task.Task#getTaskDefinitionKey()Ljava/lang/String;
+org.cibseven.bpm.engine.task.Task#getTaskDefinitionKey()Ljava/lang/String; override
 org.cibseven.bpm.engine.task.Task#getTaskState()Ljava/lang/String;
+org.cibseven.bpm.engine.task.Task#getTaskState()Ljava/lang/String; override
 org.cibseven.bpm.engine.task.Task#getTenantId()Ljava/lang/String;
+org.cibseven.bpm.engine.task.Task#getTenantId()Ljava/lang/String; override
 org.cibseven.bpm.engine.task.Task#hasAttachment()Z
+org.cibseven.bpm.engine.task.Task#hasAttachment()Z override
 org.cibseven.bpm.engine.task.Task#hasComment()Z
+org.cibseven.bpm.engine.task.Task#hasComment()Z override
 org.cibseven.bpm.engine.task.Task#isSuspended()Z
+org.cibseven.bpm.engine.task.Task#isSuspended()Z override
 org.cibseven.bpm.engine.task.Task#setAssignee(Ljava/lang/String;)V
+org.cibseven.bpm.engine.task.Task#setAssignee(Ljava/lang/String;)V override
 org.cibseven.bpm.engine.task.Task#setCaseInstanceId(Ljava/lang/String;)V
+org.cibseven.bpm.engine.task.Task#setCaseInstanceId(Ljava/lang/String;)V override
 org.cibseven.bpm.engine.task.Task#setDelegationState(Lorg/cibseven/bpm/engine/task/DelegationState;)V
+org.cibseven.bpm.engine.task.Task#setDelegationState(Lorg/cibseven/bpm/engine/task/DelegationState;)V override
 org.cibseven.bpm.engine.task.Task#setDescription(Ljava/lang/String;)V
+org.cibseven.bpm.engine.task.Task#setDescription(Ljava/lang/String;)V override
 org.cibseven.bpm.engine.task.Task#setDueDate(Ljava/util/Date;)V
+org.cibseven.bpm.engine.task.Task#setDueDate(Ljava/util/Date;)V override
 org.cibseven.bpm.engine.task.Task#setFollowUpDate(Ljava/util/Date;)V
+org.cibseven.bpm.engine.task.Task#setFollowUpDate(Ljava/util/Date;)V override
 org.cibseven.bpm.engine.task.Task#setName(Ljava/lang/String;)V
+org.cibseven.bpm.engine.task.Task#setName(Ljava/lang/String;)V override
 org.cibseven.bpm.engine.task.Task#setOwner(Ljava/lang/String;)V
+org.cibseven.bpm.engine.task.Task#setOwner(Ljava/lang/String;)V override
 org.cibseven.bpm.engine.task.Task#setParentTaskId(Ljava/lang/String;)V
+org.cibseven.bpm.engine.task.Task#setParentTaskId(Ljava/lang/String;)V override
 org.cibseven.bpm.engine.task.Task#setPriority(I)V
+org.cibseven.bpm.engine.task.Task#setPriority(I)V override
 org.cibseven.bpm.engine.task.Task#setTaskState(Ljava/lang/String;)V
+org.cibseven.bpm.engine.task.Task#setTaskState(Ljava/lang/String;)V override
 org.cibseven.bpm.engine.task.Task#setTenantId(Ljava/lang/String;)V
+org.cibseven.bpm.engine.task.Task#setTenantId(Ljava/lang/String;)V override
 org.cibseven.bpm.engine.task.TaskQuery
 org.cibseven.bpm.engine.task.TaskQuery#activityInstanceIdIn([Ljava/lang/String;)Lorg/cibseven/bpm/engine/task/TaskQuery;
 org.cibseven.bpm.engine.task.TaskQuery#singleResult()Ljava/lang/Object;
@@ -679,9 +1064,13 @@ org.cibseven.bpm.engine.test.assertions.bpmn.TaskAssert#isAssignedTo(Ljava/lang/
 org.cibseven.bpm.engine.test.junit5.ProcessEngineExtension
 org.cibseven.bpm.engine.test.junit5.ProcessEngineExtension#<init>()V
 org.cibseven.bpm.engine.test.junit5.ProcessEngineExtension#afterAll(Lorg/junit/jupiter/api/extension/ExtensionContext;)V
+org.cibseven.bpm.engine.test.junit5.ProcessEngineExtension#afterAll(Lorg/junit/jupiter/api/extension/ExtensionContext;)V override
 org.cibseven.bpm.engine.test.junit5.ProcessEngineExtension#afterTestExecution(Lorg/junit/jupiter/api/extension/ExtensionContext;)V
+org.cibseven.bpm.engine.test.junit5.ProcessEngineExtension#afterTestExecution(Lorg/junit/jupiter/api/extension/ExtensionContext;)V override
 org.cibseven.bpm.engine.test.junit5.ProcessEngineExtension#beforeTestExecution(Lorg/junit/jupiter/api/extension/ExtensionContext;)V
+org.cibseven.bpm.engine.test.junit5.ProcessEngineExtension#beforeTestExecution(Lorg/junit/jupiter/api/extension/ExtensionContext;)V override
 org.cibseven.bpm.engine.test.junit5.ProcessEngineExtension#postProcessTestInstance(Ljava/lang/Object;Lorg/junit/jupiter/api/extension/ExtensionContext;)V
+org.cibseven.bpm.engine.test.junit5.ProcessEngineExtension#postProcessTestInstance(Ljava/lang/Object;Lorg/junit/jupiter/api/extension/ExtensionContext;)V override
 org.cibseven.bpm.engine.test.mock.Mocks
 org.cibseven.bpm.engine.test.mock.Mocks#get(Ljava/lang/Object;)Ljava/lang/Object;
 org.cibseven.bpm.engine.test.mock.Mocks#register(Ljava/lang/String;Ljava/lang/Object;)V
@@ -713,6 +1102,9 @@ org.cibseven.bpm.engine.variable.Variables#stringValue(Ljava/lang/String;Z)Lorg/
 org.cibseven.bpm.engine.variable.Variables#untypedNullValue(Z)Lorg/cibseven/bpm/engine/variable/value/TypedValue;
 org.cibseven.bpm.engine.variable.Variables#untypedValue(Ljava/lang/Object;Z)Lorg/cibseven/bpm/engine/variable/value/TypedValue;
 org.cibseven.bpm.engine.variable.context.VariableContext
+org.cibseven.bpm.engine.variable.context.VariableContext#containsVariable(Ljava/lang/String;)Z override
+org.cibseven.bpm.engine.variable.context.VariableContext#keySet()Ljava/util/Set; override
+org.cibseven.bpm.engine.variable.context.VariableContext#resolve(Ljava/lang/String;)Lorg/cibseven/bpm/engine/variable/value/TypedValue; override
 org.cibseven.bpm.engine.variable.impl.value.AbstractTypedValue
 org.cibseven.bpm.engine.variable.impl.value.AbstractTypedValue#<init>(Ljava/lang/Object;Lorg/cibseven/bpm/engine/variable/type/ValueType;)V
 org.cibseven.bpm.engine.variable.impl.value.ObjectValueImpl
@@ -805,21 +1197,27 @@ org.cibseven.bpm.model.xml.type.ModelElementType#getTypeName()Ljava/lang/String;
 org.cibseven.commons.logging.BaseLogger
 org.cibseven.commons.logging.BaseLogger#<init>()V
 org.cibseven.commons.logging.BaseLogger#createLogger(Ljava/lang/Class;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/cibseven/commons/logging/BaseLogger;
-org.cibseven.community.process_test_coverage.report.CoverageReportUtil
-org.cibseven.community.process_test_coverage.report.CoverageReportUtil#createJsonReport(Lorg/cibseven/community/process_test_coverage/core/model/DefaultCollector;Ljava/lang/String;)V
-org.cibseven.community.process_test_coverage.report.CoverageReportUtil#createReport(Lorg/cibseven/community/process_test_coverage/core/model/DefaultCollector;Ljava/lang/String;)V
 org.cibseven.connect.Connectors
 org.cibseven.connect.Connectors#getConnector(Ljava/lang/String;)Lorg/cibseven/connect/spi/Connector;
 org.cibseven.connect.impl.AbstractConnector
 org.cibseven.connect.impl.AbstractConnector#<init>(Ljava/lang/String;)V
 org.cibseven.connect.impl.AbstractConnectorRequest
 org.cibseven.connect.impl.AbstractConnectorRequest#<init>(Lorg/cibseven/connect/spi/Connector;)V
+org.cibseven.connect.impl.AbstractConnectorRequest#isRequestValid()Z override
 org.cibseven.connect.impl.AbstractConnectorResponse
 org.cibseven.connect.impl.AbstractConnectorResponse#<init>()V
+org.cibseven.connect.impl.AbstractConnectorResponse#collectResponseParameters(Ljava/util/Map;)V override
 org.cibseven.connect.impl.AbstractRequestInvocation
 org.cibseven.connect.impl.AbstractRequestInvocation#<init>(Ljava/lang/Object;Lorg/cibseven/connect/spi/ConnectorRequest;Ljava/util/List;)V
+org.cibseven.connect.impl.AbstractRequestInvocation#invokeTarget()Ljava/lang/Object; override
 org.cibseven.connect.spi.Connector
+org.cibseven.connect.spi.Connector#createRequest()Lorg/cibseven/connect/spi/ConnectorRequest; override
+org.cibseven.connect.spi.Connector#execute(Lorg/cibseven/connect/spi/ConnectorRequest;)Lorg/cibseven/connect/spi/ConnectorResponse; override
 org.cibseven.connect.spi.ConnectorProvider
+org.cibseven.connect.spi.ConnectorProvider#createConnectorInstance()Lorg/cibseven/connect/spi/Connector; override
+org.cibseven.connect.spi.ConnectorProvider#getConnectorId()Ljava/lang/String; override
 org.cibseven.connect.spi.ConnectorRequest
 org.cibseven.connect.spi.ConnectorRequestInterceptor
 org.cibseven.connect.spi.ConnectorResponse
+org.cibseven.connect.spi.ConnectorResponse#getResponseParameter(Ljava/lang/String;)Ljava/lang/Object; override
+org.cibseven.connect.spi.ConnectorResponse#getResponseParameters()Ljava/util/Map; override
