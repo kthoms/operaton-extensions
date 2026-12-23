@@ -122,8 +122,10 @@ class AfterCommitFailureTest {
         assertThat(FAILED)
                 .singleElement()
                 .satisfies(m -> assertThat(m.toString()).doesNotContain("PAYLOAD-SECRET"));
+        // the connector's timeout or the client's try timeout after zero retries: either way the reason says timeout
         assertThat(FAILURES.get(0).getMessage())
                 .contains("event hub 'telemetry'")
+                .contains("timeout")
                 .doesNotContain("PAYLOAD-SECRET")
                 .doesNotContain(KEY);
     }
@@ -184,6 +186,7 @@ class AfterCommitFailureTest {
             assertThatThrownBy(future::join)
                     .hasCauseInstanceOf(AzureDeliveryException.class)
                     .satisfies(e -> assertThat(String.valueOf(e.getCause().getMessage()))
+                            .contains("timeout")
                             .doesNotContain("PAYLOAD-SECRET")
                             .doesNotContain(KEY));
         } finally {

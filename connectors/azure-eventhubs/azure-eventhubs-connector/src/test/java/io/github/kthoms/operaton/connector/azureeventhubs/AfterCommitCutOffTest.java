@@ -117,7 +117,10 @@ class AfterCommitCutOffTest {
                         assertThat(f).hasMessageContaining("event hub 'cutoff'").hasMessageNotContaining("PAYLOAD"));
         // each event is reported by exactly one failure, whichever way the close and the send timeout interleave:
         // a run that was handed over says "outcome unknown", a run that was not says "never sent", or, when its turn
-        // came after the connection had closed, "is closed"; a timeout is also legal. All say why.
+        // came after the connection had closed, "is closed"; a timeout is also legal: the first run's own send timeout
+        // ends at the same instant as the close's wait, so it may win the race, and then it says "timeout" (the
+        // connector's timer) or "retries exhausted (timeout)" (the client's try timer), never a bare class name.
+        // All say why.
         assertThat(FAILURES)
                 .allSatisfy(f -> assertThat(f.getMessage())
                         .containsAnyOf("never sent", "outcome unknown", "is closed", "timeout", "Timeout"));

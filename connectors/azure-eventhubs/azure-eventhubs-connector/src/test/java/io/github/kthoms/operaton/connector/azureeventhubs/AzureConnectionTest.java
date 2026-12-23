@@ -17,10 +17,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import reactor.core.Exceptions;
 
 /**
  * The producer cache of a connection without a network: building a producer opens no connection, so the bound, the
@@ -149,6 +152,35 @@ class AzureConnectionTest {
                 new IllegalStateException("x"), new java.util.concurrent.TimeoutException(), new RuntimeException())) {
             assertThat(Failures.isEntityOrConnectionFailure(failure)).isFalse();
         }
+    }
+
+    /**
+     * A send whose try timed out reaches the failure handler in several shapes: the connector's own timeout, the
+     * client's try timeout after its retries ran out (Reactor's retry-exhausted exception, also with zero retries),
+     * each possibly wrapped by a future. Every shape names the timeout, never only a wrapper class, and no message.
+     */
+    @Test
+    void everyShapeOfATimeoutNamesTheTimeoutAndAnExhaustedRetryNamesItsLastAttempt() {
+        TimeoutException timeout = new TimeoutException("timed out " + KEY);
+        for (Throwable failure : List.of(
+                timeout,
+                new CompletionException(timeout),
+                new ExecutionException(timeout),
+                Exceptions.retryExhausted("Retries exhausted: 0/0 " + KEY, timeout),
+                new CompletionException(Exceptions.retryExhausted("Retries exhausted: 1/1", timeout)),
+                new ExecutionException(Exceptions.retryExhausted("Retries exhausted: 1/1", timeout)))) {
+            assertThat(Failures.reason(failure))
+                    .as("reason of %s", failure.getClass().getName())
+                    .contains("timeout")
+                    .doesNotContain(KEY);
+        }
+        assertThat(Failures.reason(Exceptions.retryExhausted("Retries exhausted: 0/0", timeout)))
+                .isEqualTo("retries exhausted (timeout)");
+        AmqpException busy = new AmqpException(true, AmqpErrorCondition.SERVER_BUSY_ERROR, "busy " + KEY, null);
+        assertThat(Failures.reason(Exceptions.retryExhausted("Retries exhausted: 3/3", busy)))
+                .isEqualTo("retries exhausted (AMQP error " + AmqpErrorCondition.SERVER_BUSY_ERROR + ")");
+        assertThat(Failures.reason(Exceptions.retryExhausted("Retries exhausted: 0/0", null)))
+                .isEqualTo("retries exhausted");
     }
 
     @Test

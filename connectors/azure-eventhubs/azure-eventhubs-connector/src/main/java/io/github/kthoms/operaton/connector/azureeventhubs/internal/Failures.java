@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
+import reactor.core.Exceptions;
 
 /**
  * Describes a failure of the Azure client without its message: error messages of the client quote the namespace, the
@@ -95,8 +96,18 @@ public final class Failures {
         return current;
     }
 
+    /**
+     * The reason of a failure, without its message: the AMQP condition, the HTTP status, "timeout", or the class name.
+     * A failure after the client's retries ran out (Reactor's retry-exhausted exception, which the client throws for
+     * a try that timed out on every attempt, also with zero retries) names the reason of its last attempt, so a timeout
+     * reads "retries exhausted (timeout)" and not the bare wrapper class.
+     */
     public static String reason(Throwable thrown) {
         Throwable failure = cause(thrown);
+        if (Exceptions.isRetryExhausted(failure)) {
+            Throwable last = failure.getCause();
+            return last == null || last == failure ? "retries exhausted" : "retries exhausted (" + reason(last) + ")";
+        }
         if (failure instanceof AmqpException amqp) {
             return "AMQP error " + amqp.getErrorCondition();
         }
