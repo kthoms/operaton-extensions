@@ -42,6 +42,7 @@ import org.objectweb.asm.Opcodes;
  * java -jar bridge-generator.jar --foreign &lt;jar&gt;... --foreign-prefix org.cibseven --foreign-label Camunda
  *     --operaton &lt;jar&gt;... --operaton-prefix org.operaton --include &lt;pkg-glob&gt;... [--exclude &lt;pkg-glob&gt;...]
  *     [--callbacks &lt;file&gt;] [--handwritten &lt;file&gt;] --header &lt;file&gt; --core-package &lt;pkg&gt; --out &lt;dir&gt;
+ *     [--skeleton-out &lt;dir&gt;]
  * </pre>
  *
  * <p>Exit 0 on success. Exit 1, writing nothing, when any foreign public type is neither generatable nor listed in
@@ -57,7 +58,7 @@ public final class Main {
             + " --foreign-label <Label> --operaton <jar>... --operaton-prefix <pkg> --include <pkg-glob>..."
             + " [--exclude <pkg-glob>...] [--library <jar>...] [--callbacks <file>] [--handwritten <file>]"
             + " [--references <file> [--ignore-references <pkg-glob>...]] --header <file>"
-            + " --core-package <pkg> --out <dir>";
+            + " --core-package <pkg> --out <dir> [--skeleton-out <dir>]";
 
     /** A failure the generator reports by name (exit 1), never a partial output. */
     static final class GeneratorException extends RuntimeException {
@@ -141,6 +142,8 @@ public final class Main {
         Path header;
         String corePackage;
         Path out;
+        /** Where skeletons of hand-written types go (default: {@link #out}); they are formatted and edited there. */
+        Path skeletonOut;
 
         static Options parse(String[] args) {
             Map<String, List<String>> values = new LinkedHashMap<>();
@@ -162,7 +165,8 @@ public final class Main {
                                     "--ignore-references",
                                     "--header",
                                     "--core-package",
-                                    "--out")
+                                    "--out",
+                                    "--skeleton-out")
                             .contains(a)) {
                         throw new GeneratorException("unknown option " + a);
                     }
@@ -205,6 +209,9 @@ public final class Main {
             o.corePackage = single(values, "--core-package");
             o.header = Path.of(single(values, "--header"));
             o.out = Path.of(single(values, "--out")).toAbsolutePath().normalize();
+            o.skeletonOut = values.containsKey("--skeleton-out")
+                    ? Path.of(single(values, "--skeleton-out")).toAbsolutePath().normalize()
+                    : o.out;
             if (values.containsKey("--callbacks")) {
                 o.callbacks = Path.of(single(values, "--callbacks"));
             }
@@ -645,7 +652,7 @@ public final class Main {
                     written.add(target);
                 }
                 for (Map.Entry<String, String> e : skeletons.entrySet()) {
-                    Path target = out.resolve(e.getKey()).normalize();
+                    Path target = options.skeletonOut.resolve(e.getKey()).normalize();
                     if (!Files.exists(target)) {
                         writeFile(target, e.getValue());
                     }

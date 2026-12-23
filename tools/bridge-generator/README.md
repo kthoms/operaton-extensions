@@ -26,8 +26,12 @@ java -jar tools/bridge-generator/target/bridge-generator.jar \
   --library cibseven-bpmn-model-2.2.0.jar cibseven-commons-typed-values-2.2.0.jar ... \
   --callbacks callbacks.txt --handwritten handwritten.txt \
   --references plugins/cibseven-bridge/foreign-references.txt --header header.txt \
-  --core-package io.github.kthoms.operaton.plugin.cibsevenbridge.core --out src/main/generated
+  --core-package io.github.kthoms.operaton.plugin.cibsevenbridge.core --out src/main/generated \
+  --skeleton-out src/main/java
 ```
+
+`plugins/cibseven-bridge/generate.sh` is the bridge's own invocation: it fetches the pinned inputs and runs the
+generator from the reactor-built jar.
 
 | Option | Meaning |
 |---|---|
@@ -45,6 +49,7 @@ java -jar tools/bridge-generator/target/bridge-generator.jar \
 | `--header <file>` | the file header; it must contain a line starting with `// GENERATED` |
 | `--core-package <pkg>` | the package of the bridge runtime (`Bridge`, `Exceptions`, `NotImplemented`, `Adapter`, `HandwrittenRegistrations`) |
 | `--out <dir>` | the source root written to |
+| `--skeleton-out <dir>` | the source root skeletons are written to (default: `--out`). A bridge keeps its generated tree in its own source root (`src/main/generated`, never formatted, never edited) and its skeletons with the hand-written code (`src/main/java`, formatted), so the formatter's scope is a directory, not a header check |
 
 List files hold one binary class name per line; blank lines and `#` comments are ignored.
 
