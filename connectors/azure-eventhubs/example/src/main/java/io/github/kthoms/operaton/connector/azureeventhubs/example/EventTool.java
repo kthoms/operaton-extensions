@@ -16,6 +16,8 @@ import com.azure.messaging.eventhubs.models.PartitionEvent;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Sends the walkthrough's events to the emulator and reads the alerts back, from the command line (see the README):
@@ -41,6 +43,11 @@ public final class EventTool {
     private EventTool() {}
 
     public static void main(String[] args) {
+        // the Azure SDK logs the life of every AMQP link at INFO and WARN: that would bury the tool's one line of
+        // output
+        if (LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME) instanceof ch.qos.logback.classic.Logger root) {
+            root.setLevel(ch.qos.logback.classic.Level.ERROR);
+        }
         String connectionString = System.getenv("EVENTHUBS_CONNECTION_STRING");
         if (connectionString == null || connectionString.isBlank()) {
             connectionString = EMULATOR_CONNECTION_STRING;

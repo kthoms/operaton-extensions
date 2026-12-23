@@ -353,15 +353,18 @@ public final class MessageSender {
             index++;
         }
         if (index == from) {
-            OutboundMessage event = run.events().get(from);
-            return Mono.error(new AzureEventHubsException("an event for " + first.destination()
-                    + " does not fit into an Event Hubs batch: the event hub's tier allows less than its body ("
-                    + event.bodyBytes() + " bytes), its " + event.properties().size()
-                    + " application properties (about " + event.propertiesBytes()
-                    + " bytes) and its system properties together; lower max-body-bytes, or send fewer or shorter"
-                    + " properties"));
+            return Mono.error(doesNotFit(first, run.events().get(from)));
         }
         return Mono.just(index);
+    }
+
+    /** The failure of an event that is alone in an empty batch and still does not fit: counts and sizes, no values. */
+    static AzureEventHubsException doesNotFit(OutboundMessage first, OutboundMessage event) {
+        return new AzureEventHubsException("an event for " + first.destination()
+                + " does not fit into an Event Hubs batch: the event hub's tier allows less than its body ("
+                + event.bodyBytes() + " bytes), its " + event.properties().size() + " application properties (about "
+                + event.propertiesBytes() + " bytes) and its system properties together; lower max-body-bytes, or send"
+                + " fewer or shorter properties");
     }
 
     private static EventData toEventData(OutboundMessage message) {

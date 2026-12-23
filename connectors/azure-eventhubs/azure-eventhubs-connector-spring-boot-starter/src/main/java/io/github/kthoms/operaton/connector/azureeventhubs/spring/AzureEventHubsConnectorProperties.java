@@ -390,7 +390,45 @@ public class AzureEventHubsConnectorProperties {
             this.checkpointTimeout = checkpointTimeout;
         }
 
+        /** The builder's names of the settings a user sets here, as the properties spell them. */
+        private static final List<String> SETTINGS = List.of(
+                "eventHub",
+                "consumerGroup",
+                "checkpointContainer",
+                "processDefinitionKey",
+                "messageName",
+                "tenantId",
+                "businessKey",
+                "correlationKeys",
+                "bodyFormat",
+                "startPosition",
+                "maxBatchSize",
+                "maxWaitTime",
+                "prefetchCount",
+                "retryBackoff",
+                "maxRetryBackoff",
+                "maxAttempts",
+                "onFailure",
+                "maxBodyBytes",
+                "loadBalancingInterval",
+                "ownershipExpiration",
+                "checkpointTimeout");
+
         InboundSubscription toSubscription() {
+            try {
+                return build();
+            } catch (IllegalArgumentException e) {
+                // the builder names its settings in Java (maxRetryBackoff); the user wrote max-retry-backoff
+                String message = e.getMessage();
+                for (String setting : SETTINGS) {
+                    message = message.replace(
+                            setting, setting.replaceAll("([A-Z])", "-$1").toLowerCase(java.util.Locale.ROOT));
+                }
+                throw new IllegalArgumentException(message, e);
+            }
+        }
+
+        private InboundSubscription build() {
             return InboundSubscription.builder(name)
                     .connection(connection)
                     .eventHub(eventHub)

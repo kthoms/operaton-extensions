@@ -575,6 +575,67 @@ class ConsumerHandlingTest {
         assertThat(consumer.skippedCount()).isZero();
     }
 
+    private static com.azure.messaging.eventhubs.EventData receivedBytes(byte[] body, long sequenceNumber) {
+        return new com.azure.messaging.eventhubs.EventData(body) {
+            @Override
+            public Long getSequenceNumber() {
+                return sequenceNumber;
+            }
+        };
+    }
+
+    /** 'A', a lone 0xC3 (a two-byte lead without its continuation), '(' and 'B': not UTF-8. */
+    private static final byte[] NOT_UTF8 = {'A', (byte) 0xC3, '(', 'B'};
+
+    @Test
+    @Deployment(resources = "bpmn/recording-start.bpmn")
+    void aBodyThatIsNotUtf8IsSkippedAtOnceUnderSkipAndTheNextEventIsHandled() {
+        EventHubsProcessConsumer consumer =
+                consumer(start().onFailure(FailureHandling.SKIP).build());
+        AtomicInteger checkpoints = new AtomicInteger();
+
+        consumer.handleEvents(
+                "0",
+                List.of(receivedBytes(NOT_UTF8, 70), received("{\"orderId\":\"utf-ok\",\"amount\":1}", 71)),
+                checkpoints::incrementAndGet);
+
+        assertThat(consumer.skippedCount()).isEqualTo(1);
+        assertThat(consumer.errorCount()).isEqualTo(1);
+        assertThat(consumer.handledCount()).isEqualTo(1);
+        assertThat(checkpoints).hasValue(1);
+        assertThat(instances("start-route")).isEqualTo(1);
+        assertThat(consumer.lastError())
+                .isInstanceOf(MappingException.class)
+                .hasMessageContaining("not UTF-8 text")
+                .hasMessageContaining("invalid at byte 1")
+                .hasMessageContaining("partition 0");
+        assertThat(consumer.lastError().getMessage()).doesNotContain("A(B");
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/recording-start.bpmn")
+    void aBodyThatIsNotUtf8BlocksThePartitionUnderBlockWithoutACheckpoint() {
+        EventHubsProcessConsumer consumer = consumer(start().build());
+        AtomicInteger checkpoints = new AtomicInteger();
+        CompletableFuture<Void> round = CompletableFuture.runAsync(() -> consumer.handleEvents(
+                "0",
+                List.of(receivedBytes(NOT_UTF8, 72), received("{\"orderId\":\"behind\",\"amount\":1}", 73)),
+                checkpoints::incrementAndGet));
+
+        await().atMost(Duration.ofSeconds(20)).until(() -> consumer.errorCount() >= 2);
+        assertThat(round).isNotDone();
+        assertThat(consumer.lastError()).isInstanceOf(MappingException.class).hasMessageContaining("not UTF-8 text");
+        consumer.close();
+
+        assertThatThrownBy(() -> round.orTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+                        .join())
+                .hasCauseInstanceOf(EventHubsProcessConsumer.StoppingException.class);
+        assertThat(checkpoints).hasValue(0);
+        assertThat(consumer.skippedCount()).isZero();
+        assertThat(consumer.handledCount()).isZero();
+        assertThat(instances("start-route")).isZero();
+    }
+
     @Test
     void anEmptyRoundIsNotCheckpointed() {
         EventHubsProcessConsumer consumer = consumer(start().build());

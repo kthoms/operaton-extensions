@@ -342,37 +342,48 @@ class InboundSubscriptionTest {
                 Arguments.of(Integer.MAX_VALUE, false));
     }
 
-    /**
-     * The worst backoff the bounds allow does not overflow the doubling and the wait of the retry loop
-     * (EventHubsProcessConsumer#handleWithRetry: backoff.multipliedBy(2), backoff.toMillis()).
-     */
+    /** The retry loop's own computation (EventHubsProcessConsumer#nextBackoff, whose result goes to pause()). */
     @Test
-    void theLongestAllowedBackoffDoublesAndConvertsWithoutOverflow() {
-        InboundSubscription s = start().retryBackoff(InboundSubscription.MAX_RETRY_BACKOFF)
-                .maxRetryBackoff(InboundSubscription.MAX_RETRY_BACKOFF)
-                .build();
-        Duration doubled = s.retryBackoff().multipliedBy(2);
-        assertThat(doubled).isEqualTo(Duration.ofHours(2));
-        assertThat(doubled.toMillis()).isEqualTo(7_200_000L);
-        assertThat(s.maxRetryBackoff().toMillis()).isEqualTo(3_600_000L);
+    void theRetryDelayDoublesUpToTheCapAndTheLongestAllowedOneDoesNotOverflow() {
+        Duration max = InboundSubscription.MAX_RETRY_BACKOFF;
+        InboundSubscription s = start().retryBackoff(max).maxRetryBackoff(max).build();
+        // 1 h doubled is 2 h, capped to the 1 h maximum; the millisecond value for pause() is exact
+        Duration next = EventHubsProcessConsumer.nextBackoff(s.retryBackoff(), s.maxRetryBackoff());
+        assertThat(next).isEqualTo(Duration.ofHours(1));
+        assertThat(next.toMillis()).isEqualTo(3_600_000L);
+        // below the cap it doubles, at the cap it stays
+        assertThat(EventHubsProcessConsumer.nextBackoff(Duration.ofSeconds(1), Duration.ofSeconds(5)))
+                .isEqualTo(Duration.ofSeconds(2));
+        assertThat(EventHubsProcessConsumer.nextBackoff(Duration.ofSeconds(3), Duration.ofSeconds(5)))
+                .isEqualTo(Duration.ofSeconds(5));
+        assertThat(EventHubsProcessConsumer.nextBackoff(Duration.ofSeconds(5), Duration.ofSeconds(5)))
+                .isEqualTo(Duration.ofSeconds(5));
     }
 
-    /** The owner renews once per load-balancing interval: an ownership must outlive it, SDK defaults included. */
+    /** The owner renews once per load-balancing interval: an ownership must outlive two of them, SDK defaults included. */
     @Test
-    void theOwnershipMustOutliveTheLoadBalancingInterval() {
+    void theOwnershipMustOutliveTwoLoadBalancingIntervals() {
         // the SDK defaults (30 s, 2 min) pass
         start().build();
-        start().ownershipExpiration(Duration.ofSeconds(31)).build();
+        // exactly twice passes, a millisecond less does not
+        start().ownershipExpiration(Duration.ofSeconds(60)).build();
+        assertThatThrownBy(
+                        () -> start().ownershipExpiration(Duration.ofSeconds(60).minusMillis(1))
+                                .build())
+                .hasMessageContaining(
+                        "ownershipExpiration (PT59.999S) must be at least twice loadBalancingInterval (PT30S");
         assertThatThrownBy(() ->
-                        start().ownershipExpiration(Duration.ofSeconds(30)).build())
-                .hasMessageContaining("ownershipExpiration (PT30S) must be longer than loadBalancingInterval (PT30S");
-        start().loadBalancingInterval(Duration.ofSeconds(119)).build();
-        assertThatThrownBy(() ->
-                        start().loadBalancingInterval(Duration.ofMinutes(2)).build())
-                .hasMessageContaining("ownershipExpiration (PT2M) must be longer than loadBalancingInterval (PT2M");
-        assertThatThrownBy(() -> start().loadBalancingInterval(Duration.ofMinutes(5))
-                        .ownershipExpiration(Duration.ofMinutes(4))
+                        start().ownershipExpiration(Duration.ofSeconds(31)).build())
+                .hasMessageContaining("ownershipExpiration (PT31S) must be at least twice");
+        // an unset expiration is the SDK's 2 min: an interval of 1 min passes, one over it does not
+        start().loadBalancingInterval(Duration.ofMinutes(1)).build();
+        assertThatThrownBy(() -> start().loadBalancingInterval(
+                                Duration.ofMinutes(1).plusMillis(1))
                         .build())
-                .hasMessageContaining("ownershipExpiration (PT4M) must be longer than loadBalancingInterval (PT5M");
+                .hasMessageContaining("ownershipExpiration (PT2M) must be at least twice loadBalancingInterval (PT1M");
+        assertThatThrownBy(() -> start().loadBalancingInterval(Duration.ofMinutes(5))
+                        .ownershipExpiration(Duration.ofMinutes(9))
+                        .build())
+                .hasMessageContaining("ownershipExpiration (PT9M) must be at least twice loadBalancingInterval (PT5M");
     }
 }

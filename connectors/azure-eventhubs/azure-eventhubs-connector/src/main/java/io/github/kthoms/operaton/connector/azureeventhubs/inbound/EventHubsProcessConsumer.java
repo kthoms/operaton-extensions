@@ -658,11 +658,18 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
             }
             // the partition may have gone to another owner during the backoff: its events are its now
             requireOwned.run();
-            // backoff <= maxRetryBackoff <= InboundSubscription.MAX_RETRY_BACKOFF (1 h), checked when the subscription
-            // is built: the doubled value is at most 2 h, far from an overflow of Duration or of toMillis()
-            Duration doubled = backoff.multipliedBy(2);
-            backoff = doubled.compareTo(subscription.maxRetryBackoff()) > 0 ? subscription.maxRetryBackoff() : doubled;
+            backoff = nextBackoff(backoff, subscription.maxRetryBackoff());
         }
+    }
+
+    /**
+     * The wait after {@code backoff}: its double, at most {@code max}. {@code backoff <= max <=
+     * InboundSubscription.MAX_RETRY_BACKOFF} (1 h, checked when the subscription is built), so the double is at most
+     * 2 h, far from an overflow of {@link Duration} or of {@link Duration#toMillis()}.
+     */
+    static Duration nextBackoff(Duration backoff, Duration max) {
+        Duration doubled = backoff.multipliedBy(2);
+        return doubled.compareTo(max) > 0 ? max : doubled;
     }
 
     /** Waits for the backoff; {@code false} when the consumer stopped meanwhile. */

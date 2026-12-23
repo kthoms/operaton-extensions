@@ -222,20 +222,22 @@ public final class InboundSubscription {
             requirePositiveAtMost(name, "ownershipExpiration", b.ownershipExpiration, MAX_OWNERSHIP_EXPIRATION);
         }
         this.ownershipExpiration = b.ownershipExpiration;
-        // the owner renews its ownership once per load-balancing interval: an ownership that expires before the next
-        // renewal is claimable by any other instance while its owner still works on the partition
+        // the owner renews its ownership once per load-balancing interval; the renewal itself takes a Blob request, and
+        // the round compares the blob's Last-Modified with this host's clock: an expiration of less than two
+        // intervals leaves no room for one late renewal, so another instance could claim a partition its owner works on
+        // (the SDK defaults are 30 s and 2 min, four times)
         Duration interval = loadBalancingInterval != null
                 ? loadBalancingInterval
                 : EventProcessorClientBuilder.DEFAULT_LOAD_BALANCING_UPDATE_INTERVAL;
         Duration expiration = ownershipExpiration != null
                 ? ownershipExpiration
                 : EventProcessorClientBuilder.DEFAULT_OWNERSHIP_EXPIRATION_INTERVAL;
-        if (expiration.compareTo(interval) <= 0) {
+        if (expiration.compareTo(interval.multipliedBy(2)) < 0) {
             throw invalid(
                     name,
-                    "ownershipExpiration (" + expiration + ") must be longer than loadBalancingInterval (" + interval
-                            + "; an unset value is the SDK default), or an owner loses its partitions between two"
-                            + " renewals");
+                    "ownershipExpiration (" + expiration + ") must be at least twice loadBalancingInterval (" + interval
+                            + "; an unset value is the SDK default), or an owner loses its partitions when one renewal"
+                            + " is late");
         }
         if (b.checkpointTimeout == null
                 || b.checkpointTimeout.compareTo(MIN_CHECKPOINT_TIMEOUT) < 0
