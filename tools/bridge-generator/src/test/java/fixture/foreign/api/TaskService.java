@@ -48,6 +48,8 @@ public interface TaskService {
 
     int countTasks(String... ids);
 
+    Task[] allTasks();
+
     static TaskService noop() {
         return null;
     }

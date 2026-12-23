@@ -107,6 +107,11 @@ final class OperatonFakes {
         public int countTasks(String... ids) {
             return ids.length;
         }
+
+        @Override
+        public Task[] allTasks() {
+            return tasks.values().toArray(new Task[0]);
+        }
     }
 
     static final class FakeTaskQuery implements TaskQuery {

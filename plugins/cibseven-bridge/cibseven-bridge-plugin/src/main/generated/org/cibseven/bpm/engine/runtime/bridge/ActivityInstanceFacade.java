@@ -4,8 +4,8 @@
 package org.cibseven.bpm.engine.runtime.bridge;
 
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.Adapter;
+import io.github.kthoms.operaton.plugin.cibsevenbridge.core.Bridge;
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.Exceptions;
-import io.github.kthoms.operaton.plugin.cibsevenbridge.core.NotImplemented;
 import java.util.Objects;
 import org.cibseven.bpm.engine.runtime.ActivityInstance;
 import org.cibseven.bpm.engine.runtime.Incident;
@@ -35,7 +35,12 @@ public final class ActivityInstanceFacade implements ActivityInstance, Adapter<o
 
     @Override
     public ActivityInstance[] getActivityInstances(String arg0) {
-        throw NotImplemented.of(ActivityInstance.class, "getActivityInstances");
+        try {
+            Object bridgeResult = this.delegate.getActivityInstances(arg0);
+            return Bridge.toForeign(bridgeResult, ActivityInstance[].class);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
     }
 
     @Override
@@ -58,12 +63,22 @@ public final class ActivityInstanceFacade implements ActivityInstance, Adapter<o
 
     @Override
     public ActivityInstance[] getChildActivityInstances() {
-        throw NotImplemented.of(ActivityInstance.class, "getChildActivityInstances");
+        try {
+            Object bridgeResult = this.delegate.getChildActivityInstances();
+            return Bridge.toForeign(bridgeResult, ActivityInstance[].class);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
     }
 
     @Override
     public TransitionInstance[] getChildTransitionInstances() {
-        throw NotImplemented.of(ActivityInstance.class, "getChildTransitionInstances");
+        try {
+            Object bridgeResult = this.delegate.getChildTransitionInstances();
+            return Bridge.toForeign(bridgeResult, TransitionInstance[].class);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
     }
 
     @Override
@@ -95,7 +110,12 @@ public final class ActivityInstanceFacade implements ActivityInstance, Adapter<o
 
     @Override
     public Incident[] getIncidents() {
-        throw NotImplemented.of(ActivityInstance.class, "getIncidents");
+        try {
+            Object bridgeResult = this.delegate.getIncidents();
+            return Bridge.toForeign(bridgeResult, Incident[].class);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
     }
 
     @Override
@@ -127,7 +147,12 @@ public final class ActivityInstanceFacade implements ActivityInstance, Adapter<o
 
     @Override
     public TransitionInstance[] getTransitionInstances(String arg0) {
-        throw NotImplemented.of(ActivityInstance.class, "getTransitionInstances");
+        try {
+            Object bridgeResult = this.delegate.getTransitionInstances(arg0);
+            return Bridge.toForeign(bridgeResult, TransitionInstance[].class);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
     }
 
     @Override

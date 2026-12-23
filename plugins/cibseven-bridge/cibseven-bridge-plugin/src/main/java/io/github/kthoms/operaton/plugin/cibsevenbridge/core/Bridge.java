@@ -48,6 +48,9 @@ import java.util.function.Function;
  * no element would change and fails with an {@link IllegalStateException} naming its class otherwise, as does a
  * collection that contains itself.
  *
+ * <p><b>Arrays.</b> A target of an array of a bridged type ({@code ActivityInstance[]}) converts each element to the
+ * component type into a new array: a copy, like a converted collection.
+ *
  * <p><b>A converted collection is a copy.</b> When an element changes, the callee gets a new collection: an
  * {@code Object}-slot argument that the callee fills or changes (an in/out parameter) is not reflected in the caller's
  * collection, and changes to a returned copy do not reach the engine's collection. Only an unchanged collection is
@@ -126,7 +129,23 @@ public final class Bridge {
             Class<?> operatonType,
             Function<Object, Object> toForeign,
             Function<Object, Object> toOperaton) {
-        register(foreignType, operatonType, toForeign, toOperaton, true);
+        register(foreignType, operatonType, toForeign, toOperaton, true, false);
+    }
+
+    /**
+     * Registers the placeholder of a hand-written engine type that has no facade yet: converting to or from exactly
+     * {@code foreignType} fails with {@link NotImplemented}, but the placeholder never takes over the conversion of an
+     * engine object to an interface slot ({@code ProcessDefinition}) that has its own mapping, which an engine entity
+     * would otherwise reach through it.
+     *
+     * @throws IllegalStateException if either type is already registered
+     */
+    public static void registerPlaceholder(
+            Class<?> foreignType,
+            Class<?> operatonType,
+            Function<Object, Object> toForeign,
+            Function<Object, Object> toOperaton) {
+        register(foreignType, operatonType, toForeign, toOperaton, true, true);
     }
 
     /**
@@ -140,7 +159,7 @@ public final class Bridge {
             Class<?> operatonType,
             Function<Object, Object> toForeign,
             Function<Object, Object> toOperaton) {
-        register(foreignType, operatonType, toForeign, toOperaton, false);
+        register(foreignType, operatonType, toForeign, toOperaton, false, false);
     }
 
     private static void register(
@@ -148,7 +167,8 @@ public final class Bridge {
             Class<?> operatonType,
             Function<Object, Object> toForeign,
             Function<Object, Object> toOperaton,
-            boolean cached) {
+            boolean cached,
+            boolean placeholder) {
         Objects.requireNonNull(foreignType, "foreignType");
         Objects.requireNonNull(operatonType, "operatonType");
         Objects.requireNonNull(toForeign, "toForeign");
@@ -160,7 +180,7 @@ public final class Bridge {
             if (BY_OPERATON.containsKey(operatonType)) {
                 throw new IllegalStateException("bridge mapping registered twice for " + operatonType.getName());
             }
-            Mapping mapping = new Mapping(foreignType, operatonType, toForeign, toOperaton, cached);
+            Mapping mapping = new Mapping(foreignType, operatonType, toForeign, toOperaton, cached, placeholder);
             BY_FOREIGN.put(foreignType, mapping);
             BY_OPERATON.put(operatonType, mapping);
             synchronized (CACHE_LOCK) {
@@ -209,6 +229,9 @@ public final class Bridge {
         if (foreignType.isInstance(operaton)) {
             return foreignType.cast(operaton);
         }
+        if (foreignType.isArray() && operaton instanceof Object[] source) {
+            return foreignType.cast(convertArray(source, foreignType.getComponentType(), true));
+        }
         if (operaton instanceof Adapter<?> adapter && foreignType.isInstance(adapter.unwrap())) {
             return foreignType.cast(adapter.unwrap());
         }
@@ -251,6 +274,9 @@ public final class Bridge {
         }
         if (operatonType.isInstance(foreign)) {
             return operatonType.cast(foreign);
+        }
+        if (operatonType.isArray() && foreign instanceof Object[] source) {
+            return operatonType.cast(convertArray(source, operatonType.getComponentType(), false));
         }
         if (foreign instanceof Adapter<?> adapter && operatonType.isInstance(adapter.unwrap())) {
             return operatonType.cast(adapter.unwrap());
@@ -390,6 +416,18 @@ public final class Bridge {
         }
     }
 
+    /**
+     * Converts the elements of an array to {@code componentType} into a new array of that type: an array of a bridged
+     * type ({@code ActivityInstance[]}) crosses like a list of them, as a copy.
+     */
+    private static Object convertArray(Object[] source, Class<?> componentType, boolean toForeign) {
+        Object[] out = (Object[]) java.lang.reflect.Array.newInstance(componentType, source.length);
+        for (int i = 0; i < source.length; i++) {
+            out[i] = toForeign ? toForeign(source[i], componentType) : toOperaton(source[i], componentType);
+        }
+        return out;
+    }
+
     /** Returns the converted collection, or {@code null} when {@code value} is not of the requested collection kind. */
     private static Object convertCollection(Object value, Class<?> kind, boolean toForeign) {
         if (kind == List.class && value instanceof List<?> list) {
@@ -511,7 +549,11 @@ public final class Bridge {
         for (Mapping candidate : (toForeign ? BY_OPERATON : BY_FOREIGN).values()) {
             Class<?> source = source(candidate, toForeign);
             Class<?> target = toForeign ? candidate.foreignType : candidate.operatonType;
-            if (candidate != best && source.isAssignableFrom(runtimeClass) && requested.isAssignableFrom(target)) {
+            // a placeholder serves only a request for its own type, never an interface slot that is mapped otherwise
+            if (candidate != best
+                    && !(candidate.placeholder && best != null)
+                    && source.isAssignableFrom(runtimeClass)
+                    && requested.isAssignableFrom(target)) {
                 applicable.add(candidate);
             }
         }
@@ -610,14 +652,18 @@ public final class Bridge {
         final WeakIdentityCache<Object, Object> operatonCache = new WeakIdentityCache<>();
         /** {@code false} for {@link #registerValue}: every conversion builds a new object. */
         final boolean cached;
+        /** A {@link #registerPlaceholder} mapping: serves only a request for its own type. */
+        final boolean placeholder;
 
         Mapping(
                 Class<?> foreignType,
                 Class<?> operatonType,
                 Function<Object, Object> toForeign,
                 Function<Object, Object> toOperaton,
-                boolean cached) {
+                boolean cached,
+                boolean placeholder) {
             this.cached = cached;
+            this.placeholder = placeholder;
             this.foreignType = foreignType;
             this.operatonType = operatonType;
             this.toForeign = toForeign;

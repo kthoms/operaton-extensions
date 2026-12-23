@@ -29,6 +29,16 @@ public final class TaskServiceFacade implements TaskService, Adapter<fixture.ope
     }
 
     @Override
+    public Task[] allTasks() {
+        try {
+            Object bridgeResult = this.delegate.allTasks();
+            return Bridge.toForeign(bridgeResult, Task[].class);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
     public Map<String, Task> byId() {
         try {
             Object bridgeResult = this.delegate.byId();

@@ -4,8 +4,8 @@
 package org.cibseven.bpm.engine.runtime.bridge;
 
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.Adapter;
+import io.github.kthoms.operaton.plugin.cibsevenbridge.core.Bridge;
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.Exceptions;
-import io.github.kthoms.operaton.plugin.cibsevenbridge.core.NotImplemented;
 import java.util.Objects;
 import org.cibseven.bpm.engine.runtime.Incident;
 import org.cibseven.bpm.engine.runtime.TransitionInstance;
@@ -79,7 +79,12 @@ public final class TransitionInstanceFacade implements TransitionInstance, Adapt
 
     @Override
     public Incident[] getIncidents() {
-        throw NotImplemented.of(TransitionInstance.class, "getIncidents");
+        try {
+            Object bridgeResult = this.delegate.getIncidents();
+            return Bridge.toForeign(bridgeResult, Incident[].class);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
     }
 
     @Override

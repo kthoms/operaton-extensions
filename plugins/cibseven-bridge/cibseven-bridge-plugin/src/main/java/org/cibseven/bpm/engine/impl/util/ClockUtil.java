@@ -11,8 +11,9 @@ public class ClockUtil {
         throw NotImplemented.of(ClockUtil.class, "<init>");
     }
 
+    /** The clock of the Operaton engine: what its timers and due dates read. */
     public static Date getCurrentTime() {
-        throw NotImplemented.of(ClockUtil.class, "getCurrentTime");
+        return org.operaton.bpm.engine.impl.util.ClockUtil.getCurrentTime();
     }
 
     public static Date now() {
@@ -24,7 +25,7 @@ public class ClockUtil {
     }
 
     public static void reset() {
-        throw NotImplemented.of(ClockUtil.class, "reset");
+        org.operaton.bpm.engine.impl.util.ClockUtil.reset();
     }
 
     public static Date resetClock() {
@@ -32,6 +33,6 @@ public class ClockUtil {
     }
 
     public static void setCurrentTime(Date currentTime) {
-        throw NotImplemented.of(ClockUtil.class, "setCurrentTime");
+        org.operaton.bpm.engine.impl.util.ClockUtil.setCurrentTime(currentTime);
     }
 }

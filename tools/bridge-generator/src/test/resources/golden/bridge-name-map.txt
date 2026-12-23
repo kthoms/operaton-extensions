@@ -36,6 +36,7 @@ fixture.foreign.api.TaskQuery#singleResult() -> fixture.operaton.api.TaskQuery#s
 fixture.foreign.api.TaskQuery#taskCamundaFormKey(java.lang.String) -> fixture.operaton.api.TaskQuery#taskOperatonFormKey(java.lang.String)
 fixture.foreign.api.TaskQuery#taskId(java.lang.String) -> fixture.operaton.api.TaskQuery#taskId(java.lang.String)
 fixture.foreign.api.TaskService -> fixture.operaton.api.TaskService
+fixture.foreign.api.TaskService#allTasks() -> fixture.operaton.api.TaskService#allTasks()
 fixture.foreign.api.TaskService#byId() -> fixture.operaton.api.TaskService#byId()
 fixture.foreign.api.TaskService#complete(java.lang.String,java.util.Map) -> fixture.operaton.api.TaskService#complete(java.lang.String,java.util.Map)
 fixture.foreign.api.TaskService#countTasks(java.lang.String[]) -> fixture.operaton.api.TaskService#countTasks(java.lang.String[])

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd">
+
+  <!-- An Operaton engine, as a CIB seven test configuration would declare it: the CIB seven test extension finds it by
+       this resource name. The bridge plugin is added by the extension. -->
+  <bean id="processEngineConfiguration" class="org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration">
+    <property name="processEngineName" value="cibseven-bridge-scenario-verification"/>
+    <property name="jdbcUrl" value="jdbc:h2:mem:cibseven-bridge-scenario-verification;DB_CLOSE_DELAY=1000"/>
+    <property name="databaseSchemaUpdate" value="true"/>
+    <property name="jobExecutorActivate" value="false"/>
+    <property name="history" value="full"/>
+    <property name="enforceHistoryTimeToLive" value="false"/>
+  </bean>
+</beans>

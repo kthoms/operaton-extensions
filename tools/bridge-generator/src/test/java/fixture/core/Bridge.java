@@ -55,6 +55,9 @@ public final class Bridge {
         if (foreignType == Object.class) {
             return foreignType.cast(dynamic(operaton, true));
         }
+        if (foreignType.isArray() && operaton instanceof Object[] array) {
+            return foreignType.cast(convertArray(array, foreignType.getComponentType(), true));
+        }
         Object c = convertCollection(operaton, foreignType, true);
         if (c != null) {
             return foreignType.cast(c);
@@ -78,6 +81,9 @@ public final class Bridge {
         }
         if (operatonType == Object.class) {
             return operatonType.cast(dynamic(foreign, false));
+        }
+        if (operatonType.isArray() && foreign instanceof Object[] array) {
+            return operatonType.cast(convertArray(array, operatonType.getComponentType(), false));
         }
         Object c = convertCollection(foreign, operatonType, false);
         if (c != null) {
@@ -125,6 +131,14 @@ public final class Bridge {
             return out;
         }
         throw new IllegalArgumentException(value.getClass().getName() + " is not a " + kind.getName());
+    }
+
+    private static Object convertArray(Object[] array, Class<?> component, boolean toForeign) {
+        Object[] out = (Object[]) java.lang.reflect.Array.newInstance(component, array.length);
+        for (int i = 0; i < array.length; i++) {
+            out[i] = toForeign ? toForeign(array[i], component) : toOperaton(array[i], component);
+        }
+        return out;
     }
 
     private static Object convertCollection(Object value, Class<?> kind, boolean toForeign) {

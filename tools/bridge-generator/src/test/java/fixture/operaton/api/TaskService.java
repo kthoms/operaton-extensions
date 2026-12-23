@@ -32,4 +32,6 @@ public interface TaskService {
     <T extends Task> T typedTaskOf(String id, Class<T> type);
 
     int countTasks(String... ids);
+
+    Task[] allTasks();
 }

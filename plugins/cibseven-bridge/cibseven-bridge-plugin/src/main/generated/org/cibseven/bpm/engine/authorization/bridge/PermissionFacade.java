@@ -4,8 +4,8 @@
 package org.cibseven.bpm.engine.authorization.bridge;
 
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.Adapter;
+import io.github.kthoms.operaton.plugin.cibsevenbridge.core.Bridge;
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.Exceptions;
-import io.github.kthoms.operaton.plugin.cibsevenbridge.core.NotImplemented;
 import java.util.Objects;
 import org.cibseven.bpm.engine.authorization.Permission;
 import org.cibseven.bpm.engine.authorization.Resource;
@@ -34,7 +34,12 @@ public final class PermissionFacade implements Permission, Adapter<org.operaton.
 
     @Override
     public Resource[] getTypes() {
-        throw NotImplemented.of(Permission.class, "getTypes");
+        try {
+            Object bridgeResult = this.delegate.getTypes();
+            return Bridge.toForeign(bridgeResult, Resource[].class);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
     }
 
     @Override

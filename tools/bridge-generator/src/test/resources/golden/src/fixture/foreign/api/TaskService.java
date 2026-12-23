@@ -27,6 +27,8 @@ public interface TaskService {
 
     float SMALL = 1.5f;
 
+    Task[] allTasks();
+
     Map<String, Task> byId();
 
     void complete(String taskId, Map<String, Object> variables);

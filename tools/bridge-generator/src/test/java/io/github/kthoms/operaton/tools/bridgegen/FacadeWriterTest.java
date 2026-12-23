@@ -75,6 +75,12 @@ class FacadeWriterTest {
                 .contains("this.delegate.setVariable(name, Bridge.toOperaton(value, Object.class));")
                 .contains("return Bridge.toForeign(bridgeResult, Object.class);");
         assertThat(service.countTasks("a", "b", "c")).isEqualTo(3);
+        // an array of a bridged type converts element by element, into an array of the foreign type
+        Task second = service.newTask();
+        Task[] all = service.allTasks();
+        assertThat(all).hasSize(2).isExactlyInstanceOf(Task[].class);
+        assertThat(all[0]).isSameAs(task);
+        assertThat(all[1]).isSameAs(second);
 
         // Adapter contract
         assertThat(((Adapter<?>) service).unwrap()).isSameAs(operaton);

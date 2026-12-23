@@ -59,6 +59,7 @@ public final class HandwrittenRegistrations {
                 f -> org.operaton.bpm.engine.authorization.Resources.valueOf(((Enum<?>) f).name()));
         registerEngineFacades();
         registerCommandFacades();
+        registerJobFacades();
         // last: a type mapped above (or by the generated registrations) and still listed fails here, naming the entry
         registerNotYetMapped();
     }
@@ -91,6 +92,34 @@ public final class HandwrittenRegistrations {
                     throw new IllegalStateException(
                             "no bridge mapping from " + f.getClass().getName()
                                     + " to an Operaton ProcessEngineImpl: only the bridge facade converts");
+                });
+    }
+
+    /**
+     * The job entities: a test library asks a job what its handler is ({@code JobEntity#getJobHandlerType}) and casts
+     * a timer job to {@code TimerEntity}. Operaton's {@code TimerEntity} maps to the timer facade, any other job
+     * ({@code MessageEntity}, {@code EverLivingJobEntity}) to the job facade, both being {@code Job}s. A CIB seven job
+     * entity that is not a facade cannot be built (the constructors throw {@link NotImplemented}), so the reverse
+     * direction only unwraps facades, which {@link Bridge} does before the function is reached.
+     */
+    private static void registerJobFacades() {
+        Bridge.register(
+                org.cibseven.bpm.engine.impl.persistence.entity.JobEntity.class,
+                org.operaton.bpm.engine.impl.persistence.entity.JobEntity.class,
+                o -> new org.cibseven.bpm.engine.impl.persistence.entity.bridge.JobEntityFacade(
+                        (org.operaton.bpm.engine.impl.persistence.entity.JobEntity) o),
+                f -> {
+                    throw new IllegalStateException("no bridge mapping from "
+                            + f.getClass().getName() + " to an Operaton JobEntity: only the bridge facade converts");
+                });
+        Bridge.register(
+                org.cibseven.bpm.engine.impl.persistence.entity.TimerEntity.class,
+                org.operaton.bpm.engine.impl.persistence.entity.TimerEntity.class,
+                o -> new org.cibseven.bpm.engine.impl.persistence.entity.bridge.TimerEntityFacade(
+                        (org.operaton.bpm.engine.impl.persistence.entity.TimerEntity) o),
+                f -> {
+                    throw new IllegalStateException("no bridge mapping from "
+                            + f.getClass().getName() + " to an Operaton TimerEntity: only the bridge facade converts");
                 });
     }
 
@@ -306,7 +335,7 @@ public final class HandwrittenRegistrations {
         } catch (ClassNotFoundException e) {
             throw new IllegalStateException("no Operaton counterpart " + operatonName + " for " + foreign.getName(), e);
         }
-        Bridge.register(
+        Bridge.registerPlaceholder(
                 foreign,
                 operaton,
                 o -> {

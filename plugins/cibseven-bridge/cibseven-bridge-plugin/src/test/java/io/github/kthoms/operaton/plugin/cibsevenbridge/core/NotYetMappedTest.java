@@ -29,6 +29,26 @@ class NotYetMappedTest {
         }
     }
 
+    /**
+     * An engine entity that is a listed type and also an interface with its own mapping converts to the interface:
+     * the placeholder serves only a request for the entity type itself.
+     */
+    @Test
+    void placeholderDoesNotShadowTheInterfaceMapping() {
+        org.operaton.bpm.engine.impl.persistence.entity.ProcessDefinitionEntity entity =
+                mock(org.operaton.bpm.engine.impl.persistence.entity.ProcessDefinitionEntity.class);
+        org.mockito.Mockito.when(entity.getKey()).thenReturn("order");
+
+        org.cibseven.bpm.engine.repository.ProcessDefinition definition =
+                Bridge.toForeign(entity, org.cibseven.bpm.engine.repository.ProcessDefinition.class);
+
+        assertThat(definition.getKey()).isEqualTo("order");
+        assertThatThrownBy(() -> Bridge.toForeign(
+                        entity, org.cibseven.bpm.engine.impl.persistence.entity.ProcessDefinitionEntity.class))
+                .isInstanceOf(UnsupportedOperationException.class)
+                .hasMessageStartingWith("not implemented in the CIB seven bridge: ProcessDefinitionEntity#");
+    }
+
     /** A type that got its real mapping while still listed fails registration, naming the stale entry. */
     @Test
     void aMappedTypeStillListedFailsNamingTheEntry() {

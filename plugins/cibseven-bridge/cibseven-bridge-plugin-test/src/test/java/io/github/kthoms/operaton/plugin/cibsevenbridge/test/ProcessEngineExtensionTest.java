@@ -1,0 +1,73 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.plugin.cibsevenbridge.test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.Date;
+import org.cibseven.bpm.engine.ProcessEngine;
+import org.cibseven.bpm.engine.impl.util.ClockUtil;
+import org.cibseven.bpm.engine.test.Deployment;
+import org.cibseven.bpm.engine.test.junit5.ProcessEngineExtension;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestMethodOrder;
+import org.junit.jupiter.api.extension.ExtendWith;
+
+/**
+ * CIB seven's JUnit 5 {@code ProcessEngineExtension} on an Operaton engine: the engine comes from
+ * {@code camunda.cfg.xml} with the bridge plugin added, {@code @Deployment} is deployed for the test and deleted after
+ * it, the clock is reset, and the engine is injected as a parameter and as a field.
+ */
+@ExtendWith(ProcessEngineExtension.class)
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+class ProcessEngineExtensionTest {
+
+    private static final Date FIXED = new Date(1_773_000_000_000L);
+
+    ProcessEngine injectedField;
+
+    @Test
+    @Order(1)
+    @Deployment(resources = "extension-process.bpmn")
+    void deploysTheAnnotatedResourceAndInjectsTheEngine(ProcessEngine engine) {
+        assertThat(injectedField).isSameAs(engine);
+        assertThat(engine.getName()).isEqualTo("cibseven-bridge-test-support");
+        assertThat(engine.getRepositoryService()
+                        .createProcessDefinitionQuery()
+                        .processDefinitionKey("extensionProcess")
+                        .count())
+                .isEqualTo(1);
+        assertThat(engine.getRepositoryService().createDeploymentQuery().count())
+                .isEqualTo(1);
+
+        ClockUtil.setCurrentTime(FIXED);
+        assertThat(ClockUtil.getCurrentTime()).isEqualTo(FIXED);
+        String id = engine.getRuntimeService()
+                .startProcessInstanceByKey("extensionProcess")
+                .getId();
+        assertThat(engine.getRuntimeService().getActiveActivityIds(id)).containsExactly("approve");
+    }
+
+    @Test
+    @Order(2)
+    void afterwardsTheDeploymentIsGoneAndTheClockIsReset(ProcessEngine engine) {
+        assertThat(engine.getRepositoryService().createDeploymentQuery().count())
+                .isZero();
+        assertThat(engine.getHistoryService()
+                        .createHistoricProcessInstanceQuery()
+                        .count())
+                .isZero();
+        assertThat(ClockUtil.getCurrentTime()).isCloseTo(new Date(), 5_000);
+    }
+
+    @AfterAll
+    static void engineIsStillUsable() {
+        // the extension keeps the engine of the configuration for the whole class and closes it with the class
+        assertThat(ClockUtil.getCurrentTime()).isCloseTo(new Date(), 5_000);
+    }
+}

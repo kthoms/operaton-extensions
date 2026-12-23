@@ -6,7 +6,6 @@ package org.cibseven.bpm.engine.authorization.bridge;
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.Adapter;
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.Bridge;
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.Exceptions;
-import io.github.kthoms.operaton.plugin.cibsevenbridge.core.NotImplemented;
 import java.util.Date;
 import java.util.Objects;
 import org.cibseven.bpm.engine.authorization.Authorization;
@@ -64,7 +63,12 @@ public final class AuthorizationFacade implements Authorization, Adapter<org.ope
 
     @Override
     public Permission[] getPermissions(Permission[] arg0) {
-        throw NotImplemented.of(Authorization.class, "getPermissions");
+        try {
+            Object bridgeResult = this.delegate.getPermissions(Bridge.toOperaton(arg0, org.operaton.bpm.engine.authorization.Permission[].class));
+            return Bridge.toForeign(bridgeResult, Permission[].class);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
     }
 
     @Override
@@ -168,7 +172,11 @@ public final class AuthorizationFacade implements Authorization, Adapter<org.ope
 
     @Override
     public void setPermissions(Permission[] arg0) {
-        throw NotImplemented.of(Authorization.class, "setPermissions");
+        try {
+            this.delegate.setPermissions(Bridge.toOperaton(arg0, org.operaton.bpm.engine.authorization.Permission[].class));
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
     }
 
     @Override

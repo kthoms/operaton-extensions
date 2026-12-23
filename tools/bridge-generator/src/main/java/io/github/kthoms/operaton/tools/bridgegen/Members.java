@@ -384,6 +384,13 @@ final class Members {
         if (fromErasure.isPrimitive() || toErasure.isPrimitive() || fromErasure.equals(TypeName.VOID)) {
             return Optional.empty();
         }
+        if (toErasure instanceof ArrayTypeName toArray
+                && fromErasure instanceof ArrayTypeName
+                && toArray.componentType() instanceof ClassName component
+                && (names.isForeign(internalName(component)) || names.isOperaton(internalName(component)))) {
+            // an array of a bridged type ({@code ActivityInstance[]}): the runtime converts it element by element
+            return Optional.of(CodeBlock.of("$T.$L($L, $T.class)", bridge, bridgeMethod, expr, toArray));
+        }
         if (toErasure instanceof ClassName c) {
             String internal = internalName(c);
             if (names.isForeign(internal) || names.isOperaton(internal)) {

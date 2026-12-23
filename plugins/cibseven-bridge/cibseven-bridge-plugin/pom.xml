@@ -78,6 +78,14 @@
       <scope>provided</scope>
       <optional>true</optional>
     </dependency>
+    <!-- CIB seven's JUnit 4 test API (org.cibseven.bpm.engine.test.ProcessEngineRule): a user's tests that use it have
+         JUnit 4 already -->
+    <dependency>
+      <groupId>junit</groupId>
+      <artifactId>junit</artifactId>
+      <version>4.13.2</version>
+      <optional>true</optional>
+    </dependency>
 
     <dependency>
       <groupId>org.junit.jupiter</groupId>

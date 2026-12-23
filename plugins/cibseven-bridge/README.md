@@ -115,6 +115,7 @@ and `QueryMaxResultsLimitUtil` (the engine's query result limit on a CIB seven q
 - `org.operaton.bpm.engine.impl.bpmn.behavior`: `CallActivityBehavior`, `ClassDelegateActivityBehavior`, `ServiceTaskDelegateExpressionActivityBehavior`, `ServiceTaskJavaDelegateActivityBehavior`, `UserTaskActivityBehavior`
 - `org.operaton.bpm.engine.impl.bpmn.listener`: `ClassDelegateExecutionListener`, `DelegateExpressionExecutionListener`
 - `org.operaton.bpm.engine.impl.bpmn.parser`: `BpmnParse`, `BpmnParseListener`, `FieldDeclaration`
+- `org.operaton.bpm.engine.impl.calendar`: `DurationHelper`
 - `org.operaton.bpm.engine.impl.cfg`: `AbstractProcessEnginePlugin`, `ProcessEngineConfigurationImpl`, `ProcessEnginePlugin`
 - `org.operaton.bpm.engine.impl.cmmn.behavior`: `HumanTaskActivityBehavior`
 - `org.operaton.bpm.engine.impl.cmmn.execution`: `CaseExecutionState`
@@ -129,12 +130,13 @@ and `QueryMaxResultsLimitUtil` (the engine's query result limit on a CIB seven q
 - `org.operaton.bpm.engine.impl.event`: `EventHandler`
 - `org.operaton.bpm.engine.impl.identity`: `Authentication`, `IdentityProviderException`, `ReadOnlyIdentityProvider`
 - `org.operaton.bpm.engine.impl.interceptor`: `Command`, `CommandContext`, `CommandExecutor`, `Session`, `SessionFactory`
-- `org.operaton.bpm.engine.impl.persistence.entity`: `AuthorizationEntity`, `AuthorizationManager`, `EventSubscriptionEntity`, `GroupEntity`, `ProcessDefinitionEntity`, `UserEntity`
+- `org.operaton.bpm.engine.impl.persistence.entity`: `AuthorizationEntity`, `AuthorizationManager`, `EventSubscriptionEntity`, `GroupEntity`, `JobEntity`, `ProcessDefinitionEntity`, `TimerEntity`, `UserEntity`
 - `org.operaton.bpm.engine.impl.pvm.delegate`: `ActivityBehavior`, `ActivityExecution`
 - `org.operaton.bpm.engine.impl.pvm.process`: `ActivityImpl`, `ScopeImpl`, `TransitionImpl`
 - `org.operaton.bpm.engine.impl.task`: `TaskDefinition`
 - `org.operaton.bpm.engine.impl.task.listener`: `ClassDelegateTaskListener`, `DelegateExpressionTaskListener`
-- `org.operaton.bpm.engine.impl.util`: `ClassDelegateUtil`, `ClassLoaderUtil`, `EnsureUtil`, `QueryMaxResultsLimitUtil`, `ReflectUtil`
+- `org.operaton.bpm.engine.impl.test`: `TestHelper`
+- `org.operaton.bpm.engine.impl.util`: `ClassDelegateUtil`, `ClassLoaderUtil`, `ClockUtil`, `EnsureUtil`, `QueryMaxResultsLimitUtil`, `ReflectUtil`
 - `org.operaton.bpm.engine.impl.util.xml`: `Element`
 - `org.operaton.bpm.engine.impl.variable`: `VariableDeclaration`
 - `org.operaton.bpm.engine.impl.variable.listener`: `ClassDelegateCaseVariableListener`, `DelegateExpressionCaseVariableListener`
@@ -153,3 +155,8 @@ and update this section when its output changes (after regenerating, or when han
 The test module (`cibseven-bridge-plugin-test`) uses one more type, `org.operaton.bpm.engine.impl.mock.Mocks`: the
 registry behind CIB seven's `org.cibseven.bpm.engine.test.mock.Mocks`, which the CIB seven mockito extension registers
 its mocks in.
+
+The test support (`ProcessEngineRule`, `ProcessEngineExtension`) uses `TestHelper` (Operaton's own engine lookup, the
+`@Deployment` setup and teardown, the clean-database check and the id generator reset), the CIB seven platform-scenario
+runner reads the clock (`ClockUtil`), the timer duration of a catch event (`DurationHelper`) and the handler type and
+configuration of a job (`JobEntity`, `TimerEntity`, which the bridge hands out as facades of Operaton's job entities).
