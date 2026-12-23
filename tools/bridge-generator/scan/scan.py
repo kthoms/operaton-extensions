@@ -102,7 +102,9 @@ def classes_of(jar):
         )
 
 
-def scan(jar, own, own_set, prefixes):
+def scan(jar, own, own_set, prefixes, inherited):
+    """The foreign references of the jar's classes; member references whose owner is one of the extensions' own
+    classes are appended to inherited as (owner, kind, name, desc) for inherited_references()."""
     out = set()
     for i in range(0, len(own), BATCH):
         batch = [c.replace("/", ".") for c in own[i : i + BATCH]]
@@ -124,7 +126,10 @@ def scan(jar, own, own_set, prefixes):
                 kind, owner, name, desc = m.groups()
                 add_types(desc)
                 owner = element_type(owner)
-                if prefixes.matches(owner) and owner not in own_set:
+                if owner in own_set:
+                    # possibly a foreign member inherited by the extension's own class: resolved later
+                    inherited.append((owner, kind, name.strip('"'), desc))
+                elif prefixes.matches(owner):
                     dotted = owner.replace("/", ".")
                     name = name.strip('"')
                     out.add(dotted)
@@ -143,7 +148,7 @@ ACC_STATIC = 0x0008
 
 
 def read_class(data):
-    """(name, super, interfaces, [(access, name, desc)]) of a class file."""
+    """(name, super, interfaces, methods, fields) of a class file; methods and fields as [(access, name, desc)]."""
     if data[:4] != b"\xca\xfe\xba\xbe":
         raise ValueError("not a class file")
     count = struct.unpack_from(">H", data, 8)[0]
@@ -190,11 +195,11 @@ def read_class(data):
             out.append((access, utf8[name], utf8[desc]))
         return out, pos
 
-    _, pos = members(pos)  # fields
+    fields, pos = members(pos)
     methods, pos = members(pos)
     name = utf8[classes[this_class]]
     sup = utf8[classes[super_class]] if super_class else None
-    return name, sup, interfaces, methods
+    return name, sup, interfaces, methods, fields
 
 
 def class_pool(jars, unique):
@@ -227,7 +232,7 @@ def class_pool(jars, unique):
 def overrides(own_pool, foreign_pool, prefixes):
     """'<foreign declaring type>#name+desc override' for every extension method a foreign supertype declares."""
     out, unresolved = set(), set()
-    for name, sup, interfaces, methods in own_pool.values():
+    for name, sup, interfaces, methods, _ in own_pool.values():
         declared = {(m, d) for access, m, d in methods if not access & (ACC_PRIVATE | ACC_STATIC) and not m.startswith("<")}
         if not declared:
             continue
@@ -261,6 +266,55 @@ def overrides(own_pool, foreign_pool, prefixes):
     return out
 
 
+def inherited_references(inherited, own_pool, foreign_pool, prefixes):
+    """The foreign members referenced through an extension's own class that inherits them.
+
+    javac names the class a member is accessed through as the owner of a Methodref or Fieldref, so a call to an
+    inherited engine method on an extension subclass (``KeycloakUserQuery.getFirstResult()``) has the extension's
+    class as its owner. Each such reference is resolved like the JVM does, walking the supertypes (superclasses
+    first, then interfaces, through the scanned and the --foreign jars) to the first type that declares the member:
+    a foreign type is listed as '<type>#member', an own type ends the walk with nothing to list, and a type outside
+    every --prefix (the JDK, a library) is not read and is passed over. A supertype under a --prefix found in no jar is an error, as for overrides().
+    """
+    out, unresolved = set(), set()
+    for owner, kind, name, desc in inherited:
+        fields = kind == "Fieldref"
+        queue, seen = [owner], set()
+        while queue:
+            t = queue.pop(0)
+            if t in seen:
+                continue
+            seen.add(t)
+            if t in own_pool:
+                parsed, foreign = own_pool[t], False
+            elif prefixes.under_included(t):
+                parsed = foreign_pool.get(t)
+                if parsed is None:
+                    unresolved.add(t.replace("/", ".") + " (supertype of " + owner.replace("/", ".") + ")")
+                    break
+                foreign = prefixes.matches(t)
+            else:
+                # the JDK or a third-party library: not read, and not the foreign engine; the walk goes on with the
+                # remaining interfaces (Object comes before them in the queue)
+                continue
+            declared = parsed[4] if fields else parsed[3]
+            if any(m == name and d == desc for _, m, d in declared):
+                if foreign:
+                    dotted = t.replace("/", ".")
+                    out.add(dotted)
+                    out.add(dotted + "#" + ("FIELD " + name + ":" + desc if fields else name + desc))
+                break  # the first declaring type wins, own or foreign
+            # superclass first, then the interfaces, as JVM method and field resolution does
+            queue[:0] = [parsed[1]] if parsed[1] else []
+            queue.extend(parsed[2])
+    if unresolved:
+        raise SystemExit(
+            "error: supertypes under a --prefix found in neither the scanned nor the --foreign jars:\n  "
+            + "\n  ".join(sorted(unresolved))
+        )
+    return out
+
+
 def main(argv):
     prefixes, jars, foreign = parse_args(argv)
     try:
@@ -271,10 +325,11 @@ def main(argv):
         raise SystemExit("error: cannot read a jar: " + repr(e))
     # a type defined by any of the scanned jars is the extensions' own, not a foreign engine member
     own_set = {c for classes in own.values() for c in classes}
-    refs = set()
+    refs, inherited = set(), []
     for jar in jars:
-        refs |= scan(jar, own[jar], own_set, prefixes)
+        refs |= scan(jar, own[jar], own_set, prefixes, inherited)
     refs |= overrides(own_pool, foreign_pool, prefixes)
+    refs |= inherited_references(inherited, own_pool, foreign_pool, prefixes)
     sys.stdout.write("".join(r + "\n" for r in sorted(refs)))
     return 0
 

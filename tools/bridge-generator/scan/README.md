@@ -25,6 +25,13 @@ python3 -I tools/bridge-generator/scan/scan.py [--prefix org/cibseven]... [--exc
     excluded prefix too (a community base class between an extension class and the engine). A supertype
     under a `--prefix` found in none of them is an error naming it and the extension class; a class present
     in more than one `--foreign` jar is an error naming the jars.
+- Inherited members: javac names the class a member is accessed through as its owner, so a call to an
+  engine method on an extension's own subclass (`KeycloakUserQuery.getFirstResult()`) names the extension's
+  class. Such a reference is resolved as the JVM does, through the supertypes (superclasses first, then
+  interfaces) to the first type that declares the member, and listed on that type when it is foreign;
+  declared by an extension class, it is the extension's own and not listed.
+- Tests: `cd tools/bridge-generator/scan && python3 -m unittest test_scan` (compiles a small fixture with the
+  JDK's `javac`). No CI step runs them yet.
 - `--exclude-prefix` (default `org/cibseven/community`) leaves out packages under a `--prefix` that are
   the extensions' own (the Community Hub jars live under `org.cibseven.community`).
 - It reads the constant pool with `javap -v -p` of the JDK on the `PATH`. It exits 1 with the reason if a
