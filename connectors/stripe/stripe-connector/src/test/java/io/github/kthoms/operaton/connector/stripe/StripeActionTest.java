@@ -16,7 +16,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import io.github.kthoms.operaton.connector.stripe.internal.CallContext;
+import io.github.kthoms.operaton.connector.stripe.internal.CallPasses;
 import io.github.kthoms.operaton.connector.stripe.internal.StripeAction;
+import java.lang.reflect.Proxy;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -29,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.operaton.bpm.engine.delegate.DelegateExecution;
 
 /**
  * Parameter handling and idempotency key derivation of the actions: everything that must fail before a request is
@@ -137,6 +140,26 @@ class StripeActionTest {
                 () -> run(StripeAction.CUSTOMER_CREATE, new CallContext("p", null, "task"), "email", "a@b.c"),
                 "stripe-customer-create: the call does not run in a job");
         assertThat(run(StripeAction.CUSTOMER_CREATE, CallContext.none(), "idempotencyKey", "k-1"))
+                .containsEntry("id", "cus_1");
+    }
+
+    /**
+     * An execution that is no engine {@code ExecutionEntity} (no engine passes one; a hand-made one from your own
+     * code): a write without an explicit key is refused with a message naming the execution's type, and a write with
+     * one still runs.
+     */
+    @Test
+    void aWriteFromAnExecutionOfAnotherTypeNamesThatType() {
+        DelegateExecution foreign = (DelegateExecution) Proxy.newProxyInstance(
+                getClass().getClassLoader(), new Class<?>[] {DelegateExecution.class}, (proxy, method, args) -> {
+                    throw new UnsupportedOperationException("not implemented: " + method.getName());
+                });
+        CallContext context = CallContext.of(foreign, new CallPasses());
+        assertRefused(
+                () -> run(StripeAction.CUSTOMER_CREATE, context, "email", "a@b.c"),
+                "cannot derive an idempotency key from an execution of type "
+                        + foreign.getClass().getName() + "; set idempotencyKey");
+        assertThat(run(StripeAction.CUSTOMER_CREATE, context, "idempotencyKey", "k-2"))
                 .containsEntry("id", "cus_1");
     }
 

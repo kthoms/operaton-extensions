@@ -1,0 +1,23 @@
+id: bigquery
+kind: connector
+title: "BigQuery Connector"
+shortDescription: "Runs parameterised BigQuery queries, streams rows into tables and starts load jobs from Cloud Storage from BPMN processes, with row, byte and cost caps."
+icon: "🔌"
+buildSystem: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating
+operatonVersion: "2.2"
+technologies:
+  - { name: "Google BigQuery" }
+  - { name: "Google Cloud Libraries BOM", version: "26.94", property: google-cloud-libraries-bom.version }
+tags:
+  - { label: "Java", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.bigquery", artifactId: bigquery-connector }
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.bigquery", artifactId: bigquery-connector-spring-boot-starter, label: "Spring Boot starter" }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/HEAD/connectors/bigquery/README.md"

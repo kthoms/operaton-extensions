@@ -53,7 +53,7 @@ public class AzureServiceBusConnectorPlugin extends AbstractProcessEnginePlugin 
     private String defaultConnection;
     private DeliveryFailureHandler deliveryFailureHandler;
     private List<InboundSubscription> subscriptions = List.of();
-    private long shutdownTimeoutMillis = ServiceBusProcessConsumer.DEFAULT_SHUTDOWN_TIMEOUT.toMillis();
+    private Duration shutdownTimeout = ServiceBusProcessConsumer.DEFAULT_SHUTDOWN_TIMEOUT;
     private boolean autoStartConsumers = true;
     private boolean registerDelegateBeans = true;
     private int stringVariableLimit = AzureConnectionRegistry.DEFAULT_STRING_VARIABLE_LIMIT;
@@ -122,9 +122,18 @@ public class AzureServiceBusConnectorPlugin extends AbstractProcessEnginePlugin 
         this.subscriptions = List.copyOf(subscriptions);
     }
 
-    /** How long stopping the consumers waits for the message in progress, milliseconds; default 30000. */
+    /**
+     * How long stopping the consumers waits for the message in progress; 1 millisecond to 10 minutes, default 30
+     * seconds. A value outside that range (or null) is refused at once, see {@link
+     * ServiceBusProcessConsumer#checkShutdownTimeout(Duration)}.
+     */
+    public void setShutdownTimeout(Duration shutdownTimeout) {
+        this.shutdownTimeout = ServiceBusProcessConsumer.checkShutdownTimeout(shutdownTimeout);
+    }
+
+    /** The same as {@link #setShutdownTimeout(Duration)}, in milliseconds, for XML configuration. */
     public void setShutdownTimeoutMillis(long shutdownTimeoutMillis) {
-        this.shutdownTimeoutMillis = shutdownTimeoutMillis;
+        setShutdownTimeout(Duration.ofMillis(shutdownTimeoutMillis));
     }
 
     /**
@@ -249,7 +258,7 @@ public class AzureServiceBusConnectorPlugin extends AbstractProcessEnginePlugin 
                         processEngine.getRuntimeService(),
                         connectionRegistry.stringVariableLimit(),
                         engineConfiguration,
-                        Duration.ofMillis(shutdownTimeoutMillis));
+                        shutdownTimeout);
                 synchronized (lifecycleLock) {
                     if (closing || generation != myGeneration) {
                         throw new IllegalStateException(
@@ -300,8 +309,7 @@ public class AzureServiceBusConnectorPlugin extends AbstractProcessEnginePlugin 
             stoppers.add(stopper);
         }
         // each close() is bounded by the shutdown timeout plus 5 seconds for the client's close; the margin covers it
-        long deadline = System.nanoTime()
-                + Duration.ofMillis(shutdownTimeoutMillis).plusSeconds(10).toNanos();
+        long deadline = System.nanoTime() + shutdownTimeout.plusSeconds(10).toNanos();
         for (Thread stopper : stoppers) {
             try {
                 stopper.join(Math.max(1, (deadline - System.nanoTime()) / 1_000_000));
