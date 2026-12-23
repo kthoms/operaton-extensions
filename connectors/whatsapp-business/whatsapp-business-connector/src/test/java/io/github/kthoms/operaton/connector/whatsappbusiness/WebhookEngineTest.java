@@ -297,7 +297,7 @@ class WebhookEngineTest extends AbstractWhatsappTest {
             Fixtures.textReply(Fixtures.PHONE, "", "x", NOW),
             Fixtures.textReply(Fixtures.PHONE, "wamid.A", "x", NOW)
                     .replace("\"timestamp\":\"" + NOW + "\"", "\"timestamp\":\"soon\""),
-            "[".repeat(100) + "]".repeat(100),
+            "[".repeat(66) + "]".repeat(66), // 65 levels below the root: over the reader's limit of 64
         };
         for (String body : bodies) {
             assertThat(post(body).status()).as(body).isEqualTo(400);

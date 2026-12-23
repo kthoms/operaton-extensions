@@ -4,7 +4,6 @@
  */
 package io.github.kthoms.operaton.connector.whatsappbusiness;
 
-import io.github.kthoms.operaton.connector.whatsappbusiness.internal.DefaultIdempotencyKey;
 import java.util.ArrayList;
 import java.util.List;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
@@ -18,7 +17,7 @@ public class KeyRecorder implements JavaDelegate {
     @Override
     public void execute(DelegateExecution execution) {
         synchronized (KEYS) {
-            KEYS.add(DefaultIdempotencyKey.of(execution));
+            KEYS.add(WhatsappAccount.current().idempotencyKeys().of(execution));
         }
     }
 

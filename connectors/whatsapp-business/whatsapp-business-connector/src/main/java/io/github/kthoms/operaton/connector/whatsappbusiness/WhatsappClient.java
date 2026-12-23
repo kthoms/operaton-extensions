@@ -61,6 +61,7 @@ public final class WhatsappClient {
         this.config = config.copy();
         this.config.validate();
         this.sleeper = sleeper;
+        warnOnInsecureHttp(this.config);
         this.http = HttpClient.newBuilder()
                 .version(HttpClient.Version.HTTP_1_1)
                 .followRedirects(HttpClient.Redirect.NEVER)
@@ -74,6 +75,19 @@ public final class WhatsappClient {
                 + this.config.getPhoneNumberId().strip() + "/messages");
     }
 
+    /** SEC-3: {@code allow-insecure-http} lets the access token travel in clear text to a remote host; say so at startup. */
+    private static void warnOnInsecureHttp(WhatsappBusinessConfig config) {
+        URI uri = URI.create(config.getBaseUrl().strip());
+        String host = uri.getHost();
+        boolean loopback = host.equalsIgnoreCase("localhost") || host.equals("127.0.0.1") || host.equals("[::1]");
+        if (config.isAllowInsecureHttp() && "http".equalsIgnoreCase(uri.getScheme()) && !loopback) {
+            LOG.warn(
+                    "WhatsApp Business: allow-insecure-http is set and base-url {} is plain http to a host that is not"
+                            + " a loopback address; the access token and the messages travel unencrypted",
+                    uri.getScheme() + "://" + host);
+        }
+    }
+
     /** A copy of the validated configuration (changing it changes nothing). */
     public WhatsappBusinessConfig config() {
         return config.copy();
@@ -84,7 +98,8 @@ public final class WhatsappClient {
      *
      * @param payload the request body of {@code POST /{phone-number-id}/messages}, built by {@link WhatsappParams}
      * @throws WhatsappApiException when the Graph API answers with an error
-     * @throws WhatsappBusinessException when the call cannot be made (transport, timeout) or the answer is too large
+     * @throws WhatsappBusinessException when the call cannot be made (transport, timeout) or an error answer is too
+     *     large; a success (2xx) answer that is too large is a confirmation without ids, with a warning
      */
     public SendResult send(Map<String, Object> payload) {
         HttpRequest request = HttpRequest.newBuilder(messagesUri)
@@ -179,7 +194,13 @@ public final class WhatsappClient {
                 recipient = text(first.get("wa_id"));
             }
         }
-        if (id == null) {
+        if (answer.oversized()) {
+            LOG.warn(
+                    "WhatsApp Business accepted a send (HTTP {}) but the answer is larger than {} bytes and was not"
+                            + " read; the message id, recipient and status stay unset",
+                    answer.status(),
+                    MAX_RESPONSE_BYTES);
+        } else if (id == null) {
             // ERR-9: WhatsApp accepted the call (2xx); failing now would make the job retry send the message again
             LOG.warn(
                     "WhatsApp Business accepted a send (HTTP {}) but the answer carries no message id; the result"
@@ -195,23 +216,28 @@ public final class WhatsappClient {
     }
 
     /** One HTTP answer: status, the parsed body ({@code null} when it is not a JSON object) and {@code Retry-After}. */
-    private record Answer(int status, Map<String, Object> json, Duration retryAfter) {}
+    private record Answer(int status, Map<String, Object> json, Duration retryAfter, boolean oversized) {}
 
     private Answer attempt(HttpRequest request) {
         try {
             HttpResponse<byte[]> response = awaitWithin(
-                    http.sendAsync(request, info -> new BoundedBody(MAX_RESPONSE_BYTES)), config.getRequestTimeout());
+                    http.sendAsync(request, info -> new BoundedBody(MAX_RESPONSE_BYTES, info.statusCode())),
+                    config.getRequestTimeout());
             Map<String, Object> json = null;
             try {
                 json = Json.readObject(new String(response.body(), StandardCharsets.UTF_8));
             } catch (WhatsappBusinessException notJson) {
                 LOG.debug("WhatsApp Business: the answer (HTTP {}) is not a JSON object", response.statusCode());
             }
-            return new Answer(response.statusCode(), json, retryAfter(response));
+            return new Answer(response.statusCode(), json, retryAfter(response), false);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new WhatsappBusinessException("Interrupted while calling WhatsApp Business", e);
         } catch (AnswerTooLargeException e) {
+            if (e.status >= 200 && e.status <= 299) {
+                // ERR-9: WhatsApp accepted the message; failing now would make the job retry send it again
+                return new Answer(e.status, null, null, true);
+            }
             throw new WhatsappBusinessException("WhatsApp Business: the answer is larger than " + MAX_RESPONSE_BYTES
                     + " bytes; it was not read further");
         } catch (IOException e) {
@@ -317,8 +343,11 @@ public final class WhatsappClient {
     private static final class AnswerTooLargeException extends IOException {
         private static final long serialVersionUID = 1L;
 
-        AnswerTooLargeException() {
+        private final int status;
+
+        AnswerTooLargeException(int status) {
             super("answer body over the cap");
+            this.status = status;
         }
     }
 
@@ -329,8 +358,11 @@ public final class WhatsappClient {
         private final CompletableFuture<byte[]> result = new CompletableFuture<>();
         private Flow.Subscription subscription;
 
-        BoundedBody(int max) {
+        private final int status;
+
+        BoundedBody(int max, int status) {
             this.max = max;
+            this.status = status;
         }
 
         @Override
@@ -352,7 +384,7 @@ public final class WhatsappClient {
             for (ByteBuffer item : items) {
                 if (out.size() + (long) item.remaining() > max) {
                     subscription.cancel();
-                    result.completeExceptionally(new AnswerTooLargeException());
+                    result.completeExceptionally(new AnswerTooLargeException(status));
                     return;
                 }
                 byte[] chunk = new byte[item.remaining()];

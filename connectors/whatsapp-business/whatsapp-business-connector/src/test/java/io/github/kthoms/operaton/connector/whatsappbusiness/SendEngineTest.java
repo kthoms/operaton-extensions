@@ -555,23 +555,52 @@ class SendEngineTest extends AbstractWhatsappTest {
     }
 
     @Test
-    void anAnswerOneByteOverTheCapFailsAndTheCapItselfIsRead() {
+    void aSuccessAnswerOneByteOverTheCapIsAConfirmationWithoutIdsAndAnErrorAnswerOverTheCapFails() {
         startEngine(fast());
-        String padding = "x".repeat(WhatsappClient.MAX_RESPONSE_BYTES + 1);
-        wiremock.stubFor(sendRequest().willReturn(aResponse().withStatus(200).withBody(padding)));
-        assertThatThrownBy(() -> WhatsappActions.execute(
-                        plugin.getAccount(), Map.of("to", Fixtures.PHONE, "text", "x"), true, Set.of()))
-                .isInstanceOf(WhatsappBusinessException.class)
-                .hasMessageContaining("larger than " + WhatsappClient.MAX_RESPONSE_BYTES);
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(WhatsappClient.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            String padding = "x".repeat(WhatsappClient.MAX_RESPONSE_BYTES + 1);
+            wiremock.stubFor(
+                    sendRequest().willReturn(aResponse().withStatus(200).withBody(padding)));
 
-        wiremock.resetAll();
-        wiremock.stubFor(sendRequest()
-                .willReturn(aResponse().withStatus(200).withBody("x".repeat(WhatsappClient.MAX_RESPONSE_BYTES))));
-        // at the cap: read, not JSON, so the (accepted) answer has no id: unreadable confirmation, nulls
-        assertThat(WhatsappActions.execute(
-                                plugin.getAccount(), Map.of("to", Fixtures.PHONE, "text", "x"), true, Set.of())
-                        .get("messageId"))
-                .isNull();
+            // ERR-9: WhatsApp accepted the message, so the step succeeds (a failure would be retried and send again)
+            Map<String, Object> result = WhatsappActions.execute(
+                    plugin.getAccount(), Map.of("to", Fixtures.PHONE, "text", "x"), true, Set.of());
+            assertThat(result.get("messageId")).isNull();
+            assertThat(result.get("recipient")).isNull();
+            assertThat(result.get("messageStatus")).isNull();
+            assertThat(appender.list)
+                    .filteredOn(e -> e.getLevel() == ch.qos.logback.classic.Level.WARN)
+                    .hasSize(1)
+                    .allSatisfy(e -> assertThat(e.getFormattedMessage())
+                            .contains("accepted a send (HTTP 200)")
+                            .contains("larger than " + WhatsappClient.MAX_RESPONSE_BYTES));
+            wiremock.verify(1, postRequestedFor(urlEqualTo(SEND_PATH)));
+
+            wiremock.resetAll();
+            wiremock.stubFor(
+                    sendRequest().willReturn(aResponse().withStatus(400).withBody(padding)));
+            assertThatThrownBy(() -> WhatsappActions.execute(
+                            plugin.getAccount(), Map.of("to", Fixtures.PHONE, "text", "x"), true, Set.of()))
+                    .isInstanceOf(WhatsappBusinessException.class)
+                    .hasMessageContaining("larger than " + WhatsappClient.MAX_RESPONSE_BYTES);
+
+            wiremock.resetAll();
+            wiremock.stubFor(sendRequest()
+                    .willReturn(aResponse().withStatus(200).withBody("x".repeat(WhatsappClient.MAX_RESPONSE_BYTES))));
+            // at the cap: read, not JSON, so the (accepted) answer has no id: unreadable confirmation, nulls
+            assertThat(WhatsappActions.execute(
+                                    plugin.getAccount(), Map.of("to", Fixtures.PHONE, "text", "x"), true, Set.of())
+                            .get("messageId"))
+                    .isNull();
+        } finally {
+            logger.detachAppender(appender);
+        }
     }
 
     @Test

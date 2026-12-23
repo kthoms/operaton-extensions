@@ -33,9 +33,18 @@ The throwaway credentials are `operaton/operaton` (PostgreSQL) and, in `applicat
 
 ## Walkthrough
 
-Happy path: call `AppointmentConfirmations.ask` (or start the process `Appointment confirmation` in Tasklist with `patientName`, `mobile` in international format, for example `+4915112345678`, and `appointmentTime`). The template goes to WireMock (see `http://localhost:8090/__admin/requests`). Play Meta's webhook with a signed button reply (the integration test shows how to sign); the process sends the text confirmation and ends at `Appointment confirmed`.
+Happy path: call `AppointmentConfirmations.ask` (or start the process `Appointment confirmation` in Tasklist with `patientName`, `mobile` in international format, for example `+4915112345678`, and `appointmentTime`). The template goes to WireMock (see `http://localhost:8090/__admin/requests`). Play Meta's webhook with a signed button reply (the integration test shows how to sign); the process sends the text confirmation and ends at `Appointment confirmed`. Sign the exact body bytes with the example's app secret (`demo-app-secret`) and send the signature in `X-Hub-Signature-256` to the webhook endpoint:
 
-Error paths: a *Cancel* tap or any other reply creates the task `Call patient` for alice and bob, with `whatsappReplyPayload` set; a delivery with a wrong or missing signature is answered `401` and the process keeps waiting; a recipient the API refuses (the test uses Graph error `131030`) fails the start with the error kind `RECIPIENT` and the API's message.
+```bash
+BODY='{"object":"whatsapp_business_account","entry":[{"id":"102290129340398","changes":[{"field":"messages","value":{"messaging_product":"whatsapp","metadata":{"phone_number_id":"106540352242922"},"messages":[{"from":"4915112345678","id":"wamid.IN0001","timestamp":"'"$(date +%s)"'","type":"button","button":{"payload":"confirm","text":"Confirm"}}]}}]}]}'
+SIG=$(printf '%s' "$BODY" | openssl dgst -sha256 -hmac demo-app-secret | sed 's/^.* //')
+curl -i -X POST http://localhost:8080/operaton-whatsapp-business/webhook \
+  -H 'Content-Type: application/json' -H "X-Hub-Signature-256: sha256=$SIG" --data-binary "$BODY"
+```
+
+`from` is the patient's number without the `+`, the key the reply is correlated by. A changed byte in the body or a wrong secret gives `401`.
+
+Error paths: a *Cancel* tap or any other reply creates the task `Call patient` for alice and bob, with `whatsappReplyPayload` set; a delivery with a wrong or missing signature is answered `401` and the process keeps waiting; a recipient the API refuses (Graph error `131030`; WireMock answers it for the number `+4915100000000` through [`graph-refused-recipient.json`](wiremock/mappings/graph-refused-recipient.json), the number the test uses) fails the start with the error kind `RECIPIENT` and the API's message.
 
 ## How it works
 

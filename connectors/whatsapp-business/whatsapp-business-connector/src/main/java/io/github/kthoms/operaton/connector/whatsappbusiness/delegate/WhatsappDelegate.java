@@ -91,10 +91,10 @@ public class WhatsappDelegate implements JavaDelegate {
                 parameters.put(local.getKey(), local.getValue());
             }
         }
-        if (parameters.get("idempotencyKey") == null) {
-            parameters.put("idempotencyKey", DefaultIdempotencyKey.of(execution));
-        }
         WhatsappAccount whatsapp = account != null ? account : WhatsappAccount.current();
+        if (parameters.get("idempotencyKey") == null) {
+            parameters.put("idempotencyKey", whatsapp.idempotencyKeys().of(execution));
+        }
         int limit = whatsapp.stringVariableLimit();
         ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
         Map<String, Object> result = WhatsappActions.execute(whatsapp, parameters, false, Set.of(RESULT_PREFIX));

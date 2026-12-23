@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.whatsappbusiness;
 
+import io.github.kthoms.operaton.connector.whatsappbusiness.internal.DefaultIdempotencyKey;
 import io.github.kthoms.operaton.connector.whatsappbusiness.internal.Json;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -45,6 +46,8 @@ public final class WhatsappAccount {
         }
     };
 
+    private final DefaultIdempotencyKey idempotencyKeys = new DefaultIdempotencyKey();
+
     private final Map<String, KeyLock> locks = new ConcurrentHashMap<>();
 
     private record Remembered(String payloadDigest, SendResult result) {}
@@ -60,6 +63,11 @@ public final class WhatsappAccount {
     WhatsappAccount(WhatsappClient client) {
         this.client = client;
         this.config = client.config();
+    }
+
+    /** The deriver of the default idempotency keys; its counters belong to this account, never to the JVM. */
+    public DefaultIdempotencyKey idempotencyKeys() {
+        return idempotencyKeys;
     }
 
     /** A copy of the validated configuration. */

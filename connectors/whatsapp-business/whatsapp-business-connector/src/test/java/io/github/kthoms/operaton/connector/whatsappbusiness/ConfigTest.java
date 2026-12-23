@@ -65,6 +65,42 @@ class ConfigTest {
         });
     }
 
+    /** SEC-3: the client warns at startup when plain http to a remote host is allowed on purpose. */
+    @Test
+    void plainHttpToARemoteHostAllowedOnPurposeIsWarnedAtStartup() {
+        assertThat(warningsOfClientWith("http://proxy.internal:8080", true))
+                .singleElement()
+                .satisfies(m -> assertThat(m)
+                        .contains("allow-insecure-http")
+                        .contains("http://proxy.internal")
+                        .doesNotContain("secret-token"));
+        assertThat(warningsOfClientWith("https://graph.facebook.com", true)).isEmpty();
+        assertThat(warningsOfClientWith("http://localhost:8080", true)).isEmpty();
+        assertThat(warningsOfClientWith("http://127.0.0.1:8080", false)).isEmpty();
+    }
+
+    private static java.util.List<String> warningsOfClientWith(String baseUrl, boolean allowInsecureHttp) {
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(WhatsappClient.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            WhatsappBusinessConfig c = valid();
+            c.setAccessToken("secret-token");
+            c.setBaseUrl(baseUrl);
+            c.setAllowInsecureHttp(allowInsecureHttp);
+            new WhatsappClient(c);
+            return appender.list.stream()
+                    .filter(e -> e.getLevel() == ch.qos.logback.classic.Level.WARN)
+                    .map(ch.qos.logback.classic.spi.ILoggingEvent::getFormattedMessage)
+                    .toList();
+        } finally {
+            logger.detachAppender(appender);
+        }
+    }
+
     @Test
     void durationsAndCountsAtTheirBoundaries() {
         accepts(c -> c.setConnectTimeout(Duration.ofMillis(1)));

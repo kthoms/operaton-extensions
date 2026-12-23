@@ -62,11 +62,13 @@ public final class DefaultIdempotencyKey {
 
     /**
      * Sends counted so far per anchor and path, per command context (one run of a job, so a retry counts from 1
-     * again); weak, so the entry of a finished command goes with its context. Guarded by itself.
+     * again); weak, so the entry of a finished command goes with its context. Guarded by itself. State of this
+     * instance, which the account (so the plugin) owns: nothing is shared between engines.
      */
-    private static final Map<CommandContext, Map<String, Integer>> SENDS = new WeakHashMap<>();
+    private final Map<CommandContext, Map<String, Integer>> sends = new WeakHashMap<>();
 
-    private DefaultIdempotencyKey() {}
+    /** A deriver with no sends counted yet; one per account. */
+    public DefaultIdempotencyKey() {}
 
     /**
      * The key for the step the execution is in now.
@@ -74,7 +76,7 @@ public final class DefaultIdempotencyKey {
      * @param execution the execution that runs the step
      * @return the key, at most 200 characters (a longer one is replaced by its SHA-256)
      */
-    public static String of(DelegateExecution execution) {
+    public String of(DelegateExecution execution) {
         CommandContext commandContext = Context.getCommandContext();
         JobEntity job = commandContext != null ? commandContext.getCurrentJob() : null;
         String key;
@@ -106,7 +108,7 @@ public final class DefaultIdempotencyKey {
                         + execution.getClass().getName() + "; give the step an explicit idempotencyKey");
     }
 
-    private static String inJob(CommandContext commandContext, JobEntity job, ExecutionEntity execution) {
+    private String inJob(CommandContext commandContext, JobEntity job, ExecutionEntity execution) {
         String activityId = execution.getCurrentActivityId();
         Deque<String> path = new ArrayDeque<>();
         path.push(activityId);
@@ -144,9 +146,9 @@ public final class DefaultIdempotencyKey {
         return "job:" + job.getId() + ":" + anchor + ":" + joined + ":" + n;
     }
 
-    private static int count(CommandContext commandContext, String step) {
-        synchronized (SENDS) {
-            return SENDS.computeIfAbsent(commandContext, c -> new HashMap<>()).merge(step, 1, Integer::sum);
+    private int count(CommandContext commandContext, String step) {
+        synchronized (sends) {
+            return sends.computeIfAbsent(commandContext, c -> new HashMap<>()).merge(step, 1, Integer::sum);
         }
     }
 

@@ -33,7 +33,7 @@ public final class WhatsappConnector extends AbstractConnector<WhatsappRequest, 
      * The parameters with the default idempotency key of the step that runs the connector when the model gives none, see
      * {@link DefaultIdempotencyKey}. Outside a process step there is none and the call has no key.
      */
-    private static Map<String, Object> withDefaultKey(Map<String, Object> parameters) {
+    private static Map<String, Object> withDefaultKey(WhatsappAccount account, Map<String, Object> parameters) {
         if (parameters.get("idempotencyKey") != null) {
             return parameters;
         }
@@ -42,7 +42,7 @@ public final class WhatsappConnector extends AbstractConnector<WhatsappRequest, 
             return parameters;
         }
         Map<String, Object> withKey = new HashMap<>(parameters);
-        withKey.put("idempotencyKey", DefaultIdempotencyKey.of(context.getExecution()));
+        withKey.put("idempotencyKey", account.idempotencyKeys().of(context.getExecution()));
         return withKey;
     }
 
@@ -57,11 +57,9 @@ public final class WhatsappConnector extends AbstractConnector<WhatsappRequest, 
                 new AbstractRequestInvocation<>(this, request, requestInterceptors) {
                     @Override
                     public Object invokeTarget() {
+                        WhatsappAccount account = WhatsappAccount.current();
                         return WhatsappActions.execute(
-                                WhatsappAccount.current(),
-                                withDefaultKey(request.getRequestParameters()),
-                                true,
-                                Set.of());
+                                account, withDefaultKey(account, request.getRequestParameters()), true, Set.of());
                     }
                 };
         try {

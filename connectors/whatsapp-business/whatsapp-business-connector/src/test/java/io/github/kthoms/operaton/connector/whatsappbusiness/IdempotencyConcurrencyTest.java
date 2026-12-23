@@ -7,7 +7,9 @@ package io.github.kthoms.operaton.connector.whatsappbusiness;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -161,23 +163,17 @@ class IdempotencyConcurrencyTest extends AbstractWhatsappTest {
         }
     }
 
-    private static void awaitBlocked(Thread thread) throws InterruptedException {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-        while (thread.getState() != Thread.State.BLOCKED) {
-            assertThat(System.nanoTime())
-                    .as("%s waits for the lock of its key (state %s)", thread.getName(), thread.getState())
-                    .isLessThan(deadline);
-            Thread.sleep(10);
-        }
+    private static void awaitBlocked(Thread thread) {
+        await().atMost(Duration.ofSeconds(10))
+                .pollInterval(Duration.ofMillis(10))
+                .alias(thread.getName() + " waits for the lock of its key")
+                .until(() -> thread.getState() == Thread.State.BLOCKED);
     }
 
-    private static void awaitRequests(int count) throws InterruptedException {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-        while (wiremock.getAllServeEvents().size() < count) {
-            assertThat(System.nanoTime())
-                    .as("%s requests reached the Graph API stub", count)
-                    .isLessThan(deadline);
-            Thread.sleep(10);
-        }
+    private static void awaitRequests(int count) {
+        await().atMost(Duration.ofSeconds(10))
+                .pollInterval(Duration.ofMillis(10))
+                .alias(count + " requests reach the Graph API stub")
+                .until(() -> wiremock.getAllServeEvents().size() >= count);
     }
 }
