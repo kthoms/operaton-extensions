@@ -29,3 +29,8 @@ operaton:
             # the example engine has no Spin JSON: a cap above the string-variable-limit (2000) would refuse
             # the delegate before the command runs
             max-output-bytes: 2000
+
+# The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
+# Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

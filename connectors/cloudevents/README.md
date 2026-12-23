@@ -159,7 +159,7 @@ operaton:
       cloudevents:
         inbound:
           enabled: true
-          token: ${CLOUDEVENTS_TOKEN}          # required, or allow-unauthenticated: true
+          token: ${CLOUDEVENTS_TOKEN:}          # required, or allow-unauthenticated: true
           routes:
             order-placed:
               type: com.acme.order.placed

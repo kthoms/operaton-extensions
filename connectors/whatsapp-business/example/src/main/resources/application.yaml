@@ -22,8 +22,8 @@ operaton:
         base-url: ${WHATSAPP_BASE_URL:http://localhost:8090}
         access-token: ${WHATSAPP_ACCESS_TOKEN:demo-access-token}
         phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:106540352242922}
-        app-secret: ${WHATSAPP_APP_SECRET:demo-app-secret}
-        webhook-verify-token: ${WHATSAPP_VERIFY_TOKEN:demo-verify-token}
+        app-secret: ${WHATSAPP_APP_SECRET:}
+        webhook-verify-token: ${WHATSAPP_VERIFY_TOKEN:}
         webhook:
           # the endpoint Meta calls: https://<public host>/operaton-whatsapp-business/webhook
           enabled: true

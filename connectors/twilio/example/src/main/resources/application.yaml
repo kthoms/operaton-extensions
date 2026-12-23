@@ -27,3 +27,8 @@ operaton:
             verify-base-url: ${TWILIO_VERIFY_BASE_URL:http://localhost:8089/v2}
             default-from: ${TWILIO_FROM:+15005550006}
             default-verify-service-sid: ${TWILIO_VERIFY_SERVICE_SID:VA00000000000000000000000000000000}
+
+# The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
+# Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

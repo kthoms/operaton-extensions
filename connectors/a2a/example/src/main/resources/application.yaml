@@ -27,13 +27,16 @@ operaton:
         connections:
           research:
             url: ${RESEARCH_AGENT_URL:http://localhost:8080}
-            bearer-token: ${RESEARCH_AGENT_TOKEN:demo-agent-token}
+            # no fallback to AGENT_TOKEN, so the inbound token never goes to a remote agent; unset, the call has no
+            # Authorization header and the agent's 401 fails the task (an incident). The README sets it for the self-call.
+            bearer-token: ${RESEARCH_AGENT_TOKEN:}
         # Inbound: two processes exposed as A2A skills at /a2a (Agent Card: /.well-known/agent-card.json)
         server:
           enabled: true
           name: Operaton demo agent
           description: Researches markets and approves expenses.
-          bearer-tokens: ${AGENT_TOKEN:demo-agent-token}
+          # no published default: unset, the list is empty and the application refuses to start (A2aServerConfig)
+          bearer-tokens: ${AGENT_TOKEN:}
           skills:
             research-summary:
               process-definition-key: market-research
@@ -51,3 +54,8 @@ operaton:
 logging:
   level:
     io.github.kthoms.operaton.connector.a2a: debug
+
+# The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
+# Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

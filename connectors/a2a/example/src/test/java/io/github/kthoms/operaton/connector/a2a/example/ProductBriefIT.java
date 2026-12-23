@@ -45,6 +45,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 class ProductBriefIT {
 
     static final int PORT = freePort();
+    static final String AGENT_TOKEN = "it-agent-token";
     static final ObjectMapper JSON = new ObjectMapper();
     static final HttpClient HTTP = HttpClient.newHttpClient();
 
@@ -57,6 +58,8 @@ class ProductBriefIT {
         registry.add("server.port", () -> PORT);
         registry.add("operaton.extensions.connector.a2a.connections.research.url", () -> "http://localhost:" + PORT);
         registry.add("operaton.extensions.connector.a2a.allowed-urls[0]", () -> "http://localhost:" + PORT);
+        registry.add("operaton.extensions.connector.a2a.server.bearer-tokens", () -> AGENT_TOKEN);
+        registry.add("operaton.extensions.connector.a2a.connections.research.bearer-token", () -> AGENT_TOKEN);
     }
 
     @Autowired
@@ -179,7 +182,7 @@ class ProductBriefIT {
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + PORT + "/a2a"))
                 .header("Content-Type", "application/json")
                 .header("A2A-Version", "1.0")
-                .header("Authorization", "Bearer demo-agent-token")
+                .header("Authorization", "Bearer " + AGENT_TOKEN)
                 .POST(HttpRequest.BodyPublishers.ofString(
                         "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\",\"params\":" + params + "}"))
                 .build();

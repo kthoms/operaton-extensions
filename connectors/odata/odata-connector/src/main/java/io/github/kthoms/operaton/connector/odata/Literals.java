@@ -344,6 +344,10 @@ final class Literals {
         if (decimal.stripTrailingZeros().scale() > 0) {
             throw new ODataException(operation + ": the value of " + what + " is not a whole number");
         }
+        if (!Json.withinExpansion(decimal)) {
+            throw new ODataException(operation + ": the value of " + what
+                    + " is a number whose exponent expands to more than 1000 digits, the limit");
+        }
         return decimal.toBigIntegerExact().toString();
     }
 

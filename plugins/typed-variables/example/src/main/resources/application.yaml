@@ -17,3 +17,8 @@ operaton:
 example:
   # orders above this total (in cents) wait for a manager's approval
   approval-threshold-cents: 100000
+
+# The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
+# Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

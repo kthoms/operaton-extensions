@@ -30,3 +30,8 @@ release:
   ci-poll-interval: PT30S
   # after this many checks of a commit whose checks keep running the gate hands over to a release manager
   max-ci-attempts: 20
+
+# The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
+# Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
