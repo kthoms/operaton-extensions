@@ -428,4 +428,41 @@ class BridgeTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("cannot convert a collection that contains itself: java.util.ArrayList");
     }
+
+    @Test
+    void objectTargetConvertsMapKeysAndRefusesOtherCollectionsThatWouldChange() {
+        OpThing key = new OpThing("key");
+        OpThing value = new OpThing("value");
+        @SuppressWarnings("unchecked")
+        Map<Object, Object> converted = (Map<Object, Object>) Bridge.toForeign(Map.of(key, value), Object.class);
+        assertThat(converted)
+                .containsExactly(Map.entry(
+                        Bridge.toForeign(key, ForeignThing.class), Bridge.toForeign(value, ForeignThing.class)));
+
+        // a Collection that is neither a List nor a Set: unchanged is fine, a change cannot be rebuilt
+        java.util.ArrayDeque<Object> plain = new java.util.ArrayDeque<>(List.of("a", 1));
+        assertThat(Bridge.toForeign(plain, Object.class)).isSameAs(plain);
+        java.util.ArrayDeque<Object> withThing = new java.util.ArrayDeque<>(List.of(key));
+        assertThatThrownBy(() -> Bridge.toForeign(withThing, Object.class))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("cannot convert the elements of a java.util.ArrayDeque in an Object slot:"
+                        + " only List, Set and Map are rebuilt");
+    }
+
+    /** Registered only inside {@link #anUnmappedClassIsMappedOnceItsPairIsRegistered}. */
+    static final class LateOp {}
+
+    interface LateForeign {}
+
+    @Test
+    void anUnmappedClassIsMappedOnceItsPairIsRegistered() {
+        LateOp late = new LateOp();
+        // the miss is cached ...
+        assertThat(Bridge.toForeign(late, Object.class)).isSameAs(late);
+        assertThat(Bridge.toForeign(late, Object.class)).isSameAs(late);
+        LateForeign facade = new LateForeign() {};
+        Bridge.register(LateForeign.class, LateOp.class, op -> facade, f -> late);
+        // ... and dropped by the registration
+        assertThat(Bridge.toForeign(late, Object.class)).isSameAs(facade);
+    }
 }

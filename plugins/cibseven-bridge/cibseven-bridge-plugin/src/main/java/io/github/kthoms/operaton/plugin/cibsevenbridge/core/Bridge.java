@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
@@ -38,9 +39,17 @@ import java.util.function.Function;
  * <p><b>{@code Object} slots.</b> A target of {@code Object.class} (generated code passes it for {@code Object}, an
  * unbounded type variable, or a {@code List}/{@code Set}/{@code Map} of those, whose static type cannot tell the
  * side) converts by the value's runtime class: a value whose class is mapped (or an adapter) is converted like the
- * scalar path; a {@code List}, {@code Set} or {@code Map} is converted element by element (map values only, nested
- * collections included) into a new mutable copy, or returned as it is when no element changed; any other value
- * (JDK values, unmapped classes, arrays) passes through unchanged. A collection that contains itself fails.
+ * scalar path; a {@code List}, {@code Set} or {@code Map} is converted element by element (map keys and values,
+ * nested collections included) into a new mutable copy ({@code ArrayList}, {@code LinkedHashSet},
+ * {@code LinkedHashMap}), or returned as it is when no element changed; any other value (JDK values, unmapped classes)
+ * passes through unchanged. Another {@code Collection} ({@code Queue}, {@code Deque}, ...) is returned as it is when
+ * no element would change and fails with an {@link IllegalStateException} naming its class otherwise, as does a
+ * collection that contains itself.
+ *
+ * <p><b>A converted collection is a copy.</b> When an element changes, the callee gets a new collection: an
+ * {@code Object}-slot argument that the callee fills or changes (an in/out parameter) is not reflected in the caller's
+ * collection, and changes to a returned copy do not reach the engine's collection. Only an unchanged collection is
+ * passed as the same instance.
  *
  * <p><b>Lock order.</b> {@code Registrations.registerAll()} runs while the registry lock is held and must only call
  * {@link #register} and {@link Exceptions#register}, never a conversion from another thread; a conversion on the
@@ -59,6 +68,15 @@ public final class Bridge {
     private static final ConcurrentHashMap<Class<?>, Mapping> FOREIGN_BY_RUNTIME_CLASS = new ConcurrentHashMap<>();
 
     private static final ConcurrentHashMap<Class<?>, Mapping> OPERATON_BY_RUNTIME_CLASS = new ConcurrentHashMap<>();
+    /**
+     * Runtime classes with no mapping, per direction (weak keys, so a class loader can still go away), cleared on
+     * every registration; guarded by itself, together with {@link #registrationGeneration}.
+     */
+    private static final Map<Class<?>, Boolean> UNMAPPED_TO_FOREIGN = new WeakHashMap<>();
+
+    private static final Map<Class<?>, Boolean> UNMAPPED_TO_OPERATON = new WeakHashMap<>();
+    /** Bumped by every registration: a lookup computed before it is not cached after it. */
+    private static long registrationGeneration;
 
     private static volatile boolean registrationsLoaded;
     private static IllegalStateException registrationsFailure;
@@ -94,8 +112,13 @@ public final class Bridge {
             Mapping mapping = new Mapping(foreignType, operatonType, toForeign, toOperaton);
             BY_FOREIGN.put(foreignType, mapping);
             BY_OPERATON.put(operatonType, mapping);
-            FOREIGN_BY_RUNTIME_CLASS.clear();
-            OPERATON_BY_RUNTIME_CLASS.clear();
+            synchronized (UNMAPPED_TO_FOREIGN) {
+                registrationGeneration++;
+                FOREIGN_BY_RUNTIME_CLASS.clear();
+                OPERATON_BY_RUNTIME_CLASS.clear();
+                UNMAPPED_TO_FOREIGN.clear();
+                UNMAPPED_TO_OPERATON.clear();
+            }
         }
     }
 
@@ -275,7 +298,7 @@ public final class Bridge {
         if (mapping != null) {
             return toForeign ? toForeign(value, mapping.foreignType) : toOperaton(value, mapping.operatonType);
         }
-        if (!(value instanceof List<?>) && !(value instanceof Set<?>) && !(value instanceof Map<?, ?>)) {
+        if (!(value instanceof java.util.Collection<?>) && !(value instanceof Map<?, ?>)) {
             return value; // already of the requested side, a JDK value, or an unmapped class
         }
         if (inProgress.put(value, Boolean.TRUE) != null) {
@@ -288,18 +311,26 @@ public final class Bridge {
             if (value instanceof Map<?, ?> map) {
                 Map<Object, Object> copy = new LinkedHashMap<>();
                 for (Map.Entry<?, ?> entry : map.entrySet()) {
+                    Object key = convertDynamic(entry.getKey(), toForeign, inProgress);
                     Object converted = convertDynamic(entry.getValue(), toForeign, inProgress);
-                    changed |= converted != entry.getValue();
-                    copy.put(entry.getKey(), converted);
+                    changed |= key != entry.getKey() || converted != entry.getValue();
+                    if (copy.put(key, converted) != null) {
+                        throw new IllegalStateException("map keys collide after conversion: " + key);
+                    }
                 }
                 out = copy;
             } else {
+                boolean rebuildable = value instanceof List<?> || value instanceof Set<?>;
                 java.util.Collection<Object> copy =
-                        value instanceof List<?> ? new ArrayList<>() : new LinkedHashSet<>();
+                        value instanceof List<?> || !rebuildable ? new ArrayList<>() : new LinkedHashSet<>();
                 for (Object element : (java.util.Collection<?>) value) {
                     Object converted = convertDynamic(element, toForeign, inProgress);
                     changed |= converted != element;
                     copy.add(converted);
+                }
+                if (changed && !rebuildable) {
+                    throw new IllegalStateException("cannot convert the elements of a "
+                            + value.getClass().getName() + " in an Object slot: only List, Set and Map are rebuilt");
                 }
                 out = copy;
             }
@@ -335,6 +366,14 @@ public final class Bridge {
         if (known != null) {
             return known;
         }
+        Map<Class<?>, Boolean> unmapped = toForeign ? UNMAPPED_TO_FOREIGN : UNMAPPED_TO_OPERATON;
+        long generation;
+        synchronized (UNMAPPED_TO_FOREIGN) {
+            if (unmapped.containsKey(runtimeClass)) {
+                return null;
+            }
+            generation = registrationGeneration;
+        }
         Mapping best = null;
         for (Mapping candidate : (toForeign ? BY_OPERATON : BY_FOREIGN).values()) {
             Class<?> candidateType = toForeign ? candidate.operatonType : candidate.foreignType;
@@ -353,8 +392,14 @@ public final class Bridge {
                         + bestType.getName() + " and " + candidateType.getName());
             }
         }
-        if (best != null) {
-            resolved.put(runtimeClass, best);
+        synchronized (UNMAPPED_TO_FOREIGN) {
+            if (generation == registrationGeneration) { // no registration since the scan began
+                if (best != null) {
+                    resolved.put(runtimeClass, best);
+                } else {
+                    unmapped.put(runtimeClass, Boolean.TRUE);
+                }
+            }
         }
         return best;
     }
