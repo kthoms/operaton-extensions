@@ -29,14 +29,14 @@ operaton:
   extensions:
     connector:
       docusign:
-        account-id: ${DOCUSIGN_ACCOUNT_ID}
-        integration-key: ${DOCUSIGN_INTEGRATION_KEY}
-        user-id: ${DOCUSIGN_USER_ID}
-        private-key: ${DOCUSIGN_PRIVATE_KEY}
+        account-id: ${DOCUSIGN_ACCOUNT_ID:}
+        integration-key: ${DOCUSIGN_INTEGRATION_KEY:}
+        user-id: ${DOCUSIGN_USER_ID:}
+        private-key: ${DOCUSIGN_PRIVATE_KEY:}
         environment: DEMO            # PRODUCTION for live envelopes
         connect:
           enabled: true              # only to receive Connect events
-          hmac-keys: ${DOCUSIGN_CONNECT_HMAC_KEY}
+          hmac-keys: ${DOCUSIGN_CONNECT_HMAC_KEY:}
 ```
 
 Configure the account (see [Configuration](#configuration)); the engine refuses to start with a missing or invalid setting, an unreadable private key or an OAuth host outside `allowed-hosts`.

@@ -27,8 +27,10 @@ docker compose -f example/compose.yaml up -d --wait
 export DOCUSIGN_PRIVATE_KEY="$(openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048)"
 # the stand-in speaks plain HTTP on localhost: that must be asked for explicitly (the defaults are TLS and DocuSign's hosts)
 export DOCUSIGN_AUTH_HOST=localhost:8089 DOCUSIGN_ALLOWED_HOSTS=localhost DOCUSIGN_ALLOW_INSECURE_HTTP=true
-# the Connect key has no default (the endpoint would accept a published key): the walkthrough below signs with this one
-export DOCUSIGN_CONNECT_HMAC_KEY=example-connect-key
+# the Connect key has no default (a published one would let anyone post forged events); without it the application
+# refuses to start. Generate one into example/.env (git-ignored) and load it; the walkthrough signs with it
+(umask 077; printf 'export DOCUSIGN_CONNECT_HMAC_KEY=%s\n' "$(openssl rand -hex 32)" > example/.env)
+. example/.env
 ./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080/operaton/app/ (demo / demo)
 ```
@@ -51,11 +53,13 @@ To use the DocuSign developer sandbox instead, skip the `docusign` service and t
    ```
 
    After a moment the instance waits at the gateway with `docusignEnvelopeId` set (with the stand-in: `99999999-8888-7777-6666-555555555555`). The stand-in always answers with this same envelope id, so every instance you start waits for the same one: keep **one** waiting instance when you post a valid event in step 2 (an event is correlated to every instance that waits for the id), and start a new one for each outcome you want to try.
-2. Play DocuSign Connect: sign an event with the HMAC key and post it.
+2. Play DocuSign Connect: sign an event with the HMAC key and post it (in a second terminal, also in `connectors/docusign`;
+   `. example/.env` loads the key there too).
 
    ```bash
+   . example/.env                                     # DOCUSIGN_CONNECT_HMAC_KEY of the running application
    BODY='{"event":"envelope-completed","apiVersion":"v2.1","generatedDateTime":"'"$(date -u +%Y-%m-%dT%H:%M:%SZ)"'","data":{"envelopeId":"99999999-8888-7777-6666-555555555555"}}'
-   SIG=$(printf '%s' "$BODY" | openssl dgst -sha256 -hmac example-connect-key -binary | openssl base64)
+   SIG=$(printf '%s' "$BODY" | openssl dgst -sha256 -hmac "$DOCUSIGN_CONNECT_HMAC_KEY" -binary | openssl base64)
    curl -i -X POST http://localhost:8080/operaton-docusign/connect -H "X-DocuSign-Signature-1: $SIG" \
      -H 'Content-Type: application/json' --data-binary "$BODY"
    ```
