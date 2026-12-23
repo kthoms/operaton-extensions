@@ -41,7 +41,7 @@ curl -s -X POST localhost:8080/demo/devices -H 'Content-Type: application/json' 
 curl -s -X POST localhost:8080/demo/devices -H 'Content-Type: application/json' -d '{"customer":"carla","token":"stale-tablet-carla"}'   # 201, both devices listed
 curl -s -X POST 'localhost:8080/demo/orders/A-1001/shipped?customer=carla'   # 202 with the processInstanceId
 curl -s localhost:8080/demo/devices/carla                                    # a few seconds later: ["phone-carla"], the stale tablet is forgotten
-curl -s localhost:8091/__admin/requests                                      # one FCM request per device
+curl -s localhost:8091/__admin/requests                                      # one FCM send per device, plus the OAuth2 token request
 ```
 
 The job executor sends one request per device, the stale tablet is reported as `INVALID_TOKEN`, `Remove invalid device tokens` forgets it, and the process ends at `Customer notified` (see it in Cockpit under Processes, history).
@@ -55,7 +55,7 @@ curl -s 'localhost:8080/engine-rest/job?withException=true'   # the failed send 
 curl -s localhost:8080/demo/devices/erik                      # still ["rate-limited-erik"]
 ```
 
-When the provider answers 429 with a `Retry-After` longer than `max-retry-wait` (30 s), the send job fails and shows `HTTP 429` and the limit. The task's retry cycle (`R3/PT1M`) retries it a minute later, three times at most (without an explicit cycle the engine would retry at once, inside the provider's limit); when the retries are used up a `failedJob` incident appears. The devices stay registered; retry the job in Cockpit once the limit is over.
+When the provider answers 429 with a `Retry-After` longer than `max-retry-wait` (30 s), the send job fails and shows `HTTP 429` and the limit. The task's retry cycle (`R3/PT1M`) runs it again a minute later, three attempts in total (without an explicit cycle the engine would retry at once, inside the provider's limit); when the retries are used up a `failedJob` incident appears. The devices stay registered; retry the job in Cockpit once the limit is over.
 
 Shipping for a customer without a registered device (for example after a restart) fails with `IllegalStateException`, HTTP 500, and starts no process.
 
