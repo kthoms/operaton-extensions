@@ -1,0 +1,60 @@
+# n8n connector: example
+
+An employee-onboarding process: a new employee starts an n8n workflow that creates their accounts, the process waits until n8n reports the result with a signed callback, then reads the execution from the n8n API.
+
+## What it shows
+
+- A `trigger` from a service task (the `n8n` connector) that sends the employee data to a named webhook with an idempotency key, and keeps the execution id n8n answers with.
+- A real n8n workflow ([`n8n/onboarding.workflow.json`](n8n/onboarding.workflow.json)): Webhook -> Respond to Webhook -> Set (builds the result) -> Crypto (HMAC-SHA256 of `<timestamp>.<body>`) -> HTTP Request (posts the signed callback, retried while the process has not reached its wait state yet).
+- A message catch event that the signed callback correlates by business key, delivering the result as variables (`accountsCreated`, `mailbox`).
+- The starter `n8n-connector-spring-boot-starter`: the plugin, registry, delegate and callback endpoint come from the `operaton.extensions.connector.n8n` properties in `application.yaml`.
+- A webhook that is not registered (HTTP 404) failing the service task with the operation and the status in the message; an unsigned callback refused with 401.
+- The integration test: the whole process against PostgreSQL and a pinned n8n container (`docker.n8n.io/n8nio/n8n`) that imports and activates the workflow at startup and calls back through `host.testcontainers.internal`. `get-execution` is not part of the scenario (reading an execution needs an n8n API key, which only exists after the owner account is set up); it is covered by the extension's own tests against a stub.
+
+## Process model
+
+![Employee onboarding](src/main/resources/bpmn/employee-onboarding.png)
+
+Start event `New employee` -> service task `Start account workflow in n8n` (connector `n8n`, operation `trigger`) -> message catch event `n8n reports the result` (message `n8n-result`) -> end event `Employee onboarded`. Open `src/main/resources/bpmn/employee-onboarding.bpmn` in bpmn.io or Cockpit.
+
+## Prerequisites
+
+JDK 21, Docker.
+
+## Run it
+
+```bash
+cd connectors/n8n                                    # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait  # PostgreSQL 5432, n8n 5678 with the workflow imported
+./mvnw install -Dmaven.test.skip                     # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
+# Cockpit / Tasklist: http://localhost:8080 (demo / demo)
+```
+
+n8n runs from the pinned image `docker.n8n.io/n8nio/n8n:2.50.18` on http://localhost:5678; its entrypoint (see `compose.yaml`) imports `n8n/onboarding.workflow.json`, publishes it and starts n8n, so the webhook `/webhook/onboarding-9f2c` is live without any setup in the editor. The workflow calls the application back on `http://host.docker.internal:8080/operaton-n8n/callback` with the throwaway secret `example-callback-secret-0123456789abcdef`, which `application.yaml` uses too; n8n's own state uses the throwaway encryption key `example-n8n-encryption-key-0123456789`; PostgreSQL uses the throwaway database, user and password `operaton` (`compose.yaml`, `application.yaml`). The n8n editor is at http://localhost:5678 (it asks for an owner account on first use; the workflow runs without one).
+
+To use another n8n set `N8N_BASE_URL` and `N8N_CALLBACK_SECRET` together, put the webhook path of your workflow in the `webhooks` of `application.yaml`, and give your workflow's last node the same signature step as in the workflow file.
+
+## Walkthrough
+
+Start process `employee-onboarding` in Tasklist ("Start process", add the variables as String) or from code with business key `emp-001` and the variables `workflow` = `onboarding`, `employee` (for example `Alice Example`) and `department`.
+
+1. Happy path: the connector posts `{"idempotencyKey":"<instance>:trigger-workflow","processInstanceId":...,"businessKey":"emp-001","data":{...}}` to `/webhook/onboarding-9f2c`; the workflow answers `{"executionId":"<n>","message":"Workflow was started"}` at once, so `n8nExecutionId` is set and the process waits at "n8n reports the result". The workflow continues, signs its result and posts it to the callback endpoint; n8n retries every two seconds (up to five times) while the instance does not yet wait for the message.
+2. The callback is answered `correlated`, `accountsCreated` is `3`, `mailbox` is `alice.example@example.com` and the process ends at "Employee onboarded". Look at the execution in the n8n editor (Executions).
+3. Unsigned requests: `POST http://localhost:8080/operaton-n8n/callback` without the two signature headers is answered 401 and changes nothing.
+4. Error path: start with `workflow` = `broken`. n8n answers 404 (no such webhook) and the start fails with `n8n trigger failed with HTTP 404: ... (not retryable)`. The service task runs synchronously in the start, so no instance is created.
+
+## How it works
+
+- [`employee-onboarding.bpmn`](src/main/resources/bpmn/employee-onboarding.bpmn): the model; the webhook is chosen by name, the base URL and the secrets are configuration.
+- [`application.yaml`](src/main/resources/application.yaml): the starter's properties (base URL and callback secret from the environment, with the local defaults).
+- [`EmployeeOnboardingApplication`](src/main/java/io/github/kthoms/operaton/connector/n8n/example/EmployeeOnboardingApplication.java): only starts Spring Boot; the starter registers the `N8nPlugin`, the delegate bean `n8nDelegate` and the callback endpoint.
+- [`n8n/onboarding.workflow.json`](n8n/onboarding.workflow.json): the n8n workflow that `compose.yaml` and the test import.
+- [`EmployeeOnboardingIT`](src/test/java/io/github/kthoms/operaton/connector/n8n/example/EmployeeOnboardingIT.java): the end-to-end test.
+
+## Run the tests
+
+```bash
+./mvnw verify   # from the extension's root: extension tests and the example's integration tests
+# EmployeeOnboardingIT: PostgreSQL and the n8n container (the same workflow as compose.yaml) via Testcontainers; the first run pulls the n8n image
+```

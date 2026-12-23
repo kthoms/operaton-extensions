@@ -51,6 +51,7 @@ extensions:
   - include: connectors/mongodb/extension.yml
   - include: connectors/mqtt/extension.yml
   - include: connectors/msgraph/extension.yml
+  - include: connectors/n8n/extension.yml
   - include: connectors/nats/extension.yml
   - include: connectors/notion/extension.yml
   - include: connectors/odata/extension.yml

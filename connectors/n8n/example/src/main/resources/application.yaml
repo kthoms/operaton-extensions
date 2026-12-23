@@ -1,0 +1,26 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      n8n:
+        # n8n from compose.yaml on port 5678; for another n8n set N8N_BASE_URL and the webhook path of your workflow
+        # (the production URL is <base-url>/webhook/<path>).
+        base-url: ${N8N_BASE_URL:http://localhost:5678}
+        webhooks:
+          onboarding: onboarding-9f2c
+          broken: removed-workflow
+        callback:
+          enabled: true
+          # throwaway value for the example; the workflow's Crypto node signs with the same secret
+          secret: ${N8N_CALLBACK_SECRET:example-callback-secret-0123456789abcdef}
+          allowed-messages: n8n-result

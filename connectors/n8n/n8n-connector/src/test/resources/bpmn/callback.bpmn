@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_n8n-callback" targetNamespace="http://operaton.org/extensions/n8n/test">
+  <bpmn:message id="Message_result" name="n8n-result"/>
+  <bpmn:message id="Message_other" name="n8n-other"/>
+  <bpmn:process id="n8n-wait-for-result" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-wait"/>
+    <bpmn:intermediateCatchEvent id="wait-result" name="Wait for n8n result">
+      <bpmn:messageEventDefinition messageRef="Message_result"/>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:endEvent id="end-wait"/>
+    <bpmn:sequenceFlow id="w1" sourceRef="start-wait" targetRef="wait-result"/>
+    <bpmn:sequenceFlow id="w2" sourceRef="wait-result" targetRef="end-wait"/>
+  </bpmn:process>
+  <bpmn:process id="n8n-started-by-callback" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-cb"/>
+    <bpmn:userTask id="review" name="Review n8n result"/>
+    <bpmn:endEvent id="end-cb"/>
+    <bpmn:sequenceFlow id="c1" sourceRef="start-cb" targetRef="review"/>
+    <bpmn:sequenceFlow id="c2" sourceRef="review" targetRef="end-cb"/>
+  </bpmn:process>
+  <bpmn:process id="n8n-not-allowed" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-na"/>
+    <bpmn:userTask id="na-task" name="Never started by a callback"/>
+    <bpmn:endEvent id="end-na"/>
+    <bpmn:sequenceFlow id="n1" sourceRef="start-na" targetRef="na-task"/>
+    <bpmn:sequenceFlow id="n2" sourceRef="na-task" targetRef="end-na"/>
+  </bpmn:process>
+</bpmn:definitions>
