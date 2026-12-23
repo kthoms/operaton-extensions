@@ -15,6 +15,16 @@ shipment** by its business key and ends the instance. A reading in range ends th
 - checkpoints taken only after the engine committed, in Azurite (Blob storage)
 - the three ways the process ends: `Inspected`, `In range` and the error end event `Spoiled`
 
+## Process model
+
+![Cold chain process](src/main/resources/bpmn/cold-chain.png)
+
+[`cold-chain.bpmn`](src/main/resources/bpmn/cold-chain.bpmn) (open it in bpmn.io or Cockpit): the start event
+"Temperature reading received" (the `readings` subscription starts an instance per reading, `start-process`), the gateway "Temperature?", then either the
+service task "Send alert to the alerts event hub" (`eventhubs-send`) and the message catch event "Inspection completed"
+(correlated by the `inspections` subscription) ending at "Inspected", or the end event "In range", or the error end
+event "Spoiled" (error code `shipment-spoiled`).
+
 ## Prerequisites
 
 JDK 21, Docker (Compose, and Testcontainers for the tests).
@@ -35,17 +45,40 @@ From the extension's root, which has its own Maven Wrapper:
 ```bash
 cd connectors/azure-eventhubs
 docker compose -f example/compose.yaml up -d --wait   # PostgreSQL, Azurite and the Event Hubs emulator
+docker compose -f example/compose.yaml logs -f eventhubs   # wait for "Emulator Service is Successfully Up", then Ctrl+C
 ./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
 ./mvnw -pl example spring-boot:run
-# Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
+
+`up --wait` waits for PostgreSQL and Azurite to be healthy, but only for the emulator's container to run: the emulator
+image has no shell to run a health check with, and it needs about 10 seconds more before it accepts connections. Start
+the application after its log shows `Emulator Service is Successfully Up` (an application started earlier can fail its startup check
+of the event hubs and stop).
+
+The application listens on `127.0.0.1:8080`; set `SERVER_PORT` (for example `SERVER_PORT=8083 ./mvnw -pl example
+spring-boot:run`) when 8080 is taken. Cockpit: <http://localhost:8080/operaton/app/cockpit/> (Tasklist and Admin beside
+it under `/operaton/app/`), user `demo` / `demo`. The example includes the web applications only, not the REST API
+(`/engine-rest` answers 404): follow the instances in Cockpit (Processes > cold-chain) and in the application's log.
 
 ## Walkthrough
 
-![Cold chain process](src/main/resources/bpmn/cold-chain.png)
+Send the events with the example's [`EventTool`](src/main/java/io/github/kthoms/operaton/connector/azureeventhubs/example/EventTool.java)
+from `connectors/azure-eventhubs`, in a second terminal while the application runs. It uses the emulator's connection
+string from `compose.yaml` (or `EVENTHUBS_CONNECTION_STRING`):
 
-Send events with any Event Hubs client, for example the Azure SDK, using the emulator's connection string from
-`src/main/resources/application.yaml`.
+```bash
+# a warm reading: starts s-1, which sends an alert and waits for the inspection
+./mvnw -q -pl example compile exec:java -Devent.hub=telemetry -Devent.body='{"shipmentId":"s-1","temperature":11.5}'
+# the alert the process sent (partition key s-1, property severity)
+./mvnw -q -pl example compile exec:java -Devent.read=alerts
+# the inspector's report: correlated with s-1, which ends at "Inspected"
+./mvnw -q -pl example compile exec:java -Devent.hub=inspections -Devent.body='{"shipmentId":"s-1","inspector":"maria"}'
+# a reading in range and a spoiled shipment
+./mvnw -q -pl example compile exec:java -Devent.hub=telemetry -Devent.body='{"shipmentId":"s-4","temperature":4}'
+./mvnw -q -pl example compile exec:java -Devent.hub=telemetry -Devent.body='{"shipmentId":"s-2","temperature":31}'
+```
+
+Any other Event Hubs client works as well with the same connection string.
 
 Happy path: publish `{"shipmentId":"s-1","temperature":11.5}` to the event hub `telemetry`. Instance `s-1` starts,
 sends an alert (partition key `s-1`, property `severity`) to `alerts` after its commit and waits at `Inspection
@@ -55,8 +88,10 @@ and no alert is sent.
 
 Error path: publish `{"shipmentId":"s-2","temperature":31}`. The shipment is spoiled: the instance ends at the error end
 event `Spoiled` (error code `shipment-spoiled`) and sends no alert. An inspection for a shipment that does not wait
-starts nothing: the engine call fails and the event is retried in place with the `retry-backoff` (`on-failure: block`),
-so that a report that arrives shortly before its shipment waits is still correlated.
+starts nothing: the engine call fails and the event is retried in place with the `retry-backoff` (`on-failure: BLOCK`),
+so that a report that arrives shortly before its shipment waits is still correlated. Until it is, the inspections
+behind it in the same partition wait too (`inspections` has one partition), and every attempt is logged at ERROR: send
+the shipment's warm reading, and the blocked report is correlated at the next attempt.
 
 ## How it works
 

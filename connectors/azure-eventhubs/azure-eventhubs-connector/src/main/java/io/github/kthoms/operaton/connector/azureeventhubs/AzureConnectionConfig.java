@@ -24,8 +24,23 @@ import java.util.function.Predicate;
  */
 public class AzureConnectionConfig {
 
-    /** The shortest send timeout. */
+    /** The shortest send timeout, and the shortest startup timeout. */
     public static final Duration MIN_SEND_TIMEOUT = Duration.ofSeconds(1);
+
+    /**
+     * The longest send timeout. The SDK sets no maximum (it is the AMQP try timeout); this is an operational ceiling: a
+     * send runs on a job executor thread, and a send that may block it for longer than this is a misconfiguration.
+     */
+    public static final Duration MAX_SEND_TIMEOUT = Duration.ofMinutes(10);
+
+    /** The longest retry delay; the SDK sets no maximum, this is an operational ceiling. */
+    public static final Duration MAX_RETRY_DELAY = Duration.ofMinutes(10);
+
+    /**
+     * The longest startup timeout; an operational ceiling: the startup check holds the application start this long at
+     * most per inbound event hub.
+     */
+    public static final Duration MAX_STARTUP_TIMEOUT = Duration.ofMinutes(10);
 
     /**
      * The default of {@link #getMaxBodyBytes()}: an event may be 256 KB on the Basic tier (1 MB on the others), and the
@@ -322,19 +337,27 @@ public class AzureConnectionConfig {
         if (transport == null) {
             throw new AzureEventHubsException(where + "transport must not be null");
         }
-        if (sendTimeout == null || sendTimeout.compareTo(MIN_SEND_TIMEOUT) < 0) {
-            throw new AzureEventHubsException(
-                    where + "send-timeout must be at least " + MIN_SEND_TIMEOUT + ", was " + sendTimeout);
+        if (sendTimeout == null
+                || sendTimeout.compareTo(MIN_SEND_TIMEOUT) < 0
+                || sendTimeout.compareTo(MAX_SEND_TIMEOUT) > 0) {
+            throw new AzureEventHubsException(where + "send-timeout must be between " + MIN_SEND_TIMEOUT + " and "
+                    + MAX_SEND_TIMEOUT + ", was " + sendTimeout);
         }
         if (maxRetries < 0 || maxRetries > 10) {
             throw new AzureEventHubsException(where + "max-retries must be between 0 and 10, was " + maxRetries);
         }
-        if (retryDelay == null || retryDelay.isNegative() || retryDelay.isZero()) {
-            throw new AzureEventHubsException(where + "retry-delay must be positive, was " + retryDelay);
-        }
-        if (startupTimeout == null || startupTimeout.compareTo(MIN_SEND_TIMEOUT) < 0) {
+        if (retryDelay == null
+                || retryDelay.isNegative()
+                || retryDelay.isZero()
+                || retryDelay.compareTo(MAX_RETRY_DELAY) > 0) {
             throw new AzureEventHubsException(
-                    where + "startup-timeout must be at least " + MIN_SEND_TIMEOUT + ", was " + startupTimeout);
+                    where + "retry-delay must be positive and at most " + MAX_RETRY_DELAY + ", was " + retryDelay);
+        }
+        if (startupTimeout == null
+                || startupTimeout.compareTo(MIN_SEND_TIMEOUT) < 0
+                || startupTimeout.compareTo(MAX_STARTUP_TIMEOUT) > 0) {
+            throw new AzureEventHubsException(where + "startup-timeout must be between " + MIN_SEND_TIMEOUT + " and "
+                    + MAX_STARTUP_TIMEOUT + ", was " + startupTimeout);
         }
         if (maxBodyBytes < 1 || maxBodyBytes > MAX_MAX_BODY_BYTES) {
             throw new AzureEventHubsException(

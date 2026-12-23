@@ -1,4 +1,4 @@
-# Local services for running the example: docker compose up -d --wait
+# Local services for running the example: docker compose up -d --wait, then wait for the emulator (see the README)
 # Starting these services accepts Microsoft's licence terms for the Azure Event Hubs emulator on your behalf
 # (ACCEPT_EULA below); see the README. The ports are published on 127.0.0.1 only: the emulator's key is public, so nobody
 # else on the network may reach it.
@@ -40,8 +40,6 @@ services:
       - ./eventhubs/Config.json:/Eventhubs_Emulator/ConfigFiles/Config.json:ro
     ports:
       - "127.0.0.1:5672:5672"
-    healthcheck:
-      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/localhost/5672'"]
-      interval: 5s
-      retries: 30
-      start_period: 30s
+    # no healthcheck: the emulator image has no shell or probe tool to run one with, so `up --wait` only waits until
+    # the container runs. Wait for the log line "Emulator Service is Successfully Up" before starting the application
+    # (docker compose -f example/compose.yaml logs -f eventhubs)

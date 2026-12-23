@@ -165,4 +165,38 @@ class SendParametersTest {
         assertThatThrownBy(() -> new OutboundMessage("h", "id", "", Map.of(), null, null, null))
                 .hasMessageContaining("body is required");
     }
+
+    /**
+     * Application properties are bounded before the commit: Event Hubs limits the whole event, and properties that do
+     * not fit would otherwise fail the send after the commit. The estimate is the UTF-8 bytes of names and values plus
+     * 10 bytes per property; at the bound it passes, one byte over it fails without quoting a name or value.
+     */
+    @Test
+    void theApplicationPropertiesAreBoundedBeforeTheCommit() {
+        int overhead = OutboundMessage.PROPERTY_OVERHEAD_BYTES;
+        String atBound = "v".repeat(OutboundMessage.MAX_PROPERTIES_BYTES - 1 - overhead);
+        OutboundMessage fits = new OutboundMessage("h", "id", "b", Map.of("p", atBound), null, null, null);
+        assertThat(fits.propertiesBytes()).isEqualTo(OutboundMessage.MAX_PROPERTIES_BYTES);
+
+        assertThatThrownBy(() -> new OutboundMessage("h", "id", "b", Map.of("p", atBound + "W"), null, null, null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("event for event hub 'h': the 1 application properties take about 16385 bytes (UTF-8"
+                        + " names and values, 10 bytes per property), more than 16384")
+                .hasMessageNotContaining("vvvv");
+        // UTF-8 bytes count, not characters: one two-byte character over the bound by one byte
+        String twoByte = "\u00e9" + "v".repeat(OutboundMessage.MAX_PROPERTIES_BYTES - 2 - overhead);
+        assertThatThrownBy(() -> new OutboundMessage("h", "id", "b", Map.of("p", twoByte), null, null, null))
+                .hasMessageContaining("about 16385 bytes");
+        // the overhead is per property: many tiny properties count too
+        Map<String, String> many = new HashMap<>();
+        for (int i = 0; i < 2000; i++) {
+            many.put("k" + i, "v");
+        }
+        assertThatThrownBy(() -> new OutboundMessage("h", "id", "b", many, null, null, null))
+                .hasMessageContaining("the 2000 application properties take about");
+        // and the connector's step fails with it, before any event exists
+        assertThatThrownBy(() -> EventHubsSendAction.buildMessages(
+                        params("eventHub", "h", "message", "m", "properties", Map.of("p", atBound + "W")), null))
+                .hasMessageContaining("more than 16384");
+    }
 }

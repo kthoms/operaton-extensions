@@ -353,10 +353,13 @@ public final class MessageSender {
             index++;
         }
         if (index == from) {
+            OutboundMessage event = run.events().get(from);
             return Mono.error(new AzureEventHubsException("an event for " + first.destination()
-                    + " does not fit into an Event Hubs batch (its body has "
-                    + run.events().get(from).bodyBytes()
-                    + " bytes); lower max-body-bytes below the limit of the event hub's tier"));
+                    + " does not fit into an Event Hubs batch: the event hub's tier allows less than its body ("
+                    + event.bodyBytes() + " bytes), its " + event.properties().size()
+                    + " application properties (about " + event.propertiesBytes()
+                    + " bytes) and its system properties together; lower max-body-bytes, or send fewer or shorter"
+                    + " properties"));
         }
         return Mono.just(index);
     }

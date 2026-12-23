@@ -38,9 +38,9 @@ operaton:
               shipmentId: "$.shipmentId"
               temperature: "$.temperature"
             # a new consumer group reads from the end by default; read what is already there
-            start-position: earliest
+            start-position: EARLIEST
             # a reading that does not fit the mapping or fails in the engine is retried in place (the default, no event
-            # is lost, the partition waits); use on-failure: skip to log and skip it after max-attempts instead
+            # is lost, the partition waits); use on-failure: SKIP to log and skip it after max-attempts instead
           # the inspector's report is correlated with the shipment that waits for it; it never starts a shipment
           - name: inspections
             event-hub: inspections
@@ -50,4 +50,4 @@ operaton:
             business-key: "$.shipmentId"
             variables:
               inspector: "$.inspector"
-            start-position: earliest
+            start-position: EARLIEST

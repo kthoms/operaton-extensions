@@ -21,6 +21,11 @@ import io.github.kthoms.operaton.connector.azureeventhubs.AzureConnection;
 import io.github.kthoms.operaton.connector.azureeventhubs.AzureEventHubsException;
 import io.github.kthoms.operaton.connector.azureeventhubs.internal.Failures;
 import io.github.kthoms.operaton.connector.azureeventhubs.internal.Values;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CharsetDecoder;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -653,9 +658,10 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
             }
             // the partition may have gone to another owner during the backoff: its events are its now
             requireOwned.run();
-            backoff = backoff.multipliedBy(2).compareTo(subscription.maxRetryBackoff()) > 0
-                    ? subscription.maxRetryBackoff()
-                    : backoff.multipliedBy(2);
+            // backoff <= maxRetryBackoff <= InboundSubscription.MAX_RETRY_BACKOFF (1 h), checked when the subscription
+            // is built: the doubled value is at most 2 h, far from an overflow of Duration or of toMillis()
+            Duration doubled = backoff.multipliedBy(2);
+            backoff = doubled.compareTo(subscription.maxRetryBackoff()) > 0 ? subscription.maxRetryBackoff() : doubled;
         }
     }
 
@@ -679,7 +685,7 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
         });
         int bodyBytes = event.getBody().length;
         // an event over the limit is refused as poison without decoding it
-        String body = bodyBytes > subscription.maxBodyBytes() ? "" : event.getBodyAsString();
+        String body = bodyBytes > subscription.maxBodyBytes() ? "" : decodeBody(event.getBody(), partitionId);
         return new InboundMessage(
                 subscription.eventHub(),
                 subscription.consumerGroup(),
@@ -694,6 +700,29 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
                 event.getCorrelationId(),
                 event.getPartitionKey(),
                 event.getEnqueuedTime());
+    }
+
+    /**
+     * Decodes the body as UTF-8, strictly: {@code EventData#getBodyAsString()} replaces bytes that are not UTF-8 with
+     * U+FFFD, which would hand altered text to the process without a trace. A body that is not UTF-8 text (a binary
+     * body) is poison instead, so {@code on-failure} applies and the ERROR log says why.
+     *
+     * @throws MappingException naming the partition and the byte offset, never the content
+     */
+    static String decodeBody(byte[] body, String partitionId) {
+        CharsetDecoder decoder = StandardCharsets.UTF_8
+                .newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT);
+        ByteBuffer bytes = ByteBuffer.wrap(body);
+        try {
+            return decoder.decode(bytes).toString();
+        } catch (CharacterCodingException e) {
+            throw new MappingException(
+                    "an event of partition %s: the body (%d bytes) is not UTF-8 text (invalid at byte %d); the connector reads text bodies only, send binary data as Base64 text"
+                            .formatted(partitionId, body.length, bytes.position()),
+                    e);
+        }
     }
 
     private void onError(ErrorContext context) {

@@ -387,11 +387,6 @@ public final class AzureConnection implements AutoCloseable {
         send.whenComplete((result, failure) -> pending.remove(send));
     }
 
-    /** The number of after-commit sends in flight, for tests. */
-    int pendingSends() {
-        return pending.size();
-    }
-
     private void closeProducer(EventHubProducerAsyncClient producer) {
         try {
             producer.close();

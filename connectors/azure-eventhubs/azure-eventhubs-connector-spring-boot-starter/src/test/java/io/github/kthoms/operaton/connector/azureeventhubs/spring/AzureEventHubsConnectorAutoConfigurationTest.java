@@ -138,9 +138,10 @@ class AzureEventHubsConnectorAutoConfigurationTest {
     @Test
     void invalidConnectionStopsTheApplicationAtStartup() {
         runner.withPropertyValues(connection(P + "connections.main.send-timeout=0s"))
-                .run(context -> assertThat(context.getStartupFailure())
-                        .hasRootCauseMessage(
-                                "Azure Event Hubs connection 'main': send-timeout must be at least PT1S, was PT0S"));
+                .run(
+                        context -> assertThat(context.getStartupFailure())
+                                .hasRootCauseMessage(
+                                        "Azure Event Hubs connection 'main': send-timeout must be between PT1S and PT10M, was PT0S"));
     }
 
     @Test
@@ -338,6 +339,27 @@ class AzureEventHubsConnectorAutoConfigurationTest {
                         P + "subscriptions[0].checkpoint-timeout=500ms"))
                 .run(context -> assertThat(context.getStartupFailure())
                         .hasStackTraceContaining("checkpointTimeout must be between PT1S and PT10M, was PT0.5S"));
+    }
+
+    @Test
+    void aBackoffOverItsUpperBoundStopsTheApplicationAtStartupNamingTheSetting() {
+        runner.withPropertyValues(connection(
+                        P + "subscriptions[0].name=orders",
+                        P + "subscriptions[0].event-hub=h",
+                        P + "subscriptions[0].action=start-process",
+                        P + "subscriptions[0].process-definition-key=p",
+                        P + "subscriptions[0].max-retry-backoff=2h"))
+                .run(context -> assertThat(context.getStartupFailure())
+                        .hasStackTraceContaining("Event Hubs subscription 'orders': maxRetryBackoff must be between"
+                                + " retryBackoff (PT1S) and PT1H, was PT2H"));
+    }
+
+    @Test
+    void aConnectionTimeoutOverItsUpperBoundStopsTheApplicationAtStartupNamingTheProperty() {
+        runner.withPropertyValues(connection(P + "connections.main.startup-timeout=11m"))
+                .run(context -> assertThat(context.getStartupFailure())
+                        .hasRootCauseMessage("Azure Event Hubs connection 'main': startup-timeout must be between PT1S"
+                                + " and PT10M, was PT11M"));
     }
 
     @Test

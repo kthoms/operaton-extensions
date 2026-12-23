@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.azureeventhubs.inbound;
 
+import com.azure.messaging.eventhubs.EventProcessorClientBuilder;
 import io.github.kthoms.operaton.connector.azureeventhubs.internal.EventHubNames;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -57,6 +58,35 @@ public final class InboundSubscription {
 
     /** The longest {@code checkpointTimeout}: a partition (and the stop) waits that long for a storage that hangs. */
     public static final Duration MAX_CHECKPOINT_TIMEOUT = Duration.ofMinutes(10);
+
+    /**
+     * The longest {@code maxWaitTime}. The SDK sets no maximum ({@code processEventBatch} only requires a positive
+     * duration); an operational ceiling: a partition with few events waits this long before a round is handed over.
+     */
+    public static final Duration MAX_MAX_WAIT_TIME = Duration.ofMinutes(10);
+
+    /**
+     * The longest {@code retryBackoff} and {@code maxRetryBackoff}: an operational ceiling, so a failed event is tried
+     * again at least once an hour, and the doubling of the backoff stays far from an overflow (at most twice this).
+     */
+    public static final Duration MAX_RETRY_BACKOFF = Duration.ofHours(1);
+
+    /** The most {@code maxAttempts}: an operational ceiling; {@code BLOCK} retries without limit anyway. */
+    public static final int MAX_MAX_ATTEMPTS = 1000;
+
+    /**
+     * The longest {@code loadBalancingInterval}. The SDK only requires a positive duration (default {@link
+     * EventProcessorClientBuilder#DEFAULT_LOAD_BALANCING_UPDATE_INTERVAL}); an operational ceiling: ownership is
+     * renewed at this interval, so a longer one leaves new instances idle and lost partitions unclaimed for longer.
+     */
+    public static final Duration MAX_LOAD_BALANCING_INTERVAL = Duration.ofMinutes(10);
+
+    /**
+     * The longest {@code ownershipExpiration}. The SDK only requires a positive duration (default {@link
+     * EventProcessorClientBuilder#DEFAULT_OWNERSHIP_EXPIRATION_INTERVAL}); an operational ceiling: the partitions of an
+     * instance that died stay unread this long.
+     */
+    public static final Duration MAX_OWNERSHIP_EXPIRATION = Duration.ofHours(1);
 
     private final String name;
     private final String connection;
@@ -151,9 +181,7 @@ public final class InboundSubscription {
             throw invalid(name, "maxBatchSize must be between 1 and 1000");
         }
         this.maxBatchSize = b.maxBatchSize;
-        if (b.maxWaitTime == null || b.maxWaitTime.isNegative() || b.maxWaitTime.isZero()) {
-            throw invalid(name, "maxWaitTime must be positive");
-        }
+        requirePositiveAtMost(name, "maxWaitTime", b.maxWaitTime, MAX_MAX_WAIT_TIME);
         this.maxWaitTime = b.maxWaitTime;
         if (b.prefetchCount < 0 || b.prefetchCount > MAX_PREFETCH_COUNT) {
             throw invalid(
@@ -162,16 +190,19 @@ public final class InboundSubscription {
                             + b.prefetchCount);
         }
         this.prefetchCount = b.prefetchCount;
-        if (b.retryBackoff == null || b.retryBackoff.isNegative() || b.retryBackoff.isZero()) {
-            throw invalid(name, "retryBackoff must be positive");
-        }
+        requirePositiveAtMost(name, "retryBackoff", b.retryBackoff, MAX_RETRY_BACKOFF);
         this.retryBackoff = b.retryBackoff;
-        if (b.maxRetryBackoff == null || b.maxRetryBackoff.compareTo(b.retryBackoff) < 0) {
-            throw invalid(name, "maxRetryBackoff must not be shorter than retryBackoff");
+        if (b.maxRetryBackoff == null
+                || b.maxRetryBackoff.compareTo(b.retryBackoff) < 0
+                || b.maxRetryBackoff.compareTo(MAX_RETRY_BACKOFF) > 0) {
+            throw invalid(
+                    name,
+                    "maxRetryBackoff must be between retryBackoff (" + b.retryBackoff + ") and " + MAX_RETRY_BACKOFF
+                            + ", was " + b.maxRetryBackoff);
         }
         this.maxRetryBackoff = b.maxRetryBackoff;
-        if (b.maxAttempts < 1) {
-            throw invalid(name, "maxAttempts must be at least 1");
+        if (b.maxAttempts < 1 || b.maxAttempts > MAX_MAX_ATTEMPTS) {
+            throw invalid(name, "maxAttempts must be between 1 and " + MAX_MAX_ATTEMPTS + ", was " + b.maxAttempts);
         }
         this.maxAttempts = b.maxAttempts;
         this.onFailure = Objects.requireNonNull(b.onFailure, "onFailure");
@@ -183,15 +214,29 @@ public final class InboundSubscription {
         }
         this.maxBodyBytes = b.maxBodyBytes;
         this.deduplicate = b.deduplicate;
-        if (b.loadBalancingInterval != null
-                && (b.loadBalancingInterval.isNegative() || b.loadBalancingInterval.isZero())) {
-            throw invalid(name, "loadBalancingInterval must be positive");
+        if (b.loadBalancingInterval != null) {
+            requirePositiveAtMost(name, "loadBalancingInterval", b.loadBalancingInterval, MAX_LOAD_BALANCING_INTERVAL);
         }
         this.loadBalancingInterval = b.loadBalancingInterval;
-        if (b.ownershipExpiration != null && (b.ownershipExpiration.isNegative() || b.ownershipExpiration.isZero())) {
-            throw invalid(name, "ownershipExpiration must be positive");
+        if (b.ownershipExpiration != null) {
+            requirePositiveAtMost(name, "ownershipExpiration", b.ownershipExpiration, MAX_OWNERSHIP_EXPIRATION);
         }
         this.ownershipExpiration = b.ownershipExpiration;
+        // the owner renews its ownership once per load-balancing interval: an ownership that expires before the next
+        // renewal is claimable by any other instance while its owner still works on the partition
+        Duration interval = loadBalancingInterval != null
+                ? loadBalancingInterval
+                : EventProcessorClientBuilder.DEFAULT_LOAD_BALANCING_UPDATE_INTERVAL;
+        Duration expiration = ownershipExpiration != null
+                ? ownershipExpiration
+                : EventProcessorClientBuilder.DEFAULT_OWNERSHIP_EXPIRATION_INTERVAL;
+        if (expiration.compareTo(interval) <= 0) {
+            throw invalid(
+                    name,
+                    "ownershipExpiration (" + expiration + ") must be longer than loadBalancingInterval (" + interval
+                            + "; an unset value is the SDK default), or an owner loses its partitions between two"
+                            + " renewals");
+        }
         if (b.checkpointTimeout == null
                 || b.checkpointTimeout.compareTo(MIN_CHECKPOINT_TIMEOUT) < 0
                 || b.checkpointTimeout.compareTo(MAX_CHECKPOINT_TIMEOUT) > 0) {
@@ -246,6 +291,12 @@ public final class InboundSubscription {
             throw new IllegalArgumentException("Event Hubs subscription: " + what + " must not be blank");
         }
         return text;
+    }
+
+    private static void requirePositiveAtMost(String name, String setting, Duration value, Duration max) {
+        if (value == null || value.isNegative() || value.isZero() || value.compareTo(max) > 0) {
+            throw invalid(name, setting + " must be positive and at most " + max + ", was " + value);
+        }
     }
 
     private static IllegalArgumentException invalid(String name, String reason) {

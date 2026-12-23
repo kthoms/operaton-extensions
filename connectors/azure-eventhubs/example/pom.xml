@@ -18,6 +18,8 @@
     <maven.install.skip>true</maven.install.skip>
     <maven.javadoc.skip>true</maven.javadoc.skip>
     <maven.source.skip>true</maven.source.skip>
+    <!-- runs EventTool, the README's sender: ./mvnw -q -pl example compile exec:java -Devent.hub=... -->
+    <exec-maven-plugin.version>3.5.1</exec-maven-plugin.version>
   </properties>
 
   <dependencyManagement>
@@ -89,6 +91,18 @@
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
+        <configuration>
+          <!-- EventTool has a main method too -->
+          <mainClass>io.github.kthoms.operaton.connector.azureeventhubs.example.ExampleApplication</mainClass>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>exec-maven-plugin</artifactId>
+        <version>${exec-maven-plugin.version}</version>
+        <configuration>
+          <mainClass>io.github.kthoms.operaton.connector.azureeventhubs.example.EventTool</mainClass>
+        </configuration>
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>

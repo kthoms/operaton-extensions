@@ -8,16 +8,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import com.azure.messaging.eventhubs.EventData;
-import com.azure.messaging.eventhubs.EventDataBatch;
-import com.azure.messaging.eventhubs.EventHubClientBuilder;
-import com.azure.messaging.eventhubs.EventHubConsumerClient;
-import com.azure.messaging.eventhubs.EventHubProducerClient;
-import com.azure.messaging.eventhubs.models.EventPosition;
-import com.azure.messaging.eventhubs.models.PartitionEvent;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -188,19 +181,9 @@ class ColdChainIT {
                 .toList();
     }
 
+    /** Through the example's {@link EventTool}, the sender the README tells you to use. */
     private void send(String hub, String partitionKey, String body) {
-        try (EventHubProducerClient producer = new EventHubClientBuilder()
-                .connectionString(eventHubs.getConnectionString(), hub)
-                .buildProducerClient()) {
-            com.azure.messaging.eventhubs.models.CreateBatchOptions options =
-                    new com.azure.messaging.eventhubs.models.CreateBatchOptions();
-            if (partitionKey != null) {
-                options.setPartitionKey(partitionKey);
-            }
-            EventDataBatch batch = producer.createBatch(options);
-            assertThat(batch.tryAdd(new EventData(body))).isTrue();
-            producer.send(batch);
-        }
+        EventTool.send(eventHubs.getConnectionString(), hub, partitionKey, body);
     }
 
     private EventData awaitAlert(String shipment) {
@@ -216,20 +199,8 @@ class ColdChainIT {
     }
 
     private List<EventData> readAlerts(String shipment, Duration window) {
-        try (EventHubConsumerClient consumer = new EventHubClientBuilder()
-                .connectionString(eventHubs.getConnectionString(), "alerts")
-                .consumerGroup("monitor")
-                .buildConsumerClient()) {
-            List<EventData> found = new ArrayList<>();
-            for (String partition : consumer.getPartitionIds()) {
-                for (PartitionEvent event :
-                        consumer.receiveFromPartition(partition, 100, EventPosition.earliest(), window)) {
-                    if (event.getData().getBodyAsString().contains(shipment)) {
-                        found.add(event.getData());
-                    }
-                }
-            }
-            return found;
-        }
+        return EventTool.read(eventHubs.getConnectionString(), "alerts", "monitor", window).stream()
+                .filter(event -> event.getBodyAsString().contains(shipment))
+                .toList();
     }
 }

@@ -8,7 +8,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
+import java.util.function.BiFunction;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /** Round 2: a route that cannot work stops the application at startup, not at the first event. */
 class InboundSubscriptionTest {
@@ -231,5 +236,143 @@ class InboundSubscriptionTest {
                         .correlationKey("k", "$.k")
                         .build(),
                 100);
+    }
+
+    private static Arguments bound(
+            String setting,
+            BiFunction<InboundSubscription.Builder, Duration, InboundSubscription.Builder> set,
+            Duration value,
+            String failure) {
+        return Arguments.of(setting, set, value, failure);
+    }
+
+    /**
+     * CFG-7, the class over every bounded duration of a subscription: the bound passes, one millisecond past it (and a
+     * zero or negative value) fails when the subscription is built, with a message naming the setting, the bound and
+     * the value. The companions a row needs to be valid on its own (maxRetryBackoff for a long retryBackoff, an
+     * ownershipExpiration longer than the load-balancing interval) are set by the row. A new duration belongs here.
+     */
+    static Stream<Arguments> boundedDurations() {
+        BiFunction<InboundSubscription.Builder, Duration, InboundSubscription.Builder> wait =
+                InboundSubscription.Builder::maxWaitTime;
+        BiFunction<InboundSubscription.Builder, Duration, InboundSubscription.Builder> backoff =
+                (b, d) -> b.retryBackoff(d).maxRetryBackoff(InboundSubscription.MAX_RETRY_BACKOFF);
+        BiFunction<InboundSubscription.Builder, Duration, InboundSubscription.Builder> maxBackoff =
+                InboundSubscription.Builder::maxRetryBackoff;
+        BiFunction<InboundSubscription.Builder, Duration, InboundSubscription.Builder> balancing =
+                (b, d) -> b.loadBalancingInterval(d).ownershipExpiration(InboundSubscription.MAX_OWNERSHIP_EXPIRATION);
+        BiFunction<InboundSubscription.Builder, Duration, InboundSubscription.Builder> expiration =
+                (b, d) -> b.ownershipExpiration(d).loadBalancingInterval(Duration.ofMillis(1));
+        String waitRange = "maxWaitTime must be positive and at most PT10M, was ";
+        String backoffRange = "retryBackoff must be positive and at most PT1H, was ";
+        String maxBackoffRange = "maxRetryBackoff must be between retryBackoff (PT1S) and PT1H, was ";
+        String balancingRange = "loadBalancingInterval must be positive and at most PT10M, was ";
+        String expirationRange = "ownershipExpiration must be positive and at most PT1H, was ";
+        Duration tenMinutes = Duration.ofMinutes(10);
+        Duration hour = Duration.ofHours(1);
+        return Stream.of(
+                bound("maxWaitTime", wait, Duration.ofMillis(1), null),
+                bound("maxWaitTime", wait, tenMinutes.minusMillis(1), null),
+                bound("maxWaitTime", wait, tenMinutes, null),
+                bound("maxWaitTime", wait, tenMinutes.plusMillis(1), waitRange + "PT10M0.001S"),
+                bound("maxWaitTime", wait, Duration.ZERO, waitRange + "PT0S"),
+                bound("maxWaitTime", wait, null, waitRange + "null"),
+                bound("retryBackoff", backoff, Duration.ofMillis(1), null),
+                bound("retryBackoff", backoff, hour.minusMillis(1), null),
+                bound("retryBackoff", backoff, hour, null),
+                bound("retryBackoff", backoff, hour.plusMillis(1), backoffRange + "PT1H0.001S"),
+                bound("retryBackoff", backoff, Duration.ofMillis(-1), backoffRange + "PT-0.001S"),
+                bound("maxRetryBackoff", maxBackoff, Duration.ofSeconds(1), null),
+                bound("maxRetryBackoff", maxBackoff, hour.minusMillis(1), null),
+                bound("maxRetryBackoff", maxBackoff, hour, null),
+                bound("maxRetryBackoff", maxBackoff, hour.plusMillis(1), maxBackoffRange + "PT1H0.001S"),
+                bound(
+                        "maxRetryBackoff",
+                        maxBackoff,
+                        Duration.ofSeconds(1).minusMillis(1),
+                        maxBackoffRange + "PT0.999S"),
+                bound("maxRetryBackoff", maxBackoff, Duration.ofDays(365_000_000L), maxBackoffRange + "PT8760000000H"),
+                bound("loadBalancingInterval", balancing, Duration.ofMillis(1), null),
+                bound("loadBalancingInterval", balancing, tenMinutes.minusMillis(1), null),
+                bound("loadBalancingInterval", balancing, tenMinutes, null),
+                bound("loadBalancingInterval", balancing, tenMinutes.plusMillis(1), balancingRange + "PT10M0.001S"),
+                bound("loadBalancingInterval", balancing, Duration.ZERO, balancingRange + "PT0S"),
+                bound("ownershipExpiration", expiration, Duration.ofMillis(2), null),
+                bound("ownershipExpiration", expiration, hour.minusMillis(1), null),
+                bound("ownershipExpiration", expiration, hour, null),
+                bound("ownershipExpiration", expiration, hour.plusMillis(1), expirationRange + "PT1H0.001S"),
+                bound("ownershipExpiration", expiration, Duration.ofSeconds(-1), expirationRange + "PT-1S"));
+    }
+
+    @ParameterizedTest(name = "{0} = {2}")
+    @MethodSource("boundedDurations")
+    void everyDurationOfASubscriptionHasALowerAndAnUpperBound(
+            String setting,
+            BiFunction<InboundSubscription.Builder, Duration, InboundSubscription.Builder> set,
+            Duration value,
+            String failure) {
+        InboundSubscription.Builder builder = set.apply(start(), value);
+        if (failure == null) {
+            builder.build();
+        } else {
+            assertThatThrownBy(builder::build)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Event Hubs subscription 's': " + failure);
+        }
+    }
+
+    @ParameterizedTest(name = "maxAttempts = {0}")
+    @MethodSource("attempts")
+    void maxAttemptsIsBoundedOnBothSides(int attempts, boolean valid) {
+        if (valid) {
+            assertThat(start().maxAttempts(attempts).build().maxAttempts()).isEqualTo(attempts);
+        } else {
+            assertThatThrownBy(() -> start().maxAttempts(attempts).build())
+                    .hasMessage("Event Hubs subscription 's': maxAttempts must be between 1 and 1000, was " + attempts);
+        }
+    }
+
+    static Stream<Arguments> attempts() {
+        return Stream.of(
+                Arguments.of(1, true),
+                Arguments.of(999, true),
+                Arguments.of(InboundSubscription.MAX_MAX_ATTEMPTS, true),
+                Arguments.of(1001, false),
+                Arguments.of(0, false),
+                Arguments.of(Integer.MAX_VALUE, false));
+    }
+
+    /**
+     * The worst backoff the bounds allow does not overflow the doubling and the wait of the retry loop
+     * (EventHubsProcessConsumer#handleWithRetry: backoff.multipliedBy(2), backoff.toMillis()).
+     */
+    @Test
+    void theLongestAllowedBackoffDoublesAndConvertsWithoutOverflow() {
+        InboundSubscription s = start().retryBackoff(InboundSubscription.MAX_RETRY_BACKOFF)
+                .maxRetryBackoff(InboundSubscription.MAX_RETRY_BACKOFF)
+                .build();
+        Duration doubled = s.retryBackoff().multipliedBy(2);
+        assertThat(doubled).isEqualTo(Duration.ofHours(2));
+        assertThat(doubled.toMillis()).isEqualTo(7_200_000L);
+        assertThat(s.maxRetryBackoff().toMillis()).isEqualTo(3_600_000L);
+    }
+
+    /** The owner renews once per load-balancing interval: an ownership must outlive it, SDK defaults included. */
+    @Test
+    void theOwnershipMustOutliveTheLoadBalancingInterval() {
+        // the SDK defaults (30 s, 2 min) pass
+        start().build();
+        start().ownershipExpiration(Duration.ofSeconds(31)).build();
+        assertThatThrownBy(() ->
+                        start().ownershipExpiration(Duration.ofSeconds(30)).build())
+                .hasMessageContaining("ownershipExpiration (PT30S) must be longer than loadBalancingInterval (PT30S");
+        start().loadBalancingInterval(Duration.ofSeconds(119)).build();
+        assertThatThrownBy(() ->
+                        start().loadBalancingInterval(Duration.ofMinutes(2)).build())
+                .hasMessageContaining("ownershipExpiration (PT2M) must be longer than loadBalancingInterval (PT2M");
+        assertThatThrownBy(() -> start().loadBalancingInterval(Duration.ofMinutes(5))
+                        .ownershipExpiration(Duration.ofMinutes(4))
+                        .build())
+                .hasMessageContaining("ownershipExpiration (PT4M) must be longer than loadBalancingInterval (PT5M");
     }
 }

@@ -19,7 +19,8 @@ import java.util.Objects;
  * @param eventHub the name of the event hub; it must follow the Event Hubs naming rule ({@link EventHubNames})
  * @param messageId the message id, never blank (Event Hubs does not deduplicate: consumers can)
  * @param body the event body (UTF-8 text), not empty
- * @param properties the application properties, sent as text
+ * @param properties the application properties, sent as text; at most {@value #MAX_PROPERTIES_BYTES} bytes as
+ *     estimated by {@link #propertiesBytes()}
  * @param partitionKey the partition key, {@code null} for none (events with the same key go to the same partition, in
  *     order); at most {@value #MAX_KEY_LENGTH} characters
  * @param contentType the content type, {@code null} for none; at most {@value #MAX_KEY_LENGTH} characters
@@ -37,6 +38,20 @@ public record OutboundMessage(
     /** The longest message id, partition key, correlation id and content type in characters. */
     public static final int MAX_KEY_LENGTH = 128;
 
+    /**
+     * The largest estimated size of the application properties, 16 KiB. Event Hubs limits the whole event (256 KB on
+     * the Basic tier, 1 MB on the others), body and properties together; {@code max-body-bytes} bounds the body (at
+     * most 1 000 000, default 230 000), and this bound keeps body plus properties under the tier limit with room for
+     * the system properties, so that an oversized event fails the process step instead of the send after the commit.
+     */
+    public static final int MAX_PROPERTIES_BYTES = 16 * 1024;
+
+    /**
+     * Added per property to the estimate: the AMQP encoding of a string key and a string value takes at most 5 bytes of
+     * type code and length each (str32).
+     */
+    static final int PROPERTY_OVERHEAD_BYTES = 10;
+
     public OutboundMessage {
         if (eventHub == null || eventHub.isBlank()) {
             throw new IllegalArgumentException("an event hub name is required");
@@ -51,6 +66,14 @@ public record OutboundMessage(
             throw new IllegalArgumentException(where + "the body is required");
         }
         properties = properties == null ? Map.of() : validated(where, properties);
+        int propertiesBytes = estimate(properties);
+        if (propertiesBytes > MAX_PROPERTIES_BYTES) {
+            // names and values are not quoted: they may carry process data
+            throw new IllegalArgumentException(
+                    where + "the " + properties.size() + " application properties take about "
+                            + propertiesBytes + " bytes (UTF-8 names and values, " + PROPERTY_OVERHEAD_BYTES
+                            + " bytes per property), more than " + MAX_PROPERTIES_BYTES);
+        }
         partitionKey = blankToNull(partitionKey);
         contentType = blankToNull(contentType);
         correlationId = blankToNull(correlationId);
@@ -73,6 +96,24 @@ public record OutboundMessage(
     /** The size of the body in bytes (UTF-8). */
     public int bodyBytes() {
         return body.getBytes(StandardCharsets.UTF_8).length;
+    }
+
+    /**
+     * The estimated encoded size of the application properties: the UTF-8 bytes of every name and value plus {@value
+     * #PROPERTY_OVERHEAD_BYTES} bytes per property; at most {@value #MAX_PROPERTIES_BYTES}.
+     */
+    public int propertiesBytes() {
+        return estimate(properties);
+    }
+
+    private static int estimate(Map<String, String> properties) {
+        long bytes = 0;
+        for (Map.Entry<String, String> property : properties.entrySet()) {
+            bytes += property.getKey().getBytes(StandardCharsets.UTF_8).length
+                    + property.getValue().getBytes(StandardCharsets.UTF_8).length
+                    + PROPERTY_OVERHEAD_BYTES;
+        }
+        return (int) Math.min(bytes, Integer.MAX_VALUE);
     }
 
     private static void limit(String where, String what, String value) {

@@ -10,7 +10,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.BiConsumer;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /** Round 2, bad input: the configuration is validated when the registry is built, and secrets never show. */
 class AzureConnectionConfigTest {
@@ -272,5 +277,66 @@ class AzureConnectionConfigTest {
             }
         }
         assertThat(n).isGreaterThanOrEqualTo(14);
+    }
+
+    /**
+     * CFG-7, the class over every bounded duration of a connection: the bound itself and the shortest value pass, one
+     * millisecond (or nanosecond) past either end fails at startup with a message naming the property, the bound and
+     * the value. A new duration setting belongs in this table.
+     */
+    static Stream<Arguments> boundedDurations() {
+        BiConsumer<AzureConnectionConfig, Duration> send = AzureConnectionConfig::setSendTimeout;
+        BiConsumer<AzureConnectionConfig, Duration> delay = AzureConnectionConfig::setRetryDelay;
+        BiConsumer<AzureConnectionConfig, Duration> startup = AzureConnectionConfig::setStartupTimeout;
+        String sendRange = "send-timeout must be between PT1S and PT10M, was ";
+        String delayRange = "retry-delay must be positive and at most PT10M, was ";
+        String startupRange = "startup-timeout must be between PT1S and PT10M, was ";
+        return Stream.of(
+                Arguments.of("send-timeout", send, Duration.ofSeconds(1), null),
+                Arguments.of("send-timeout", send, Duration.ofMinutes(10).minusMillis(1), null),
+                Arguments.of("send-timeout", send, Duration.ofMinutes(10), null),
+                Arguments.of("send-timeout", send, Duration.ofMinutes(10).plusMillis(1), sendRange + "PT10M0.001S"),
+                Arguments.of("send-timeout", send, Duration.ofSeconds(1).minusMillis(1), sendRange + "PT0.999S"),
+                Arguments.of("send-timeout", send, Duration.ofDays(365_000_000L), sendRange + "PT8760000000H"),
+                Arguments.of("retry-delay", delay, Duration.ofNanos(1), null),
+                Arguments.of("retry-delay", delay, Duration.ofMinutes(10).minusMillis(1), null),
+                Arguments.of("retry-delay", delay, Duration.ofMinutes(10), null),
+                Arguments.of("retry-delay", delay, Duration.ofMinutes(10).plusMillis(1), delayRange + "PT10M0.001S"),
+                Arguments.of("retry-delay", delay, Duration.ZERO, delayRange + "PT0S"),
+                Arguments.of("retry-delay", delay, Duration.ofMillis(-1), delayRange + "PT-0.001S"),
+                Arguments.of("startup-timeout", startup, Duration.ofSeconds(1), null),
+                Arguments.of("startup-timeout", startup, Duration.ofMinutes(10).minusMillis(1), null),
+                Arguments.of("startup-timeout", startup, Duration.ofMinutes(10), null),
+                Arguments.of(
+                        "startup-timeout", startup, Duration.ofMinutes(10).plusMillis(1), startupRange + "PT10M0.001S"),
+                Arguments.of("startup-timeout", startup, Duration.ofHours(2), startupRange + "PT2H"));
+    }
+
+    @ParameterizedTest(name = "{0} = {2}")
+    @MethodSource("boundedDurations")
+    void everyDurationOfAConnectionHasALowerAndAnUpperBound(
+            String property, BiConsumer<AzureConnectionConfig, Duration> setter, Duration value, String failure) {
+        AzureConnectionConfig config = config();
+        setter.accept(config, value);
+        if (failure == null) {
+            registry(config);
+        } else {
+            assertThatThrownBy(() -> registry(config))
+                    .isInstanceOf(AzureEventHubsException.class)
+                    .hasMessage("Azure Event Hubs connection 'c': " + failure);
+        }
+    }
+
+    @Test
+    void aMissingDurationIsRefusedNamingTheProperty() {
+        AzureConnectionConfig send = config();
+        send.setSendTimeout(null);
+        assertThatThrownBy(() -> registry(send)).hasMessageContaining("send-timeout must be between PT1S and PT10M");
+        AzureConnectionConfig delay = config();
+        delay.setRetryDelay(null);
+        assertThatThrownBy(() -> registry(delay)).hasMessageContaining("retry-delay must be positive and at most");
+        AzureConnectionConfig startup = config();
+        startup.setStartupTimeout(null);
+        assertThatThrownBy(() -> registry(startup)).hasMessageContaining("startup-timeout must be between");
     }
 }
