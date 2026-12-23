@@ -180,7 +180,9 @@ public class StripeAccountConfig {
 
     /**
      * The longest time a call can take: every attempt at its full request timeout plus every wait at its
-     * longest, at most {@code max-call-duration}.
+     * longest, at most {@code max-call-duration}. {@code max-call-duration} covers the whole connector call: the
+     * requests of one call (a cancel now sends a {@code DELETE} and may send a confirming {@code GET}) share it,
+     * so this is also the longest a call with several requests takes.
      */
     public Duration worstCaseCall() {
         Duration formula = requestTimeout.multipliedBy(maxRetries + 1L).plus(maxRetryWait.multipliedBy(maxRetries));

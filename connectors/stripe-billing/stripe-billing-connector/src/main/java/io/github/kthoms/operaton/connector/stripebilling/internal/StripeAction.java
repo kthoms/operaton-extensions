@@ -6,6 +6,7 @@
 // for stripe-billing
 package io.github.kthoms.operaton.connector.stripebilling.internal;
 
+import io.github.kthoms.operaton.connector.stripebilling.CallBudget;
 import io.github.kthoms.operaton.connector.stripebilling.StripeAccountRegistry;
 import io.github.kthoms.operaton.connector.stripebilling.StripeApiException;
 import io.github.kthoms.operaton.connector.stripebilling.StripeClient;
@@ -328,10 +329,11 @@ public enum StripeAction {
         String idempotencyKey = method.equals("POST") ? idempotencyKey(params, context) : null;
 
         StripeReply reply;
+        CallBudget budget = client.newBudget(); // one max-call-duration for every request of this call
         try {
-            reply = client.call(id, method, requestPath, form, idempotencyKey);
+            reply = client.call(id, method, requestPath, form, idempotencyKey, budget);
         } catch (StripeApiException e) {
-            StripeReply cancelled = alreadyCancelled(client, requestPath, e);
+            StripeReply cancelled = alreadyCancelled(client, requestPath, e, budget);
             if (cancelled != null) {
                 return result(cancelled, null);
             }
@@ -347,18 +349,32 @@ public enum StripeAction {
      * The repeat of a cancel-now {@code DELETE} whose answer was lost: Stripe cancelled the subscription, and the
      * repeat is answered 404 or 400 (a {@code DELETE} has no idempotency key, so Stripe does not replay the first
      * answer). Reads the subscription: when its status is {@code canceled}, the cancellation happened and the
-     * subscription is the result; otherwise the failure stands.
+     * subscription is the result; otherwise the failure stands. The read shares the {@code max-call-duration} of
+     * the {@code DELETE}: when less is left than one request may take, it is not sent and the failure of the
+     * {@code DELETE} stands, with a suppressed note that names the setting.
      *
      * @return the answer of the read when the subscription is cancelled, else {@code null}
      * @throws StripeException the failure of the read itself, when it fails
      */
-    private StripeReply alreadyCancelled(StripeClient client, String requestPath, StripeApiException failure) {
+    private StripeReply alreadyCancelled(
+            StripeClient client, String requestPath, StripeApiException failure, CallBudget budget) {
         if (this != SUBSCRIPTION_CANCEL || (failure.getHttpStatus() != 404 && failure.getHttpStatus() != 400)) {
+            return null;
+        }
+        if (budget.remaining().compareTo(client.config().getRequestTimeout()) < 0) {
+            failure.addSuppressed(new StripeException(id + ": the read that confirms whether the subscription is"
+                    + " already cancelled was not sent: " + budget.remaining().toMillis() + " ms of max-call-duration "
+                    + budget.max().toMillis() + " ms are left, less than one request-timeout"));
+            LOG.warn(
+                    "{}: not confirming the cancellation after HTTP {}: no time left of max-call-duration {}",
+                    id,
+                    failure.getHttpStatus(),
+                    budget.max());
             return null;
         }
         StripeReply read;
         try {
-            read = client.call(id, "GET", requestPath, List.of(), null);
+            read = client.call(id, "GET", requestPath, List.of(), null, budget);
         } catch (StripeException readFailure) {
             // a 404 of the read confirms the failure of the DELETE; any other failure of the read is kept as
             // suppressed, so the cause is not lost

@@ -14,12 +14,15 @@ import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlMatching;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static org.assertj.core.api.Assertions.as;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.InstanceOfAssertFactories.STRING;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import io.github.kthoms.operaton.connector.stripebilling.internal.CallContext;
 import io.github.kthoms.operaton.connector.stripebilling.internal.StripeAction;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -109,6 +112,17 @@ class StripeBillingActionTest {
                                     "items%5B0%5D%5Bprice%5D=price_1",
                                     "items%5B0%5D%5Bquantity%5D=2");
                 });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"отправить", "sändä"})
+    void aKeyWithACharacterOutsidePrintableAsciiIsHashedAndSent(String activity) {
+        Map<String, Object> result = createSubscription(new CallContext("pi-1", "job-1", activity));
+
+        assertThat(result).extractingByKey("idempotencyKey", as(STRING)).matches("operaton-sha256-[0-9a-f]{64}");
+        assertThat(server.findAll(postRequestedFor(urlEqualTo("/v1/subscriptions"))))
+                .singleElement()
+                .satisfies(r -> assertThat(r.getHeader("Idempotency-Key")).isEqualTo(result.get("idempotencyKey")));
     }
 
     @Test
@@ -366,6 +380,55 @@ class StripeBillingActionTest {
                 .hasSize(2);
         assertThat(server.findAll(getRequestedFor(urlEqualTo("/v1/subscriptions/sub_1"))))
                 .hasSize(1);
+    }
+
+    @Test
+    void theConfirmingReadOfACancelNowSharesTheMaxCallDurationOfTheDelete() {
+        // budget 5.5 s, request timeout 2 s, every 503 asks for a 1 s wait and takes 0.6 s: two retries fit (2.2 s
+        // used + 1 s + 2 s <= 5.5 s), then the DELETE is answered 404 after 3.8 s. 1.7 s are left, less than one
+        // request: the read is not sent and the 404 stands. The sleeper returns at once, the waits still count.
+        StripeAccountConfig config = TestAccounts.config("http://127.0.0.1:" + server.port());
+        config.setRequestTimeout(Duration.ofSeconds(2));
+        config.setMaxCallDuration(Duration.ofMillis(5500));
+        config.setMaxRetries(5);
+        config.setMaxRetryWait(Duration.ofSeconds(2));
+        StripeAccountRegistry budgeted = new StripeAccountRegistry(Map.of("wm", config), null, 2000, d -> {});
+        server.stubFor(delete(urlPathEqualTo("/v1/subscriptions/sub_1"))
+                .inScenario("budget")
+                .whenScenarioStateIs("Started")
+                .willReturn(aResponse()
+                        .withFixedDelay(600)
+                        .withStatus(503)
+                        .withHeader("Retry-After", "1")
+                        .withBody("{\"error\":{\"type\":\"api_error\"}}"))
+                .willSetStateTo("second"));
+        server.stubFor(delete(urlPathEqualTo("/v1/subscriptions/sub_1"))
+                .inScenario("budget")
+                .whenScenarioStateIs("second")
+                .willReturn(aResponse()
+                        .withFixedDelay(600)
+                        .withStatus(503)
+                        .withHeader("Retry-After", "1")
+                        .withBody("{\"error\":{\"type\":\"api_error\"}}"))
+                .willSetStateTo("third"));
+        server.stubFor(delete(urlPathEqualTo("/v1/subscriptions/sub_1"))
+                .inScenario("budget")
+                .whenScenarioStateIs("third")
+                .willReturn(aResponse().withFixedDelay(600).withStatus(404).withBody(MISSING)));
+        stubRead(200, CANCELED);
+
+        assertThatThrownBy(() -> StripeAction.SUBSCRIPTION_CANCEL.execute(
+                        budgeted, Map.of("subscriptionId", "sub_1"), true, Set.of(), CONTEXT))
+                .isInstanceOf(StripeApiException.class)
+                .hasMessageContaining("HTTP 404")
+                .satisfies(e -> assertThat(e.getSuppressed())
+                        .singleElement()
+                        .satisfies(note -> assertThat(note.getMessage()).contains("max-call-duration 5500 ms")));
+        assertThat(server.findAll(deleteRequestedFor(urlPathEqualTo("/v1/subscriptions/sub_1"))))
+                .hasSize(3);
+        assertThat(server.findAll(getRequestedFor(urlEqualTo("/v1/subscriptions/sub_1"))))
+                .as("no time left: the confirming read is not sent")
+                .isEmpty();
     }
 
     @ParameterizedTest

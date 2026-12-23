@@ -15,6 +15,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.operaton.bpm.engine.repository.Deployment;
 import org.operaton.bpm.engine.runtime.Job;
 import org.operaton.bpm.engine.test.junit5.ProcessEngineExtension;
@@ -47,6 +49,8 @@ class StripeBillingKeyDerivationTest {
                 .addClasspathResource("bpmn/key-signal-waiter.bpmn")
                 .addClasspathResource("bpmn/key-signal-thrower.bpmn")
                 .addClasspathResource("bpmn/key-timer.bpmn")
+                .addClasspathResource("bpmn/key-cyrillic.bpmn")
+                .addClasspathResource("bpmn/key-latin1.bpmn")
                 .deploy();
         engine.manageDeployment(deployment);
     }
@@ -152,7 +156,7 @@ class StripeBillingKeyDerivationTest {
     }
 
     @Test
-    void thePlainCaseKeepsTheKeyOfEarlierVersions() {
+    void thePlainCaseIsInstanceJobActivityPass() {
         Job job = asyncJobOf("key-mi-task");
         List<String> keys = failingRun(job);
         String instance = job.getProcessInstanceId();
@@ -167,5 +171,14 @@ class StripeBillingKeyDerivationTest {
                         "operaton-" + loopJob.getProcessInstanceId() + "-" + loopJob.getId() + "-send-1",
                         "operaton-" + loopJob.getProcessInstanceId() + "-" + loopJob.getId() + "-send-2",
                         "operaton-" + loopJob.getProcessInstanceId() + "-" + loopJob.getId() + "-send-3");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"key-cyrillic", "key-latin1"})
+    void anActivityIdOutsidePrintableAsciiGivesAHashedKeyThatRepeatsOnARetry(String processKey) {
+        Job job = asyncJobOf(processKey);
+        List<String> first = failingRun(job);
+        assertThat(first).singleElement().satisfies(key -> assertThat(key).matches("operaton-sha256-[0-9a-f]{64}"));
+        assertThat(retry(job)).as("the retry derives the same key").isEqualTo(first);
     }
 }

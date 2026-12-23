@@ -14,6 +14,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HexFormat;
+import java.util.regex.Pattern;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.impl.context.BpmnExecutionContext;
 import org.operaton.bpm.engine.impl.context.Context;
@@ -46,8 +47,8 @@ import org.operaton.bpm.engine.impl.persistence.entity.JobEntity;
  *
  * <p>Ids of executions, activity instances and subscriptions are not used, nor are the ids of process instances the
  * job created: the engine creates them anew on every run of the job. In the plain case (the call is in the job's
- * own process instance, in no multi-instance execution) the key is the one earlier versions derived, so a job that
- * failed before an upgrade retries with the same key.
+ * own process instance, in no multi-instance execution) the key has the same form as the one of connectors/stripe:
+ * {@code operaton-<process instance>-<job>-<activity>-<n>}.
  *
  * <p>Limits, where the same key can name different work or different keys the same work: a multi-instance
  * collection that evaluates differently on the retry (the counter names the position, not the element); a model
@@ -72,6 +73,8 @@ public record CallContext(String anchor, String jobId, String path, int pass) {
 
     private static final int MAX_KEY_LENGTH = 255;
 
+    private static final Pattern PRINTABLE_ASCII = Pattern.compile("[\\x21-\\x7E]+");
+
     private static final String LOOP_COUNTER = "loopCounter";
 
     /** A fixed context, first pass. */
@@ -85,8 +88,10 @@ public record CallContext(String anchor, String jobId, String path, int pass) {
     }
 
     /**
-     * The context of a delegate's execution. The key is derived lazily: an execution that is no
-     * {@code ExecutionEntity} (so no key can be derived from it) gives {@link #none()}, which fails a write that
+     * The context of a delegate's execution. The context is computed when this method is called (the walk up the
+     * execution tree and the advance of the pass counter happen now); only the text of the key is built later, in
+     * {@link #idempotencyKey()}. An execution that is no {@code ExecutionEntity} (so no key can be derived from it)
+     * gives {@link #none()}, which fails a write that
      * needs a derived key ({@link #missingKeyReason()}) and leaves a read or a {@code DELETE}, which sends none,
      * working.
      */
@@ -160,7 +165,7 @@ public record CallContext(String anchor, String jobId, String path, int pass) {
         if (created) {
             String definitionKey = root.getProcessDefinition().getKey();
             if (jobInstanceId == null && plain && definitionKey.equals(job.getProcessDefinitionKey())) {
-                anchor = null; // the process the job started: the key of earlier versions
+                anchor = null; // the process the job started: no instance id to name
             } else {
                 anchor = "+" + definitionKey;
                 plain = false;
@@ -189,15 +194,16 @@ public record CallContext(String anchor, String jobId, String path, int pass) {
 
     /**
      * The derived idempotency key, {@code operaton-<anchor>-<job>-<path>-<pass>} (without the anchor when there is
-     * none); a SHA-256 of that text when it would exceed Stripe's limit of 255
-     * characters; {@code null} when {@link #missingKeyReason()} names a reason.
+     * none); a SHA-256 of that text ({@code operaton-sha256-<hex>}) when it would exceed Stripe's limit of 255
+     * characters or holds a character outside printable ASCII (BPMN ids may hold any Unicode letter, and an HTTP
+     * header value may not; the explicit keys are held to the same rule); {@code null} when {@link #missingKeyReason()} names a reason.
      */
     public String idempotencyKey() {
         if (missingKeyReason() != null) {
             return null;
         }
         String key = "operaton-" + (anchor == null ? "" : anchor + "-") + jobId + "-" + path + "-" + pass;
-        if (key.length() <= MAX_KEY_LENGTH) {
+        if (key.length() <= MAX_KEY_LENGTH && PRINTABLE_ASCII.matcher(key).matches()) {
             return key;
         }
         try {

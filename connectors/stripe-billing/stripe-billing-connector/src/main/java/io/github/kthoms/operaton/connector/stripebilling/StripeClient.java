@@ -101,6 +101,28 @@ public final class StripeClient {
      */
     public StripeReply call(
             String operation, String method, String path, List<Map.Entry<String, String>> form, String idempotencyKey) {
+        return call(operation, method, path, form, idempotencyKey, newBudget());
+    }
+
+    /** Starts the {@code max-call-duration} of one connector call, to share between its requests. */
+    public CallBudget newBudget() {
+        return new CallBudget(config.getMaxCallDuration());
+    }
+
+    /**
+     * Sends one request of a connector call that may send several: the retries of this request count against
+     * {@code budget}, which the other requests of the call share.
+     *
+     * @param budget the {@code max-call-duration} of the whole connector call, from {@link #newBudget()}
+     * @see #call(String, String, String, List, String)
+     */
+    public StripeReply call(
+            String operation,
+            String method,
+            String path,
+            List<Map.Entry<String, String>> form,
+            String idempotencyKey,
+            CallBudget budget) {
         boolean post = method.equals("POST");
         if (!post && !method.equals("GET") && !method.equals("DELETE")) {
             throw new IllegalArgumentException("unsupported HTTP method " + method);
@@ -130,13 +152,11 @@ public final class StripeClient {
         } else {
             builder.GET();
         }
-        return send(operation, builder.build(), idempotencyKey);
+        return send(operation, builder.build(), idempotencyKey, budget);
     }
 
-    private StripeReply send(String operation, HttpRequest request, String idempotencyKey) {
+    private StripeReply send(String operation, HttpRequest request, String idempotencyKey, CallBudget budget) {
         String description = operation + " on Stripe account '" + account + "'";
-        long start = System.nanoTime();
-        Duration slept = Duration.ZERO;
         int retries = 0;
         while (true) {
             Raw raw = null;
@@ -159,13 +179,10 @@ public final class StripeClient {
             }
             Duration wait =
                     requested != null ? requested : config.getRetryDelay().multipliedBy(1L << Math.min(retries, 20));
-            Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
-            if (slept.compareTo(elapsed) > 0) {
-                elapsed = slept; // a sleeper that does not really sleep (tests) still counts
-            }
+            Duration elapsed = budget.elapsed();
             // max-call-duration: the next attempt must be able to finish inside it, whatever it takes
             boolean overBudget =
-                    elapsed.plus(wait).plus(config.getRequestTimeout()).compareTo(config.getMaxCallDuration()) > 0;
+                    elapsed.plus(wait).plus(config.getRequestTimeout()).compareTo(budget.max()) > 0;
             if (retries >= config.getMaxRetries() || wait.compareTo(config.getMaxRetryWait()) > 0 || overBudget) {
                 if (overBudget && retries < config.getMaxRetries() && wait.compareTo(config.getMaxRetryWait()) <= 0) {
                     LOG.warn(
@@ -189,9 +206,8 @@ public final class StripeClient {
                     retries,
                     config.getMaxRetries(),
                     wait);
-            slept = slept.plus(wait);
             try {
-                sleeper.sleep(wait);
+                budget.sleep(sleeper, wait);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new StripeException("Interrupted while waiting to retry " + description, e);
