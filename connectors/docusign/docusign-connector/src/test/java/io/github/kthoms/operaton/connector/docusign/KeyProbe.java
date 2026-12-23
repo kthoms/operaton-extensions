@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.docusign;
 
 import io.github.kthoms.operaton.connector.docusign.internal.CallContext;
+import io.github.kthoms.operaton.connector.docusign.internal.CallPasses;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -20,6 +21,8 @@ public final class KeyProbe {
     private static final List<String> KEYS = new ArrayList<>();
     private static final Map<String, String> BY_INSTANCE = new HashMap<>();
     private static volatile boolean failing;
+    /** The counter a plugin's client would own; one for the probe, which stands in for the create delegate. */
+    private static final CallPasses PASSES = new CallPasses();
 
     private KeyProbe() {}
 
@@ -57,7 +60,7 @@ public final class KeyProbe {
     public static class Record implements JavaDelegate {
         @Override
         public void execute(DelegateExecution execution) {
-            String key = CallContext.of(execution).idempotencyKey();
+            String key = CallContext.of(execution, PASSES).idempotencyKey();
             if (key == null) {
                 throw new IllegalStateException("no key derived for " + execution.getCurrentActivityId());
             }

@@ -36,7 +36,7 @@ public class CreateEnvelopeDelegate extends AbstractDocusignDelegate {
     protected void run(DocusignClient client, DelegateExecution execution) {
         String seed = text(execution, "idempotencyKey");
         if (seed == null) {
-            CallContext context = CallContext.of(execution);
+            CallContext context = CallContext.of(execution, client.callPasses());
             String reason = context.missingKeyReason();
             if (reason != null) {
                 throw new DocusignException("docusign: cannot create an envelope safely: " + reason

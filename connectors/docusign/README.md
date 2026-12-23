@@ -239,7 +239,7 @@ Design decisions (best guesses, change them by issue):
 - **Copied code:** `internal/Json.java` and `internal/CallContext.java` come from `connectors/stripe` (same repository, same license), with a "Copied from" note in the header. `CallContext` carries the canonical key derivation shared (as private copies) by the connectors that derive a key inside a job.
 - **Dependencies:** none at runtime. Test: WireMock standalone (Apache-2.0).
 
-## Internal API
+### Internal API
 
 The connector uses these non-public engine APIs (package `org.operaton.bpm.engine.impl`), each verified on Operaton 2.0, 2.1 and 2.2 by the tests of each minor. Everything else uses the public engine API.
 

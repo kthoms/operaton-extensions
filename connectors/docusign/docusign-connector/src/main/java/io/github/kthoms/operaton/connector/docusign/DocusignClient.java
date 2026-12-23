@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.docusign;
 
+import io.github.kthoms.operaton.connector.docusign.internal.CallPasses;
 import io.github.kthoms.operaton.connector.docusign.internal.DocusignHttp;
 import io.github.kthoms.operaton.connector.docusign.internal.Json;
 import io.github.kthoms.operaton.connector.docusign.internal.Rsa;
@@ -50,8 +51,14 @@ public final class DocusignClient {
     private static final Duration TRANSACTION_ID_VALIDITY = Duration.ofDays(7);
     private static final int MESSAGE_LENGTH = 300;
 
+    /** The per-run call counter of the idempotency key derivation; owned by this client, so by its plugin. Not API. */
+    public CallPasses callPasses() {
+        return callPasses;
+    }
+
     private record Session(String token, Instant expiresAt, String apiRoot) {}
 
+    private final CallPasses callPasses = new CallPasses();
     private final DocusignConfig config;
     private final HostPolicy hosts;
     private final DocusignHttp http;
