@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Samba configuration of the example (image crazymax/samba, MIT): one user and one share.
 # The user and its password are throwaway values for the example and its tests, never use them elsewhere.
 auth:

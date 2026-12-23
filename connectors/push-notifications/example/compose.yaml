@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Local services for running the example: docker compose up -d --wait
 # PostgreSQL on 5432; WireMock plays FCM and Google's OAuth2 endpoint on http://localhost:8091
 # (received notifications: http://localhost:8091/__admin/requests). The example talks to it only when started with

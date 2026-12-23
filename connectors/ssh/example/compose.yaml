@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Local services for running the example: docker compose up -d --wait
 # Target host: SSH on localhost:2222, user deployer / password deployer, login shell, the script
 # deploy-release on the PATH. The host key is the throwaway key in ssh/ (its fingerprint is pinned in

@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_key-derive-signal-mixed" targetNamespace="http://operaton.org/extensions/a2a/test">
   <!-- Throws the signal in a job (continuing the waiting instances, which send), then sends itself with the same activity id -->
   <bpmn:signal id="sig" name="keyDeriveSignal"/>

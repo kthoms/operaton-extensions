@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_key-derive-child-async" targetNamespace="http://operaton.org/extensions/stripe/test">
   <!-- Called process whose sending task is asyncBefore: its job belongs to this (child) instance -->
   <bpmn:process id="key-derive-child-async" isExecutable="true" operaton:historyTimeToLive="P1D">

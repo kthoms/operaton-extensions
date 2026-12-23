@@ -98,7 +98,9 @@ the shipment's warm reading, and the blocked report is correlated at the next at
 - [`cold-chain.bpmn`](src/main/resources/bpmn/cold-chain.bpmn): the connector call (`eventhubs-send`) with partition key and
   application properties, the message event and the error end event.
 - [`application.yaml`](src/main/resources/application.yaml): the connection (emulator and Azurite with `emulator: true`,
-  and what to change for Azure) and the two subscriptions.
+  and what to change for Azure) and the two subscriptions. Both set `load-balancing-interval: 2s` and
+  `ownership-expiration: 10s`: a partition that the service ended with an error (or whose round failed) is read again
+  within seconds instead of the SDK defaults' minutes (see the connector README, Rebalancing and several instances).
 - [`eventhubs/Config.json`](eventhubs/Config.json): the event hubs and consumer groups of the emulator, used by
   `compose.yaml` and by the integration test.
 - [`ColdChainIT`](src/test/java/io/github/kthoms/operaton/connector/azureeventhubs/example/ColdChainIT.java): the whole

@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 server:
   address: ${SERVER_ADDRESS:127.0.0.1}
 spring:
@@ -39,6 +42,11 @@ operaton:
               temperature: "$.temperature"
             # a new consumer group reads from the end by default; read what is already there
             start-position: EARLIEST
+            # a partition whose round failed (or whose link the service closed) is read again after a load-balancing-interval
+            # (and at the latest after ownership-expiration plus one interval); the SDK defaults are 30s and 2m, which
+            # leave a transient error unread for minutes. ownership-expiration must be at least twice the interval
+            load-balancing-interval: 2s
+            ownership-expiration: 10s
             # a reading that does not fit the mapping or fails in the engine is retried in place (the default, no event
             # is lost, the partition waits); use on-failure: SKIP to log and skip it after max-attempts instead
           # the inspector's report is correlated with the shipment that waits for it; it never starts a shipment
@@ -51,3 +59,5 @@ operaton:
             variables:
               inspector: "$.inspector"
             start-position: EARLIEST
+            load-balancing-interval: 2s
+            ownership-expiration: 10s

@@ -1,3 +1,6 @@
+-- Copyright 2026 the Operaton Extensions contributors
+-- SPDX-License-Identifier: Apache-2.0
+
 -- Business database, separate from the engine database ("operaton").
 -- Runs once when the PostgreSQL container is first created.
 CREATE DATABASE business;

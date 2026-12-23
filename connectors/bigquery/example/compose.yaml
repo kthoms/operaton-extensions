@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Local services for running the example: docker compose up -d --wait
 # The BigQuery emulator (goccy/bigquery-emulator) on http://127.0.0.1:9050; the application creates the dataset
 # "sales" and its tables at startup (DemoData).

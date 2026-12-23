@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_zendesk-unmapped-delegate" targetNamespace="http://operaton.org/extensions/zendesk/test">
   <bpmn:error id="notFound" name="ZENDESK_NOT_FOUND" errorCode="ZENDESK_NOT_FOUND"/>
   <bpmn:process id="zendesk-unmapped-delegate" isExecutable="true" operaton:historyTimeToLive="P1D">

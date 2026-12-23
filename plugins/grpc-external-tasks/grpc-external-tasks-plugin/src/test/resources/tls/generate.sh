@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Regenerates the throwaway test certificates of this folder (valid for 100 years, password "changeit"):
 #   ca.pem                 CA that signs the server and the client certificates
 #   other-ca.pem           a second CA nobody trusts
