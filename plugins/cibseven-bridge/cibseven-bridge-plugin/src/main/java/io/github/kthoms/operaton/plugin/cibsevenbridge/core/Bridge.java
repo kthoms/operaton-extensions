@@ -30,7 +30,14 @@ import java.util.function.Function;
  * <p><b>Collections.</b> {@code List}, {@code Set} and {@code Map} (values) convert element-wise into new mutable
  * copies; the element's mapping is found by its runtime class (most specific registered type). {@code null}
  * elements and elements of JDK classes ({@code java.*}) with no mapping pass through; any other unmapped element
- * fails with {@code no bridge mapping for <type>}.
+ * fails with {@code no bridge mapping for <type>}. An element that is already of the requested side (a facade or an
+ * adapter's target) passes through like the scalar path does. Nested collections are not converted: they are
+ * {@code java.*} elements and pass through as they are.
+ *
+ * <p><b>Lock order.</b> {@code Registrations.registerAll()} runs while the registry lock is held and must only call
+ * {@link #register} and {@link Exceptions#register}, never a conversion from another thread; a conversion on the
+ * loading thread is a no-op for the load. The static initializer of {@code Registrations} must not wait for another
+ * thread that converts, or the two deadlock.
  */
 public final class Bridge {
 
@@ -45,8 +52,9 @@ public final class Bridge {
 
     private static final ConcurrentHashMap<Class<?>, Mapping> OPERATON_BY_RUNTIME_CLASS = new ConcurrentHashMap<>();
 
-    private static boolean registrationsLoaded;
+    private static volatile boolean registrationsLoaded;
     private static IllegalStateException registrationsFailure;
+    private static Thread loadingThread;
 
     private Bridge() {}
 
@@ -162,32 +170,57 @@ public final class Bridge {
      *     an earlier call)
      */
     static void ensureRegistered() {
+        if (registrationsLoaded) {
+            return;
+        }
+        ensureRegistered(REGISTRATIONS_CLASS);
+    }
+
+    /** Test seam: {@link #ensureRegistered()} for another class name. */
+    static void ensureRegistered(String className) {
         synchronized (LOCK) {
             if (registrationsFailure != null) {
-                throw new IllegalStateException(registrationsFailure.getMessage(), registrationsFailure.getCause());
+                throw rethrowFailure();
             }
-            if (registrationsLoaded) {
+            if (registrationsLoaded || loadingThread == Thread.currentThread()) {
+                // loaded, or a conversion called from inside registerAll() on the loading thread
                 return;
             }
             ClassLoader loader = Bridge.class.getClassLoader();
-            if (loader.getResource(REGISTRATIONS_CLASS.replace('.', '/') + ".class") == null) {
+            if (loader.getResource(className.replace('.', '/') + ".class") == null) {
                 // not generated (yet): only explicit register() calls count
                 registrationsLoaded = true;
                 return;
             }
+            loadingThread = Thread.currentThread();
             try {
-                Class<?> registrations = Class.forName(REGISTRATIONS_CLASS, true, loader);
+                Class<?> registrations = Class.forName(className, true, loader);
                 registrations.getMethod("registerAll").invoke(null);
             } catch (java.lang.reflect.InvocationTargetException e) {
                 registrationsFailure = new IllegalStateException(
                         "registering the generated bridge mappings failed: " + e.getCause(), e.getCause());
-                throw new IllegalStateException(registrationsFailure.getMessage(), registrationsFailure.getCause());
-            } catch (ReflectiveOperationException e) {
-                registrationsFailure =
-                        new IllegalStateException("cannot invoke " + REGISTRATIONS_CLASS + ".registerAll(): " + e, e);
-                throw new IllegalStateException(registrationsFailure.getMessage(), registrationsFailure.getCause());
+                throw rethrowFailure();
+            } catch (ReflectiveOperationException | LinkageError e) {
+                // LinkageError covers ExceptionInInitializerError of the class's static initializer
+                registrationsFailure = new IllegalStateException("cannot run " + className + ".registerAll(): " + e, e);
+                throw rethrowFailure();
+            } finally {
+                loadingThread = null;
             }
             registrationsLoaded = true;
+        }
+    }
+
+    private static IllegalStateException rethrowFailure() {
+        return new IllegalStateException(registrationsFailure.getMessage(), registrationsFailure.getCause());
+    }
+
+    /** Test seam: forgets the load state (not the registered mappings). */
+    static void resetRegistrationsForTests() {
+        synchronized (LOCK) {
+            registrationsLoaded = false;
+            registrationsFailure = null;
+            loadingThread = null;
         }
     }
 
@@ -223,6 +256,9 @@ public final class Bridge {
         }
         Mapping mapping = resolveByRuntimeClass(element.getClass(), toForeign);
         if (mapping == null) {
+            if (resolveByRuntimeClass(element.getClass(), !toForeign) != null) {
+                return element; // already of the requested side
+            }
             if (element.getClass().getName().startsWith("java.")) {
                 return element;
             }

@@ -14,10 +14,13 @@ import java.util.concurrent.ConcurrentHashMap;
  * {@link Bridge#register}). A translated exception keeps the message, has the original as its cause and copies the
  * original's stack trace.
  *
- * <p>An engine exception is a registered class, or a subclass declared in the package of the nearest registered
- * superclass or a subpackage of it; an unregistered engine subclass maps to the nearest registered superclass. Every
- * other exception (a user's own exception, even one extending an engine exception, a plain
- * {@code RuntimeException}, a checked exception) passes through unchanged and identical.
+ * <p>An engine exception is a registered class, or a subclass declared in the platform's engine root package
+ * ({@code org.operaton.bpm.engine} resp. {@code org.cibseven.bpm.engine}) or below it; an unregistered engine
+ * subclass maps to the nearest registered superclass, wherever in the engine tree that superclass lives. Every other
+ * exception (a user's own exception, even one extending an engine exception, a plain {@code RuntimeException}, a
+ * checked exception) passes through unchanged and identical.
+ *
+ * <p>Suppressed exceptions of the source are not copied: the source itself is the cause and carries them.
  */
 public final class Exceptions {
 
@@ -41,7 +44,16 @@ public final class Exceptions {
     private static final ConcurrentHashMap<Class<?>, Pair<?, ?>> BY_OPERATON = new ConcurrentHashMap<>();
     private static final Object LOCK = new Object();
 
+    private static volatile String operatonEngineRoot = "org.operaton.bpm.engine";
+    private static volatile String foreignEngineRoot = "org.cibseven.bpm.engine";
+
     private Exceptions() {}
+
+    /** Test seam: sets the engine root packages, so fixtures can live outside the real engine packages. */
+    static void setEngineRoots(String foreignRoot, String operatonRoot) {
+        foreignEngineRoot = Objects.requireNonNull(foreignRoot, "foreignRoot");
+        operatonEngineRoot = Objects.requireNonNull(operatonRoot, "operatonRoot");
+    }
 
     /**
      * Registers an exception pair.
@@ -75,7 +87,7 @@ public final class Exceptions {
     public static RuntimeException toForeign(RuntimeException exception) {
         Objects.requireNonNull(exception, "exception");
         Bridge.ensureRegistered();
-        Pair<?, ?> pair = nearest(BY_OPERATON, exception.getClass());
+        Pair<?, ?> pair = nearest(BY_OPERATON, exception.getClass(), operatonEngineRoot);
         return pair == null ? exception : translate(exception, pair.toForeign);
     }
 
@@ -89,7 +101,7 @@ public final class Exceptions {
             return exception;
         }
         Bridge.ensureRegistered();
-        Pair<?, ?> pair = nearest(BY_FOREIGN, exception.getClass());
+        Pair<?, ?> pair = nearest(BY_FOREIGN, exception.getClass(), foreignEngineRoot);
         return pair == null ? exception : translate((RuntimeException) exception, pair.toOperaton);
     }
 
@@ -109,21 +121,26 @@ public final class Exceptions {
         return result;
     }
 
-    /** The pair of the nearest registered superclass, if the class counts as an engine exception of it. */
-    private static Pair<?, ?> nearest(ConcurrentHashMap<Class<?>, Pair<?, ?>> map, Class<?> type) {
-        for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
+    /**
+     * The pair of the nearest registered class in {@code type}'s hierarchy; a class that is not itself registered
+     * must be declared in the engine root package or below, or it is not an engine exception ({@code null}).
+     */
+    private static Pair<?, ?> nearest(ConcurrentHashMap<Class<?>, Pair<?, ?>> map, Class<?> type, String root) {
+        Pair<?, ?> exact = map.get(type);
+        if (exact != null) {
+            return exact;
+        }
+        String pkg = type.getPackageName();
+        if (!pkg.equals(root) && !pkg.startsWith(root + ".")) {
+            return null;
+        }
+        for (Class<?> c = type.getSuperclass(); c != null && c != Object.class; c = c.getSuperclass()) {
             Pair<?, ?> pair = map.get(c);
             if (pair != null) {
-                return c == type || inPackageTreeOf(type, c) ? pair : null;
+                return pair;
             }
         }
         return null;
-    }
-
-    private static boolean inPackageTreeOf(Class<?> type, Class<?> mapped) {
-        String root = mapped.getPackageName();
-        String pkg = type.getPackageName();
-        return pkg.equals(root) || pkg.startsWith(root + ".");
     }
 
     private record Pair<F extends RuntimeException, O extends RuntimeException>(

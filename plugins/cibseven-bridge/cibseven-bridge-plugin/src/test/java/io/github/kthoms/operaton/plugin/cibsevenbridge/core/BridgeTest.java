@@ -319,4 +319,38 @@ class BridgeTest {
         assertThat(facade.name()).isEqualTo("gc");
         return new WeakReference<>(thing);
     }
+
+    @Test
+    void wrongSourceTypeFails() {
+        assertThatThrownBy(() -> Bridge.toForeign("not an OpThing", ForeignThing.class))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining(OpThing.class.getName());
+        assertThatThrownBy(() -> Bridge.toOperaton("not a ForeignThing", OpThing.class))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining(ForeignThing.class.getName());
+    }
+
+    @Test
+    void heldFacadeStaysTheSameAcrossGc() throws Exception {
+        OpThing thing = new OpThing("held");
+        ForeignThing facade = Bridge.toForeign(thing, ForeignThing.class);
+
+        for (int i = 0; i < 5; i++) {
+            System.gc();
+            Thread.sleep(20);
+        }
+
+        assertThat(Bridge.toForeign(thing, ForeignThing.class)).isSameAs(facade);
+    }
+
+    @Test
+    void elementAlreadyOfTheRequestedSidePassesThrough() {
+        OpThing thing = new OpThing("e");
+        ForeignThing facade = Bridge.toForeign(thing, ForeignThing.class);
+
+        @SuppressWarnings("unchecked")
+        List<Object> converted = Bridge.toForeign(List.of(facade), List.class);
+
+        assertThat(converted).containsExactly(facade);
+    }
 }

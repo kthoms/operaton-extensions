@@ -10,8 +10,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.fixture.foreign.ForeignBpmnError;
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.fixture.foreign.ForeignEngineException;
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.fixture.foreign.ForeignSpecialException;
+import io.github.kthoms.operaton.plugin.cibsevenbridge.core.fixture.foreign.ForeignSuspended;
+import io.github.kthoms.operaton.plugin.cibsevenbridge.core.fixture.foreign.exception.ForeignNotAllowed;
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.fixture.operaton.OperatonEngineException;
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.fixture.operaton.OperatonSpecialException;
+import io.github.kthoms.operaton.plugin.cibsevenbridge.core.fixture.operaton.OperatonSuspended;
+import io.github.kthoms.operaton.plugin.cibsevenbridge.core.fixture.operaton.exception.OperatonNotAllowed;
 import java.io.IOException;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -21,6 +25,13 @@ class ExceptionsTest {
 
     @BeforeAll
     static void register() {
+        String base = "io.github.kthoms.operaton.plugin.cibsevenbridge.core.fixture.";
+        Exceptions.setEngineRoots(base + "foreign", base + "operaton");
+        Exceptions.register(
+                ForeignNotAllowed.class,
+                OperatonNotAllowed.class,
+                (source, message, cause) -> new ForeignNotAllowed(message, cause),
+                (source, message, cause) -> new OperatonNotAllowed(message, cause));
         Exceptions.register(
                 ForeignEngineException.class,
                 OperatonEngineException.class,
@@ -112,5 +123,31 @@ class ExceptionsTest {
                         (source, message, cause) -> new OperatonEngineException(message, cause)))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("exception mapping registered twice for " + ForeignEngineException.class.getName());
+    }
+
+    @Test
+    void engineSubclassInParentPackageOfRegisteredSuperclassMaps() {
+        // shape of SuspendedEntityInteractionException extends exception.NotAllowedException
+        OperatonSuspended suspended = new OperatonSuspended("suspended");
+
+        RuntimeException mapped = Exceptions.toForeign(suspended);
+
+        assertThat(mapped).isExactlyInstanceOf(ForeignNotAllowed.class).hasMessage("suspended");
+        assertThat(mapped.getCause()).isSameAs(suspended);
+        assertThat(Exceptions.toOperaton(new ForeignSuspended("fs")))
+                .isExactlyInstanceOf(OperatonNotAllowed.class)
+                .hasMessage("fs");
+    }
+
+    @Test
+    void subclassOutsideTheEngineRootPassesThrough() {
+        class OutsideRoot extends OperatonNotAllowed {
+            OutsideRoot() {
+                super("outside", null);
+            }
+        }
+        OutsideRoot outside = new OutsideRoot();
+
+        assertThat(Exceptions.toForeign(outside)).isSameAs(outside);
     }
 }
