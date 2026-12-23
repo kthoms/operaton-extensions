@@ -81,7 +81,7 @@ public final class WhatsappClient {
     /**
      * Sends one message and returns what WhatsApp confirmed.
      *
-     * @param payload the request body of {@code POST /{phone-number-id}/messages}, see {@link WhatsappMessages}
+     * @param payload the request body of {@code POST /{phone-number-id}/messages}, built by {@link WhatsappParams}
      * @throws WhatsappApiException when the Graph API answers with an error
      * @throws WhatsappBusinessException when the call cannot be made (transport, timeout) or the answer is too large
      */
