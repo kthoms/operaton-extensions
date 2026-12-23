@@ -1,0 +1,263 @@
+# WhatsApp Business connector
+
+Sends WhatsApp Business template and text messages from BPMN and correlates customer replies and delivery status updates from the Meta webhook to waiting process instances.
+
+## When to use
+
+Use it when a process talks to a person on WhatsApp and has to wait for the answer: an appointment process sends a template message with *Confirm* and *Cancel* buttons and waits at a message event for the customer's button reply; an order process sends a notice and wants to know when it was delivered or read.
+
+It uses the [WhatsApp Business Cloud API](https://developers.facebook.com/docs/whatsapp/cloud-api) (Graph API, host `graph.facebook.com`, version pinned in configuration):
+
+- **Template messages** with body parameters, a header parameter and quick-reply buttons. A business starts a conversation with a template that Meta approved.
+- **Text messages** inside the 24-hour customer service window that opens when the customer writes to the business.
+- **The webhook**: the `GET` verification handshake and signed `POST` deliveries (`X-Hub-Signature-256`). A customer message (text, button reply, list or button choice) is correlated by the sender's phone number; a status update (`sent`, `delivered`, `read`, `failed`) by the id of the sent message. Only waiting executions are correlated; no process is started.
+
+Not for: media messages (sending images, documents or audio) and fetching received media (a media reply is correlated with its type only and nothing is downloaded), interactive list or reply-button messages as outbound messages, managing templates, the On-Premises API, group chats. A text message outside the 24-hour window is refused by WhatsApp (error `131047`, kind `OUTSIDE_WINDOW`): send a template instead.
+
+Semantics to know before using it:
+
+- **Sends are not part of the engine transaction.** A message that WhatsApp accepted stays sent if the transaction rolls back afterwards. A retried job does not send it a second time as long as the step carries an `idempotencyKey` (the delegate derives one from the execution id and the activity id): the connector remembers the confirmation of the key in memory (10,000 keys, per engine instance, lost on restart) and returns it instead of calling the API. After a restart, or on another node, a retry after a rolled-back transaction can send again. A step that runs again in the same execution (a loop) needs its own key (for example with a counter), or an identical message is not sent a second time.
+- **A timeout or a server error does not mean "not sent".** Only a rate limit (HTTP 429) is retried inside the call; a transport failure, a timeout or a 5xx fails the step and the job retry sends again, which can deliver the message twice when WhatsApp had accepted it. WhatsApp has no idempotency key of its own.
+- **Result variables can be unset after a confirmed send.** When WhatsApp answers 2xx but the answer carries no readable message id, the step completes, a `WARN` is logged, and `messageId`, `recipient` and `messageStatus` that could not be read are `null` (the delegate leaves them unset). Failing then would make the job retry send the message again.
+- **A status update triggers one correlation per status.** One message produces `sent`, `delivered` and `read` in turn. A message catch event consumes the first; model a loop back to the catch event (or an event sub-process) to see later statuses.
+
+## Installation
+
+Plain engine:
+
+```xml
+<dependency>
+  <groupId>io.github.kthoms.operaton.connector.whatsapp-business</groupId>
+  <artifactId>whatsapp-business-connector</artifactId>
+  <version>VERSION</version>
+</dependency>
+```
+
+The `whatsapp-business-send` connector needs the Connect plugin (`operaton-engine-plugin-connect`) next to the extension's plugin; the delegate does not. Reply texts longer than `string-variable-limit` need Spin JSON (`operaton-engine-plugin-spin` and `operaton-spin-dataformat-json-jackson`). Register the plugin in the engine configuration:
+
+```java
+WhatsappBusinessConfig whatsapp = new WhatsappBusinessConfig();
+whatsapp.setAccessToken(System.getenv("WHATSAPP_ACCESS_TOKEN"));
+whatsapp.setPhoneNumberId("106540352242922");
+whatsapp.setAppSecret(System.getenv("WHATSAPP_APP_SECRET"));            // only for the webhook
+whatsapp.setWebhookVerifyToken(System.getenv("WHATSAPP_VERIFY_TOKEN")); // only for the webhook
+WhatsappBusinessPlugin plugin = new WhatsappBusinessPlugin();
+plugin.setConfig(whatsapp);
+processEngineConfiguration.getProcessEnginePlugins().add(plugin);
+```
+
+Without Spring, serve the webhook from any web layer through the handler the plugin creates once the engine is built; pass the raw request body and the header value unchanged:
+
+```java
+WhatsappWebhookHandler handler = plugin.webhookHandler().orElseThrow();
+// GET  ?hub.mode=...&hub.verify_token=...&hub.challenge=...  ->  handler.verify(mode, token, challenge)
+// POST with header X-Hub-Signature-256                        ->  handler.receive(signatureHeader, rawBody)
+// answer with Response.status() and Response.body() (text/plain)
+```
+
+Spring Boot: the starter registers the plugin, the delegate bean `whatsappDelegate` and, in a servlet web application with `webhook.enabled=true`, the endpoint `GET|POST <webhook.path>`.
+
+```xml
+<dependency>
+  <groupId>io.github.kthoms.operaton.connector.whatsapp-business</groupId>
+  <artifactId>whatsapp-business-connector-spring-boot-starter</artifactId>
+  <version>VERSION</version>
+</dependency>
+```
+
+```yaml
+operaton.extensions.connector.whatsapp-business:
+  access-token: ${WHATSAPP_ACCESS_TOKEN}
+  phone-number-id: "106540352242922"
+  app-secret: ${WHATSAPP_APP_SECRET}
+  webhook-verify-token: ${WHATSAPP_VERIFY_TOKEN}
+  webhook.enabled: true
+```
+
+The webhook endpoint is off by default because it needs a public URL and the app secret. In the Meta app dashboard (WhatsApp, Configuration) enter `https://<public host>/operaton-whatsapp-business/webhook` as callback URL and the verify token, and subscribe to the field `messages`. The endpoint authenticates every request by its signature and must be reachable without a login. With Spring Security on the classpath, permit the path and exempt it from CSRF protection, and keep any filter in front of it from reading the body (for example through `getParameter`): the signature covers the raw bytes.
+
+Shared engine / distribution: put `whatsapp-business-connector.jar` into the engine's `lib/` and register the plugin in code (a `ProcessEnginePlugin` or a process application that sets the configuration object). The settings are a bean with durations, which `bpm-platform.xml` cannot express, so they cannot be set there.
+
+## Usage
+
+### Send a template message with buttons and wait for the reply
+
+Connector (`operaton:connectorId` is `whatsapp-business-send`), followed by the catch event for the reply:
+
+```xml
+<bpmn:message id="reply" name="whatsappReply"/>
+...
+<bpmn:serviceTask id="ask" name="Ask for confirmation">
+  <bpmn:extensionElements>
+    <operaton:connector>
+      <operaton:connectorId>whatsapp-business-send</operaton:connectorId>
+      <operaton:inputOutput>
+        <operaton:inputParameter name="to">${mobile}</operaton:inputParameter>
+        <operaton:inputParameter name="template">appointment_reminder</operaton:inputParameter>
+        <operaton:inputParameter name="language">en_US</operaton:inputParameter>
+        <operaton:inputParameter name="bodyParameters">
+          <operaton:list>
+            <operaton:value>${patientName}</operaton:value>
+            <operaton:value>${appointmentTime}</operaton:value>
+          </operaton:list>
+        </operaton:inputParameter>
+        <operaton:inputParameter name="quickReplyPayloads">
+          <operaton:list>
+            <operaton:value>confirm</operaton:value>
+            <operaton:value>cancel</operaton:value>
+          </operaton:list>
+        </operaton:inputParameter>
+        <operaton:inputParameter name="idempotencyKey">${execution.id}:${execution.currentActivityId}</operaton:inputParameter>
+        <operaton:outputParameter name="whatsappMessageId">${messageId}</operaton:outputParameter>
+        <operaton:outputParameter name="whatsappContact">${recipient}</operaton:outputParameter>
+      </operaton:inputOutput>
+    </operaton:connector>
+  </bpmn:extensionElements>
+</bpmn:serviceTask>
+<bpmn:intermediateCatchEvent id="replyReceived" name="Reply received">
+  <bpmn:messageEventDefinition messageRef="reply"/>
+</bpmn:intermediateCatchEvent>
+<!-- then branch on ${execution.getVariable('whatsappReplyPayload') == 'confirm'} -->
+```
+
+The output parameters matter for the inbound side: a reply is correlated to the instances whose process variable `whatsappContact` (`contact-variable`) equals the sender's number, and a status update to the instances whose `whatsappMessageId` (`message-id-variable`) equals the id of the message. `recipient` is the number as WhatsApp reports it, which is what its webhook reports as sender, so use it rather than the number you passed in.
+
+Delegate (same parameters as input parameters; results as variables `<resultPrefix><Name>`, prefix `whatsapp` by default, which are `whatsappMessageId`, `whatsappRecipient` and `whatsappMessageStatus`):
+
+```xml
+<bpmn:serviceTask id="confirm" name="Send confirmation" operaton:delegateExpression="${whatsappDelegate}">
+  <bpmn:extensionElements>
+    <operaton:inputOutput>
+      <operaton:inputParameter name="to">${whatsappContact}</operaton:inputParameter>
+      <operaton:inputParameter name="text">Thank you, your appointment is confirmed.</operaton:inputParameter>
+    </operaton:inputOutput>
+  </bpmn:extensionElements>
+</bpmn:serviceTask>
+```
+
+Without Spring, use `operaton:class="io.github.kthoms.operaton.connector.whatsappbusiness.delegate.WhatsappDelegate"`. The delegate reads only the parameters below from its local variables and leaves other local variables alone; a local variable named `token`, `accessToken`, `password`, `secret`, `appSecret`, `url`, `baseUrl`, `phoneNumberId`, `apiVersion` or `webhookVerifyToken` (any case) fails the task, because those are configuration.
+
+### Call parameters
+
+| Parameter | Required | Meaning |
+|---|---|---|
+| `to` | yes | Recipient in international format: digits with an optional leading `+`, 7 to 15 digits, no spaces. |
+| `template` | one of `template` / `text` | The name of an approved template: lower-case letters, digits and `_`. |
+| `language` | with `template` | The template's language code, `en` or `en_US`. |
+| `bodyParameters` | no | A list of up to 50 texts (each 1 to 1024 characters) for `{{1}}`, `{{2}}`, ... of the body. |
+| `headerParameters` | no | A list of at most one text for a text header. |
+| `quickReplyPayloads` | no | A list of up to 10 payloads (each up to 256 characters); entry *n* is the payload of quick-reply button *n*. The customer's tap arrives as the reply's `whatsappReplyPayload`. |
+| `text` | one of `template` / `text` | A free-form text of 1 to 4096 characters, only deliverable inside the 24-hour window. |
+| `previewUrl` | no | With `text`: render a link preview (`true` or `false`, default `false`). |
+| `idempotencyKey` | no | Up to 200 characters. Calls with the same key and the same message send once; the same key with a different message fails. The delegate defaults it to `<execution id>:<activity id>`. |
+| `bpmnErrorOn` | no | A list or comma-separated text of non-retryable error kinds that are thrown as a BPMN error `WHATSAPP_<KIND>`: `AUTHENTICATION`, `INVALID_REQUEST`, `RECIPIENT`, `OUTSIDE_WINDOW`, `TEMPLATE`, `OTHER`. A retryable kind is refused here. |
+| `resultPrefix` | no | Delegate only: prefix of the result variables (default `whatsapp`). |
+
+Exactly one of `template` and `text` is required. Unknown parameters fail the connector task. Parameters that do not fit the kind of message (`language` with `text`, `previewUrl` with `template`) fail it too.
+
+### Results
+
+| Connector output / delegate variable | Meaning |
+|---|---|
+| `messageId` / `whatsappMessageId` | The id of the message (`wamid...`). |
+| `recipient` / `whatsappRecipient` | The `wa_id` WhatsApp resolved the recipient to. |
+| `messageStatus` / `whatsappMessageStatus` | The `message_status` of the answer, for example `accepted`. |
+
+### Errors
+
+| Kind | HTTP / Graph codes | Retryable | Meaning |
+|---|---|---|---|
+| `RATE_LIMITED` | 429; 4, 80007, 130429, 131048, 131056 | yes | Throttled. The call itself retries up to `max-retries` times, waiting `Retry-After` (else `retry-delay`) but never more than `max-retry-wait`; a longer wait fails the step at once so the job retry takes over. |
+| `TEMPORARY` | 5xx; 1, 2, 131000 | yes | A failure on Meta's side. Not retried inside the call (the message may have been accepted); the job retry decides. |
+| `AUTHENTICATION` | 401; 0, 10, 190, 200 to 299 | no | The token is invalid, expired or lacks a permission. |
+| `INVALID_REQUEST` | 400; 100, 131008, 131009 | no | A malformed request. |
+| `RECIPIENT` | 131026, 131030 | no | The recipient cannot receive the message (not on WhatsApp, or not in the allowed list of a test number). |
+| `OUTSIDE_WINDOW` | 131047 | no | A free-form message outside the 24-hour window. |
+| `TEMPLATE` | 132000 to 132099 | no | The template does not exist, is not approved or its parameters do not match. |
+| `OTHER` | anything else | no | |
+
+Every failure throws `WhatsappApiException` (kind, HTTP status, Graph code, `fbtrace_id` in the message) so the job fails visibly with the job's retries and an incident; kinds named in `bpmnErrorOn` throw a `BpmnError` instead. An exception message never contains the access token, the app secret or the verify token; the text of Meta's error is cut to 300 characters and cleaned of the configured secrets.
+
+### Inbound events
+
+What the webhook correlates, and the variables it sets (all `String` unless noted; texts over `string-variable-limit` are stored as JSON object values, which need Spin JSON, else the event is dropped with an error log):
+
+| Event | Message name | Correlated to | Variables |
+|---|---|---|---|
+| Customer message | `reply-message-name` (`whatsappReply`) | instances with `contact-variable` = sender | `whatsappReplyType` (`text`, `button`, `interactive`, `image`, ...), `whatsappReplyText` (the text, button text or chosen title), `whatsappReplyPayload` (quick-reply payload or chosen option id), `whatsappReplyMessageId`, `whatsappReplyTo` (id of the message answered), `whatsappReplyTimestamp` (`Long`, epoch seconds). A variable the event has no value for is not set. |
+| Status update | `status-message-name` (`whatsappStatus`) | instances with `message-id-variable` = message id | `whatsappStatus` (`sent`, `delivered`, `read`, `failed`, `deleted`), `whatsappStatusTimestamp` (`Long`), `whatsappStatusErrorCode` and `whatsappStatusErrorTitle` of a failed message. |
+
+How a delivery is answered: `200` handled, also for an event no execution waits for (logged at `INFO`) and for one that can never be stored (logged at `ERROR`), so that Meta stops resending it; `400` signed but not a WhatsApp Business notification, or an event without id or sender; `401` missing or wrong signature; `413` body over 3 MiB; `503` a temporary engine problem such as a concurrent update (Meta retries); `500` any other failure. The handshake answers `403` for a wrong token or mode and `400` for a challenge that is not 1 to 256 characters of letters, digits, `.`, `_`, `~`, `-`.
+
+## Configuration
+
+Plugin properties are the setters of `WhatsappBusinessConfig`; the starter binds the same names under `operaton.extensions.connector.whatsapp-business.*`. Invalid values stop the engine at startup with a message that names the setting.
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `enabled` | boolean | `true` | Spring Boot only: whether the auto-configuration is active. |
+| `access-token` | String | | **Required.** The access token of the WhatsApp Business account. Never defaulted, never logged. |
+| `phone-number-id` | String | | **Required.** The id of the business phone number (digits). |
+| `business-account-id` | String | | The id of the WhatsApp Business account (digits); informational. |
+| `api-version` | String | `v21.0` | The Graph API version, `v<major>.<minor>`. |
+| `base-url` | String | `https://graph.facebook.com` | The API host. Set from configuration only: a call never takes a host from a process variable. Plain `http` is refused unless the host is `localhost`, `127.0.0.1` or `[::1]`, or `allow-insecure-http` is on. Redirects are not followed. |
+| `allow-insecure-http` | boolean | `false` | Allows plain `http` to a non-loopback host, for a proxy in a trusted network. The token then travels unencrypted. |
+| `connect-timeout` | Duration | `5s` | Connection setup, above 0 up to 10 minutes. |
+| `request-timeout` | Duration | `15s` | One attempt until the answer is read completely, above 0 up to 10 minutes. |
+| `max-call-duration` | Duration | `45s` | The whole call including retries and waits; at least `request-timeout`, up to 10 minutes. |
+| `max-retries` | int | `2` | How often a rate-limited (429) call is repeated, 0 to 10. |
+| `retry-delay` | Duration | `1s` | The wait before a retry when the answer has no `Retry-After`, 0 up to 10 minutes. |
+| `max-retry-wait` | Duration | `30s` | The longest `Retry-After` waited for, 0 up to 10 minutes; a longer one fails the call at once. |
+| `string-variable-limit` | int | `2000` | The longest text stored in a string variable, 1 to 4000 (2000 is the Oracle column width, 4000 the width of the other databases). A longer reply is stored as a JSON object value. |
+| `app-secret` | String | | The app secret of the Meta app: the HMAC key of `X-Hub-Signature-256`. Required with `webhook-verify-token` for the webhook; setting only one fails startup. |
+| `webhook-verify-token` | String | | The verify token entered in the Meta app dashboard. |
+| `reply-message-name` | String | `whatsappReply` | The BPMN message name of customer replies; no whitespace, up to 100 characters. |
+| `status-message-name` | String | `whatsappStatus` | The BPMN message name of status updates. |
+| `contact-variable` | String | `whatsappContact` | The process variable that holds the contact's number. |
+| `message-id-variable` | String | `whatsappMessageId` | The process variable that holds a sent message's id. |
+| `max-event-age` | Duration | `0` (off) | Events older than this, by the timestamp WhatsApp reports, are acknowledged and ignored; up to 30 days. |
+| `remembered-events` | int | `10000` | How many event ids are remembered to drop duplicate deliveries, 1 to 1,000,000. |
+| `webhook.enabled` | boolean | `false` | Spring Boot only: expose the webhook endpoint. Off by default: it needs a public URL and the app secret. |
+| `webhook.path` | String | `/operaton-whatsapp-business/webhook` | Spring Boot only: the path of the endpoint. |
+
+## Compatibility
+
+Verified in CI against these Operaton versions (from `extension.yml`):
+
+| Operaton | Verified with |
+|---|---|
+| 2.0 | 2.0.x (latest patch) |
+| 2.1 | 2.1.x (latest patch) |
+| 2.2 | 2.2.x (latest patch) |
+
+The tests run against a stub of the Graph API (see Development), shaped after the documented API of version `v21.0`.
+
+## Example
+
+[`example/`](example/): an appointment process sends a template message with *Confirm* and *Cancel* buttons, waits a day for the reply, sends a text confirmation for *Confirm* and asks the front desk to call the patient otherwise. WireMock plays the Graph API; the integration test plays Meta's signed webhook against the running application. Run it from the extension's root with its own `./mvnw`, see its [README](example/README.md).
+
+## Development
+
+```bash
+cd connectors/whatsapp-business   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
+./mvnw -B -pl whatsapp-business-connector,whatsapp-business-connector-spring-boot-starter -am verify -Doperaton.version=2.2.2   # one Operaton version
+```
+
+### Tests
+
+The engine tests deploy BPMN models that use the connector, the delegate and the webhook on an embedded engine (in-memory H2) with the plugin registered. No emulator or image of the WhatsApp Business Cloud API exists, so the Graph API is a protocol-level stub (WireMock); the request and answer shapes follow the [Cloud API reference](https://developers.facebook.com/docs/whatsapp/cloud-api/reference/messages) and the webhook payloads the [payload examples](https://developers.facebook.com/docs/whatsapp/cloud-api/webhooks/payload-examples) of Meta's documentation, with throwaway numbers, ids and secrets. Deliveries are signed in the tests with the algorithm of the documentation (HMAC-SHA256 of the raw body, `sha256=` prefix). Three rounds: the happy path (template, text, delegate, button, text and interactive replies, statuses), bad input (parameters, signatures, body one byte over the cap, malformed deliveries, stale events, hostile handshake challenges, invalid settings at the boundaries) and failures (429 with and without `Retry-After`, 5xx, stalled and dribbling answers, an answer over the cap, an incident after the retries, a retried job that does not send twice, a concurrent update answered `503`).
+
+### Design notes and best-guess decisions
+
+- **Dependencies**: only the JDK `HttpClient`; the JSON reader and writer and `LongText` are copies of the helpers of `connectors/telegram` (header kept, see `NOTICE`). Test dependencies: WireMock (Apache-2.0), the Operaton test and Spin modules (Apache-2.0), JUnit (EPL-2.0), AssertJ (Apache-2.0), H2 (MPL-2.0/EPL-1.0, test only), Logback (EPL-1.0/LGPL-2.1, test only).
+- **One account per engine.** The issue lists one phone number id and one account; several numbers (CFG-6) are not modelled. A second number needs a second engine.
+- **The connector id is `whatsapp-business-send`** (`<name>-<operation>`); sending is the only outbound operation of the issue. A delegate offers the same operation.
+- **Correlation keys are process variables** (`whatsappContact`, `whatsappMessageId`), set by an output mapping, so the model states what a message waits for. Correlation is to waiting executions only (`executionsOnly`, through `MessageCorrelationBuilderImpl`, the only place that uses an Operaton implementation class besides the plugin base class, as in `connectors/sms`); a reply with nobody waiting starts nothing even when a message start event has the same name. `correlateAll` is used: two instances waiting for the same number both continue.
+- **No signed timestamp.** Meta signs the body but defines no replay window. Replays are met by the duplicate check (the ids of the last `remembered-events` events, in memory, lost on restart); `max-event-age` additionally ignores events whose own timestamp is old. After a restart a replay of a delivery older than the process's wait can correlate again; keep `max-event-age` on if replays matter.
+- **Body cap 3 MiB**: Meta's documentation states payloads of up to 3 MB; this is an assumption taken from it, not a value tested against Meta.
+- **Idempotency in memory.** Meta offers no idempotency key, so the connector's memory of confirmations (keyed by `idempotencyKey`) is the guard against a double send on a job retry in the same JVM; the limits are stated in [When to use](#when-to-use).
+- **Retries.** Only 429 is retried inside the call; the error codes in the table above are the ones listed in Meta's error documentation at the time of writing, `OTHER` catches the rest.
+- **Media** is never fetched, so there is no SSRF surface from media URLs. A media reply carries its type only.
+- **Status updates per status** (see When to use) is how Meta delivers them; filtering a status in the extension would hide events from the model.
+- **The base URL is configurable** for tests and proxies; it is configuration, never a call input.

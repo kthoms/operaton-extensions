@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_wa" targetNamespace="http://operaton.org/extensions/whatsapp-business/test">
+  <bpmn:message id="replyMessage" name="whatsappReply"/>
+  <bpmn:message id="statusMessage" name="whatsappStatus"/>
+  <bpmn:process id="wa-roundtrip" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="send" name="send">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="to">${to}</operaton:inputParameter>
+            <operaton:inputParameter name="template">${template}</operaton:inputParameter>
+            <operaton:inputParameter name="language">${language}</operaton:inputParameter>
+            <operaton:inputParameter name="bodyParameters">${bodyParameters}</operaton:inputParameter>
+            <operaton:inputParameter name="quickReplyPayloads">${quickReplyPayloads}</operaton:inputParameter>
+            <operaton:inputParameter name="text">${text}</operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorOn">${bpmnErrorOn}</operaton:inputParameter>
+            <operaton:inputParameter name="idempotencyKey">${execution.id}:${execution.currentActivityId}</operaton:inputParameter>
+            <operaton:outputParameter name="whatsappMessageId">${messageId}</operaton:outputParameter>
+            <operaton:outputParameter name="whatsappContact">${recipient}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>whatsapp-business-send</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:intermediateCatchEvent id="awaitReply"><bpmn:messageEventDefinition messageRef="replyMessage"/></bpmn:intermediateCatchEvent>
+    <bpmn:intermediateCatchEvent id="awaitStatus"><bpmn:messageEventDefinition messageRef="statusMessage"/></bpmn:intermediateCatchEvent>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="send"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="send" targetRef="awaitReply"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="awaitReply" targetRef="awaitStatus"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="awaitStatus" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>
