@@ -46,8 +46,17 @@ public class BigqueryConnectionConfig {
     /** Default cap of the JSON text of a query result: 1 MiB. */
     public static final long DEFAULT_MAX_RESULT_BYTES = 1L << 20;
 
-    /** The largest result or insert cap that can be configured: 64 MiB, the text is held in memory. */
+    /** The largest result cap that can be configured: 64 MiB, the text is held in memory. */
     public static final long MAX_BYTES_CEILING = 64L << 20;
+
+    /**
+     * Ceiling of {@code max-insert-bytes}: the request size limit of {@code tabledata.insertAll}, see
+     * https://cloud.google.com/bigquery/quotas#streaming_inserts.
+     */
+    public static final long MAX_INSERT_BYTES_CEILING = 10L << 20;
+
+    /** Ceiling of the HTTP timeouts, which the HTTP client takes as an int of milliseconds (about 24 days). */
+    static final Duration MAX_HTTP_TIMEOUT = Duration.ofMillis(Integer.MAX_VALUE);
 
     /** The most rows one insert call may carry (the limit of the streaming API is 50,000 rows per request). */
     public static final int MAX_INSERT_ROWS_CEILING = 10_000;
@@ -381,7 +390,10 @@ public class BigqueryConnectionConfig {
                     + defaultRowLimit + ") and " + ROW_LIMIT_CEILING + ", was " + maxRowLimit);
         }
         checkBytes(where, "max-result-bytes", maxResultBytes);
-        checkBytes(where, "max-insert-bytes", maxInsertBytes);
+        if (maxInsertBytes < 1 || maxInsertBytes > MAX_INSERT_BYTES_CEILING) {
+            throw new BigqueryConnectorException(where + "max-insert-bytes must be between 1 and "
+                    + MAX_INSERT_BYTES_CEILING + " (the 10 MB request limit of insertAll), was " + maxInsertBytes);
+        }
         if (maxInsertRows < 1 || maxInsertRows > MAX_INSERT_ROWS_CEILING) {
             throw new BigqueryConnectorException(where + "max-insert-rows must be between 1 and "
                     + MAX_INSERT_ROWS_CEILING + ", was " + maxInsertRows);
@@ -391,6 +403,14 @@ public class BigqueryConnectionConfig {
         checkPositive(where, "connect-timeout", connectTimeout);
         checkPositive(where, "read-timeout", readTimeout);
         checkPositive(where, "retry-delay", retryDelay);
+        if (connectTimeout.compareTo(MAX_HTTP_TIMEOUT) > 0) {
+            throw new BigqueryConnectorException(where + "connect-timeout must be at most " + MAX_HTTP_TIMEOUT
+                    + " (2147483647 ms), was " + connectTimeout);
+        }
+        if (readTimeout.compareTo(MAX_HTTP_TIMEOUT) > 0) {
+            throw new BigqueryConnectorException(where + "read-timeout must be at most " + MAX_HTTP_TIMEOUT
+                    + " (2147483647 ms), was " + readTimeout);
+        }
         if (maxCallDuration.compareTo(jobTimeout) < 0) {
             throw new BigqueryConnectorException(where + "max-call-duration (" + maxCallDuration
                     + ") must be at least job-timeout (" + jobTimeout + ")");

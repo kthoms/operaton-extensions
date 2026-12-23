@@ -111,9 +111,9 @@ public final class BigqueryConnection {
                 .setTotalTimeoutDuration(config.getMaxCallDuration())
                 .build();
         // records the Retry-After of every answer, which a BigQueryException does not carry (see retrying(...))
-        HttpTransportOptions transport = RetryAfter.transportOptions(
-                Math.toIntExact(config.getConnectTimeout().toMillis()),
-                Math.toIntExact(config.getReadTimeout().toMillis()));
+        HttpTransportOptions transport =
+                RetryAfter.transportOptions((int) config.getConnectTimeout().toMillis(), (int)
+                        config.getReadTimeout().toMillis());
         BigQueryOptions.Builder builder = BigQueryOptions.newBuilder()
                 .setProjectId(config.getProjectId())
                 .setCredentials(credentials)
@@ -499,9 +499,11 @@ public final class BigqueryConnection {
             Job job;
             boolean created = true;
             try {
-                job = retrying(operation, overall, () -> bigquery.create(JobInfo.of(jobId, configuration)));
+                job = retrying(operation, overall, () -> createJob(jobId, configuration));
             } catch (BigQueryException e) {
-                if (e.getCode() != 409 || base == null) {
+                // also without a key: the random id is this call's own, so a 409 on a repeated create is the
+                // earlier attempt of this very call whose answer was lost
+                if (e.getCode() != 409) {
                     throw failure(operation, jobName, e);
                 }
                 // jobs.get needs the job's location unless it is US or EU: the configured one, else the one BigQuery
@@ -525,7 +527,11 @@ public final class BigqueryConnection {
                             + " connection '" + name + "' to the location of the datasets (for example europe-west3)");
                 }
                 if (job == null) {
-                    throw failure(operation, jobName, e);
+                    throw new BigqueryConnectorException(
+                            operation + ": job " + jobName + " already exists (HTTP 409) but BigQuery does not find it"
+                                    + " in location " + location + "; the job may belong to another location, check"
+                                    + " 'location' of connection '" + name + "'",
+                            e);
                 }
                 created = false;
                 LOG.info(
@@ -540,7 +546,7 @@ public final class BigqueryConnection {
             if (error == null) {
                 return new JobRun(job, !created);
             }
-            if (created) {
+            if (created || base == null) {
                 throw jobFailure(operation, job);
             }
             LOG.info(
@@ -553,6 +559,22 @@ public final class BigqueryConnection {
         throw new BigqueryConnectorException(operation + ": the " + MAX_JOB_ATTEMPTS
                 + " job ids of this idempotency key all ended with an error; the earlier jobs' errors are in the"
                 + " BigQuery job history (job ids start with " + base + ")");
+    }
+
+    /**
+     * {@code BigQuery.create} answers a 409 by looking the job up itself and throws a raw
+     * {@link NullPointerException} when that lookup finds nothing (for example a job in another location); that is
+     * turned back into the 409 it stands for, so that the caller's reuse handling names the problem.
+     */
+    private Job createJob(JobId jobId, com.google.cloud.bigquery.JobConfiguration configuration) {
+        try {
+            return bigquery.create(JobInfo.of(jobId, configuration));
+        } catch (NullPointerException e) {
+            throw new BigQueryException(
+                    409,
+                    "Already Exists: Job " + jobId.getJob() + " (the client library found no job under that id)",
+                    e);
+        }
     }
 
     /**

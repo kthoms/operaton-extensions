@@ -115,6 +115,16 @@ class BigqueryConnectionConfigTest {
     }
 
     @Test
+    void theInsertCapStopsAtTheInsertAllRequestLimitAndTheHttpTimeoutsFitAnInt() {
+        accepts(c -> c.setMaxInsertBytes(10L << 20));
+        rejects(c -> c.setMaxInsertBytes((10L << 20) + 1), "max-insert-bytes must be between 1 and 10485760");
+        accepts(c -> c.setReadTimeout(Duration.ofMillis(Integer.MAX_VALUE)));
+        accepts(c -> c.setConnectTimeout(Duration.ofMillis(Integer.MAX_VALUE)));
+        rejects(c -> c.setReadTimeout(Duration.ofMillis(Integer.MAX_VALUE + 1L)), "read-timeout must be at most");
+        rejects(c -> c.setConnectTimeout(Duration.ofDays(30)), "connect-timeout must be at most");
+    }
+
+    @Test
     void theCallDurationIsAtLeastTheJobTimeout() {
         accepts(c -> {
             c.setJobTimeout(Duration.ofSeconds(30));

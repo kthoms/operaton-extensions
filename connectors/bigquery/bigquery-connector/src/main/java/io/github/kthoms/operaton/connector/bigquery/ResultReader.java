@@ -157,9 +157,11 @@ final class ResultReader {
                 HttpRequest request = requests.buildGetRequest(new GenericUrl(url.toString()));
                 request.setThrowExceptionOnExecuteError(false);
                 request.setNumberOfRetries(0);
+                // at least 1 ms: 0 means no timeout to the HTTP client
                 request.setConnectTimeout(
-                        (int) Math.min(config.getConnectTimeout().toMillis(), remaining.toMillis()));
-                request.setReadTimeout((int) Math.min(config.getReadTimeout().toMillis(), remaining.toMillis()));
+                        (int) Math.max(1, Math.min(config.getConnectTimeout().toMillis(), remaining.toMillis())));
+                request.setReadTimeout(
+                        (int) Math.max(1, Math.min(config.getReadTimeout().toMillis(), remaining.toMillis())));
                 HttpResponse response = request.execute();
                 try {
                     int status = response.getStatusCode();

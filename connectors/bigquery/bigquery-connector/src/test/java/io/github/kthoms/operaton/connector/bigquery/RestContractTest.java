@@ -763,6 +763,74 @@ class RestContractTest {
         }
     }
 
+    @Test
+    void aKeylessCreateRepeatedAfterALostAnswerReusesItsOwnJob() {
+        wm.stubFor(createJob()
+                .inScenario("lost")
+                .whenScenarioStateIs(com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED)
+                .willReturn(error(503, "backendError", "unavailable"))
+                .willSetStateTo("created"));
+        wm.stubFor(createJob()
+                .inScenario("lost")
+                .whenScenarioStateIs("created")
+                .willReturn(error(409, "duplicate", "Already Exists: Job " + PROJECT + ":EU.x")));
+        wm.stubFor(getJob().willReturn(foundJob("DONE", "query", queryStatistics(), null)));
+        wm.stubFor(queryResults()
+                .willReturn(results("1", "{\"name\":\"n\",\"type\":\"INTEGER\"}", "{\"f\":[{\"v\":\"1\"}]}")));
+        try (BigqueryConnectionRegistry registry = registry(c -> c.setMaxRetries(1))) {
+            Map<String, Object> result = run(registry, BigqueryAction.QUERY, Map.of("query", "SELECT 1 AS n"));
+
+            assertThat(result.get("jobReused")).isEqualTo(true);
+            assertThat(result.get("rowsJson")).isEqualTo("[{\"n\":1}]");
+        }
+        List<LoggedRequest> posts = wm.findAll(postRequestedFor(urlPathEqualTo(JOBS)));
+        assertThat(posts).hasSize(2);
+        assertThat(posts.get(1).getBodyAsString()).contains(jobIdOf(posts.get(0)));
+    }
+
+    private static String jobIdOf(LoggedRequest request) {
+        java.util.regex.Matcher m =
+                java.util.regex.Pattern.compile("\"jobId\":\"([^\"]+)\"").matcher(request.getBodyAsString());
+        assertThat(m.find()).isTrue();
+        return m.group(1);
+    }
+
+    @Test
+    void aConflictWhoseJobIsNotFoundInTheKnownLocationSaysTheLocationMayBeWrong() {
+        String id = loadJob(0);
+        wm.stubFor(createJob().willReturn(error(409, "duplicate", "Already Exists: Job " + id)));
+        wm.stubFor(getJobWithId(id).willReturn(error(404, "notFound", "Not found: Job " + id)));
+        try (BigqueryConnectionRegistry registry = registry(null)) {
+            assertThatThrownBy(() -> run(registry, BigqueryAction.LOAD, loadParams()))
+                    .isInstanceOf(BigqueryConnectorException.class)
+                    .hasMessageContaining("job " + id + " already exists")
+                    .hasMessageContaining("may belong to another location");
+        }
+    }
+
+    @Test
+    void anAnswerWithResultRowsThatIsNotJsonOrNotAnObjectOrNotCompleteFailsNamingWhatWasWrong() {
+        wm.stubFor(createJob().willReturn(createdJob("DONE", "query", queryStatistics(), null)));
+        try (BigqueryConnectionRegistry registry = registry(null)) {
+            wm.stubFor(queryResults().willReturn(json(200, "{\"jobComplete\": ")));
+            assertThatThrownBy(() -> run(registry, BigqueryAction.QUERY, Map.of("query", "SELECT 1")))
+                    .hasMessageContaining("is not valid JSON");
+
+            wm.stubFor(queryResults().willReturn(json(200, "[1,2]")));
+            assertThatThrownBy(() -> run(registry, BigqueryAction.QUERY, Map.of("query", "SELECT 1")))
+                    .hasMessageContaining("is not a JSON object");
+
+            wm.stubFor(queryResults().willReturn(json(200, "this is not json")));
+            assertThatThrownBy(() -> run(registry, BigqueryAction.QUERY, Map.of("query", "SELECT 1")))
+                    .hasMessageMatching("(?s).*is not (valid JSON|a JSON object).*");
+
+            wm.stubFor(queryResults().willReturn(json(200, "{\"jobComplete\":false}")));
+            assertThatThrownBy(() -> run(registry, BigqueryAction.QUERY, Map.of("query", "SELECT 1")))
+                    .hasMessageContaining("reports job")
+                    .hasMessageContaining("as not complete");
+        }
+    }
+
     // ------------------------------------------------------------------------------------------ Retry-After
 
     @Test
