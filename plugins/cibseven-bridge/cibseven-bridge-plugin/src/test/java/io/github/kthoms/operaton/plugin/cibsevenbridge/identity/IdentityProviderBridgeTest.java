@@ -12,6 +12,7 @@ import io.github.kthoms.operaton.plugin.cibsevenbridge.core.Adapter;
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.Bridge;
 import java.util.List;
 import org.cibseven.bpm.engine.impl.context.Context;
+import org.cibseven.bpm.engine.impl.identity.WritableIdentityProvider;
 import org.cibseven.bpm.engine.impl.interceptor.CommandExecutor;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -317,5 +318,39 @@ class IdentityProviderBridgeTest {
         assertThatThrownBy(cfg::buildProcessEngine)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("declares the session type java.lang.String");
+    }
+
+    /** A session type that is a CIB seven writable identity provider (no instance is ever needed). */
+    private interface WritableSession extends WritableIdentityProvider {}
+
+    @Test
+    void aWritableSessionTypeFailsTheEngineBuild() {
+        CibsevenBridgePlugin bridge = new CibsevenBridgePlugin();
+        bridge.setForeignPlugins(List.of(new org.cibseven.bpm.engine.impl.cfg.AbstractProcessEnginePlugin() {
+            @Override
+            public void preInit(org.cibseven.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl foreign) {
+                foreign.setIdentityProviderSessionFactory(
+                        new org.cibseven.bpm.engine.impl.interceptor.SessionFactory() {
+                            @Override
+                            public Class<?> getSessionType() {
+                                return WritableSession.class;
+                            }
+
+                            @Override
+                            public org.cibseven.bpm.engine.impl.interceptor.Session openSession() {
+                                throw new AssertionError("never opened");
+                            }
+                        });
+            }
+        }));
+        StandaloneInMemProcessEngineConfiguration cfg = new StandaloneInMemProcessEngineConfiguration();
+        cfg.setProcessEngineName("identity-writable");
+        cfg.setJdbcUrl("jdbc:h2:mem:identity-writable;DB_CLOSE_DELAY=1000");
+        cfg.setJobExecutorActivate(false);
+        cfg.setProcessEnginePlugins(List.of(bridge));
+        assertThatThrownBy(cfg::buildProcessEngine)
+                .isInstanceOf(UnsupportedOperationException.class)
+                .hasMessage("not implemented in the CIB seven bridge: writable identity providers ("
+                        + WritableSession.class.getName() + ")");
     }
 }

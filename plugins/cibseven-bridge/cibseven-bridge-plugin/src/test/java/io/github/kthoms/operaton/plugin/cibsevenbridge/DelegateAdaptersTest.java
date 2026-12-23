@@ -98,6 +98,8 @@ class DelegateAdaptersTest {
         beans.put("labelCaseExecutionListener", new LabelCaseExecutionListener());
         beans.put("labelCaseVariableListener", new LabelCaseVariableListener());
         beans.put("labelDelegate", new LabelDelegate());
+        beans.put("plainDelegate", new reference.PlainOperatonDelegate());
+        beans.put("plainCaseListener", new reference.PlainOperatonCaseListener());
         return beans;
     }
 
@@ -177,6 +179,36 @@ class DelegateAdaptersTest {
         // the shared bean keeps the field of its last injection, exactly as with Operaton's own delegate expressions
         String plain = startWithName("delegateExpressionPlain");
         assertThat(runtime.getVariable(plain, "greeting")).isEqualTo("Hey Ada");
+    }
+
+    @Test
+    void operatonDelegateExpressionKeepsItsStringAndExpressionFields() {
+        deploy("plain.bpmn", around("plainFields", """
+                <serviceTask id="work" camunda:delegateExpression="${plainDelegate}">
+                  <extensionElements>
+                    <camunda:field name="fixed" stringValue="S"/>
+                    <camunda:field name="computed">
+                      <camunda:expression>${name}</camunda:expression>
+                    </camunda:field>
+                  </extensionElements>
+                </serviceTask>
+                """));
+
+        String id = startWithName("plainFields");
+
+        assertThat(runtime.getVariable(id, "plain")).isEqualTo("S/Ada");
+    }
+
+    @Test
+    void operatonCaseListenerDelegateExpressionKeepsItsStringAndExpressionFields() {
+        runCase("plainCase", """
+                <camunda:caseExecutionListener event="create" delegateExpression="${plainCaseListener}">
+                  <camunda:field name="fixed" stringValue="S"/>
+                  <camunda:field name="computed"><camunda:expression>${'E'}</camunda:expression></camunda:field>
+                </camunda:caseExecutionListener>
+                """);
+
+        assertThat(Recorder.events()).containsExactly("plain:S/E");
     }
 
     @Test

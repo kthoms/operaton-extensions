@@ -7,6 +7,7 @@ package io.github.kthoms.operaton.plugin.cibsevenbridge.internal;
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.Bridge;
 import java.util.ArrayList;
 import java.util.List;
+import org.operaton.bpm.engine.ProcessEngineException;
 import org.operaton.bpm.engine.impl.bpmn.parser.FieldDeclaration;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.impl.context.Context;
@@ -56,17 +57,31 @@ final class ForeignCallbacks {
      * loaders the engine uses for delegate classes, in its order ({@code ReflectUtil.loadClass}: the configuration's
      * class loader, the thread context class loader, the engine's own), but without initializing it: deploying never
      * runs a delegate's static initializer, with or without the bridge. A class that cannot be found then is left to
-     * Operaton (it fails or succeeds there exactly as without the bridge), logged at INFO naming the element.
+     * Operaton (it fails or succeeds there exactly as without the bridge), logged at INFO naming the element. A class
+     * that is found but cannot be linked ({@link LinkageError}: a type it needs is missing, typically a CIB seven type
+     * the bridge does not provide) fails the deployment with a {@link ProcessEngineException} naming the element, the
+     * class and the missing type.
+     *
+     * @throws ProcessEngineException when the class is found but a type it needs is missing
      */
     static boolean isForeignClass(String className, Kind kind, String elementId) {
         Throwable firstFailure = null;
         for (ClassLoader loader : engineClassLoaders()) {
             try {
                 return kind.matches(Class.forName(className, false, loader));
-            } catch (ClassNotFoundException | LinkageError notHere) {
+            } catch (ClassNotFoundException notHere) {
                 if (firstFailure == null) {
                     firstFailure = notHere;
                 }
+            } catch (LinkageError linkage) {
+                String missing = linkage instanceof NoClassDefFoundError && linkage.getMessage() != null
+                        ? linkage.getMessage().replace('/', '.')
+                        : linkage.toString();
+                throw new ProcessEngineException(
+                        "CIB seven bridge: class " + className + " of element " + elementId
+                                + " cannot be linked at deployment, a type it needs is missing: " + missing
+                                + "; the CIB seven bridge does not provide it",
+                        linkage);
             }
         }
         LOG.info(

@@ -15,11 +15,15 @@ import org.operaton.bpm.engine.impl.interceptor.SessionFactory;
  * The identity provider session factory a CIB seven plugin installs ({@code setIdentityProviderSessionFactory}), as
  * Operaton's: its session type is Operaton's {@link ReadOnlyIdentityProvider} (the key Operaton opens the provider
  * by), and every session it opens is a {@link IdentityProviderAdapter} over the CIB seven provider. A CIB seven
- * session type that is not a read-only identity provider, or a session that is not one, fails loudly: Operaton would
+ * session type that is not a read-only identity provider, a writable one (not implemented), or a session that is
+ * not one, fails loudly: Operaton would
  * otherwise cast it to its provider type in a later command.
  */
 public final class IdentityProviderSessionFactory
         implements SessionFactory, Adapter<org.cibseven.bpm.engine.impl.interceptor.SessionFactory> {
+
+    private static final String WRITABLE_IDENTITY_PROVIDER =
+            "org.cibseven.bpm.engine.impl.identity.WritableIdentityProvider";
 
     private final org.cibseven.bpm.engine.impl.interceptor.SessionFactory delegate;
 
@@ -47,7 +51,31 @@ public final class IdentityProviderSessionFactory
                     + " declares the session type " + (foreignType == null ? "null" : foreignType.getName())
                     + ", not a CIB seven ReadOnlyIdentityProvider");
         }
+        if (isWritableIdentityProvider(foreignType)) {
+            throw new UnsupportedOperationException(
+                    "not implemented in the CIB seven bridge: writable identity providers (" + foreignType.getName()
+                            + ")");
+        }
         return ReadOnlyIdentityProvider.class;
+    }
+
+    /**
+     * Whether the type is, or implements, CIB seven's {@code WritableIdentityProvider}. The bridge does not provide that
+     * type, so it is matched by name; a provider that implements it was compiled against the real CIB seven engine.
+     */
+    private static boolean isWritableIdentityProvider(Class<?> type) {
+        if (type == null) {
+            return false;
+        }
+        if (WRITABLE_IDENTITY_PROVIDER.equals(type.getName())) {
+            return true;
+        }
+        for (Class<?> parent : type.getInterfaces()) {
+            if (isWritableIdentityProvider(parent)) {
+                return true;
+            }
+        }
+        return isWritableIdentityProvider(type.getSuperclass());
     }
 
     @Override
