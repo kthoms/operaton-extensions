@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_bigquery-insert-without-job" targetNamespace="http://operaton.org/extensions/bigquery/test">
+  <bpmn:process id="bigquery-insert-without-job" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="insert" name="insert audit row">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+          <operaton:inputParameter name="dataset">${dataset}</operaton:inputParameter>
+          <operaton:inputParameter name="table">audit</operaton:inputParameter>
+          <operaton:inputParameter name="rows">${rows}</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>bigquery-insert</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="insert"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="insert" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>
