@@ -27,15 +27,15 @@ cd connectors/iso20022                                # the extension's root, wi
 docker compose -f example/compose.yaml up -d --wait   # PostgreSQL 5432 (operaton/operaton/operaton)
 ./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
 ./mvnw -pl example spring-boot:run
-# Cockpit / Tasklist: http://localhost:8080 (demo / demo)
+# Cockpit / Tasklist: http://localhost:8080 (demo / demo; alice / alice and bob / bob, the password is the user id: throwaway users for local runs only)
 ```
 
 ## Walkthrough
 
-Happy path: start the process (REST API, unauthenticated in this demo: use it for local runs only):
+Happy path: start the process (the REST API is unauthenticated in this demo, it listens on 127.0.0.1 only: use it for local runs only, and do not set `SERVER_ADDRESS` to a public address, because the seeded users have trivial passwords):
 
 ```bash
-curl -u demo:demo -H 'Content-Type: application/json' \
+curl -H 'Content-Type: application/json' \
   http://localhost:8080/engine-rest/process-definition/key/month-end-payment-run/start -d '{}'
 ```
 

@@ -79,6 +79,41 @@ class ReconciliationTest {
         assertThat(result.unmatchedEntries()).containsExactly("SVC-1", "#1");
     }
 
+    @Test
+    void twoNotProvidedPaymentsAndOneDebitLeaveADifference() {
+        Reconciliation.Result result = Reconciliation.reconcile(
+                List.of(payment("NOTPROVIDED", "10.00"), payment("NOTPROVIDED", "10.00")),
+                List.of(entry("DEBIT", false, "NOTPROVIDED", "10.00", "0001", null)));
+
+        assertThat(result.matched()).isZero();
+        assertThat(result.unmatchedPayments()).containsExactly("NOTPROVIDED", "NOTPROVIDED");
+        assertThat(result.unmatchedEntries()).containsExactly("0001");
+    }
+
+    @Test
+    void twoEqualPaymentsAreMatchedByTwoEntries() {
+        Reconciliation.Result result = Reconciliation.reconcile(
+                List.of(payment("NOTPROVIDED", "10.00"), payment("NOTPROVIDED", "10.00")),
+                List.of(
+                        entry("DEBIT", false, "NOTPROVIDED", "10.00", "0001", null),
+                        entry("DEBIT", false, "NOTPROVIDED", "10.00", "0002", null)));
+
+        assertThat(result.matched()).isEqualTo(2);
+        assertThat(result.unmatchedPayments()).isEmpty();
+        assertThat(result.unmatchedEntries()).isEmpty();
+    }
+
+    @Test
+    void aDebitInAnotherCurrencyIsADifference() {
+        Map<String, Object> usd = entry("DEBIT", false, "A", "10.00", "0001", null);
+        usd.put("currency", "USD");
+        Reconciliation.Result result = Reconciliation.reconcile(List.of(payment("A", "10.00")), List.of(usd));
+
+        assertThat(result.matched()).isZero();
+        assertThat(result.unmatchedPayments()).containsExactly("A");
+        assertThat(result.unmatchedEntries()).containsExactly("0001");
+    }
+
     private static Map<String, Object> payment(String endToEndId, String amount) {
         Map<String, Object> payment = new HashMap<>();
         payment.put("endToEndId", endToEndId);
@@ -97,6 +132,7 @@ class ReconciliationTest {
         entry.put("creditDebit", direction);
         entry.put("reversal", reversal);
         entry.put("amount", new BigDecimal(amount));
+        entry.put("currency", "EUR");
         if (endToEndId != null) {
             entry.put("endToEndId", endToEndId);
         }

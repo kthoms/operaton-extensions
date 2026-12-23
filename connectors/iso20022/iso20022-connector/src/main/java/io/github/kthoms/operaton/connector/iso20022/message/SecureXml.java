@@ -130,7 +130,9 @@ final class SecureXml {
         try {
             return Charset.forName(name);
         } catch (IllegalCharsetNameException | UnsupportedCharsetException e) {
-            throw new Iso20022DataException("The message declares an unsupported encoding", e);
+            org.slf4j.LoggerFactory.getLogger(SecureXml.class)
+                    .debug("unsupported encoding declared ({})", e.getClass().getName());
+            throw new Iso20022DataException("The message declares an unsupported encoding");
         }
     }
 }

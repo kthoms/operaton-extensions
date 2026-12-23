@@ -17,8 +17,9 @@ import org.springframework.stereotype.Component;
 
 /**
  * Matches the entries of the bank statement with the payments of the run by end-to-end id. A payment is matched when
- * exactly one entry carries its end-to-end id, that entry is a debit that is not a reversal, and it has the same
- * amount. Every other case is a difference: a payment without a debit, a debit with another amount, a duplicate
+ * as many entries carry its end-to-end id as there are payments with it (one for a unique id), that entry is a debit that is not a reversal, and it has the same
+ * amount in EUR (the only currency of a SEPA payment). One entry settles at most one payment: payments that share an end-to-end id (such as
+ * {@code NOTPROVIDED}) need one entry each, otherwise all of them are differences. Every other case is a difference: a payment without a debit, a debit with another amount, a duplicate
  * debit, a credit or a reversal with the id of a payment (all entries of such an id are unmatched), and an entry that
  * belongs to no payment (a fee, an incoming payment). Sets {@code matchedCount}, {@code unmatchedPayments}
  * (end-to-end ids), {@code unmatchedEntries} (entry references; an entry without one is named by its account servicer
@@ -58,18 +59,30 @@ public class Reconciliation implements JavaDelegate {
             }
         }
 
+        Map<String, Integer> paymentsByEndToEndId = new LinkedHashMap<>();
+        for (Map<String, Object> payment : payments) {
+            paymentsByEndToEndId.merge((String) payment.get("endToEndId"), 1, Integer::sum);
+        }
+
         int matched = 0;
         List<String> unmatchedPayments = new ArrayList<>();
         Set<Integer> matchedEntries = new HashSet<>();
         for (Map<String, Object> payment : payments) {
             String endToEndId = (String) payment.get("endToEndId");
             List<Integer> candidates = indexesByEndToEndId.getOrDefault(endToEndId, List.of());
-            if (candidates.size() == 1 && matches(payment, entries.get(candidates.get(0)))) {
-                matched++;
-                matchedEntries.add(candidates.get(0));
-            } else {
-                unmatchedPayments.add(endToEndId);
+            // an id is unambiguous only when payments and entries pair up one to one; one entry settles one payment
+            if (candidates.size() == paymentsByEndToEndId.get(endToEndId)) {
+                Integer index = candidates.stream()
+                        .filter(i -> !matchedEntries.contains(i) && matches(payment, entries.get(i)))
+                        .findFirst()
+                        .orElse(null);
+                if (index != null) {
+                    matched++;
+                    matchedEntries.add(index);
+                    continue;
+                }
             }
+            unmatchedPayments.add(endToEndId);
         }
 
         List<String> unmatchedEntries = new ArrayList<>();
@@ -84,6 +97,7 @@ public class Reconciliation implements JavaDelegate {
     private static boolean matches(Map<String, Object> payment, Map<String, Object> entry) {
         return "DEBIT".equals(entry.get("creditDebit"))
                 && !Boolean.TRUE.equals(entry.get("reversal"))
+                && "EUR".equals(entry.get("currency"))
                 && ((BigDecimal) payment.get("amount")).compareTo((BigDecimal) entry.get("amount")) == 0;
     }
 
