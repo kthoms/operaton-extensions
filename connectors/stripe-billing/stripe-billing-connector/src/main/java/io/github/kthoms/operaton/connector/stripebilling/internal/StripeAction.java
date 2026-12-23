@@ -311,6 +311,13 @@ public enum StripeAction {
         Set<String> bpmnErrorOn = bpmnErrorOn(params);
         StripeClient client = registry.account(params.string("account"));
         StripeAccountConfig account = client.config();
+        String named = params.string("account");
+        if (named != null && !account.getAllowedRoutingParameters().isEmpty()) {
+            // a parameter can be a process variable: a variable must not pick the account that allows routing
+            throw new StripeException(id + ": Stripe account '" + client.account() + "' allows money-routing"
+                    + " parameters and is therefore used only as the default account; leave parameter 'account' out"
+                    + " (an operator makes it the default-account)");
+        }
         if (this == PAYOUT_CREATE && !account.isPayoutsEnabled()) {
             throw new StripeException(id + ": payouts are not enabled on Stripe account '" + client.account()
                     + "'; an operator switches them on with the account setting payouts-enabled=true");
@@ -463,7 +470,11 @@ public enum StripeAction {
                         throw new StripeException(id + ": parameter '" + field.name() + "' is required");
                     }
                     if (value != null) {
+                        int from = form.size();
                         FormEncoder.flatten(id, key, value, form);
+                        for (Map.Entry<String, String> entry : form.subList(from, form.size())) {
+                            checkRouting(entry, allowedRouting, accountName);
+                        }
                     }
                 }
             }
@@ -500,11 +511,7 @@ public enum StripeAction {
                     throw new StripeException(id + ": 'parameters' sets '" + field
                             + "', which has the named parameter '" + modelled.get(field) + "'; use that one");
                 }
-                if (StripeAccountConfig.ROUTING_PARAMETERS.contains(field) && !allowedRouting.contains(field)) {
-                    throw new StripeException(id + ": 'parameters' sets '" + field + "', which routes money to"
-                            + " another account; Stripe account '" + accountName + "' does not allow it (an operator"
-                            + " lists it in the account setting allowed-routing-parameters)");
-                }
+                checkRouting(entry, allowedRouting, accountName);
                 for (String named : given) {
                     if (overlaps(entry.getKey(), named)) {
                         throw new StripeException(id + ": 'parameters' sets '" + entry.getKey() + "', which overlaps '"
@@ -515,6 +522,35 @@ public enum StripeAction {
             form.addAll(more);
         }
         return form;
+    }
+
+    /**
+     * Refuses a form entry that sets a {@link StripeAccountConfig#ROUTING_PARAMETERS money-routing field} the account
+     * does not allow, at any nesting level ({@code transfer_data[destination]}, {@code items[0][on_behalf_of]}) and in
+     * any letter case. The keys inside {@code metadata} are free-form names of the caller and are not read as Stripe
+     * fields. The part of an allowed field is allowed with it ({@code transfer_data[destination]} when {@code
+     * transfer_data} is). The message names the field, never its value.
+     */
+    private void checkRouting(Map.Entry<String, String> entry, List<String> allowedRouting, String accountName) {
+        boolean allowedSubtree = false;
+        for (String part : entry.getKey().split("[\\[\\]]")) {
+            String name = part.strip().toLowerCase(Locale.ROOT);
+            if (name.isEmpty()) {
+                continue;
+            }
+            if (name.equals("metadata")) {
+                return;
+            }
+            if (!allowedSubtree && StripeAccountConfig.ROUTING_PARAMETERS.contains(name)) {
+                if (!allowedRouting.contains(name)) {
+                    throw new StripeException(id + ": the call sets '" + entry.getKey() + "', which routes money"
+                            + " to or from another account ('" + name + "'); Stripe account '" + accountName
+                            + "' does not allow it (an operator lists it in the account setting"
+                            + " allowed-routing-parameters)");
+                }
+                allowedSubtree = true;
+            }
+        }
     }
 
     /**

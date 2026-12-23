@@ -85,6 +85,15 @@ public final class StripeAccountRegistry {
                     + "' is not configured; configured: " + clients.keySet());
         }
         this.defaultAccount = defaultAccount == null || defaultAccount.isBlank() ? null : defaultAccount;
+        if (clients.size() > 1) {
+            clients.forEach((name, client) -> {
+                if (!client.config().getAllowedRoutingParameters().isEmpty() && !name.equals(this.defaultAccount)) {
+                    throw new StripeException("Stripe account '" + name + "' sets allowed-routing-parameters, so it"
+                            + " must be the default-account: a call that names an account is refused for such an"
+                            + " account, because a process variable could name it");
+                }
+            });
+        }
     }
 
     /** The context of a delegate's execution, counting calls in this registry's (so this engine's) pass counter. Not API. */

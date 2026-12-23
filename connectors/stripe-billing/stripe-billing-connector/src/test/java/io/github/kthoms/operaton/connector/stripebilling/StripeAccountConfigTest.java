@@ -107,7 +107,7 @@ class StripeAccountConfigTest {
         all.clear();
         assertThat(config.getAllowedRoutingParameters())
                 .as("a copy, not the caller's list")
-                .hasSize(6);
+                .hasSize(9);
     }
 
     @Test

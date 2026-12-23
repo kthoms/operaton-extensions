@@ -11,6 +11,7 @@ import java.net.URISyntaxException;
 import java.net.UnknownHostException;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -38,9 +39,22 @@ public class StripeAccountConfig {
     public static final long MAX_RESPONSE_BYTES_LIMIT = 64L * 1024 * 1024;
 
     /**
-     * The Stripe fields that send money to another account or take a fee for one (top-level form names). They are
-     * refused in the free-form {@code parameters} of every action unless {@link #setAllowedRoutingParameters
-     * allowed-routing-parameters} lists them, so that a process variable can never choose where money goes.
+     * The Stripe fields that send money to another account, take a fee for one or name the connected account that
+     * carries the liability, on the endpoints this connector calls (form names, at any nesting level and in any letter
+     * case, such as {@code transfer_data} and {@code transfer_data[destination]}). They are refused in the free-form
+     * {@code parameters} and inside the named structured parameters ({@code items}) of every action unless {@link
+     * #setAllowedRoutingParameters allowed-routing-parameters} lists them, so that a process variable can never choose
+     * where money goes. Sources: the API reference of <a href="https://docs.stripe.com/api/subscriptions/create">
+     * Subscription create</a> and <a href="https://docs.stripe.com/api/subscriptions/update">update</a> ({@code
+     * application_fee_percent}, {@code on_behalf_of}, {@code transfer_data} with {@code destination} and {@code
+     * amount_percent}, {@code invoice_settings[issuer]}, {@code automatic_tax[liability]}), <a
+     * href="https://docs.stripe.com/api/payment_intents/capture">PaymentIntent capture</a> ({@code
+     * application_fee_amount}, {@code transfer_data[amount]}), {@code transfer_group} of PaymentIntent and the {@code
+     * destination} and {@code payout_method} (a v2 FinancialAccount to send the funds to) of <a
+     * href="https://docs.stripe.com/api/payouts/create">Payout create</a>. The payout {@code
+     * destination} is the bank account or card the payout goes to, not another Stripe account, but it chooses where
+     * the money lands, so it counts as routing here (best guess: it needs {@code allowed-routing-parameters:
+     * destination}; without it Stripe pays out to the default external account).
      */
     public static final Set<String> ROUTING_PARAMETERS = Set.of(
             "destination",
@@ -48,7 +62,10 @@ public class StripeAccountConfig {
             "on_behalf_of",
             "application_fee_amount",
             "application_fee_percent",
-            "transfer_group");
+            "transfer_group",
+            "issuer",
+            "liability",
+            "payout_method");
 
     private String apiKey;
     private String baseUrl = DEFAULT_BASE_URL;
@@ -211,8 +228,9 @@ public class StripeAccountConfig {
     }
 
     public void setAllowedRoutingParameters(List<String> allowedRoutingParameters) {
-        this.allowedRoutingParameters =
-                allowedRoutingParameters == null ? null : List.copyOf(new ArrayList<>(allowedRoutingParameters));
+        this.allowedRoutingParameters = allowedRoutingParameters == null
+                ? null
+                : Collections.unmodifiableList(new ArrayList<>(allowedRoutingParameters));
     }
 
     /**
@@ -306,7 +324,10 @@ public class StripeAccountConfig {
             throw new StripeException(where + "allowed-routing-parameters must not be null; leave it unset for none");
         }
         for (String allowed : allowedRoutingParameters) {
-            if (allowed == null || !ROUTING_PARAMETERS.contains(allowed)) {
+            if (allowed == null) {
+                throw new StripeException(where + "allowed-routing-parameters must not contain an empty entry");
+            }
+            if (!ROUTING_PARAMETERS.contains(allowed)) {
                 // the entry is not quoted, like every other text value of the configuration
                 throw new StripeException(where + "allowed-routing-parameters lists a name that is not one of "
                         + new TreeSet<>(ROUTING_PARAMETERS));

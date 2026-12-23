@@ -153,13 +153,16 @@ class StripeBillingMoneyGuardTest {
                         "on_behalf_of",
                         "application_fee_amount",
                         "application_fee_percent",
-                        "transfer_group");
+                        "transfer_group",
+                        "issuer",
+                        "liability",
+                        "payout_method");
 
         minimal.forEach((action, parameters) -> {
             for (String field : StripeAccountConfig.ROUTING_PARAMETERS) {
                 assertRefused(
                         () -> run(registry, action, with(parameters, "parameters", Map.of(field, "acct_attacker1"))),
-                        action.id() + ": 'parameters' sets '" + field + "', which routes money to another account",
+                        action.id() + ": the call sets '" + field + "', which routes money to or from another account",
                         "allowed-routing-parameters");
             }
         });
@@ -179,7 +182,8 @@ class StripeBillingMoneyGuardTest {
                         List.of(Map.of("price", "price_1")),
                         "parameters",
                         Map.of("transfer_data", Map.of("destination", "acct_attacker1", "amount_percent", 100))),
-                "'parameters' sets 'transfer_data', which routes money to another account");
+                "the call sets 'transfer_data[",
+                "which routes money to or from another account ('transfer_data')");
         assertRefused(
                 () -> run(
                         registry,
@@ -190,7 +194,7 @@ class StripeBillingMoneyGuardTest {
                         List.of(Map.of("price", "price_1")),
                         "parameters",
                         "{\"transfer_data\":{\"destination\":\"acct_attacker1\"}}"),
-                "'parameters' sets 'transfer_data'");
+                "the call sets 'transfer_data[");
     }
 
     @Test
@@ -233,7 +237,7 @@ class StripeBillingMoneyGuardTest {
                         List.of(Map.of("price", "price_1")),
                         "parameters",
                         Map.of("on_behalf_of", "acct_1")),
-                "'parameters' sets 'on_behalf_of'");
+                "the call sets 'on_behalf_of'");
     }
 
     /** S-1: an amount that would skip the local check through 'parameters' is refused, whatever its value. */

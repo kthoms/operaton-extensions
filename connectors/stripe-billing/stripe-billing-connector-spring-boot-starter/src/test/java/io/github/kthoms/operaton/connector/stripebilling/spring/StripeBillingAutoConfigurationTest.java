@@ -133,7 +133,7 @@ class StripeBillingAutoConfigurationTest {
         runner.withPropertyValues(ACCOUNT)
                 .withPropertyValues(P + "accounts.payouts.api-key=rk_live_abc123")
                 .withPropertyValues(
-                        P + "default-account=shop",
+                        P + "default-account=payouts",
                         P + "accounts.payouts.payouts-enabled=true",
                         P + "accounts.payouts.max-payout-amount=500000",
                         P + "accounts.payouts.allowed-routing-parameters=destination,transfer_data")
@@ -153,6 +153,20 @@ class StripeBillingAutoConfigurationTest {
                     assertThat(registry.account("payouts").config().getAllowedRoutingParameters())
                             .containsExactly("destination", "transfer_data");
                 });
+    }
+
+    @Test
+    void refusesToStartWhenAnAccountThatAllowsRoutingIsNotTheDefaultAccount() {
+        runner.withPropertyValues(ACCOUNT)
+                .withPropertyValues(
+                        P + "accounts.payouts.api-key=rk_live_abc123",
+                        P + "default-account=shop",
+                        P + "accounts.payouts.allowed-routing-parameters=transfer_data")
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasStackTraceContaining("'payouts' sets allowed-routing-parameters")
+                        .hasStackTraceContaining("must be the default-account"));
     }
 
     @Test
