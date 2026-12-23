@@ -656,6 +656,8 @@ public final class Bridge {
                 applicable.add(candidate);
             }
         }
+        // unlike typedMapping, an own-type-only facade does serve an untyped slot: it is the only unambiguous choice
+        // (an Operaton ExecutionEntity is both a DelegateExecution and a ProcessInstance), see NotYetMappedTest
         List<Mapping> maximal = maximal(applicable, toForeign);
         if (maximal.size() > 1) {
             List<String> names = new ArrayList<>();

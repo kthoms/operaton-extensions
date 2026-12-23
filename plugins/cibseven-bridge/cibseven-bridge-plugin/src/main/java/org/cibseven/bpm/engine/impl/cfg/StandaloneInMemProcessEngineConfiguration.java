@@ -4,6 +4,7 @@
 package org.cibseven.bpm.engine.impl.cfg;
 
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.ConfigurationHost;
+import io.github.kthoms.operaton.plugin.cibsevenbridge.core.Exceptions;
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.FacadeConstruction;
 
 /**
@@ -44,7 +45,19 @@ public class StandaloneInMemProcessEngineConfiguration extends StandaloneProcess
 
         @Override
         protected void init() {
-            unwrap().init();
+            ProcessEngineConfigurationImpl configuration = unwrap();
+            try {
+                configuration.init();
+                // a subclass may write a field after its super.init() returned
+                bridgeCheckUnbackedFields(configuration);
+            } catch (RuntimeException e) {
+                throw Exceptions.toOperaton(e);
+            }
+        }
+
+        @Override
+        public Class<StandaloneInMemProcessEngineConfiguration> hostedClass() {
+            return StandaloneInMemProcessEngineConfiguration.class;
         }
 
         @Override

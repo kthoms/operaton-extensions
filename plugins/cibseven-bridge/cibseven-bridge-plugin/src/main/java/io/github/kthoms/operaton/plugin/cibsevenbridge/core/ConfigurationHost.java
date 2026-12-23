@@ -24,4 +24,10 @@ public interface ConfigurationHost extends Adapter<org.cibseven.bpm.engine.impl.
 
     /** Runs Operaton's own {@code init()} of this configuration (the super implementation, not the forwarding one). */
     void initOperaton();
+
+    /**
+     * The bridge class this host serves (the nearest bridge-declared class of every configuration it binds): the
+     * class whose fresh instance gives the values the unbacked-field check compares with.
+     */
+    Class<? extends org.cibseven.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl> hostedClass();
 }

@@ -47,6 +47,31 @@
       <version>1-SNAPSHOT</version>
       <scope>test</scope>
     </dependency>
+    <!-- the bridge modules whose compiled classes ReadmeInternalApiTest scans (test scope: built before this module) -->
+    <dependency>
+      <groupId>io.github.kthoms.operaton.plugin.cibseven-bridge</groupId>
+      <artifactId>cibseven-bridge-plugin-connect</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.github.kthoms.operaton.plugin.cibseven-bridge</groupId>
+      <artifactId>cibseven-bridge-plugin-spring</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.github.kthoms.operaton.plugin.cibseven-bridge</groupId>
+      <artifactId>cibseven-bridge-plugin-spring-boot-starter</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.github.kthoms.operaton.plugin.cibseven-bridge</groupId>
+      <artifactId>cibseven-bridge-plugin-test</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>

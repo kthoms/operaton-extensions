@@ -85,4 +85,97 @@ class SpringConfigurationMappingTest {
                 .isSameAs(host);
         assertThat(Bridge.toForeign(host, ProcessEngineConfigurationImpl.class)).isSameAs(configuration);
     }
+
+    @Test
+    void anUnbackedFieldWrittenAfterSuperInitFails() {
+        SpringProcessEngineConfiguration configuration = runnable(
+                new SpringProcessEngineConfiguration() {
+                    @Override
+                    protected void init() {
+                        super.init();
+                        mailServerHost = "smtp.example.org";
+                    }
+                },
+                "cb-spring-unbacked-after");
+
+        assertThatThrownBy(configuration::buildProcessEngine)
+                .isExactlyInstanceOf(UnsupportedOperationException.class)
+                .hasMessage("not implemented in the CIB seven bridge: ProcessEngineConfiguration#mailServerHost");
+    }
+
+    @Test
+    void anUnbackedFieldWrittenBeforeSuperInitFails() {
+        SpringProcessEngineConfiguration configuration = runnable(
+                new SpringProcessEngineConfiguration() {
+                    @Override
+                    protected void init() {
+                        mailServerHost = "smtp.example.org";
+                        super.init();
+                    }
+                },
+                "cb-spring-unbacked-before");
+
+        assertThatThrownBy(configuration::buildProcessEngine)
+                .isExactlyInstanceOf(UnsupportedOperationException.class)
+                .hasMessage("not implemented in the CIB seven bridge: ProcessEngineConfiguration#mailServerHost");
+    }
+
+    @Test
+    void aFreshSpringConfigurationBuildsItsEngine() {
+        SpringProcessEngineConfiguration configuration =
+                runnable(new SpringProcessEngineConfiguration(), "cb-spring-fresh");
+
+        org.cibseven.bpm.engine.ProcessEngine engine = configuration.buildProcessEngine();
+        try {
+            assertThat(engine.getName()).isEqualTo("cb-spring-fresh");
+        } finally {
+            engine.close();
+        }
+    }
+
+    @Test
+    void aForeignExceptionOfASubclassInitReachesEachCallerInItsOwnType() {
+        SubclassFailure failure = new SubclassFailure("subclass init failed");
+
+        assertThatThrownBy(failingWith(failure)::buildProcessEngine).isSameAs(failure);
+        SpringProcessEngineConfiguration operatonCaller = failingWith(failure);
+        assertThatThrownBy(() -> ProcessEngineConfigurationImpl.operatonOf(operatonCaller)
+                        .buildProcessEngine())
+                .isExactlyInstanceOf(org.operaton.bpm.engine.ProcessEngineException.class)
+                .hasMessage("subclass init failed")
+                .hasCauseReference(failure);
+    }
+
+    private static SpringProcessEngineConfiguration failingWith(RuntimeException failure) {
+        return new SpringProcessEngineConfiguration() {
+            @Override
+            protected void init() {
+                throw failure;
+            }
+        };
+    }
+
+    /** A Spring configuration with what Operaton's Spring init needs: a data source, a transaction manager, a context. */
+    private static SpringProcessEngineConfiguration runnable(
+            SpringProcessEngineConfiguration configuration, String name) {
+        javax.sql.DataSource dataSource = new org.springframework.jdbc.datasource.SimpleDriverDataSource(
+                new org.h2.Driver(), "jdbc:h2:mem:" + name + ";DB_CLOSE_DELAY=1000", "sa", "");
+        org.springframework.context.support.GenericApplicationContext context =
+                new org.springframework.context.support.GenericApplicationContext();
+        context.refresh();
+        configuration.setProcessEngineName(name);
+        configuration.setDataSource(dataSource);
+        configuration.setTransactionManager(
+                new org.springframework.jdbc.datasource.DataSourceTransactionManager(dataSource));
+        configuration.setDatabaseSchemaUpdate("true");
+        configuration.setApplicationContext(context);
+        return configuration;
+    }
+
+    /** A CIB seven engine exception of a class the bridge has no mapping of its own for. */
+    static final class SubclassFailure extends org.cibseven.bpm.engine.ProcessEngineException {
+        SubclassFailure(String message) {
+            super(message);
+        }
+    }
 }

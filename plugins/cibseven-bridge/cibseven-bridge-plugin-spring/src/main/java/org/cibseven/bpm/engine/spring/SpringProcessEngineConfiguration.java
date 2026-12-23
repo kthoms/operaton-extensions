@@ -5,6 +5,7 @@
 package org.cibseven.bpm.engine.spring;
 
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.ConfigurationHost;
+import io.github.kthoms.operaton.plugin.cibsevenbridge.core.Exceptions;
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.FacadeConstruction;
 import org.cibseven.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.springframework.beans.BeansException;
@@ -35,9 +36,13 @@ public class SpringProcessEngineConfiguration extends SpringTransactionsProcessE
     }
 
     public void setApplicationContext(ApplicationContext applicationContext) throws BeansException {
-        ((org.operaton.bpm.engine.spring.SpringProcessEngineConfiguration)
-                        ProcessEngineConfigurationImpl.operatonOf(this))
-                .setApplicationContext(applicationContext);
+        try {
+            ((org.operaton.bpm.engine.spring.SpringProcessEngineConfiguration)
+                            ProcessEngineConfigurationImpl.operatonOf(this))
+                    .setApplicationContext(applicationContext);
+        } catch (RuntimeException e) {
+            throw Exceptions.toForeign(e);
+        }
     }
 
     /** The Operaton configuration the engine is built from; its {@code init()} runs the CIB seven object's. */
@@ -65,7 +70,18 @@ public class SpringProcessEngineConfiguration extends SpringTransactionsProcessE
         @Override
         protected void init() {
             unwrap();
-            foreign.init();
+            try {
+                foreign.init();
+                // a subclass may write a field after its super.init() returned
+                bridgeCheckUnbackedFields(foreign);
+            } catch (RuntimeException e) {
+                throw Exceptions.toOperaton(e);
+            }
+        }
+
+        @Override
+        public Class<SpringProcessEngineConfiguration> hostedClass() {
+            return SpringProcessEngineConfiguration.class;
         }
 
         @Override

@@ -47,42 +47,82 @@ public class SpringTransactionsProcessEngineConfiguration extends ProcessEngineC
     }
 
     public PlatformTransactionManager getTransactionManager() {
-        return operaton().getTransactionManager();
+        try {
+            return operaton().getTransactionManager();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
     }
 
     public void setTransactionManager(PlatformTransactionManager transactionManager) {
-        operaton().setTransactionManager(transactionManager);
+        try {
+            operaton().setTransactionManager(transactionManager);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
     }
 
     public String getDeploymentName() {
-        return operaton().getDeploymentName();
+        try {
+            return operaton().getDeploymentName();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
     }
 
     public void setDeploymentName(String deploymentName) {
-        operaton().setDeploymentName(deploymentName);
+        try {
+            operaton().setDeploymentName(deploymentName);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
     }
 
     public Resource[] getDeploymentResources() {
-        return operaton().getDeploymentResources();
+        try {
+            return operaton().getDeploymentResources();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
     }
 
     public void setDeploymentResources(Resource[] deploymentResources) {
-        operaton().setDeploymentResources(deploymentResources);
+        try {
+            operaton().setDeploymentResources(deploymentResources);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
     }
 
     public String getDeploymentTenantId() {
-        return operaton().getDeploymentTenantId();
+        try {
+            return operaton().getDeploymentTenantId();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
     }
 
     public void setDeploymentTenantId(String deploymentTenantId) {
-        operaton().setDeploymentTenantId(deploymentTenantId);
+        try {
+            operaton().setDeploymentTenantId(deploymentTenantId);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
     }
 
     public boolean isDeployChangedOnly() {
-        return operaton().isDeployChangedOnly();
+        try {
+            return operaton().isDeployChangedOnly();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
     }
 
     public void setDeployChangedOnly(boolean deployChangedOnly) {
-        operaton().setDeployChangedOnly(deployChangedOnly);
+        try {
+            operaton().setDeployChangedOnly(deployChangedOnly);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
     }
 }

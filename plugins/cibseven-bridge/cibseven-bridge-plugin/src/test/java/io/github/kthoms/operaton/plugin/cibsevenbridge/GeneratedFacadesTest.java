@@ -142,38 +142,6 @@ class GeneratedFacadesTest {
         }
     }
 
-    /** The README's Internal API list is exactly the Operaton impl types production code names. */
-    @Test
-    void readmeListsEveryOperatonImplTypeInUse() throws IOException {
-        java.util.regex.Pattern implType = java.util.regex.Pattern.compile(
-                "org\\.operaton\\.[a-z0-9_.]*\\.impl(\\.[a-z0-9_]+)*\\.[A-Z][A-Za-z0-9_]*");
-        java.util.TreeSet<String> used = new java.util.TreeSet<>();
-        for (Path root : List.of(Path.of("src", "main", "java"), GENERATED)) {
-            try (Stream<Path> files = Files.walk(root)) {
-                for (Path file :
-                        files.filter(f -> f.toString().endsWith(".java")).toList()) {
-                    java.util.regex.Matcher m = implType.matcher(Files.readString(file, StandardCharsets.UTF_8));
-                    while (m.find()) {
-                        used.add(m.group());
-                    }
-                }
-            }
-        }
-        java.util.TreeSet<String> listed = new java.util.TreeSet<>();
-        String readme = Files.readString(EXTENSION.resolve("README.md"), StandardCharsets.UTF_8);
-        String section = readme.substring(readme.indexOf("## Internal API"));
-        java.util.regex.Matcher line =
-                java.util.regex.Pattern.compile("(?m)^- `([a-z0-9_.]+)`: (.+)$").matcher(section);
-        while (line.find()) {
-            java.util.regex.Matcher type =
-                    java.util.regex.Pattern.compile("`([A-Za-z0-9_]+)`").matcher(line.group(2));
-            while (type.find()) {
-                listed.add(line.group(1) + "." + type.group(1));
-            }
-        }
-        assertThat(listed).isEqualTo(used);
-    }
-
     /** {@code <foreign type>#<method>(<parameter types>)} → the Operaton method name, from bridge-name-map.txt. */
     private static Map<String, String> operatonMethodNames() throws IOException {
         Map<String, String> out = new HashMap<>();

@@ -119,6 +119,31 @@ class NotYetMappedTest {
                 .hasMessage("not implemented in the CIB seven bridge: EventSubscriptionEntity#getEventName");
     }
 
+    /**
+     * A request for {@code Object} (an untyped slot, such as the arguments of {@code handleEvent}) of an Operaton
+     * execution entity gets the own-type-only {@code ExecutionEntityFacade}: the interface mappings of
+     * {@code DelegateExecution} and {@code ProcessInstance} both apply and neither is more specific, so without it the
+     * conversion fails as ambiguous. The facade is a CIB seven {@code ExecutionEntity} as the bridge declares it (its
+     * skeleton does not implement {@code DelegateExecution}: a cast to it fails), backs its engine services and fails
+     * loudly on every other member.
+     */
+    @Test
+    void anUntypedRequestOfAnExecutionEntityGetsTheOwnTypeOnlyFacade() {
+        org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity execution =
+                mock(org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity.class);
+
+        Object untyped = Bridge.toForeign(execution, Object.class);
+
+        assertThat(untyped)
+                .isExactlyInstanceOf(org.cibseven.bpm.engine.impl.persistence.entity.bridge.ExecutionEntityFacade.class)
+                .isNotInstanceOf(org.cibseven.bpm.engine.delegate.DelegateExecution.class)
+                .isSameAs(Bridge.toForeign(
+                        execution, org.cibseven.bpm.engine.impl.persistence.entity.ExecutionEntity.class));
+        assertThatThrownBy(((org.cibseven.bpm.engine.impl.persistence.entity.ExecutionEntity) untyped)::getId)
+                .isInstanceOf(UnsupportedOperationException.class)
+                .hasMessage("not implemented in the CIB seven bridge: CoreExecution#getId");
+    }
+
     /** A type that got its real mapping while still listed fails registration, naming the stale entry. */
     @Test
     void aMappedTypeStillListedFailsNamingTheEntry() {

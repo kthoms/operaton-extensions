@@ -58,6 +58,15 @@ public final class TestSupport {
     private static ProcessEngineConfigurationImpl parseConfiguration(String configurationResource) {
         org.springframework.beans.factory.support.DefaultListableBeanFactory beanFactory =
                 new org.springframework.beans.factory.support.DefaultListableBeanFactory();
+        // an Operaton plugin listed in a CIB seven configuration's processEnginePlugins (typed as CIB seven plugins)
+        // converts to its bridge facade, which the configuration hands to Operaton's plugin list; nothing else converts
+        org.springframework.core.convert.support.GenericConversionService conversions =
+                new org.springframework.core.convert.support.GenericConversionService();
+        conversions.addConverter(
+                org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin.class,
+                org.cibseven.bpm.engine.impl.cfg.ProcessEnginePlugin.class,
+                plugin -> Bridge.toForeign(plugin, org.cibseven.bpm.engine.impl.cfg.ProcessEnginePlugin.class));
+        beanFactory.setConversionService(conversions);
         org.springframework.beans.factory.xml.XmlBeanDefinitionReader reader =
                 new org.springframework.beans.factory.xml.XmlBeanDefinitionReader(beanFactory);
         reader.setValidationMode(org.springframework.beans.factory.xml.XmlBeanDefinitionReader.VALIDATION_XSD);

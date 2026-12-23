@@ -394,7 +394,38 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
 
     private final ConfigurationHost bridgeHost;
 
-    private ProcessEngineConfigurationImplFacade bridgeView;
+    /**
+     * The facade over {@link #bridgeTarget} the members forward to, created on first use. Volatile and unsynchronized:
+     * two threads racing on the first use may each create one; both are stateless views of the same target, so
+     * either works and the race is benign.
+     */
+    private volatile ProcessEngineConfigurationImplFacade bridgeView;
+
+    /**
+     * The protected fields the bridge mirrors onto the Operaton configuration (see the hosted constructor). A hosted
+     * configuration whose subclass writes any other protected field of the bridge's configuration classes fails in
+     * {@code init()}, naming the field ({@link #bridgeCheckUnbackedFields}).
+     */
+    static final java.util.Set<String> BRIDGE_MIRRORED_FIELDS = java.util.Set.of(
+            "adminGroups",
+            "adminUsers",
+            "authorizationEnabled",
+            "customEventHandlers",
+            "customPostCmmnTransformListeners",
+            "customPreCmmnTransformListeners",
+            "databaseSchemaUpdate",
+            "enforceHistoryTimeToLive",
+            "history",
+            "jdbcUrl",
+            "jobExecutorActivate",
+            "postParseListeners",
+            "preParseListeners",
+            "processEngineName",
+            "processEnginePlugins");
+
+    /** Per hosted class, a fresh instance: the value every unmirrored field has unless a subclass wrote it. */
+    private static final java.util.concurrent.ConcurrentHashMap<Class<?>, ProcessEngineConfigurationImpl>
+            BRIDGE_BASELINES = new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
      * {@code false} until {@code init()} starts: before, the protected fields are the state, as in CIB seven (a
@@ -407,8 +438,11 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
      * {@code SpringProcessEngineConfiguration()}): {@code host} is the Operaton configuration the engine is built from,
      * bound here to this object. The mirrored members are the admin users and groups, the custom pre and post BPMN
      * parse listeners and CMMN transform listeners, the custom event handlers, the engine name, the JDBC URL, the
-     * schema update, the job executor activation, the history level and the history time to live enforcement. A
-     * setter of a mirrored member writes both its protected field and the host. The protected fields start with the
+     * schema update, the job executor activation, the history level, the history time to live enforcement and the
+     * authorization flag ({@link #BRIDGE_MIRRORED_FIELDS}); the process engine plugins are backed too: CIB seven
+     * plugins go to the host's {@code CibsevenBridgePlugin}, Operaton ones to the host's plugin list. A write to any
+     * other protected field fails in {@code init()}. A setter of a mirrored member writes both its protected field and
+     * the host. The protected fields start with the
      * host's values; until {@code init()} the getters read the fields (which a subclass may write directly, as in CIB
      * seven), {@code init()} copies the fields onto the host before Operaton's init runs and reads them back after
      * it, and from then on the getters read the host. Every member the bridge facade backs is backed here too, over
@@ -431,7 +465,14 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
             this.bridgeHost = null;
             this.bridgeLive = true;
         }
-        bridgeReadFieldsFromOperaton();
+        try {
+            bridgeReadFieldsFromOperaton();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+        // as in CIB seven, a configuration starts with an empty plugin list of its own; the view shows the host's
+        processEnginePlugins =
+                bridgeHost != null ? new java.util.ArrayList<>() : bridgeView().getProcessEnginePlugins();
     }
 
     /**
@@ -465,10 +506,121 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
     }
 
     private ProcessEngineConfigurationImplFacade bridgeView() {
-        if (bridgeView == null) {
-            bridgeView = new ProcessEngineConfigurationImplFacade(bridgeTarget);
+        ProcessEngineConfigurationImplFacade view = bridgeView;
+        if (view == null) {
+            view = new ProcessEngineConfigurationImplFacade(bridgeTarget);
+            bridgeView = view;
         }
-        return bridgeView;
+        return view;
+    }
+
+    /**
+     * Fails when a protected field of the bridge's configuration classes that the bridge does not mirror differs from
+     * its value in a fresh instance of the hosted class: a subclass wrote it, and the write would reach no engine.
+     * Called before the mirrored fields are copied in {@code init()}, and by the host after the subclass's
+     * {@code init()} returned (which catches a write after {@code super.init()}).
+     *
+     * @throws UnsupportedOperationException {@link NotImplemented} naming the declaring class and the field
+     */
+    protected static void bridgeCheckUnbackedFields(ProcessEngineConfigurationImpl configuration) {
+        ConfigurationHost host = configuration.requireHost("init");
+        Class<? extends ProcessEngineConfigurationImpl> hostedClass = host.hostedClass();
+        if (!hostedClass.isInstance(configuration)) {
+            throw new IllegalStateException(configuration.getClass().getName() + " is not a " + hostedClass.getName());
+        }
+        ProcessEngineConfigurationImpl baseline =
+                BRIDGE_BASELINES.computeIfAbsent(hostedClass, ProcessEngineConfigurationImpl::bridgeNewBaseline);
+        for (Class<?> type = hostedClass;
+                type != null && ProcessEngineConfiguration.class.isAssignableFrom(type);
+                type = type.getSuperclass()) {
+            for (java.lang.reflect.Field field : type.getDeclaredFields()) {
+                int modifiers = field.getModifiers();
+                if (java.lang.reflect.Modifier.isStatic(modifiers)
+                        || field.isSynthetic()
+                        || BRIDGE_MIRRORED_FIELDS.contains(field.getName())
+                        || (java.lang.reflect.Modifier.isPrivate(modifiers)
+                                && field.getName().startsWith("bridge"))) {
+                    continue;
+                }
+                Object actual;
+                Object expected;
+                try {
+                    field.setAccessible(true);
+                    actual = field.get(configuration);
+                    expected = field.get(baseline);
+                } catch (IllegalAccessException | RuntimeException e) {
+                    throw new IllegalStateException("cannot read the configuration field " + field, e);
+                }
+                if (!java.util.Objects.equals(actual, expected)) {
+                    throw NotImplemented.of(type, field.getName());
+                }
+            }
+        }
+    }
+
+    private static ProcessEngineConfigurationImpl bridgeNewBaseline(Class<?> hostedClass) {
+        try {
+            return (ProcessEngineConfigurationImpl)
+                    hostedClass.getDeclaredConstructor().newInstance();
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("cannot instantiate " + hostedClass.getName() + " for the field check", e);
+        }
+    }
+
+    /**
+     * Puts plugins onto the host: Operaton plugins (and bridge facades of them) into its plugin list, CIB seven plugins
+     * into its {@code CibsevenBridgePlugin} (added when it has none), each once.
+     */
+    private void bridgeApplyPlugins(List<?> plugins) {
+        if (plugins == null) {
+            return; // nothing configured: the host keeps its own list, as CIB seven keeps none
+        }
+        List<org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin> operatonPlugins =
+                bridgeTarget.getProcessEnginePlugins();
+        List<ProcessEnginePlugin> foreignPlugins = new java.util.ArrayList<>();
+        for (Object plugin : plugins) {
+            Object unwrapped = plugin instanceof io.github.kthoms.operaton.plugin.cibsevenbridge.core.Adapter<?> adapter
+                    ? adapter.unwrap()
+                    : plugin;
+            if (unwrapped instanceof org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin operaton) {
+                if (operatonPlugins.stream().noneMatch(existing -> existing == operaton)) {
+                    operatonPlugins.add(operaton);
+                }
+            } else if (plugin instanceof ProcessEnginePlugin foreign) {
+                foreignPlugins.add(foreign);
+            } else {
+                throw new IllegalArgumentException("not a process engine plugin: " + plugin);
+            }
+        }
+        if (foreignPlugins.isEmpty()) {
+            return;
+        }
+        CibsevenBridgePlugin bridge = operatonPlugins.stream()
+                .filter(CibsevenBridgePlugin.class::isInstance)
+                .map(CibsevenBridgePlugin.class::cast)
+                .findFirst()
+                .orElse(null);
+        if (bridge == null) {
+            bridge = new CibsevenBridgePlugin();
+            operatonPlugins.add(bridge);
+        }
+        List<ProcessEnginePlugin> all = new java.util.ArrayList<>(bridge.getForeignPlugins());
+        all.addAll(foreignPlugins);
+        bridge.setForeignPlugins(all);
+    }
+
+    @Override
+    public ProcessEngineConfiguration setAuthorizationEnabled(boolean isAuthorizationChecksEnabled) {
+        if (bridgeTarget == null) {
+            throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setAuthorizationEnabled");
+        }
+        try {
+            bridgeTarget.setAuthorizationEnabled(isAuthorizationChecksEnabled);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+        this.authorizationEnabled = isAuthorizationChecksEnabled;
+        return this;
     }
 
     /**
@@ -480,7 +632,7 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
         if (bridgeTarget == null) {
             throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "isAuthorizationEnabled");
         }
-        return bridgeView().isAuthorizationEnabled();
+        return bridgeLive ? bridgeView().isAuthorizationEnabled() : authorizationEnabled;
     }
 
     private void bridgeCopyFieldsToOperaton() {
@@ -497,6 +649,8 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
         bridgeTarget.setJobExecutorActivate(jobExecutorActivate);
         bridgeTarget.setHistory(history);
         bridgeTarget.setEnforceHistoryTimeToLive(enforceHistoryTimeToLive);
+        bridgeTarget.setAuthorizationEnabled(authorizationEnabled);
+        bridgeApplyPlugins(processEnginePlugins);
     }
 
     private void bridgeReadFieldsFromOperaton() {
@@ -513,6 +667,7 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
         jobExecutorActivate = bridgeTarget.isJobExecutorActivate();
         history = bridgeTarget.getHistory();
         enforceHistoryTimeToLive = bridgeTarget.isEnforceHistoryTimeToLive();
+        authorizationEnabled = bridgeTarget.isAuthorizationEnabled();
     }
 
     /**
@@ -965,7 +1120,7 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
         if (bridgeTarget == null) {
             throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getProcessEnginePlugins");
         }
-        return bridgeView().getProcessEnginePlugins();
+        return bridgeLive ? bridgeView().getProcessEnginePlugins() : processEnginePlugins;
     }
 
     public int getQueryMaxResultsLimit() {
@@ -1054,11 +1209,13 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
 
     protected void init() {
         ConfigurationHost host = requireHost("init");
+        bridgeCheckUnbackedFields(this);
         try {
             bridgeCopyFieldsToOperaton();
             bridgeLive = true;
             host.initOperaton();
             bridgeReadFieldsFromOperaton();
+            processEnginePlugins = bridgeView().getProcessEnginePlugins();
         } catch (RuntimeException bridgeError) {
             throw Exceptions.toForeign(bridgeError);
         }
@@ -2338,7 +2495,15 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
     }
 
     public void setProcessEnginePlugins(List<ProcessEnginePlugin> processEnginePlugins) {
-        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setProcessEnginePlugins");
+        if (bridgeTarget == null) {
+            throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setProcessEnginePlugins");
+        }
+        // CIB seven plugins go to the bridge plugin, Operaton ones (as a camunda.cfg.xml may list them) to the host;
+        // before init they are kept in the field, which init() applies
+        this.processEnginePlugins = processEnginePlugins;
+        if (bridgeLive) {
+            bridgeApplyPlugins(processEnginePlugins);
+        }
     }
 
     public ProcessEngineConfigurationImpl setQueryMaxResultsLimit(int queryMaxResultsLimit) {

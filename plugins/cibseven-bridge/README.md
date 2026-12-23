@@ -73,8 +73,9 @@ The foreign engine (`org.cibseven.bpm:cibseven-engine*`, `cibseven-bpm-junit5`, 
 is banned from every module but the verification modules by the Enforcer rule `ban-foreign-engine`, and
 each released module's `NoForeignEngineOnClasspathTest` checks the test classpath on every build.
 
-The `## Internal API` list below is derived mechanically: a `grep` for `org.operaton.**.impl.*` type names over the
-core module's `src/main/java` and `src/main/generated` (the command is in that section).
+The `## Internal API` list below is derived mechanically from the published modules (core, connect, Spring, Spring
+Boot starter, test): every `org.operaton.**.impl.*` type their compiled classes refer to, plus every one their
+sources name; `ReadmeInternalApiTest` (verification module) fails the build when the list and the code differ.
 
 ### Sources and attribution
 
@@ -91,7 +92,7 @@ whitelisted for `*-bridge` plugins in [internal-api.md](../../docs/conventions/i
 
 ## Internal API
 
-The Operaton `impl` types production code uses (hand-written and generated, in `cibseven-bridge-plugin`), per
+The Operaton `impl` types production code uses (hand-written and generated, in the published modules), per
 package. Almost all appear because the CIB seven API itself declares them (callbacks such as `ProcessEnginePlugin`,
 `BpmnParseListener`, `CommandContext`, the parse model): the bridge pairs each with Operaton's. The hand-written
 code adds `BuiltinExceptionCode` (the default error code), `EnsureUtil` (the `BpmnError` setters) and the typed value
@@ -121,7 +122,7 @@ inside Operaton's); the test support reads a `camunda.cfg.xml` as Operaton's `Be
 the compensation boundary event is read under Operaton's `BpmnProperties` key, and the execution of the current
 `BpmnExecutionContext` is shown as a CIB seven `ExecutionEntity` (its engine services only).
 
-- `org.operaton.bpm.engine.impl`: `AbstractQuery`, `Direction`, `GroupQueryImpl`, `GroupQueryProperty`, `Page`, `ProcessEngineImpl`, `QueryOrderingProperty`, `TenantQueryImpl`, `TenantQueryProperty`, `UserQueryImpl`, `UserQueryProperty`
+- `org.operaton.bpm.engine.impl`: `AbstractQuery`, `Direction`, `GroupQueryImpl`, `GroupQueryProperty`, `Page`, `ProcessDefinitionQueryImpl`, `ProcessEngineImpl`, `QueryOrderingProperty`, `TenantQueryImpl`, `TenantQueryProperty`, `UserQueryImpl`, `UserQueryProperty`
 - `org.operaton.bpm.engine.impl.bpmn.behavior`: `CallActivityBehavior`, `ClassDelegateActivityBehavior`, `ServiceTaskDelegateExpressionActivityBehavior`, `ServiceTaskJavaDelegateActivityBehavior`, `UserTaskActivityBehavior`
 - `org.operaton.bpm.engine.impl.bpmn.helper`: `BpmnProperties`
 - `org.operaton.bpm.engine.impl.bpmn.listener`: `ClassDelegateExecutionListener`, `DelegateExpressionExecutionListener`
@@ -134,38 +135,43 @@ the compensation boundary event is read under Operaton's `BpmnProperties` key, a
 - `org.operaton.bpm.engine.impl.cmmn.model`: `CmmnActivity`, `CmmnCaseDefinition`, `CmmnSentryDeclaration`
 - `org.operaton.bpm.engine.impl.cmmn.transformer`: `CmmnTransformListener`
 - `org.operaton.bpm.engine.impl.context`: `BpmnExecutionContext`, `Context`
-- `org.operaton.bpm.engine.impl.core.model`: `CoreModelElement`
+- `org.operaton.bpm.engine.impl.core.instance`: `CoreExecution`
+- `org.operaton.bpm.engine.impl.core.model`: `CallableElement`, `CoreModelElement`, `PropertyKey`
 - `org.operaton.bpm.engine.impl.core.variable.mapping`: `IoMapping`
 - `org.operaton.bpm.engine.impl.el`: `Expression`, `ExpressionManager`, `FixedValue`, `JuelExpressionManager`
 - `org.operaton.bpm.engine.impl.errorcode`: `BuiltinExceptionCode`
 - `org.operaton.bpm.engine.impl.event`: `CompensationEventHandler`, `EventHandler`
-- `org.operaton.bpm.engine.impl.identity`: `Authentication`, `IdentityProviderException`, `ReadOnlyIdentityProvider`
+- `org.operaton.bpm.engine.impl.identity`: `Account`, `Authentication`, `IdentityProviderException`, `ReadOnlyIdentityProvider`
 - `org.operaton.bpm.engine.impl.interceptor`: `Command`, `CommandContext`, `CommandExecutor`, `Session`, `SessionFactory`
+- `org.operaton.bpm.engine.impl.mock`: `Mocks`
 - `org.operaton.bpm.engine.impl.persistence.entity`: `AuthorizationEntity`, `AuthorizationManager`, `EventSubscriptionEntity`, `ExecutionEntity`, `GroupEntity`, `JobEntity`, `ProcessDefinitionEntity`, `TimerEntity`, `UserEntity`
 - `org.operaton.bpm.engine.impl.pvm.delegate`: `ActivityBehavior`, `ActivityExecution`
-- `org.operaton.bpm.engine.impl.pvm.process`: `ActivityImpl`, `ScopeImpl`, `TransitionImpl`
+- `org.operaton.bpm.engine.impl.pvm.process`: `ActivityImpl`, `ProcessDefinitionImpl`, `ScopeImpl`, `TransitionImpl`
 - `org.operaton.bpm.engine.impl.task`: `TaskDefinition`
 - `org.operaton.bpm.engine.impl.task.listener`: `ClassDelegateTaskListener`, `DelegateExpressionTaskListener`
 - `org.operaton.bpm.engine.impl.test`: `TestHelper`
 - `org.operaton.bpm.engine.impl.util`: `ClassDelegateUtil`, `ClassLoaderUtil`, `ClockUtil`, `EnsureUtil`, `QueryMaxResultsLimitUtil`, `ReflectUtil`
-- `org.operaton.bpm.engine.impl.util.xml`: `Element`
+- `org.operaton.bpm.engine.impl.util.xml`: `Element`, `Namespace`
 - `org.operaton.bpm.engine.impl.variable`: `VariableDeclaration`
 - `org.operaton.bpm.engine.impl.variable.listener`: `ClassDelegateCaseVariableListener`, `DelegateExpressionCaseVariableListener`
 - `org.operaton.bpm.engine.variable.impl.value`: `FileValueImpl`, `ObjectValueImpl`
 - `org.operaton.bpm.model.cmmn.impl.instance`: `CasePlanModel`
+- `org.operaton.connect.impl`: `AbstractConnector`, `AbstractConnectorRequest`, `AbstractConnectorResponse`, `AbstractRequestInvocation`
 
-The list is derived from the code, not kept by hand: from `plugins/cibseven-bridge`, run
+The list is derived from the code, not kept by hand: `ReadmeInternalApiTest` in `cibseven-bridge-plugin-verification`
+collects the types from the compiled classes of every published module (their constant pools, so a type reached only
+through a member chain such as a call's return type counts) and from their sources (a compile-time constant leaves no
+reference in the class file), and fails when this list differs; update the list from its failure message.
 
-```bash
-grep -rhoE "org\.operaton\.[a-z0-9_.]*\.impl(\.[a-z0-9_]+)*\.[A-Z][A-Za-z0-9_]*" \
-  cibseven-bridge-plugin/src/main/java cibseven-bridge-plugin/src/main/generated | sort -u
-```
-
-and update this section when its output changes (after regenerating, or when hand-written code uses a new type).
-
-The test module (`cibseven-bridge-plugin-test`) uses one more type, `org.operaton.bpm.engine.impl.mock.Mocks`: the
-registry behind CIB seven's `org.cibseven.bpm.engine.test.mock.Mocks`, which the CIB seven mockito extension registers
-its mocks in.
+Types the code refers to without naming them in its source: `ProcessDefinitionQueryImpl` (the facade of a CIB seven
+process definition query), `CoreExecution` (the current execution of Operaton's `Context`), `CallableElement` and
+`Namespace` (read by the delegate swap and the field declarations at parse time), `Account` (the identity service's
+user account calls), `ProcessDefinitionImpl` (an activity's process definition). `PropertyKey` is the key type of
+the `BpmnProperties` the compensation event handler reads. The connect module subclasses Operaton connect's
+`AbstractConnector`, `AbstractConnectorRequest`, `AbstractConnectorResponse` and `AbstractRequestInvocation` to run
+CIB seven connectors in Operaton's registry. The test module (`cibseven-bridge-plugin-test`) uses
+`org.operaton.bpm.engine.impl.mock.Mocks`: the registry behind CIB seven's `org.cibseven.bpm.engine.test.mock.Mocks`,
+which the CIB seven mockito extension registers its mocks in.
 
 The test support (`ProcessEngineRule`, `ProcessEngineExtension`) uses `TestHelper` (Operaton's own engine lookup, the
 `@Deployment` setup and teardown, the clean-database check and the id generator reset), the CIB seven platform-scenario
@@ -175,9 +181,24 @@ configuration of a job (`JobEntity`, `TimerEntity`, which the bridge hands out a
 ### Test support notes
 
 - The engine of `ProcessEngineRule` and `ProcessEngineExtension` is built once per configuration resource (default
-  `camunda.cfg.xml`, an Operaton engine configuration in Spring beans XML, so `spring-beans` is on the test classpath),
+  `camunda.cfg.xml`, an Operaton or a CIB seven engine configuration in Spring beans XML, so `spring-beans` is on the
+  test classpath),
   with the bridge plugin added, and stays in the `ProcessEngines` registry for the life of the JVM: neither closes it.
   After each test, including a failing one, the deployment is deleted and the id generator and the clock are reset; a
   failing cleanup is reported and does not leave the clock set.
+- A CIB seven configuration class (`StandaloneInMemProcessEngineConfiguration`, `SpringProcessEngineConfiguration`,
+  or an extension's subclass of one) is built over its Operaton counterpart. Backed, through the setters (and so in
+  `camunda.cfg.xml`) and as protected fields a subclass writes before `super.init()`: `processEngineName`, `jdbcUrl`,
+  `databaseSchemaUpdate`, `jobExecutorActivate`, `history`, `enforceHistoryTimeToLive`, `authorizationEnabled`,
+  `adminUsers`, `adminGroups`, the custom pre and post BPMN parse listeners and CMMN transform listeners,
+  `customEventHandlers` and `processEnginePlugins` (CIB seven plugins run through the bridge plugin, Operaton plugins
+  join Operaton's list). A write to any other protected configuration field fails when the engine is built, naming
+  the field (`not implemented in the CIB seven bridge: ProcessEngineConfiguration#mailServerHost`), also when the
+  subclass writes it after `super.init()`.
+- CIB seven process-test-coverage 2.2.0 runs on the bridge with its `ProcessCoverageInMemProcessEngineConfiguration`
+  named in `camunda.cfg.xml` and one of its starters (`process-test-coverage-junit5-platform-7`,
+  `-junit4-platform-7`, `-starter-platform-7`). Its Spring test listener is a Kotlin class: Spring instantiates it
+  only with `org.jetbrains.kotlin:kotlin-reflect` on the test classpath (without it the listener is skipped and the
+  test fails with "Coverage state must be initialized").
 - JUnit 4 (`junit:junit`, EPL-1.0) is an optional dependency of `cibseven-bridge-plugin`: it is only needed by tests
   that use `ProcessEngineRule`, and those have JUnit 4 already. It is never pulled in transitively.
