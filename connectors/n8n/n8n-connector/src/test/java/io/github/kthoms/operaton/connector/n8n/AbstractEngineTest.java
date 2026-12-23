@@ -6,8 +6,6 @@
  */
 package io.github.kthoms.operaton.connector.n8n;
 
-import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
-
 import com.github.tomakehurst.wiremock.WireMockServer;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,9 +24,8 @@ abstract class AbstractEngineTest {
     static final WireMockServer WIREMOCK;
 
     static {
-        WIREMOCK = new WireMockServer(wireMockConfig().dynamicPort());
-        WIREMOCK.start();
-        System.setProperty("n8n.test.wiremock", "http://localhost:" + WIREMOCK.port());
+        WIREMOCK = TestSupport.startServer();
+        System.setProperty("n8n.test.wiremock", TestSupport.baseUrl(WIREMOCK));
         Runtime.getRuntime().addShutdownHook(new Thread(WIREMOCK::stop));
     }
 

@@ -5,8 +5,8 @@
 package io.github.kthoms.operaton.connector.n8n;
 
 /**
- * A N8n call cannot be made: invalid configuration, invalid call parameters or a transport
- * failure. Messages never contain the routing key or event payloads.
+ * An n8n call cannot be made: invalid configuration, invalid call parameters or a transport
+ * failure. Messages never contain the api-key, the webhook header value or payloads.
  */
 public class N8nException extends RuntimeException {
 

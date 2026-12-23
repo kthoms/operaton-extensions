@@ -11,8 +11,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The minimal JSON codec of the connector: serialises the request bodies and parses the Events API
- * answers (objects, arrays, strings, numbers, booleans, null). External payloads are never
+ * The minimal JSON codec of the connector: serialises the request bodies and parses the n8n
+ * answers and callback bodies (objects, arrays, strings, numbers, booleans, null). External payloads are never
  * deserialised into Java objects (no native serialisation). Not API.
  */
 final class Json {
@@ -274,20 +274,45 @@ final class Json {
 
         private static final int MAX_INTEGER_DIGITS = 1000;
 
+        /** A number in the JSON grammar: {@code -? (0 | [1-9][0-9]*) (. [0-9]+)? ([eE] [+-]? [0-9]+)?}. */
         private Object number() {
             int start = offset;
-            while (!atEnd()) {
-                char c = text.charAt(offset);
-                if ((c >= '0' && c <= '9') || c == '-' || c == '+' || c == '.' || c == 'e' || c == 'E') {
-                    offset++;
-                } else {
-                    break;
+            char first = peek();
+            if (first != '-' && !isDigit(first)) {
+                throw new N8nException("Unexpected character '" + first + "' at offset " + offset);
+            }
+            if (first == '-') {
+                offset++;
+            }
+            if (atEnd() || !isDigit(text.charAt(offset))) {
+                throw invalidNumber(start);
+            }
+            if (text.charAt(offset) == '0') {
+                offset++;
+                if (!atEnd() && isDigit(text.charAt(offset))) {
+                    throw invalidNumber(start);
                 }
+            } else {
+                digits();
+            }
+            if (!atEnd() && text.charAt(offset) == '.') {
+                offset++;
+                if (atEnd() || !isDigit(text.charAt(offset))) {
+                    throw invalidNumber(start);
+                }
+                digits();
+            }
+            if (!atEnd() && (text.charAt(offset) == 'e' || text.charAt(offset) == 'E')) {
+                offset++;
+                if (!atEnd() && (text.charAt(offset) == '+' || text.charAt(offset) == '-')) {
+                    offset++;
+                }
+                if (atEnd() || !isDigit(text.charAt(offset))) {
+                    throw invalidNumber(start);
+                }
+                digits();
             }
             String token = text.substring(start, offset);
-            if (token.isEmpty()) {
-                throw new N8nException("Unexpected character '" + text.charAt(offset) + "' at offset " + offset);
-            }
             try {
                 BigDecimal number = new BigDecimal(token);
                 if (number.scale() <= 0) {
@@ -302,6 +327,20 @@ final class Json {
             } catch (NumberFormatException | ArithmeticException e) {
                 throw new N8nException("Invalid JSON number at offset " + start, e);
             }
+        }
+
+        private void digits() {
+            while (!atEnd() && isDigit(text.charAt(offset))) {
+                offset++;
+            }
+        }
+
+        private static boolean isDigit(char c) {
+            return c >= '0' && c <= '9';
+        }
+
+        private static N8nException invalidNumber(int start) {
+            return new N8nException("Invalid JSON number at offset " + start);
         }
 
         private Object literal(String word, Object value) {

@@ -13,7 +13,6 @@ import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
-import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -22,6 +21,9 @@ import com.github.tomakehurst.wiremock.http.Fault;
 import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -39,8 +41,7 @@ class N8nClientTest {
 
     @BeforeAll
     static void startServer() {
-        server = new WireMockServer(wireMockConfig().dynamicPort());
-        server.start();
+        server = TestSupport.startServer();
     }
 
     @AfterAll
@@ -56,7 +57,7 @@ class N8nClientTest {
 
     private N8nConfig config() {
         N8nConfig config = TestN8nConfig.config();
-        config.setBaseUrl("http://localhost:" + server.port());
+        config.setBaseUrl(TestSupport.baseUrl(server));
         return config;
     }
 
@@ -78,7 +79,7 @@ class N8nClientTest {
         return map;
     }
 
-    private static final JobContext JOB = new JobContext("pi-1", "task-1", null, "bk-1");
+    private static final JobContext JOB = new JobContext("pi-1", "bk-1", "pi-1:task-1");
 
     // ---- round 1: happy path
 
@@ -195,24 +196,19 @@ class N8nClientTest {
     }
 
     @Test
-    void aMultiInstanceTaskGetsOneKeyPerLoopCounter() {
+    void theDerivedKeyOfTheJobContextIsSentVerbatim() {
         server.stubFor(post(urlEqualTo("/webhook/onboarding-abc"))
                 .willReturn(aResponse().withStatus(200)));
-        N8nClient client = client();
 
-        client.execute(
-                params("operation", "trigger", "webhook", "onboarding"), new JobContext("pi-1", "task-1", 0, null));
-        client.execute(
-                params("operation", "trigger", "webhook", "onboarding"), new JobContext("pi-1", "task-1", 1, null));
+        client().execute(
+                        params("operation", "trigger", "webhook", "onboarding"),
+                        new JobContext("pi-1", null, "n8n:42:pi-1:proc#0/task-1:1"));
 
         server.verify(
                 1,
                 postRequestedFor(urlEqualTo("/webhook/onboarding-abc"))
-                        .withHeader("Idempotency-Key", equalTo("pi-1:task-1:0")));
-        server.verify(
-                1,
-                postRequestedFor(urlEqualTo("/webhook/onboarding-abc"))
-                        .withHeader("Idempotency-Key", equalTo("pi-1:task-1:1")));
+                        .withHeader("Idempotency-Key", equalTo("n8n:42:pi-1:proc#0/task-1:1"))
+                        .withRequestBody(matchingJsonPath("$.idempotencyKey", equalTo("n8n:42:pi-1:proc#0/task-1:1"))));
     }
 
     // ---- round 2: bad input
@@ -323,7 +319,10 @@ class N8nClientTest {
         Map<String, Object> result =
                 client().execute(params("operation", "trigger", "webhook", "onboarding", "includeResponse", true), JOB);
 
-        assertThat(result).containsEntry("statusCode", "200").doesNotContainKey("response");
+        assertThat(result)
+                .containsEntry("statusCode", "200")
+                .containsEntry("response", null)
+                .containsEntry("executionId", null);
         server.verify(1, postRequestedFor(urlEqualTo("/webhook/onboarding-abc")));
     }
 
@@ -371,6 +370,74 @@ class N8nClientTest {
                     assertThat(e.getErrorKind()).isEqualTo(N8nErrorKind.RETRYABLE);
                 })
                 .hasMessageContaining("max-retry-wait");
+        assertThat(sleeps).isEmpty();
+        server.verify(1, postRequestedFor(urlEqualTo("/webhook/onboarding-abc")));
+    }
+
+    private void stubRateLimitThenSuccess(String retryAfter) {
+        server.stubFor(post(urlEqualTo("/webhook/onboarding-abc"))
+                .inScenario("rate")
+                .whenScenarioStateIs(Scenario.STARTED)
+                .willReturn(aResponse().withStatus(429).withHeader("Retry-After", retryAfter))
+                .willSetStateTo("open"));
+        server.stubFor(post(urlEqualTo("/webhook/onboarding-abc"))
+                .inScenario("rate")
+                .whenScenarioStateIs("open")
+                .willReturn(aResponse().withStatus(200)));
+    }
+
+    @Test
+    void aRetryAfterOfExactlyTheDefaultMaxRetryWaitIsWaitedOnce() {
+        stubRateLimitThenSuccess("60");
+        N8nConfig config = config();
+        assertThat(config.getMaxRetryWait()).isEqualTo(Duration.ofSeconds(60));
+
+        Map<String, Object> result =
+                client(config).execute(params("operation", "trigger", "webhook", "onboarding"), JOB);
+
+        assertThat(result).containsEntry("statusCode", "200");
+        assertThat(sleeps).containsExactly(Duration.ofSeconds(60));
+        server.verify(2, postRequestedFor(urlEqualTo("/webhook/onboarding-abc")));
+    }
+
+    @Test
+    void aRetryAfterOneSecondOverTheDefaultMaxRetryWaitFailsAtOnce() {
+        stubRateLimitThenSuccess("61");
+
+        assertThatThrownBy(() -> client().execute(params("operation", "trigger", "webhook", "onboarding"), JOB))
+                .isInstanceOfSatisfying(
+                        N8nApiException.class, e -> assertThat(e.getErrorKind()).isEqualTo(N8nErrorKind.RETRYABLE))
+                .hasMessageContaining("PT1M1S")
+                .hasMessageContaining("max-retry-wait");
+        assertThat(sleeps).isEmpty();
+        server.verify(1, postRequestedFor(urlEqualTo("/webhook/onboarding-abc")));
+    }
+
+    @Test
+    void aRetryAfterAsAnHttpDateIsHonoured() {
+        Instant now = Instant.parse("2026-06-01T12:00:00Z");
+        stubRateLimitThenSuccess(
+                DateTimeFormatter.RFC_1123_DATE_TIME.format(now.plusSeconds(30).atZone(ZoneOffset.UTC)));
+        N8nConfig config = config().copy();
+        config.validate();
+        N8nClient client = new N8nClient(config, sleeps::add, Clock.fixed(now, ZoneOffset.UTC));
+
+        Map<String, Object> result = client.execute(params("operation", "trigger", "webhook", "onboarding"), JOB);
+
+        assertThat(result).containsEntry("statusCode", "200");
+        assertThat(sleeps).containsExactly(Duration.ofSeconds(30));
+    }
+
+    @Test
+    void aWaitThatWouldPassMaxCallDurationFailsBeforeSleeping() {
+        stubRateLimitThenSuccess("40");
+        N8nConfig config = config();
+        config.setMaxCallDuration(Duration.ofSeconds(30));
+
+        assertThatThrownBy(() -> client(config).execute(params("operation", "trigger", "webhook", "onboarding"), JOB))
+                .isInstanceOfSatisfying(
+                        N8nApiException.class, e -> assertThat(e.getErrorKind()).isEqualTo(N8nErrorKind.RETRYABLE))
+                .hasMessageContaining("would exceed max-call-duration");
         assertThat(sleeps).isEmpty();
         server.verify(1, postRequestedFor(urlEqualTo("/webhook/onboarding-abc")));
     }

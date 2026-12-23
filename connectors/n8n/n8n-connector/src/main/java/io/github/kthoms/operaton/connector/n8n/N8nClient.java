@@ -27,6 +27,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
@@ -136,7 +137,7 @@ public final class N8nClient {
         String path = config.getWebhooks().get(name);
         if (path == null) {
             throw new N8nException("trigger: webhook '" + name + "' is not configured; configured webhooks: "
-                    + new java.util.TreeSet<>(config.getWebhooks().keySet()));
+                    + new TreeSet<>(config.getWebhooks().keySet()));
         }
         boolean test = params.bool("test", false);
         boolean includeResponse = params.bool("includeResponse", false);
@@ -217,7 +218,8 @@ public final class N8nClient {
                     "n8n get-execution answered HTTP " + answer.status() + " but the answer is not a JSON object ("
                             + e.getMessage() + ")",
                     answer.status(),
-                    N8nErrorKind.NON_RETRYABLE);
+                    N8nErrorKind.NON_RETRYABLE,
+                    e);
         }
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("statusCode", String.valueOf(answer.status()));
@@ -234,10 +236,20 @@ public final class N8nClient {
         return result;
     }
 
-    /** The result of an accepted trigger, usable or not. */
+    /**
+     * The result of an accepted trigger, usable or not. {@code executionId} is always present (null when the answer
+     * names none, as n8n's default "Respond Immediately" answer {@code {"message":"Workflow was started"}}), and so is
+     * {@code response} when {@code includeResponse} is set (null when the answer is empty or unusable): an output
+     * mapping {@code ${executionId}} must resolve after n8n ran, or the job fails and its retry triggers the workflow
+     * again.
+     */
     private static Map<String, Object> triggered(Answer answer, boolean includeResponse) {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("statusCode", String.valueOf(answer.status()));
+        result.put("executionId", null);
+        if (includeResponse) {
+            result.put("response", null);
+        }
         if (answer.problem() != null) {
             LOG.warn(
                     "n8n trigger was accepted (HTTP {}) but its answer was not readable: {}",

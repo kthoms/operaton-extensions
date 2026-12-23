@@ -8,6 +8,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
+import io.github.kthoms.operaton.connector.n8n.JobContext;
+import io.github.kthoms.operaton.connector.n8n.N8nConfig;
+import io.github.kthoms.operaton.connector.n8n.N8nRegistry;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.ServerSocket;
@@ -19,7 +22,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.operaton.bpm.engine.HistoryService;
 import org.operaton.bpm.engine.RuntimeService;
@@ -85,10 +91,10 @@ class EmployeeOnboardingIT {
     static void properties(DynamicPropertyRegistry registry) {
         registry.add("server.port", () -> APP_PORT);
         registry.add("server.address", () -> "0.0.0.0");
-        registry.add(
-                "operaton.extensions.connector.n8n.base-url",
-                () -> "http://" + n8n.getHost() + ":" + n8n.getMappedPort(5678));
+        registry.add("operaton.extensions.connector.n8n.base-url", EmployeeOnboardingIT::n8nUrl);
     }
+
+    private static final Pattern RAW_API_KEY = Pattern.compile("\"rawApiKey\":\"([^\"]+)\"");
 
     @Autowired
     RuntimeService runtimeService;
@@ -97,6 +103,13 @@ class EmployeeOnboardingIT {
     HistoryService historyService;
 
     private final HttpClient http = HttpClient.newHttpClient();
+
+    /**
+     * HTTP/1.1 only: the default client offers an h2c upgrade ({@code Upgrade: h2c}), which n8n hands to its push
+     * (WebSocket) upgrade handler, and every REST call then answers 404 with an empty body.
+     */
+    private final HttpClient n8nHttp =
+            HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
 
     private static int freePort() {
         try (ServerSocket socket = new ServerSocket(0)) {
@@ -173,8 +186,67 @@ class EmployeeOnboardingIT {
                 .isEqualTo(1);
         assertThat(historicVariable(instance.getId(), "accountsCreated")).isEqualTo(3L);
         assertThat(historicVariable(instance.getId(), "mailbox")).isEqualTo("alice.example@example.com");
-        assertThat(historicVariable(instance.getId(), "idempotencyKey"))
-                .isEqualTo(instance.getId() + ":trigger-workflow");
+        // a synchronous trigger (no job): <processInstanceId>:<activityInstanceId>, unique per visit
+        assertThat((String) historicVariable(instance.getId(), "idempotencyKey"))
+                .startsWith(instance.getId() + ":trigger-workflow:");
+
+        // get-execution against the real public API, with an API key created over n8n's REST API
+        String executionId = (String) historicVariable(instance.getId(), "n8nExecutionId");
+        N8nConfig config = new N8nConfig();
+        config.setBaseUrl(n8nUrl());
+        config.setApiKey(createApiKey());
+        N8nRegistry registry = new N8nRegistry(config);
+        await().atMost(Duration.ofSeconds(60)).untilAsserted(() -> {
+            Map<String, Object> execution = registry.execute(
+                    new HashMap<>(Map.of("operation", "get-execution", "executionId", executionId)), JobContext.NONE);
+            assertThat(execution)
+                    .containsEntry("statusCode", "200")
+                    .containsEntry("executionId", executionId)
+                    .containsEntry("executionStatus", "success")
+                    .containsEntry("finished", "true")
+                    .containsEntry("workflowId", "onboarding01");
+        });
+    }
+
+    private static String n8nUrl() {
+        return "http://" + n8n.getHost() + ":" + n8n.getMappedPort(5678);
+    }
+
+    /**
+     * Sets up the owner account ({@code POST /rest/owner/setup}) and creates an API key with the scope {@code
+     * execution:read} ({@code POST /rest/api-keys}) on the n8n container: the steps of the editor UI, as HTTP calls.
+     * The session cookie is bound to the {@code browser-id} header, so both calls send the same one.
+     */
+    private String createApiKey() throws Exception {
+        String browser = "operaton-n8n-it";
+        HttpResponse<String> owner = n8nHttp.send(
+                HttpRequest.newBuilder(URI.create(n8nUrl() + "/rest/owner/setup"))
+                        .header("Content-Type", "application/json")
+                        .header("browser-id", browser)
+                        .POST(HttpRequest.BodyPublishers.ofString(
+                                "{\"email\":\"owner@example.com\",\"firstName\":\"It\","
+                                        + "\"lastName\":\"Owner\",\"password\":\"ItOwner-Passw0rd\"}"))
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(owner.statusCode()).as("owner setup: %s", owner.body()).isEqualTo(200);
+        String cookie = owner.headers().allValues("Set-Cookie").stream()
+                .filter(c -> c.startsWith("n8n-auth="))
+                .map(c -> c.substring(0, c.indexOf(';')))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("no n8n-auth cookie in the owner setup answer"));
+        HttpResponse<String> key = n8nHttp.send(
+                HttpRequest.newBuilder(URI.create(n8nUrl() + "/rest/api-keys"))
+                        .header("Content-Type", "application/json")
+                        .header("browser-id", browser)
+                        .header("Cookie", cookie)
+                        .POST(HttpRequest.BodyPublishers.ofString(
+                                "{\"label\":\"operaton-it\",\"scopes\":[\"execution:read\"],\"expiresAt\":null}"))
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(key.statusCode()).as("api key creation").isEqualTo(200);
+        Matcher raw = RAW_API_KEY.matcher(key.body());
+        assertThat(raw.find()).as("rawApiKey in the api key answer").isTrue();
+        return raw.group(1);
     }
 
     @Test

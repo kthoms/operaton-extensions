@@ -70,4 +70,24 @@
     <bpmn:sequenceFlow id="ce1" sourceRef="start-cexec" targetRef="cexec-task"/>
     <bpmn:sequenceFlow id="ce2" sourceRef="cexec-task" targetRef="end-cexec"/>
   </bpmn:process>
+  <bpmn:process id="n8n-connector-multi" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-multi"/>
+    <bpmn:serviceTask id="multi-task" name="Trigger once per item">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">trigger</operaton:inputParameter>
+            <operaton:inputParameter name="webhook">onboarding</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>n8n</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:multiInstanceLoopCharacteristics isSequential="true">
+        <bpmn:loopCardinality>2</bpmn:loopCardinality>
+      </bpmn:multiInstanceLoopCharacteristics>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-multi"/>
+    <bpmn:sequenceFlow id="m1" sourceRef="start-multi" targetRef="multi-task"/>
+    <bpmn:sequenceFlow id="m2" sourceRef="multi-task" targetRef="end-multi"/>
+  </bpmn:process>
 </bpmn:definitions>

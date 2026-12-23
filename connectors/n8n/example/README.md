@@ -9,7 +9,7 @@ An employee-onboarding process: a new employee starts an n8n workflow that creat
 - A message catch event that the signed callback correlates by business key, delivering the result as variables (`accountsCreated`, `mailbox`).
 - The starter `n8n-connector-spring-boot-starter`: the plugin, registry, delegate and callback endpoint come from the `operaton.extensions.connector.n8n` properties in `application.yaml`.
 - A webhook that is not registered (HTTP 404) failing the service task with the operation and the status in the message; an unsigned callback refused with 401.
-- The integration test: the whole process against PostgreSQL and a pinned n8n container (`docker.n8n.io/n8nio/n8n`) that imports and activates the workflow at startup and calls back through `host.testcontainers.internal`. `get-execution` is not part of the scenario (reading an execution needs an n8n API key, which only exists after the owner account is set up); it is covered by the extension's own tests against a stub.
+- The integration test: the whole process against PostgreSQL and a pinned n8n container (`docker.n8n.io/n8nio/n8n`) that imports and activates the workflow at startup and calls back through `host.testcontainers.internal`. After the happy path the test sets up the n8n owner account and creates an API key over n8n's REST API (`POST /rest/owner/setup`, `POST /rest/api-keys`) and reads the triggered execution with `get-execution`.
 
 ## Process model
 
@@ -44,7 +44,7 @@ To use another n8n set `N8N_BASE_URL` and `N8N_CALLBACK_SECRET` together, put th
 
 Start process `employee-onboarding` in Tasklist ("Start process", add the variables as String) or from code with business key `emp-001` and the variables `workflow` = `onboarding`, `employee` (for example `Alice Example`) and `department`.
 
-1. Happy path: the connector posts `{"idempotencyKey":"<instance>:trigger-workflow","processInstanceId":...,"businessKey":"emp-001","data":{...}}` to `/webhook/onboarding-9f2c`; the workflow answers `{"executionId":"<n>","message":"Workflow was started"}` at once, so `n8nExecutionId` is set and the process waits at "n8n reports the result". The workflow continues, signs its result and posts it to the callback endpoint; n8n retries every two seconds (up to five times) while the instance does not yet wait for the message.
+1. Happy path: the connector posts `{"idempotencyKey":"<instance>:<activity instance id of trigger-workflow>","processInstanceId":...,"businessKey":"emp-001","data":{...}}` to `/webhook/onboarding-9f2c`; the workflow answers `{"executionId":"<n>","message":"Workflow was started"}` at once, so `n8nExecutionId` is set and the process waits at "n8n reports the result". The workflow continues, signs its result and posts it to the callback endpoint; n8n retries every two seconds (up to five times) while the instance does not yet wait for the message.
 2. The callback is answered `correlated`, `accountsCreated` is `3`, `mailbox` is `alice.example@example.com` and the process ends at "Employee onboarded". Look at the execution in the n8n editor (Executions).
 3. Unsigned requests: `POST http://localhost:8080/operaton-n8n/callback` without the two signature headers is answered 401 and changes nothing.
 4. Error path: start with `workflow` = `broken`. n8n answers 404 (no such webhook) and the start fails with `n8n trigger failed with HTTP 404: ... (not retryable)`. The service task runs synchronously in the start, so no instance is created.

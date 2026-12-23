@@ -16,10 +16,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 import com.github.tomakehurst.wiremock.stubbing.Scenario;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.runtime.Incident;
 import org.operaton.bpm.engine.runtime.Job;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
@@ -161,7 +163,9 @@ class EngineTest extends AbstractEngineTest {
         assertThat(requests).hasSize(2);
         List<String> keys =
                 requests.stream().map(r -> r.getHeader("Idempotency-Key")).toList();
-        assertThat(keys.get(0)).isEqualTo(instance.getId() + ":dtrigger-task").isEqualTo(keys.get(1));
+        assertThat(keys.get(0))
+                .startsWith("n8n:" + first.getId() + ":" + instance.getId() + ":n8n-delegate-trigger/dtrigger-task:")
+                .isEqualTo(keys.get(1));
         assertThat(engine.getRuntimeService()
                         .createProcessInstanceQuery()
                         .processInstanceId(instance.getId())
@@ -205,6 +209,111 @@ class EngineTest extends AbstractEngineTest {
         runJob(instance);
 
         WIREMOCK.verify(1, postRequestedFor(urlEqualTo("/webhook/team/audit")));
+    }
+
+    // round 4: a confirmed trigger whose answer carries no execution id
+
+    @Test
+    void theRespondImmediatelyAnswerWithoutAnExecutionIdPassesTheTaskWithANullId() {
+        // n8n's default "Respond Immediately" answer of a webhook node
+        WIREMOCK.stubFor(post(urlEqualTo("/webhook/onboarding-abc"))
+                .willReturn(aResponse().withStatus(200).withBody("{\"message\":\"Workflow was started\"}")));
+
+        ProcessInstance instance = start("n8n-connector-trigger", Map.of("employee", "alice"));
+
+        assertThat(engine.getRuntimeService()
+                        .createProcessInstanceQuery()
+                        .processInstanceId(instance.getId())
+                        .count())
+                .isZero();
+        assertThat(variable(instance, "n8nStatusCode")).isEqualTo("200");
+        assertThat(variable(instance, "n8nExecutionId")).isNull();
+        WIREMOCK.verify(1, postRequestedFor(urlEqualTo("/webhook/onboarding-abc")));
+    }
+
+    @Test
+    void aConfirmedTriggerWithAnAnswerOverTheCapPassesTheTaskWithANullId() {
+        WIREMOCK.stubFor(post(urlEqualTo("/webhook/onboarding-abc"))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withBody("{\"executionId\":\"91\",\"pad\":\"" + "x".repeat(N8nClient.MAX_TRIGGER_ANSWER_BYTES)
+                                + "\"}")));
+
+        ProcessInstance instance = start("n8n-connector-trigger", Map.of("employee", "alice"));
+
+        assertThat(engine.getRuntimeService()
+                        .createProcessInstanceQuery()
+                        .processInstanceId(instance.getId())
+                        .count())
+                .isZero();
+        assertThat(variable(instance, "n8nStatusCode")).isEqualTo("200");
+        assertThat(variable(instance, "n8nExecutionId")).isNull();
+        WIREMOCK.verify(1, postRequestedFor(urlEqualTo("/webhook/onboarding-abc")));
+    }
+
+    @Test
+    void theDelegateLeavesTheExecutionIdUnsetWhenTheAnswerHasNone() {
+        WIREMOCK.stubFor(post(urlEqualTo("/webhook/team/audit"))
+                .willReturn(aResponse().withStatus(200).withBody("{\"message\":\"Workflow was started\"}")));
+
+        ProcessInstance instance = start("n8n-delegate-trigger", Map.of("employee", "bob", "department", "it"));
+        runJob(instance);
+
+        assertThat(variable(instance, "n8nStatusCode")).isEqualTo("200");
+        assertThat(engine.getHistoryService()
+                        .createHistoricVariableInstanceQuery()
+                        .processInstanceId(instance.getId())
+                        .variableName("n8nExecutionId")
+                        .count())
+                .isZero();
+        WIREMOCK.verify(1, postRequestedFor(urlEqualTo("/webhook/team/audit")));
+    }
+
+    @Test
+    void aSynchronousTriggerUsesTheActivityInstanceIdOfItsVisit() {
+        WIREMOCK.stubFor(post(urlEqualTo("/webhook/onboarding-abc"))
+                .willReturn(aResponse().withStatus(200).withBody("{}")));
+
+        ProcessInstance instance = start("n8n-connector-multi", Map.of());
+
+        List<String> keys = WIREMOCK.findAll(postRequestedFor(urlEqualTo("/webhook/onboarding-abc"))).stream()
+                .map(r -> r.getHeader("Idempotency-Key"))
+                .toList();
+        List<String> activityInstances = engine
+                .getHistoryService()
+                .createHistoricActivityInstanceQuery()
+                .processInstanceId(instance.getId())
+                .activityId("multi-task")
+                .list()
+                .stream()
+                .map(a -> instance.getId() + ":" + a.getId())
+                .toList();
+        assertThat(keys).hasSize(2).doesNotHaveDuplicates();
+        assertThat(activityInstances).containsAll(keys);
+    }
+
+    @Test
+    void outsideAnExecutionTheRegistryNeedsAnExplicitKeyAndNeverFailsWithAnNpe() {
+        WIREMOCK.stubFor(post(urlEqualTo("/webhook/onboarding-abc"))
+                .willReturn(aResponse().withStatus(200).withBody("{\"executionId\":\"5\"}")));
+        var executor = ((ProcessEngineConfigurationImpl)
+                        engine.getProcessEngine().getProcessEngineConfiguration())
+                .getCommandExecutorTxRequired();
+
+        Map<String, Object> result = executor.execute(commandContext -> N8nRegistry.current()
+                .execute(new HashMap<>(
+                        Map.of("operation", "trigger", "webhook", "onboarding", "idempotencyKey", "outside-1"))));
+        Throwable missing = catchThrowable(() -> executor.execute(commandContext ->
+                N8nRegistry.current().execute(new HashMap<>(Map.of("operation", "trigger", "webhook", "onboarding")))));
+
+        assertThat(result).containsEntry("statusCode", "200").containsEntry("executionId", "5");
+        WIREMOCK.verify(
+                1,
+                postRequestedFor(urlEqualTo("/webhook/onboarding-abc"))
+                        .withHeader("Idempotency-Key", equalTo("outside-1")));
+        assertThat(missing)
+                .isInstanceOf(N8nException.class)
+                .hasMessageContaining("required when the call runs outside a process instance");
     }
 
     private static void runJob(ProcessInstance instance) {

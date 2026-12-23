@@ -12,7 +12,7 @@
   <packaging>jar</packaging>
 
   <name>Operaton n8n connector</name>
-  <description>Triggers n8n workflows from BPMN processes through their webhooks, reads execution status and data through the n8n public REST API, and receives signed callbacks that start a process or correlate a message.</description>
+  <description>Triggers n8n workflows from BPMN through their webhooks, reads execution status and data from the n8n public API, and receives signed callbacks that start a process or correlate a message.</description>
   <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/n8n</url>
 
   <properties>

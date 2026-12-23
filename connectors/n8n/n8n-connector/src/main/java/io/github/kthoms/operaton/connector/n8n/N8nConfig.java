@@ -247,8 +247,7 @@ public class N8nConfig {
             String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
             boolean https = "https".equals(scheme);
             boolean http = "http".equals(scheme);
-            boolean loopback =
-                    host != null && (host.equals("localhost") || host.equals("127.0.0.1") || host.equals("[::1]"));
+            boolean loopback = isLoopback(host);
             if (host == null
                     || !(https || (http && (loopback || allowInsecureHttp)))
                     || uri.getRawQuery() != null
@@ -262,6 +261,19 @@ public class N8nConfig {
                             + " for localhost, 127.0.0.1 and [::1], or with allow-insecure-http=true)",
                     e);
         }
+    }
+
+    private static boolean isLoopback(String host) {
+        return host != null && (host.equals("localhost") || host.equals("127.0.0.1") || host.equals("[::1]"));
+    }
+
+    /**
+     * Whether a validated configuration sends calls in plain http to a host that is not a loopback address (only
+     * possible with {@code allow-insecure-http=true}).
+     */
+    boolean isInsecureRemote() {
+        URI uri = URI.create(baseUrl);
+        return "http".equalsIgnoreCase(uri.getScheme()) && !isLoopback(uri.getHost());
     }
 
     private static void checkHeaderName(String property, String value) {

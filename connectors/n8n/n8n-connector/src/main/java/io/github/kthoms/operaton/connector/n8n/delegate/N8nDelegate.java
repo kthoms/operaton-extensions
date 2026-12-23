@@ -23,7 +23,9 @@ import org.operaton.bpm.engine.impl.context.Context;
  * read from the service task's <em>input parameters</em> ({@code operaton:inputOutput}) and the local
  * variables, plus {@code variables}: a comma-separated list of process variable names whose values are
  * sent in the {@code data} of {@code trigger} (a name that {@code payload} already has is an error). It
- * defaults the idempotency key of {@code trigger} to {@code <processInstanceId>:<activityId>} (plus {@code :<loopCounter>} in a multi-instance task) and writes the
+ * defaults the idempotency key of {@code trigger} to the key {@link JobContext} derives (inside a job the same on
+ * every retry of the job and distinct for every call of one run, outside a job {@code
+ * <processInstanceId>:<activityInstanceId>}) and writes the
  * response as process variables named {@code <resultPrefix><Name>} (default prefix {@code n8n}):
  * {@code n8nStatusCode}, {@code n8nExecutionId} and, when present, {@code n8nResponse} (a {@code
  * trigger} with {@code includeResponse}), {@code n8nExecutionStatus}, {@code n8nFinished}, {@code
@@ -61,6 +63,9 @@ public class N8nDelegate implements JavaDelegate {
             VARIABLES,
             RESULT_PREFIX);
 
+    /** The longest short result of a trigger: an execution id has at most 64 characters. */
+    static final int MAX_SHORT_RESULT = 64;
+
     private final N8nRegistry registry;
 
     /** Finds the configuration through the engine that runs the task. */
@@ -97,24 +102,32 @@ public class N8nDelegate implements JavaDelegate {
         if (variableNames != null && !variableNames.toString().isBlank()) {
             parameters.put("payload", withVariables(execution, parameters.get("payload"), variableNames.toString()));
         }
-        if (isTrue(parameters.get("includeResponse"))) {
-            // find out now, not after n8n started the workflow, that the engine cannot store a response of
-            // any length: the job retry would trigger the workflow again
-            LongText.requireStorable(
-                    configuration,
-                    label,
-                    "the response may be longer than the string-variable-limit of " + limit + " characters");
+        if ("trigger".equals(label)) {
+            // find out now, not after n8n started the workflow, that the engine cannot store a result: the job
+            // retry would trigger the workflow again
+            if (isTrue(parameters.get("includeResponse"))) {
+                LongText.requireStorable(
+                        configuration,
+                        label,
+                        "the response may be longer than the string-variable-limit of " + limit + " characters");
+            } else if (limit < MAX_SHORT_RESULT) {
+                LongText.requireStorable(
+                        configuration,
+                        label,
+                        "the string-variable-limit is only " + limit + " characters and an execution id can have "
+                                + MAX_SHORT_RESULT);
+            }
         }
-        JobContext job = new JobContext(
-                execution.getProcessInstanceId(),
-                execution.getCurrentActivityId(),
-                execution.getVariableLocal("loopCounter"),
-                execution.getProcessBusinessKey());
+        JobContext job = JobContext.of(execution, JobContext.needsDefaultKey(parameters));
         Map<String, Object> result = services.execute(parameters, job);
         String prefix = configured == null || configured.toString().isBlank()
                 ? "n8n"
                 : configured.toString().trim();
         for (Map.Entry<String, Object> entry : result.entrySet()) {
+            if (entry.getValue() == null) {
+                // a result the answer did not carry (no execution id, an unusable response) leaves the variable unset
+                continue;
+            }
             execution.setVariable(
                     prefix
                             + entry.getKey().substring(0, 1).toUpperCase(Locale.ROOT)

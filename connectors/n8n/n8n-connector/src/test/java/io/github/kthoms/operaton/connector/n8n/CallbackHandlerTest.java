@@ -257,6 +257,56 @@ class CallbackHandlerTest {
     }
 
     @Test
+    void aDecimalADoubleHoldsExactlyIsAcceptedAndOneItWouldRoundIsRefused() {
+        assertThat(send("{\"processDefinitionKey\":\"n8n-started-by-callback\",\"businessKey\":\"d1\","
+                                + "\"variables\":{\"a\":0.1,\"b\":0.5}}")
+                        .status())
+                .isEqualTo(200);
+        ProcessInstance started = engine.getRuntimeService()
+                .createProcessInstanceQuery()
+                .processInstanceBusinessKey("d1")
+                .singleResult();
+        assertThat(engine.getRuntimeService().getVariable(started.getId(), "a")).isEqualTo(0.1);
+        assertThat(engine.getRuntimeService().getVariable(started.getId(), "b")).isEqualTo(0.5);
+
+        for (String refused : new String[] {"1e-400", "12345678901234567890.5"}) {
+            var response = send("{\"processDefinitionKey\":\"n8n-started-by-callback\",\"businessKey\":\"d2\","
+                    + "\"variables\":{\"x\":" + refused + "}}");
+            assertThat(response.status()).as(refused).isEqualTo(400);
+            assertThat(response.body()).as(refused).contains("malformed");
+        }
+        assertThat(engine.getRuntimeService()
+                        .createProcessInstanceQuery()
+                        .processInstanceBusinessKey("d2")
+                        .count())
+                .isZero();
+    }
+
+    @Test
+    void oneHundredVariablesAreAcceptedAndOneHundredAndOneAreRefused() {
+        assertThat(send(withVariables("v100", 100)).status()).isEqualTo(200);
+        var refused = send(withVariables("v101", 101));
+        assertThat(refused.status()).isEqualTo(400);
+        assertThat(refused.body()).contains("malformed");
+        assertThat(engine.getRuntimeService()
+                        .createProcessInstanceQuery()
+                        .processInstanceBusinessKey("v101")
+                        .count())
+                .isZero();
+    }
+
+    private static String withVariables(String businessKey, int count) {
+        StringBuilder json = new StringBuilder(
+                        "{\"processDefinitionKey\":\"n8n-started-by-callback\",\"businessKey\":\"")
+                .append(businessKey)
+                .append("\",\"variables\":{");
+        for (int i = 0; i < count; i++) {
+            json.append(i == 0 ? "" : ",").append("\"v").append(i).append("\":").append(i);
+        }
+        return json.append("}}").toString();
+    }
+
+    @Test
     void aTextVariableOneOverTheLimitIsRefusedAndOneAtTheLimitIsAccepted() {
         CallbackConfig config = config();
         config.setStringVariableLimit(10);

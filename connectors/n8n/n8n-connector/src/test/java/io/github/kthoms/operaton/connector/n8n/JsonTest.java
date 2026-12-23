@@ -68,6 +68,19 @@ class JsonTest {
                 .containsEntry("e", new java.math.BigDecimal("1e-2"));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"+1", "01", "-01", ".5", "1.", "-", "1e", "1e+", "-.5", "1.e3", "--1", "0x10"})
+    void numbersOutsideTheJsonGrammarAreRefused(String number) {
+        assertThatThrownBy(() -> Json.readObject("{\"a\":" + number + "}")).isInstanceOf(N8nException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "-0", "0.5", "-0.5", "10", "1E3", "1e+3", "1e-3", "0e0", "123.456e-7"})
+    void numbersInTheJsonGrammarParse(String number) {
+        assertThat(Json.readObject("{\"a\":" + number + "}")).containsKey("a");
+        assertThat(Json.read("[" + number + "]")).asList().hasSize(1);
+    }
+
     @Test
     void rejectsTrailingCharacters() {
         assertThatThrownBy(() -> Json.read("{} x")).isInstanceOf(N8nException.class);

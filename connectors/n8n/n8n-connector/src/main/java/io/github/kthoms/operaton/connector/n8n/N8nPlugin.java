@@ -9,14 +9,16 @@ import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 
 /**
  * Engine plugin that gives the {@code n8n} connector and {@link
- * io.github.kthoms.operaton.connector.n8n.delegate.N8nDelegate} their N8n
- * service configuration. The connector class is found through the Connect SPI, but it calls
- * N8n only with the configuration this plugin validated for the engine; without the plugin
+ * io.github.kthoms.operaton.connector.n8n.delegate.N8nDelegate} their n8n
+ * configuration. The connector class is found through the Connect SPI, but it calls
+ * n8n only with the configuration this plugin validated for the engine; without the plugin
  * every call fails.
  *
  * <pre>{@code
  * N8nConfig config = new N8nConfig();
- * config.setRoutingKey(System.getenv("PAGERDUTY_ROUTING_KEY"));
+ * config.setBaseUrl("https://n8n.example.com");
+ * config.setWebhooks(Map.of("onboarding", "onboarding-9f2c"));
+ * config.setApiKey(System.getenv("N8N_API_KEY"));
  * N8nPlugin plugin = new N8nPlugin();
  * plugin.setConfig(config);
  * configuration.getProcessEnginePlugins().add(plugin);

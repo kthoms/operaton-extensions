@@ -9,6 +9,7 @@ package io.github.kthoms.operaton.connector.n8n;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
@@ -302,7 +303,7 @@ public final class N8nCallbackHandler {
                     .newDecoder()
                     .onMalformedInput(CodingErrorAction.REPORT)
                     .onUnmappableCharacter(CodingErrorAction.REPORT)
-                    .decode(java.nio.ByteBuffer.wrap(body))
+                    .decode(ByteBuffer.wrap(body))
                     .toString();
         } catch (CharacterCodingException e) {
             throw new CallbackRejectedException(400, "malformed", "the body is not UTF-8");
@@ -427,7 +428,15 @@ public final class N8nCallbackHandler {
             }
             return integer.longValue();
         } else if (value instanceof BigDecimal decimal) {
-            return decimal.doubleValue();
+            // stored as a Double: refuse a number a double cannot hold exactly as written, never round it silently
+            double number = decimal.doubleValue();
+            if (Double.isInfinite(number) || BigDecimal.valueOf(number).compareTo(decimal) != 0) {
+                throw new CallbackRejectedException(
+                        400,
+                        "malformed",
+                        "the variable '" + name + "' is a decimal number that a double cannot hold exactly");
+            }
+            return number;
         } else if (value instanceof String string) {
             text = string;
         } else {

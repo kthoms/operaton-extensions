@@ -11,8 +11,11 @@ import java.util.Set;
 import org.operaton.bpm.engine.impl.cfg.CompositeProcessEnginePlugin;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin;
+import org.operaton.bpm.engine.impl.context.BpmnExecutionContext;
 import org.operaton.bpm.engine.impl.context.Context;
-import org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity;
+import org.operaton.bpm.engine.impl.context.CoreExecutionContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The N8n service of one process engine. The configuration is validated when the registry is
@@ -22,6 +25,8 @@ import org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity;
  * <p>Thread-safe: the configuration is copied and never mutated, the client is thread-safe.
  */
 public final class N8nRegistry {
+
+    private static final Logger LOG = LoggerFactory.getLogger(N8nRegistry.class);
 
     private final N8nClient client;
 
@@ -44,6 +49,9 @@ public final class N8nRegistry {
         }
         N8nConfig snapshot = config.copy();
         snapshot.validate();
+        if (snapshot.isInsecureRemote()) {
+            LOG.warn("allow-insecure-http is set: n8n calls to {} are sent without TLS", snapshot.getBaseUrl());
+        }
         return new N8nClient(snapshot, sleeper, clock);
     }
 
@@ -103,14 +111,13 @@ public final class N8nRegistry {
     }
 
     /**
-     * Runs one operation in the context of the current execution: the idempotency key of {@code
-     * trigger} defaults to the process instance id and the activity id (plus the loop counter of a multi-instance
-     * task).
+     * Runs one operation in the context of the current execution: the idempotency key of {@code trigger}
+     * defaults to the key {@link JobContext} derives.
      *
      * @see N8nClient#execute(Map, JobContext)
      */
     public Map<String, Object> execute(Map<String, Object> parameters) {
-        return execute(parameters, currentJob());
+        return execute(parameters, currentJob(JobContext.needsDefaultKey(parameters)));
     }
 
     /**
@@ -123,21 +130,16 @@ public final class N8nRegistry {
         return client.execute(parameters, job);
     }
 
-    /** The process context of the current command, or {@link JobContext#NONE} outside a process instance. */
-    private static JobContext currentJob() {
-        try {
-            ExecutionEntity execution = Context.getBpmnExecutionContext().getExecution();
-            if (execution == null) {
-                return JobContext.NONE;
-            }
-            return new JobContext(
-                    execution.getProcessInstanceId(),
-                    execution.getCurrentActivityId(),
-                    execution.getVariableLocal("loopCounter"),
-                    execution.getProcessBusinessKey());
-        } catch (IllegalStateException e) {
-            // no command context: the client reports the missing idempotency key as a parameter error
+    /**
+     * The process context of the current command, or {@link JobContext#NONE} outside a BPMN execution (no execution
+     * context, or a CMMN one).
+     */
+    private static JobContext currentJob(boolean deriveKey) {
+        CoreExecutionContext<?> context = Context.getCoreExecutionContext();
+        if (!(context instanceof BpmnExecutionContext bpmn) || bpmn.getExecution() == null) {
+            // the client reports the missing idempotency key as a parameter error
             return JobContext.NONE;
         }
+        return JobContext.of(bpmn.getExecution(), deriveKey);
     }
 }
