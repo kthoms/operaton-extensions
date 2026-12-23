@@ -24,8 +24,10 @@ in the class's hierarchy that declares it, marked ' override':
 
     org.cibseven.bpm.engine.delegate.JavaDelegate#execute(Lorg/cibseven/bpm/engine/delegate/DelegateExecution;)V override
 
-The foreign hierarchy is read from the --foreign jars (the foreign engine and the libraries the
-extensions extend); a foreign supertype found in none of them is an error.
+The hierarchy is read from the scanned and the --foreign jars (the foreign engine and the libraries the
+extensions extend), walking through supertypes under an excluded prefix too (a community base class
+between an extension class and the engine); a supertype under a --prefix found in none of them is an
+error, and so is a class present in more than one --foreign jar.
 
 Exits 1 if a jar cannot be read, javap fails or a foreign supertype cannot be resolved; nothing is
 printed then.
@@ -72,7 +74,10 @@ class Prefixes:
         self.included, self.excluded = tuple(included), tuple(excluded)
 
     def matches(self, internal):
-        return internal.startswith(self.included) and not internal.startswith(self.excluded)
+        return self.under_included(internal) and not internal.startswith(self.excluded)
+
+    def under_included(self, internal):
+        return internal.startswith(self.included)
 
 
 def element_type(internal):
@@ -190,9 +195,13 @@ def read_class(data):
     return name, sup, interfaces, methods
 
 
-def class_pool(jars):
-    """Internal name -> parsed class, for every class of the jars (the first jar wins)."""
-    pool = {}
+def class_pool(jars, unique):
+    """Internal name -> parsed class, for every class of the jars.
+
+    With unique, a class in more than one jar is an error naming the class and the jars (which copy a class
+    loader picks is undefined); otherwise the first jar wins.
+    """
+    pool, origin, duplicates = {}, {}, {}
     for jar in jars:
         with zipfile.ZipFile(jar) as z:
             for n in sorted(z.namelist()):
@@ -200,7 +209,16 @@ def class_pool(jars):
                     ("module-info.class", "package-info.class")
                 ):
                     parsed = read_class(z.read(n))
-                    pool.setdefault(parsed[0], parsed)
+                    if parsed[0] in pool:
+                        duplicates.setdefault(parsed[0], [origin[parsed[0]]]).append(jar)
+                        continue
+                    pool[parsed[0]] = parsed
+                    origin[parsed[0]] = jar
+    if unique and duplicates:
+        raise SystemExit(
+            "error: classes present in more than one --foreign jar (which one wins is undefined):\n  "
+            + "\n  ".join(c.replace("/", ".") + " (" + ", ".join(j) + ")" for c, j in sorted(duplicates.items()))
+        )
     return pool
 
 
@@ -219,19 +237,25 @@ def overrides(own_pool, foreign_pool, prefixes):
             seen.add(t)
             if t in own_pool:
                 parsed = own_pool[t]
-            elif prefixes.matches(t):
+            elif prefixes.under_included(t):
+                # a foreign type, or a type under an excluded prefix (a community base class from a jar that
+                # is not scanned): walked through either way, so it cannot hide an engine supertype above it
                 parsed = foreign_pool.get(t)
                 if parsed is None:
                     unresolved.add(t.replace("/", ".") + " (supertype of " + name.replace("/", ".") + ")")
                     continue
-                for access, m, d in parsed[3]:
-                    if (m, d) in declared and not access & (ACC_PRIVATE | ACC_STATIC):
-                        out.add(t.replace("/", ".") + "#" + m + d + " override")
+                if prefixes.matches(t):
+                    for access, m, d in parsed[3]:
+                        if (m, d) in declared and not access & (ACC_PRIVATE | ACC_STATIC):
+                            out.add(t.replace("/", ".") + "#" + m + d + " override")
             else:
                 continue  # the JDK or a third-party library: not the foreign engine
             stack.extend(s for s in [parsed[1]] + parsed[2] if s)
     if unresolved:
-        raise SystemExit("error: foreign supertypes not in the --foreign jars:\n  " + "\n  ".join(sorted(unresolved)))
+        raise SystemExit(
+            "error: supertypes under a --prefix found in neither the scanned nor the --foreign jars:\n  "
+            + "\n  ".join(sorted(unresolved))
+        )
     return out
 
 
@@ -239,8 +263,8 @@ def main(argv):
     prefixes, jars, foreign = parse_args(argv)
     try:
         own = {jar: classes_of(jar) for jar in jars}
-        own_pool = class_pool(jars)
-        foreign_pool = class_pool(foreign)
+        own_pool = class_pool(jars, unique=False)
+        foreign_pool = class_pool(foreign, unique=True)
     except (OSError, zipfile.BadZipFile, ValueError, KeyError, struct.error) as e:
         raise SystemExit("error: cannot read a jar: " + repr(e))
     # a type defined by any of the scanned jars is the extensions' own, not a foreign engine member

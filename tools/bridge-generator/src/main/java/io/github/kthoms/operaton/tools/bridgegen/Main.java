@@ -108,7 +108,7 @@ public final class Main {
             return 1;
         }
         try {
-            List<String> errors = new Generation(options).run();
+            List<String> errors = new Generation(options, err).run();
             if (!errors.isEmpty()) {
                 for (String e : new TreeSet<>(errors)) {
                     err.println("error: " + e);
@@ -235,10 +235,12 @@ public final class Main {
         private final Map<String, String> skeletons = new TreeMap<>();
         private final List<RegistrationWriter.Entry> registrations = new ArrayList<>();
         private final Map<String, String> operatonOwners = new TreeMap<>();
+        private final PrintStream err;
         private String header;
 
-        Generation(Options options) {
+        Generation(Options options, PrintStream err) {
             this.options = options;
+            this.err = err;
         }
 
         List<String> run() {
@@ -391,6 +393,20 @@ public final class Main {
                 }
             }
             generated.put("../bridge-skeleton-closure.txt", lines(closureLines));
+            // every skipped reference stays visible: the runs that cover those packages work from this list
+            generated.put(
+                    "../bridge-ignored-references.txt",
+                    lines(references.ignored().entrySet().stream()
+                            .map(e -> e.getKey() + " " + e.getValue())
+                            .toList()));
+            if (!references.ignored().isEmpty()) {
+                err.println("note: --ignore-references skipped "
+                        + references.ignored().values().stream()
+                                .mapToInt(Integer::intValue)
+                                .sum()
+                        + " references to " + references.ignored().size()
+                        + " types (listed in bridge-ignored-references.txt)");
+            }
 
             FacadeWriter facades = new FacadeWriter(ctx);
             ReverseWriter reverses = new ReverseWriter(ctx);

@@ -21,8 +21,10 @@ python3 -I tools/bridge-generator/scan/scan.py [--prefix org/cibseven]... [--exc
   - `org.cibseven.bpm.engine.delegate.JavaDelegate#execute(Lorg/.../DelegateExecution;)V override`: a method
     an extension class declares (not private, not static) that a foreign supertype in its hierarchy declares
     too, listed on every such supertype. The engine calls these, so the bridge's declarations must keep
-    them. The hierarchy is read from the `--foreign` jars; a foreign supertype found in none of them is an
-    error naming it and the extension class.
+    them. The hierarchy is read from the scanned and the `--foreign` jars, through supertypes under an
+    excluded prefix too (a community base class between an extension class and the engine). A supertype
+    under a `--prefix` found in none of them is an error naming it and the extension class; a class present
+    in more than one `--foreign` jar is an error naming the jars.
 - `--exclude-prefix` (default `org/cibseven/community`) leaves out packages under a `--prefix` that are
   the extensions' own (the Community Hub jars live under `org.cibseven.community`).
 - It reads the constant pool with `javap -v -p` of the JDK on the `PATH`. It exits 1 with the reason if a

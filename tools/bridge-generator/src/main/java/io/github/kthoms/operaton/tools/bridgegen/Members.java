@@ -37,13 +37,22 @@ final class Members {
 
     private static final ClassName OBJECT = ClassName.OBJECT;
 
-    /** Raw JDK collection types whose elements may be either platform's objects. */
-    private static final Set<ClassName> RAW_DYNAMIC = Set.of(
+    /**
+     * The JDK containers {@code Bridge.x(value, Object.class)} converts element by element (map keys and values; a
+     * {@code Collection} that is neither a list nor a set fails at run time when an element would change).
+     */
+    private static final Set<ClassName> DYNAMIC_CONTAINERS = Set.of(
             ClassName.get(java.util.List.class),
             ClassName.get(java.util.Set.class),
             ClassName.get(java.util.Map.class),
-            ClassName.get(java.util.Collection.class),
-            ClassName.get(Iterable.class));
+            ClassName.get(java.util.Collection.class));
+
+    /** How a non-bridged type crosses: unchanged, through the runtime conversion, or not at all. */
+    enum Shape {
+        PLAIN,
+        DYNAMIC,
+        UNSUPPORTED
+    }
 
     private static final Set<ClassName> COLLECTIONS =
             Set.of(ClassName.get(List.class), ClassName.get(Set.class), ClassName.get(Map.class));
@@ -354,8 +363,14 @@ final class Members {
             if (fromErasure.isPrimitive() || fromErasure.equals(TypeName.VOID)) {
                 return Optional.of(expr);
             }
-            if (isDynamic(fromType, fromBounds, fromMember.classTypeVariables())
-                    || isDynamic(toType, toBounds, toMember.classTypeVariables())) {
+            Shape fromShape = shape(fromType, fromBounds, fromMember.classTypeVariables());
+            Shape toShape = shape(toType, toBounds, toMember.classTypeVariables());
+            if (fromShape == Shape.UNSUPPORTED || toShape == Shape.UNSUPPORTED) {
+                // may hold either platform's objects in a container the runtime does not rebuild (Optional<Object>,
+                // Iterable<?>, Object[]): never handed across unconverted
+                return Optional.empty();
+            }
+            if (fromShape == Shape.DYNAMIC || toShape == Shape.DYNAMIC) {
                 // the static type cannot tell the side (Object, a type variable, a collection of those): the
                 // runtime converts by the value's class, element by element for collections
                 return Optional.of(
@@ -382,26 +397,60 @@ final class Members {
     }
 
     /**
-     * Whether a value of this type may hold either platform's objects with no static hint: {@code Object}, a class type
-     * variable of the facade, a method type variable erasing to {@code Object}, a raw JDK collection, or a type with
-     * such a type argument ({@code Map<String, Object>}, {@code List<?>}, {@code List<T>}).
+     * Whether a value of this type may hold either platform's objects with no static hint, and if so whether the
+     * runtime conversion handles it.
+     *
+     * <ul>
+     *   <li>{@link Shape#DYNAMIC}: {@code Object}, a class type variable of the facade, a method type variable erasing
+     *       to {@code Object}, an unbounded wildcard, a raw {@code List}/{@code Set}/{@code Map}/{@code Collection},
+     *       or one of those with such a type argument ({@code Map<String, Object>}, {@code List<?>});
+     *   <li>{@link Shape#UNSUPPORTED}: any other type with such a type argument ({@code Optional<Object>},
+     *       {@code Iterable<?>}, a raw {@code Iterable}) and arrays of a dynamic or unsupported component type
+     *       ({@code Object[]});
+     *   <li>{@link Shape#PLAIN}: everything else ({@code String}, {@code List<String>}, {@code int[]}).
+     * </ul>
      */
-    static boolean isDynamic(TypeName t, Map<String, List<TypeName>> bounds, Set<String> classTypeVariables) {
+    static Shape shape(TypeName t, Map<String, List<TypeName>> bounds, Set<String> classTypeVariables) {
         if (t instanceof TypeVariableName tv) {
-            return classTypeVariables.contains(tv.name()) || erasure(t, bounds).equals(OBJECT);
+            return classTypeVariables.contains(tv.name()) || erasure(t, bounds).equals(OBJECT)
+                    ? Shape.DYNAMIC
+                    : Shape.PLAIN;
         }
         if (t instanceof ClassName c) {
-            return c.equals(OBJECT) || RAW_DYNAMIC.contains(c);
+            if (c.equals(OBJECT) || DYNAMIC_CONTAINERS.contains(c)) {
+                return Shape.DYNAMIC;
+            }
+            return c.equals(ClassName.get(Iterable.class)) ? Shape.UNSUPPORTED : Shape.PLAIN;
         }
         if (t instanceof WildcardTypeName w) {
-            return w.upperBounds().isEmpty()
-                    || w.upperBounds().stream()
-                            .anyMatch(b -> b.equals(OBJECT) || isDynamic(b, bounds, classTypeVariables));
+            List<TypeName> upper =
+                    w.upperBounds().stream().filter(b -> !b.equals(OBJECT)).toList();
+            return upper.isEmpty() ? Shape.DYNAMIC : worst(upper, bounds, classTypeVariables);
         }
         if (t instanceof ParameterizedTypeName p) {
-            return p.typeArguments().stream().anyMatch(a -> isDynamic(a, bounds, classTypeVariables));
+            Shape args = worst(p.typeArguments(), bounds, classTypeVariables);
+            if (args == Shape.DYNAMIC && !DYNAMIC_CONTAINERS.contains(p.rawType())) {
+                return Shape.UNSUPPORTED;
+            }
+            return args;
         }
-        return false; // arrays and primitives pass through
+        if (t instanceof ArrayTypeName a) {
+            return shape(a.componentType(), bounds, classTypeVariables) == Shape.PLAIN
+                    ? Shape.PLAIN
+                    : Shape.UNSUPPORTED;
+        }
+        return Shape.PLAIN;
+    }
+
+    private static Shape worst(List<TypeName> types, Map<String, List<TypeName>> bounds, Set<String> ctv) {
+        Shape out = Shape.PLAIN;
+        for (TypeName t : types) {
+            Shape s = shape(t, bounds, ctv);
+            if (s.ordinal() > out.ordinal()) {
+                out = s;
+            }
+        }
+        return out;
     }
 
     private static boolean mentionsClass(TypeName t) {

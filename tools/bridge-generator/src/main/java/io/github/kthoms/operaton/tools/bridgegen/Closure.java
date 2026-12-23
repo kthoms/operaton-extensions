@@ -54,20 +54,25 @@ final class Closure {
         FULL
     }
 
-    /** The parsed references file: types, and members by owner ({@code name+descriptor}, {@code FIELD name:desc}). */
-    record References(Set<String> types, Map<String, Set<String>> members) {
+    /**
+     * The parsed references file: types, and members by owner ({@code name+descriptor}, {@code FIELD name:desc}); and
+     * the lines skipped by {@code --ignore-references}, counted per owner (binary name), so they are reported.
+     */
+    record References(Set<String> types, Map<String, Set<String>> members, Map<String, Integer> ignored) {
         static References empty() {
-            return new References(Set.of(), Map.of());
+            return new References(Set.of(), Map.of(), Map.of());
         }
 
         /**
          * Reads {@code owner} and {@code owner#member} lines (binary names, as {@code scan.py} prints them, a field as
          * {@code owner#FIELD name:desc}); a trailing marker (such as {@code override}) and {@code #} comment lines are
-         * ignored, and so is every type or owner whose package matches one of {@code ignored}.
+         * ignored; a line whose type or owner is in a package matching one of {@code ignored} is skipped and counted in
+         * {@link #ignored()}.
          */
         static References read(Path file, List<java.util.regex.Pattern> ignored) {
             Set<String> types = new TreeSet<>();
             Map<String, Set<String>> members = new TreeMap<>();
+            Map<String, Integer> skipped = new TreeMap<>();
             List<String> lines;
             try {
                 lines = Files.readAllLines(file, StandardCharsets.UTF_8);
@@ -89,6 +94,7 @@ final class Closure {
                 int slash = owner.lastIndexOf('/');
                 String pkg = (slash < 0 ? "" : owner.substring(0, slash).replace('/', '.')) + ".";
                 if (ignored.stream().anyMatch(p -> p.matcher(pkg).matches())) {
+                    skipped.merge(owner.replace('/', '.'), 1, Integer::sum);
                     continue;
                 }
                 types.add(owner);
@@ -96,7 +102,7 @@ final class Closure {
                     members.computeIfAbsent(owner, k -> new TreeSet<>()).add(entry.substring(hash + 1));
                 }
             }
-            return new References(types, members);
+            return new References(types, members, skipped);
         }
     }
 

@@ -93,6 +93,27 @@ class MainTest {
     }
 
     @Test
+    void ignoredReferencesAreListedPerOwnerWithTheirCount() throws Exception {
+        Path work = TestSupport.workDir("main-ignored-references");
+        List<String> args = TestSupport.apiArgs(work);
+        TestSupport.write(
+                work.resolve("references.txt"),
+                TestSupport.REFERENCES
+                        + "fixture.foreign.ignored.Absent\n"
+                        + "fixture.foreign.ignored.Absent#FIELD x:I\n"
+                        + "fixture.foreign.ignored.Absent#run()V override\n"
+                        + "fixture.foreign.ignored.deep.Other#call()V\n");
+        args.addAll(List.of("--ignore-references", "fixture.foreign.ignored.**"));
+        TestSupport.Result result = TestSupport.run(work, args);
+        assertThat(result.exitCode()).as(result.stderr()).isZero();
+        assertThat(Files.readString(work.resolve("gen/bridge-ignored-references.txt")))
+                .isEqualTo("fixture.foreign.ignored.Absent 3\nfixture.foreign.ignored.deep.Other 1\n");
+        assertThat(result.stderr())
+                .contains("note: --ignore-references skipped 4 references to 2 types"
+                        + " (listed in bridge-ignored-references.txt)");
+    }
+
+    @Test
     void usageErrorsNameTheOption() {
         Path work = TestSupport.workDir("main-usage");
         TestSupport.Result result = TestSupport.run(work, List.of("--foreign", "x.jar", "--bogus"));

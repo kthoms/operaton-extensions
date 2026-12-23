@@ -121,7 +121,7 @@ public final class Bridge {
         return null;
     }
 
-    /** {@code Object.class}: convert by runtime class, collections element-wise (nested), else pass through. */
+    /** {@code Object.class}: convert by runtime class, List/Set/Map element-wise (keys too, nested), else pass through. */
     private static Object dynamic(Object v, boolean toForeign) {
         if (v == null) {
             return null;
@@ -136,7 +136,7 @@ public final class Bridge {
         }
         if (v instanceof Map<?, ?> map) {
             Map<Object, Object> out = new LinkedHashMap<>();
-            map.forEach((k, e) -> out.put(k, dynamic(e, toForeign)));
+            map.forEach((k, e) -> out.put(dynamic(k, toForeign), dynamic(e, toForeign)));
             return out;
         }
         if (v instanceof List<?> list) {
@@ -148,6 +148,10 @@ public final class Bridge {
             Set<Object> out = new LinkedHashSet<>();
             set.forEach(e -> out.add(dynamic(e, toForeign)));
             return out;
+        }
+        if (v instanceof java.util.Collection<?>) {
+            throw new IllegalStateException(
+                    "cannot convert the elements of a " + v.getClass().getName());
         }
         return v;
     }

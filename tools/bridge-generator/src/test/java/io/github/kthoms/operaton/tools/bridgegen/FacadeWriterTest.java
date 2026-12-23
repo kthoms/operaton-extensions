@@ -58,6 +58,19 @@ class FacadeWriterTest {
         assertThat(foreignExecution.getVariable("task")).isSameAs(task);
         foreignExecution.setVariable("n", 5);
         assertThat(foreignExecution.getVariable("n")).isEqualTo(5);
+        // a Collection<Object> and Map keys convert too; Optional<Object> and Object[] are never passed unconverted
+        assertThat(foreignExecution.getVariableValues()).containsExactly(task, 5);
+        assertThat(foreignExecution.getVariableNames()).containsKey(task);
+        assertThat(gen.result.read("../bridge-name-map.txt"))
+                .contains("fixture.foreign.api.DelegateExecution#findVariable(java.lang.String) -> NOT-IMPLEMENTED"
+                        + " (fixture.operaton.api.DelegateExecution#findVariable(java.lang.String): types cannot be"
+                        + " converted)\n")
+                .contains("fixture.foreign.api.DelegateExecution#getVariableArray() -> NOT-IMPLEMENTED"
+                        + " (fixture.operaton.api.DelegateExecution#getVariableArray(): types cannot be converted)\n")
+                .contains("fixture.foreign.api.DelegateExecution#getVariableValues()"
+                        + " -> fixture.operaton.api.DelegateExecution#getVariableValues()\n");
+        assertThatThrownBy(() -> foreignExecution.findVariable("n"))
+                .hasMessage("not implemented in the fixture bridge: DelegateExecution#findVariable");
         assertThat(gen.result.read("fixture/foreign/api/bridge/DelegateExecutionFacade.java"))
                 .contains("this.delegate.setVariable(name, Bridge.toOperaton(value, Object.class));")
                 .contains("return Bridge.toForeign(bridgeResult, Object.class);");

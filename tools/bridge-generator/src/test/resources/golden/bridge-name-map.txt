@@ -1,8 +1,12 @@
 fixture.foreign.api.CamundaFormField -> fixture.operaton.api.OperatonFormField
 fixture.foreign.api.CamundaFormField#getId() -> fixture.operaton.api.OperatonFormField#getId()
 fixture.foreign.api.DelegateExecution -> fixture.operaton.api.DelegateExecution
+fixture.foreign.api.DelegateExecution#findVariable(java.lang.String) -> NOT-IMPLEMENTED (fixture.operaton.api.DelegateExecution#findVariable(java.lang.String): types cannot be converted)
 fixture.foreign.api.DelegateExecution#getId() -> fixture.operaton.api.DelegateExecution#getId()
 fixture.foreign.api.DelegateExecution#getVariable(java.lang.String) -> fixture.operaton.api.DelegateExecution#getVariable(java.lang.String)
+fixture.foreign.api.DelegateExecution#getVariableArray() -> NOT-IMPLEMENTED (fixture.operaton.api.DelegateExecution#getVariableArray(): types cannot be converted)
+fixture.foreign.api.DelegateExecution#getVariableNames() -> fixture.operaton.api.DelegateExecution#getVariableNames()
+fixture.foreign.api.DelegateExecution#getVariableValues() -> fixture.operaton.api.DelegateExecution#getVariableValues()
 fixture.foreign.api.DelegateExecution#setVariable(java.lang.String,java.lang.Object) -> fixture.operaton.api.DelegateExecution#setVariable(java.lang.String,java.lang.Object)
 fixture.foreign.api.Lonely -> NOT-IMPLEMENTED
 fixture.foreign.api.NotFoundException -> fixture.operaton.api.NotFoundException

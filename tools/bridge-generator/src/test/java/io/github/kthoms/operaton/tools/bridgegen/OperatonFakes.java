@@ -180,5 +180,27 @@ final class OperatonFakes {
         public Object getVariable(String name) {
             return variables.get(name);
         }
+
+        @Override
+        public java.util.Collection<Object> getVariableValues() {
+            return new java.util.ArrayList<>(variables.values());
+        }
+
+        @Override
+        public java.util.Optional<Object> findVariable(String name) {
+            return java.util.Optional.ofNullable(variables.get(name));
+        }
+
+        @Override
+        public Object[] getVariableArray() {
+            return variables.values().toArray();
+        }
+
+        @Override
+        public Map<Object, String> getVariableNames() {
+            Map<Object, String> out = new LinkedHashMap<>();
+            variables.forEach((k, v) -> out.put(v, k));
+            return out;
+        }
     }
 }

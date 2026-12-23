@@ -5,8 +5,12 @@ package fixture.foreign.api.bridge;
 import fixture.core.Adapter;
 import fixture.core.Bridge;
 import fixture.core.Exceptions;
+import fixture.core.NotImplemented;
 import fixture.foreign.api.DelegateExecution;
+import java.util.Collection;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 @SuppressWarnings({"unchecked", "rawtypes"})
 public final class DelegateExecutionFacade implements DelegateExecution, Adapter<fixture.operaton.api.DelegateExecution> {
@@ -19,6 +23,11 @@ public final class DelegateExecutionFacade implements DelegateExecution, Adapter
     @Override
     public fixture.operaton.api.DelegateExecution unwrap() {
         return this.delegate;
+    }
+
+    @Override
+    public Optional<Object> findVariable(String name) {
+        throw NotImplemented.of(DelegateExecution.class, "findVariable");
     }
 
     @Override
@@ -35,6 +44,31 @@ public final class DelegateExecutionFacade implements DelegateExecution, Adapter
         try {
             Object bridgeResult = this.delegate.getVariable(name);
             return Bridge.toForeign(bridgeResult, Object.class);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public Object[] getVariableArray() {
+        throw NotImplemented.of(DelegateExecution.class, "getVariableArray");
+    }
+
+    @Override
+    public Map<Object, String> getVariableNames() {
+        try {
+            Object bridgeResult = this.delegate.getVariableNames();
+            return (Map<Object, String>) ((Map) Bridge.toForeign(bridgeResult, Object.class));
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public Collection<Object> getVariableValues() {
+        try {
+            Object bridgeResult = this.delegate.getVariableValues();
+            return (Collection<Object>) ((Collection) Bridge.toForeign(bridgeResult, Object.class));
         } catch (RuntimeException bridgeError) {
             throw Exceptions.toForeign(bridgeError);
         }
