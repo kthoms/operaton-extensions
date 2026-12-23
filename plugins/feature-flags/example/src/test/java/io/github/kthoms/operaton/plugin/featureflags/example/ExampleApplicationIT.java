@@ -10,6 +10,7 @@ import static org.awaitility.Awaitility.await;
 
 import org.junit.jupiter.api.Test;
 import org.operaton.bpm.engine.HistoryService;
+import org.operaton.bpm.engine.IdentityService;
 import org.operaton.bpm.engine.ProcessEngineException;
 import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.TaskService;
@@ -40,6 +41,9 @@ class ExampleApplicationIT {
     @Autowired
     HistoryService historyService;
 
+    @Autowired
+    IdentityService identityService;
+
     private Task start(String businessKey, String country) {
         String id = runtimeService
                 .startProcessInstanceByKey("order-pricing", businessKey, Variables.putValue("country", country))
@@ -55,6 +59,12 @@ class ExampleApplicationIT {
                         .finished()
                         .count())
                 .isEqualTo(1));
+    }
+
+    @Test
+    void theAssigneesOfTheProcessExistAsDemoUsers() {
+        assertThat(identityService.createUserQuery().userId("alice").count()).isEqualTo(1);
+        assertThat(identityService.createUserQuery().userId("bob").count()).isEqualTo(1);
     }
 
     @Test

@@ -27,8 +27,10 @@ cd plugins/feature-flags
 docker compose -f example/compose.yaml up -d --wait   # PostgreSQL :5432 (operaton / operaton)
 ./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
 ./mvnw -pl example spring-boot:run
-# Cockpit / Tasklist: http://localhost:8080 (demo / demo)
+# Cockpit / Tasklist: http://localhost:8080 (demo / demo; task users: alice / alice, bob / bob)
 ```
+
+All credentials are throwaway values for this example, for local use only: PostgreSQL `operaton/operaton`, the admin `demo/demo` and the task users `alice/alice` and `bob/bob` that `DemoUsers` creates at startup.
 
 ## Walkthrough
 
@@ -43,6 +45,7 @@ Error path: a `country` value the plugin cannot pass to the provider (a transien
 | `order-pricing.bpmn`, flow `newFlow` | `${flag('new-pricing', false)}` |
 | `application.yaml` | `operaton.extensions.plugin.feature-flags.*`: enabled, domain, `context-variables: country` |
 | `FlagsConfiguration` | the `FeatureProvider` bean with the rule "country is DE" |
+| `DemoUsers` | creates alice and bob (the assignees) at startup, if missing |
 | `ExampleApplicationIT` | the happy, fallback and error scenarios above against PostgreSQL |
 
 ## Run the tests

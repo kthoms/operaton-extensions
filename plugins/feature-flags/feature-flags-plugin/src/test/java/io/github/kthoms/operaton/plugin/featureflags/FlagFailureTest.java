@@ -144,6 +144,33 @@ class FlagFailureTest {
                 .hasStackTraceContaining("and no global default provider");
     }
 
+    /** An InMemoryProvider that cannot initialize, like a flag service client that cannot reach its service. */
+    static final class FailingInitProvider extends InMemoryProvider {
+        static final IllegalStateException CAUSE = new IllegalStateException("flag service down at start");
+
+        FailingInitProvider() {
+            super(Map.of());
+        }
+
+        @Override
+        public void initialize(EvaluationContext evaluationContext) {
+            throw CAUSE;
+        }
+    }
+
+    /** A provider handed to the plugin must initialize: the engine refuses to start otherwise (fail loudly). */
+    @Test
+    void aProviderHandedToThePluginThatFailsToInitializeRefusesTheEngineStart() {
+        FeatureFlagsPlugin plugin = Engines.plugin(new FailingInitProvider());
+
+        assertThatThrownBy(() -> engines.start(plugin))
+                .hasStackTraceContaining("feature-flags: the OpenFeature provider for domain '" + plugin.getDomain()
+                        + "' failed to initialize")
+                .hasStackTraceContaining("flag service down at start")
+                .rootCause()
+                .isSameAs(FailingInitProvider.CAUSE);
+    }
+
     @Test
     void aDomainOfAnotherProviderIsRefused() {
         FeatureFlagsPlugin first = Engines.plugin(Engines.provider(Map.of()));
