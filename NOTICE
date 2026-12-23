@@ -108,3 +108,8 @@ see docs/conventions/licensing-and-attribution.md.
   https://github.com/OpenAPITools/openapi-generator
   Apache-2.0, templates of release 7.28.0, no upstream NOTICE at the repository root
   Used in: clients/python-rest (openapi/templates/partial_header.mustache); see clients/python-rest/NOTICE
+
+- cibseven/cibseven
+  https://github.com/cibseven/cibseven
+  Apache-2.0, tag v2.2.0 (commit 834a9874760de8a0107f7c1b32806e37f17fb017), Copyright Camunda Services GmbH and CIB seven contributors; upstream NOTICE reproduced verbatim in plugins/cibseven-bridge/NOTICE
+  Used in: plugins/cibseven-bridge (the CIB seven API declarations in the bridge jars: org.cibseven.bpm.engine.**, org.cibseven.bpm.application.**, org.cibseven.bpm.dmn.**, org.cibseven.bpm.spring.boot.starter.**; API signatures only); see plugins/cibseven-bridge/NOTICE

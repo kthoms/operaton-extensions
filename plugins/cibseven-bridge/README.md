@@ -150,6 +150,11 @@ process is parsed:
 - A CIB seven identity provider (`setIdentityProviderSessionFactory`, as the Keycloak extension does) serves Operaton's
   identity service; its user, group and tenant queries copy criteria, paging and ordering onto the provider's own query.
 
+**Engine-wide effects.** With the bridge plugin in the engine, even when no CIB seven plugin is given, the bridge
+wraps the engine's expression factory and rebuilds the behaviour of every element that declares a delegate expression,
+for the whole engine. Plain Operaton expressions, delegates and listeners behave as before (Operaton's own classes
+and dispatch run; a test covers field injection into an Operaton delegate expression).
+
 Known limit: a composite plugin list seen from CIB seven code is a snapshot. `CompositeProcessEnginePlugin#getPlugins()` is an
 unmodifiable list with the bridge plugin expanded into its CIB seven plugins; add plugins through `addProcessEnginePlugin(s)`, which writes through; removing
 or reordering through the list is not possible, and the bridge plugin's own composite view refuses additions (its CIB
@@ -218,9 +223,21 @@ should administer Operaton, not the constant you know from CIB seven.
 
 Compatible with all Java extensions of the CIB seven Community Hub, checked on 2026-12-23 on Operaton 2.0, 2.1 and
 2.2, except `cibseven-bpm-engine-api` and `cibseven-dmn-engine-api` (the engine API artifacts, see "Not supported").
-Each artifact below runs its own verification test, in a real embedded engine, on every declared minor; the entry
+Each artifact below is listed with the verification test that exercises it, in a real embedded engine; the entry
 artifacts of an extension and every other released artifact of it (its Spring Boot starter, its runnable jar, its report
-and Cucumber modules) are listed, each with the test that loads and uses it.
+and Cucumber modules) are listed. How a test exercises its artifact differs, and the list is exact about it:
+
+- **A class of its own, jar asserted:** `ProcessTestCoverageVerificationTest` loads one class of each of the nine
+  process-test-coverage artifacts and asserts the jar it comes from, then runs the JUnit 5 and JUnit 4 extensions and
+  the Spring starter; `ReactorVerificationTest` asserts the jars of `cibseven-reactor-spring` (its configuration class)
+  and `cibseven-reactor-eventbus` (the event bus), and runs the plugin of `-core` and the auto-configuration of
+  `-spring-starter`; `MailRunVerificationTest` asserts that the mail service and the `mail-send` connector come from the
+  runnable jar `cibseven-mail-extension-run`.
+- **Its own entry class, no jar assertion:** the test uses the artifact's plugin, auto-configuration or runner as the
+  only copy of the extension on the module's class path (one module per artifact): mail core, the mail starter,
+  `cibseven-keycloak`, `cibseven-keycloak-all`, `cibseven-keycloak-run` (the plugin class `KeycloakRunVerificationTest`
+  and the starter `KeycloakRunStarterVerificationTest`), bpm-data, mockito, platform-scenario runner, report and
+  Cucumber, jgiven.
 
 <!-- verified-extensions:begin (kept equal to verified-extensions.txt by ReadmeClaimMatchesVerificationTest) -->
 - `org.cibseven.community.mail:cibseven-mail-core:2.2.0` (`MailVerificationTest`)
@@ -263,8 +280,17 @@ Two version ranges apply: the Operaton versions the bridge runs on, and the CIB 
 
 The bridge is one jar for all three minors: the generated code calls only members that Operaton 2.0.0 has, and the
 hand-written code uses no Operaton member added after 2.0 (`Context.findCommandContext` is an example); the release jar
-is compiled against the newest minor. Each minor runs the whole build of the extension: the unit tests, the
-generator's tests, every verification module (a real embedded engine, no mocks of engine APIs) and the example.
+is compiled against the newest minor. CI runs the bridge's artifact modules, the generator's tests and every
+verification module (a real embedded engine, no mocks of engine APIs) on **every** declared minor (`-Doperaton.version`);
+the example (with its Testcontainers ITs) runs once, at the default Operaton version of the parent POM, in the
+whole-extension build. Pull requests into `main` build the newest declared minor only; pushes to `main` and `release`
+and manual runs build all three.
+
+A callback interface that gains an abstract method in a later minor is caught by that matrix: `operaton.version` is the
+version of the engine on the compile class path, so the bridge's facades and reverse adapters are compiled against each
+minor's latest patch, and a new abstract callback method fails that build. The method is then generated into the
+reverse adapter (delegating when the CIB seven side has it, otherwise the not-implemented error), which is harmless on
+2.0.
 Operaton 1.x is out of scope. External systems of the verification: Keycloak 26.5.0 (the Keycloak modules) and Mailpit
 v1.21 (the mail modules and the example).
 
@@ -309,6 +335,10 @@ the decision service (`foreign-references.txt` names the type and `ProcessEngine
 
 Other members that are not backed:
 
+- Writable CIB seven identity providers (`WritableIdentityProvider`): the engine fails at start with "not implemented in
+  the CIB seven bridge: writable identity providers"; only read-only providers (such as Keycloak) are backed.
+- A CIB seven class that links to a type the bridge does not provide fails its deployment, naming the missing type
+  (the class is loaded and linked when the process is deployed).
 - Members of a CIB seven type that no listed extension calls throw `UnsupportedOperationException("not implemented in the CIB seven
   bridge: <Type>#<method>")`, built in one place (`NotImplemented.of`).
 - `IoMapping` parameters and the on-parts and if-part of `CmmnSentryDeclaration`: the listeners receive the objects, but
@@ -460,10 +490,11 @@ The tests that need an external system (Keycloak, Mailpit) run it with Testconta
 Colima, Testcontainers' Ryuk container cannot mount the Docker socket: run with `TESTCONTAINERS_RYUK_DISABLED=true`, or
 point Testcontainers at the socket inside the VM with `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`.
 Run against one Operaton version with `-Doperaton.version=<x.y.z>` (the versions are in
-`compatibility/operaton-<minor>/pom.xml` at the repository's root), one run per declared minor (the generator's own tests run from the repository's root, `-pl plugins/cibseven-bridge,tools/bridge-generator`):
+`compatibility/operaton-<minor>/pom.xml` at the repository's root), one run per declared minor, from the repository's root, with the shared generator (`tools/bridge-generator`, not a child of the
+extension's aggregator when `-pl` selects modules) as CI does:
 
 ```bash
-./mvnw -B -pl cibseven-bridge-plugin -am -amd verify -Doperaton.version=2.1.6
+./mvnw -B -pl plugins/cibseven-bridge,tools/bridge-generator -am -amd verify -Doperaton.version=2.1.6
 ```
 
 Modules (the folder is the artifactId):
@@ -518,8 +549,11 @@ plugins/cibseven-bridge/generate.sh   # builds the generator, copies cibseven-en
 ```
 
 The input is pinned (CIB seven 2.2.0 and Operaton 2.0.0, the lowest declared minor, so generated code calls only
-members present in 2.0), independent of `operaton.version`. The drift test `generatedSourcesAreUpToDate` fails when
-the committed tree differs from a fresh run. A type the generator cannot generate goes into `bridge-handwritten.txt`
+members present in 2.0), independent of `operaton.version`. The drift test `generatedSourcesAreUpToDate`
+(`GeneratedSourcesTest` in `cibseven-bridge-plugin-verification`) runs `generate.sh` with the generator of the build (the
+surefire test class path) and the pinned inputs copied by that module's `generator-input` execution (`cibseven-engine`
+2.2.0 and `operaton-engine` 2.0.0 with their libraries, whatever `operaton.version` the build runs with), and fails when
+the committed tree or the reports differ from the fresh run. A type the generator cannot generate goes into `bridge-handwritten.txt`
 (the generator writes a skeleton once, then it is edited by hand); `bridge-callbacks.txt` lists the callback interfaces
 that get a reverse adapter. Options and decisions: [tools/bridge-generator/README.md](../../tools/bridge-generator/README.md).
 

@@ -227,8 +227,11 @@ API table (`DOC-15`). The catalog entry states the claim with the list link.
   the list only if its tests pass against the bridge. CIB seven 3.0 is out of scope until a hub
   extension is released for it; then it is a new bridge version, generated again.
 - **No second CI axis.** The foreign version is a property in the bridge's own POM (pinned,
-  ignored by Dependabot), not a folder under `compatibility/`, so `build.yml` and
-  `compat-matrix.sh` stay unchanged and a foreign bump rebuilds only the bridge.
+  ignored by Dependabot), not a folder under `compatibility/`, so the
+  compatibility matrix itself (`compat-matrix.sh`) stays unchanged and a foreign bump rebuilds only the bridge. The CI
+  change the shared generator needs (a `build.yml` step that builds `tools/bridge-generator` with `*-bridge` plugins,
+  the `changed-extensions.sh` mapping, a Dependabot entry for `tools/bridge-generator`) lands in its own PR ahead of
+  the bridge PR (repo convention SCOPE-1).
 - **Only Java extensions that need the adapter are on the list.** rest-client-java and the Python
   external task client talk to the REST API and do not load the foreign engine API; they are not
   part of the bridge's claim and the README says so ("REST clients need no bridge").
