@@ -54,10 +54,11 @@ final class FlagEvaluator {
      * (object flags, the result is a {@code Map} or {@code List}).
      *
      * @param execution the current execution, or {@code null} outside of one (the context is then empty)
+     * @param processDefinitionKey the key of the execution's process definition, or {@code null} outside of one
      * @throws ProcessEngineException for a blank key, a {@code null} or unsupported default and a context variable
      *     that OpenFeature cannot carry; a failing provider is not an error, see {@link FlagLogHook}
      */
-    Object evaluate(String key, Object defaultValue, DelegateExecution execution) {
+    Object evaluate(String key, Object defaultValue, DelegateExecution execution, String processDefinitionKey) {
         if (key == null || key.isBlank()) {
             throw new ProcessEngineException(PREFIX + "flag() needs a flag key, got '" + key + "'");
         }
@@ -65,7 +66,7 @@ final class FlagEvaluator {
             throw new ProcessEngineException(PREFIX + "flag('" + key + "', default) needs a default value: its type "
                     + "selects the flag type (boolean, string, number, map or list)");
         }
-        EvaluationContext context = context(execution);
+        EvaluationContext context = context(execution, processDefinitionKey);
         if (defaultValue instanceof Boolean value) {
             return client.getBooleanDetails(key, value, context).getValue();
         }
@@ -98,7 +99,7 @@ final class FlagEvaluator {
                 + " selects no flag type; use a boolean, string, number, map or list");
     }
 
-    private EvaluationContext context(DelegateExecution execution) {
+    private EvaluationContext context(DelegateExecution execution, String processDefinitionKey) {
         if (execution == null) {
             return ImmutableContext.EMPTY;
         }
@@ -108,17 +109,7 @@ final class FlagEvaluator {
         putText(attributes, PROCESS_DEFINITION_ID, execution.getProcessDefinitionId());
         putText(attributes, PROCESS_INSTANCE_ID, execution.getProcessInstanceId());
         putText(attributes, TENANT_ID, execution.getTenantId());
-        String definitionId = execution.getProcessDefinitionId();
-        if (definitionId != null) {
-            putText(
-                    attributes,
-                    PROCESS_DEFINITION_KEY,
-                    execution
-                            .getProcessEngineServices()
-                            .getRepositoryService()
-                            .getProcessDefinition(definitionId)
-                            .getKey());
-        }
+        putText(attributes, PROCESS_DEFINITION_KEY, processDefinitionKey);
         for (String name : contextVariables) {
             Object value = execution.getVariable(name);
             if (value != null) {

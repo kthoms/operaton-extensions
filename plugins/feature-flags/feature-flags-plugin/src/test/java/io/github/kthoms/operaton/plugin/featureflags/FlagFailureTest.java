@@ -12,9 +12,12 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import dev.openfeature.sdk.EvaluationContext;
+import dev.openfeature.sdk.FeatureProvider;
 import dev.openfeature.sdk.NoOpProvider;
+import dev.openfeature.sdk.OpenFeatureAPI;
 import dev.openfeature.sdk.ProviderEvaluation;
 import dev.openfeature.sdk.providers.memory.Flag;
+import dev.openfeature.sdk.providers.memory.InMemoryProvider;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
@@ -88,8 +91,12 @@ class FlagFailureTest {
         assertThat(log.list.get(1).getFormattedMessage()).contains("'s'");
     }
 
+    /**
+     * Without the plugin, JUEL cannot resolve {@code flag}: the engine refuses the deployment while parsing the model
+     * (the engine's own message), so a model that needs the plugin never runs on an engine without it.
+     */
     @Test
-    void anEngineWithoutThePluginFailsTheDeploymentLoudly() {
+    void anEngineWithoutThePluginRefusesTheDeploymentAsAnUnresolvedFunction() {
         ProcessEngine engine = new org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration() {
             {
                 setProcessEngineName("plain-" + java.util.UUID.randomUUID());
@@ -100,7 +107,10 @@ class FlagFailureTest {
         try {
             assertThatThrownBy(() -> Engines.deploy(engine, "route", Engines.gateway("route", "${flag('k', true)}")))
                     .isInstanceOf(ProcessEngineException.class)
-                    .hasStackTraceContaining("flag");
+                    .hasMessageContaining("Error while parsing process")
+                    .hasMessageContaining("Could not resolve function 'flag'")
+                    .rootCause()
+                    .hasMessage("Could not resolve function 'flag'");
         } finally {
             engine.close();
         }
@@ -125,7 +135,9 @@ class FlagFailureTest {
         FeatureFlagsPlugin plugin = new FeatureFlagsPlugin();
         plugin.setDomain("unbound-" + java.util.UUID.randomUUID());
 
-        assertThatThrownBy(() -> engines.start(plugin)).hasStackTraceContaining("no OpenFeature provider for domain");
+        assertThatThrownBy(() -> engines.start(plugin))
+                .hasStackTraceContaining("no OpenFeature provider for domain")
+                .hasStackTraceContaining("and no global default provider");
     }
 
     @Test
@@ -171,9 +183,76 @@ class FlagFailureTest {
 
         FeatureFlagsPlugin good = new FeatureFlagsPlugin();
         good.setDomain("pc-" + java.util.UUID.randomUUID());
-        good.setProviderClass(BrokenProvider.class.getName());
+        good.setProviderClass(GoldProvider.class.getName());
         ProcessEngine engine = engines.start(good);
-        assertThat(engine).isNotNull();
+        Engines.deploy(engine, "route", Engines.gateway("route", "${flag('tier', 'x') == 'gold'}"));
+        String id =
+                engine.getRuntimeService().startProcessInstanceByKey("route").getId();
+        assertThat(Engines.activeTask(engine, id)).isEqualTo("yes");
+        assertThat(log.list)
+                .as("the flag came from the instantiated provider, not from the default")
+                .isEmpty();
+    }
+
+    /** A provider with a public no-argument constructor, for {@code providerClass}: the flag tier is gold. */
+    public static final class GoldProvider extends InMemoryProvider {
+        public GoldProvider() {
+            super(Map.of("tier", text("gold")));
+        }
+    }
+
+    /** OpenFeature's global default provider serves a domain without a provider of its own; the engine starts. */
+    @Test
+    void aGlobalDefaultProviderServesTheDomainWhenNoneIsBound() {
+        OpenFeatureAPI api = OpenFeatureAPI.getInstance();
+        FeatureProvider previous = api.getProvider();
+        api.setProviderAndWait(new GoldProvider());
+        try {
+            FeatureFlagsPlugin plugin = new FeatureFlagsPlugin();
+            plugin.setDomain("global-" + java.util.UUID.randomUUID());
+            ProcessEngine engine = engines.start(plugin);
+            Engines.deploy(engine, "route", Engines.gateway("route", "${flag('tier', 'x') == 'gold'}"));
+
+            String id = engine.getRuntimeService()
+                    .startProcessInstanceByKey("route")
+                    .getId();
+
+            assertThat(Engines.activeTask(engine, id)).isEqualTo("yes");
+            assertThat(log.list).isEmpty();
+        } finally {
+            engines.close();
+            api.setProviderAndWait(previous instanceof NoOpProvider ? new NoOpProvider() : previous);
+        }
+        assertThat(api.getProvider()).isInstanceOf(NoOpProvider.class);
+    }
+
+    /**
+     * The plugin does not unbind its provider when the engine closes (the application owns it): a new engine with a
+     * new provider in the same domain fails and the message names the remedies; after OpenFeature's shutdown it
+     * starts and evaluates through the new provider.
+     */
+    @Test
+    void aProviderOfAClosedEngineStaysBoundAndTheMessageNamesTheRemedy() {
+        FeatureFlagsPlugin first = Engines.plugin(Engines.provider(Map.of("tier", text("silver"))));
+        engines.start(first);
+        engines.close();
+
+        FeatureFlagsPlugin second = Engines.plugin(new GoldProvider());
+        second.setDomain(first.getDomain());
+        assertThatThrownBy(() -> engines.start(second))
+                .hasStackTraceContaining("is already bound to another provider")
+                .hasStackTraceContaining("give each engine with its own provider its own domain")
+                .hasStackTraceContaining("A provider stays bound after its engine closes")
+                .hasStackTraceContaining("OpenFeatureAPI.getInstance().shutdown()");
+
+        OpenFeatureAPI.getInstance().shutdown();
+        FeatureFlagsPlugin third = Engines.plugin(new GoldProvider());
+        third.setDomain(first.getDomain());
+        ProcessEngine engine = engines.start(third);
+        Engines.deploy(engine, "route", Engines.gateway("route", "${flag('tier', 'x') == 'gold'}"));
+        String id =
+                engine.getRuntimeService().startProcessInstanceByKey("route").getId();
+        assertThat(Engines.activeTask(engine, id)).isEqualTo("yes");
     }
 
     @Test

@@ -27,12 +27,17 @@ import org.slf4j.LoggerFactory;
  * fallback of the plugin, it is what OpenFeature's contract and the use case "keep running when the flag service is
  * down" ask for.
  *
- * <p>The client belongs to a <em>domain</em> of the OpenFeature API (default {@value #DEFAULT_DOMAIN}), never to
- * the global default provider. The provider comes from {@link #setProvider} or {@link #setProviderClass}, or the
- * application has bound one to the domain through {@code OpenFeatureAPI.setProviderAndWait(domain, provider)} before
- * the engine starts; without any, the engine refuses to start. One plugin instance serves one engine; engines of
- * one JVM that need different providers use different domains. The plugin does not shut the provider down: the
- * application owns it ({@code OpenFeatureAPI.getInstance().shutdown()}).
+ * <p>The client belongs to a <em>domain</em> of the OpenFeature API (default {@value #DEFAULT_DOMAIN}); the plugin
+ * never sets the global default provider. The provider comes from {@link #setProvider} or {@link #setProviderClass},
+ * or the application has bound one to the domain through {@code OpenFeatureAPI.setProviderAndWait(domain, provider)}
+ * before the engine starts. Without either, OpenFeature's own rule applies: a domain without a provider of its own
+ * uses the global default provider, if the application has set one ({@code OpenFeatureAPI.setProviderAndWait(provider)}).
+ * The engine refuses to start only when neither the domain nor the global default has a provider. One plugin instance
+ * serves one engine; engines of one JVM that need different providers use different domains. The plugin does not
+ * shut the provider down and does not unbind it when its engine closes: the application owns it
+ * ({@code OpenFeatureAPI.getInstance().shutdown()}). A new engine that binds another provider instance to a domain
+ * still bound by a closed engine therefore fails to start; it uses a domain of its own, or the application shuts the
+ * OpenFeature API down first.
  */
 public class FeatureFlagsPlugin extends AbstractProcessEnginePlugin {
 
@@ -152,7 +157,10 @@ public class FeatureFlagsPlugin extends AbstractProcessEnginePlugin {
                 throw new IllegalStateException(PREFIX + "the OpenFeature domain '" + domain
                         + "' is already bound to another provider ("
                         + inDomain.getMetadata().getName()
-                        + "); give each engine with its own provider its own domain");
+                        + "); give each engine with its own provider its own domain. A provider stays bound after "
+                        + "its engine closes: to bind a new provider to this domain, call "
+                        + "OpenFeatureAPI.getInstance().shutdown() first (it shuts down and unbinds every provider "
+                        + "of the JVM) or reuse the bound provider instance");
             }
             try {
                 api.setProviderAndWait(domain, toBind);
@@ -164,8 +172,8 @@ public class FeatureFlagsPlugin extends AbstractProcessEnginePlugin {
             }
         } else if (inDomain instanceof NoOpProvider) {
             throw new IllegalStateException(PREFIX + "no OpenFeature provider for domain '" + domain
-                    + "': set provider or providerClass, or bind one with OpenFeatureAPI.setProviderAndWait(\""
-                    + domain + "\", provider) before the engine starts");
+                    + "' and no global default provider: set provider or providerClass, or bind one with "
+                    + "OpenFeatureAPI.setProviderAndWait(\"" + domain + "\", provider) before the engine starts");
         }
         return api.getClient(domain);
     }

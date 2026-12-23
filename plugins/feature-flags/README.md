@@ -8,7 +8,7 @@ You roll out a change gradually (a new pricing model, a new approval path) and w
 
 - The type of the default selects the flag type: boolean, string, number, or object (a map or list).
 - Targeting: the business key is the targeting key; process definition key and id, process instance id, tenant id and the process variables you name are attributes of the evaluation context.
-- Each engine has its own OpenFeature client in its own domain, so engines of one JVM can use different providers; nothing is set on the global default provider.
+- Each engine has its own OpenFeature client in its own domain, so engines of one JVM can use different providers; the plugin never sets the global default provider.
 - Installing the plugin changes nothing until a model calls `flag()`.
 
 Not covered: flag management and the providers themselves (use your flag service); evaluating a flag outside an engine command (it fails); caching (the provider decides); updates of a flag while an expression is being evaluated are the provider's concern.
@@ -40,7 +40,7 @@ Provider selection belongs to the application. Either hand a provider to the plu
 OpenFeatureAPI.getInstance().setProviderAndWait("operaton", myFeatureProvider);   // the plugin's default domain
 ```
 
-Without a provider for the domain the engine refuses to start.
+If neither the plugin nor the application binds a provider to the domain, OpenFeature's own rule applies: the domain uses the global default provider (`OpenFeatureAPI.getInstance().setProviderAndWait(provider)`), if the application has set one. The engine refuses to start only when neither the domain nor the global default has a provider.
 
 Spring Boot (off by default, set `operaton.extensions.plugin.feature-flags.enabled=true`; a single `FeatureProvider` bean is bound to the plugin's domain):
 
@@ -100,7 +100,7 @@ An integer default outside the 32-bit range is refused; write it with a decimal 
 | `businessKey`, `processDefinitionKey`, `processDefinitionId`, `processInstanceId`, `tenantId` | of the current execution, when set |
 | each name in `contextVariables` | the process variable of that name, when it exists; unset variables are left out of the context (the provider's rule decides what a missing attribute means) |
 
-A variable can carry boolean, string, integer, long, decimal, date, map or list values (maps with text keys); any other type fails the command with the variable named. Variables are read from the execution the expression runs in, including parent scopes. Outside an execution (no process instance) the context is empty.
+A variable can carry boolean, string, integer, long, decimal (`Double`, `Float`, `BigDecimal`; sent as a double), date (sent as an instant), map or list values; maps and lists must reach the plugin as `java.util.Map` and `java.util.List` objects (for example a transient variable), their entries follow the same rules. A map key must be text: a map with any other key fails the command (`process variable 'v' is a map with a key that is not text: 1`), and so does any other type, with the variable named. Variables are read from the execution the expression runs in, including parent scopes. Outside an execution (no process instance) the context is empty.
 
 ## Configuration
 
@@ -121,9 +121,9 @@ Spring Boot (`operaton.extensions.plugin.feature-flags.*`):
 | `domain` | text | `operaton` | Same as `domain`. |
 | `context-variables` | list | none | Same as `contextVariables`. |
 
-The provider is the single `FeatureProvider` bean, if there is one; several beans fail the context start.
+The provider is the single `FeatureProvider` bean, if there is one. Among several beans the `@Primary` one is chosen; several beans without a primary one fail the context start (`NoUniqueBeanDefinitionException`).
 
-Lifecycle: the provider belongs to the application. The plugin never shuts it down; call `OpenFeatureAPI.getInstance().shutdown()` when the application ends.
+Lifecycle: the provider belongs to the application. The plugin never shuts it down and does not unbind it when its engine closes (the engine offers plugins no close hook); call `OpenFeatureAPI.getInstance().shutdown()` when the application ends. A provider bound by a closed engine therefore stays bound to its domain: a new engine (or a new Spring context) in the same JVM that binds another provider instance to that domain fails to start, with a message that names the remedies. Give each engine its own domain, reuse the bound provider instance, or call `OpenFeatureAPI.getInstance().shutdown()` (it shuts down and unbinds every provider of the JVM) before the new engine starts.
 
 ## Compatibility
 
@@ -147,18 +147,28 @@ cd plugins/feature-flags   # the extension's root, with its own Maven Wrapper
 ./mvnw -B -pl feature-flags-plugin,feature-flags-plugin-spring-boot-starter -am verify -Doperaton.version=2.1.6   # another minor
 ```
 
-The engine tests (`FlagFunctionTest`, `FlagContextTest`, `FlagFailureTest`) run embedded engines on H2 with OpenFeature's `InMemoryProvider`: a gateway routed by every flag type, targeting by business key, tenant, process attributes and variables, provider errors, unknown flags and type mismatches (default plus `WARN` with the cause), two engines in one JVM with different providers, an engine without the plugin, and invalid configuration.
+The engine tests run embedded engines on H2 with OpenFeature's `InMemoryProvider`; none mocks an engine API:
+
+| Test class | Covers |
+|---|---|
+| `FlagFunctionTest` | the happy path per flag type: a gateway routed by boolean, string, integer, decimal, map and list flags, `flag()` in an assignee expression, an unknown flag's default; a blank key, a missing default, an integer default beyond 32 bits and a context variable of an unsupported type fail the command |
+| `FlagContextTest` | the evaluation context: business key as targeting key, process definition key and id, process instance id, tenant, configured variables (others left out), a table of every promised variable type (boolean, string, integer, long, decimal, date, map, list) and a map with a non-text key failing; with authorization on for custom code, a user without READ on the definition still evaluates flags |
+| `FlagFailureTest` | provider errors, unknown flags and type mismatches (default plus `WARN` with the cause); two engines with different providers; an engine without the plugin refusing the deployment (`Could not resolve function 'flag'`); no provider anywhere; a global default provider serving the domain; a domain bound to another provider, also after its engine closed (and starting again after OpenFeature's shutdown); `providerClass` instantiated and evaluating, and a bad one failing; invalid configuration; the plugin registered twice, inside a composite plugin, and one instance for two engines |
+| `FlagJobAndConcurrencyTest` | `flag()` inside a job command with a `Long` default and a date variable; 40 parallel instance starts on two engines with different providers, none seeing the other's provider |
+| `FeatureFlagsAutoConfigurationTest` (starter) | off by default and opt-in only with `true`, property binding, the provider bean handed to the plugin, two provider beans failing the context start and a `@Primary` one chosen, a user plugin bean replacing the default, the auto-configured plugin evaluating a flag in an engine |
+| `ExampleApplicationIT` (example) | the example application through the Spring Boot starter on PostgreSQL (Testcontainers): an order from Germany takes the new pricing path and one from another country the legacy path (each with the assignee the path sets, and the instance finishes); an order without a country takes the legacy path |
 
 ### Design notes and best-guess decisions
 
 - **Registration.** `flag` is added to the engine's expression manager in `postInit`: the engine creates its expression manager in `init()`, which runs between `preInit` and `postInit` (`ProcessEngineConfigurationImpl#init`, checked in the sources of 2.0.0 and 2.2.2).
 - **One static function, one engine each.** A JUEL function is a static method, so it cannot hold per-engine state. It takes the engine configuration that the engine puts on the thread while a command runs (`Context`), scans its plugin list for the `FeatureFlagsPlugin` (unwrapping `CompositeProcessEnginePlugin`, in which the Spring Boot starter's registration arrives) and uses the evaluator that plugin instance holds. There is no static state and nothing is cached; the scan of a short list is cheap. A plugin instance serves one engine, and registering it twice in one configuration fails the engine start.
-- **Domain, not the global provider.** The client comes from `OpenFeatureAPI.getClient(domain)`; the global default provider is never set. If the application bound no provider to the domain, a global default provider is used by OpenFeature's own rules, so the engine starts only when some provider is reachable for the domain.
+- **Domain, not the global provider.** The client comes from `OpenFeatureAPI.getClient(domain)`; the plugin never sets the global default provider. If nobody bound a provider to the domain, a global default provider the application set is used by OpenFeature's own rules, so the engine starts when some provider is reachable for the domain and refuses to start when none is.
 - **Fallback.** The OpenFeature SDK returns the default on every failure. An error hook logs one `WARN` per failed evaluation with the cause; `ERROR` is not used because the engine continues by design.
 - **Number flags** use OpenFeature's 32-bit integer and double evaluations; the type of the default picks one.
 - **Unset context variables** are omitted, not sent as null.
 - **Opt-in starter**, see Installation.
-- **Provider bound by the plugin** stays bound after the engine closes; the application owns it.
+- **Provider bound by the plugin** stays bound after the engine closes; the application owns it. Neither the public engine API nor the whitelisted internal types offer a plugin a hook when its engine closes, and the alternative (a static registry of live engines, keyed by engine name) cannot tell two engines of the same name apart and would unbind a provider a running engine still uses. So the plugin refuses to replace a bound provider and its message names the remedies (see Configuration).
+- **Process definition key** comes from the definition the current execution already holds (the deployment cache), not from `RepositoryService.getProcessDefinition`: that runs a nested command with a READ authorization check, so with `authorizationEnabledForCustomCode` every `flag()` call of a user without READ on the definition would fail.
 
 ### Sources and attribution
 
@@ -181,5 +191,5 @@ Internal types used by the production code (`src/main`), per [internal-api.md](.
 | `org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin` | element type of the engine's plugin list that `EngineBinding` scans | no alternative, mandated by `CODE-6` | yes |
 | `org.operaton.bpm.engine.impl.el.ExpressionManager` | `EngineBinding` registers the function `flag` with `addFunction` | none: the public API cannot register an expression function | yes (#267, scope: registering expression functions) |
 | `org.operaton.bpm.engine.impl.context.Context` | `EngineBinding.flag` reads the engine configuration and the execution of the running command; it also calls `getCoreExecutionContext().getExecution()`, which return types of the engine's execution-context classes that the code never names | none: a static function has no other way to reach the engine and the execution | yes (#267, scope: registering expression functions) |
-| `org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity` | `EngineBinding` narrows the current execution to it (`instanceof`) and hands it on as a `DelegateExecution` | none: the public API does not expose the executing execution to a function | yes (#267, scope: registering expression functions) |
+| `org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity` | `EngineBinding` narrows the current execution to it (`instanceof`), hands it on as a `DelegateExecution` and reads the key of its process definition through `getProcessDefinition()` (whose return type, `ProcessDefinitionEntity`, the code never names: it holds the result as the public `ProcessDefinition` interface) | none: the public API does not expose the executing execution to a function | yes (#267, scope: registering expression functions) |
 | `org.operaton.bpm.engine.impl.cfg.CompositeProcessEnginePlugin` | `EngineBinding` unwraps it (`getPlugins()`) to find the `FeatureFlagsPlugin` in the engine's plugin list | none: the public API has no plugin list accessor | yes (#267, scope: finding a plugin instance in the engine's plugin list) |

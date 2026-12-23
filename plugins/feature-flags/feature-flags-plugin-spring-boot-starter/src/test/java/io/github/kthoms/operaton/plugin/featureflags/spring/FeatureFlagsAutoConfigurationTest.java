@@ -17,10 +17,12 @@ import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
 import org.operaton.bpm.model.bpmn.Bpmn;
+import org.springframework.beans.factory.NoUniqueBeanDefinitionException;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 
 /** Property binding, the switch, the conditional bean and the plugin in a real engine (TEST-11). */
 class FeatureFlagsAutoConfigurationTest {
@@ -85,6 +87,30 @@ class FeatureFlagsAutoConfigurationTest {
     }
 
     @Test
+    void twoProviderBeansFailTheContextStart() {
+        runner.withPropertyValues(PREFIX + "enabled=true")
+                .withUserConfiguration(TwoProvidersConfiguration.class)
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure())
+                            .hasRootCauseInstanceOf(NoUniqueBeanDefinitionException.class)
+                            .rootCause()
+                            .hasMessageContaining(FeatureProvider.class.getName());
+                });
+    }
+
+    @Test
+    void aPrimaryProviderBeanIsChosenAmongSeveral() {
+        runner.withPropertyValues(PREFIX + "enabled=true")
+                .withUserConfiguration(TwoProvidersConfiguration.class, PrimaryProviderConfiguration.class)
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean(FeatureFlagsPlugin.class).getProvider())
+                            .isSameAs(PrimaryProviderConfiguration.PRIMARY);
+                });
+    }
+
+    @Test
     void aUserBeanReplacesTheDefault() {
         runner.withPropertyValues(PREFIX + "enabled=true")
                 .withUserConfiguration(UserPluginConfiguration.class)
@@ -143,6 +169,32 @@ class FeatureFlagsAutoConfigurationTest {
         @Bean
         FeatureProvider featureProvider() {
             return PROVIDER;
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class TwoProvidersConfiguration {
+
+        @Bean
+        FeatureProvider firstProvider() {
+            return new InMemoryProvider(Map.of());
+        }
+
+        @Bean
+        FeatureProvider secondProvider() {
+            return new InMemoryProvider(Map.of());
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class PrimaryProviderConfiguration {
+
+        static final FeatureProvider PRIMARY = new InMemoryProvider(Map.of());
+
+        @Bean
+        @Primary
+        FeatureProvider primaryProvider() {
+            return PRIMARY;
         }
     }
 

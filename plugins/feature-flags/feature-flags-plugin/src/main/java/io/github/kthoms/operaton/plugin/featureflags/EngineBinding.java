@@ -7,13 +7,13 @@ package io.github.kthoms.operaton.plugin.featureflags;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
-import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.impl.cfg.CompositeProcessEnginePlugin;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin;
 import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.impl.el.ExpressionManager;
 import org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity;
+import org.operaton.bpm.engine.repository.ProcessDefinition;
 
 /**
  * The only class of the plugin that touches Operaton internals besides the plugin class (CODE-10): it registers the
@@ -80,7 +80,8 @@ public final class EngineBinding {
             throw new IllegalStateException(
                     PREFIX + "flag('" + key + "', ...) was evaluated in an engine that has no FeatureFlagsPlugin");
         }
-        return found.get(0).evaluator().evaluate(key, defaultValue, currentExecution());
+        ExecutionEntity execution = currentExecution();
+        return found.get(0).evaluator().evaluate(key, defaultValue, execution, processDefinitionKey(execution));
     }
 
     private static void collect(List<ProcessEnginePlugin> plugins, List<FeatureFlagsPlugin> into) {
@@ -93,8 +94,29 @@ public final class EngineBinding {
         }
     }
 
+    /**
+     * The key of the execution's process definition, read from the definition the execution already holds (the
+     * engine's deployment cache). Deliberately not {@code RepositoryService.getProcessDefinition}: that runs a nested
+     * command with a READ authorization check on the definition, which would make every {@code flag()} call fail for
+     * a user without READ when {@code authorizationEnabledForCustomCode} is on.
+     *
+     * @return the key, or {@code null} outside an execution
+     * @throws IllegalStateException when the execution names a definition the engine cannot resolve
+     */
+    private static String processDefinitionKey(ExecutionEntity execution) {
+        if (execution == null || execution.getProcessDefinitionId() == null) {
+            return null;
+        }
+        ProcessDefinition definition = execution.getProcessDefinition();
+        if (definition == null) {
+            throw new IllegalStateException(PREFIX + "the process definition " + execution.getProcessDefinitionId()
+                    + " of execution " + execution.getId() + " is not deployed");
+        }
+        return definition.getKey();
+    }
+
     /** The BPMN execution of the running command, or {@code null} when none runs (a case execution is none). */
-    private static DelegateExecution currentExecution() {
+    private static ExecutionEntity currentExecution() {
         if (Context.getCoreExecutionContext() == null) {
             return null;
         }

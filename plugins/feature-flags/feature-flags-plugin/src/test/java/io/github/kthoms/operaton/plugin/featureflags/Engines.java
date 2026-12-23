@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
@@ -23,11 +24,17 @@ final class Engines implements AutoCloseable {
     private final List<ProcessEngine> engines = new ArrayList<>();
 
     ProcessEngine start(FeatureFlagsPlugin plugin) {
+        return start(plugin, configuration -> {});
+    }
+
+    /** Same as {@link #start(FeatureFlagsPlugin)}, with {@code customize} applied to the configuration first. */
+    ProcessEngine start(FeatureFlagsPlugin plugin, Consumer<ProcessEngineConfigurationImpl> customize) {
         ProcessEngineConfigurationImpl configuration = new StandaloneInMemProcessEngineConfiguration();
         configuration.setProcessEngineName("flags-" + UUID.randomUUID());
         configuration.setJdbcUrl("jdbc:h2:mem:" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1");
         configuration.setJobExecutorActivate(false);
         configuration.getProcessEnginePlugins().add(plugin);
+        customize.accept(configuration);
         ProcessEngine engine = configuration.buildProcessEngine();
         engines.add(engine);
         return engine;
