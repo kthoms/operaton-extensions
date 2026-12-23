@@ -443,6 +443,44 @@ class GoCardlessApiTest {
                 .containsEntry("institution_id", INST);
     }
 
+    /** The unused agreement's id comes from the provider's answer: only an identifier is logged, never CR/LF. */
+    @Test
+    void theLogOfAnUnusedAgreementNeverWritesAProviderValueThatIsNoIdentifier() {
+        Stubs.gcEmptyRequisitionList();
+        WIREMOCK.stubFor(
+                com.github.tomakehurst.wiremock.client.WireMock.post(urlPathEqualTo("/api/v2/agreements/enduser/"))
+                        .willReturn(json(201, "{\"id\":\"agr-1\\nINJECTED forged log line\",\"accepted\":null}")));
+        WIREMOCK.stubFor(com.github.tomakehurst.wiremock.client.WireMock.post(urlPathEqualTo("/api/v2/requisitions/"))
+                .willReturn(json(400, "{\"summary\":\"Invalid\",\"type\":\"ValidationError\"}")));
+        ch.qos.logback.classic.Logger logger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(
+                io.github.kthoms.operaton.connector.openbanking.internal.GoCardlessApi.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            assertThatThrownBy(() -> run(
+                            registry,
+                            OpenBankingAction.CONSENT_CREATE,
+                            "institution",
+                            INST,
+                            "reference",
+                            "r-1",
+                            "redirect",
+                            "https://app.example.com/consent/done"))
+                    .isInstanceOf(OpenBankingException.class);
+            assertThat(appender.list)
+                    .filteredOn(event -> event.getLevel() == ch.qos.logback.classic.Level.WARN)
+                    .singleElement()
+                    .satisfies(event -> assertThat(event.getFormattedMessage())
+                            .contains("(not an identifier)")
+                            .doesNotContain("INJECTED")
+                            .doesNotContain("\n"));
+        } finally {
+            logger.detachAppender(appender);
+        }
+    }
+
     @Test
     void renewalRefusesTheReferenceOfTheConsentItRenews() {
         Stubs.gcRequisition(REQ, "LN", "applicant-4711", List.of(ACC));

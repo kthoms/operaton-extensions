@@ -98,7 +98,7 @@ public final class GoCardlessApi implements BankingApi {
     public Map<String, Object> consentCreate(Op op) {
         Params p = op.params();
         String institution = p.id("institution");
-        String redirect = p.redirect("redirect");
+        String redirect = p.redirect("redirect", op.config().getAllowedRedirectUrls());
         String reference = reference(op);
         int historicalDays = p.integer("maxHistoricalDays", 1, 730, 90);
         int validDays = p.integer("accessValidForDays", 1, 730, 90);
@@ -170,16 +170,19 @@ public final class GoCardlessApi implements BankingApi {
     public Map<String, Object> consentRenew(Op op) {
         Params p = op.params();
         p.rejectForProvider(name(), "credentialsId");
+        List<String> allowed = op.config().getAllowedRedirectUrls();
+        String redirect = p.optionalRedirect("redirect", allowed);
         Map<String, Object> old = requisition(op, p.id("consentId"));
         String oldId = Doc.requiredText(op.id(), old, "id");
         String institution = Doc.requiredText(op.id(), old, "institution_id");
-        String redirect = p.optionalRedirect("redirect");
         if (redirect == null) {
             redirect = Doc.text(op.id(), old, "redirect");
             if (redirect == null) {
                 throw new OpenBankingException(
                         op.id() + ": the consent has no redirect to reuse; give the parameter 'redirect'");
             }
+            // the provider's answer is checked like a parameter: the allow-list may have changed since
+            p.checkRedirect("the redirect of the consent it renews (give the parameter 'redirect')", redirect, allowed);
         }
         String reference = reference(op);
         if (reference.equals(Doc.text(op.id(), old, "reference"))) {
@@ -453,8 +456,8 @@ public final class GoCardlessApi implements BankingApi {
                             + " provider created the requisition, a retry creates a new agreement and this one stays"
                             + " unused (delete it with DELETE /api/v2/agreements/enduser/{}/)",
                     op.id(),
-                    agreement,
-                    agreement);
+                    sanitized(agreement),
+                    sanitized(agreement));
             throw e;
         }
     }

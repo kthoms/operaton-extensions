@@ -22,6 +22,7 @@ import static org.awaitility.Awaitility.await;
 
 import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
+import io.github.kthoms.operaton.connector.openbanking.internal.CallContext;
 import io.github.kthoms.operaton.connector.openbanking.internal.Json;
 import io.github.kthoms.operaton.connector.openbanking.internal.OpenBankingAction;
 import java.net.URI;
@@ -161,11 +162,49 @@ class TinkApiTest {
         assertThat((String) result.get("link")).contains("authorization_code=link-code-1");
     }
 
+    /**
+     * Without a {@code reference} the external user id derives from the job: the retry of the job gets the same id
+     * (and finds its own user, a 409), another job a different one, so no two applicants share a Tink user.
+     */
     @Test
-    void aReferenceIsRequiredAndMustBeAValidExternalUserId() {
+    void withoutAReferenceTheExternalUserIdDerivesFromTheJobsIdempotencyKey() {
+        WIREMOCK.stubFor(post(urlPathEqualTo("/api/v1/user/create")).willReturn(json(200, "{\"user_id\":\"u-1\"}")));
+        CallContext job = new CallContext("pi-1", "job-1", "askConsent");
+
+        Map<String, Object> first =
+                run(registry, OpenBankingAction.CONSENT_CREATE, job, "redirect", "https://app.example.com/done");
+        Map<String, Object> retry =
+                run(registry, OpenBankingAction.CONSENT_CREATE, job, "redirect", "https://app.example.com/done");
+        Map<String, Object> otherJob = run(
+                registry,
+                OpenBankingAction.CONSENT_CREATE,
+                new CallContext("pi-2", "job-2", "askConsent"),
+                "redirect",
+                "https://app.example.com/done");
+
+        String id = (String) first.get("consentId");
+        assertThat(id).matches("[0-9a-f]{64}").isEqualTo(first.get("reference"));
+        assertThat(retry.get("consentId")).isEqualTo(id);
+        assertThat(otherJob.get("consentId")).isNotEqualTo(id);
+        assertThat(query((String) first.get("link"))).containsEntry("state", id);
+        List<LoggedRequest> users = WIREMOCK.findAll(postRequestedFor(urlPathEqualTo("/api/v1/user/create")));
+        assertThat(Json.readObject(users.get(0).getBodyAsString())).containsEntry("external_user_id", id);
+        assertThat(Json.readObject(users.get(1).getBodyAsString())).containsEntry("external_user_id", id);
+    }
+
+    @Test
+    void aReferenceIsRequiredOutsideAJobAndMustBeAValidExternalUserId() {
         assertThatThrownBy(() -> run(registry, OpenBankingAction.CONSENT_CREATE, "redirect", "https://a.example/x"))
                 .isInstanceOf(OpenBankingException.class)
-                .hasMessageContaining("'reference' is required");
+                .hasMessageContaining("no 'reference' given and none can be derived");
+        assertThatThrownBy(() -> run(
+                        registry,
+                        OpenBankingAction.CONSENT_CREATE,
+                        new CallContext("pi-1", null, "askConsent"),
+                        "redirect",
+                        "https://a.example/x"))
+                .isInstanceOf(OpenBankingException.class)
+                .hasMessageContaining("asyncBefore");
         assertThatThrownBy(() -> run(
                         registry,
                         OpenBankingAction.CONSENT_CREATE,

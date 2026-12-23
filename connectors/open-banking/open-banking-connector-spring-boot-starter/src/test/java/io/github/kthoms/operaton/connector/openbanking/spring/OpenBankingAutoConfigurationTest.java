@@ -68,6 +68,8 @@ class OpenBankingAutoConfigurationTest {
                         PREFIX + "connections.bank.max-response-bytes=2048",
                         PREFIX + "connections.bank.max-transactions=50",
                         PREFIX + "connections.bank.max-list-pages=3",
+                        PREFIX + "connections.bank.allowed-redirect-urls[0]=https://app.example.com/consent/",
+                        PREFIX + "connections.bank.allowed-redirect-urls[1]=http://localhost:8080/consent/",
                         PREFIX + "connections.tink.provider=tink",
                         PREFIX + "connections.tink.client-id=test-client-id",
                         PREFIX + "connections.tink.client-secret=test-client-secret",
@@ -106,6 +108,8 @@ class OpenBankingAutoConfigurationTest {
                     assertThat(bank.getMaxResponseBytes()).isEqualTo(2048);
                     assertThat(bank.getMaxTransactions()).isEqualTo(50);
                     assertThat(bank.getMaxListPages()).isEqualTo(3);
+                    assertThat(bank.getAllowedRedirectUrls())
+                            .containsExactly("https://app.example.com/consent/", "http://localhost:8080/consent/");
                     OpenBankingConfig tink = registry.connection("tink").config();
                     assertThat(tink.getProvider()).isEqualTo(OpenBankingConfig.Provider.TINK);
                     assertThat(tink.getClientId()).isEqualTo("test-client-id");
@@ -132,6 +136,8 @@ class OpenBankingAutoConfigurationTest {
             assertThat(config.getMaxOperationDuration()).isEqualTo(Duration.ofMinutes(5));
             assertThat(config.getMaxTransactions()).isEqualTo(1000);
             assertThat(config.getMaxListPages()).isEqualTo(20);
+            // empty: the data operations work, every consent creation and renewal fails until it is set
+            assertThat(config.getAllowedRedirectUrls()).isEmpty();
             assertThat(config.baseUri("test").toString()).isEqualTo("https://bankaccountdata.gocardless.com");
         });
     }

@@ -14,7 +14,7 @@
           <operaton:formField id="applicant" label="Applicant" type="string" defaultValue="Jane Doe"/>
           <operaton:formField id="amount" label="Requested amount (EUR)" type="string" defaultValue="12000"/>
           <operaton:formField id="institution" label="Bank (GoCardless institution id)" type="string" defaultValue="SANDBOXFINANCE_SFIN0000"/>
-          <operaton:formField id="redirectUrl" label="Where the bank sends the applicant back" type="string" defaultValue="https://app.example.com/consent/done"/>
+          <operaton:formField id="redirectUrl" label="Where the bank sends the applicant back" type="string" defaultValue="http://localhost:8080/consent/done"/>
           <operaton:formField id="dateFrom" label="Transactions from (yyyy-MM-dd)" type="string" defaultValue="2026-03-01"/>
         </operaton:formData>
       </bpmn:extensionElements>
@@ -91,15 +91,20 @@
             <operaton:inputParameter name="dateFrom">${dateFrom}</operaton:inputParameter>
             <operaton:inputParameter name="maxTransactions">500</operaton:inputParameter>
             <operaton:inputParameter name="allowTruncation">true</operaton:inputParameter>
-            <operaton:outputParameter name="transactions">${transactions}</operaton:outputParameter>
+            <!-- counterparties, descriptions and references are personal data: a transient variable that
+                 "Summarize transactions" reads in this transaction, never stored in the runtime or history tables -->
+            <operaton:outputParameter name="transactions">
+              <operaton:script scriptFormat="groovy">org.operaton.bpm.engine.variable.Variables.stringValue(transactions, true)</operaton:script>
+            </operaton:outputParameter>
             <operaton:outputParameter name="transactionCount">${transactionCount}</operaton:outputParameter>
           </operaton:inputOutput>
           <operaton:connectorId>open-banking-transactions-read</operaton:connectorId>
         </operaton:connector>
       </bpmn:extensionElements>
     </bpmn:serviceTask>
+    <bpmn:serviceTask id="summarizeTransactions" name="Summarize transactions" operaton:delegateExpression="${transactionSummary}"/>
     <bpmn:userTask id="reviewApplication" name="Review application" operaton:assignee="demo">
-      <bpmn:documentation>Booked balance ${bookedBalance} ${currency}, available ${availableBalance} ${currency}, ${transactionCount} transactions read. Decide on the application.</bpmn:documentation>
+      <bpmn:documentation>Booked balance ${bookedBalance} ${currency}, available ${availableBalance} ${currency}. ${transactionCount} transactions read: ${bookedIncoming} ${currency} booked in, ${bookedOutgoing} ${currency} booked out. Decide on the application.</bpmn:documentation>
       <bpmn:extensionElements>
         <operaton:formData>
           <operaton:formField id="approved" label="Approve the loan" type="boolean" defaultValue="false"/>
@@ -123,7 +128,8 @@
     <bpmn:sequenceFlow id="fNo" name="no" sourceRef="gwGranted" targetRef="noConsent"/>
     <bpmn:sequenceFlow id="f7" sourceRef="listAccounts" targetRef="readBalances"/>
     <bpmn:sequenceFlow id="f8" sourceRef="readBalances" targetRef="readTransactions"/>
-    <bpmn:sequenceFlow id="f9" sourceRef="readTransactions" targetRef="reviewApplication"/>
+    <bpmn:sequenceFlow id="f9" sourceRef="readTransactions" targetRef="summarizeTransactions"/>
+    <bpmn:sequenceFlow id="f9b" sourceRef="summarizeTransactions" targetRef="reviewApplication"/>
     <bpmn:sequenceFlow id="f10" sourceRef="reviewApplication" targetRef="gwDecision"/>
     <bpmn:sequenceFlow id="f11" name="yes" sourceRef="gwDecision" targetRef="approved"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${approved}</bpmn:conditionExpression></bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="fDeclined" name="no" sourceRef="gwDecision" targetRef="declined"/>
@@ -140,10 +146,11 @@
       <bpmndi:BPMNShape id="listAccounts_di" bpmnElement="listAccounts"><dc:Bounds x="1000" y="240" width="100" height="80"/></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="readBalances_di" bpmnElement="readBalances"><dc:Bounds x="1160" y="240" width="100" height="80"/></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="readTransactions_di" bpmnElement="readTransactions"><dc:Bounds x="1320" y="240" width="100" height="80"/></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="reviewApplication_di" bpmnElement="reviewApplication"><dc:Bounds x="1480" y="240" width="100" height="80"/></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="gwDecision_di" bpmnElement="gwDecision" isMarkerVisible="true"><dc:Bounds x="1640" y="255" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="1696" y="284" width="64" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="approved_di" bpmnElement="approved"><dc:Bounds x="1750" y="180" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1720" y="220" width="96" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="declined_di" bpmnElement="declined"><dc:Bounds x="1750" y="360" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1720" y="400" width="96" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="summarizeTransactions_di" bpmnElement="summarizeTransactions"><dc:Bounds x="1480" y="240" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="reviewApplication_di" bpmnElement="reviewApplication"><dc:Bounds x="1640" y="240" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="gwDecision_di" bpmnElement="gwDecision" isMarkerVisible="true"><dc:Bounds x="1800" y="255" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="1856" y="284" width="64" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="approved_di" bpmnElement="approved"><dc:Bounds x="1910" y="180" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1880" y="220" width="96" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="declined_di" bpmnElement="declined"><dc:Bounds x="1910" y="360" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1880" y="400" width="96" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="noConsent_di" bpmnElement="noConsent"><dc:Bounds x="897" y="370" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="867" y="410" width="96" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="consentExpired_di" bpmnElement="consentExpired"><dc:Bounds x="1132" y="370" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1102" y="410" width="96" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="expired_di" bpmnElement="expired"><dc:Bounds x="1032" y="302" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="940" y="342" width="86" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
@@ -157,9 +164,10 @@
       <bpmndi:BPMNEdge id="f7_di" bpmnElement="f7"><di:waypoint x="1100" y="280"/><di:waypoint x="1160" y="280"/></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="f8_di" bpmnElement="f8"><di:waypoint x="1260" y="280"/><di:waypoint x="1320" y="280"/></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="f9_di" bpmnElement="f9"><di:waypoint x="1420" y="280"/><di:waypoint x="1480" y="280"/></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f10_di" bpmnElement="f10"><di:waypoint x="1580" y="280"/><di:waypoint x="1640" y="280"/></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f11_di" bpmnElement="f11"><di:waypoint x="1665" y="255"/><di:waypoint x="1665" y="198"/><di:waypoint x="1750" y="198"/><bpmndi:BPMNLabel><dc:Bounds x="1698" y="178" width="20" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="fDeclined_di" bpmnElement="fDeclined"><di:waypoint x="1665" y="305"/><di:waypoint x="1665" y="378"/><di:waypoint x="1750" y="378"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f9b_di" bpmnElement="f9b"><di:waypoint x="1580" y="280"/><di:waypoint x="1640" y="280"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f10_di" bpmnElement="f10"><di:waypoint x="1740" y="280"/><di:waypoint x="1800" y="280"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f11_di" bpmnElement="f11"><di:waypoint x="1825" y="255"/><di:waypoint x="1825" y="198"/><di:waypoint x="1910" y="198"/><bpmndi:BPMNLabel><dc:Bounds x="1858" y="178" width="20" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fDeclined_di" bpmnElement="fDeclined"><di:waypoint x="1825" y="305"/><di:waypoint x="1825" y="378"/><di:waypoint x="1910" y="378"/></bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="f13_di" bpmnElement="f13"><di:waypoint x="1050" y="338"/><di:waypoint x="1050" y="388"/><di:waypoint x="1132" y="388"/></bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

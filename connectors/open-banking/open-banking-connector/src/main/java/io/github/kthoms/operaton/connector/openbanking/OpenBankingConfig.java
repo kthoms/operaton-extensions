@@ -4,11 +4,15 @@
  */
 package io.github.kthoms.operaton.connector.openbanking;
 
+import io.github.kthoms.operaton.connector.openbanking.internal.Redirects;
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.UnknownHostException;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.regex.Pattern;
 
 /**
@@ -64,6 +68,7 @@ public class OpenBankingConfig {
     private long maxResponseBytes = 8L * 1024 * 1024;
     private int maxTransactions = 1000;
     private int maxListPages = 20;
+    private List<String> allowedRedirectUrls = new ArrayList<>();
 
     /** The provider of this connection. Required. */
     public Provider getProvider() {
@@ -239,7 +244,21 @@ public class OpenBankingConfig {
         this.maxListPages = maxListPages;
     }
 
-    /** A copy of every setting (all fields are immutable values, so a field-wise copy is a deep copy). */
+    /**
+     * The addresses the bank may send the end user back to after a consent: absolute {@code https} URLs ({@code http}
+     * only for a loopback host) without credentials, query or fragment, each naming a scheme, host, port and path
+     * prefix (see {@code README.md}, "Redirect allow-list"). A {@code redirect} that matches none fails the call, and
+     * so does every consent creation and renewal while the list is empty; the data operations do not need it.
+     */
+    public List<String> getAllowedRedirectUrls() {
+        return allowedRedirectUrls;
+    }
+
+    public void setAllowedRedirectUrls(List<String> allowedRedirectUrls) {
+        this.allowedRedirectUrls = allowedRedirectUrls;
+    }
+
+    /** A copy of every setting (the redirect list is copied into an unmodifiable list, the other fields are immutable values). */
     OpenBankingConfig copy() {
         OpenBankingConfig copy = new OpenBankingConfig();
         copy.provider = provider;
@@ -260,6 +279,15 @@ public class OpenBankingConfig {
         copy.maxResponseBytes = maxResponseBytes;
         copy.maxTransactions = maxTransactions;
         copy.maxListPages = maxListPages;
+        if (allowedRedirectUrls == null) {
+            copy.allowedRedirectUrls = null; // refused by validate
+        } else {
+            List<String> entries = new ArrayList<>();
+            for (String entry : allowedRedirectUrls) {
+                entries.add(entry == null ? null : entry.strip());
+            }
+            copy.allowedRedirectUrls = Collections.unmodifiableList(entries);
+        }
         return copy;
     }
 
@@ -335,6 +363,17 @@ public class OpenBankingConfig {
         if (maxListPages < 1 || maxListPages > 100) {
             throw new OpenBankingException(where + "max-list-pages must be between 1 and 100, was " + maxListPages);
         }
+        if (allowedRedirectUrls == null) {
+            throw new OpenBankingException(
+                    where + "allowed-redirect-urls must be a list (empty refuses every redirect)");
+        }
+        for (int i = 0; i < allowedRedirectUrls.size(); i++) {
+            String problem = Redirects.entryProblem(allowedRedirectUrls.get(i));
+            if (problem != null) {
+                // the entry is not quoted: its authority could hold a credential
+                throw new OpenBankingException(where + "allowed-redirect-urls[" + i + "] " + problem);
+            }
+        }
     }
 
     /** The base URI without a trailing slash: the provider's host, or the loopback test override. */
@@ -370,19 +409,25 @@ public class OpenBankingConfig {
         return URI.create(text);
     }
 
+    /**
+     * Whether {@code host} is loopback: a loopback IP literal, or {@code localhost} when every address it resolves to
+     * is a loopback address (a hosts file entry could point the name elsewhere). Other names are never resolved.
+     */
     private static boolean loopback(String host) {
         if (host.equalsIgnoreCase("localhost")) {
-            return true;
+            try {
+                InetAddress[] addresses = InetAddress.getAllByName(host);
+                for (InetAddress address : addresses) {
+                    if (!address.isLoopbackAddress()) {
+                        return false;
+                    }
+                }
+                return addresses.length > 0;
+            } catch (UnknownHostException e) {
+                return false;
+            }
         }
-        String literal = host.startsWith("[") ? host.substring(1, host.length() - 1) : host;
-        if (!literal.matches("[0-9.]+") && !literal.contains(":")) {
-            return false; // a name other than localhost is never resolved here: it is not loopback
-        }
-        try {
-            return InetAddress.getByName(literal).isLoopbackAddress();
-        } catch (UnknownHostException e) {
-            return false;
-        }
+        return Redirects.loopbackLiteral(host);
     }
 
     private static boolean notBlank(String value) {

@@ -51,6 +51,9 @@ final class Stubs {
     static final String ACC = "3fa85f64-5717-4562-b3fc-2c963f66afa6";
     static final String INST = "SANDBOXFINANCE_SFIN0000";
 
+    /** The allowed redirect URLs of the test connections: the redirects the tests use, nothing else. */
+    static final List<String> ALLOWED_REDIRECTS = List.of("https://app.example.com/", "https://a.example/");
+
     static {
         WIREMOCK = new WireMockServer(wireMockConfig().dynamicPort());
         WIREMOCK.start();
@@ -94,6 +97,7 @@ final class Stubs {
         config.setRetryDelay(Duration.ofMillis(10));
         config.setMaxRetryWait(Duration.ofSeconds(2));
         config.setRequestTimeout(Duration.ofSeconds(5));
+        config.setAllowedRedirectUrls(new ArrayList<>(ALLOWED_REDIRECTS));
         return config;
     }
 

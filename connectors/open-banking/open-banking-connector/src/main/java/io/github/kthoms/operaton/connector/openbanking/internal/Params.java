@@ -10,6 +10,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -158,21 +159,44 @@ public final class Params {
     }
 
     /**
-     * An absolute {@code http} or {@code https} URL without credentials or fragment, at most 1024 characters: the
-     * address the end user returns to. It is only passed to the provider, never called from here.
+     * The address the end user returns to: an absolute {@code https} URL ({@code http} only for a loopback host)
+     * without credentials, fragment or dot segments, at most 1024 characters, that matches an entry of the
+     * connection's {@code allowed-redirect-urls}. It is only passed to the provider, never called from here.
+     *
+     * @param allowed the connection's allowed redirect URLs; empty refuses every redirect
      */
-    public String redirect(String name) {
+    public String redirect(String name, List<String> allowed) {
+        requireRedirectAllowList(allowed);
         String value = requiredString(name);
-        return checkRedirect(name, value);
+        return checkRedirect("parameter '" + name + "'", value, allowed);
     }
 
-    /** As {@link #redirect}, {@code null} when absent. */
-    public String optionalRedirect(String name) {
+    /** As {@link #redirect}, {@code null} when absent (the allow-list is required either way). */
+    public String optionalRedirect(String name, List<String> allowed) {
+        requireRedirectAllowList(allowed);
         String value = string(name);
-        return value == null ? null : checkRedirect(name, value);
+        return value == null ? null : checkRedirect("parameter '" + name + "'", value, allowed);
     }
 
-    private String checkRedirect(String name, String value) {
+    /**
+     * Fails when the connection allows no redirect: an operation that sends the end user to the bank needs the list,
+     * checked before any provider call.
+     */
+    public void requireRedirectAllowList(List<String> allowed) {
+        if (allowed == null || allowed.isEmpty()) {
+            throw new OpenBankingException(operation + ": the connection has no allowed-redirect-urls; set the URLs the"
+                    + " bank may send the end user back to (an operation that creates a consent link needs them)");
+        }
+    }
+
+    /**
+     * Checks a redirect against the rules of {@link #redirect} and the allow-list.
+     *
+     * @param what how the message names the value, for example {@code parameter 'redirect'}
+     * @return {@code value}
+     */
+    public String checkRedirect(String what, String value, List<String> allowed) {
+        requireRedirectAllowList(allowed);
         String problem = null;
         try {
             URI uri = new URI(value);
@@ -180,18 +204,23 @@ public final class Params {
             if (value.length() > 1024) {
                 problem = "is longer than 1024 characters";
             } else if (uri.getHost() == null || scheme == null) {
-                problem = "must be an absolute http(s) URL with a host";
-            } else if (!scheme.equalsIgnoreCase("https") && !scheme.equalsIgnoreCase("http")) {
-                problem = "must use https or http";
+                problem = "must be an absolute https URL with a host";
+            } else if (!scheme.equalsIgnoreCase("https")
+                    && !(scheme.equalsIgnoreCase("http") && Redirects.loopbackName(uri.getHost()))) {
+                problem = "must use https (http only for a loopback host)";
             } else if (uri.getUserInfo() != null || uri.getFragment() != null) {
                 problem = "must not contain credentials or a fragment";
+            } else if (Redirects.hasDotSegment(uri.getRawPath())) {
+                problem = "must not contain '.' or '..' path segments";
+            } else if (allowed.stream().noneMatch(entry -> Redirects.matches(URI.create(entry.strip()), uri))) {
+                problem = "is not in the connection's allowed-redirect-urls";
             }
         } catch (URISyntaxException e) {
             problem = "is not a valid URL";
         }
         if (problem != null) {
             // the value is not quoted: an unparsable authority can hold a credential
-            throw new OpenBankingException(operation + ": parameter '" + name + "' " + problem);
+            throw new OpenBankingException(operation + ": " + what + " " + problem);
         }
         return value;
     }

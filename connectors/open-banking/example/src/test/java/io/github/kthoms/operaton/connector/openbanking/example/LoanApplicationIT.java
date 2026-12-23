@@ -87,7 +87,7 @@ class LoanApplicationIT {
                         "applicant", "Jane Doe",
                         "amount", "12000",
                         "institution", institution,
-                        "redirectUrl", "https://app.example.com/consent/done",
+                        "redirectUrl", "http://localhost:8080/consent/done",
                         "dateFrom", "2026-03-01"));
     }
 
@@ -187,6 +187,19 @@ class LoanApplicationIT {
         assertThat(variable(instance, "availableBalance")).isEqualTo("1200.00");
         assertThat(variable(instance, "currency")).isEqualTo("EUR");
         assertThat(variable(instance, "transactionCount")).isEqualTo(3);
+        // the clerk's figures: the booked credits and debits of wiremock/mappings/08-transactions.json
+        assertThat(variable(instance, "bookedIncoming")).isEqualTo("2500.00");
+        assertThat(variable(instance, "bookedOutgoing")).isEqualTo("45.10");
+        // the list itself (counterparties, descriptions, references) is transient: never a variable or history
+        assertThat(runtimeService.getVariables(instance.getId())).doesNotContainKey("transactions");
+        assertThat(variable(instance, "transactions")).isNull();
+        assertThat(historyService
+                        .createHistoricDetailQuery()
+                        .processInstanceId(instance.getId())
+                        .variableUpdates()
+                        .list())
+                .noneSatisfy(d -> assertThat(((HistoricVariableUpdate) d).getVariableName())
+                        .isEqualTo("transactions"));
         assertThat(requestCount("POST", "/api/v2/requisitions/") - requisitionsBefore)
                 .isEqualTo(1);
         taskService.complete(review.getId(), Map.of("approved", true));

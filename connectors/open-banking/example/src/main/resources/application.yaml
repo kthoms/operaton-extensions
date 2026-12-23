@@ -22,6 +22,10 @@ operaton:
             secret-key: ${GOCARDLESS_SECRET_KEY:demo-secret-key}
             # loopback only; set GOCARDLESS_BASE_URL to an empty value to call the real GoCardless
             test-base-url: ${GOCARDLESS_BASE_URL:http://localhost:8089}
+            # where the bank may send the applicant back: the redirect of a consent must lie below one of these
+            # (https, or http for a loopback host only); replace it with your own redirect page
+            allowed-redirect-urls:
+              - http://localhost:8080/consent/
 # The demo REST API (/engine-rest) is unauthenticated: listen on loopback only.
 server:
   address: ${SERVER_ADDRESS:127.0.0.1}

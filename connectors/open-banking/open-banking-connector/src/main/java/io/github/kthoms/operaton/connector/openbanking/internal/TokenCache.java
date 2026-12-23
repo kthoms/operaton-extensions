@@ -31,7 +31,14 @@ import java.util.function.Supplier;
 final class TokenCache<K> {
 
     /** A token and when it runs out. */
-    record Token(String value, Instant expiry) {}
+    record Token(String value, Instant expiry) {
+
+        /** Never the token itself. */
+        @Override
+        public String toString() {
+            return "Token[value=***, expiry=" + expiry + "]";
+        }
+    }
 
     private final long skewSeconds;
     private final Map<K, Token> tokens;

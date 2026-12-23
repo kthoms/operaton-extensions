@@ -73,7 +73,22 @@ public final class Http {
             String body,
             String contentType,
             boolean idempotent,
-            Set<Integer> acceptedStatuses) {}
+            Set<Integer> acceptedStatuses) {
+
+        /**
+         * Method, scheme, host, port and path, the header names and the body length only: headers carry tokens, the
+         * query and body of a token call carry secrets and codes.
+         */
+        @Override
+        public String toString() {
+            String where = uri == null
+                    ? null
+                    : uri.getScheme() + "://" + uri.getHost() + (uri.getPort() == -1 ? "" : ":" + uri.getPort())
+                            + uri.getRawPath();
+            return "Request[" + method + " " + where + ", headers=" + (headers == null ? "[]" : headers.keySet())
+                    + ", body=" + (body == null ? "none" : "(" + body.length() + " characters)") + "]";
+        }
+    }
 
     /** The key under which a reply holds an answer that is a JSON array (the institutions of GoCardless). */
     public static final String ARRAY_BODY = "_items";
@@ -85,7 +100,14 @@ public final class Http {
      * @param body the JSON object of the answer, empty for an empty body; an answer that is a JSON array is the
      *     single entry {@link #ARRAY_BODY}
      */
-    public record Reply(int status, Map<String, Object> body) {}
+    public record Reply(int status, Map<String, Object> body) {
+
+        /** The status and the body's keys only: a token call's body holds the access and refresh tokens. */
+        @Override
+        public String toString() {
+            return "Reply[status=" + status + ", body keys=" + (body == null ? "[]" : body.keySet()) + "]";
+        }
+    }
 
     private final String connection;
     private final OpenBankingConfig config;

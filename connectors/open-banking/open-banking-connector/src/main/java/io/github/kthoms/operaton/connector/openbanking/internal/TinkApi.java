@@ -10,9 +10,13 @@ import io.github.kthoms.operaton.connector.openbanking.OpenBankingConsentExcepti
 import io.github.kthoms.operaton.connector.openbanking.OpenBankingConsentException.Kind;
 import io.github.kthoms.operaton.connector.openbanking.OpenBankingException;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.AbstractMap;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -120,8 +124,9 @@ public final class TinkApi implements BankingApi {
     public Map<String, Object> consentCreate(Op op) {
         Params p = op.params();
         p.rejectForProvider(name(), "maxHistoricalDays", "accessValidForDays", "accountSelection", "userLanguage");
-        String reference = externalUser(op, p.requiredString("reference"), "reference");
-        String redirect = p.redirect("redirect");
+        String redirect = p.redirect("redirect", config.getAllowedRedirectUrls());
+        String given = p.string("reference");
+        String reference = given != null ? externalUser(op, given, "reference") : derivedExternalUser(op);
         String institution = p.optionalId("institution");
         Auth client = Auth.client("user:create,authorization:grant");
         Map<String, Object> user = new LinkedHashMap<>();
@@ -221,7 +226,7 @@ public final class TinkApi implements BankingApi {
         Params p = op.params();
         p.rejectForProvider(name(), "reference");
         String consentId = externalUser(op, p.requiredString("consentId"), "consentId");
-        String redirect = p.redirect("redirect");
+        String redirect = p.redirect("redirect", config.getAllowedRedirectUrls());
         Map<String, Object> consent = pickConsent(op, consents(op, consentId), p.optionalId("credentialsId"));
         String credentialsId = (String) consent.get("credentialsId");
         String code = delegatedCode(op, Auth.client("authorization:grant"), consentId);
@@ -723,6 +728,25 @@ public final class TinkApi implements BankingApi {
                     + "' must be 1 to 64 characters of a-z, 0-9 and '-' (Tink's external user id)");
         }
         return value;
+    }
+
+    /**
+     * The external user id of a consent created without an explicit {@code reference}: the SHA-256 (64 hex
+     * characters, within Tink's {@code a-z 0-9 -}) of the job's idempotency key. The retry of the job derives the
+     * same id and so finds its own user (a {@code 409}); another job, and so another applicant, never gets it.
+     */
+    private static String derivedExternalUser(Op op) {
+        String key = op.call().idempotencyKey();
+        if (key == null) {
+            throw new OpenBankingException(op.id() + ": no 'reference' given and none can be derived: "
+                    + op.call().missingKeyReason());
+        }
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(key.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is required by the Java platform", e);
+        }
     }
 
     private Map<String, Object> result() {
