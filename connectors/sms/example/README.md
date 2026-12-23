@@ -25,11 +25,18 @@ JDK 21 and Docker.
 cd connectors/sms                                     # the extension's root, with its own Maven Wrapper
 docker compose -f example/compose.yaml up -d --wait   # PostgreSQL on 5432, WireMock playing Twilio on 8090
 ./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+# the auth token verifies Twilio's X-Twilio-Signature on the callback and has no default (a published one would let
+# anyone forge status callbacks); without it the application refuses to start. Generate one into example/.env
+# (git-ignored) and load it; for real messages put your account's auth token there instead
+(umask 077; printf 'export TWILIO_AUTH_TOKEN=%s\n' "$(openssl rand -hex 32)" > example/.env)
+. example/.env
 ./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo; front desk: alice / alice, bob / bob)
 ```
 
-The throwaway credentials are `operaton/operaton` (PostgreSQL), the Twilio account SID `AC00000000000000000000000000000000` and the auth token `demo-auth-token` from `application.yaml`. For real messages set `TWILIO_BASE_URL=https://api.twilio.com`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` and `SMS_CALLBACK_URL` (a public URL that reaches this application's callback endpoint `/operaton-sms/callbacks/twilio`, for example through a tunnel). Let the tunnel or proxy forward only `POST /operaton-sms/callbacks/twilio`: a tunnel to the whole port also publishes Cockpit and Tasklist with the throwaway login `demo / demo`, and the processes it can start send real messages.
+The throwaway credentials are `operaton/operaton` (PostgreSQL), the Twilio account SID `AC00000000000000000000000000000000` and the auth token from `TWILIO_AUTH_TOKEN` (the WireMock stand-in does not check it: its mapping `wiremock/mappings/twilio-create-message.json` matches only the method and the URL). For real messages set `TWILIO_BASE_URL=https://api.twilio.com`, `TWILIO_ACCOUNT_SID`, your account's `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` and `SMS_CALLBACK_URL` (a public URL that reaches this application's callback endpoint `/operaton-sms/callbacks/twilio`, for example through a tunnel). Let the tunnel or proxy forward only `POST /operaton-sms/callbacks/twilio`: a tunnel to the whole port also publishes Cockpit and Tasklist with the throwaway login `demo / demo`, and the processes it can start send real messages.
+
+The application listens on `127.0.0.1` only (`server.address`): a tunnel client running on this machine reaches it as is. Only a tunnel or proxy on another host needs `SERVER_ADDRESS` set (for example `0.0.0.0`), and then the demo user and the REST API are open to that network, so set it only on a machine nobody else can reach.
 
 ## Walkthrough
 

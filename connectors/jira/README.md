@@ -185,12 +185,12 @@ operaton:
           acme:
             deployment: cloud
             base-url: https://acme.atlassian.net
-            email: ${JIRA_EMAIL}
-            api-token: ${JIRA_API_TOKEN}
+            email: ${JIRA_EMAIL:}
+            api-token: ${JIRA_API_TOKEN:}
           onprem:
             deployment: data-center
             base-url: https://jira.acme.example/jira
-            personal-access-token: ${JIRA_PAT}
+            personal-access-token: ${JIRA_PAT:}
 ```
 
 ## Compatibility

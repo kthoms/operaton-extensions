@@ -22,3 +22,8 @@ operaton:
         active-key-id: demo-2026-01
         # encrypted by name; passportNumber is encrypted because the code tags it
         variable-names: [iban, birthDate, applicantProfile]
+
+# The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
+# Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

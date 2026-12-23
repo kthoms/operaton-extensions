@@ -132,7 +132,7 @@ operaton.extensions.connector.a2a:
     enabled: true
     name: Operaton demo agent
     description: Researches markets and approves expenses.
-    bearer-tokens: ${AGENT_TOKEN}
+    bearer-tokens: ${AGENT_TOKEN:}
     skills:
       approve-expense:
         process-definition-key: expense-approval
@@ -167,10 +167,10 @@ reversible to the token. A client in `clients.<name>.token` is identified by its
 `a2aClient` variable:
 
 ```yaml
-    bearer-tokens: ${PARTNER_TOKEN}          # client-<12 hex digits of its SHA-256>
+    bearer-tokens: ${PARTNER_TOKEN:}          # client-<12 hex digits of its SHA-256>
     clients:
       billing-agent:
-        token: ${BILLING_TOKEN}              # client billing-agent
+        token: ${BILLING_TOKEN:}              # client billing-agent
 ```
 
 A token that appears twice (in the list, in two clients, or in both), a token with leading or trailing whitespace, or two tokens whose derived ids coincide (the first 48 bits of their hashes) fails the startup. To **revoke** a token, remove
