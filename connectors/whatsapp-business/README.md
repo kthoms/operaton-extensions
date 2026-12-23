@@ -164,7 +164,22 @@ When the model gives no `idempotencyKey`, the connector and the delegate derive 
 - **path**: from the root down, for each process level the process definition key followed by the `loopCounter` of every multi-instance execution on the way (`#0`, `#1`, ...), the id of the call activity between two levels, and the id of the sending activity at the end, joined by `/`. Ids of executions, activity instances or process instances that the job created are never used: they are new on every run.
 - **n**: the number of sends with the same anchor and path in this run of the job (a loop through the step), counted per engine command, so a retry counts from 1 again.
 
-In the plain case (the job's own process instance, no call activity, no multi-instance) the key is `job:<job id>:<activity id>:<n - 1>`, the key of earlier versions, so a job that failed before an upgrade keeps its keys when it is retried after it. Outside a job (the step runs inside the command of an API call) the key is `act:<activity instance id>`, new for every visit; nothing retries such a command. A key longer than 200 characters is replaced by `sha256:` and its SHA-256.
+In the plain case (the job's own process instance, no call activity, no multi-instance) the key is `job:<job id>:<activity id>:<n - 1>`, the key of earlier versions, so a job that failed before an upgrade keeps its keys when it is retried after it. Outside a job (the step runs inside the command of an API call) the key is `act:<activity instance id>`, new for every visit, so it does not protect a retry: see "A send outside a job is not protected" below. A key longer than 200 characters is replaced by `sha256:` and its SHA-256.
+
+#### A send outside a job is not protected
+
+A send that does not run in a job gets a fresh `act:` key on every run, so running it again sends again. Something does run such a step again: the connector's own webhook answers `503` when storing a reply hits an optimistic-lock conflict, Meta redelivers the event, and a send step reached synchronously from the correlated reply (no asynchronous continuation in between) runs a second time, with a new key, so the customer gets the message twice. The same holds for any caller of your own that retries an API call that runs a send. Put `operaton:asyncBefore="true"` on every send step that can be reached synchronously from a correlated reply (or from any retrying caller); the send then runs in a job and the job-derived key applies:
+
+```xml
+<bpmn:intermediateCatchEvent id="replyReceived" name="Reply received">
+  <bpmn:messageEventDefinition messageRef="reply"/>
+</bpmn:intermediateCatchEvent>
+<bpmn:serviceTask id="sendConfirmation" name="Send confirmation" operaton:asyncBefore="true">
+  <!-- the connector call -->
+</bpmn:serviceTask>
+```
+
+The [example](example/) does this: the gateway `Confirmed?` after the reply is `asyncBefore`, so `Send confirmation` runs in a job. The connector does not detect or warn about the unprotected case.
 
 Limits, where a retry can still derive a different key (and send again) or two sends can share one (the second fails with "already used for a different message", or is skipped when the message is identical):
 
@@ -296,5 +311,5 @@ The connector uses these engine implementation types in `src/main`. They exist w
 | `org.operaton.bpm.engine.impl.interceptor.CommandContext` | the job being executed (`getCurrentJob`) and the command the derived key's counter belongs to (`DefaultIdempotencyKey`) | none: no public API names the current job; the activity instance id changes on a retry | no (connector) |
 | `org.operaton.bpm.engine.impl.persistence.entity.JobEntity` | the id and process instance of the current job (`DefaultIdempotencyKey`) | none, as above | no (connector) |
 | `org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity` | walking from the sending execution to its root instance: parents, super executions, local `loopCounter`, definition keys (`DefaultIdempotencyKey`) | `DelegateExecution` has no parent or super execution | no (connector) |
-| `org.operaton.bpm.engine.impl.db.entitymanager.DbEntityManager`, `cache.DbEntityCache` (`isTransient`) | telling a root instance that existed before the job from one the job created (`DefaultIdempotencyKey`) | none: no public API says whether an instance was created in the current command | no (connector) |
+| `org.operaton.bpm.engine.impl.db.entitymanager.DbEntityManager`, `cache.DbEntityCache` (`isTransient`) | telling a root instance that existed before the job from one the job created (`DefaultIdempotencyKey`) | none: no public API says whether an instance was created in the current command; verified on 2.0, 2.1, 2.2 | no (connector) |
 | `org.operaton.bpm.engine.impl.MessageCorrelationBuilderImpl` | `executionsOnly()`: correlate webhook events to waiting executions only, never start a process (`WhatsappWebhookHandler`); checked when the handler is built | none: the public `MessageCorrelationBuilder` has no such switch | no (connector) |

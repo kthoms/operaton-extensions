@@ -45,7 +45,10 @@ import org.operaton.bpm.engine.impl.persistence.entity.JobEntity;
  * keeps its keys when it is retried after it.
  *
  * <p>Outside a job (the step runs inside the command of an API call) the key is the id of the activity instance, which
- * is new for every visit. Nothing retries such a command: a failure rolls the whole command back.
+ * is new for every visit, so it does not protect a retry. A failure rolls the command back, but something can run it
+ * again: the connector's webhook answers 503 on an optimistic-lock conflict and Meta redelivers, so a send reached
+ * synchronously from a correlated reply runs again with a new key. Such a send (and any send under a retrying caller)
+ * must be {@code asyncBefore}, which makes it run in a job and use the job-derived key.
  *
  * <p>Uses engine implementation types ({@link Context}, {@link CommandContext}, {@link JobEntity}, {@link
  * ExecutionEntity} and the command's entity cache); they are listed in the README's "Internal API" section.
