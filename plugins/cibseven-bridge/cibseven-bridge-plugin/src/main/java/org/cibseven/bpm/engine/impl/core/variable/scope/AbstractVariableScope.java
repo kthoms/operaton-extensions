@@ -387,6 +387,8 @@ public abstract class AbstractVariableScope implements Serializable, VariableSco
             boolean skipJavaSerializationFormatCheck) {
         Objects.requireNonNull(variableName, "variableName");
         Objects.requireNonNull(value, "value");
+        // skipJavaSerializationFormatCheck is deliberately unused: the check guards the engine's persisted variable
+        // instances, and the variable instances of a scope in memory serialize nothing
         VariableStore<CoreVariableInstance> variableStore = getVariableStore();
         if (variableStore.containsKey(variableName)) {
             CoreVariableInstance existingInstance = variableStore.getVariable(variableName);

@@ -4,8 +4,11 @@
  */
 package io.github.kthoms.operaton.plugin.cibsevenbridge.core;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
@@ -17,11 +20,14 @@ import java.util.function.BiConsumer;
  * {@link Bridge#register}). A translated exception keeps the message, has the original as its cause and copies the
  * original's stack trace.
  *
- * <p>An engine exception is a registered class, or a subclass declared in the platform's engine root package
- * ({@code org.operaton.bpm.engine} resp. {@code org.cibseven.bpm.engine}) or below it; an unregistered engine
- * subclass maps to the nearest registered superclass, wherever in the engine tree that superclass lives. Every other
- * exception (a user's own exception, even one extending an engine exception, a plain {@code RuntimeException}, a
- * checked exception) passes through unchanged and identical.
+ * <p>An engine exception is a registered class or a subclass of one, wherever the subclass is declared: an unregistered
+ * subclass maps to the nearest registered superclass, so an extension's own exception extending the engine's base
+ * exception reaches the other side as the counterpart base exception with the original as its cause. Such a
+ * <em>wrapper</em> is remembered (weakly, by identity): when it crosses back, the translation returns the identical
+ * original, so the extension's own type survives a round trip. A plain exception that merely has the original as its
+ * cause is not a wrapper made here and is translated like any other. Every other exception (a plain
+ * {@code RuntimeException}, a checked exception, one with no registered superclass) passes through unchanged and
+ * identical.
  *
  * <p>Suppressed exceptions of the source are not copied: the source itself is the cause and carries them.
  *
@@ -52,16 +58,14 @@ public final class Exceptions {
     private static final List<BiConsumer<RuntimeException, RuntimeException>> STATE_COPIERS =
             new CopyOnWriteArrayList<>();
 
-    private static volatile String operatonEngineRoot = "org.operaton.bpm.engine";
-    private static volatile String foreignEngineRoot = "org.cibseven.bpm.engine";
+    /** Wrappers made for an extension's own subclass, by wrapper identity: the original they stand for. */
+    private static final Map<RuntimeException, RuntimeException> OPERATON_WRAPPERS =
+            Collections.synchronizedMap(new WeakHashMap<>());
+
+    private static final Map<RuntimeException, RuntimeException> FOREIGN_WRAPPERS =
+            Collections.synchronizedMap(new WeakHashMap<>());
 
     private Exceptions() {}
-
-    /** Test seam: sets the engine root packages, so fixtures can live outside the real engine packages. */
-    static void setEngineRoots(String foreignRoot, String operatonRoot) {
-        foreignEngineRoot = Objects.requireNonNull(foreignRoot, "foreignRoot");
-        operatonEngineRoot = Objects.requireNonNull(operatonRoot, "operatonRoot");
-    }
 
     /**
      * Registers an exception pair.
@@ -103,8 +107,12 @@ public final class Exceptions {
     public static RuntimeException toForeign(RuntimeException exception) {
         Objects.requireNonNull(exception, "exception");
         Bridge.ensureRegistered();
-        Pair<?, ?> pair = nearest(BY_OPERATON, exception.getClass(), operatonEngineRoot);
-        return pair == null ? exception : translate(exception, pair.toForeign);
+        RuntimeException original = OPERATON_WRAPPERS.get(exception);
+        if (original != null) {
+            return original;
+        }
+        Pair<?, ?> pair = nearest(BY_OPERATON, exception.getClass());
+        return pair == null ? exception : translate(exception, pair, FOREIGN_WRAPPERS, pair.toForeign);
     }
 
     /**
@@ -123,12 +131,20 @@ public final class Exceptions {
     public static RuntimeException toOperaton(RuntimeException exception) {
         Objects.requireNonNull(exception, "exception");
         Bridge.ensureRegistered();
-        Pair<?, ?> pair = nearest(BY_FOREIGN, exception.getClass(), foreignEngineRoot);
-        return pair == null ? exception : translate(exception, pair.toOperaton);
+        RuntimeException original = FOREIGN_WRAPPERS.get(exception);
+        if (original != null) {
+            return original;
+        }
+        Pair<?, ?> pair = nearest(BY_FOREIGN, exception.getClass());
+        return pair == null ? exception : translate(exception, pair, OPERATON_WRAPPERS, pair.toOperaton);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private static RuntimeException translate(RuntimeException source, Factory factory) {
+    private static RuntimeException translate(
+            RuntimeException source,
+            Pair<?, ?> pair,
+            Map<RuntimeException, RuntimeException> wrappers,
+            Factory factory) {
         RuntimeException result = (RuntimeException) factory.create(source, source.getMessage(), source);
         if (result == null) {
             throw new IllegalStateException(
@@ -143,23 +159,16 @@ public final class Exceptions {
         for (BiConsumer<RuntimeException, RuntimeException> copier : STATE_COPIERS) {
             copier.accept(source, result);
         }
+        boolean registeredClass = source.getClass() == pair.foreignType || source.getClass() == pair.operatonType;
+        if (!registeredClass) {
+            wrappers.put(result, source);
+        }
         return result;
     }
 
-    /**
-     * The pair of the nearest registered class in {@code type}'s hierarchy; a class that is not itself registered
-     * must be declared in the engine root package or below, or it is not an engine exception ({@code null}).
-     */
-    private static Pair<?, ?> nearest(ConcurrentHashMap<Class<?>, Pair<?, ?>> map, Class<?> type, String root) {
-        Pair<?, ?> exact = map.get(type);
-        if (exact != null) {
-            return exact;
-        }
-        String pkg = type.getPackageName();
-        if (!pkg.equals(root) && !pkg.startsWith(root + ".")) {
-            return null;
-        }
-        for (Class<?> c = type.getSuperclass(); c != null && c != Object.class; c = c.getSuperclass()) {
+    /** The pair of the nearest registered class in {@code type}'s hierarchy (itself included); {@code null} if none. */
+    private static Pair<?, ?> nearest(ConcurrentHashMap<Class<?>, Pair<?, ?>> map, Class<?> type) {
+        for (Class<?> c = type; c != null && c != Object.class; c = c.getSuperclass()) {
             Pair<?, ?> pair = map.get(c);
             if (pair != null) {
                 return pair;

@@ -24,8 +24,6 @@ class ExceptionsTest {
 
     @BeforeAll
     static void register() {
-        String base = "io.github.kthoms.operaton.plugin.cibsevenbridge.core.fixture.";
-        Exceptions.setEngineRoots(base + "foreign", base + "operaton");
         Exceptions.register(
                 ForeignNotAllowed.class,
                 OperatonNotAllowed.class,
@@ -70,8 +68,15 @@ class ExceptionsTest {
     }
 
     @Test
-    void userExceptionPassesThroughUnchanged() {
+    void exceptionWithoutRegisteredSuperclassPassesThroughUnchanged() {
         IllegalStateException plain = new IllegalStateException("mine");
+
+        assertThat(Exceptions.toForeign(plain)).isSameAs(plain);
+        assertThat(Exceptions.toOperaton(plain)).isSameAs(plain);
+    }
+
+    @Test
+    void userSubclassOfAnEngineExceptionIsWrappedInTheCounterpartBase() {
         class UserException extends OperatonEngineException {
             UserException() {
                 super("user", null);
@@ -79,10 +84,42 @@ class ExceptionsTest {
         }
         UserException user = new UserException();
 
-        assertThat(Exceptions.toForeign(plain)).isSameAs(plain);
-        assertThat(Exceptions.toOperaton(plain)).isSameAs(plain);
-        // declared outside the engine package of the mapped superclass: a user's own type
-        assertThat(Exceptions.toForeign(user)).isSameAs(user);
+        RuntimeException mapped = Exceptions.toForeign(user);
+
+        assertThat(mapped).isExactlyInstanceOf(ForeignEngineException.class).hasMessage("user");
+        assertThat(mapped.getCause()).isSameAs(user);
+        // and back: the user's own exception, identical
+        assertThat(Exceptions.toOperaton(mapped)).isSameAs(user);
+    }
+
+    @Test
+    void foreignSubclassRoundTripsThroughItsOperatonWrapper() {
+        // the shape of bpm-data's GuardViolationException: an extension's own subclass of the engine base exception
+        class ExtensionException extends ForeignEngineException {
+            ExtensionException() {
+                super("guard violated", null);
+            }
+        }
+        ExtensionException original = new ExtensionException();
+
+        RuntimeException wrapper = Exceptions.toOperaton(original);
+
+        assertThat(wrapper).isExactlyInstanceOf(OperatonEngineException.class).hasMessage("guard violated");
+        assertThat(wrapper.getCause()).isSameAs(original);
+        assertThat(wrapper.getStackTrace()).isEqualTo(original.getStackTrace());
+        assertThat(Exceptions.toForeign(wrapper)).isSameAs(original);
+    }
+
+    @Test
+    void plainOperatonExceptionWithAForeignCauseIsNotUnwrapped() {
+        ForeignEngineException foreignCause = new ForeignEngineException("cause", null);
+        OperatonEngineException plain = new OperatonEngineException("plain", foreignCause);
+
+        RuntimeException mapped = Exceptions.toForeign(plain);
+
+        assertThat(mapped).isExactlyInstanceOf(ForeignEngineException.class).hasMessage("plain");
+        assertThat(mapped).isNotSameAs(foreignCause);
+        assertThat(mapped.getCause()).isSameAs(plain);
     }
 
     @Test
@@ -147,7 +184,7 @@ class ExceptionsTest {
     }
 
     @Test
-    void subclassOutsideTheEngineRootPassesThrough() {
+    void subclassOutsideTheEngineRootMapsToTheNearestRegisteredSuperclass() {
         class OutsideRoot extends OperatonNotAllowed {
             OutsideRoot() {
                 super("outside", null);
@@ -155,6 +192,9 @@ class ExceptionsTest {
         }
         OutsideRoot outside = new OutsideRoot();
 
-        assertThat(Exceptions.toForeign(outside)).isSameAs(outside);
+        RuntimeException mapped = Exceptions.toForeign(outside);
+
+        assertThat(mapped).isExactlyInstanceOf(ForeignNotAllowed.class).hasMessage("outside");
+        assertThat(mapped.getCause()).isSameAs(outside);
     }
 }

@@ -182,7 +182,7 @@ class MockitoVerificationTest {
         task.enable();
         assertThat(task.getCurrentState().getStateCode())
                 .isEqualTo(org.operaton.bpm.engine.impl.cmmn.execution.CaseExecutionState.ENABLED.getStateCode());
-        assertThat(task.toString()).contains("ENABLED".toLowerCase());
+        assertThat(task.toString()).matches("CaseExecutionEntityFake\\{id='\\d+', state='enabled'\\}");
     }
 
     @Test
@@ -208,12 +208,12 @@ class MockitoVerificationTest {
                     .createProcessInstanceQuery()
                     .count()));
 
-            ProcessInstance onA = engine.getRuntimeService().startProcessInstanceByKey("worker");
-            ProcessInstance onB1 = other.getRuntimeService().startProcessInstanceByKey("worker");
-            ProcessInstance onB2 = other.getRuntimeService().startProcessInstanceByKey("worker");
+            ProcessInstance onA1 = engine.getRuntimeService().startProcessInstanceByKey("worker");
+            ProcessInstance onA2 = engine.getRuntimeService().startProcessInstanceByKey("worker");
+            ProcessInstance onB = other.getRuntimeService().startProcessInstanceByKey("worker");
 
-            // a's start saw nothing, b's first start saw nothing (a's instance is not b's), b's second saw b's first
-            assertThat(committedInstancesSeen).containsExactly(0L, 0L, 1L);
+            // a's first start saw nothing, a's second saw a's first, b's start saw none of a's two
+            assertThat(committedInstancesSeen).containsExactly(0L, 1L, 0L);
 
             // and the facades of each engine, taken from outside, see only their own instances
             org.cibseven.bpm.engine.RuntimeService runtimeA =
@@ -222,17 +222,12 @@ class MockitoVerificationTest {
                     DataEngines.foreign(other).getRuntimeService();
             assertThat(runtimeA.createProcessInstanceQuery().list())
                     .extracting(org.cibseven.bpm.engine.runtime.ProcessInstance::getId)
-                    .containsExactly(onA.getId());
+                    .containsExactlyInAnyOrder(onA1.getId(), onA2.getId());
             assertThat(runtimeB.createProcessInstanceQuery().list())
                     .extracting(org.cibseven.bpm.engine.runtime.ProcessInstance::getId)
-                    .containsExactlyInAnyOrder(onB1.getId(), onB2.getId());
-            // (ids come from each engine's own sequence, so b's first instance can have a's id: take b's second)
-            assertThat(onB2.getId()).isNotEqualTo(onA.getId());
-            assertThat(runtimeA.createProcessInstanceQuery()
-                            .processInstanceId(onB2.getId())
-                            .count())
-                    .as("a's facade does not see b's instance")
-                    .isZero();
+                    .containsExactly(onB.getId());
+            // (ids come from each engine's own sequence and can repeat across engines: the lists above, not a lookup by
+            // id, show that each facade sees its own engine only)
         } finally {
             other.close();
         }

@@ -21,6 +21,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.operaton.bpm.engine.ProcessEngine;
+import org.operaton.bpm.engine.ProcessEngineException;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
 
 /**
@@ -65,12 +66,13 @@ class BpmDataVerificationTest {
 
     @Test
     void guardListenerRejectsMissingVariable() {
-        // the extension's own exception type is not an engine exception type: it crosses the bridge as it is (the
-        // Exceptions rule for exceptions outside the engine packages), so a caller catching it by type still does
+        // the extension's own exception extends the CIB seven engine exception: it reaches Operaton's engine as
+        // Operaton's ProcessEngineException with the extension's exception as its cause
         assertThatThrownBy(() -> engine.getRuntimeService().startProcessInstanceByKey("guarded"))
-                .isExactlyInstanceOf(GuardViolationException.class)
-                .isInstanceOf(org.cibseven.bpm.engine.ProcessEngineException.class)
+                .isExactlyInstanceOf(ProcessEngineException.class)
                 .hasMessageContaining("orderId")
+                .cause()
+                .isExactlyInstanceOf(GuardViolationException.class)
                 .hasMessageContaining("Expecting variable 'orderId' to be set, but it was not found.");
         assertThat(engine.getRuntimeService().createProcessInstanceQuery().count())
                 .as("the rejected start left no instance")
