@@ -62,6 +62,7 @@ class StripeBillingEngineTest {
                 .addClasspathResource("bpmn/subscription-cancel-at-period-end-connector.bpmn")
                 .addClasspathResource("bpmn/subscription-cancel-delegate.bpmn")
                 .addClasspathResource("bpmn/subscription-cancel-incident.bpmn")
+                .addClasspathResource("bpmn/subscription-cancel-errors.bpmn")
                 .addClasspathResource("bpmn/payment-intent-capture-errors.bpmn")
                 .addClasspathResource("bpmn/payment-intent-capture-incident.bpmn")
                 .addClasspathResource("bpmn/payment-intent-cancel-delegate.bpmn")
@@ -518,6 +519,50 @@ class StripeBillingEngineTest {
 
         assertThat(historic(instance, "cancelled")).isEqualTo("canceled");
         assertThat(reached(instance, "end")).isEqualTo(1);
+    }
+
+    private static void stubRefusedCancelAndReadAnswer(String id, int readStatus) {
+        WIREMOCK.stubFor(delete(urlPathEqualTo("/v1/subscriptions/" + id))
+                .willReturn(aResponse()
+                        .withStatus(404)
+                        .withBody("{\"error\":{\"type\":\"invalid_request_error\",\"code\":\"resource_missing\"}}")));
+        WIREMOCK.stubFor(get(urlEqualTo("/v1/subscriptions/" + id))
+                .willReturn(aResponse()
+                        .withStatus(readStatus)
+                        .withBody("{\"error\":{\"type\":\"invalid_request_error\",\"code\":\"resource_missing\"}}")));
+    }
+
+    @Test
+    void aCancelNowRefusedWithNotFoundWhoseReadIsNotFoundToIsTheBpmnErrorTheModelCatches() {
+        stubRefusedCancelAndReadAnswer("sub_gone", 404);
+
+        ProcessInstance instance = start(
+                "subscription-cancel-errors",
+                "account",
+                "wm",
+                "subscriptionId",
+                "sub_gone",
+                "bpmnErrorOn",
+                "NOT_FOUND");
+        runJob(instance);
+
+        assertThat(reached(instance, "rejectedUnknown")).isEqualTo(1);
+        assertThat(historic(instance, "errorMessage")).asString().contains("HTTP 404");
+    }
+
+    @Test
+    void aCancelNowRefusedWithNotFoundAndNoBpmnErrorIsAnIncidentNamingTheDelete() {
+        stubRefusedCancelAndReadAnswer("sub_gone", 404);
+
+        ProcessInstance instance =
+                start("subscription-cancel-errors", "account", "wm", "subscriptionId", "sub_gone", "bpmnErrorOn", null);
+
+        assertThatThrownBy(() -> runJob(instance))
+                .hasMessageContaining("HTTP 404")
+                .hasMessageContaining("stripe-billing-subscription-cancel");
+        assertThat(WIREMOCK.findAll(deleteRequestedFor(urlPathEqualTo("/v1/subscriptions/sub_gone"))))
+                .hasSize(1);
+        assertThat(reached(instance, "rejectedUnknown")).isZero();
     }
 
     @Test

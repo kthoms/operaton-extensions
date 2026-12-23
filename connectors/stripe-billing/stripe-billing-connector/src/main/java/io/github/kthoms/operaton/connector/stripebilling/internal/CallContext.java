@@ -90,11 +90,15 @@ public record CallContext(String anchor, String jobId, String path, int pass) {
         return new CallContext(null, null, null, 1);
     }
 
-    /** The context of a delegate's execution. */
+    /**
+     * The context of a delegate's execution. The key is derived lazily: an execution that is no
+     * {@code ExecutionEntity} (so no key can be derived from it) gives {@link #none()}, which fails a write that
+     * needs a derived key ({@link #missingKeyReason()}) and leaves a read or a {@code DELETE}, which sends none,
+     * working.
+     */
     public static CallContext of(DelegateExecution execution) {
         if (!(execution instanceof ExecutionEntity entity)) {
-            throw new IllegalStateException(
-                    "cannot derive an idempotency key from " + (execution == null ? null : execution.getClass()));
+            return none();
         }
         return ofExecution(entity);
     }

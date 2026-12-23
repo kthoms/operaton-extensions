@@ -356,7 +356,17 @@ public enum StripeAction {
         if (this != SUBSCRIPTION_CANCEL || (failure.getHttpStatus() != 404 && failure.getHttpStatus() != 400)) {
             return null;
         }
-        StripeReply read = client.call(id, "GET", requestPath, List.of(), null);
+        StripeReply read;
+        try {
+            read = client.call(id, "GET", requestPath, List.of(), null);
+        } catch (StripeException readFailure) {
+            // a 404 of the read confirms the failure of the DELETE; any other failure of the read is kept as
+            // suppressed, so the cause is not lost
+            if (!(readFailure instanceof StripeApiException api && api.getHttpStatus() == 404)) {
+                failure.addSuppressed(readFailure);
+            }
+            return null;
+        }
         if (!"canceled".equals(read.body().get("status"))) {
             return null;
         }

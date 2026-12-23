@@ -407,9 +407,31 @@ class StripeBillingActionTest {
     }
 
     @Test
-    void aFailingReadAfterARefusedCancelNowPropagatesItsOwnError() {
+    void aFailingReadAfterARefusedCancelNowKeepsTheDeletesErrorAndSuppressesTheReadsFailure() {
         stubCancel(404, MISSING);
         stubRead(403, "{\"error\":{\"type\":\"invalid_request_error\",\"code\":\"forbidden\"}}");
+
+        assertThatThrownBy(() -> run(StripeAction.SUBSCRIPTION_CANCEL, CONTEXT, "subscriptionId", "sub_1"))
+                .isInstanceOf(StripeApiException.class)
+                .hasMessageContaining("HTTP 404")
+                .satisfies(e -> assertThat(e.getSuppressed())
+                        .singleElement()
+                        .satisfies(s -> assertThat(s).hasMessageContaining("HTTP 403")));
+        assertThatThrownBy(() -> run(
+                        StripeAction.SUBSCRIPTION_CANCEL,
+                        CONTEXT,
+                        "subscriptionId",
+                        "sub_1",
+                        "bpmnErrorOn",
+                        List.of("NOT_FOUND")))
+                .isInstanceOfSatisfying(
+                        BpmnError.class, e -> assertThat(e.getErrorCode()).isEqualTo("STRIPE_NOT_FOUND"));
+    }
+
+    @Test
+    void aReadThatFailsWithAServerErrorAfterARefusedCancelNowKeepsTheDeletesErrorMapped() {
+        stubCancel(404, MISSING);
+        stubRead(500, "{\"error\":{\"type\":\"api_error\"}}");
 
         assertThatThrownBy(() -> run(
                         StripeAction.SUBSCRIPTION_CANCEL,
@@ -418,8 +440,34 @@ class StripeBillingActionTest {
                         "sub_1",
                         "bpmnErrorOn",
                         List.of("NOT_FOUND")))
+                .isInstanceOfSatisfying(BpmnError.class, e -> {
+                    assertThat(e.getErrorCode()).isEqualTo("STRIPE_NOT_FOUND");
+                    assertThat(e.getCause().getSuppressed())
+                            .singleElement()
+                            .satisfies(s -> assertThat(s).hasMessageContaining("HTTP 500"));
+                });
+    }
+
+    @Test
+    void aReadAndACancelNowRunWithoutAContextThatCanDeriveAKeyButAWriteIsRefused() {
+        assertThat(run(StripeAction.SUBSCRIPTION_RETRIEVE, CallContext.none(), "subscriptionId", "sub_1"))
+                .containsEntry("id", "sub_1");
+        assertThat(run(StripeAction.SUBSCRIPTION_CANCEL, CallContext.none(), "subscriptionId", "sub_1"))
+                .containsEntry("status", "canceled");
+        assertThatThrownBy(() -> createSubscription(CallContext.none()))
+                .isInstanceOf(StripeException.class)
+                .hasMessageContaining("no process context to derive an idempotency key from");
+    }
+
+    @Test
+    void aReadThatIsNotFoundAfterARefusedCancelNowLetsTheDeletesErrorStand() {
+        stubCancel(404, MISSING);
+        stubRead(404, MISSING);
+
+        assertThatThrownBy(() -> run(StripeAction.SUBSCRIPTION_CANCEL, CONTEXT, "subscriptionId", "sub_1"))
                 .isInstanceOf(StripeApiException.class)
-                .hasMessageContaining("HTTP 403");
+                .hasMessageContaining("HTTP 404")
+                .satisfies(e -> assertThat(e.getSuppressed()).isEmpty());
     }
 
     @Test
