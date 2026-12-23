@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.github.kthoms.operaton.connector.a2a.internal.Json;
 import io.github.kthoms.operaton.connector.a2a.internal.LongText;
+import io.github.kthoms.operaton.connector.a2a.internal.MessagePasses;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.URI;
@@ -39,8 +40,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * The A2A client: reads Agent Cards and makes JSON-RPC calls (A2A 1.0, JSON-RPC binding) to the
- * named connections or to a plain URL. Holds the connections and a small Agent Card cache; it has no
- * other state and is thread-safe.
+ * named connections or to a plain URL. Holds the connections, a small Agent Card cache and the counter
+ * of the default messageIds sent per run of a job; it has no other state and is thread-safe.
  */
 public final class A2aService {
 
@@ -72,6 +73,7 @@ public final class A2aService {
     private final Clock clock;
     private final Map<String, HttpClient> clients = new ConcurrentHashMap<>();
     private final Map<String, CachedEndpoint> cards = new ConcurrentHashMap<>();
+    private final MessagePasses messagePasses = new MessagePasses();
 
     /**
      * @param connections the named connections (copied and validated)
@@ -171,6 +173,11 @@ public final class A2aService {
 
     public int maxResultChars() {
         return maxResultChars;
+    }
+
+    /** The counter of the default messageIds derived in a job, per run of the job; this engine's own. */
+    MessagePasses messagePasses() {
+        return messagePasses;
     }
 
     /** Finds the target of a call: exactly one of a connection name or a URL. */

@@ -46,7 +46,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 class PurchaseRequestIT {
 
     static final int PORT = freePort();
-    static final String AGENT_TOKEN = "demo-agent-token";
+    static final String AGENT_TOKEN = "it-agent-token";
+    static final String LOOPBACK_TOKEN = "it-loopback-token";
 
     @Container
     @ServiceConnection
@@ -58,6 +59,10 @@ class PurchaseRequestIT {
         registry.add("server.address", () -> "127.0.0.1");
         registry.add(
                 "operaton.extensions.connector.mcp.connections.finance.url", () -> "http://127.0.0.1:" + PORT + "/mcp");
+        String mcp = "operaton.extensions.connector.mcp.";
+        registry.add(mcp + "server.clients.assistant.token", () -> AGENT_TOKEN);
+        registry.add(mcp + "server.clients.finance-loopback.token", () -> LOOPBACK_TOKEN);
+        registry.add(mcp + "connections.finance.bearer-token", () -> LOOPBACK_TOKEN);
     }
 
     @Autowired
@@ -170,7 +175,7 @@ class PurchaseRequestIT {
         McpSyncClient loopback = McpClient.sync(HttpClientStreamableHttpTransport.builder("http://127.0.0.1:" + PORT)
                         .endpoint("/mcp")
                         .addHttpRequestCustomizer((request, method, endpoint, body, context) ->
-                                request.header("Authorization", "Bearer demo-loopback-token"))
+                                request.header("Authorization", "Bearer " + LOOPBACK_TOKEN))
                         .build())
                 .build();
         try {

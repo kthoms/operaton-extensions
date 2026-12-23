@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Local services for running the example: docker compose up -d --wait
 # PostgreSQL 5432 and WireMock as a fake Twilio (Messaging and Verify APIs) on http://localhost:8089,
 # recorded requests at http://localhost:8089/__admin/requests. Skip the "twilio" service and set the

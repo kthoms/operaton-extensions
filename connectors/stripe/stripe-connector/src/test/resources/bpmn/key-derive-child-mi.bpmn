@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_key-derive-child-mi" targetNamespace="http://operaton.org/extensions/stripe/test">
+  <!-- Called process containing a parallel multi-instance task -->
+  <bpmn:process id="key-derive-child-mi" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="send" operaton:class="io.github.kthoms.operaton.connector.stripe.KeyProbe$Record">
+      <bpmn:multiInstanceLoopCharacteristics><bpmn:loopCardinality>3</bpmn:loopCardinality></bpmn:multiInstanceLoopCharacteristics>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="send"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="send" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

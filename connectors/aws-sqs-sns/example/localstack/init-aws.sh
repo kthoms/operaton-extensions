@@ -1,4 +1,7 @@
 #!/bin/bash
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Runs inside LocalStack once it is ready: creates the queues, the dead-letter queue and the topic of the example,
 # then signals readiness. Names and ARNs are those of the default LocalStack account and region.
 set -euo pipefail

@@ -58,7 +58,7 @@ operaton:
           github-push:                       # POST /operaton-webhooks/github-push
             preset: github
             signature:
-              secret: ${GITHUB_WEBHOOK_SECRET}
+              secret: ${GITHUB_WEBHOOK_SECRET:}
             process-definition-key: deployment-approval
             business-key: "$.after"
             variables:
@@ -67,7 +67,7 @@ operaton:
           payments:                          # POST /operaton-webhooks/payments
             preset: stripe
             signature:
-              secret: ${PAYMENT_WEBHOOK_SECRET}
+              secret: ${PAYMENT_WEBHOOK_SECRET:}
             message-name: payment_succeeded
             business-key: "$.data.object.metadata.commit"
 ```

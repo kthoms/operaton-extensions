@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
@@ -28,7 +32,7 @@
     <!-- LangChain4j: chat model API and the OpenAI-compatible and Anthropic providers -->
     <langchain4j.version>1.24.1</langchain4j.version>
     <!-- Jackson 2 line that LangChain4j ${langchain4j.version} is built with -->
-    <jackson.version>2.23.0</jackson.version>
+    <jackson.version>2.23.1</jackson.version>
     <!-- JSON Schema validation of structured output (Jackson 2 line) -->
     <json-schema-validator.version>1.5.9</json-schema-validator.version>
   </properties>

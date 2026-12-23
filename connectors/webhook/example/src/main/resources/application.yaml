@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/operaton
@@ -23,7 +26,7 @@ operaton:
           github-push:
             preset: github       # X-Hub-Signature-256 (sha256=...), duplicates by X-GitHub-Delivery
             signature:
-              secret: ${GITHUB_WEBHOOK_SECRET:demo-github-secret}
+              secret: ${GITHUB_WEBHOOK_SECRET:}
             process-definition-key: deployment-approval
             business-key: "$.after"
             variables:
@@ -35,9 +38,14 @@ operaton:
           payments:
             preset: stripe       # Stripe-Signature (t=...,v1=...), 5 minute replay window, duplicates by event id
             signature:
-              secret: ${PAYMENT_WEBHOOK_SECRET:demo-payment-secret}
+              secret: ${PAYMENT_WEBHOOK_SECRET:}
             message-name: payment_succeeded
             business-key: "$.data.object.metadata.commit"
             variables:
               paymentId: "$.data.object.id"
               amount: "$.data.object.amount"
+
+# The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
+# Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

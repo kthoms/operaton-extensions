@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
@@ -28,7 +32,7 @@
     <!-- MQTT 3.1.1 and 5 client (Apache-2.0); a compile dependency of the connector -->
     <hivemq-client.version>1.4.2</hivemq-client.version>
     <!-- Jackson 2 line of the engine's FEEL implementation (see connectors/ai-llm) -->
-    <jackson.version>2.23.0</jackson.version>
+    <jackson.version>2.23.1</jackson.version>
   </properties>
 
   <dependencyManagement>

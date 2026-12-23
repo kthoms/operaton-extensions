@@ -4,7 +4,7 @@ An order process whose external tasks are worked by a Java gRPC worker: it reser
 
 ## What it shows
 
-- The starter (`grpc-external-tasks-plugin-spring-boot-starter`) configured in `application.yaml`: loopback port 9090, the bearer token of the engine user `worker`, the engine's authorization enabled (the plugin refuses to start without it).
+- The starter (`grpc-external-tasks-plugin-spring-boot-starter`) configured in `application.yaml`: loopback port 9090, the bearer token of the engine user `worker` (from `GRPC_WORKER_TOKEN`, no default), the engine's authorization enabled (the plugin refuses to start without it).
 - A worker that is a plain Java program (`OrderWorker`) using the plugin's client: no engine classes, no REST. It waits on long-polling streams before the first order exists.
 - The engine's authorization for workers: `WorkerSeed` creates the user `worker` and grants its group exactly `READ`, `READ_INSTANCE` and `UPDATE_INSTANCE` on the order process. A user with a valid token and no permissions gets no tasks (tested).
 
@@ -24,14 +24,19 @@ JDK 21, Docker.
 cd plugins/grpc-external-tasks                        # the extension's root, with its own Maven Wrapper
 docker compose -f example/compose.yaml up -d --wait   # PostgreSQL :5432 (operaton/operaton)
 ./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+# the worker's bearer token has no default (a published one would let anyone fetch and complete its tasks); without
+# it the plugin refuses to start. Generate one into example/.env (git-ignored) and load it
+(umask 077; printf 'export GRPC_WORKER_TOKEN=%s\n' "$(openssl rand -hex 32)" > example/.env)
+. example/.env
 ./mvnw -pl example spring-boot:run                    # engine with the gRPC server on localhost:9090
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
 
-In a second shell, also in the extension's root, the worker (the token is the one of `application.yaml`, a throwaway):
+In a second shell, also in the extension's root, the worker with the same token (`. example/.env` loads it there):
 
 ```bash
-GRPC_TOKEN=warehouse-worker-token-do-not-use-in-production \
+. example/.env
+GRPC_TOKEN="$GRPC_WORKER_TOKEN" \
   ./mvnw -pl example -q compile exec:java -Dexec.mainClass=io.github.kthoms.operaton.plugin.grpcexternaltasks.example.worker.OrderWorker
 ```
 

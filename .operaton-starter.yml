@@ -28,11 +28,14 @@ extensions:
   - include: connectors/aws-lambda/extension.yml
   - include: connectors/aws-sqs-sns/extension.yml
   - include: connectors/azure-blob/extension.yml
+  - include: connectors/azure-eventhubs/extension.yml
   - include: connectors/azure-service-bus/extension.yml
+  - include: connectors/bigquery/extension.yml
   - include: connectors/camel/extension.yml
   - include: connectors/chat/extension.yml
   - include: connectors/cloudevents/extension.yml
   - include: connectors/data-transform/extension.yml
+  - include: connectors/docusign/extension.yml
   - include: connectors/elasticsearch/extension.yml
   - include: connectors/gcp-pubsub/extension.yml
   - include: connectors/gcs/extension.yml
@@ -40,6 +43,7 @@ extensions:
   - include: connectors/gitlab/extension.yml
   - include: connectors/google-workspace/extension.yml
   - include: connectors/hubspot/extension.yml
+  - include: connectors/iso20022/extension.yml
   - include: connectors/jdbc/extension.yml
   - include: connectors/jira/extension.yml
   - include: connectors/jms/extension.yml
@@ -51,13 +55,16 @@ extensions:
   - include: connectors/mongodb/extension.yml
   - include: connectors/mqtt/extension.yml
   - include: connectors/msgraph/extension.yml
+  - include: connectors/n8n/extension.yml
   - include: connectors/nats/extension.yml
   - include: connectors/notion/extension.yml
   - include: connectors/odata/extension.yml
+  - include: connectors/open-banking/extension.yml
   - include: connectors/opensearch/extension.yml
   - include: connectors/pagerduty/extension.yml
   - include: connectors/pdf/extension.yml
   - include: connectors/pulsar/extension.yml
+  - include: connectors/push-notifications/extension.yml
   - include: connectors/redis/extension.yml
   - include: connectors/s3/extension.yml
   - include: connectors/salesforce/extension.yml
@@ -68,11 +75,13 @@ extensions:
   - include: connectors/spreadsheet/extension.yml
   - include: connectors/ssh/extension.yml
   - include: connectors/stripe/extension.yml
+  - include: connectors/stripe-billing/extension.yml
   - include: connectors/telegram/extension.yml
   - include: connectors/tika/extension.yml
   - include: connectors/twilio/extension.yml
   - include: connectors/vector-store/extension.yml
   - include: connectors/webhook/extension.yml
+  - include: connectors/whatsapp-business/extension.yml
   - include: connectors/zendesk/extension.yml
   - include: plugins/audit-export/extension.yml
   - include: plugins/bpmn-lint/extension.yml
@@ -81,6 +90,7 @@ extensions:
   - include: plugins/correlation-inbox/extension.yml
   - include: plugins/custom-batch/extension.yml
   - include: plugins/dmn-xlsx/extension.yml
+  - include: plugins/feature-flags/extension.yml
   - include: plugins/graphql-api/extension.yml
   - include: plugins/grpc-external-tasks/extension.yml
   - include: plugins/health-probes/extension.yml

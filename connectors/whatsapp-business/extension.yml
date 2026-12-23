@@ -1,0 +1,25 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+id: whatsapp-business
+kind: connector
+title: "WhatsApp Business connector"
+shortDescription: "Sends WhatsApp Business template and text messages from BPMN and correlates customer replies and delivery status updates from the Meta webhook to waiting process instances."
+icon: "🔌"
+buildSystem: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating
+operatonVersion: "2.2"
+technologies:
+  - { name: "WhatsApp Business Cloud API" }
+tags:
+  - { label: "Java", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.whatsapp-business", artifactId: whatsapp-business-connector }
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.whatsapp-business", artifactId: whatsapp-business-connector-spring-boot-starter, label: "Spring Boot starter" }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/HEAD/connectors/whatsapp-business/README.md"

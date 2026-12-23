@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_order_pricing" targetNamespace="http://operaton.org/extensions/feature-flags">
+  <bpmn:process id="order-pricing" name="Order pricing" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="orderReceived" name="Order received">
+      <bpmn:outgoing>toGateway</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="newPricingEnabled" name="New pricing enabled?" default="legacyFlow">
+      <bpmn:incoming>toGateway</bpmn:incoming>
+      <bpmn:outgoing>newFlow</bpmn:outgoing>
+      <bpmn:outgoing>legacyFlow</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="priceWithNewModel" name="Price order with new pricing" operaton:assignee="alice">
+      <bpmn:incoming>newFlow</bpmn:incoming>
+      <bpmn:outgoing>newDone</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="priceWithLegacyModel" name="Price order with legacy pricing" operaton:assignee="bob">
+      <bpmn:incoming>legacyFlow</bpmn:incoming>
+      <bpmn:outgoing>legacyDone</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="orderPriced" name="Order priced">
+      <bpmn:incoming>newDone</bpmn:incoming>
+      <bpmn:incoming>legacyDone</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="toGateway" sourceRef="orderReceived" targetRef="newPricingEnabled"/>
+    <bpmn:sequenceFlow id="newFlow" name="flag on" sourceRef="newPricingEnabled" targetRef="priceWithNewModel">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${flag('new-pricing', false)}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="legacyFlow" name="flag off" sourceRef="newPricingEnabled" targetRef="priceWithLegacyModel"/>
+    <bpmn:sequenceFlow id="newDone" sourceRef="priceWithNewModel" targetRef="orderPriced"/>
+    <bpmn:sequenceFlow id="legacyDone" sourceRef="priceWithLegacyModel" targetRef="orderPriced"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="order-pricing">
+      <bpmndi:BPMNShape id="orderReceived_di" bpmnElement="orderReceived">
+        <dc:Bounds x="172" y="152" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="153" y="195" width="75" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="newPricingEnabled_di" bpmnElement="newPricingEnabled" isMarkerVisible="true">
+        <dc:Bounds x="265" y="145" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="250" y="115" width="80" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="priceWithNewModel_di" bpmnElement="priceWithNewModel">
+        <dc:Bounds x="380" y="60" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="priceWithLegacyModel_di" bpmnElement="priceWithLegacyModel">
+        <dc:Bounds x="380" y="200" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="orderPriced_di" bpmnElement="orderPriced">
+        <dc:Bounds x="552" y="152" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="537" y="195" width="67" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="toGateway_di" bpmnElement="toGateway">
+        <di:waypoint x="208" y="170"/><di:waypoint x="265" y="170"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="newFlow_di" bpmnElement="newFlow">
+        <di:waypoint x="290" y="145"/><di:waypoint x="290" y="100"/><di:waypoint x="380" y="100"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="297" y="83" width="40" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="legacyFlow_di" bpmnElement="legacyFlow">
+        <di:waypoint x="290" y="195"/><di:waypoint x="290" y="240"/><di:waypoint x="380" y="240"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="297" y="223" width="40" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="newDone_di" bpmnElement="newDone">
+        <di:waypoint x="480" y="100"/><di:waypoint x="570" y="100"/><di:waypoint x="570" y="152"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="legacyDone_di" bpmnElement="legacyDone">
+        <di:waypoint x="480" y="240"/><di:waypoint x="570" y="240"/><di:waypoint x="570" y="188"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

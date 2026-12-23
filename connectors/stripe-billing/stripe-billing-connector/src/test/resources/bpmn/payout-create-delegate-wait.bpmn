@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_payout-create-delegate-wait" targetNamespace="http://operaton.org/extensions/stripe-billing/test">
+  <!-- Creates a payout with the delegate and then waits, so the variables can be read -->
+  <bpmn:process id="payout-create-delegate-wait" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="createPayout" name="Create payout" operaton:asyncBefore="true"
+                      operaton:class="io.github.kthoms.operaton.connector.stripebilling.delegate.PayoutCreateDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="account">${account}</operaton:inputParameter>
+          <operaton:inputParameter name="amount">${amount}</operaton:inputParameter>
+          <operaton:inputParameter name="currency">${currency}</operaton:inputParameter>
+          <operaton:inputParameter name="description">${description}</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">po</operaton:inputParameter>
+          <operaton:inputParameter name="includeResponseJson">${includeJson}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="wait" name="Wait"/>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="createPayout"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="createPayout" targetRef="wait"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="wait" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

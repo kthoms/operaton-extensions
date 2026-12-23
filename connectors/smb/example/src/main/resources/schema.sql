@@ -1,3 +1,6 @@
+-- Copyright 2026 the Operaton Extensions contributors
+-- SPDX-License-Identifier: Apache-2.0
+
 CREATE TABLE IF NOT EXISTS payroll_line (
     period       VARCHAR(7)   NOT NULL,
     employee_id  VARCHAR(20)  NOT NULL,

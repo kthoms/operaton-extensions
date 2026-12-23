@@ -25,7 +25,11 @@ into `run:` blocks through `env:`.
     build script changed; none for a change of documentation or metadata only: Markdown, `docs/`,
     `extension.yml` keys other than `id`, `kind`, `buildSystem`, `compatibility`, the release and
     catalog tooling); `compat-matrix.sh` and `extension-matrix.sh` turn the list into the two
-    matrices below. The step summary shows both.
+    matrices below. The step summary shows both. `[skip-build]` in the pull request title (or in
+    the pushed head commit's message) passes `--skip-build-marker`: no extension is built when
+    every changed build input changes only its leading comment block (`comment_only.py`, tested by
+    `test_comment_only.py`; what qualifies: `docs/conventions/repository-design.md#ci-buildyml`);
+    otherwise it is ignored with a warning per offending file (one error line when the check fails).
   - `compat` (one job per extension and Operaton minor of its `extension.yml` `compatibility`;
     on pull requests into `main` the newest minor plus the minors the change adds or whose pin
     it moves, `compat-matrix.sh --newest-only --since <base>`; every minor on pull requests into
@@ -216,7 +220,7 @@ to `main`).
 ### Publish npm (`publish-npm.yml`): the npm package of a released client, with a one-time code
 
 - **Trigger**: manual dispatch only, from `main` or `release`. Inputs: `extension`
-  (a list of the extensions built with npm: a new one is added to the workflow's `options`), `version` (the released `x.y.z`), `release_run` (the run id of the `Release` run that
+  (a list of the extensions built with npm, nothing preselected: a new one is added to the workflow's `options`), `version` (the released `x.y.z`), `release_run` (the run id of the `Release` run that
   released it, the number in that run's URL; its step summary names `extension`, `version` and `release_run`), `otp` (a fresh code from
   the authenticator app of the npm account; not needed for a dry run) and `dry_run` (default `true`).
 - Why it is separate: a code lives about 30 seconds, and `release.yml` builds, tests and tags before it

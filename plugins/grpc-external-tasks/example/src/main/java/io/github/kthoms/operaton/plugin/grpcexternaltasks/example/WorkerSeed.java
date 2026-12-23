@@ -14,7 +14,7 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 
 /**
- * Creates the engine user the gRPC worker runs as (its bearer token is in application.yaml) and the least
+ * Creates the engine user the gRPC worker runs as (its bearer token is set in application.yaml from GRPC_WORKER_TOKEN) and the least
  * authorization it needs: reading the order process, reading its instances and updating them, which is what
  * fetching, completing and failing external tasks require. Runs on every start and only creates what is
  * missing.

@@ -1,0 +1,27 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      stripe-billing:
+        default-account: shop
+        accounts:
+          shop:
+            # without these two the example talks to the stripe-mock service of compose.yaml
+            api-key: ${STRIPE_API_KEY:sk_test_exampleonly123}
+            base-url: ${STRIPE_BASE_URL:http://localhost:12111}
+# The web apps use the throwaway login demo / demo: listen on loopback only (set SERVER_ADDRESS to expose).
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

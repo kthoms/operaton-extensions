@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.stripe;
 
 import java.time.Duration;
+import java.util.List;
 
 /** Account configurations of the tests, built from the ports that {@link StripeStubs} publishes; see operaton.cfg.xml. */
 public final class TestAccounts {
@@ -33,6 +34,8 @@ public final class TestAccounts {
         config.setRetryDelay(Duration.ofMillis(10));
         config.setMaxRetryWait(Duration.ofSeconds(1));
         config.setRequestTimeout(Duration.ofSeconds(10));
+        // the redirect URLs the fixtures and contract tests send
+        config.setAllowedRedirectUrls(List.of("https://shop.example/", "https://example.com/ok"));
         return config;
     }
 }

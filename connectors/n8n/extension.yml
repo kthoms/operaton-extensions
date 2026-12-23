@@ -1,0 +1,26 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+id: n8n
+kind: connector
+title: "n8n connector"
+shortDescription: "Triggers n8n workflows from BPMN through their webhooks, reads execution status and data from the n8n public API, and receives signed callbacks that start a process or correlate a message."
+icon: "🔌"
+buildSystem: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating
+operatonVersion: "2.2"
+technologies:
+  - { name: "n8n webhooks" }
+  - { name: "n8n public REST API" }
+tags:
+  - { label: "Java", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.n8n", artifactId: n8n-connector }
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.n8n", artifactId: n8n-connector-spring-boot-starter, label: "Spring Boot starter" }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/HEAD/connectors/n8n/README.md"

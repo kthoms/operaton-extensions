@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Local services for running the example: docker compose up -d --wait
 # PostgreSQL 5432 and WireMock as a fake Salesforce (OAuth token endpoint and REST API) on http://localhost:8089
 # (the requests it received: http://localhost:8089/__admin/requests).

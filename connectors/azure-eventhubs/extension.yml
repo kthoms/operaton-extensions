@@ -1,0 +1,26 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+id: azure-eventhubs
+kind: connector
+title: "Azure Event Hubs connector"
+shortDescription: "Send events to Azure Event Hubs from BPMN after the engine transaction commits, and start processes or correlate messages from event hubs with checkpoints taken only after the engine committed."
+icon: "🔌"
+buildSystem: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating
+operatonVersion: "2.2"
+technologies:
+  - { name: "Azure Event Hubs" }
+  - { name: "Azure SDK for Java BOM", version: "1.3", property: azure-sdk.version }
+tags:
+  - { label: "Java", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.azure-eventhubs", artifactId: azure-eventhubs-connector }
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.azure-eventhubs", artifactId: azure-eventhubs-connector-spring-boot-starter, label: "Spring Boot starter" }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/HEAD/connectors/azure-eventhubs/README.md"

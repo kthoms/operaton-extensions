@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
@@ -25,7 +29,7 @@
 
     <!-- The client's own dependencies, the same in every matrix run: the Operaton BOM that the parent imports
          (operaton.version differs per run) must not decide them, so they are managed below. -->
-    <jackson.version>2.21.8</jackson.version>
+    <jackson.version>2.23.1</jackson.version>
     <jackson-annotations.version>2.23</jackson-annotations.version>
     <jackson-databind-nullable.version>0.2.13</jackson-databind-nullable.version>
     <jspecify.version>1.0.1</jspecify.version>

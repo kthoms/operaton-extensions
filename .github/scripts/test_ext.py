@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 import unittest
 import zipfile
 from pathlib import Path
@@ -537,6 +538,8 @@ echo "not the pinned file" > "$out"
 class PublishNpmChoiceTest(unittest.TestCase):
     """The extension dropdown of publish-npm.yml is a static list: it must offer exactly the npm extensions."""
 
+    PLACEHOLDER = "choose a client"
+
     def test_the_dropdown_lists_every_npm_extension(self):
         workflow = (ROOT / ".github/workflows/publish-npm.yml").read_text(encoding="utf-8")
         block = re.search(r"(?m)^      extension:\n((?:        .*\n)+)", workflow).group(1)
@@ -544,6 +547,20 @@ class PublishNpmChoiceTest(unittest.TestCase):
         npm = [str(m.parent.relative_to(ROOT)) for m in ROOT.glob("*/*/extension.yml")
                if re.search(r"(?m)^buildSystem: npm\b", m.read_text(encoding="utf-8"))]
         self.assertEqual(sorted(options), sorted(npm))
+        self.assertIn(f"        default: '{self.PLACEHOLDER}'\n", block)
+        self.assertIn(f"        options:\n          - '{self.PLACEHOLDER}'\n", block)
+
+    def test_the_run_rejects_the_placeholder(self):
+        workflow = (ROOT / ".github/workflows/publish-npm.yml").read_text(encoding="utf-8")
+        script = re.search(r"(?ms)- name: Check the inputs\n.*?        run: \|\n(.*?)\n\n", workflow).group(1)
+        env = {"PATH": os.environ["PATH"], "EXT": self.PLACEHOLDER, "VERSION": "1.0.0", "RELEASE_RUN": "1",
+               "REF_NAME": "main", "DRY_RUN": "true", "OTP": "", "GITHUB_OUTPUT": os.devnull}
+        out = subprocess.run(["bash", "-e", "-c", textwrap.dedent(script)], env=env, capture_output=True, text=True)
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("choose a client in the extension input", out.stdout)
+        env["EXT"] = "clients/js-rest"
+        out = subprocess.run(["bash", "-e", "-c", textwrap.dedent(script)], env=env, capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
 
 
 class ReleaseInfoTest(unittest.TestCase):
@@ -1114,6 +1131,37 @@ class BuildSelectionTest(unittest.TestCase):
         out = subprocess.run(["bash", ".github/scripts/changed-extensions.sh", base, "HEAD"], cwd=self.dir,
                              check=True, capture_output=True, text=True).stdout
         self.assertEqual(json.loads(out), ["connectors/s3"])
+
+    def test_the_skip_build_marker(self):
+        """--skip-build-marker ([skip-build] in build.yml): no build only for leading comment blocks."""
+        def run(*args):
+            return subprocess.run(["bash", ".github/scripts/changed-extensions.sh", *args, self.base, "HEAD"],
+                                  cwd=self.dir, check=True, capture_output=True, text=True)
+        every = sorted(str(m.parent.relative_to(self.dir)) for m in self.dir.glob("*/*/extension.yml"))
+        pom = "connectors/s3/s3-connector/pom.xml"
+        def header(text):  # a comment after the XML declaration (first, when there is none)
+            return text.replace("?>\n", "?>\n<!-- Copyright x -->\n", 1) if "?>\n" in text else "<!-- Copyright x -->\n" + text
+        cases = [
+            # name, edits, selection without the marker, selection with it
+            ("a header in a pom", {pom: header}, ["connectors/s3"], []),
+            ("a header in the parent POM (selects all)", {"parent/pom.xml": header}, every, []),
+            ("a header next to a code change", {pom: header,
+                                                "connectors/s3/s3-connector/src/main/java/X.java": lambda t: "class X {}\n"},
+             ["connectors/s3"], ["connectors/s3"]),
+            ("a header next to a shared code change", {pom: header, "parent/pom.xml": lambda t: t + "\n<x/>\n"},
+             every, every),
+        ]
+        for name, edits, without, with_marker in cases:
+            with self.subTest(name):
+                self.change(edits)
+                self.assertEqual(sorted(json.loads(run().stdout)), sorted(without))
+                out = run("--skip-build-marker")
+                self.assertEqual(sorted(json.loads(out.stdout)), sorted(with_marker), out.stderr)
+                if with_marker:
+                    self.assertIn("[skip-build] ignored", out.stderr)
+                else:
+                    self.assertIn("[skip-build] honoured", out.stderr)
+                self.tearDown()
 
     def test_unknown_base_builds_every_minor(self):
         self.assertEqual(self.compat("--newest-only", "--since", "0" * 40), ["2.0", "2.1", "2.2"])

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_bigquery-load" targetNamespace="http://operaton.org/extensions/bigquery/test">
+  <bpmn:process id="bigquery-load" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="load" name="load orders" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="dataset">sales</operaton:inputParameter>
+            <operaton:inputParameter name="table">orders</operaton:inputParameter>
+            <operaton:inputParameter name="sourceUris">gs://bucket/orders-*.json</operaton:inputParameter>
+            <operaton:outputParameter name="loadJobId">${jobId}</operaton:outputParameter>
+            <operaton:outputParameter name="loadReused">${jobReused}</operaton:outputParameter>
+            <operaton:outputParameter name="loadedRows">${outputRows}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>bigquery-load</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="load"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="load" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

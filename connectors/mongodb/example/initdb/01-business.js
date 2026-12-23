@@ -1,3 +1,8 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 // Business database, separate from the engine database (PostgreSQL).
 // Runs once when the MongoDB container is first created (docker-entrypoint-initdb.d, mongosh).
 db = db.getSiblingDB('business');

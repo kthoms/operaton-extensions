@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_row3" targetNamespace="http://operaton.org/extensions/open-banking/test/key">
+  <!-- row 3: a parallel multi-instance call activity, 3 items, whose child sends in a non-async task -->
+  <bpmn:process id="key-mi-call" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:task id="begin" operaton:asyncBefore="true"/>
+    <bpmn:callActivity id="callChild" calledElement="key-send-child">
+      <bpmn:multiInstanceLoopCharacteristics><bpmn:loopCardinality>3</bpmn:loopCardinality></bpmn:multiInstanceLoopCharacteristics>
+    </bpmn:callActivity>
+    <bpmn:serviceTask id="fail" operaton:class="io.github.kthoms.operaton.connector.openbanking.KeyRecorder$Failer"/>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="begin"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="begin" targetRef="callChild"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="callChild" targetRef="fail"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="fail" targetRef="end"/>
+  </bpmn:process>
+  <bpmn:process id="key-send-child" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="childStart"/>
+    <bpmn:serviceTask id="record" operaton:class="io.github.kthoms.operaton.connector.openbanking.KeyRecorder"/>
+    <bpmn:endEvent id="childEnd"/>
+    <bpmn:sequenceFlow id="c1" sourceRef="childStart" targetRef="record"/>
+    <bpmn:sequenceFlow id="c2" sourceRef="record" targetRef="childEnd"/>
+  </bpmn:process>
+</bpmn:definitions>

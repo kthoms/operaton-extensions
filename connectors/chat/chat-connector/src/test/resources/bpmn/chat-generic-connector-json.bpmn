@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_chat-generic-connector-json" targetNamespace="http://operaton.org/extensions/chat/test">
   <!-- The connector maps the answer through the output mapping, which maps a long JSON answer through Spin -->
   <bpmn:process id="chat-generic-connector-json" isExecutable="true" operaton:historyTimeToLive="P1D">

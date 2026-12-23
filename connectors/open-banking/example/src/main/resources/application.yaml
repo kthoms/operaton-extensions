@@ -1,0 +1,34 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      open-banking:
+        default-connection: bank
+        connections:
+          bank:
+            provider: gocardless
+            # the demo values only work against the WireMock service of compose.yaml
+            secret-id: ${GOCARDLESS_SECRET_ID:demo-secret-id}
+            secret-key: ${GOCARDLESS_SECRET_KEY:demo-secret-key}
+            # loopback only; set GOCARDLESS_BASE_URL to an empty value to call the real GoCardless
+            test-base-url: ${GOCARDLESS_BASE_URL:http://localhost:8089}
+            # where the bank may send the applicant back: the redirect of a consent must lie below one of these
+            # (https, or http for a loopback host only); replace it with your own redirect page
+            allowed-redirect-urls:
+              - http://localhost:8080/consent/
+# The demo REST API (/engine-rest) is unauthenticated: listen on loopback only.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

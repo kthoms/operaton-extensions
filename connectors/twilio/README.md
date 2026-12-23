@@ -185,7 +185,7 @@ operaton:
         routes:
           twilio-status:                      # POST /operaton-webhooks/twilio-status
             token:
-              value: ${TWILIO_CALLBACK_BASIC}   # base64 of "twilio:LONG-RANDOM-SECRET"
+              value: ${TWILIO_CALLBACK_BASIC:}   # base64 of "twilio:LONG-RANDOM-SECRET"
               header: Authorization
               prefix: "Basic "
             body-format: form

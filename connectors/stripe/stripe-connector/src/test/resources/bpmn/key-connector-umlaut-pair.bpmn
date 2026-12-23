@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_key-connector-umlaut-pair" targetNamespace="http://operaton.org/extensions/stripe/test">
+  <!-- Two Stripe connector writes in one job whose activity ids differ only in one Latin-1 letter; 0.2.0 sent both as operaton-<pi>-<job>-Zahlung_?-1 -->
+  <bpmn:process id="key-connector-umlaut-pair" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start" operaton:asyncBefore="true"/>
+    <bpmn:serviceTask id="Zahlung_ä" name="Create customer (a umlaut)">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="email">a@b.c</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>stripe-customer-create</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Zahlung_ö" name="Create customer (o umlaut)">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="email">o@b.c</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>stripe-customer-create</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="fail" operaton:class="io.github.kthoms.operaton.connector.stripe.KeyProbe$Fail"/>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="Zahlung_ä"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="Zahlung_ä" targetRef="Zahlung_ö"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="Zahlung_ö" targetRef="fail"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="fail" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

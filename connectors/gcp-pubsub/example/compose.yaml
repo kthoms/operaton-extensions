@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Local services for running the example: docker compose up -d --wait
 # PostgreSQL on 5432 (operaton/operaton/operaton); the Pub/Sub emulator on localhost:8085 (project demo).
 # The pubsub-init service creates the topics and subscriptions once the emulator is healthy:
