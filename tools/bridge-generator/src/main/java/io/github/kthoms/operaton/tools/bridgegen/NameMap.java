@@ -62,7 +62,8 @@ final class NameMap {
      */
     String toOperaton(String foreignInternalName) {
         if (!isForeign(foreignInternalName)) {
-            throw new IllegalArgumentException(foreignInternalName + " is not under the foreign prefix " + foreignPrefix);
+            throw new IllegalArgumentException(
+                    foreignInternalName + " is not under the foreign prefix " + foreignPrefix);
         }
         String rest = foreignInternalName.substring(foreignPrefix.length());
         int slash = rest.lastIndexOf('/');
@@ -132,7 +133,9 @@ final class NameMap {
         String params = parameters(operaton.desc());
         List<ApiModel.MethodInfo> renamed = new ArrayList<>();
         for (ApiModel.MethodInfo candidate : foreign) {
-            if (candidate.isStatic() || candidate.isConstructor() || !mapParameters(candidate.desc()).equals(params)) {
+            if (candidate.isStatic()
+                    || candidate.isConstructor()
+                    || !mapParameters(candidate.desc()).equals(params)) {
                 continue;
             }
             if (candidate.name().equals(operaton.name())) {

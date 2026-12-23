@@ -16,4 +16,8 @@ public interface Task {
     String getCamundaFormKey();
 
     String getId();
+
+    default Class<?> kind() {
+        throw NotImplemented.of(Task.class, "kind");
+    }
 }

@@ -12,4 +12,9 @@ public interface Task {
     default String describe() {
         return "operaton task " + getId();
     }
+
+    /** A default method with a counterpart whose type cannot cross (a class object). */
+    default Class<?> kind() {
+        return getClass();
+    }
 }

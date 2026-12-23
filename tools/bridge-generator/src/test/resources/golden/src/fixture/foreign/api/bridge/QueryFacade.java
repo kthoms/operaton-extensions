@@ -5,7 +5,6 @@ package fixture.foreign.api.bridge;
 import fixture.core.Adapter;
 import fixture.core.Bridge;
 import fixture.core.Exceptions;
-import fixture.core.NotImplemented;
 import fixture.foreign.api.Query;
 import java.util.List;
 import java.util.Objects;
@@ -44,12 +43,22 @@ public final class QueryFacade<T extends Query<?, U>, U> implements Query<T, U>,
 
     @Override
     public List<U> list() {
-        throw NotImplemented.of(Query.class, "list");
+        try {
+            Object bridgeResult = this.delegate.list();
+            return (List<U>) ((List) Bridge.toForeign(bridgeResult, Object.class));
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
     }
 
     @Override
     public U singleResult() {
-        throw NotImplemented.of(Query.class, "singleResult");
+        try {
+            Object bridgeResult = this.delegate.singleResult();
+            return (U) (Bridge.toForeign(bridgeResult, Object.class));
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
     }
 
     @Override

@@ -92,22 +92,24 @@ final class RegistrationWriter {
                             o,
                             toOperaton);
                 }
-                case ENUM -> registerAll.addStatement(
-                        "$T.register($T.class, $T.class, o -> $T.valueOf((($T) o).name()), f -> $T.valueOf((($T) f).name()))",
-                        ctx.bridge(),
-                        f,
-                        o,
-                        f,
-                        o,
-                        o,
-                        f);
-                case EXCEPTION -> registerAll.addStatement(
-                        "$T.register($T.class, $T.class, $L, $L)",
-                        ctx.exceptions(),
-                        f,
-                        o,
-                        exceptionFactory(ctx.foreign(), e.foreign()).orElseThrow(),
-                        exceptionFactory(ctx.operaton(), e.operaton()).orElseThrow());
+                case ENUM ->
+                    registerAll.addStatement(
+                            "$T.register($T.class, $T.class, o -> $T.valueOf((($T) o).name()), f -> $T.valueOf((($T) f).name()))",
+                            ctx.bridge(),
+                            f,
+                            o,
+                            f,
+                            o,
+                            o,
+                            f);
+                case EXCEPTION ->
+                    registerAll.addStatement(
+                            "$T.register($T.class, $T.class, $L, $L)",
+                            ctx.exceptions(),
+                            f,
+                            o,
+                            exceptionFactory(ctx.foreign(), e.foreign()).orElseThrow(),
+                            exceptionFactory(ctx.operaton(), e.operaton()).orElseThrow());
             }
         }
         registerAll.addStatement("$T.registerAll()", ClassName.get(ctx.corePackage(), "HandwrittenRegistrations"));
@@ -117,7 +119,9 @@ final class RegistrationWriter {
                 .addAnnotation(AnnotationSpec.builder(SuppressWarnings.class)
                         .addMember("value", "{$S, $S}", "unchecked", "rawtypes")
                         .build())
-                .addMethod(MethodSpec.constructorBuilder().addModifiers(Modifier.PRIVATE).build())
+                .addMethod(MethodSpec.constructorBuilder()
+                        .addModifiers(Modifier.PRIVATE)
+                        .build())
                 .addMethod(registerAll.build())
                 .build();
     }

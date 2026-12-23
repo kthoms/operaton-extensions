@@ -15,7 +15,8 @@ import java.util.function.Function;
 
 /**
  * Test stand-in for the bridge runtime core's {@code Bridge}: the same public API ({@code register},
- * {@code toForeign}, {@code toOperaton}), a strong identity cache, element-wise collection conversion, and a
+ * {@code toForeign}, {@code toOperaton}, {@code Object.class} meaning by runtime class), a strong identity cache,
+ * element-wise collection conversion, and a
  * {@link #reset()} for tests.
  */
 public final class Bridge {
@@ -51,6 +52,9 @@ public final class Bridge {
         if (operaton == null) {
             return null;
         }
+        if (foreignType == Object.class) {
+            return foreignType.cast(dynamic(operaton, true));
+        }
         Object c = convertCollection(operaton, foreignType, true);
         if (c != null) {
             return foreignType.cast(c);
@@ -71,6 +75,9 @@ public final class Bridge {
     public static synchronized <O> O toOperaton(Object foreign, Class<O> operatonType) {
         if (foreign == null) {
             return null;
+        }
+        if (operatonType == Object.class) {
+            return operatonType.cast(dynamic(foreign, false));
         }
         Object c = convertCollection(foreign, operatonType, false);
         if (c != null) {
@@ -112,6 +119,37 @@ public final class Bridge {
             return out;
         }
         return null;
+    }
+
+    /** {@code Object.class}: convert by runtime class, collections element-wise (nested), else pass through. */
+    private static Object dynamic(Object v, boolean toForeign) {
+        if (v == null) {
+            return null;
+        }
+        for (Mapping m : BY_FOREIGN.values()) {
+            if (toForeign && m.operatonType.isInstance(v)) {
+                return toForeign(v, m.foreignType);
+            }
+            if (!toForeign && m.foreignType.isInstance(v)) {
+                return toOperaton(v, m.operatonType);
+            }
+        }
+        if (v instanceof Map<?, ?> map) {
+            Map<Object, Object> out = new LinkedHashMap<>();
+            map.forEach((k, e) -> out.put(k, dynamic(e, toForeign)));
+            return out;
+        }
+        if (v instanceof List<?> list) {
+            List<Object> out = new ArrayList<>();
+            list.forEach(e -> out.add(dynamic(e, toForeign)));
+            return out;
+        }
+        if (v instanceof Set<?> set) {
+            Set<Object> out = new LinkedHashSet<>();
+            set.forEach(e -> out.add(dynamic(e, toForeign)));
+            return out;
+        }
+        return v;
     }
 
     private static Object element(Object e, boolean toForeign) {

@@ -9,7 +9,7 @@ and of Operaton from their jars, and writes the Java sources a bridge compiles:
 | Declarations | the foreign package (`org.cibseven.bpm.engine.TaskService`) | the foreign interfaces, annotations, enums and exception classes, API signatures only |
 | Facades | `<foreign pkg>.bridge.<Name>Facade` | a foreign interface implemented over an Operaton object |
 | Reverse adapters | `<core>.reverse.<Name>Reverse` | an Operaton callback interface implemented over a foreign object (only for `--callbacks`) |
-| Skeletons | the foreign package | a hand-written type's declaration with every member throwing `NotImplemented`, written once |
+| Skeletons | the foreign package | a hand-written type's declaration with every member throwing `NotImplemented`, written once; closure types (see "Skeleton closure") the same way, regenerated each run |
 | Registrations | `<core>.Registrations` | registers every facade, reverse adapter, enum and exception mapping, then calls `HandwrittenRegistrations.registerAll()` |
 
 It is a build tool, not shipped: deploy is skipped, and it is a reactor module of every bridge aggregator
@@ -23,13 +23,16 @@ java -jar tools/bridge-generator/target/bridge-generator.jar \
   --foreign cibseven-engine-2.2.0.jar ... --foreign-prefix org.cibseven --foreign-label Camunda \
   --operaton operaton-engine-2.0.0.jar ... --operaton-prefix org.operaton \
   --include 'org.cibseven.bpm.engine.**' --exclude '**.impl.**' \
-  --callbacks callbacks.txt --handwritten handwritten.txt --header header.txt \
+  --library cibseven-bpmn-model-2.2.0.jar cibseven-commons-typed-values-2.2.0.jar ... \
+  --callbacks callbacks.txt --handwritten handwritten.txt \
+  --references plugins/cibseven-bridge/foreign-references.txt --header header.txt \
   --core-package io.github.kthoms.operaton.plugin.cibsevenbridge.core --out src/main/generated
 ```
 
 | Option | Meaning |
 |---|---|
-| `--foreign <jar>...` | the foreign engine's jars (and the jars their API names: models, commons) |
+| `--foreign <jar>...` | the foreign engine's jars; their classes outside the API are what skeleton closures are taken from |
+| `--library <jar>...` | foreign standalone libraries that are on the bridge's class path as they are (bpmn/cmmn/dmn/xml models, commons-typed-values, commons-logging, connect-core): resolvable, never generated or declared |
 | `--foreign-prefix <pkg>` | the foreign root package (`org.cibseven`) |
 | `--foreign-label <Label>` | the brand word in foreign names (`Camunda`): `CamundaFormField` maps to `OperatonFormField`, `getCamundaFormKey` to `getOperatonFormKey` |
 | `--operaton <jar>...` | the Operaton jars |
@@ -37,6 +40,8 @@ java -jar tools/bridge-generator/target/bridge-generator.jar \
 | `--include <glob>...`, `--exclude <glob>...` | the foreign public API: packages under an include and not under an exclude; `**` matches whole package segments, `*` one segment (`**.impl.**`) |
 | `--callbacks <file>` | top-level foreign interfaces the extension implements and the engine calls (`JavaDelegate`, `ExecutionListener`): they get reverse adapters |
 | `--handwritten <file>` | top-level foreign types written by hand: they get a skeleton if their file does not exist yet |
+| `--references <file>` | the foreign members the extensions use (`scan.py` output): the seed of the skeleton closure |
+| `--ignore-references <glob>...` | packages whose references are ignored (a foreign module the bridge does not cover, such as `org.cibseven.bpm.engine.spring.**`) |
 | `--header <file>` | the file header; it must contain a line starting with `// GENERATED` |
 | `--core-package <pkg>` | the package of the bridge runtime (`Bridge`, `Exceptions`, `NotImplemented`, `Adapter`, `HandwrittenRegistrations`) |
 | `--out <dir>` | the source root written to |
@@ -50,14 +55,46 @@ Exit 0 on success. Exit 1 with every offending name, and **nothing written**, wh
 - two foreign overloads map to the same Operaton signature, or two foreign types to one Operaton type,
   naming both;
 - a `--callbacks` or `--handwritten` entry is unknown, nested, or (callbacks) not an interface;
+- a class appears in more than one `--foreign`/`--library` jar (naming the jars);
+- a referenced type or member is not in the foreign jars (an API difference), or a type the closure needs
+  is neither foreign nor on the bridge class path (JDK, Operaton, `--library`);
+- an unexpected failure in one type (named with its cause; the other types are still checked);
 - an option is unknown, missing or has no value.
 
 Besides the sources it writes `<out>/../bridge-name-map.txt` (every foreign type and member and what it
 maps to, or `NOT-IMPLEMENTED (<reason>)`; `reverse ...` lines for reverse adapters) and
-`<out>/../foreign-public-types.txt` (every foreign public type under the includes and not the excludes).
+`<out>/../foreign-public-types.txt` (every foreign public type under the includes and not the excludes) and
+`<out>/../bridge-skeleton-closure.txt` (every closure type that is not hand-written: `<binary name> <level>
+(<why it is needed>)`).
 Generated files are overwritten; a `.java` file under `--out` whose header has the `// GENERATED` line
 and that this run did not write is deleted. Skeletons carry `// HAND-WRITTEN (skeleton generated by
 tools/bridge-generator)` instead and are never overwritten or deleted.
+
+## Skeleton closure
+
+Generated declarations and hand-written types name further foreign types (`TaskService#entityOf` returns an
+`impl` class, `ProcessEngineConfigurationImpl` extends `ProcessEngineConfiguration`). The generator computes
+the smallest set of types the output needs, from the API and `--references`, instead of a hand-kept list:
+
+| Level | A type is at this level when | Its skeleton has |
+|---|---|---|
+| `full` | it is a supertype of a generated type | every public and protected member |
+| `referenced` | `--references` names it, or a referenced member is declared on it or on the way to it | the referenced members, plus every other public or protected member whose signature uses only allowed types |
+| `declaration` | only a signature, supertype or type-parameter bound names it | the type declaration only (kind, modifiers, type parameters, kept supertypes), no members |
+
+- **Allowed types:** the JDK, Operaton, `--library` classes, generated types and closure types. A member
+  that needs another type is left out and recorded as `<member> -> OMITTED (needs <type>)` in the name map;
+  the types a referenced member needs join the closure instead, and one that is neither foreign nor on the
+  bridge class path is an error.
+- **Supertypes** are kept only when they are allowed. A kept parameterized supertype also keeps the way
+  from each type argument up to its type parameter's bounds (`ExecutionContext extends
+  CoreExecutionContext<ExecutionEntity>` keeps `ExecutionEntity`'s supertypes up to `CoreExecution`), so
+  the bound still holds.
+- A concrete class implements the abstract methods it inherits through kept supertypes, throwing
+  `NotImplemented`; a constructor is added when none is emitted, and the `super(...)` call casts to the
+  superclass's parameter types with its type arguments substituted.
+- Closure types that are not hand-written get the generated header and are regenerated every run;
+  `--handwritten` lists only the types a bridge implements.
 
 ## Rules
 
@@ -80,23 +117,27 @@ tools/bridge-generator)` instead and are never overwritten or deleted.
   Exceptions.toForeign(e); }`. Arguments are converted to Operaton, results to the foreign type:
   - a bridged type with `Bridge.toOperaton/toForeign(value, Type.class)`; `List`, `Set` and `Map` element by
     element;
-  - a type of neither platform passes through when its erasure is the same on both sides (`String`, `int`,
-    `Map<String, Object>`: values in an `Object` slot are passed as they are);
+  - a type of neither platform passes through when its erasure is the same on both sides (`String`, `int`);
+  - an `Object` slot (`Object`, `Map<String, Object>` values, `List<Object>`, a raw collection, an
+    unbounded type variable of the method or of the facade's class) is converted at run time with
+    `Bridge.toOperaton/toForeign(value, Object.class)`: a value whose runtime class is mapped is converted,
+    a `List`, `Set` or `Map` element by element (map values), anything else passes through unchanged;
   - a fluent method (it returns the facade's own type or a foreign supertype of it) returns `this` when the
     delegate returned itself;
   - anything else is `NOT-IMPLEMENTED (<operaton member>: types cannot be converted)`, in particular:
     - a `Class` in a parameter or result type (`Class<T>`, `Class<?>`, `Map<String, Class<?>>`): a class
       object names one platform's type and is never handed across unchanged;
-    - a type that names a type variable of the facade's own class (`Query<T, U>`'s `U list()`): the value
-      may be an Operaton object at run time, so `QueryFacade.list()` throws, while `TaskQueryFacade`
-      (where `U` is `Task`) converts it. Method-level type variables (`<T> T getVariable(String)`) pass
-      through.
+    - a matched default method whose types cannot be converted keeps the throwing default and is recorded
+      as `NOT-IMPLEMENTED (default method; ...)`.
   - `equals` compares the unwrapped delegates, `hashCode` is the delegate's, `toString` is
     `<ForeignSimpleName>[<delegate>]`.
   - Facades are generated only for interfaces public all the way out (a protected nested interface cannot
     be implemented from the `bridge` package).
 - **Reverse adapters.** The same rules in the other direction; a foreign `RuntimeException` is translated
   with `Exceptions.toOperaton`; checked exceptions propagate when the Operaton method declares them.
+- **Inherited members.** When an interface inherits one method from two supertypes (a diamond), the most
+  specific declaration wins. Overloads that collide after mapping are checked over the inherited members
+  too.
 - **Registrations.** A facade for a non-callback interface registers a reverse direction that throws
   `IllegalStateException` naming the type: only callbacks may be implemented by a foreign class.
 

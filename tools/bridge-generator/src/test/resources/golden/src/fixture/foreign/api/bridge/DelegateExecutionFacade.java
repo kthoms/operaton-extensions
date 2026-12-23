@@ -3,6 +3,7 @@
 package fixture.foreign.api.bridge;
 
 import fixture.core.Adapter;
+import fixture.core.Bridge;
 import fixture.core.Exceptions;
 import fixture.foreign.api.DelegateExecution;
 import java.util.Objects;
@@ -32,7 +33,8 @@ public final class DelegateExecutionFacade implements DelegateExecution, Adapter
     @Override
     public Object getVariable(String name) {
         try {
-            return this.delegate.getVariable(name);
+            Object bridgeResult = this.delegate.getVariable(name);
+            return Bridge.toForeign(bridgeResult, Object.class);
         } catch (RuntimeException bridgeError) {
             throw Exceptions.toForeign(bridgeError);
         }
@@ -41,7 +43,7 @@ public final class DelegateExecutionFacade implements DelegateExecution, Adapter
     @Override
     public void setVariable(String name, Object value) {
         try {
-            this.delegate.setVariable(name, value);
+            this.delegate.setVariable(name, Bridge.toOperaton(value, Object.class));
         } catch (RuntimeException bridgeError) {
             throw Exceptions.toForeign(bridgeError);
         }

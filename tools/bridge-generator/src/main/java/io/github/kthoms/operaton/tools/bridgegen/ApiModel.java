@@ -319,20 +319,45 @@ final class ApiModel {
     private final Map<String, ClassInfo> classes;
     private final Map<String, Optional<ClassInfo>> jdk = new ConcurrentHashMap<>();
 
-    private ApiModel(Map<String, ClassInfo> classes) {
+    /** Internal name -> the jar or folder it was read from. */
+    private final Map<String, Path> origins;
+
+    private ApiModel(Map<String, ClassInfo> classes, Map<String, Path> origins) {
         this.classes = classes;
+        this.origins = origins;
     }
 
-    /** Reads every class of the given jars and class folders. A class present twice is taken from the first. */
+    /** The jar or class folder a class of the model was read from, empty for JDK classes and unknown names. */
+    Optional<Path> origin(String internalName) {
+        return Optional.ofNullable(origins.get(internalName));
+    }
+
+    /**
+     * Reads every class of the given jars and class folders.
+     *
+     * @throws Main.GeneratorException naming every class present in more than one source, and the sources
+     */
     static ApiModel load(List<Path> sources) {
         Map<String, ClassInfo> classes = new TreeMap<>();
+        Map<String, List<String>> origins = new TreeMap<>();
+        Map<String, Path> firstOrigin = new TreeMap<>();
         for (Path source : sources) {
+            Consumer<byte[]> add = bytes -> {
+                ClassNode node = new ClassNode();
+                new ClassReader(bytes).accept(node, ClassReader.SKIP_FRAMES);
+                classes.putIfAbsent(node.name, new ClassInfo(node));
+                origins.computeIfAbsent(node.name, k -> new ArrayList<>())
+                        .add(source.getFileName().toString());
+                firstOrigin.putIfAbsent(node.name, source);
+            };
             if (Files.isDirectory(source)) {
                 try (Stream<Path> walk = Files.walk(source)) {
-                    for (Path p : walk.filter(f -> f.toString().endsWith(".class")).sorted().toList()) {
+                    for (Path p : walk.filter(f -> f.toString().endsWith(".class"))
+                            .sorted()
+                            .toList()) {
                         String rel = source.relativize(p).toString().replace('\\', '/');
                         if (include(rel)) {
-                            add(classes, Files.readAllBytes(p));
+                            add.accept(Files.readAllBytes(p));
                         }
                     }
                 } catch (IOException e) {
@@ -345,7 +370,7 @@ final class ApiModel {
                     for (ZipEntry e : entries) {
                         if (!e.isDirectory() && e.getName().endsWith(".class") && include(e.getName())) {
                             try (InputStream in = zip.getInputStream(e)) {
-                                add(classes, in.readAllBytes());
+                                add.accept(in.readAllBytes());
                             }
                         }
                     }
@@ -356,17 +381,23 @@ final class ApiModel {
                 throw new UncheckedIOException(new IOException("no such jar or class folder: " + source));
             }
         }
-        return new ApiModel(classes);
+        List<String> duplicates = new ArrayList<>();
+        origins.forEach((name, in) -> {
+            if (in.size() > 1) {
+                duplicates.add(name.replace('/', '.') + " (" + String.join(", ", in) + ")");
+            }
+        });
+        if (!duplicates.isEmpty()) {
+            throw new Main.GeneratorException("classes present in more than one jar (which one wins is undefined): "
+                    + String.join("; ", duplicates));
+        }
+        return new ApiModel(classes, firstOrigin);
     }
 
     private static boolean include(String path) {
-        return !path.startsWith("META-INF/") && !path.endsWith("module-info.class") && !path.endsWith("package-info.class");
-    }
-
-    private static void add(Map<String, ClassInfo> classes, byte[] bytes) {
-        ClassNode node = new ClassNode();
-        new ClassReader(bytes).accept(node, ClassReader.SKIP_FRAMES);
-        classes.putIfAbsent(node.name, new ClassInfo(node));
+        return !path.startsWith("META-INF/")
+                && !path.endsWith("module-info.class")
+                && !path.endsWith("package-info.class");
     }
 
     /** Every class of the jars (not the JDK), sorted by name. */
@@ -411,8 +442,9 @@ final class ApiModel {
         if (type.equals(ancestor)) {
             return true;
         }
-        ClassInfo c = find(type).orElseThrow(() -> new IllegalStateException(
-                "cannot resolve the hierarchy of " + type.replace('/', '.') + ": class not found"));
+        ClassInfo c = find(type)
+                .orElseThrow(() -> new IllegalStateException(
+                        "cannot resolve the hierarchy of " + type.replace('/', '.') + ": class not found"));
         if (c.superName() != null && isSubtype(c.superName(), ancestor)) {
             return true;
         }
@@ -510,8 +542,8 @@ final class ApiModel {
      */
     MethodSignature methodSignature(ClassInfo owner, MethodInfo m) {
         Type[] descArgs = Type.getArgumentTypes(m.desc());
-        boolean innerCtor = m.isConstructor() && owner.isMember() && !owner.isStatic() && !owner.isInterface()
-                && !owner.isEnum();
+        boolean innerCtor =
+                m.isConstructor() && owner.isMember() && !owner.isStatic() && !owner.isInterface() && !owner.isEnum();
         List<String> names = new ArrayList<>(m.parameterNames());
         List<TypeName> params = new ArrayList<>();
         List<TypeVariableName> typeVars;

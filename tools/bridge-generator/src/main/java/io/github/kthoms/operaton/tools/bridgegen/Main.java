@@ -55,7 +55,8 @@ public final class Main {
 
     static final String USAGE = "usage: java -jar bridge-generator.jar --foreign <jar>... --foreign-prefix <pkg>"
             + " --foreign-label <Label> --operaton <jar>... --operaton-prefix <pkg> --include <pkg-glob>..."
-            + " [--exclude <pkg-glob>...] [--callbacks <file>] [--handwritten <file>] --header <file>"
+            + " [--exclude <pkg-glob>...] [--library <jar>...] [--callbacks <file>] [--handwritten <file>]"
+            + " [--references <file> [--ignore-references <pkg-glob>...]] --header <file>"
             + " --core-package <pkg> --out <dir>";
 
     /** A failure the generator reports by name (exit 1), never a partial output. */
@@ -72,8 +73,7 @@ public final class Main {
     }
 
     /** What every writer needs. */
-    record Context(
-            ApiModel foreign, ApiModel operaton, NameMap names, String corePackage, ClassLoader foreignLoader) {
+    record Context(ApiModel foreign, ApiModel operaton, NameMap names, String corePackage, ClassLoader foreignLoader) {
         ClassName bridge() {
             return ClassName.get(corePackage, "Bridge");
         }
@@ -128,13 +128,16 @@ public final class Main {
     static final class Options {
         final List<Path> foreign = new ArrayList<>();
         final List<Path> operaton = new ArrayList<>();
+        final List<Path> library = new ArrayList<>();
         final List<String> includes = new ArrayList<>();
         final List<String> excludes = new ArrayList<>();
+        final List<String> ignoredReferences = new ArrayList<>();
         String foreignPrefix;
         String foreignLabel;
         String operatonPrefix;
         Path callbacks;
         Path handwritten;
+        Path references;
         Path header;
         String corePackage;
         Path out;
@@ -145,9 +148,21 @@ public final class Main {
             for (String a : args) {
                 if (a.startsWith("--")) {
                     if (!Set.of(
-                                    "--foreign", "--foreign-prefix", "--foreign-label", "--operaton",
-                                    "--operaton-prefix", "--include", "--exclude", "--callbacks", "--handwritten",
-                                    "--header", "--core-package", "--out")
+                                    "--foreign",
+                                    "--foreign-prefix",
+                                    "--foreign-label",
+                                    "--operaton",
+                                    "--operaton-prefix",
+                                    "--include",
+                                    "--exclude",
+                                    "--library",
+                                    "--callbacks",
+                                    "--handwritten",
+                                    "--references",
+                                    "--ignore-references",
+                                    "--header",
+                                    "--core-package",
+                                    "--out")
                             .contains(a)) {
                         throw new GeneratorException("unknown option " + a);
                     }
@@ -161,8 +176,15 @@ public final class Main {
             }
             List<String> missing = new ArrayList<>();
             for (String required : List.of(
-                    "--foreign", "--foreign-prefix", "--foreign-label", "--operaton", "--operaton-prefix", "--include",
-                    "--header", "--core-package", "--out")) {
+                    "--foreign",
+                    "--foreign-prefix",
+                    "--foreign-label",
+                    "--operaton",
+                    "--operaton-prefix",
+                    "--include",
+                    "--header",
+                    "--core-package",
+                    "--out")) {
                 if (values.getOrDefault(required, List.of()).isEmpty()) {
                     missing.add(required);
                 }
@@ -173,8 +195,10 @@ public final class Main {
             Options o = new Options();
             values.get("--foreign").forEach(v -> o.foreign.add(Path.of(v)));
             values.get("--operaton").forEach(v -> o.operaton.add(Path.of(v)));
+            values.getOrDefault("--library", List.of()).forEach(v -> o.library.add(Path.of(v)));
             o.includes.addAll(values.get("--include"));
             o.excludes.addAll(values.getOrDefault("--exclude", List.of()));
+            o.ignoredReferences.addAll(values.getOrDefault("--ignore-references", List.of()));
             o.foreignPrefix = single(values, "--foreign-prefix");
             o.foreignLabel = single(values, "--foreign-label");
             o.operatonPrefix = single(values, "--operaton-prefix");
@@ -186,6 +210,9 @@ public final class Main {
             }
             if (values.containsKey("--handwritten")) {
                 o.handwritten = Path.of(single(values, "--handwritten"));
+            }
+            if (values.containsKey("--references")) {
+                o.references = Path.of(single(values, "--references"));
             }
             return o;
         }
@@ -224,9 +251,12 @@ public final class Main {
                         + GENERATED_MARKER + " (it marks generated files)");
             }
             NameMap names = new NameMap(options.foreignPrefix, options.foreignLabel, options.operatonPrefix);
-            ApiModel foreign = ApiModel.load(options.foreign);
+            List<Path> foreignAndLibrary = new ArrayList<>(options.foreign);
+            foreignAndLibrary.addAll(options.library);
+            ApiModel foreign = ApiModel.load(foreignAndLibrary);
             ApiModel operaton = ApiModel.load(options.operaton);
-            try (URLClassLoader loader = new URLClassLoader(urls(options.foreign), ClassLoader.getPlatformClassLoader())) {
+            try (URLClassLoader loader =
+                    new URLClassLoader(urls(foreignAndLibrary), ClassLoader.getPlatformClassLoader())) {
                 Context ctx = new Context(foreign, operaton, names, options.corePackage, loader);
                 plan(ctx);
             } catch (IOException e) {
@@ -249,8 +279,8 @@ public final class Main {
             // the public foreign types under the includes and not under the excludes
             List<ApiModel.ClassInfo> publicTypes = new ArrayList<>();
             for (ApiModel.ClassInfo c : foreign.classes()) {
-                if (!names.isForeign(c.name()) || c.isSynthetic() || c.isLocalOrAnonymous()) {
-                    continue;
+                if (!names.isForeign(c.name()) || c.isSynthetic() || c.isLocalOrAnonymous() || isLibrary(foreign, c)) {
+                    continue; // a library class is on the bridge class path as released, never generated
                 }
                 ApiModel.ClassInfo top = topLevel(foreign, c);
                 String pkg = top.packageName() + ".";
@@ -291,17 +321,14 @@ public final class Main {
                 }
             }
 
-            DeclarationWriter declarations = new DeclarationWriter(ctx, new EnumWriter(ctx), new ExceptionWriter(ctx));
-            SkeletonWriter skeletonWriter = new SkeletonWriter(ctx);
-            List<ApiModel.ClassInfo> declaredInterfaces = new ArrayList<>();
+            // which top-level types are generated; the hand-written ones are skeletons
+            List<ApiModel.ClassInfo> generatedTop = new ArrayList<>();
+            Set<String> generatedNames = new TreeSet<>();
             for (String name : topLevel) {
                 ApiModel.ClassInfo c = foreign.require(name);
                 try {
                     checkOverloads(ctx, c);
                     if (handwritten.contains(name)) {
-                        skeletons.put(path(foreign, c), SkeletonWriter.header(header)
-                                + javaFile(foreign, c, skeletonWriter.typeSpec(c)));
-                        collectInterfaces(foreign, c, declaredInterfaces);
                         continue;
                     }
                     List<String> reasons = DeclarationWriter.reasons(c, foreign);
@@ -310,14 +337,60 @@ public final class Main {
                                 + String.join("; ", reasons));
                         continue;
                     }
+                    generatedTop.add(c);
+                    emittedNames(foreign, c, generatedNames);
+                } catch (RuntimeException e) {
+                    // any per-type failure names its type; the run goes on to report every offender
+                    errors.add(c.binaryName() + ": " + describe(e));
+                }
+            }
+
+            // the skeletons the generated API, the hand-written types and the extensions' references need
+            Closure.References references = options.references == null
+                    ? Closure.References.empty()
+                    : Closure.References.read(
+                            options.references,
+                            options.ignoredReferences.stream().map(Main::glob).toList());
+            Closure closure = new Closure(foreign, names, generatedNames, handwritten, options.library, references);
+            errors.addAll(closure.errors());
+
+            DeclarationWriter declarations = new DeclarationWriter(ctx, new EnumWriter(ctx), new ExceptionWriter(ctx));
+            List<ApiModel.ClassInfo> declaredInterfaces = new ArrayList<>();
+            for (ApiModel.ClassInfo c : generatedTop) {
+                try {
                     generated.put(path(foreign, c), header + javaFile(foreign, c, declarations.typeSpec(c)));
                     collectInterfaces(foreign, c, declaredInterfaces);
                     planConversions(ctx, c);
                     recordStatics(ctx, c);
-                } catch (GeneratorException | IllegalStateException e) {
-                    errors.add(c.binaryName() + ": " + e.getMessage());
+                } catch (RuntimeException e) {
+                    errors.add(c.binaryName() + ": " + describe(e));
                 }
             }
+            SkeletonWriter skeletonWriter = new SkeletonWriter(ctx, closure);
+            List<String> closureLines = new ArrayList<>();
+            for (Map.Entry<String, Closure.Level> e : closure.levels().entrySet()) {
+                ApiModel.ClassInfo c = foreign.require(e.getKey());
+                if (!handwritten.contains(topLevel(foreign, c).name())) {
+                    closureLines.add(c.binaryName() + " " + e.getValue().name().toLowerCase(java.util.Locale.ROOT)
+                            + " (" + closure.reason(c.name()) + ")");
+                }
+                if (c.isMember()) {
+                    continue;
+                }
+                try {
+                    TypeSpec spec = skeletonWriter.typeSpec(c);
+                    if (handwritten.contains(c.name())) {
+                        skeletons.put(path(foreign, c), SkeletonWriter.header(header) + javaFile(foreign, c, spec));
+                    } else {
+                        generated.put(path(foreign, c), header + javaFile(foreign, c, spec));
+                    }
+                    skeletonWriter.recordOmitted(c, names);
+                    collectFullInterfaces(foreign, closure, c, declaredInterfaces);
+                } catch (RuntimeException ex) {
+                    errors.add(c.binaryName() + ": " + describe(ex));
+                }
+            }
+            generated.put("../bridge-skeleton-closure.txt", lines(closureLines));
 
             FacadeWriter facades = new FacadeWriter(ctx);
             ReverseWriter reverses = new ReverseWriter(ctx);
@@ -337,31 +410,40 @@ public final class Main {
                     owner(o.get(), f);
                     TypeSpec facade = facades.typeSpec(f, o.get());
                     ClassName facadeName = FacadeWriter.facadeName(foreign, f);
-                    generated.put(path(facadeName), header + JavaFile.builder(facadeName.packageName(), facade)
-                            .skipJavaLangImports(true)
-                            .indent("    ")
-                            .build());
+                    generated.put(
+                            path(facadeName),
+                            header
+                                    + JavaFile.builder(facadeName.packageName(), facade)
+                                            .skipJavaLangImports(true)
+                                            .indent("    ")
+                                            .build());
                     if (callback) {
                         TypeSpec reverse = reverses.typeSpec(f, o.get());
                         ClassName reverseName = ReverseWriter.reverseName(ctx, f);
-                        generated.put(path(reverseName), header + JavaFile.builder(reverseName.packageName(), reverse)
-                                .skipJavaLangImports(true)
-                                .indent("    ")
-                                .build());
+                        generated.put(
+                                path(reverseName),
+                                header
+                                        + JavaFile.builder(reverseName.packageName(), reverse)
+                                                .skipJavaLangImports(true)
+                                                .indent("    ")
+                                                .build());
                     }
-                    registrations.add(new RegistrationWriter.Entry(RegistrationWriter.Kind.FACADE, f, o.get(), callback));
-                } catch (GeneratorException | IllegalStateException e) {
-                    errors.add(f.binaryName() + ": " + e.getMessage());
+                    registrations.add(
+                            new RegistrationWriter.Entry(RegistrationWriter.Kind.FACADE, f, o.get(), callback));
+                } catch (RuntimeException e) {
+                    errors.add(f.binaryName() + ": " + describe(e));
                 }
             }
             checkReverseNames(ctx, callbacks);
 
             ClassName registrationsName = ClassName.get(ctx.corePackage(), "Registrations");
-            generated.put(path(registrationsName), header + JavaFile.builder(
-                            ctx.corePackage(), new RegistrationWriter(ctx).typeSpec(registrations))
-                    .skipJavaLangImports(true)
-                    .indent("    ")
-                    .build());
+            generated.put(
+                    path(registrationsName),
+                    header
+                            + JavaFile.builder(ctx.corePackage(), new RegistrationWriter(ctx).typeSpec(registrations))
+                                    .skipJavaLangImports(true)
+                                    .indent("    ")
+                                    .build());
             generated.put("../bridge-name-map.txt", lines(names.lines()));
         }
 
@@ -373,7 +455,9 @@ public final class Main {
             if (kind == DeclarationWriter.Kind.ENUM || kind == DeclarationWriter.Kind.EXCEPTION) {
                 Optional<ApiModel.ClassInfo> o = ctx.operaton().find(names.toOperaton(c.name()));
                 String target = NameMap.NOT_IMPLEMENTED;
-                if (kind == DeclarationWriter.Kind.ENUM && o.isPresent() && o.get().isEnum()) {
+                if (kind == DeclarationWriter.Kind.ENUM
+                        && o.isPresent()
+                        && o.get().isEnum()) {
                     registrations.add(new RegistrationWriter.Entry(RegistrationWriter.Kind.ENUM, c, o.get(), false));
                     owner(o.get(), c);
                     target = o.get().binaryName();
@@ -394,8 +478,14 @@ public final class Main {
         private void recordStatics(Context ctx, ApiModel.ClassInfo c) {
             if (c.isInterface()) {
                 for (ApiModel.MethodInfo m : c.methods()) {
-                    if (m.isStatic() && m.isPublic() && !m.isSyntheticOrBridge() && !m.name().startsWith("<")) {
-                        ctx.names().record(c.binaryName() + "#" + m.readable(), NameMap.NOT_IMPLEMENTED + " (static method)");
+                    if (m.isStatic()
+                            && m.isPublic()
+                            && !m.isSyntheticOrBridge()
+                            && !m.name().startsWith("<")) {
+                        ctx.names()
+                                .record(
+                                        c.binaryName() + "#" + m.readable(),
+                                        NameMap.NOT_IMPLEMENTED + " (static method)");
                     }
                 }
             }
@@ -439,8 +529,8 @@ public final class Main {
                 String reverse = ReverseWriter.reverseName(ctx, info).reflectionName();
                 String previous = byName.putIfAbsent(reverse, info.binaryName());
                 if (previous != null) {
-                    errors.add("--callbacks: " + previous + " and " + info.binaryName() + " both need the reverse adapter "
-                            + reverse);
+                    errors.add("--callbacks: " + previous + " and " + info.binaryName()
+                            + " both need the reverse adapter " + reverse);
                 }
             }
         }
@@ -455,15 +545,65 @@ public final class Main {
                 byMapped.computeIfAbsent(m.name() + ctx.names().mapParameters(m.desc()), k -> new ArrayList<>())
                         .add(c.binaryName() + "#" + m.readable());
             }
+            if (c.isInterface()) {
+                // inherited members collide too: a facade implements them all in one class
+                for (Members.Resolved r : Members.collect(ctx.foreign(), c)) {
+                    if (r.declaring() != c) {
+                        byMapped.computeIfAbsent(
+                                        r.name()
+                                                + ctx.names()
+                                                        .mapParameters(
+                                                                r.method().desc()),
+                                        k -> new ArrayList<>())
+                                .add(r.declaring().binaryName() + "#"
+                                        + r.method().readable());
+                    }
+                }
+            }
             for (List<String> group : byMapped.values()) {
                 if (group.size() > 1) {
                     Collections.sort(group);
-                    errors.add("overloads collide after mapping to Operaton types: " + String.join(" and ", group));
+                    errors.add("overloads collide after mapping to Operaton types"
+                            + (c.isInterface() ? " in " + c.binaryName() : "") + ": " + String.join(" and ", group));
                 }
             }
             for (String member : c.memberClasses()) {
                 checkOverloads(ctx, ctx.foreign().require(member));
             }
+        }
+
+        /** The internal names of a generated type and the nested types its declaration emits. */
+        private void emittedNames(ApiModel model, ApiModel.ClassInfo c, Set<String> out) {
+            out.add(c.name());
+            for (String member : c.memberClasses()) {
+                ApiModel.ClassInfo nested = model.require(member);
+                if (nested.isPublic() || nested.isProtected()) {
+                    emittedNames(model, nested, out);
+                }
+            }
+        }
+
+        /** The interfaces of a skeleton a facade can implement: those declared in full, public all the way out. */
+        private void collectFullInterfaces(
+                ApiModel model, Closure closure, ApiModel.ClassInfo c, List<ApiModel.ClassInfo> out) {
+            if (!c.isPublic() || closure.level(c.name()).isEmpty()) {
+                return;
+            }
+            if (c.isInterface() && closure.level(c.name()).get() == Closure.Level.FULL) {
+                out.add(c);
+            }
+            for (String member : c.memberClasses()) {
+                collectFullInterfaces(model, closure, model.require(member), out);
+            }
+        }
+
+        private boolean isLibrary(ApiModel model, ApiModel.ClassInfo c) {
+            Optional<Path> origin = model.origin(c.name());
+            return origin.isPresent()
+                    && options.library.stream()
+                            .anyMatch(l -> l.toAbsolutePath()
+                                    .normalize()
+                                    .equals(origin.get().toAbsolutePath().normalize()));
         }
 
         /** The interfaces a facade can implement: public all the way out (a facade lives in another package). */
@@ -503,11 +643,16 @@ public final class Main {
 
         /** Removes generated files (marked by the header's {@code // GENERATED} line) that this run no longer writes. */
         private void deleteStale(Path out, Set<Path> written) throws IOException {
-            String marker = header.lines().filter(l -> l.startsWith(GENERATED_MARKER)).findFirst().orElseThrow();
+            String marker = header.lines()
+                    .filter(l -> l.startsWith(GENERATED_MARKER))
+                    .findFirst()
+                    .orElseThrow();
             long headerLines = header.lines().count();
             List<Path> stale = new ArrayList<>();
             try (Stream<Path> walk = Files.walk(out)) {
-                for (Path p : walk.filter(f -> f.toString().endsWith(".java")).sorted().toList()) {
+                for (Path p : walk.filter(f -> f.toString().endsWith(".java"))
+                        .sorted()
+                        .toList()) {
                     if (written.contains(p.normalize())) {
                         continue;
                     }
@@ -557,6 +702,20 @@ public final class Main {
             t = model.require(t.outerName());
         }
         return t;
+    }
+
+    /**
+     * The message of an expected per-type failure; any other exception (a generator defect) with its class and the
+     * frame it came from, so it is reported by type name rather than aborting the run.
+     */
+    static String describe(RuntimeException e) {
+        if (e instanceof GeneratorException
+                || e instanceof IllegalStateException
+                || e instanceof IllegalArgumentException) {
+            return e.getMessage();
+        }
+        StackTraceElement[] trace = e.getStackTrace();
+        return e + (trace.length > 0 ? " at " + trace[0] : "");
     }
 
     /** Public, and every enclosing type public too. */
@@ -661,7 +820,9 @@ public final class Main {
                         .addModifiers(Modifier.PUBLIC)
                         .returns(TypeName.BOOLEAN)
                         .addParameter(Object.class, "other")
-                        .addStatement("return other instanceof $T adapter && this.delegate.equals(adapter.unwrap())", anyAdapter)
+                        .addStatement(
+                                "return other instanceof $T adapter && this.delegate.equals(adapter.unwrap())",
+                                anyAdapter)
                         .build(),
                 MethodSpec.methodBuilder("hashCode")
                         .addAnnotation(Override.class)
@@ -696,7 +857,8 @@ public final class Main {
             boolean covered = false;
             for (TypeName d : declared) {
                 String declaredInternal = Members.internalName((ClassName) Members.erasure(d, declaredBounds));
-                if (declaredInternal.startsWith("java/") && internal.startsWith("java/")
+                if (declaredInternal.startsWith("java/")
+                        && internal.startsWith("java/")
                         && thrownModel.isSubtype(internal, declaredInternal)) {
                     covered = true;
                     break;

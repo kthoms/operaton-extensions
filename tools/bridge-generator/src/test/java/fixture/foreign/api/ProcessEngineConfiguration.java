@@ -38,6 +38,11 @@ public abstract class ProcessEngineConfiguration {
 
     private void hidden() {}
 
+    /** Names a type no closure edge reaches: omitted from the skeleton, recorded as OMITTED. */
+    public fixture.foreign.api.impl.Internal internal() {
+        return null;
+    }
+
     /** A protected member names a package-private nested type: the skeleton must declare it too. */
     protected void apply(Mode mode) {}
 

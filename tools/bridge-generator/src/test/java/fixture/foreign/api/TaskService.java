@@ -39,6 +39,9 @@ public interface TaskService {
 
     String unknownOperation();
 
+    /** Names a type outside the API: the closure declares it. */
+    fixture.foreign.api.impl.TaskEntity entityOf(String id);
+
     <T extends Task> T typedTask(String id);
 
     <T extends Task> T typedTaskOf(String id, Class<T> type);

@@ -35,6 +35,16 @@ final class Members {
 
     private static final ClassName CLASS = ClassName.get(Class.class);
 
+    private static final ClassName OBJECT = ClassName.OBJECT;
+
+    /** Raw JDK collection types whose elements may be either platform's objects. */
+    private static final Set<ClassName> RAW_DYNAMIC = Set.of(
+            ClassName.get(java.util.List.class),
+            ClassName.get(java.util.Set.class),
+            ClassName.get(java.util.Map.class),
+            ClassName.get(java.util.Collection.class),
+            ClassName.get(Iterable.class));
+
     private static final Set<ClassName> COLLECTIONS =
             Set.of(ClassName.get(List.class), ClassName.get(Set.class), ClassName.get(Map.class));
 
@@ -68,13 +78,22 @@ final class Members {
      * @throws IllegalStateException if a supertype cannot be found in the model
      */
     static List<Resolved> collect(ApiModel model, ApiModel.ClassInfo root) {
+        return collect(model, root, new LinkedHashMap<>());
+    }
+
+    /**
+     * {@link #collect(ApiModel, ApiModel.ClassInfo)}, also filling {@code all} with every declaration of each
+     * {@code name(erased parameters)} key, in the order the supertypes are visited (root first).
+     */
+    static List<Resolved> collect(ApiModel model, ApiModel.ClassInfo root, Map<String, List<Resolved>> all) {
         Map<String, List<TypeName>> rootBounds = new LinkedHashMap<>();
         for (TypeVariableName tv : model.classSignature(root).typeVariables()) {
             rootBounds.put(tv.name(), tv.bounds());
         }
         Set<String> classTypeVariables = Set.copyOf(rootBounds.keySet());
         List<Resolved> out = new ArrayList<>();
-        Set<String> seen = new HashSet<>();
+        // name+erased parameters -> index in out; a diamond keeps the most specific declaration
+        Map<String, Integer> seen = new HashMap<>();
         Set<String> visited = new HashSet<>();
         Deque<Map.Entry<ApiModel.ClassInfo, Map<String, TypeName>>> queue = new ArrayDeque<>();
         queue.add(Map.entry(root, Map.of()));
@@ -86,7 +105,10 @@ final class Members {
                 continue;
             }
             for (ApiModel.MethodInfo m : type.methods()) {
-                if (m.isStatic() || m.isPrivate() || m.isSyntheticOrBridge() || m.name().startsWith("<")
+                if (m.isStatic()
+                        || m.isPrivate()
+                        || m.isSyntheticOrBridge()
+                        || m.name().startsWith("<")
                         || OBJECT_METHODS.contains(m.key())
                         || (!m.isPublic() && !m.isProtected() && !type.isInterface())) {
                     continue;
@@ -114,14 +136,12 @@ final class Members {
                 for (TypeName p : params) {
                     key.append(erasure(p, bounds)).append(',');
                 }
-                if (!seen.add(key.toString())) {
-                    continue;
-                }
+                Integer earlier = seen.get(key.toString());
                 List<TypeName> exceptions = new ArrayList<>();
                 for (TypeName e : sig.exceptions()) {
                     exceptions.add(substitute(e, local));
                 }
-                out.add(new Resolved(
+                Resolved resolved = new Resolved(
                         type,
                         m,
                         typeVars,
@@ -131,8 +151,20 @@ final class Members {
                         sig.parameterNames(),
                         bounds,
                         classTypeVariables.stream()
-                                .filter(n -> sig.typeVariables().stream().noneMatch(tv -> tv.name().equals(n)))
-                                .collect(java.util.stream.Collectors.toUnmodifiableSet())));
+                                .filter(n -> sig.typeVariables().stream()
+                                        .noneMatch(tv -> tv.name().equals(n)))
+                                .collect(java.util.stream.Collectors.toUnmodifiableSet()));
+                all.computeIfAbsent(key.toString(), k -> new ArrayList<>()).add(resolved);
+                if (earlier != null) {
+                    if (model.isSubtype(
+                            type.name(), out.get(earlier).declaring().name())) {
+                        // reached through a diamond: this declaration overrides the earlier one
+                        out.set(earlier, resolved);
+                    }
+                } else {
+                    seen.put(key.toString(), out.size());
+                    out.add(resolved);
+                }
             }
             ApiModel.ClassSignature cs = model.classSignature(type);
             List<TypeName> supertypes = new ArrayList<>(cs.interfaces());
@@ -143,23 +175,30 @@ final class Members {
                 ClassName raw = st instanceof ParameterizedTypeName p ? p.rawType() : (ClassName) st;
                 String internal = internalName(raw);
                 ApiModel.ClassInfo superInfo = model.find(internal)
-                        .orElseThrow(() -> new IllegalStateException("cannot resolve supertype "
-                                + raw.reflectionName() + " of " + type.binaryName() + ": class not found"));
+                        .orElseThrow(() -> new IllegalStateException("cannot resolve supertype " + raw.reflectionName()
+                                + " of " + type.binaryName() + ": class not found"));
                 List<TypeVariableName> formal = model.classSignature(superInfo).typeVariables();
                 Map<String, TypeName> next = new HashMap<>();
                 if (st instanceof ParameterizedTypeName p) {
                     for (int i = 0; i < formal.size(); i++) {
-                        next.put(formal.get(i).name(), substitute(p.typeArguments().get(i), subst));
+                        next.put(
+                                formal.get(i).name(),
+                                substitute(p.typeArguments().get(i), subst));
                     }
                 } else {
                     for (TypeVariableName tv : formal) {
-                        next.put(tv.name(), tv.bounds().isEmpty() ? ClassName.OBJECT : erasure(tv.bounds().get(0), Map.of()));
+                        next.put(
+                                tv.name(),
+                                tv.bounds().isEmpty()
+                                        ? ClassName.OBJECT
+                                        : erasure(tv.bounds().get(0), Map.of()));
                     }
                 }
                 queue.add(Map.entry(superInfo, next));
             }
         }
-        out.sort(Comparator.comparing(Resolved::name).thenComparing(r -> r.method().readable()));
+        out.sort(Comparator.comparing(Resolved::name)
+                .thenComparing(r -> r.method().readable()));
         return out;
     }
 
@@ -309,12 +348,23 @@ final class Members {
         }
         boolean bridged = mentionsBridged(fromType, names, fromBounds) || mentionsBridged(toType, names, toBounds);
         if (!bridged) {
-            if (mentionsTypeVariable(fromType, fromMember.classTypeVariables())
-                    || mentionsTypeVariable(toType, toMember.classTypeVariables())) {
-                // a class type variable of a generic facade may hold the other platform's objects at run time
+            if (!fromErasure.equals(toErasure)) {
                 return Optional.empty();
             }
-            return fromErasure.equals(toErasure) ? Optional.of(expr) : Optional.empty();
+            if (fromErasure.isPrimitive() || fromErasure.equals(TypeName.VOID)) {
+                return Optional.of(expr);
+            }
+            if (isDynamic(fromType, fromBounds, fromMember.classTypeVariables())
+                    || isDynamic(toType, toBounds, toMember.classTypeVariables())) {
+                // the static type cannot tell the side (Object, a type variable, a collection of those): the
+                // runtime converts by the value's class, element by element for collections
+                return Optional.of(
+                        toErasure.equals(OBJECT)
+                                ? CodeBlock.of("$T.$L($L, $T.class)", bridge, bridgeMethod, expr, OBJECT)
+                                : CodeBlock.of(
+                                        "($T) $T.$L($L, $T.class)", toErasure, bridge, bridgeMethod, expr, OBJECT));
+            }
+            return Optional.of(expr);
         }
         if (fromErasure.isPrimitive() || toErasure.isPrimitive() || fromErasure.equals(TypeName.VOID)) {
             return Optional.empty();
@@ -329,6 +379,29 @@ final class Members {
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * Whether a value of this type may hold either platform's objects with no static hint: {@code Object}, a class type
+     * variable of the facade, a method type variable erasing to {@code Object}, a raw JDK collection, or a type with
+     * such a type argument ({@code Map<String, Object>}, {@code List<?>}, {@code List<T>}).
+     */
+    static boolean isDynamic(TypeName t, Map<String, List<TypeName>> bounds, Set<String> classTypeVariables) {
+        if (t instanceof TypeVariableName tv) {
+            return classTypeVariables.contains(tv.name()) || erasure(t, bounds).equals(OBJECT);
+        }
+        if (t instanceof ClassName c) {
+            return c.equals(OBJECT) || RAW_DYNAMIC.contains(c);
+        }
+        if (t instanceof WildcardTypeName w) {
+            return w.upperBounds().isEmpty()
+                    || w.upperBounds().stream()
+                            .anyMatch(b -> b.equals(OBJECT) || isDynamic(b, bounds, classTypeVariables));
+        }
+        if (t instanceof ParameterizedTypeName p) {
+            return p.typeArguments().stream().anyMatch(a -> isDynamic(a, bounds, classTypeVariables));
+        }
+        return false; // arrays and primitives pass through
     }
 
     private static boolean mentionsClass(TypeName t) {
@@ -346,27 +419,6 @@ final class Members {
         }
         if (t instanceof ArrayTypeName a) {
             return mentionsClass(a.componentType());
-        }
-        return false;
-    }
-
-    private static boolean mentionsTypeVariable(TypeName t, Set<String> names) {
-        if (names.isEmpty()) {
-            return false;
-        }
-        if (t instanceof TypeVariableName tv) {
-            return names.contains(tv.name());
-        }
-        if (t instanceof ParameterizedTypeName p) {
-            return p.typeArguments().stream().anyMatch(a -> mentionsTypeVariable(a, names))
-                    || (p.enclosingType() != null && mentionsTypeVariable(p.enclosingType(), names));
-        }
-        if (t instanceof WildcardTypeName w) {
-            return w.upperBounds().stream().anyMatch(b -> mentionsTypeVariable(b, names))
-                    || w.lowerBounds().stream().anyMatch(b -> mentionsTypeVariable(b, names));
-        }
-        if (t instanceof ArrayTypeName a) {
-            return mentionsTypeVariable(a.componentType(), names);
         }
         return false;
     }

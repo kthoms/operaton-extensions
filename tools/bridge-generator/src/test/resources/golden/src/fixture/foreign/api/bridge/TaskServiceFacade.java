@@ -9,6 +9,7 @@ import fixture.core.NotImplemented;
 import fixture.foreign.api.Task;
 import fixture.foreign.api.TaskQuery;
 import fixture.foreign.api.TaskService;
+import fixture.foreign.api.impl.TaskEntity;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -40,7 +41,7 @@ public final class TaskServiceFacade implements TaskService, Adapter<fixture.ope
     @Override
     public void complete(String taskId, Map<String, Object> variables) {
         try {
-            this.delegate.complete(taskId, variables);
+            this.delegate.complete(taskId, (Map) Bridge.toOperaton(variables, Object.class));
         } catch (RuntimeException bridgeError) {
             throw Exceptions.toForeign(bridgeError);
         }
@@ -63,6 +64,11 @@ public final class TaskServiceFacade implements TaskService, Adapter<fixture.ope
         } catch (RuntimeException bridgeError) {
             throw Exceptions.toForeign(bridgeError);
         }
+    }
+
+    @Override
+    public TaskEntity entityOf(String id) {
+        throw NotImplemented.of(TaskService.class, "entityOf");
     }
 
     @Override

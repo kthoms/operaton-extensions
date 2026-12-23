@@ -42,17 +42,6 @@ public abstract class ProcessEngineConfiguration {
         throw NotImplemented.of(ProcessEngineConfiguration.class, "setProcessEngineName");
     }
 
-    protected interface Hook {
-        void run();
-    }
-
-    public interface Listener {
-        void configured(ProcessEngineConfiguration configuration);
-    }
-
     enum Mode {
-        STRICT,
-
-        LENIENT
     }
 }

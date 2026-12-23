@@ -6,11 +6,7 @@ import fixture.core.NotImplemented;
 import org.xml.sax.helpers.DefaultHandler;
 
 public class XmlHandler extends DefaultHandler {
-    public XmlHandler() {
+    protected XmlHandler() {
         throw NotImplemented.of(XmlHandler.class, "<init>");
-    }
-
-    public String lastElement() {
-        throw NotImplemented.of(XmlHandler.class, "lastElement");
     }
 }

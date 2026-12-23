@@ -4,7 +4,19 @@
  */
 package fixture.foreign.api.impl;
 
-/** A concrete class in an excluded package: never reported. */
-public class TaskEntity {
+import fixture.foreign.api.Task;
+
+/** A concrete class in an excluded package: never reported; named by the API, so a declaration-only skeleton. */
+public class TaskEntity implements Task {
     public String id;
+
+    @Override
+    public String getId() {
+        return id;
+    }
+
+    @Override
+    public String getCamundaFormKey() {
+        return null;
+    }
 }

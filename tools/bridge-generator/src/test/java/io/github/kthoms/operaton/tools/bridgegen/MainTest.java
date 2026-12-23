@@ -39,7 +39,56 @@ class MainTest {
         assertThat(result.exitCode()).isEqualTo(1);
         assertThat(result.stderr())
                 .contains("fixture.foreign.bad.overload.Clash#handle(fixture.foreign.bad.overload.CamundaThing)")
-                .contains("fixture.foreign.bad.overload.Clash#handle(fixture.foreign.bad.overload.OperatonThing)");
+                .contains("fixture.foreign.bad.overload.Clash#handle(fixture.foreign.bad.overload.OperatonThing)")
+                // an inherited overload collides with a declared one
+                .contains(
+                        "in fixture.foreign.bad.overload.InheritedClash:"
+                                + " fixture.foreign.bad.overload.ClashBase#accept(fixture.foreign.bad.overload.CamundaThing)"
+                                + " and fixture.foreign.bad.overload.InheritedClash#accept(fixture.foreign.bad.overload.OperatonThing)");
+        assertThat(Files.exists(work.resolve("gen"))).isFalse();
+    }
+
+    @Test
+    void duplicateClassesAcrossForeignJarsFailWithTheJars() throws Exception {
+        Path work = TestSupport.workDir("main-duplicate");
+        List<String> args = TestSupport.apiArgs(work);
+        Path copy = Files.copy(work.resolve("foreign.jar"), work.resolve("foreign-copy.jar"));
+        args.add(args.indexOf("--foreign") + 2, copy.toString());
+        TestSupport.Result result = TestSupport.run(work, args);
+        assertThat(result.exitCode()).isEqualTo(1);
+        assertThat(result.stderr())
+                .contains("classes present in more than one jar")
+                .contains("fixture.foreign.api.TaskService (foreign.jar, foreign-copy.jar)");
+        assertThat(Files.exists(work.resolve("gen"))).isFalse();
+    }
+
+    @Test
+    void unexpectedPerTypeFailureIsNamedWithItsCause() {
+        assertThat(Main.describe(new IllegalArgumentException("not a foreign name")))
+                .isEqualTo("not a foreign name");
+        assertThat(Main.describe(new NullPointerException("boom")))
+                .startsWith("java.lang.NullPointerException: boom at ");
+    }
+
+    @Test
+    void referencedMemberMissingFromTheForeignJarsFails() {
+        Path work = TestSupport.workDir("main-missing-reference");
+        List<String> args = TestSupport.apiArgs(work);
+        TestSupport.write(
+                work.resolve("references.txt"),
+                TestSupport.REFERENCES
+                        + "fixture.foreign.api.TaskService#nope()V\nfixture.foreign.api.impl.Gone\n"
+                        + "fixture.foreign.ignored.Absent#FIELD x:I\n");
+        // an ignored package's references are skipped (here: one that would fail too)
+        args.addAll(List.of("--ignore-references", "fixture.foreign.ignored.**"));
+        TestSupport.Result result = TestSupport.run(work, args);
+        assertThat(result.exitCode()).isEqualTo(1);
+        assertThat(result.stderr())
+                .contains(
+                        "referenced member fixture.foreign.api.TaskService#nope()V does not exist in the foreign jars")
+                .contains("fixture.foreign.api.impl.Gone (needed: referenced by the extensions) is not in the --foreign"
+                        + " or --library jars")
+                .doesNotContain("fixture.foreign.ignored");
         assertThat(Files.exists(work.resolve("gen"))).isFalse();
     }
 

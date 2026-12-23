@@ -33,6 +33,7 @@ class FacadeWriterTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
     void generatedFacadeCompilesAndDelegates() {
         assertThat(service.getClass().getName()).isEqualTo("fixture.foreign.api.bridge.TaskServiceFacade");
         assertThat(HandwrittenRegistrations.calls).isEqualTo(1);
@@ -44,6 +45,22 @@ class FacadeWriterTest {
         assertThat(operaton.received).containsExactly(operaton.tasks.get("1")); // unwrapped, not re-wrapped
         service.complete("1", Map.of("a", 1));
         assertThat(operaton.completedWith).isEqualTo(Map.of("a", 1));
+        // Object slots convert by the runtime class: a foreign task inside a Map<String, Object> reaches Operaton
+        // as the Operaton task, element by element (nested lists too)
+        service.complete("1", Map.of("task", task, "tasks", List.of(task, "x")));
+        assertThat(operaton.completedWith.get("task")).isSameAs(operaton.tasks.get("1"));
+        assertThat((List<Object>) operaton.completedWith.get("tasks")).containsExactly(operaton.tasks.get("1"), "x");
+        OperatonFakes.FakeExecution execution = new OperatonFakes.FakeExecution();
+        fixture.foreign.api.DelegateExecution foreignExecution =
+                Bridge.toForeign(execution, fixture.foreign.api.DelegateExecution.class);
+        foreignExecution.setVariable("task", task);
+        assertThat(execution.variables.get("task")).isSameAs(operaton.tasks.get("1"));
+        assertThat(foreignExecution.getVariable("task")).isSameAs(task);
+        foreignExecution.setVariable("n", 5);
+        assertThat(foreignExecution.getVariable("n")).isEqualTo(5);
+        assertThat(gen.result.read("fixture/foreign/api/bridge/DelegateExecutionFacade.java"))
+                .contains("this.delegate.setVariable(name, Bridge.toOperaton(value, Object.class));")
+                .contains("return Bridge.toForeign(bridgeResult, Object.class);");
         assertThat(service.countTasks("a", "b", "c")).isEqualTo(3);
 
         // Adapter contract
@@ -54,7 +71,8 @@ class FacadeWriterTest {
         Task again = Bridge.toForeign(operaton.tasks.get("1"), Task.class);
         assertThat(again).isEqualTo(task);
         assertThat(service).isNotEqualTo(task);
-        assertThat(Bridge.toOperaton(service, fixture.operaton.api.TaskService.class)).isSameAs(operaton);
+        assertThat(Bridge.toOperaton(service, fixture.operaton.api.TaskService.class))
+                .isSameAs(operaton);
     }
 
     @Test
@@ -68,7 +86,8 @@ class FacadeWriterTest {
                         + " -> fixture.operaton.api.TaskQuery#taskOperatonFormKey(java.lang.String)\n")
                 .contains("fixture.foreign.api.Lonely -> NOT-IMPLEMENTED\n")
                 .contains("fixture.foreign.api.CamundaFormField -> fixture.operaton.api.OperatonFormField\n");
-        assertThat(gen.result.file("fixture/foreign/api/bridge/LonelyFacade.java")).doesNotExist();
+        assertThat(gen.result.file("fixture/foreign/api/bridge/LonelyFacade.java"))
+                .doesNotExist();
         assertThatThrownBy(() -> Bridge.toForeign(new Object(), fixture.foreign.api.Lonely.class))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("no bridge mapping");
@@ -102,6 +121,7 @@ class FacadeWriterTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
     void genericBoundedTypeParameterMapped() {
         service.newTask();
         service.newTask();
@@ -119,23 +139,29 @@ class FacadeWriterTest {
                 .isInstanceOf(UnsupportedOperationException.class)
                 .hasMessage("not implemented in the fixture bridge: TaskService#typedTaskOf");
         assertThat(gen.result.read("../bridge-name-map.txt"))
-                .contains("fixture.foreign.api.TaskService#typedTaskOf(java.lang.String,java.lang.Class) -> NOT-IMPLEMENTED"
-                        + " (fixture.operaton.api.TaskService#typedTaskOf(java.lang.String,java.lang.Class):"
-                        + " types cannot be converted)\n");
-        // a generic facade's own type variable (Query<T, U>: U) may hold Operaton objects at run time: never passed
-        // through unconverted; the most-derived facade (TaskQueryFacade, U = Task) converts it
+                .contains(
+                        "fixture.foreign.api.TaskService#typedTaskOf(java.lang.String,java.lang.Class) -> NOT-IMPLEMENTED"
+                                + " (fixture.operaton.api.TaskService#typedTaskOf(java.lang.String,java.lang.Class):"
+                                + " types cannot be converted)\n");
+        // a generic facade's own type variable (Query<T, U>: U) may hold Operaton objects at run time: converted by
+        // the runtime class, never passed through unconverted
         String map = gen.result.read("../bridge-name-map.txt");
         assertThat(map)
-                .contains("fixture.foreign.api.Query#list() -> NOT-IMPLEMENTED"
-                        + " (fixture.operaton.api.Query#list(): types cannot be converted)\n")
-                .contains("fixture.foreign.api.Query#singleResult() -> NOT-IMPLEMENTED"
-                        + " (fixture.operaton.api.Query#singleResult(): types cannot be converted)\n")
-                .contains("fixture.foreign.api.TaskQuery#list() -> fixture.operaton.api.TaskQuery#list()\n");
+                .contains("fixture.foreign.api.Query#list() -> fixture.operaton.api.Query#list()\n")
+                .contains("fixture.foreign.api.Query#singleResult() -> fixture.operaton.api.Query#singleResult()\n");
+        Object rawQuery =
+                Bridge.toForeign(new OperatonFakes.FakeTaskQuery(operaton, null), fixture.foreign.api.Query.class);
+        assertThat(rawQuery.getClass().getName()).isEqualTo("fixture.foreign.api.bridge.QueryFacade");
+        fixture.foreign.api.Query<?, ?> generic = (fixture.foreign.api.Query<?, ?>) rawQuery;
+        assertThat((List<Object>) generic.list()).containsExactly(list.get(0), list.get(1));
+        assertThat(generic.singleResult()).isSameAs(list.get(0));
         // default and static members without a working body are listed, so the map names every NotImplemented
         assertThat(map)
                 .contains("fixture.foreign.api.Task#foreignOnly() -> NOT-IMPLEMENTED (default method, no Operaton"
                         + " counterpart)\n")
-                .contains("fixture.foreign.api.TaskService#noop() -> NOT-IMPLEMENTED (static method)\n");
+                .contains("fixture.foreign.api.TaskService#noop() -> NOT-IMPLEMENTED (static method)\n")
+                .contains("fixture.foreign.api.Task#kind() -> NOT-IMPLEMENTED (default method;"
+                        + " fixture.operaton.api.Task#kind(): types cannot be converted)\n");
         // every foreign member is named at most once per facade root
         assertThat(map.lines().filter(l -> !l.startsWith("reverse ")).map(l -> l.substring(0, l.indexOf(" -> "))))
                 .doesNotHaveDuplicates();
@@ -146,8 +172,7 @@ class FacadeWriterTest {
         Task one = service.newTask();
         Task two = service.newTask();
         service.saveAll(List.of(one, two));
-        assertThat(operaton.received)
-                .containsExactly(List.of(operaton.tasks.get("1"), operaton.tasks.get("2")));
+        assertThat(operaton.received).containsExactly(List.of(operaton.tasks.get("1"), operaton.tasks.get("2")));
         assertThat(service.findAll(List.of("2", "1"))).containsExactly(two, one);
         Map<String, Task> byId = service.byId();
         assertThat(byId.get("1")).isSameAs(one);

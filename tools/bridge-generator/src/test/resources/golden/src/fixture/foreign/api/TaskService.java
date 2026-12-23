@@ -3,6 +3,7 @@
 package fixture.foreign.api;
 
 import fixture.core.NotImplemented;
+import fixture.foreign.api.impl.TaskEntity;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -33,6 +34,8 @@ public interface TaskService {
     int countTasks(String... ids);
 
     TaskQuery createTaskQuery();
+
+    TaskEntity entityOf(String id);
 
     void fail(String message);
 

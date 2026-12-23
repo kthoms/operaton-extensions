@@ -13,6 +13,11 @@ public interface Task {
         return "foreign task " + getId();
     }
 
+    /** A default method with a counterpart whose type cannot cross (a class object). */
+    default Class<?> kind() {
+        return getClass();
+    }
+
     default String foreignOnly() {
         return "foreign only";
     }

@@ -35,7 +35,9 @@ class ExceptionWriterTest {
         gen.registerAll();
         RuntimeException operaton = new fixture.operaton.api.NotFoundException("gone");
         RuntimeException foreign = Exceptions.toForeign(operaton);
-        assertThat(foreign).isExactlyInstanceOf(fixture.foreign.api.NotFoundException.class).hasMessage("gone");
+        assertThat(foreign)
+                .isExactlyInstanceOf(fixture.foreign.api.NotFoundException.class)
+                .hasMessage("gone");
         assertThat(foreign.getCause()).isSameAs(operaton);
         Exception back = Exceptions.toOperaton(new fixture.foreign.api.ProcessEngineException("x"));
         assertThat(back).isExactlyInstanceOf(fixture.operaton.api.ProcessEngineException.class);

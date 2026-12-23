@@ -204,7 +204,8 @@ final class DeclarationWriter {
 
     static void parameters(MethodSpec.Builder b, ApiModel.MethodSignature sig, ApiModel.MethodInfo m) {
         for (int i = 0; i < sig.parameters().size(); i++) {
-            b.addParameter(ParameterSpec.builder(sig.parameters().get(i), sig.parameterNames().get(i))
+            b.addParameter(ParameterSpec.builder(
+                            sig.parameters().get(i), sig.parameterNames().get(i))
                     .build());
         }
         if (m.isVarargs()) {
@@ -230,7 +231,8 @@ final class DeclarationWriter {
     }
 
     private static AnnotationSpec annotation(AnnotationNode a, ApiModel model) {
-        AnnotationSpec.Builder b = AnnotationSpec.builder(model.className(Type.getType(a.desc).getInternalName()));
+        AnnotationSpec.Builder b =
+                AnnotationSpec.builder(model.className(Type.getType(a.desc).getInternalName()));
         if (a.values != null) {
             for (int i = 0; i < a.values.size(); i += 2) {
                 b.addMember((String) a.values.get(i), annotationValue(a.values.get(i + 1), null, model));

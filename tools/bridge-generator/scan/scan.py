@@ -3,11 +3,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """List the foreign engine members a set of extension jars references.
 
-Usage: scan.py [--prefix org/cibseven] [--prefix org/camunda] <jar>...
+Usage: scan.py [--prefix org/cibseven]... [--exclude-prefix org/cibseven/community]... [--foreign <jar>]... <jar>...
 
 For every class in the given jars, the constant pool is read with `javap -v` (from the running JDK)
 and every reference to a type, method or field of a foreign package (default prefixes org/cibseven and
-org/camunda) that none of the given jars defines is printed, one per line, sorted and unique:
+org/camunda; not under an excluded prefix, default org/cibseven/community: the extensions' own code)
+that none of the given jars defines is printed, one per line, sorted and unique:
 
     org.cibseven.bpm.engine.delegate.DelegateExecution
     org.cibseven.bpm.engine.delegate.DelegateExecution#getVariable(Ljava/lang/String;)Ljava/lang/Object;
@@ -15,9 +16,21 @@ org/camunda) that none of the given jars defines is printed, one per line, sorte
 
 A line without '#' is a referenced type (class literal, cast, instanceof, supertype, new, or a type in
 the descriptor or generic signature of a declared or referenced member); a line
-with '#' is a method or field reference with its JVM descriptor. Exits 1 if a jar cannot be read or
-javap fails; nothing is printed then.
+with '#' is a method or field reference with its JVM descriptor.
+
+Overrides: a method an extension class declares (non-private, non-static) that a foreign supertype
+declares too is a member the engine calls on the extension, so it is listed on every foreign supertype
+in the class's hierarchy that declares it, marked ' override':
+
+    org.cibseven.bpm.engine.delegate.JavaDelegate#execute(Lorg/cibseven/bpm/engine/delegate/DelegateExecution;)V override
+
+The foreign hierarchy is read from the --foreign jars (the foreign engine and the libraries the
+extensions extend); a foreign supertype found in none of them is an error.
+
+Exits 1 if a jar cannot be read, javap fails or a foreign supertype cannot be resolved; nothing is
+printed then.
 """
+import struct
 import re
 import subprocess
 import sys
@@ -31,13 +44,16 @@ BATCH = 200
 
 
 def parse_args(argv):
-    prefixes, jars = [], []
+    prefixes, excluded, jars, foreign = [], [], [], []
     i = 0
     while i < len(argv):
-        if argv[i] == "--prefix":
+        if argv[i] in ("--prefix", "--exclude-prefix", "--foreign"):
             if i + 1 >= len(argv):
-                raise SystemExit("error: --prefix needs a value (an internal package prefix such as org/cibseven)")
-            prefixes.append(argv[i + 1].replace(".", "/").rstrip("/") + "/")
+                raise SystemExit("error: " + argv[i] + " needs a value")
+            if argv[i] == "--foreign":
+                foreign.append(argv[i + 1])
+            else:
+                (prefixes if argv[i] == "--prefix" else excluded).append(argv[i + 1].replace(".", "/").rstrip("/") + "/")
             i += 2
         elif argv[i].startswith("-"):
             raise SystemExit("error: unknown option " + argv[i] + "\n" + __doc__)
@@ -46,7 +62,17 @@ def parse_args(argv):
             i += 1
     if not jars:
         raise SystemExit("error: no jar given\n" + __doc__)
-    return prefixes or ["org/cibseven/", "org/camunda/"], jars
+    return Prefixes(prefixes or ["org/cibseven/", "org/camunda/"], excluded or ["org/cibseven/community/"]), jars, foreign
+
+
+class Prefixes:
+    """The foreign packages: under an included prefix and under no excluded one."""
+
+    def __init__(self, included, excluded):
+        self.included, self.excluded = tuple(included), tuple(excluded)
+
+    def matches(self, internal):
+        return internal.startswith(self.included) and not internal.startswith(self.excluded)
 
 
 def element_type(internal):
@@ -78,7 +104,7 @@ def scan(jar, own, own_set, prefixes):
             raise SystemExit("error: javap failed on " + jar + ":\n" + p.stderr)
         def add_types(descriptor):
             for t in TYPE_IN_DESCRIPTOR.findall(descriptor):
-                if t.startswith(tuple(prefixes)) and t not in own_set:
+                if prefixes.matches(t) and t not in own_set:
                     out.add(t.replace("/", "."))
 
         for line in p.stdout.splitlines():
@@ -91,7 +117,7 @@ def scan(jar, own, own_set, prefixes):
                 kind, owner, name, desc = m.groups()
                 add_types(desc)
                 owner = element_type(owner)
-                if owner.startswith(tuple(prefixes)) and owner not in own_set:
+                if prefixes.matches(owner) and owner not in own_set:
                     dotted = owner.replace("/", ".")
                     name = name.strip('"')
                     out.add(dotted)
@@ -100,22 +126,129 @@ def scan(jar, own, own_set, prefixes):
             m = CLASS_REF.search(line)
             if m:
                 owner = element_type(m.group(1))
-                if owner.startswith(tuple(prefixes)) and owner not in own_set:
+                if prefixes.matches(owner) and owner not in own_set:
                     out.add(owner.replace("/", "."))
     return out
 
 
+ACC_PRIVATE = 0x0002
+ACC_STATIC = 0x0008
+
+
+def read_class(data):
+    """(name, super, interfaces, [(access, name, desc)]) of a class file."""
+    if data[:4] != b"\xca\xfe\xba\xbe":
+        raise ValueError("not a class file")
+    count = struct.unpack_from(">H", data, 8)[0]
+    pos = 10
+    utf8, classes = {}, {}
+    i = 1
+    while i < count:
+        tag = data[pos]
+        if tag == 1:
+            length = struct.unpack_from(">H", data, pos + 1)[0]
+            utf8[i] = data[pos + 3 : pos + 3 + length].decode("utf-8", "replace")
+            pos += 3 + length
+        elif tag == 7:
+            classes[i] = struct.unpack_from(">H", data, pos + 1)[0]
+            pos += 3
+        elif tag in (8, 16, 19, 20):
+            pos += 3
+        elif tag == 15:
+            pos += 4
+        elif tag in (3, 4, 9, 10, 11, 12, 17, 18):
+            pos += 5
+        elif tag in (5, 6):
+            pos += 9
+            i += 1  # longs and doubles take two slots
+        else:
+            raise ValueError("unknown constant pool tag " + str(tag))
+        i += 1
+    _, this_class, super_class, n_interfaces = struct.unpack_from(">HHHH", data, pos)
+    pos += 8
+    interfaces = []
+    for _ in range(n_interfaces):
+        interfaces.append(utf8[classes[struct.unpack_from(">H", data, pos)[0]]])
+        pos += 2
+
+    def members(pos):
+        n = struct.unpack_from(">H", data, pos)[0]
+        pos += 2
+        out = []
+        for _ in range(n):
+            access, name, desc, attrs = struct.unpack_from(">HHHH", data, pos)
+            pos += 8
+            for _ in range(attrs):
+                pos += 6 + struct.unpack_from(">I", data, pos + 2)[0]
+            out.append((access, utf8[name], utf8[desc]))
+        return out, pos
+
+    _, pos = members(pos)  # fields
+    methods, pos = members(pos)
+    name = utf8[classes[this_class]]
+    sup = utf8[classes[super_class]] if super_class else None
+    return name, sup, interfaces, methods
+
+
+def class_pool(jars):
+    """Internal name -> parsed class, for every class of the jars (the first jar wins)."""
+    pool = {}
+    for jar in jars:
+        with zipfile.ZipFile(jar) as z:
+            for n in sorted(z.namelist()):
+                if n.endswith(".class") and not n.startswith("META-INF/") and not n.endswith(
+                    ("module-info.class", "package-info.class")
+                ):
+                    parsed = read_class(z.read(n))
+                    pool.setdefault(parsed[0], parsed)
+    return pool
+
+
+def overrides(own_pool, foreign_pool, prefixes):
+    """'<foreign declaring type>#name+desc override' for every extension method a foreign supertype declares."""
+    out, unresolved = set(), set()
+    for name, sup, interfaces, methods in own_pool.values():
+        declared = {(m, d) for access, m, d in methods if not access & (ACC_PRIVATE | ACC_STATIC) and not m.startswith("<")}
+        if not declared:
+            continue
+        seen, stack = set(), [s for s in [sup] + interfaces if s]
+        while stack:
+            t = stack.pop()
+            if t in seen:
+                continue
+            seen.add(t)
+            if t in own_pool:
+                parsed = own_pool[t]
+            elif prefixes.matches(t):
+                parsed = foreign_pool.get(t)
+                if parsed is None:
+                    unresolved.add(t.replace("/", ".") + " (supertype of " + name.replace("/", ".") + ")")
+                    continue
+                for access, m, d in parsed[3]:
+                    if (m, d) in declared and not access & (ACC_PRIVATE | ACC_STATIC):
+                        out.add(t.replace("/", ".") + "#" + m + d + " override")
+            else:
+                continue  # the JDK or a third-party library: not the foreign engine
+            stack.extend(s for s in [parsed[1]] + parsed[2] if s)
+    if unresolved:
+        raise SystemExit("error: foreign supertypes not in the --foreign jars:\n  " + "\n  ".join(sorted(unresolved)))
+    return out
+
+
 def main(argv):
-    prefixes, jars = parse_args(argv)
+    prefixes, jars, foreign = parse_args(argv)
     try:
         own = {jar: classes_of(jar) for jar in jars}
-    except (OSError, zipfile.BadZipFile) as e:
-        raise SystemExit("error: cannot read a jar: " + str(e))
+        own_pool = class_pool(jars)
+        foreign_pool = class_pool(foreign)
+    except (OSError, zipfile.BadZipFile, ValueError, KeyError, struct.error) as e:
+        raise SystemExit("error: cannot read a jar: " + repr(e))
     # a type defined by any of the scanned jars is the extensions' own, not a foreign engine member
     own_set = {c for classes in own.values() for c in classes}
     refs = set()
     for jar in jars:
         refs |= scan(jar, own[jar], own_set, prefixes)
+    refs |= overrides(own_pool, foreign_pool, prefixes)
     sys.stdout.write("".join(r + "\n" for r in sorted(refs)))
     return 0
 

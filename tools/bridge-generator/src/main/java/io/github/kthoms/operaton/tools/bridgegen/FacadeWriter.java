@@ -75,7 +75,8 @@ final class FacadeWriter {
                         .build());
 
         List<Members.Resolved> operatonMethods = Members.collect(om, operaton);
-        List<ApiModel.MethodInfo> operatonInfos = operatonMethods.stream().map(Members.Resolved::method).toList();
+        List<ApiModel.MethodInfo> operatonInfos =
+                operatonMethods.stream().map(Members.Resolved::method).toList();
         for (Members.Resolved fr : Members.collect(fm, foreign)) {
             String foreignMember = foreign.binaryName() + "#" + fr.method().readable();
             Optional<ApiModel.MethodInfo> match = names.match(fr.method(), operatonInfos);
@@ -101,7 +102,15 @@ final class FacadeWriter {
                 names.record(foreignMember, operatonMember);
             } else if (fr.method().isAbstract()) {
                 b.addMethod(notImplemented(fr));
-                names.record(foreignMember, NameMap.NOT_IMPLEMENTED + " (" + operatonMember + ": types cannot be converted)");
+                names.record(
+                        foreignMember,
+                        NameMap.NOT_IMPLEMENTED + " (" + operatonMember + ": types cannot be converted)");
+            } else {
+                // not overridden: the generated declaration's default body throws NotImplemented
+                names.record(
+                        foreignMember,
+                        NameMap.NOT_IMPLEMENTED + " (default method; " + operatonMember
+                                + ": types cannot be converted)");
             }
         }
 
@@ -117,7 +126,9 @@ final class FacadeWriter {
                 .returns(fr.returnType())
                 .addExceptions(fr.exceptions());
         for (int i = 0; i < fr.parameters().size(); i++) {
-            m.addParameter(ParameterSpec.builder(fr.parameters().get(i), Main.parameterName(fr.parameterNames().get(i)))
+            m.addParameter(ParameterSpec.builder(
+                            fr.parameters().get(i),
+                            Main.parameterName(fr.parameterNames().get(i)))
                     .build());
         }
         if (fr.method().isVarargs()) {
@@ -152,7 +163,8 @@ final class FacadeWriter {
             }
             args.add(arg.get());
         }
-        if (!Main.checkedExceptionsCovered(ctx.operaton(), or.exceptions(), ctx.foreign(), fr.exceptions(), or.bounds(), fr.bounds())) {
+        if (!Main.checkedExceptionsCovered(
+                ctx.operaton(), or.exceptions(), ctx.foreign(), fr.exceptions(), or.bounds(), fr.bounds())) {
             return Optional.empty();
         }
         CodeBlock call = CodeBlock.of("this.delegate.$L($L)", or.name(), CodeBlock.join(args, ", "));
@@ -163,8 +175,8 @@ final class FacadeWriter {
         } else {
             TypeName retErasure = fr.erasure(ret);
             CodeBlock result = CodeBlock.of("bridgeResult");
-            Optional<CodeBlock> converted = Members.convert(
-                    result, or, or.returnType(), fr, ret, names, ctx.bridge(), "toForeign");
+            Optional<CodeBlock> converted =
+                    Members.convert(result, or, or.returnType(), fr, ret, names, ctx.bridge(), "toForeign");
             if (converted.isEmpty()) {
                 return Optional.empty();
             }

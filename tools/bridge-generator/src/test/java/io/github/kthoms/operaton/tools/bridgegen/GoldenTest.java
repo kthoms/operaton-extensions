@@ -37,8 +37,12 @@ class GoldenTest {
         assertThat(files(work2.resolve("gen"))).isEqualTo(files(actual));
         for (String f : files(actual)) {
             byte[] bytes = Files.readAllBytes(actual.resolve(f));
-            assertThat(bytes).as(f).isEqualTo(Files.readAllBytes(work2.resolve("gen").resolve(f)));
-            assertThat(new String(bytes, java.nio.charset.StandardCharsets.UTF_8)).as(f).doesNotContain("\r");
+            assertThat(bytes)
+                    .as(f)
+                    .isEqualTo(Files.readAllBytes(work2.resolve("gen").resolve(f)));
+            assertThat(new String(bytes, java.nio.charset.StandardCharsets.UTF_8))
+                    .as(f)
+                    .doesNotContain("\r");
         }
 
         if (Boolean.getBoolean("golden.update")) {
@@ -51,9 +55,7 @@ class GoldenTest {
         }
         assertThat(files(actual)).isEqualTo(files(GOLDEN));
         for (String f : files(actual)) {
-            assertThat(Files.readString(actual.resolve(f)))
-                    .as(f)
-                    .isEqualTo(Files.readString(GOLDEN.resolve(f)));
+            assertThat(Files.readString(actual.resolve(f))).as(f).isEqualTo(Files.readString(GOLDEN.resolve(f)));
             assertThat(Files.readAllBytes(actual.resolve(f))).as(f).isEqualTo(Files.readAllBytes(GOLDEN.resolve(f)));
         }
     }

@@ -74,7 +74,8 @@ final class ReverseWriter {
                         .build());
 
         List<Members.Resolved> foreignMethods = Members.collect(fm, foreign);
-        List<ApiModel.MethodInfo> foreignInfos = foreignMethods.stream().map(Members.Resolved::method).toList();
+        List<ApiModel.MethodInfo> foreignInfos =
+                foreignMethods.stream().map(Members.Resolved::method).toList();
         for (Members.Resolved or : Members.collect(om, operaton)) {
             String operatonMember = operaton.binaryName() + "#" + or.method().readable();
             Optional<ApiModel.MethodInfo> match = names.matchReverse(or.method(), foreignInfos);
@@ -114,7 +115,9 @@ final class ReverseWriter {
                 .returns(or.returnType())
                 .addExceptions(or.exceptions());
         for (int i = 0; i < or.parameters().size(); i++) {
-            m.addParameter(ParameterSpec.builder(or.parameters().get(i), Main.parameterName(or.parameterNames().get(i)))
+            m.addParameter(ParameterSpec.builder(
+                            or.parameters().get(i),
+                            Main.parameterName(or.parameterNames().get(i)))
                     .build());
         }
         if (or.method().isVarargs()) {
@@ -141,7 +144,8 @@ final class ReverseWriter {
             }
             args.add(arg.get());
         }
-        if (!Main.checkedExceptionsCovered(ctx.foreign(), fr.exceptions(), ctx.operaton(), or.exceptions(), fr.bounds(), or.bounds())) {
+        if (!Main.checkedExceptionsCovered(
+                ctx.foreign(), fr.exceptions(), ctx.operaton(), or.exceptions(), fr.bounds(), or.bounds())) {
             return Optional.empty();
         }
         CodeBlock call = CodeBlock.of("this.delegate.$L($L)", fr.name(), CodeBlock.join(args, ", "));
@@ -151,8 +155,8 @@ final class ReverseWriter {
             body.addStatement(call);
         } else {
             CodeBlock result = CodeBlock.of("bridgeResult");
-            Optional<CodeBlock> converted = Members.convert(
-                    result, fr, fr.returnType(), or, ret, names, ctx.bridge(), "toOperaton");
+            Optional<CodeBlock> converted =
+                    Members.convert(result, fr, fr.returnType(), or, ret, names, ctx.bridge(), "toOperaton");
             if (converted.isEmpty()) {
                 return Optional.empty();
             }

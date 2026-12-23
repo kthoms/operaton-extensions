@@ -111,6 +111,18 @@ final class TestSupport {
         }
     }
 
+    /** What the fixture "extensions" reference, in scan.py's format. */
+    static final String REFERENCES = "# scan.py output\n"
+            + "fixture.foreign.api.BpmnError\n"
+            + "fixture.foreign.api.BpmnError#<init>(Ljava/lang/String;)V\n"
+            + "fixture.foreign.api.ProcessEngineConfiguration\n"
+            + "fixture.foreign.api.ProcessEngineConfiguration#apply(Lfixture/foreign/api/ProcessEngineConfiguration$Mode;)V\n"
+            + "fixture.foreign.api.ProcessEngineConfiguration#getProcessEngineName()Ljava/lang/String; override\n"
+            + "fixture.foreign.api.TaskService#complete(Ljava/lang/String;Ljava/util/Map;)V\n"
+            + "fixture.foreign.api.impl.ExecContext#<init>(Lfixture/foreign/api/impl/ExecEntity;)V\n"
+            + "fixture.foreign.api.impl.ExecContext#getExecution()Lfixture/foreign/api/impl/CoreExec;\n"
+            + "java.lang.String\n";
+
     /** The generator's inputs for the {@code fixture.foreign.api} fixture, in {@code work}. */
     static List<String> apiArgs(Path work) {
         Path foreignJar = jar(work.resolve("foreign.jar"), "fixture/foreign");
@@ -121,6 +133,7 @@ final class TestSupport {
                 work.resolve("handwritten.txt"),
                 "# hand-written types\nfixture.foreign.api.BpmnError\n\nfixture.foreign.api.ProcessEngineConfiguration\n"
                         + "fixture.foreign.api.XmlHandler\n");
+        write(work.resolve("references.txt"), REFERENCES);
         return new ArrayList<>(List.of(
                 "--foreign", foreignJar.toString(),
                 "--foreign-prefix", "fixture.foreign",
@@ -131,6 +144,7 @@ final class TestSupport {
                 "--exclude", "**.impl.**",
                 "--callbacks", work.resolve("callbacks.txt").toString(),
                 "--handwritten", work.resolve("handwritten.txt").toString(),
+                "--references", work.resolve("references.txt").toString(),
                 "--header", work.resolve("header.txt").toString(),
                 "--core-package", "fixture.core",
                 "--out", work.resolve("gen/src").toString()));
@@ -184,9 +198,9 @@ final class TestSupport {
             if (isolated == null) {
                 Path core = jar(work.resolve("core.jar"), "fixture/core");
                 Path operaton = work.resolve("operaton.jar");
-                Path classes = compile(work.resolve("isolated-classes"), javaFiles(result.outDir()), List.of(core, operaton));
-                isolated = new URLClassLoader(
-                        urls(classes, core, operaton), ClassLoader.getPlatformClassLoader());
+                Path classes =
+                        compile(work.resolve("isolated-classes"), javaFiles(result.outDir()), List.of(core, operaton));
+                isolated = new URLClassLoader(urls(classes, core, operaton), ClassLoader.getPlatformClassLoader());
             }
             return isolated;
         }
@@ -214,7 +228,10 @@ final class TestSupport {
             fixture.core.Bridge.reset();
             fixture.core.HandwrittenRegistrations.calls = 0;
             try {
-                adapters().loadClass("fixture.core.Registrations").getMethod("registerAll").invoke(null);
+                adapters()
+                        .loadClass("fixture.core.Registrations")
+                        .getMethod("registerAll")
+                        .invoke(null);
             } catch (ReflectiveOperationException e) {
                 throw new IllegalStateException(e);
             }
@@ -240,13 +257,21 @@ final class TestSupport {
         DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
         try (StandardJavaFileManager fm = compiler.getStandardFileManager(diagnostics, null, StandardCharsets.UTF_8)) {
             List<String> options = List.of(
-                    "-d", classes.toString(),
-                    "-cp", classpath.stream().map(Path::toString).collect(Collectors.joining(java.io.File.pathSeparator)),
+                    "-d",
+                    classes.toString(),
+                    "-cp",
+                    classpath.stream().map(Path::toString).collect(Collectors.joining(java.io.File.pathSeparator)),
                     "-proc:none",
-                    "--release", "17",
-                    "-encoding", "UTF-8");
+                    "--release",
+                    "17",
+                    "-encoding",
+                    "UTF-8");
             boolean ok = compiler.getTask(
-                            java.io.Writer.nullWriter(), fm, diagnostics, options, null,
+                            java.io.Writer.nullWriter(),
+                            fm,
+                            diagnostics,
+                            options,
+                            null,
                             fm.getJavaFileObjectsFromPaths(sources))
                     .call();
             assertThat(ok)

@@ -23,8 +23,7 @@ import javax.lang.model.element.Modifier;
  */
 final class EnumWriter {
 
-    private static final Set<String> FIELD_TYPES =
-            Set.of("Z", "B", "C", "S", "I", "J", "F", "D", "Ljava/lang/String;");
+    private static final Set<String> FIELD_TYPES = Set.of("Z", "B", "C", "S", "I", "J", "F", "D", "Ljava/lang/String;");
 
     private final Main.Context ctx;
 
@@ -94,7 +93,8 @@ final class EnumWriter {
             }
             b.addEnumConstant(
                     f.name(),
-                    TypeSpec.anonymousClassBuilder("$L", CodeBlock.join(args, ", ")).build());
+                    TypeSpec.anonymousClassBuilder("$L", CodeBlock.join(args, ", "))
+                            .build());
         }
         DeclarationWriter.addConstants(b, c, model);
         if (!instanceFields.isEmpty()) {
@@ -115,8 +115,10 @@ final class EnumWriter {
         try {
             return Class.forName(c.binaryName(), true, ctx.foreignLoader());
         } catch (ClassNotFoundException | LinkageError e) {
-            throw new Main.GeneratorException("cannot load the foreign enum " + c.binaryName()
-                    + " to read its field values (is every jar it needs given with --foreign?): " + e, e);
+            throw new Main.GeneratorException(
+                    "cannot load the foreign enum " + c.binaryName()
+                            + " to read its field values (is every jar it needs given with --foreign?): " + e,
+                    e);
         }
     }
 

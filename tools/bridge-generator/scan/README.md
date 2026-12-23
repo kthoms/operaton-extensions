@@ -5,7 +5,8 @@
 provide exactly these members, so the list is the work list of the hand-written and generated parts.
 
 ```bash
-python3 -I tools/bridge-generator/scan/scan.py [--prefix org/cibseven] <jar>... > foreign-references.txt
+python3 -I tools/bridge-generator/scan/scan.py [--prefix org/cibseven]... [--exclude-prefix org/cibseven/community]... \
+  [--foreign <jar>]... <jar>... > foreign-references.txt
 ```
 
 - Input: jar files. Types defined by any of the given jars are left out, so jars of one extension that
@@ -16,7 +17,14 @@ python3 -I tools/bridge-generator/scan/scan.py [--prefix org/cibseven] <jar>... 
     referenced member);
   - `org.cibseven.bpm.engine.delegate.DelegateExecution#getVariable(Ljava/lang/String;)Ljava/lang/Object;`:
     a referenced method with its JVM descriptor (`<init>` for constructors);
-  - `org.cibseven.bpm.engine.impl.ProcessEngineImpl#FIELD name:Ldescriptor;`: a referenced field.
+  - `org.cibseven.bpm.engine.impl.ProcessEngineImpl#FIELD name:Ldescriptor;`: a referenced field;
+  - `org.cibseven.bpm.engine.delegate.JavaDelegate#execute(Lorg/.../DelegateExecution;)V override`: a method
+    an extension class declares (not private, not static) that a foreign supertype in its hierarchy declares
+    too, listed on every such supertype. The engine calls these, so the bridge's declarations must keep
+    them. The hierarchy is read from the `--foreign` jars; a foreign supertype found in none of them is an
+    error naming it and the extension class.
+- `--exclude-prefix` (default `org/cibseven/community`) leaves out packages under a `--prefix` that are
+  the extensions' own (the Community Hub jars live under `org.cibseven.community`).
 - It reads the constant pool with `javap -v -p` of the JDK on the `PATH`. It exits 1 with the reason if a
   jar cannot be read or `javap` fails, and prints nothing then.
 - Reflection (`Class.forName("...")`, a class name in a string) and references made from configuration
@@ -64,5 +72,12 @@ for a in org.cibseven.community.keycloak:cibseven-keycloak:2.2.1 \
          org.cibseven.community:cibseven-bpm-jgiven:2.2.0; do
   ./mvnw -B -q dependency:copy -Dartifact=$a -DoutputDirectory=$D -f tools/bridge-generator/pom.xml
 done
-python3 -I tools/bridge-generator/scan/scan.py $D/*.jar > plugins/cibseven-bridge/foreign-references.txt
+F=$PWD/tools/bridge-generator/target/scan-foreign
+for a in org.cibseven.bpm:cibseven-engine:2.2.0 org.cibseven.bpm:cibseven-engine-spring:2.2.0 \
+         org.cibseven.bpm:cibseven-bpm-junit5:2.2.0 org.cibseven.connect:cibseven-connect-core:2.2.0 \
+         org.cibseven.commons:cibseven-commons-typed-values:2.2.0 org.cibseven.commons:cibseven-commons-logging:2.2.0; do
+  ./mvnw -B -q dependency:copy -Dartifact=$a -DoutputDirectory=$F -f tools/bridge-generator/pom.xml
+done
+python3 -I tools/bridge-generator/scan/scan.py $(for j in $F/*.jar; do echo --foreign $j; done) $D/*.jar \
+  > plugins/cibseven-bridge/foreign-references.txt
 ```

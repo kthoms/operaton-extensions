@@ -54,7 +54,8 @@ class DeclarationWriterTest {
         assertThat(bridged.isAnnotationPresent(Documented.class)).isTrue();
         assertThat(bridged.getMethod("value").getDefaultValue()).isEqualTo("x");
         assertThat((int[]) bridged.getMethod("ranks").getDefaultValue()).containsExactly(1, 2);
-        assertThat(((Enum<?>) bridged.getMethod("priority").getDefaultValue()).name()).isEqualTo("HIGH");
+        assertThat(((Enum<?>) bridged.getMethod("priority").getDefaultValue()).name())
+                .isEqualTo("HIGH");
         assertThat(bridged.getMethod("type").getDefaultValue()).isEqualTo(Object.class);
         assertThat(bridged.getMethod("noDefault").getDefaultValue()).isNull();
         assertThat(Reflect.methods(bridged)).isEqualTo(Reflect.methods(fixture.foreign.api.Bridged.class));
@@ -78,11 +79,12 @@ class DeclarationWriterTest {
 
         // the facade: overrides describe() (the Operaton Task has it), leaves foreignOnly() to the interface
         gen.registerAll();
-        fixture.foreign.api.Task facade = fixture.core.Bridge.toForeign(
-                new OperatonFakes.FakeTask("7"), fixture.foreign.api.Task.class);
+        fixture.foreign.api.Task facade =
+                fixture.core.Bridge.toForeign(new OperatonFakes.FakeTask("7"), fixture.foreign.api.Task.class);
         assertThat(facade.describe()).isEqualTo("operaton task 7");
         assertThat(facade.foreignOnly()).isEqualTo("foreign only");
-        assertThat(facade.getClass().getDeclaredMethod("describe").getDeclaringClass()).isEqualTo(facade.getClass());
+        assertThat(facade.getClass().getDeclaredMethod("describe").getDeclaringClass())
+                .isEqualTo(facade.getClass());
         assertThatThrownBy(() -> facade.getClass().getDeclaredMethod("foreignOnly"))
                 .isInstanceOf(NoSuchMethodException.class);
     }
@@ -114,8 +116,9 @@ class DeclarationWriterTest {
         assertThat(delegate.getMethod("execute", generated("fixture.foreign.api.DelegateExecution"))
                         .getExceptionTypes())
                 .containsExactly(Exception.class);
-        // the rest of the excluded package is not generated
-        assertThat(Files.exists(gen.result.file("fixture/foreign/api/impl/TaskEntity.java"))).isFalse();
+        // the rest of the excluded package is not declared unless the closure needs it (TaskEntity, named by the API)
+        assertThat(Files.exists(gen.result.file("fixture/foreign/api/impl/Internal.java")))
+                .isFalse();
         assertThat(gen.result.read("../foreign-public-types.txt"))
                 .doesNotContain("impl")
                 .contains("fixture.foreign.api.TaskService\n");

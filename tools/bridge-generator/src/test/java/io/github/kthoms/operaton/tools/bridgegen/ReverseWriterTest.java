@@ -80,6 +80,7 @@ class ReverseWriterTest {
                 .hasMessageContaining("fixture.foreign.api.TaskListener");
         // the facade direction exists for TaskListener
         fixture.operaton.api.TaskListener operaton = task -> {};
-        assertThat(Bridge.toForeign(operaton, fixture.foreign.api.TaskListener.class)).isInstanceOf(Adapter.class);
+        assertThat(Bridge.toForeign(operaton, fixture.foreign.api.TaskListener.class))
+                .isInstanceOf(Adapter.class);
     }
 }
