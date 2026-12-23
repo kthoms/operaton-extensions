@@ -28,7 +28,7 @@
     <jackson.version>2.21.8</jackson.version>
     <jackson-annotations.version>2.21</jackson-annotations.version>
     <jackson-databind-nullable.version>0.2.13</jackson-databind-nullable.version>
-    <jspecify.version>1.0.0</jspecify.version>
+    <jspecify.version>1.0.1</jspecify.version>
 
     <openapi.document>${project.build.directory}/openapi/openapi.json</openapi.document>
   </properties>
