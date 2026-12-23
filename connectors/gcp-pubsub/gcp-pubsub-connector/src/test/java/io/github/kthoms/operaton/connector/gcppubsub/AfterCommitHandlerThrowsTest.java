@@ -68,6 +68,8 @@ class AfterCommitHandlerThrowsTest {
             await().atMost(Duration.ofSeconds(10))
                     .untilAsserted(() -> assertThat(appender.list)
                             .filteredOn(e -> e.getLevel() == Level.ERROR)
+                            // only the handler lines: a stalled publish is reported by the sender on its own
+                            .filteredOn(e -> e.getFormattedMessage().contains("delivery failure handler threw"))
                             .hasSize(2)
                             .allSatisfy(event -> {
                                 assertThat(event.getFormattedMessage())

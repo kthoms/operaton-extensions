@@ -69,6 +69,9 @@
     <module>zendesk</module>
     <module>kubernetes-job</module>
     <module>tika</module>
+    <module>whatsapp-business</module>
+    <module>push-notifications</module>
+    <module>iso20022</module>
     <!-- extensions:end -->
   </modules>
 </project>

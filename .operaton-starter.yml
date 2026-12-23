@@ -40,6 +40,7 @@ extensions:
   - include: connectors/gitlab/extension.yml
   - include: connectors/google-workspace/extension.yml
   - include: connectors/hubspot/extension.yml
+  - include: connectors/iso20022/extension.yml
   - include: connectors/jdbc/extension.yml
   - include: connectors/jira/extension.yml
   - include: connectors/jms/extension.yml
@@ -58,6 +59,7 @@ extensions:
   - include: connectors/pagerduty/extension.yml
   - include: connectors/pdf/extension.yml
   - include: connectors/pulsar/extension.yml
+  - include: connectors/push-notifications/extension.yml
   - include: connectors/redis/extension.yml
   - include: connectors/s3/extension.yml
   - include: connectors/salesforce/extension.yml
@@ -73,6 +75,7 @@ extensions:
   - include: connectors/twilio/extension.yml
   - include: connectors/vector-store/extension.yml
   - include: connectors/webhook/extension.yml
+  - include: connectors/whatsapp-business/extension.yml
   - include: connectors/zendesk/extension.yml
   - include: plugins/audit-export/extension.yml
   - include: plugins/bpmn-lint/extension.yml
@@ -80,6 +83,7 @@ extensions:
   - include: plugins/correlation-inbox/extension.yml
   - include: plugins/custom-batch/extension.yml
   - include: plugins/dmn-xlsx/extension.yml
+  - include: plugins/feature-flags/extension.yml
   - include: plugins/graphql-api/extension.yml
   - include: plugins/grpc-external-tasks/extension.yml
   - include: plugins/health-probes/extension.yml
