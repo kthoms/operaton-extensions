@@ -353,4 +353,79 @@ class BridgeTest {
 
         assertThat(converted).containsExactly(facade);
     }
+
+    @Test
+    void objectTargetConvertsMappedValuesByRuntimeClass() {
+        OpThing thing = new OpThing("o");
+        ForeignThing facade = Bridge.toForeign(thing, ForeignThing.class);
+
+        // a mapped value converts; the same object yields the same facade
+        assertThat(Bridge.toForeign(thing, Object.class)).isSameAs(facade);
+        assertThat(Bridge.toOperaton(facade, Object.class)).isSameAs(thing);
+        // a reverse adapter unwraps to its foreign target
+        ForeignCallback callback = new ForeignCallback("cb");
+        Object adapter = Bridge.toOperaton(callback, Object.class);
+        assertThat(adapter).isInstanceOf(OpCallback.class);
+        assertThat(Bridge.toForeign(adapter, Object.class)).isSameAs(callback);
+        // already of the requested side: unchanged
+        assertThat(Bridge.toForeign(facade, Object.class)).isSameAs(facade);
+        assertThat(Bridge.toOperaton(thing, Object.class)).isSameAs(thing);
+        assertThat(Bridge.toForeign(null, Object.class)).isNull();
+    }
+
+    @Test
+    void objectTargetPassesUnmappedValuesThrough() {
+        Unmapped unmapped = new Unmapped();
+        int[] array = {1};
+        assertThat(Bridge.toForeign(unmapped, Object.class)).isSameAs(unmapped);
+        assertThat(Bridge.toOperaton(unmapped, Object.class)).isSameAs(unmapped);
+        assertThat(Bridge.toForeign("text", Object.class)).isEqualTo("text");
+        assertThat(Bridge.toForeign(42, Object.class)).isEqualTo(42);
+        assertThat(Bridge.toForeign(array, Object.class)).isSameAs(array);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void objectTargetConvertsCollectionsElementWiseAndNested() {
+        OpThing a = new OpThing("a");
+        OpThing b = new OpThing("b");
+        Unmapped unmapped = new Unmapped();
+        Map<String, Object> variables = new java.util.LinkedHashMap<>();
+        variables.put("thing", a);
+        variables.put("list", List.of(b, "x"));
+        variables.put("set", Set.of(a));
+        variables.put("plain", 7);
+        variables.put("unmapped", unmapped);
+        variables.put("none", null);
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> converted = (Map<String, Object>) Bridge.toForeign(variables, Object.class);
+
+        assertThat(converted).isNotSameAs(variables).containsOnlyKeys(variables.keySet());
+        assertThat(converted.get("thing")).isSameAs(Bridge.toForeign(a, ForeignThing.class));
+        assertThat((List<Object>) converted.get("list")).containsExactly(Bridge.toForeign(b, ForeignThing.class), "x");
+        assertThat((Set<Object>) converted.get("set")).containsExactly(Bridge.toForeign(a, ForeignThing.class));
+        assertThat(converted.get("plain")).isEqualTo(7);
+        assertThat(converted.get("unmapped")).isSameAs(unmapped);
+        assertThat(converted).containsEntry("none", null);
+        // and back
+        @SuppressWarnings("unchecked")
+        Map<String, Object> back = (Map<String, Object>) Bridge.toOperaton(converted, Object.class);
+        assertThat(back.get("thing")).isSameAs(a);
+        assertThat((List<Object>) back.get("list")).containsExactly(b, "x");
+    }
+
+    @Test
+    void objectTargetKeepsAnUnchangedCollectionAndRefusesCycles() {
+        List<Object> plain = List.of("a", 1, List.of("b"));
+        assertThat(Bridge.toForeign(plain, Object.class)).isSameAs(plain);
+        Map<String, Object> noThings = Map.of("k", "v");
+        assertThat(Bridge.toOperaton(noThings, Object.class)).isSameAs(noThings);
+
+        List<Object> cyclic = new ArrayList<>();
+        cyclic.add(cyclic);
+        assertThatThrownBy(() -> Bridge.toForeign(cyclic, Object.class))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("cannot convert a collection that contains itself: java.util.ArrayList");
+    }
 }

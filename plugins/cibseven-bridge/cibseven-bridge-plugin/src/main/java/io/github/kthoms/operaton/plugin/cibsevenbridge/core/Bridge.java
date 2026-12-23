@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.plugin.cibsevenbridge.core;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -33,6 +34,13 @@ import java.util.function.Function;
  * fails with {@code no bridge mapping for <type>}. An element that is already of the requested side (a facade or an
  * adapter's target) passes through like the scalar path does. Nested collections are not converted: they are
  * {@code java.*} elements and pass through as they are.
+ *
+ * <p><b>{@code Object} slots.</b> A target of {@code Object.class} (generated code passes it for {@code Object}, an
+ * unbounded type variable, or a {@code List}/{@code Set}/{@code Map} of those, whose static type cannot tell the
+ * side) converts by the value's runtime class: a value whose class is mapped (or an adapter) is converted like the
+ * scalar path; a {@code List}, {@code Set} or {@code Map} is converted element by element (map values only, nested
+ * collections included) into a new mutable copy, or returned as it is when no element changed; any other value
+ * (JDK values, unmapped classes, arrays) passes through unchanged. A collection that contains itself fails.
  *
  * <p><b>Lock order.</b> {@code Registrations.registerAll()} runs while the registry lock is held and must only call
  * {@link #register} and {@link Exceptions#register}, never a conversion from another thread; a conversion on the
@@ -96,7 +104,8 @@ public final class Bridge {
      *
      * @return {@code null} for {@code null}; an already-foreign object or a reverse adapter's foreign target unwrapped,
      *     never double-wrapped; otherwise the cached facade
-     * @throws IllegalStateException if no mapping is registered for {@code foreignType}
+     * @throws IllegalStateException if no mapping is registered for {@code foreignType} ({@code Object.class}: see the
+     *     class comment, never thrown for an unmapped value)
      */
     public static <F> F toForeign(Object operaton, Class<F> foreignType) {
         Objects.requireNonNull(foreignType, "foreignType");
@@ -104,6 +113,9 @@ public final class Bridge {
             return null;
         }
         ensureRegistered();
+        if (foreignType == Object.class) {
+            return foreignType.cast(convertDynamic(operaton, true, new IdentityHashMap<>()));
+        }
         if (foreignType == List.class || foreignType == Set.class || foreignType == Map.class) {
             Object converted = convertCollection(operaton, foreignType, true);
             if (converted != null) {
@@ -132,7 +144,8 @@ public final class Bridge {
      *
      * @return {@code null} for {@code null}; an already-Operaton object or a facade's Operaton target unwrapped,
      *     never double-wrapped; otherwise the cached reverse adapter
-     * @throws IllegalStateException if no mapping is registered for {@code operatonType}
+     * @throws IllegalStateException if no mapping is registered for {@code operatonType} ({@code Object.class}: see
+     *     the class comment, never thrown for an unmapped value)
      */
     public static <O> O toOperaton(Object foreign, Class<O> operatonType) {
         Objects.requireNonNull(operatonType, "operatonType");
@@ -140,6 +153,9 @@ public final class Bridge {
             return null;
         }
         ensureRegistered();
+        if (operatonType == Object.class) {
+            return operatonType.cast(convertDynamic(foreign, false, new IdentityHashMap<>()));
+        }
         if (operatonType == List.class || operatonType == Set.class || operatonType == Map.class) {
             Object converted = convertCollection(foreign, operatonType, false);
             if (converted != null) {
@@ -248,6 +264,49 @@ public final class Bridge {
             return out;
         }
         return null;
+    }
+
+    /** Converts a value of an {@code Object} slot by its runtime class (see the class comment). */
+    private static Object convertDynamic(Object value, boolean toForeign, IdentityHashMap<Object, Boolean> inProgress) {
+        if (value == null) {
+            return null;
+        }
+        Mapping mapping = resolveByRuntimeClass(value.getClass(), toForeign);
+        if (mapping != null) {
+            return toForeign ? toForeign(value, mapping.foreignType) : toOperaton(value, mapping.operatonType);
+        }
+        if (!(value instanceof List<?>) && !(value instanceof Set<?>) && !(value instanceof Map<?, ?>)) {
+            return value; // already of the requested side, a JDK value, or an unmapped class
+        }
+        if (inProgress.put(value, Boolean.TRUE) != null) {
+            throw new IllegalStateException("cannot convert a collection that contains itself: "
+                    + value.getClass().getName());
+        }
+        try {
+            boolean changed = false;
+            Object out;
+            if (value instanceof Map<?, ?> map) {
+                Map<Object, Object> copy = new LinkedHashMap<>();
+                for (Map.Entry<?, ?> entry : map.entrySet()) {
+                    Object converted = convertDynamic(entry.getValue(), toForeign, inProgress);
+                    changed |= converted != entry.getValue();
+                    copy.put(entry.getKey(), converted);
+                }
+                out = copy;
+            } else {
+                java.util.Collection<Object> copy =
+                        value instanceof List<?> ? new ArrayList<>() : new LinkedHashSet<>();
+                for (Object element : (java.util.Collection<?>) value) {
+                    Object converted = convertDynamic(element, toForeign, inProgress);
+                    changed |= converted != element;
+                    copy.add(converted);
+                }
+                out = copy;
+            }
+            return changed ? out : value;
+        } finally {
+            inProgress.remove(value);
+        }
     }
 
     private static Object convertElement(Object element, boolean toForeign) {

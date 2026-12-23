@@ -25,6 +25,14 @@
   </properties>
 
   <dependencies>
+    <!-- the shared generator (deploy skipped, never in a published POM): -pl ... -am builds and tests it with the
+         bridge, and the drift test here regenerates the bridge sources with it -->
+    <dependency>
+      <groupId>io.github.kthoms.operaton.tools</groupId>
+      <artifactId>bridge-generator</artifactId>
+      <version>1-SNAPSHOT</version>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>
