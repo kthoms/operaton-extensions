@@ -178,11 +178,11 @@ operaton:
         instances:
           acme:
             subdomain: acme
-            email: ${ZENDESK_EMAIL}
-            api-token: ${ZENDESK_API_TOKEN}
+            email: ${ZENDESK_EMAIL:}
+            api-token: ${ZENDESK_API_TOKEN:}
           partner:
             subdomain: partner-support
-            oauth-access-token: ${ZENDESK_PARTNER_TOKEN}
+            oauth-access-token: ${ZENDESK_PARTNER_TOKEN:}
 ```
 
 ## Compatibility

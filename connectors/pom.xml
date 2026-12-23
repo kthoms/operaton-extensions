@@ -74,6 +74,7 @@
     <module>n8n</module>
     <module>push-notifications</module>
     <module>iso20022</module>
+    <module>azure-eventhubs</module>
     <!-- extensions:end -->
   </modules>
 </project>

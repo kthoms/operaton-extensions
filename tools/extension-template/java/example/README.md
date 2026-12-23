@@ -21,6 +21,8 @@ docker compose -f example/compose.yaml up -d --wait   # PostgreSQL (and the serv
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
 
+The example listens on `127.0.0.1` only (`server.address: ${SERVER_ADDRESS:127.0.0.1}` in `application.yaml`): Cockpit uses the demo user and any REST API is unauthenticated. If a step needs the application reachable from elsewhere, name `SERVER_ADDRESS` there and say that the demo user and the REST API are then open to that network. An inbound secret is never shipped: generate it once into `example/.env` (git-ignored; `umask 077`, `openssl rand -hex 32`) and source it (`. example/.env`) before the run command and in every terminal that needs it; the application refuses to start without it. See `docs/conventions/examples.md`.
+
 ## Test it
 
 ```bash

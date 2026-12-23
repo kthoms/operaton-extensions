@@ -22,3 +22,8 @@ operaton:
             base-url: ${JIRA_BASE_URL:http://localhost:8089}
             email: ${JIRA_EMAIL:bot@example.test}
             api-token: ${JIRA_API_TOKEN:demo-api-token}
+
+# The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
+# Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

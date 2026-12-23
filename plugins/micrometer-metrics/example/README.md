@@ -33,7 +33,15 @@ docker compose -f example/compose.yaml up -d --wait        # PostgreSQL :5432, P
 ```
 
 Throwaway credentials: PostgreSQL `operaton`/`operaton`, Grafana `admin`/`admin`. Prometheus reaches the application on the
-host through `host.docker.internal:8080` (set via `extra_hosts`, works on Docker Desktop, Colima and Linux).
+host through `host.docker.internal:8080` (set via `extra_hosts` to `host-gateway`).
+
+The application listens on `127.0.0.1` only (`server.address: ${SERVER_ADDRESS:127.0.0.1}`). With Colima, Prometheus reaches the application on `127.0.0.1` as before (the target `host.docker.internal:8080` is `up`; verified there). On Linux with Docker Engine, `host-gateway` resolves to the bridge gateway address according to Docker's documentation (the daemon's `host-gateway-ip`, [Docker docs](https://docs.docker.com/reference/cli/dockerd/)), which a `127.0.0.1`-bound application does not listen on; the step below follows from that and was not run on Linux. With Docker Desktop this was not tried. If Prometheus cannot reach the application, start it with `SERVER_ADDRESS` set to the address the target resolves to, so that only containers on the host reach it:
+
+```bash
+SERVER_ADDRESS=$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}') ./mvnw -pl example spring-boot:run   # typically 172.17.0.1
+```
+
+Cockpit and the metrics are then at that address instead of `localhost` (Prometheus and Grafana stay on `127.0.0.1`).
 
 ## Walkthrough
 

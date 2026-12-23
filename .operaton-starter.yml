@@ -28,6 +28,7 @@ extensions:
   - include: connectors/aws-lambda/extension.yml
   - include: connectors/aws-sqs-sns/extension.yml
   - include: connectors/azure-blob/extension.yml
+  - include: connectors/azure-eventhubs/extension.yml
   - include: connectors/azure-service-bus/extension.yml
   - include: connectors/bigquery/extension.yml
   - include: connectors/camel/extension.yml

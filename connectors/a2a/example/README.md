@@ -10,10 +10,12 @@ market-research process and a human expense approval as A2A skills that other ag
 - the inbound endpoint (`/.well-known/agent-card.json`, `/a2a`) with two skills: `research-summary` completes
   by itself, `approve-expense` stays `working` until a manager completes the user task, then returns `approved` and
   `comment` as artifacts;
-- bearer authentication on both sides (`demo-agent-token`).
+- bearer authentication on both sides (the token you set in `AGENT_TOKEN`).
 
-By default the "remote" agent is the application itself, so no second system is needed. Set `RESEARCH_AGENT_URL` and
-`RESEARCH_AGENT_TOKEN` to delegate to a real agent.
+By default the "remote" agent is the application itself, so no second system is needed; for that self-call the run
+commands set `RESEARCH_AGENT_TOKEN` to the value of `AGENT_TOKEN`. Set `RESEARCH_AGENT_URL` and `RESEARCH_AGENT_TOKEN` to
+delegate to a real agent. The connection never falls back to `AGENT_TOKEN`, so your inbound token is not sent to a
+remote agent; without `RESEARCH_AGENT_TOKEN` the call carries no token and the agent's refusal becomes an incident.
 
 ## Process model
 
@@ -39,6 +41,10 @@ JDK 21, Docker.
 cd connectors/a2a                                     # the extension's root, with its own Maven Wrapper
 docker compose -f example/compose.yaml up -d --wait   # PostgreSQL 5432 (operaton/operaton/operaton)
 ./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+# the token callers of /a2a must present has no default (a published one would let anyone call /a2a); without it the
+# application refuses to start. Generate one into example/.env (git-ignored) and load it; the self-call presents it too
+(umask 077; T=$(openssl rand -hex 32); printf 'export AGENT_TOKEN=%s\nexport RESEARCH_AGENT_TOKEN=%s\n' "$T" "$T" > example/.env)
+. example/.env
 ./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo; alice approves expenses, bob reviews briefs, password = user id)
 ```
@@ -48,12 +54,15 @@ docker compose -f example/compose.yaml up -d --wait   # PostgreSQL 5432 (operato
 Delegate research (happy path): start `product-brief` with the variable `topic` (Cockpit or REST); the task
 "Delegate research to remote agent" calls the endpoint, and "Review brief" appears for bob with the variable `research`.
 
+Run the commands in a second terminal, also in `connectors/a2a`; `. example/.env` loads the token there too.
+
 ```bash
+. example/.env                                        # AGENT_TOKEN of the running application
 curl -s localhost:8080/.well-known/agent-card.json
 
 # an external agent asks for an expense approval; the task stays working
 curl -s localhost:8080/a2a -H 'Content-Type: application/json' -H 'A2A-Version: 1.0' \
-  -H 'Authorization: Bearer demo-agent-token' -d '{"jsonrpc":"2.0","id":1,"method":"SendMessage","params":{"message":
+  -H "Authorization: Bearer $AGENT_TOKEN" -d '{"jsonrpc":"2.0","id":1,"method":"SendMessage","params":{"message":
   {"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"Laptop for Dana, 1800 EUR"}],"metadata":{"skillId":"approve-expense"}},
   "configuration":{"returnImmediately":true}}}'
 ```
