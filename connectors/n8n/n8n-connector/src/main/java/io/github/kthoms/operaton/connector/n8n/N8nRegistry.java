@@ -29,6 +29,7 @@ public final class N8nRegistry {
     private static final Logger LOG = LoggerFactory.getLogger(N8nRegistry.class);
 
     private final N8nClient client;
+    private final CallPasses callPasses = new CallPasses();
 
     /**
      * @param config the service configuration
@@ -63,6 +64,11 @@ public final class N8nRegistry {
      */
     public static void rejectForbiddenParameters(Set<String> names, String operation) {
         Params.rejectForbidden(names, operation);
+    }
+
+    /** The per-run call counter of the idempotency key derivation, owned by this registry (so by its engine). */
+    public CallPasses callPasses() {
+        return callPasses;
     }
 
     /** The {@code string-variable-limit} of the configuration. */
@@ -117,7 +123,7 @@ public final class N8nRegistry {
      * @see N8nClient#execute(Map, JobContext)
      */
     public Map<String, Object> execute(Map<String, Object> parameters) {
-        return execute(parameters, currentJob(JobContext.needsDefaultKey(parameters)));
+        return execute(parameters, currentJob(JobContext.needsDefaultKey(parameters), callPasses));
     }
 
     /**
@@ -134,12 +140,12 @@ public final class N8nRegistry {
      * The process context of the current command, or {@link JobContext#NONE} outside a BPMN execution (no execution
      * context, or a CMMN one).
      */
-    private static JobContext currentJob(boolean deriveKey) {
+    private static JobContext currentJob(boolean deriveKey, CallPasses passes) {
         CoreExecutionContext<?> context = Context.getCoreExecutionContext();
         if (!(context instanceof BpmnExecutionContext bpmn) || bpmn.getExecution() == null) {
             // the client reports the missing idempotency key as a parameter error
             return JobContext.NONE;
         }
-        return JobContext.of(bpmn.getExecution(), deriveKey);
+        return JobContext.of(bpmn.getExecution(), deriveKey, passes);
     }
 }

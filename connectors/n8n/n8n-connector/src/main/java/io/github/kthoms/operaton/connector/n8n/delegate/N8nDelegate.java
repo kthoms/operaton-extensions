@@ -118,7 +118,7 @@ public class N8nDelegate implements JavaDelegate {
                                 + MAX_SHORT_RESULT);
             }
         }
-        JobContext job = JobContext.of(execution, JobContext.needsDefaultKey(parameters));
+        JobContext job = JobContext.of(execution, JobContext.needsDefaultKey(parameters), services.callPasses());
         Map<String, Object> result = services.execute(parameters, job);
         String prefix = configured == null || configured.toString().isBlank()
                 ? "n8n"

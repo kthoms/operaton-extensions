@@ -11,13 +11,10 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Deque;
-import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
-import java.util.WeakHashMap;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.impl.interceptor.CommandContext;
@@ -57,24 +54,23 @@ public record JobContext(String processInstanceId, String businessKey, String de
     private static final String PREFIX = "n8n:";
     private static final int MAX_KEY = 255;
 
-    /** The calls per (anchor, path) of each running command; a retry runs in a new command and starts empty. */
-    private static final Map<CommandContext, Map<String, Integer>> CALLS =
-            Collections.synchronizedMap(new WeakHashMap<>());
-
     /**
      * The context of a call from {@code execution}.
      *
      * @param deriveKey whether the default idempotency key is derived: only for a {@code trigger} without an explicit
      *     key, so that no other call counts as a call on the path
+     * @param passes the call counter of the engine's registry
      */
-    public static JobContext of(DelegateExecution execution, boolean deriveKey) {
+    public static JobContext of(DelegateExecution execution, boolean deriveKey, CallPasses passes) {
         if (!(execution instanceof ExecutionEntity entity)) {
             throw new N8nException(
                     "n8n: the execution is a " + execution.getClass().getName()
                             + ", not the engine's ExecutionEntity; the idempotency key cannot be derived");
         }
         return new JobContext(
-                entity.getProcessInstanceId(), entity.getProcessBusinessKey(), deriveKey ? derive(entity) : null);
+                entity.getProcessInstanceId(),
+                entity.getProcessBusinessKey(),
+                deriveKey ? derive(entity, passes) : null);
     }
 
     /** Whether a call with these parameters uses the default idempotency key: a trigger without an explicit one. */
@@ -86,7 +82,7 @@ public record JobContext(String processInstanceId, String businessKey, String de
                 && (key == null || key.toString().isBlank());
     }
 
-    private static String derive(ExecutionEntity execution) {
+    private static String derive(ExecutionEntity execution, CallPasses passes) {
         CommandContext command = Context.getCommandContext();
         JobEntity job = command == null ? null : command.getCurrentJob();
         if (job == null) {
@@ -121,7 +117,7 @@ public record JobContext(String processInstanceId, String businessKey, String de
                 ? "+" + root.getProcessDefinition().getKey()
                 : root.getId();
         String joined = String.join("/", path);
-        int n = CALLS.computeIfAbsent(command, c -> new HashMap<>()).merge(anchor + '\u0000' + joined, 1, Integer::sum);
+        int n = passes.next(command, anchor + '\u0000' + joined);
         String key = PREFIX + job.getId() + ":" + anchor + ":" + joined + ":" + n;
         return key.length() <= MAX_KEY && isPrintableAscii(key) ? key : PREFIX + sha256(key);
     }
