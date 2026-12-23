@@ -26,6 +26,8 @@ updates:
       - "/connectors/*/example"
       - "/clients/java-rest*"
       - "/clients/java-rest/example*"
+      # the bridge generator (built with the *-bridge plugins, never released): asm, javapoet, shade
+      - "/tools/bridge-generator"
     target-branch: "main"
     schedule:
       interval: "daily"
