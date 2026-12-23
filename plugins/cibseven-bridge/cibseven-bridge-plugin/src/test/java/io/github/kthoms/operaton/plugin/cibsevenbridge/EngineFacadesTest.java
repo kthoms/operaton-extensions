@@ -79,11 +79,20 @@ class EngineFacadesTest {
                             .execute(commandContext -> Context.getProcessEngineConfiguration());
             assertThat(inCommand).isSameAs(configuration);
 
+            // the executor runs a CIB seven command as an Operaton command, handing it the CIB seven command context
+            Object operatonContext = configuration
+                    .getCommandExecutorTxRequired()
+                    .execute(commandContext -> ((io.github.kthoms.operaton.plugin.cibsevenbridge.core.Adapter<?>)
+                                    commandContext)
+                            .unwrap());
+            assertThat(operatonContext).isInstanceOf(org.operaton.bpm.engine.impl.interceptor.CommandContext.class);
             assertThatThrownBy(
-                            () -> configuration.getCommandExecutorTxRequired().execute(commandContext -> 1))
-                    .isInstanceOf(UnsupportedOperationException.class)
-                    .hasMessageStartingWith("not implemented in the CIB seven bridge: ")
-                    .hasMessageContaining("CommandContext");
+                            () -> configuration.getCommandExecutorTxRequired().execute(commandContext -> {
+                                throw new org.cibseven.bpm.engine.exception.NotFoundException("absent");
+                            }))
+                    .as("a CIB seven exception crosses the Operaton command and comes back as itself")
+                    .isExactlyInstanceOf(org.cibseven.bpm.engine.exception.NotFoundException.class)
+                    .hasMessage("absent");
             assertThatThrownBy(configuration::getBeans)
                     .isInstanceOf(UnsupportedOperationException.class)
                     .hasMessage("not implemented in the CIB seven bridge: ProcessEngineConfigurationImpl#getBeans");

@@ -85,9 +85,11 @@ org.cibseven.bpm.engine.impl.persistence.entity.EventSubscriptionEntity
 org.cibseven.bpm.engine.impl.persistence.entity.ExecutionEntity
 org.cibseven.bpm.engine.impl.persistence.entity.ProcessDefinitionEntity
 # Task 11: keycloak
+org.cibseven.bpm.engine.impl.AbstractQuery
 org.cibseven.bpm.engine.impl.Direction
 org.cibseven.bpm.engine.impl.GroupQueryImpl
 org.cibseven.bpm.engine.impl.GroupQueryProperty
+org.cibseven.bpm.engine.impl.Page
 org.cibseven.bpm.engine.impl.QueryOrderingProperty
 org.cibseven.bpm.engine.impl.TenantQueryImpl
 org.cibseven.bpm.engine.impl.UserQueryImpl

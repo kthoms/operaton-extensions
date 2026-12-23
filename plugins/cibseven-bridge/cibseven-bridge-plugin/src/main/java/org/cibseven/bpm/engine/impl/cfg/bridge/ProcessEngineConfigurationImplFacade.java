@@ -8,6 +8,7 @@ import io.github.kthoms.operaton.plugin.cibsevenbridge.core.Bridge;
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.ConvertingList;
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.Exceptions;
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.FacadeConstruction;
+import io.github.kthoms.operaton.plugin.cibsevenbridge.internal.IdentityProviderSessionFactory;
 import java.util.List;
 import java.util.Objects;
 import org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener;
@@ -15,8 +16,6 @@ import org.cibseven.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.cibseven.bpm.engine.impl.cfg.ProcessEnginePlugin;
 import org.cibseven.bpm.engine.impl.cmmn.transformer.CmmnTransformListener;
 import org.cibseven.bpm.engine.impl.event.EventHandler;
-import org.cibseven.bpm.engine.impl.interceptor.Command;
-import org.cibseven.bpm.engine.impl.interceptor.CommandContext;
 import org.cibseven.bpm.engine.impl.interceptor.CommandExecutor;
 import org.cibseven.bpm.engine.impl.interceptor.SessionFactory;
 
@@ -25,7 +24,9 @@ import org.cibseven.bpm.engine.impl.interceptor.SessionFactory;
  *
  * <p>Backed members: admin users and groups, the custom pre/post BPMN parse listeners, the custom pre/post CMMN
  * transform listeners, the custom event handlers and {@code getEventHandler}, the plugins, the engine name,
- * {@code isAuthorizationEnabled}, {@code setIdentityProviderSessionFactory} and {@code getCommandExecutorTxRequired}.
+ * {@code isAuthorizationEnabled}, {@code setIdentityProviderSessionFactory} (the CIB seven identity provider becomes
+ * Operaton's read-only identity provider: {@link IdentityProviderSessionFactory}) and
+ * {@code getCommandExecutorTxRequired} (the bridge's {@code CommandExecutorFacade}).
  * Every other member is inherited and throws {@code NotImplemented}.
  *
  * <p>List getters return {@code null} while Operaton's list is unset (as CIB seven does before {@code init}), and
@@ -88,8 +89,7 @@ public final class ProcessEngineConfigurationImplFacade extends ProcessEngineCon
     @Override
     public CommandExecutor getCommandExecutorTxRequired() {
         try {
-            org.operaton.bpm.engine.impl.interceptor.CommandExecutor executor = delegate.getCommandExecutorTxRequired();
-            return executor == null ? null : new CommandExecutorFacade(executor);
+            return Bridge.toForeign(delegate.getCommandExecutorTxRequired(), CommandExecutor.class);
         } catch (RuntimeException bridgeError) {
             throw Exceptions.toForeign(bridgeError);
         }
@@ -231,8 +231,10 @@ public final class ProcessEngineConfigurationImplFacade extends ProcessEngineCon
     @Override
     public void setIdentityProviderSessionFactory(SessionFactory identityProviderSessionFactory) {
         try {
-            delegate.setIdentityProviderSessionFactory(Bridge.toOperaton(
-                    identityProviderSessionFactory, org.operaton.bpm.engine.impl.interceptor.SessionFactory.class));
+            delegate.setIdentityProviderSessionFactory(
+                    identityProviderSessionFactory == null
+                            ? null
+                            : new IdentityProviderSessionFactory(identityProviderSessionFactory));
         } catch (RuntimeException bridgeError) {
             throw Exceptions.toForeign(bridgeError);
         }
@@ -279,55 +281,5 @@ public final class ProcessEngineConfigurationImplFacade extends ProcessEngineCon
         }
         return new ConvertingList<>(
                 foreign, f -> Bridge.toOperaton(f, operatonType), o -> Bridge.toForeign(o, foreignType));
-    }
-
-    /**
-     * Runs CIB seven commands on an Operaton command executor. The command gets the CIB seven view of Operaton's
-     * {@code CommandContext} (not mapped yet: the conversion throws {@code NotImplemented} naming it).
-     */
-    private static final class CommandExecutorFacade
-            implements CommandExecutor, Adapter<org.operaton.bpm.engine.impl.interceptor.CommandExecutor> {
-
-        private final org.operaton.bpm.engine.impl.interceptor.CommandExecutor delegate;
-
-        CommandExecutorFacade(org.operaton.bpm.engine.impl.interceptor.CommandExecutor delegate) {
-            this.delegate = delegate;
-        }
-
-        @Override
-        public org.operaton.bpm.engine.impl.interceptor.CommandExecutor unwrap() {
-            return delegate;
-        }
-
-        @Override
-        public <T> T execute(Command<T> command) {
-            Objects.requireNonNull(command, "command");
-            try {
-                return delegate.execute(commandContext -> {
-                    try {
-                        return command.execute(Bridge.toForeign(commandContext, CommandContext.class));
-                    } catch (RuntimeException foreignError) {
-                        throw (RuntimeException) Exceptions.toOperaton(foreignError);
-                    }
-                });
-            } catch (RuntimeException bridgeError) {
-                throw Exceptions.toForeign(bridgeError);
-            }
-        }
-
-        @Override
-        public boolean equals(Object other) {
-            return other instanceof Adapter<?> adapter && delegate.equals(adapter.unwrap());
-        }
-
-        @Override
-        public int hashCode() {
-            return delegate.hashCode();
-        }
-
-        @Override
-        public String toString() {
-            return "CommandExecutor[" + delegate + "]";
-        }
     }
 }

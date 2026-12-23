@@ -844,8 +844,11 @@ class BuildSelectionTest(unittest.TestCase):
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "bridge plugins")
         base = self.git("rev-parse", "HEAD").strip()
-        # plugins/cibseven-bridge is part of the repository copy the fixture starts from
-        bridges = ["plugins/cibseven-bridge", "plugins/demo-bridge", "plugins/other-bridge"]
+        # every plugins/*-bridge of the clone (the repository's own bridges and the two added above), not a list of
+        # main's: a bridge added to the repository must not break this test
+        bridges = sorted(str(m.parent.relative_to(self.dir)) for m in self.dir.glob("plugins/*-bridge/extension.yml"))
+        self.assertIn("plugins/demo-bridge", bridges)
+        self.assertIn("plugins/other-bridge", bridges)
         cases = [
             ("a source file", {"tools/bridge-generator/src/main/java/Generator.java": lambda t: t + "// x\n"}, bridges),
             ("a POM", {"tools/bridge-generator/pom.xml": lambda t: t + "\n"}, bridges),

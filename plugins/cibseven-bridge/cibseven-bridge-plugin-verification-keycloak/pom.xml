@@ -35,6 +35,50 @@
       <artifactId>operaton-engine</artifactId>
       <scope>provided</scope>
     </dependency>
+    <!-- the released CIB seven Keycloak identity provider; the foreign engine is excluded (the extension declares it
+         provided, its Spring Boot test starter test scope: neither reaches this module, the exclusions keep it so) -->
+    <dependency>
+      <groupId>org.cibseven.community.keycloak</groupId>
+      <artifactId>cibseven-keycloak</artifactId>
+      <version>${cibseven-keycloak.version}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>org.cibseven.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.cibseven.bpm.springboot</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.slf4j</groupId>
+      <artifactId>slf4j-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>ch.qos.logback</groupId>
+      <artifactId>logback-classic</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.h2database</groupId>
+      <artifactId>h2</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-junit-jupiter</artifactId>
+      <scope>test</scope>
+      <exclusions>
+        <!-- docker-java-api pins jackson-annotations 2.20, older than the engine's databind (the FEEL engine fails with
+             NoClassDefFoundError JsonSerializeAs): the engine's own annotations line must win, per Operaton minor -->
+        <exclusion>
+          <groupId>com.fasterxml.jackson.core</groupId>
+          <artifactId>jackson-annotations</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>

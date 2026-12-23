@@ -33,7 +33,8 @@ import org.slf4j.LoggerFactory;
  * <p>Add it to the engine's plugin list and give it the CIB seven plugins ({@link #setForeignPlugins}). At
  * {@code preInit} it registers the parse and transform listeners that swap CIB seven delegates in deployed processes
  * and cases, then runs each CIB seven plugin's {@code preInit} with the CIB seven view of the configuration; at
- * {@code postInit} it lets method expressions pass Operaton objects to CIB seven-typed parameters, then runs each
+ * {@code postInit} it lets method expressions pass Operaton objects to CIB seven-typed parameters, registers the CIB
+ * seven connectors in Operaton's connector registry (with the bridge's connect module on the class path), then runs each
  * plugin's {@code postInit}; at {@code postProcessEngineBuild} each plugin gets the CIB seven view of the engine.
  *
  * <p>The plugin instance keeps no per-engine state: one instance may serve several engines, and several instances
@@ -88,6 +89,9 @@ public class CibsevenBridgePlugin extends AbstractProcessEnginePlugin {
     @Override
     public void postInit(ProcessEngineConfigurationImpl configuration) {
         installExpressionFactory(configuration);
+        // after every plugin's preInit (Operaton's connect plugin reloads the registry there), before the engine is
+        // built: a job or process instance the new engine runs at once finds the CIB seven connectors
+        registerForeignConnectors();
         EngineWiring wiring = EngineWiring.installedOn(configuration);
         for (org.cibseven.bpm.engine.impl.cfg.ProcessEnginePlugin plugin : foreignPlugins) {
             if (wiring.firstRun(EngineWiring.Phase.POST_INIT, plugin)) {
@@ -98,7 +102,6 @@ public class CibsevenBridgePlugin extends AbstractProcessEnginePlugin {
 
     @Override
     public void postProcessEngineBuild(ProcessEngine processEngine) {
-        registerForeignConnectors();
         EngineWiring wiring = EngineWiring.installedOn(
                 (ProcessEngineConfigurationImpl) processEngine.getProcessEngineConfiguration());
         for (org.cibseven.bpm.engine.impl.cfg.ProcessEnginePlugin plugin : foreignPlugins) {

@@ -7,6 +7,11 @@ import io.github.kthoms.operaton.plugin.cibsevenbridge.core.NotImplemented;
 import java.io.Serializable;
 import org.cibseven.bpm.engine.query.QueryProperty;
 
+/**
+ * One ordering of a query: the property, its direction and an optional relation (as in CIB seven). Relation conditions
+ * are not backed: {@code hasRelationConditions}, {@code getRelationConditionsString} and {@code isContainedProperty}
+ * throw {@code NotImplemented}.
+ */
 public class QueryOrderingProperty implements Serializable {
     public static final String RELATION_CASE_DEFINITION = "case-definition";
 
@@ -25,27 +30,29 @@ public class QueryOrderingProperty implements Serializable {
     protected String relation;
 
     public QueryOrderingProperty() {
-        throw NotImplemented.of(QueryOrderingProperty.class, "<init>");
+        // the fields are set through the setters
     }
 
     public QueryOrderingProperty(String relation, QueryProperty queryProperty) {
-        throw NotImplemented.of(QueryOrderingProperty.class, "<init>");
+        this.relation = relation;
+        this.queryProperty = queryProperty;
     }
 
     public QueryOrderingProperty(QueryProperty queryProperty, Direction direction) {
-        throw NotImplemented.of(QueryOrderingProperty.class, "<init>");
+        this.queryProperty = queryProperty;
+        this.direction = direction;
     }
 
     public Direction getDirection() {
-        throw NotImplemented.of(QueryOrderingProperty.class, "getDirection");
+        return direction;
     }
 
     public QueryProperty getQueryProperty() {
-        throw NotImplemented.of(QueryOrderingProperty.class, "getQueryProperty");
+        return queryProperty;
     }
 
     public String getRelation() {
-        throw NotImplemented.of(QueryOrderingProperty.class, "getRelation");
+        return relation;
     }
 
     public String getRelationConditionsString() {
@@ -61,18 +68,19 @@ public class QueryOrderingProperty implements Serializable {
     }
 
     public void setDirection(Direction direction) {
-        throw NotImplemented.of(QueryOrderingProperty.class, "setDirection");
+        this.direction = direction;
     }
 
     public void setQueryProperty(QueryProperty queryProperty) {
-        throw NotImplemented.of(QueryOrderingProperty.class, "setQueryProperty");
+        this.queryProperty = queryProperty;
     }
 
     public void setRelation(String relation) {
-        throw NotImplemented.of(QueryOrderingProperty.class, "setRelation");
+        this.relation = relation;
     }
 
     public String toString() {
-        throw NotImplemented.of(QueryOrderingProperty.class, "toString");
+        return "QueryOrderingProperty[relation=" + relation + ", queryProperty=" + queryProperty + ", direction="
+                + direction + "]";
     }
 }

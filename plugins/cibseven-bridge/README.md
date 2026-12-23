@@ -103,9 +103,15 @@ behaviours and listeners it subclasses or rebuilds (`ClassDelegate*`, `DelegateE
 `HumanTaskActivityBehavior`), `ClassDelegateUtil`, `ReflectUtil` and `ClassLoaderUtil` (instantiating delegate
 classes as the engine does, and looking them up at deployment with the engine's class loaders without initializing them), and `JuelExpressionManager` (its expression factory is wrapped so method expressions pass CIB seven
 arguments; the current factory is read from its protected `expressionFactory` field, which has no getter, by
-reflection; the engine fails to start, naming the field, where that read is refused).
+reflection; the engine fails to start, naming the field, where that read is refused). A CIB seven identity provider
+(`setIdentityProviderSessionFactory`) adds the identity types: Operaton's `ReadOnlyIdentityProvider`, whose queries
+the bridge implements as subclasses of Operaton's `UserQueryImpl`, `GroupQueryImpl` and `TenantQueryImpl` that copy
+the criteria, the paging (`Page`, `AbstractQuery`) and the orderings (`QueryOrderingProperty`, `Direction`, the
+`*QueryProperty` constants) onto the provider's own query; the entities a provider builds (`UserEntity`,
+`GroupEntity`, `AuthorizationEntity`), the `AuthorizationManager` of the command context, `IdentityProviderException`
+and `QueryMaxResultsLimitUtil` (the engine's query result limit on a CIB seven query, as in CIB seven).
 
-- `org.operaton.bpm.engine.impl`: `ProcessEngineImpl`
+- `org.operaton.bpm.engine.impl`: `AbstractQuery`, `Direction`, `GroupQueryImpl`, `GroupQueryProperty`, `Page`, `ProcessEngineImpl`, `QueryOrderingProperty`, `TenantQueryImpl`, `TenantQueryProperty`, `UserQueryImpl`, `UserQueryProperty`
 - `org.operaton.bpm.engine.impl.bpmn.behavior`: `CallActivityBehavior`, `ClassDelegateActivityBehavior`, `ServiceTaskDelegateExpressionActivityBehavior`, `ServiceTaskJavaDelegateActivityBehavior`, `UserTaskActivityBehavior`
 - `org.operaton.bpm.engine.impl.bpmn.listener`: `ClassDelegateExecutionListener`, `DelegateExpressionExecutionListener`
 - `org.operaton.bpm.engine.impl.bpmn.parser`: `BpmnParse`, `BpmnParseListener`, `FieldDeclaration`
@@ -120,14 +126,14 @@ reflection; the engine fails to start, naming the field, where that read is refu
 - `org.operaton.bpm.engine.impl.el`: `Expression`, `ExpressionManager`, `FixedValue`, `JuelExpressionManager`
 - `org.operaton.bpm.engine.impl.errorcode`: `BuiltinExceptionCode`
 - `org.operaton.bpm.engine.impl.event`: `EventHandler`
-- `org.operaton.bpm.engine.impl.identity`: `Authentication`, `ReadOnlyIdentityProvider`
+- `org.operaton.bpm.engine.impl.identity`: `Authentication`, `IdentityProviderException`, `ReadOnlyIdentityProvider`
 - `org.operaton.bpm.engine.impl.interceptor`: `Command`, `CommandContext`, `CommandExecutor`, `Session`, `SessionFactory`
-- `org.operaton.bpm.engine.impl.persistence.entity`: `EventSubscriptionEntity`, `ProcessDefinitionEntity`
+- `org.operaton.bpm.engine.impl.persistence.entity`: `AuthorizationEntity`, `AuthorizationManager`, `EventSubscriptionEntity`, `GroupEntity`, `ProcessDefinitionEntity`, `UserEntity`
 - `org.operaton.bpm.engine.impl.pvm.delegate`: `ActivityBehavior`, `ActivityExecution`
 - `org.operaton.bpm.engine.impl.pvm.process`: `ActivityImpl`, `ScopeImpl`, `TransitionImpl`
 - `org.operaton.bpm.engine.impl.task`: `TaskDefinition`
 - `org.operaton.bpm.engine.impl.task.listener`: `ClassDelegateTaskListener`, `DelegateExpressionTaskListener`
-- `org.operaton.bpm.engine.impl.util`: `ClassDelegateUtil`, `ClassLoaderUtil`, `EnsureUtil`, `ReflectUtil`
+- `org.operaton.bpm.engine.impl.util`: `ClassDelegateUtil`, `ClassLoaderUtil`, `EnsureUtil`, `QueryMaxResultsLimitUtil`, `ReflectUtil`
 - `org.operaton.bpm.engine.impl.util.xml`: `Element`
 - `org.operaton.bpm.engine.impl.variable`: `VariableDeclaration`
 - `org.operaton.bpm.engine.impl.variable.listener`: `ClassDelegateCaseVariableListener`, `DelegateExpressionCaseVariableListener`

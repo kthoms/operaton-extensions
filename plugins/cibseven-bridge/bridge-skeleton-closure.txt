@@ -2,8 +2,6 @@ org.cibseven.bpm.application.ProcessApplicationReference declaration (org.cibsev
 org.cibseven.bpm.application.ProcessApplicationRegistration declaration (org.cibseven.bpm.engine.ManagementService#registerProcessApplication(java.lang.String,org.cibseven.bpm.application.ProcessApplicationReference))
 org.cibseven.bpm.dmn.engine.DmnDecisionResult declaration (org.cibseven.bpm.engine.dmn.DecisionsEvaluationBuilder#evaluate())
 org.cibseven.bpm.dmn.engine.DmnDecisionTableResult declaration (org.cibseven.bpm.engine.DecisionService#evaluateDecisionTableById(java.lang.String,java.util.Map))
-org.cibseven.bpm.engine.impl.AbstractQuery referenced (referenced by the extensions)
-org.cibseven.bpm.engine.impl.Page referenced (referenced by the extensions)
 org.cibseven.bpm.engine.impl.ProcessDefinitionQueryImpl declaration (org.cibseven.bpm.engine.repository.ProcessDefinitionQuery#processDefinitionKeysIn(java.lang.String[]))
 org.cibseven.bpm.engine.impl.cfg.StandaloneProcessEngineConfiguration declaration (supertype of org.cibseven.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration)
 org.cibseven.bpm.engine.impl.cmmn.behavior.CmmnActivityBehavior referenced (referenced by the extensions)

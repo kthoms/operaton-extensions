@@ -58,6 +58,7 @@ public final class HandwrittenRegistrations {
                 o -> Resources.valueOf(((Enum<?>) o).name()),
                 f -> org.operaton.bpm.engine.authorization.Resources.valueOf(((Enum<?>) f).name()));
         registerEngineFacades();
+        registerCommandFacades();
         // last: a type mapped above (or by the generated registrations) and still listed fails here, naming the entry
         registerNotYetMapped();
     }
@@ -91,6 +92,54 @@ public final class HandwrittenRegistrations {
                             "no bridge mapping from " + f.getClass().getName()
                                     + " to an Operaton ProcessEngineImpl: only the bridge facade converts");
                 });
+    }
+
+    /**
+     * The command-level facades a CIB seven extension reaches from a command: the command context
+     * ({@code Context.getCommandContext()}, the argument of a CIB seven command or query), its authorization manager,
+     * and the command executor ({@code getCommandExecutorTxRequired()}, which runs CIB seven commands as Operaton
+     * commands). CIB seven objects of the two classes cannot be built (their constructors throw
+     * {@link NotImplemented}) and a CIB seven command executor of an extension's own has no Operaton counterpart, so
+     * the reverse direction only unwraps facades, which {@link Bridge} does before the function is reached.
+     */
+    private static void registerCommandFacades() {
+        Bridge.register(
+                org.cibseven.bpm.engine.impl.interceptor.CommandContext.class,
+                org.operaton.bpm.engine.impl.interceptor.CommandContext.class,
+                o -> new org.cibseven.bpm.engine.impl.interceptor.bridge.CommandContextFacade(
+                        (org.operaton.bpm.engine.impl.interceptor.CommandContext) o),
+                f -> {
+                    throw new IllegalStateException(
+                            "no bridge mapping from " + f.getClass().getName()
+                                    + " to an Operaton CommandContext: only the bridge facade converts");
+                });
+        Bridge.register(
+                org.cibseven.bpm.engine.impl.persistence.entity.AuthorizationManager.class,
+                org.operaton.bpm.engine.impl.persistence.entity.AuthorizationManager.class,
+                o -> new org.cibseven.bpm.engine.impl.persistence.entity.bridge.AuthorizationManagerFacade(
+                        (org.operaton.bpm.engine.impl.persistence.entity.AuthorizationManager) o),
+                f -> {
+                    throw new IllegalStateException(
+                            "no bridge mapping from " + f.getClass().getName()
+                                    + " to an Operaton AuthorizationManager: only the bridge facade converts");
+                });
+        Bridge.register(
+                org.cibseven.bpm.engine.impl.interceptor.CommandExecutor.class,
+                org.operaton.bpm.engine.impl.interceptor.CommandExecutor.class,
+                o -> new org.cibseven.bpm.engine.impl.interceptor.bridge.CommandExecutorFacade(
+                        (org.operaton.bpm.engine.impl.interceptor.CommandExecutor) o),
+                f -> {
+                    throw new IllegalStateException("no bridge mapping from a CIB seven command executor of its own ("
+                            + f.getClass().getName() + ") to an Operaton CommandExecutor: only the bridge facade"
+                            + " converts");
+                });
+        Exceptions.register(
+                org.cibseven.bpm.engine.impl.identity.IdentityProviderException.class,
+                org.operaton.bpm.engine.impl.identity.IdentityProviderException.class,
+                (source, message, cause) ->
+                        new org.cibseven.bpm.engine.impl.identity.IdentityProviderException(message, cause),
+                (source, message, cause) ->
+                        new org.operaton.bpm.engine.impl.identity.IdentityProviderException(message, cause));
     }
 
     /**
@@ -235,7 +284,6 @@ public final class HandwrittenRegistrations {
             org.cibseven.bpm.engine.impl.pvm.process.ScopeImpl.class,
             org.cibseven.bpm.engine.impl.pvm.process.TransitionImpl.class,
             org.cibseven.bpm.engine.impl.util.xml.Element.class,
-            org.cibseven.bpm.engine.impl.interceptor.CommandContext.class,
             org.cibseven.bpm.engine.impl.persistence.entity.EventSubscriptionEntity.class,
             org.cibseven.bpm.engine.impl.persistence.entity.ProcessDefinitionEntity.class);
 
