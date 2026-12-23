@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 io.github.kthoms.operaton.connector.ldap.connect.LdapConnectorProviders$Search
 io.github.kthoms.operaton.connector.ldap.connect.LdapConnectorProviders$Read
 io.github.kthoms.operaton.connector.ldap.connect.LdapConnectorProviders$Add

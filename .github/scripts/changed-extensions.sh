@@ -2,7 +2,7 @@
 # Copyright the Operaton contributors.
 # SPDX-License-Identifier: Apache-2.0
 #
-# Usage: changed-extensions.sh <base-ref> <head-ref>
+# Usage: changed-extensions.sh [--skip-build-marker] <base-ref> <head-ref>
 #
 # Prints a JSON array of the extension paths (<kinds>/<name>) whose tree changed between the
 # merge base of <base-ref> and <head-ref>, and <head-ref>; e.g. ["connectors/kafka"].
@@ -25,6 +25,13 @@
 # the build reads (id, kind, buildSystem, compatibility) are unchanged. Those changes are checked
 # by the structure check of the changes job, not by a build.
 # Deleted extensions are not listed. See docs/conventions/repository-design.md#ci-buildyml.
+#
+# --skip-build-marker (build.yml passes it when the pull request title or the pushed head commit
+# message carries [skip-build]): when every changed file that would select a build changes only
+# its leading comment block (comment_only.py: a license header), nothing is selected. When one
+# of them changes anything else, or the check itself fails, the marker is ignored with a warning
+# and the selection is the one without it. comment_only.py is not a build input either (like
+# ext.py): its tests run in the changes job of every build.
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 
@@ -39,7 +46,9 @@ MAVEN_SCRIPTS_RE='^\.github/scripts/mvn-retry\.sh$'
 # extension.yml keys a build reads; a change to any other key needs no build
 BUILD_KEYS="id kind buildSystem compatibility"
 
-[ $# -eq 2 ] || die "usage: $0 <base-ref> <head-ref>"
+SKIP_MARKER=false
+if [ "${1:-}" = --skip-build-marker ]; then SKIP_MARKER=true; shift; fi
+[ $# -eq 2 ] || die "usage: $0 [--skip-build-marker] <base-ref> <head-ref>"
 BASE="$1"
 HEAD="$2"
 cd_repo_root
@@ -113,31 +122,44 @@ no_build_needed() {
 }
 
 SELECTED=""
+ALL_REASON=""  # set when a shared build input changed: every extension is selected
+BUILD_FILES=() # the changed files that select a build (what --skip-build-marker checks)
+all_for() { # <reason>: without the marker, select every extension now (nothing can add to that)
+  [ -n "$ALL_REASON" ] || ALL_REASON="$1"
+  [ "$SKIP_MARKER" = true ] || select_all "$1"
+}
 while IFS= read -r f; do
   [ -n "$f" ] || continue
   case "$f" in
     parent/* | compatibility/* | pom.xml | mvnw | mvnw.cmd | .mvn/* | .github/workflows/build.yml)
-      select_all "shared build input '$f' changed" ;;
+      BUILD_FILES+=("$f")
+      all_for "shared build input '$f' changed" ;;
     .github/scripts/*)
       if [[ "$f" =~ $BUILD_SCRIPTS_RE ]]; then
-        select_all "build script '$f' changed"
+        BUILD_FILES+=("$f")
+        all_for "build script '$f' changed"
       elif [[ "$f" =~ $CLIENT_SCRIPTS_RE ]]; then
+        BUILD_FILES+=("$f")
         SELECTED="$SELECTED
 $(clients_built_with other)"
       elif [[ "$f" =~ $MAVEN_SCRIPTS_RE ]]; then
+        BUILD_FILES+=("$f")
         SELECTED="$SELECTED
 $(printf '%s\n' "$ALL_EXTENSIONS" | grep -E '^(plugins|connectors)/' || true)
 $(clients_built_with maven)"
       fi ;;
     tools/rest-client/*)
       case "$f" in *.md) continue ;; esac
+      BUILD_FILES+=("$f")
       clients="$(clients_built_with other)" # on its own: a failure must not end in the filter's || true
       SELECTED="$SELECTED
 $(grep -E -- '-rest$' <<<"$clients" || true)" ;;
     clients/pom.xml)
+      BUILD_FILES+=("$f")
       SELECTED="$SELECTED
 $(clients_built_with maven)" ;;
     plugins/pom.xml | connectors/pom.xml)
+      BUILD_FILES+=("$f")
       kinds="${f%%/*}"
       SELECTED="$SELECTED
 $(printf '%s\n' "$ALL_EXTENSIONS" | grep "^$kinds/" || true)" ;;
@@ -146,6 +168,7 @@ $(printf '%s\n' "$ALL_EXTENSIONS" | grep "^$kinds/" || true)" ;;
       if no_build_needed "$ext" "$f"; then
         echo "$f: documentation or metadata only, no build needed" >&2
       elif grep -qxF "$ext" <<<"$ALL_EXTENSIONS"; then
+        BUILD_FILES+=("$f")
         SELECTED="$SELECTED
 $ext"
       fi ;;
@@ -154,4 +177,20 @@ done <<EOF
 $CHANGED
 EOF
 
+# [skip-build]: honoured only when every file that selects a build changes comments only. Fails
+# closed: a non-comment change (exit 1, each file reported) or a failing check (any other exit)
+# keeps the selection made above.
+if [ "$SKIP_MARKER" = true ] && [ ${#BUILD_FILES[@]} -gt 0 ]; then
+  if python3 "$SCRIPTS_DIR/comment_only.py" "$FROM" "$HEAD" "${BUILD_FILES[@]}"; then
+    msg="[skip-build] honoured: the ${#BUILD_FILES[@]} changed build inputs change their leading comment block only; no extension is built"
+    if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::notice::$msg" >&2; else echo "$msg" >&2; fi
+    echo '[]'
+    exit 0
+  else
+    rc=$?
+    [ "$rc" -eq 1 ] || warn "[skip-build] ignored: the comment-only check failed (exit $rc)"
+    warn "[skip-build] ignored: building as without the marker"
+  fi
+fi
+[ -z "$ALL_REASON" ] || select_all "$ALL_REASON"
 emit "$SELECTED"

@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_ColdChain" targetNamespace="http://operaton.org/extensions/mqtt/example">
   <bpmn:message id="Message_AlarmAcknowledged" name="alarm-acknowledged" />
   <bpmn:process id="cold-chain-reading" name="Cold-chain reading" isExecutable="true" operaton:historyTimeToLive="30">

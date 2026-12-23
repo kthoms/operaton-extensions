@@ -1,4 +1,7 @@
 #!/bin/sh
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Creates the topics and subscriptions of the example through the Pub/Sub REST API.
 #   init-pubsub.sh <base-url> <project>
 set -eu

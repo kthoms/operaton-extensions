@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Local services for running the example: docker compose up -d --wait
 # PostgreSQL on 5432; WireMock plays the Twilio Messages API on http://localhost:8090
 # (received messages: http://localhost:8090/__admin/requests).

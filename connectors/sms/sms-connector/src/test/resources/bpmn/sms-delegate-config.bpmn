@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_sms-delegate-config" targetNamespace="http://operaton.org/extensions/sms/test">
   <!-- Sends with the delegate through the provider configuration named by the variable cfg, immediately, and waits for the status under its own message name -->
   <bpmn:message id="reminderStatusConfig" name="ReminderStatusConfig"/>

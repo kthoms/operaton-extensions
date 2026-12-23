@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Creates demo-service-account.json: a throwaway RSA key in the shape of a Google service account key,
 # good only for the fake Google (WireMock) of compose.yaml. Needs openssl and python3.
 set -euo pipefail

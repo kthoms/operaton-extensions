@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Local services for running the example: docker compose up -d --wait
 # Starting these services accepts Microsoft's licence terms for SQL Server (or Azure SQL Edge) and the Service Bus
 # emulator on your behalf (ACCEPT_EULA below); see the README. The ports are published on 127.0.0.1 only: the emulator's

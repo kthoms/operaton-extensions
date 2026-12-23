@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Local services for running the example: docker compose -f example/compose.yaml up -d --wait
 # DynamoDB: LocalStack on http://localhost:4566 (throwaway credentials test/test), table "shipment-tracking" created at startup.
 services:

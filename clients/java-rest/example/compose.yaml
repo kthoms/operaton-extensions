@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # The engine the example talks to: docker compose -f example/compose.yaml up -d --wait
 # Image tag and Operaton version are the pin of the newest minor (compatibility/operaton-2.2/pom.xml).
 services:
