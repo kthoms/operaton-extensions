@@ -93,7 +93,7 @@ public final class FormEncoder {
                 flatten(operation, name + "[" + index++ + "]", element, out, depth + 1);
             }
         } else if (value instanceof CharSequence || value instanceof Number || value instanceof Boolean) {
-            out.add(new AbstractMap.SimpleImmutableEntry<>(name, scalar(value)));
+            out.add(new AbstractMap.SimpleImmutableEntry<>(name, scalar(operation, name, value)));
         } else {
             throw new StripeException(
                     operation + ": '" + name + "' holds a " + value.getClass().getSimpleName()
@@ -101,11 +101,17 @@ public final class FormEncoder {
         }
     }
 
-    private static String scalar(Object value) {
+    private static String scalar(String operation, String name, Object value) {
         if (value instanceof Boolean || value instanceof CharSequence) {
             return value.toString();
         }
         if (value instanceof BigDecimal decimal) {
+            long scale = decimal.scale();
+            long integerDigits = (long) decimal.precision() - scale;
+            if (Math.abs(scale) > 1000 || integerDigits > 1000) {
+                throw new StripeException(operation + ": '" + name
+                        + "' is a number whose plain text would exceed 1000 digits, the limit");
+            }
             return decimal.toPlainString();
         }
         if (value instanceof Double || value instanceof Float) {

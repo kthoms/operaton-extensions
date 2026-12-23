@@ -25,6 +25,25 @@ class FormEncoderTest {
     }
 
     @Test
+    void aNumberThatWouldExpandPastTheLimitIsRefusedWithoutExpandingIt() {
+        for (String text : new String[] {"1e500000000", "-1e500000000", "1e-500000000"}) {
+            org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(
+                    java.time.Duration.ofSeconds(1),
+                    () -> assertThatThrownBy(() -> flat("amount", new BigDecimal(text)))
+                            .as(text)
+                            .isInstanceOf(StripeException.class)
+                            .hasMessageContaining("'amount'")
+                            .hasMessageContaining("1000 digits")
+                            .hasMessageNotContaining("500000000"));
+        }
+    }
+
+    @Test
+    void aNumberOfExactlyTheLimitIsEncodedExactly() {
+        assertThat(flat("amount", new BigDecimal("1E+999"))).containsExactly("amount=1" + "0".repeat(999));
+    }
+
+    @Test
     void flattensMapsListsAndScalarsInBracketNotation() {
         Map<String, Object> price = new LinkedHashMap<>();
         price.put("currency", "eur");
