@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_key-signal-waiter" targetNamespace="http://operaton.org/extensions/stripe-billing/test">
+  <!-- Waits for the signal, then sends -->
+  <bpmn:signal id="sig" name="keySignal"/>
+  <bpmn:process id="key-signal-waiter" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:intermediateCatchEvent id="wait"><bpmn:signalEventDefinition signalRef="sig"/></bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="send" operaton:class="io.github.kthoms.operaton.connector.stripebilling.KeyProbe$Record"/>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="wait"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="wait" targetRef="send"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="send" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

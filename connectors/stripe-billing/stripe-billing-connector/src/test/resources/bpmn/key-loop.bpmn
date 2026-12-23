@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_key-loop" targetNamespace="http://operaton.org/extensions/stripe-billing/test">
+  <!-- Loop back via a gateway, 3 passes, in one job -->
+  <bpmn:process id="key-loop" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start" operaton:asyncBefore="true"/>
+    <bpmn:exclusiveGateway id="merge"/>
+    <bpmn:serviceTask id="send" operaton:class="io.github.kthoms.operaton.connector.stripebilling.KeyProbe$Record"/>
+    <bpmn:serviceTask id="bump" operaton:class="io.github.kthoms.operaton.connector.stripebilling.KeyProbe$Bump"/>
+    <bpmn:exclusiveGateway id="decide"/>
+    <bpmn:serviceTask id="fail" operaton:class="io.github.kthoms.operaton.connector.stripebilling.KeyProbe$Fail"/>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="merge"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="merge" targetRef="send"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="send" targetRef="bump"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="bump" targetRef="decide"/>
+    <bpmn:sequenceFlow id="again" sourceRef="decide" targetRef="merge"><bpmn:conditionExpression>${n &lt; 3}</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="done" sourceRef="decide" targetRef="fail"><bpmn:conditionExpression>${n &gt;= 3}</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f5" sourceRef="fail" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>
