@@ -1,0 +1,22 @@
+# Local services for running the example: docker compose up -d --wait
+# The BigQuery emulator (goccy/bigquery-emulator) on http://127.0.0.1:9050; the application creates the dataset
+# "sales" and its tables at startup (DemoData).
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: operaton
+      POSTGRES_USER: operaton
+      POSTGRES_PASSWORD: operaton
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U operaton"]
+      interval: 5s
+      retries: 10
+  bigquery-emulator:
+    image: ghcr.io/goccy/bigquery-emulator:0.6.6
+    command: ["--project=example-project", "--port=9050"]
+    ports:
+      - "127.0.0.1:9050:9050"
+    # no healthcheck: the image is minimal and has no shell tools; the emulator listens within a second of starting

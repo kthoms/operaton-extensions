@@ -1,0 +1,33 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      bigquery:
+        default-connection: reporting
+        connections:
+          reporting:
+            project-id: example-project
+            # The BigQuery emulator from compose.yaml: it checks no credentials. Against Google BigQuery drop
+            # endpoint and anonymous, set your project id and leave the credentials unset for Application Default
+            # Credentials (or set credentials-file), and delete DemoData.
+            endpoint: http://127.0.0.1:9050
+            anonymous: true
+            queries:
+              # a named query: the SQL is fixed here, the process only supplies the month as a parameter
+              monthly-totals: >-
+                SELECT CAST(COUNT(*) AS INT64) AS orders, CAST(IFNULL(SUM(amount), 0) AS STRING) AS total
+                FROM sales.orders
+                WHERE FORMAT_TIMESTAMP('%Y-%m', created) = @month
+example:
+  # creates the dataset and tables in the emulator, see DemoData
+  demo-data: true

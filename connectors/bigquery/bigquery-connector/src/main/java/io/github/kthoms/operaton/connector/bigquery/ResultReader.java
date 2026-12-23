@@ -1,0 +1,249 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.bigquery;
+
+import com.google.api.client.http.GenericUrl;
+import com.google.api.client.http.HttpRequest;
+import com.google.api.client.http.HttpRequestFactory;
+import com.google.api.client.http.HttpResponse;
+import com.google.api.client.http.HttpTransport;
+import com.google.auth.Credentials;
+import com.google.auth.http.HttpCredentialsAdapter;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
+import io.github.kthoms.operaton.connector.bigquery.internal.Rows;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Reads the rows of a finished query job through {@code jobs.getQueryResults} (documented at
+ * https://cloud.google.com/bigquery/docs/reference/rest/v2/jobs/getQueryResults). The SDK's own reader needs the job's
+ * anonymous destination table and holds a whole answer in memory; this one reads page by page, with an explicit
+ * deadline and a cap on the size of every answer, and works for queries without a destination table (statements
+ * that return no rows, emulators). Thread-safe: it keeps no state between calls.
+ */
+final class ResultReader {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ResultReader.class);
+
+    /** The most rows requested in one page. */
+    private static final int MAX_PAGE_ROWS = 10_000;
+
+    /** The smallest cap of one answer: 16 MiB, whatever the result cap is. */
+    private static final long MIN_RESPONSE_BYTES = 16L << 20;
+
+    private final HttpRequestFactory requests;
+    private final String baseUrl;
+    private final String project;
+    private final BigqueryConnectionConfig config;
+
+    ResultReader(
+            HttpTransport transport,
+            Credentials credentials /* null: none */,
+            String baseUrl,
+            BigqueryConnectionConfig config) {
+        // no credentials (an emulator): no authorization header
+        this.requests = credentials == null
+                ? transport.createRequestFactory()
+                : transport.createRequestFactory(new HttpCredentialsAdapter(credentials));
+        this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
+        this.project = config.getProjectId();
+        this.config = config;
+    }
+
+    /** What was read. */
+    record Result(List<Map<String, Object>> rows, boolean more, Long totalRows) {}
+
+    /**
+     * Reads at most {@code rowLimit} rows, and finds out whether there are more.
+     *
+     * @param location the location of the job, or {@code null}
+     */
+    Result read(String jobId, String location, int rowLimit, Deadline deadline) {
+        List<Map<String, Object>> rows = new ArrayList<>();
+        List<Rows.Column> columns = null;
+        Long totalRows = null;
+        String pageToken = null;
+        boolean more = false;
+        do {
+            int want = (int) Math.min(MAX_PAGE_ROWS, rowLimit + 1L - rows.size());
+            JsonObject page = page(jobId, location, want, pageToken, deadline);
+            if (totalRows == null
+                    && page.has("totalRows")
+                    && !page.get("totalRows").isJsonNull()) {
+                totalRows = Long.parseLong(page.get("totalRows").getAsString());
+            }
+            if (columns == null) {
+                columns = Rows.columns(
+                        page.has("schema") && page.get("schema").isJsonObject()
+                                ? page.getAsJsonObject("schema")
+                                : null);
+            }
+            if (page.has("rows") && page.get("rows").isJsonArray()) {
+                for (JsonElement row : page.getAsJsonArray("rows")) {
+                    if (rows.size() == rowLimit) {
+                        more = true;
+                        break;
+                    }
+                    rows.add(Rows.row(columns, row.getAsJsonObject()));
+                }
+            }
+            pageToken = page.has("pageToken") && !page.get("pageToken").isJsonNull()
+                    ? page.get("pageToken").getAsString()
+                    : null;
+            deadline.check("query", jobId, "reading the result rows");
+        } while (!more && pageToken != null && rows.size() <= rowLimit);
+        return new Result(rows, more, totalRows);
+    }
+
+    private JsonObject page(String jobId, String location, int maxResults, String pageToken, Deadline deadline) {
+        StringBuilder url = new StringBuilder(baseUrl)
+                .append("/bigquery/v2/projects/")
+                .append(encode(project))
+                .append("/queries/")
+                .append(encode(jobId))
+                .append("?maxResults=")
+                .append(maxResults)
+                .append("&formatOptions.useInt64Timestamp=true");
+        if (location != null) {
+            url.append("&location=").append(encode(location));
+        }
+        if (pageToken != null) {
+            url.append("&pageToken=").append(encode(pageToken));
+        }
+        long cap = Math.max(MIN_RESPONSE_BYTES, config.getMaxResultBytes() * 4);
+        int attempt = 0;
+        while (true) {
+            deadline.check("query", jobId, "reading the result rows");
+            Duration remaining = deadline.remaining();
+            String failure;
+            boolean retryable;
+            try {
+                HttpRequest request = requests.buildGetRequest(new GenericUrl(url.toString()));
+                request.setThrowExceptionOnExecuteError(false);
+                request.setNumberOfRetries(0);
+                request.setConnectTimeout(
+                        (int) Math.min(config.getConnectTimeout().toMillis(), remaining.toMillis()));
+                request.setReadTimeout((int) Math.min(config.getReadTimeout().toMillis(), remaining.toMillis()));
+                HttpResponse response = request.execute();
+                try {
+                    int status = response.getStatusCode();
+                    String body = read(response, cap, jobId);
+                    if (status / 100 == 2) {
+                        return parse(body, jobId);
+                    }
+                    failure = "HTTP " + status + errorDetail(body);
+                    retryable = status == 408 || status == 429 || status / 100 == 5;
+                } finally {
+                    response.disconnect();
+                }
+            } catch (IOException e) {
+                failure = e.getClass().getSimpleName() + ": " + BigqueryConnection.redact(e.getMessage());
+                retryable = true;
+            }
+            if (!retryable || attempt >= config.getMaxRetries()) {
+                throw new BigqueryConnectorException(
+                        "query: reading the result rows of job " + jobId + " failed: " + failure);
+            }
+            long delay = Math.min(
+                    config.getRetryDelay().toMillis() << attempt,
+                    Math.max(1, deadline.remaining().toMillis() - 1));
+            attempt++;
+            LOG.warn(
+                    "BigQuery: reading the result rows of job {} failed ({}), attempt {} of {} after {} ms",
+                    jobId,
+                    failure,
+                    attempt,
+                    config.getMaxRetries(),
+                    delay);
+            try {
+                Thread.sleep(delay);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new BigqueryConnectorException(
+                        "query: interrupted while reading the result rows of job " + jobId, e);
+            }
+        }
+    }
+
+    /** Reads the whole answer, failing when it is longer than {@code cap} bytes. */
+    private static String read(HttpResponse response, long cap, String jobId) throws IOException {
+        try (InputStream in = response.getContent()) {
+            if (in == null) {
+                return "";
+            }
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buffer = new byte[8192];
+            long total = 0;
+            int n;
+            while ((n = in.read(buffer)) >= 0) {
+                total += n;
+                if (total > cap) {
+                    throw new BigqueryConnectorException("query: an answer with result rows of job " + jobId
+                            + " is longer than " + cap + " bytes; lower maxRows or select fewer or smaller columns");
+                }
+                out.write(buffer, 0, n);
+            }
+            return out.toString(StandardCharsets.UTF_8);
+        }
+    }
+
+    private static JsonObject parse(String body, String jobId) {
+        try {
+            JsonElement element = JsonParser.parseString(body);
+            if (!element.isJsonObject()) {
+                throw new BigqueryConnectorException(
+                        "query: the answer with result rows of job " + jobId + " is not a JSON object");
+            }
+            JsonObject object = element.getAsJsonObject();
+            if (object.has("jobComplete") && !object.get("jobComplete").getAsBoolean()) {
+                throw new BigqueryConnectorException(
+                        "query: BigQuery reports job " + jobId + " as not complete after it was done");
+            }
+            return object;
+        } catch (JsonParseException | IllegalStateException e) {
+            throw new BigqueryConnectorException(
+                    "query: the answer with result rows of job " + jobId + " is not valid JSON: " + e.getMessage(), e);
+        }
+    }
+
+    private static String errorDetail(String body) {
+        try {
+            JsonObject error = JsonParser.parseString(body).getAsJsonObject().getAsJsonObject("error");
+            StringBuilder detail = new StringBuilder();
+            if (error.has("errors") && error.getAsJsonArray("errors").size() > 0) {
+                JsonObject first = error.getAsJsonArray("errors").get(0).getAsJsonObject();
+                if (first.has("reason")) {
+                    detail.append(" reason=").append(first.get("reason").getAsString());
+                }
+                if (first.has("location")) {
+                    detail.append(" location=").append(first.get("location").getAsString());
+                }
+            }
+            if (error.has("message")) {
+                detail.append(": ")
+                        .append(BigqueryConnection.redact(error.get("message").getAsString()));
+            }
+            return detail.toString();
+        } catch (RuntimeException e) {
+            return " (the error body is not a BigQuery error)";
+        }
+    }
+
+    private static String encode(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
+    }
+}

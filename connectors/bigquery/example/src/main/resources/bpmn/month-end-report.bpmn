@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_month-end-report" targetNamespace="http://operaton.org/extensions/bigquery/example">
+  <bpmn:process id="month-end-report" name="Month-end report" isExecutable="true" operaton:historyTimeToLive="P7D">
+    <bpmn:startEvent id="start" name="Month closed"/>
+    <bpmn:serviceTask id="total" name="Total the month&#39;s orders" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="queryName">monthly-totals</operaton:inputParameter>
+            <operaton:inputParameter name="parameters">${reportData.parameters(month)}</operaton:inputParameter>
+            <operaton:outputParameter name="totalsJson">${rowsJson}</operaton:outputParameter>
+            <operaton:outputParameter name="queryJobId">${jobId}</operaton:outputParameter>
+            <operaton:outputParameter name="bytesBilled">${bytesBilled}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>bigquery-query</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="record" name="Record the report" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="dataset">sales</operaton:inputParameter>
+            <operaton:inputParameter name="table">${execution.hasVariable('auditTable') ? auditTable : 'audit'}</operaton:inputParameter>
+            <operaton:inputParameter name="rows">${reportData.auditRows(month, totalsJson)}</operaton:inputParameter>
+            <operaton:outputParameter name="recordedRows">${insertedRows}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>bigquery-insert</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end" name="Report recorded"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="total"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="total" targetRef="record"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="record" targetRef="end"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="month-end-report">
+      <bpmndi:BPMNShape id="start_di" bpmnElement="start"><dc:Bounds x="152" y="102" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="135" y="145" width="70" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="total_di" bpmnElement="total"><dc:Bounds x="240" y="80" width="120" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="record_di" bpmnElement="record"><dc:Bounds x="420" y="80" width="120" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="end_di" bpmnElement="end"><dc:Bounds x="602" y="102" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="580" y="145" width="80" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f0_di" bpmnElement="f0"><di:waypoint x="188" y="120"/><di:waypoint x="240" y="120"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1"><di:waypoint x="360" y="120"/><di:waypoint x="420" y="120"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2"><di:waypoint x="540" y="120"/><di:waypoint x="602" y="120"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
