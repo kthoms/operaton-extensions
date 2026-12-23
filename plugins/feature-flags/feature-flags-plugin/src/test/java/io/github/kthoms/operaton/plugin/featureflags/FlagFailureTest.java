@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.plugin.featureflags;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -20,6 +21,7 @@ import dev.openfeature.sdk.providers.memory.Flag;
 import dev.openfeature.sdk.providers.memory.InMemoryProvider;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -169,6 +171,87 @@ class FlagFailureTest {
                 .hasStackTraceContaining("flag service down at start")
                 .rootCause()
                 .isSameAs(FailingInitProvider.CAUSE);
+    }
+
+    /** An InMemoryProvider whose initialize blocks until the latch is released, like a flag service still connecting. */
+    static final class SlowInitProvider extends InMemoryProvider {
+        final CountDownLatch release = new CountDownLatch(1);
+
+        SlowInitProvider() {
+            super(Map.of(
+                    "k",
+                    Flag.<Boolean>builder()
+                            .variant("v", false)
+                            .defaultVariant("v")
+                            .build()));
+        }
+
+        @Override
+        public void initialize(EvaluationContext evaluationContext) throws Exception {
+            release.await();
+            super.initialize(evaluationContext);
+        }
+    }
+
+    /**
+     * A provider the application binds itself with the non-awaiting {@code setProvider(domain, provider)} does not hold
+     * the engine start: evaluations fall back with a WARN naming the not-yet-initialized state until it is ready.
+     */
+    @Test
+    void aProviderBoundByTheApplicationThatIsNotReadyYetYieldsTheDefaultUntilItIsReady() {
+        String domain = "late-" + java.util.UUID.randomUUID();
+        SlowInitProvider slow = new SlowInitProvider();
+        OpenFeatureAPI.getInstance().setProvider(domain, slow);
+        try {
+            FeatureFlagsPlugin plugin = new FeatureFlagsPlugin();
+            plugin.setDomain(domain);
+            ProcessEngine engine = engines.start(plugin);
+            Engines.deploy(engine, "route", Engines.gateway("route", "${flag('k', true)}"));
+
+            String id = engine.getRuntimeService()
+                    .startProcessInstanceByKey("route")
+                    .getId();
+
+            assertThat(Engines.activeTask(engine, id)).isEqualTo("yes");
+            assertThat(log.list).hasSize(1);
+            ILoggingEvent event = log.list.get(0);
+            assertThat(event.getLevel()).isEqualTo(Level.WARN);
+            assertThat(event.getFormattedMessage()).contains("'k'").contains("default value true");
+            assertThat(event.getThrowableProxy().getMessage()).containsIgnoringCase("not yet initialized");
+
+            slow.release.countDown();
+            await().atMost(java.time.Duration.ofSeconds(10)).untilAsserted(() -> {
+                String next = engine.getRuntimeService()
+                        .startProcessInstanceByKey("route")
+                        .getId();
+                assertThat(Engines.activeTask(engine, next)).isEqualTo("no");
+            });
+        } finally {
+            slow.release.countDown();
+        }
+    }
+
+    /** The same binding with a provider whose initialize throws: the engine starts, evaluations fall back with a WARN. */
+    @Test
+    void aProviderBoundByTheApplicationThatFailsToInitializeYieldsTheDefaultAndAWarning() {
+        String domain = "broken-init-" + java.util.UUID.randomUUID();
+        OpenFeatureAPI.getInstance().setProvider(domain, new FailingInitProvider());
+        FeatureFlagsPlugin plugin = new FeatureFlagsPlugin();
+        plugin.setDomain(domain);
+        ProcessEngine engine = engines.start(plugin);
+        Engines.deploy(engine, "route", Engines.gateway("route", "${flag('k', true)}"));
+
+        await().atMost(java.time.Duration.ofSeconds(10)).untilAsserted(() -> {
+            log.list.clear();
+            String id = engine.getRuntimeService()
+                    .startProcessInstanceByKey("route")
+                    .getId();
+            assertThat(Engines.activeTask(engine, id)).isEqualTo("yes");
+            assertThat(log.list).hasSize(1);
+            assertThat(log.list.get(0).getLevel()).isEqualTo(Level.WARN);
+            assertThat(log.list.get(0).getFormattedMessage()).contains("'k'").contains("default value true");
+            assertThat(log.list.get(0).getThrowableProxy().getMessage()).containsIgnoringCase("not yet initialized");
+        });
     }
 
     @Test

@@ -23,14 +23,14 @@ import org.slf4j.LoggerFactory;
  * <p>The type of the default selects the flag type (boolean, string, number, map or list), the evaluation context
  * comes from the current execution (business key as targeting key, process definition key and id, process instance
  * id, tenant id and the process variables named in {@link #setContextVariables}). A flag that cannot be evaluated
- * (unknown, wrong type, provider error) yields the default and a WARN with the cause; this is the one deliberate
+ * (unknown, wrong type, provider error, provider not yet initialized) yields the default and a WARN with the cause; this is the one deliberate
  * fallback of the plugin, it is what OpenFeature's contract and the use case "keep running when the flag service is
  * down" ask for. That fallback is for evaluation time only: a provider <em>handed to the plugin</em>
  * ({@link #setProvider}, {@link #setProviderClass}, the Spring Boot starter's bean) is awaited at engine start
  * ({@code setProviderAndWait}) and must initialize, or the engine refuses to start. A provider the application binds
- * itself ({@code OpenFeatureAPI.setProvider(domain, provider)} in its own code) is not awaited by the plugin;
- * evaluations fall back with a WARN until it is ready, which is the way to start the engine while the flag service is
- * down.
+ * itself ({@code OpenFeatureAPI.setProvider(domain, provider)} in its own code) is not awaited by the plugin: the
+ * engine starts and evaluations fall back with a WARN ("provider not yet initialized") until it is ready (one that
+ * fails to initialize stays in that state), which is the way to start the engine while the flag service is down.
  *
  * <p>The client belongs to a <em>domain</em> of the OpenFeature API (default {@value #DEFAULT_DOMAIN}); the plugin
  * never sets the global default provider. The provider comes from {@link #setProvider} or {@link #setProviderClass},
