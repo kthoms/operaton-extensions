@@ -105,12 +105,15 @@ class DocusignConnectHandlerTest extends AbstractEngineTest {
 
     @Test
     void declinedAndVoidedEventsUseTheirOwnMessage() {
-        // the waiter only waits for 'completed': declined finds no execution, and the history knows the envelope
+        // the waiter only waits for 'completed': declined finds no execution; the instance is at the catch event of
+        // another outcome of this envelope, so a redelivery cannot help: acknowledged, not correlated
         ProcessInstance instance = waiting(ENVELOPE);
         DocusignConnectHandler.Response declined =
                 deliver(HMAC_KEY, TestSupport.event("envelope-declined", ENVELOPE, now()));
         assertThat(declined.status()).isEqualTo(200);
-        assertThat(declined.body()).contains("duplicate");
+        assertThat(declined.body()).contains("not_awaited");
+        assertThat(engine.getRuntimeService().getVariable(instance.getId(), "docusignEnvelopeStatus"))
+                .isNull();
         assertThat(engine.getRuntimeService()
                         .createProcessInstanceQuery()
                         .processInstanceId(instance.getId())

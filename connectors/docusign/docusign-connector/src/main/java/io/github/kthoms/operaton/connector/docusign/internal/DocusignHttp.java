@@ -80,12 +80,9 @@ public final class DocusignHttp {
                 throw timedOut(deadline, cause);
             }
             if (cause instanceof IOException) {
-                throw new DocusignException(
-                        "docusign: the call failed: " + cause.getClass().getSimpleName() + " " + oneLine(cause),
-                        cause,
-                        true);
+                throw new DocusignException(failed(cause), cause, true);
             }
-            throw new DocusignException("docusign: the call failed: " + cause, cause);
+            throw new DocusignException(failed(cause), cause);
         }
     }
 
@@ -95,6 +92,13 @@ public final class DocusignHttp {
                         + " (request-timeout, or what was left of max-call-duration)",
                 cause,
                 true);
+    }
+
+    /** The message of a failed call: the cause's type and its cleaned, cut message, never its raw {@code toString()}. */
+    static String failed(Throwable cause) {
+        String message = oneLine(cause);
+        return "docusign: the call failed: " + cause.getClass().getSimpleName()
+                + (message.isEmpty() ? "" : " " + message);
     }
 
     /** The first line of the message, cut: a message from the network stack must not flood or forge a log line. */

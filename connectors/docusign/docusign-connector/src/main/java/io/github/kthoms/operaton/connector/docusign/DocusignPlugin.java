@@ -13,6 +13,9 @@ import org.operaton.bpm.engine.impl.cfg.CompositeProcessEnginePlugin;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin;
 import org.operaton.bpm.engine.impl.context.Context;
+import org.operaton.bpm.engine.impl.jobexecutor.JobExecutor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Hooks the DocuSign connector into a process engine: it gives the delegates of the package {@code
@@ -33,6 +36,8 @@ import org.operaton.bpm.engine.impl.context.Context;
  * <p>Thread-safe once the engine is built.
  */
 public class DocusignPlugin extends AbstractProcessEnginePlugin {
+
+    private static final Logger LOG = LoggerFactory.getLogger(DocusignPlugin.class);
 
     private DocusignConfig config;
     private Clock clock = Clock.systemUTC();
@@ -73,6 +78,30 @@ public class DocusignPlugin extends AbstractProcessEnginePlugin {
             throw new DocusignException("docusign: the DocusignPlugin has no configuration (setConfig)");
         }
         client = new DocusignClient(config, clock, sleeper);
+    }
+
+    /**
+     * Warns when {@code max-call-duration} reaches the job executor's lock time: a create call that outlives the lock
+     * lets another node run the job again while the first still runs, and both can miss the envelope in their lookup
+     * and create one each.
+     */
+    @Override
+    public void postInit(ProcessEngineConfigurationImpl configuration) {
+        JobExecutor jobExecutor = configuration.getJobExecutor();
+        if (jobExecutor == null) {
+            LOG.info(
+                    "DocuSign: the engine has no job executor; not comparing max-call-duration with the job lock time");
+            return;
+        }
+        long lock = jobExecutor.getLockTimeInMillis();
+        if (config.getMaxCallDuration().toMillis() >= lock) {
+            LOG.warn(
+                    "DocuSign: max-call-duration ({}) reaches the job executor's lock time ({} ms): a slow call can make"
+                            + " another node run the job again while it still runs and create a second envelope."
+                            + " Lower max-call-duration or raise the job executor's lockTimeInMillis",
+                    config.getMaxCallDuration(),
+                    lock);
+        }
     }
 
     @Override

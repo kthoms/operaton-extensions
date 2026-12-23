@@ -266,7 +266,7 @@ public final class DocusignClient {
             }
             DocusignHttp.Response response = http.exchange(builder.build(), maxBytes, deadline);
             if (response.status() == 401 && attempt == 0) {
-                invalidate(current);
+                invalidate(budget, current);
                 continue;
             }
             if (response.status() / 100 != 2) {
@@ -415,8 +415,26 @@ public final class DocusignClient {
         }
     }
 
-    private void invalidate(Session stale) {
-        sessionLock.lock();
+    /**
+     * Drops the token a 401 refused, waiting for the session lock no longer than the call has left: a thread that is
+     * getting a new token holds it for up to two requests, and an unbounded wait would pass {@code max-call-duration}.
+     */
+    private void invalidate(Budget budget, Session stale) {
+        Duration left = budget.attemptTimeout();
+        boolean locked;
+        try {
+            locked = sessionLock.tryLock(left.toNanos(), TimeUnit.NANOSECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new DocusignException("docusign: interrupted while waiting to drop a refused access token", e);
+        }
+        if (!locked) {
+            throw new DocusignException(
+                    "docusign: another call was still getting the access token after " + left
+                            + " (waiting to drop a token DocuSign refused with 401)",
+                    null,
+                    true);
+        }
         try {
             if (session == stale) {
                 session = null;

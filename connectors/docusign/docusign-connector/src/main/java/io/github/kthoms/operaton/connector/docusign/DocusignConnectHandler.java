@@ -15,19 +15,24 @@ import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.operaton.bpm.engine.HistoryService;
 import org.operaton.bpm.engine.RuntimeService;
+import org.operaton.bpm.engine.history.HistoricVariableInstance;
 import org.operaton.bpm.engine.impl.MessageCorrelationBuilderImpl;
 import org.operaton.bpm.engine.runtime.MessageCorrelationBuilder;
 import org.operaton.bpm.engine.runtime.MessageCorrelationResult;
+import org.operaton.bpm.engine.runtime.ProcessInstance;
+import org.operaton.bpm.engine.runtime.VariableInstance;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -41,11 +46,23 @@ import org.slf4j.LoggerFactory;
  * <p>Checks, in this order, each with its own status: body size (413), a signature header present (401), the HMAC of
  * the exact bytes against {@code X-DocuSign-Signature-1..n} for every configured key, compared in constant time
  * (403), JSON and envelope id (400), {@code generatedDateTime} inside the replay window (403). Nothing is parsed
- * before the signature is valid. A delivery for an envelope no waiting process instance holds is answered with 404 so
- * that DocuSign redelivers it, unless an instance with that envelope id ran already, which is a duplicate and answered
- * with 200. "Ran already" is read from the history (a historic variable instance): it needs history level {@code
- * activity} or higher and an instance that history cleanup has not removed; without it a late or duplicate event gets
- * 404 until {@code connect.tolerance} makes it a 403.
+ * before the signature is valid. When no execution waits for the envelope, the answer tells DocuSign whether to
+ * redeliver:
+ *
+ * <ul>
+ *   <li>a <b>running</b> process instance holds the envelope id but is not at the catch event yet (a user task, a
+ *       reminder, an async continuation before the gateway): 404 and a WARN, so that DocuSign redelivers the event
+ *       until the instance waits for it. When the instance already holds the event's status in the status variable,
+ *       the event was correlated before and this is a duplicate: 200. When it waits at catch events for the other
+ *       outcomes of the envelope only (for example {@code completed} but not {@code declined}), a redelivery cannot
+ *       help: 200 {@code not_awaited} and a WARN;
+ *   <li>only <b>ended</b> process instances held the envelope id: a late or duplicate event, 200. This is read from
+ *       the history (a historic variable instance and its finished historic process instance): it needs history level
+ *       {@code audit} or {@code full} and an instance that history cleanup has not removed;
+ *   <li>no instance holds it: 404, DocuSign redelivers (an event that overtook the create task's commit). Without
+ *       the history a late event of an ended instance is answered so too, until {@code connect.tolerance} makes it a
+ *       403.
+ * </ul>
  *
  * <p>Thread-safe. Plain engines call {@link #handle(Map, byte[])} from their own servlet or router; the Spring Boot
  * starter does it.
@@ -174,20 +191,115 @@ public final class DocusignConnectHandler {
                     results.size());
             return reply(200, "correlated", results.size() + " execution(s)");
         }
-        boolean known = historyService
-                        .createHistoricVariableInstanceQuery()
+        List<String> running =
+                runtimeService
+                        .createProcessInstanceQuery()
                         .variableValueEquals(envelopeIdVariable, envelopeId)
-                        .count()
-                > 0;
-        if (known) {
-            LOG.info(
-                    "DocuSign {} of envelope {}: no execution waits any more (duplicate or not awaited)",
+                        .list()
+                        .stream()
+                        .map(ProcessInstance::getId)
+                        .toList();
+        if (!running.isEmpty()) {
+            return runningButNotWaiting(status, envelopeId, event, running);
+        }
+        Set<String> holders = new HashSet<>();
+        for (HistoricVariableInstance variable : historyService
+                .createHistoricVariableInstanceQuery()
+                .variableValueEquals(envelopeIdVariable, envelopeId)
+                .list()) {
+            holders.add(variable.getProcessInstanceId());
+        }
+        if (holders.isEmpty()) {
+            LOG.warn(
+                    "DocuSign {} of envelope {}: no process instance holds this envelope id; DocuSign redelivers it",
                     sanitise(event),
                     envelopeId);
-            return reply(200, "duplicate", "no execution waits for this envelope any more");
+            return reply(404, "unknown_envelope", "no process instance waits for this envelope");
         }
-        LOG.warn("DocuSign {} of envelope {}: no process instance holds this envelope id", sanitise(event), envelopeId);
-        return reply(404, "unknown_envelope", "no process instance waits for this envelope");
+        long unfinished = historyService
+                .createHistoricProcessInstanceQuery()
+                .processInstanceIds(holders)
+                .unfinished()
+                .count();
+        if (unfinished > 0) {
+            // a running instance whose envelope id is not a process instance variable (a local variable of a scope):
+            // it may still reach the catch event, so the event must not be acknowledged
+            LOG.warn(
+                    "DocuSign {} of envelope {}: {} running process instance(s) hold this envelope id below the process"
+                            + " instance scope and none waits for it; answered 404 so that DocuSign redelivers it",
+                    sanitise(event),
+                    envelopeId,
+                    unfinished);
+            return reply(404, "not_waiting", "a running process instance holds this envelope but does not wait yet");
+        }
+        LOG.info(
+                "DocuSign {} of envelope {}: the process instance(s) holding it have ended (late or duplicate event)",
+                sanitise(event),
+                envelopeId);
+        return reply(200, "duplicate", "the process instances of this envelope have ended");
+    }
+
+    /**
+     * Running instances hold the envelope id, none waits: a duplicate when every one of them already holds this status
+     * (the event was correlated before), otherwise an event that came too early, answered 404 so DocuSign redelivers.
+     */
+    private Response runningButNotWaiting(String status, String envelopeId, String event, List<String> running) {
+        Set<String> correlated = new HashSet<>();
+        for (VariableInstance variable : runtimeService
+                .createVariableInstanceQuery()
+                .processInstanceIdIn(running.toArray(String[]::new))
+                .variableName(statusVariable)
+                .list()) {
+            if (variable.getProcessInstanceId().equals(variable.getExecutionId())
+                    && status.equals(variable.getValue())) {
+                correlated.add(variable.getProcessInstanceId());
+            }
+        }
+        if (correlated.containsAll(running)) {
+            LOG.info(
+                    "DocuSign {} of envelope {}: already correlated to the running process instance(s) {} (duplicate)",
+                    sanitise(event),
+                    envelopeId,
+                    running);
+            return reply(200, "duplicate", "already correlated");
+        }
+        List<String> pending =
+                running.stream().filter(id -> !correlated.contains(id)).toList();
+        if (pending.stream().allMatch(this::waitsForAnotherOutcome)) {
+            // at the catch events of this envelope, but the model awaits other outcomes only: a redelivery cannot help
+            LOG.warn(
+                    "DocuSign {} of envelope {}: the running process instance(s) {} wait for other DocuSign events of"
+                            + " this envelope, not for '{}{}'; acknowledged without correlation",
+                    sanitise(event),
+                    envelopeId,
+                    pending,
+                    messagePrefix,
+                    status);
+            return reply(200, "not_awaited", "the process instances of this envelope do not await this event");
+        }
+        LOG.warn(
+                "DocuSign {} of envelope {}: the running process instance(s) {} hold this envelope id but none waits at"
+                        + " the catch event yet; answered 404 so that DocuSign redelivers it",
+                sanitise(event),
+                envelopeId,
+                pending);
+        return reply(404, "not_waiting", "a running process instance holds this envelope but does not wait yet");
+    }
+
+    /** Whether the process instance waits at a catch event for one of the Connect messages (another outcome). */
+    private boolean waitsForAnotherOutcome(String processInstanceId) {
+        for (String outcome : EVENTS.values()) {
+            if (runtimeService
+                            .createEventSubscriptionQuery()
+                            .processInstanceId(processInstanceId)
+                            .eventType("message")
+                            .eventName(messagePrefix + outcome)
+                            .count()
+                    > 0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** All signature header values, by number; header names match case-insensitively. */

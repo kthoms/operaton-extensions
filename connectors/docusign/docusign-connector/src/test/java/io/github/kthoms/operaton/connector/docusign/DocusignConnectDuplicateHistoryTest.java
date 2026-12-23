@@ -23,7 +23,9 @@ import org.operaton.bpm.engine.runtime.MessageCorrelationBuilder;
 import org.operaton.bpm.model.bpmn.Bpmn;
 
 /**
- * The 200 answer for a duplicate Connect event comes from the history (a historic variable instance of the envelope id
+ * A Connect event that no execution waits for: a running instance that holds the envelope id but is not at the catch
+ * event gets 404 (redeliver) at every history level, unless it was correlated for that status already (200). For an
+ * ended instance the 200 answer for a duplicate comes from the history (a historic variable instance of the envelope id
  * variable), which the engine writes at history level {@code audit} and {@code full} only; at {@code activity} and
  * {@code none} a duplicate is answered with 404. The documented behaviour per history level, and the check of the engine's builder when the handler is
  * built.
@@ -51,6 +53,107 @@ class DocusignConnectDuplicateHistoryTest {
                                     .endEvent()
                                     .done())
                     .deploy();
+        }
+
+        /**
+         * The instance holds the envelope id but is in a user task before the catch event: the event is not lost
+         * (404, DocuSign redelivers), and the redelivery after the task correlates. Runtime state, so the same at every
+         * history level.
+         */
+        @Test
+        void anEventWhileTheInstanceIsInAUserTaskBeforeTheCatchEventIsRedeliveredNotAcknowledged() {
+            engine.getRepositoryService()
+                    .createDeployment()
+                    .addModelInstance(
+                            "prepared.bpmn",
+                            Bpmn.createExecutableProcess("prepared")
+                                    .operatonHistoryTimeToLive(1)
+                                    .startEvent()
+                                    .userTask("prepare")
+                                    .intermediateCatchEvent("waitPrepared")
+                                    .message("docusign-envelope-completed")
+                                    .userTask("archive")
+                                    .endEvent()
+                                    .done())
+                    .deploy();
+            String instance = engine.getRuntimeService()
+                    .startProcessInstanceByKey("prepared", Map.of("docusignEnvelopeId", ENVELOPE))
+                    .getId();
+            DocusignConnectHandler handler = plugin.connectHandler();
+
+            DocusignConnectHandler.Response early = deliver(handler, "envelope-completed");
+
+            assertThat(early.status()).isEqualTo(404);
+            assertThat(early.body()).contains("not_waiting");
+            assertThat(engine.getRuntimeService().getVariable(instance, "docusignEnvelopeStatus"))
+                    .isNull();
+
+            engine.getTaskService()
+                    .complete(engine.getTaskService()
+                            .createTaskQuery()
+                            .taskDefinitionKey("prepare")
+                            .singleResult()
+                            .getId());
+            DocusignConnectHandler.Response redelivered = deliver(handler, "envelope-completed");
+
+            assertThat(redelivered.status()).isEqualTo(200);
+            assertThat(redelivered.body()).contains("correlated");
+            assertThat(engine.getTaskService()
+                            .createTaskQuery()
+                            .taskDefinitionKey("archive")
+                            .count())
+                    .isOne();
+
+            // still running (in "archive"), already correlated for this status: a duplicate, not a redelivery loop
+            DocusignConnectHandler.Response duplicate = deliver(handler, "envelope-completed");
+            assertThat(duplicate.status()).isEqualTo(200);
+            assertThat(duplicate.body()).contains("duplicate");
+
+            // a different status for the same running instance was never correlated: redelivered, not swallowed
+            DocusignConnectHandler.Response other = deliver(handler, "envelope-voided");
+            assertThat(other.status()).isEqualTo(404);
+            assertThat(other.body()).contains("not_waiting");
+        }
+
+        /** An envelope id held below the process instance scope: the instance runs, so the event is not acknowledged. */
+        @Test
+        void anEventForAnEnvelopeIdHeldInAScopeOfARunningInstanceIsNotAcknowledged() {
+            engine.getRepositoryService()
+                    .createDeployment()
+                    .addModelInstance(
+                            "scoped.bpmn",
+                            Bpmn.createExecutableProcess("scoped")
+                                    .operatonHistoryTimeToLive(1)
+                                    .startEvent()
+                                    .subProcess("scope")
+                                    .embeddedSubProcess()
+                                    .startEvent()
+                                    .userTask("inside")
+                                    .endEvent()
+                                    .subProcessDone()
+                                    .endEvent()
+                                    .done())
+                    .deploy();
+            String instance = engine.getRuntimeService()
+                    .startProcessInstanceByKey("scoped")
+                    .getId();
+            String scope = engine.getRuntimeService()
+                    .createExecutionQuery()
+                    .processInstanceId(instance)
+                    .activityId("inside")
+                    .singleResult()
+                    .getId();
+            engine.getRuntimeService().setVariableLocal(scope, "docusignEnvelopeId", ENVELOPE);
+
+            DocusignConnectHandler.Response response = deliver(plugin.connectHandler(), "envelope-completed");
+
+            assertThat(response.status()).isEqualTo(404);
+        }
+
+        private static DocusignConnectHandler.Response deliver(DocusignConnectHandler handler, String event) {
+            byte[] body =
+                    TestSupport.event(event, ENVELOPE, Instant.now().toString()).getBytes(StandardCharsets.UTF_8);
+            return handler.handle(Map.of("X-DocuSign-Signature-1", List.of(TestSupport.sign(HMAC_KEY, body))), body);
         }
 
         @Test
