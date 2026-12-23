@@ -92,6 +92,8 @@ Shared engine or distribution: put `feature-flags-plugin-VERSION.jar`, the `sdk`
 
 JUEL has no map or list literals: an object default comes from a variable or a bean (`${flag('rollout', defaults).percent}`).
 
+Limits and failures: a map or list (a default, a context variable, a value the provider returns) may be nested at most 64 levels deep; a self-containing map is refused the same way. Your own default or variable beyond the limit fails the command with a `ProcessEngineException` naming it. A value the *provider* returns beyond the limit is a provider error: the default is used and one WARN is logged. The WARN of any failed evaluation names the flag key, the error code and the cause's class and message, never the default or a variable value; the stack trace is logged at DEBUG. The provider of one JVM is bound under a lock: two engines that bind different providers to one domain at the same time cannot both succeed, the later one fails to start. `providerClass` is loaded without initializing it and initialized only once it is a `FeatureProvider`.
+
 An integer default outside the 32-bit range is refused; write it with a decimal (`5000000000.0`). The default may not be `null`.
 
 ### Evaluation context
@@ -101,6 +103,8 @@ An integer default outside the 32-bit range is refused; write it with a decimal 
 | targeting key | the process business key (none when the instance has none) |
 | `businessKey`, `processDefinitionKey`, `processDefinitionId`, `processInstanceId`, `tenantId` | of the current execution, when set |
 | each name in `contextVariables` | the process variable of that name, when it exists; unset variables are left out of the context (the provider's rule decides what a missing attribute means) |
+
+> **Data protection.** The evaluation context leaves the engine: the provider receives it, and a SaaS provider (LaunchDarkly, Flagsmith, Unleash Cloud and the like) stores or processes it outside your infrastructure. By default it contains the targeting key and `businessKey` (the process business key, often a customer or order number, sometimes an e-mail address), `processDefinitionKey`, `processDefinitionId`, `processInstanceId` and `tenantId`. Every variable named in `contextVariables` sends its **value** to the provider as well, in every mode; never list a variable that holds personal data, a secret (a resolved `secret()` value included) or anything the provider may not see. The setting `contextAttributes` limits the built-in part: `all` (default, clear text), `hashed` (targeting key and built-in attributes as the lower case hex SHA-256 of their text, unsalted: the provider can still bucket by the targeting key but cannot read it; a guessable value such as a numeric order number can be recomputed, so this is pseudonymisation, not anonymisation) or `none` (no targeting key and no built-in attribute; percentage rollouts by targeting key then have nothing to bucket by). Flag values are trusted input from whoever edits flags in the flag service: do not let them drive URLs, scripts, class names or authorisation-relevant fields without validation.
 
 A variable can carry boolean, string, integer, long, decimal (`Double`, `Float`, `BigDecimal`; sent as a double), date (sent as an instant), map or list values; maps and lists must reach the plugin as `java.util.Map` and `java.util.List` objects (for example a transient variable), their entries follow the same rules. A map key must be text: a map with any other key fails the command (`process variable 'v' is a map with a key that is not text: 1`), and so does any other type, with the variable named. Variables are read from the execution the expression runs in, including parent scopes. Outside an execution (no process instance) and in a CMMN case execution the context is empty (no targeting key).
 
@@ -113,7 +117,8 @@ Plugin properties (setters of `FeatureFlagsPlugin`; text-only variants for `bpm-
 | `domain` | text | `operaton` | OpenFeature domain of the engine's client. Engines that use different providers need different domains; binding another provider to a domain that has one fails the engine start. |
 | `provider` | `FeatureProvider` | none | Provider to bind to the domain at engine start. |
 | `providerClass` | class name | none | Same, instantiated with the no-argument constructor; not together with `provider`. |
-| `contextVariables` / `contextVariablesText` | list / comma separated text | none | Process variables that become context attributes. Names must not be blank or one of the attributes above. |
+| `contextVariables` / `contextVariablesText` | list / comma separated text | none | Process variables that become context attributes. Names must not be blank or one of the attributes above. Their values are sent to the provider as they are. |
+| `contextAttributes` / `contextAttributesText` | `ContextAttributes` / text | `all` | What of the built-in attributes (targeting key, `businessKey`, `processDefinitionKey`, `processDefinitionId`, `processInstanceId`, `tenantId`) goes to the provider: `all` (clear text), `hashed` (SHA-256, see the data protection note above) or `none`. Other text fails the engine start. |
 
 Spring Boot (`operaton.extensions.plugin.feature-flags.*`):
 
@@ -122,6 +127,7 @@ Spring Boot (`operaton.extensions.plugin.feature-flags.*`):
 | `enabled` | boolean | `false` | Registers the plugin; only the value `true` switches it on. |
 | `domain` | text | `operaton` | Same as `domain`. |
 | `context-variables` | list | none | Same as `contextVariables`. |
+| `context-attributes` | `all`, `hashed`, `none` | `all` | Same as `contextAttributes`. |
 
 The provider is the single `FeatureProvider` bean, if there is one. Among several beans the `@Primary` one is chosen; several beans without a primary one fail the context start (`NoUniqueBeanDefinitionException`).
 

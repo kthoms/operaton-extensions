@@ -9,6 +9,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import dev.openfeature.sdk.FeatureProvider;
 import dev.openfeature.sdk.providers.memory.Flag;
 import dev.openfeature.sdk.providers.memory.InMemoryProvider;
+import io.github.kthoms.operaton.plugin.featureflags.ContextAttributes;
 import io.github.kthoms.operaton.plugin.featureflags.FeatureFlagsPlugin;
 import java.util.Map;
 import java.util.UUID;
@@ -69,6 +70,24 @@ class FeatureFlagsAutoConfigurationTest {
                     assertThat(plugin.getDomain()).isEqualTo("orders");
                     assertThat(plugin.getContextVariables()).containsExactly("country", "customerTier");
                 });
+    }
+
+    @Test
+    void contextAttributesDefaultsToAllAndBindsHashedAndNone() {
+        runner.withPropertyValues(PREFIX + "enabled=true")
+                .run(context -> assertThat(
+                                context.getBean(FeatureFlagsPlugin.class).getContextAttributes())
+                        .isEqualTo(ContextAttributes.ALL));
+        runner.withPropertyValues(PREFIX + "enabled=true", PREFIX + "context-attributes=hashed")
+                .run(context -> assertThat(
+                                context.getBean(FeatureFlagsPlugin.class).getContextAttributes())
+                        .isEqualTo(ContextAttributes.HASHED));
+        runner.withPropertyValues(PREFIX + "enabled=true", PREFIX + "context-attributes=none")
+                .run(context -> assertThat(
+                                context.getBean(FeatureFlagsPlugin.class).getContextAttributes())
+                        .isEqualTo(ContextAttributes.NONE));
+        runner.withPropertyValues(PREFIX + "enabled=true", PREFIX + "context-attributes=md5")
+                .run(context -> assertThat(context).hasFailed());
     }
 
     @Test

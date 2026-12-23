@@ -11,6 +11,7 @@ import dev.openfeature.sdk.OpenFeatureAPI;
 import dev.openfeature.sdk.exceptions.OpenFeatureError;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.slf4j.Logger;
@@ -19,6 +20,9 @@ import org.slf4j.LoggerFactory;
 /**
  * Registers the expression function {@code flag(key, default)}, backed by an OpenFeature client, in an engine:
  * {@code ${flag('new-pricing', false)}} in a gateway condition, a listener or a task expression.
+ *
+ * <p>Data protection: the evaluation context leaves the engine (SaaS providers receive it); {@link
+ * #setContextAttributes} limits the built-in attributes. See the README.
  *
  * <p>The type of the default selects the flag type (boolean, string, number, map or list), the evaluation context
  * comes from the current execution (business key as targeting key, process definition key and id, process instance
@@ -56,6 +60,7 @@ public class FeatureFlagsPlugin extends AbstractProcessEnginePlugin {
     private FeatureProvider provider;
     private String providerClass;
     private List<String> contextVariables = List.of();
+    private ContextAttributes contextAttributes = ContextAttributes.ALL;
     private volatile FlagEvaluator evaluator;
 
     /** Name of the OpenFeature domain of this engine's client; default {@value #DEFAULT_DOMAIN}. */
@@ -108,6 +113,24 @@ public class FeatureFlagsPlugin extends AbstractProcessEnginePlugin {
         setContextVariables(parsed);
     }
 
+    public ContextAttributes getContextAttributes() {
+        return contextAttributes;
+    }
+
+    /**
+     * What of the built-in context attributes (targeting key, business key, process and tenant ids) goes to the flag
+     * provider: {@link ContextAttributes#ALL} (default, clear text), {@link ContextAttributes#HASHED} or {@link
+     * ContextAttributes#NONE}. The {@link #setContextVariables} are sent as they are in every mode.
+     */
+    public void setContextAttributes(ContextAttributes contextAttributes) {
+        this.contextAttributes = Objects.requireNonNull(contextAttributes, "contextAttributes");
+    }
+
+    /** Same as {@link #setContextAttributes(ContextAttributes)} from text ({@code all}, {@code hashed}, {@code none}). */
+    public void setContextAttributesText(String contextAttributes) {
+        this.contextAttributes = ContextAttributes.parse(contextAttributes);
+    }
+
     @Override
     public void preInit(ProcessEngineConfigurationImpl configuration) {
         if (domain == null || domain.isBlank()) {
@@ -136,7 +159,7 @@ public class FeatureFlagsPlugin extends AbstractProcessEnginePlugin {
         EngineBinding.install(configuration);
         Client client = bindProvider();
         client.addHooks(new FlagLogHook());
-        evaluator = new FlagEvaluator(client, contextVariables);
+        evaluator = new FlagEvaluator(client, contextVariables, contextAttributes);
         LOG.info(
                 "feature-flags: flag() registered, OpenFeature domain '{}', context variables {}",
                 domain,
@@ -152,9 +175,20 @@ public class FeatureFlagsPlugin extends AbstractProcessEnginePlugin {
         return current;
     }
 
-    private Client bindProvider() {
+    /** Check and bind of the provider; package-private for the concurrency test. */
+    Client bindProvider() {
         OpenFeatureAPI api = OpenFeatureAPI.getInstance();
         FeatureProvider toBind = provider != null ? provider : instantiateProviderClass();
+        // The check and the bind are one step: OpenFeatureAPI is the JVM singleton that owns the domain registry, so
+        // its monitor is the lock that every engine of the JVM shares, without a static field of our own (static
+        // state would outlive the classloader scope of this plugin and need resetting). Otherwise two engines could
+        // both pass the check and the later bind would silently replace the earlier engine's provider.
+        synchronized (api) {
+            return bindProvider(api, toBind);
+        }
+    }
+
+    private Client bindProvider(OpenFeatureAPI api, FeatureProvider toBind) {
         FeatureProvider inDomain = api.getProvider(domain);
         boolean domainHasOwnProvider = inDomain != api.getProvider();
         if (toBind != null) {
@@ -188,12 +222,14 @@ public class FeatureFlagsPlugin extends AbstractProcessEnginePlugin {
             return null;
         }
         try {
-            Class<?> type =
-                    Class.forName(providerClass, true, Thread.currentThread().getContextClassLoader());
+            ClassLoader loader = Thread.currentThread().getContextClassLoader();
+            // Load without initializing, check the type, only then run the static initializer.
+            Class<?> type = Class.forName(providerClass, false, loader);
             if (!FeatureProvider.class.isAssignableFrom(type)) {
                 throw new IllegalArgumentException(
                         PREFIX + "providerClass " + providerClass + " is not a dev.openfeature.sdk.FeatureProvider");
             }
+            Class.forName(providerClass, true, loader);
             return (FeatureProvider) type.getDeclaredConstructor().newInstance();
         } catch (ReflectiveOperationException e) {
             throw new IllegalArgumentException(

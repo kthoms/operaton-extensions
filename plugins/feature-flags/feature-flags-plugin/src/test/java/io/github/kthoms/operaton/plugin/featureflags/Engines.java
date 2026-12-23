@@ -36,7 +36,9 @@ final class Engines implements AutoCloseable {
         configuration.getProcessEnginePlugins().add(plugin);
         customize.accept(configuration);
         ProcessEngine engine = configuration.buildProcessEngine();
-        engines.add(engine);
+        synchronized (engines) {
+            engines.add(engine);
+        }
         return engine;
     }
 

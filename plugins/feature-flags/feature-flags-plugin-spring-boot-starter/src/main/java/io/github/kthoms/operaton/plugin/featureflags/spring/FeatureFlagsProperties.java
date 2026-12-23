@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.plugin.featureflags.spring;
 
+import io.github.kthoms.operaton.plugin.featureflags.ContextAttributes;
 import io.github.kthoms.operaton.plugin.featureflags.FeatureFlagsPlugin;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,6 +28,9 @@ public class FeatureFlagsProperties {
 
     /** Names of process variables that become attributes of the evaluation context. */
     private List<String> contextVariables = new ArrayList<>();
+
+    /** What of the built-in evaluation context attributes goes to the provider: all, hashed or none. */
+    private ContextAttributes contextAttributes = ContextAttributes.ALL;
 
     public boolean isEnabled() {
         return enabled;
@@ -52,6 +56,14 @@ public class FeatureFlagsProperties {
         this.contextVariables = contextVariables;
     }
 
+    public ContextAttributes getContextAttributes() {
+        return contextAttributes;
+    }
+
+    public void setContextAttributes(ContextAttributes contextAttributes) {
+        this.contextAttributes = contextAttributes;
+    }
+
     /**
      * Maps the properties onto a new plugin; the values are only copied, validation is the
      * plugin's.
@@ -62,6 +74,7 @@ public class FeatureFlagsProperties {
         FeatureFlagsPlugin plugin = new FeatureFlagsPlugin();
         plugin.setDomain(domain);
         plugin.setContextVariables(contextVariables);
+        plugin.setContextAttributes(contextAttributes);
         return plugin;
     }
 }

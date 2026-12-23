@@ -75,8 +75,10 @@ class FlagFailureTest {
         assertThat(log.list).hasSize(1);
         ILoggingEvent event = log.list.get(0);
         assertThat(event.getLevel()).isEqualTo(Level.WARN);
-        assertThat(event.getFormattedMessage()).contains("'k'").contains("default value true");
-        assertThat(event.getThrowableProxy().getMessage()).contains("flag service unreachable");
+        assertThat(event.getFormattedMessage()).contains("'k'").contains("the default value is used");
+        assertThat(event.getFormattedMessage())
+                .contains("flag service unreachable")
+                .contains("java.lang.IllegalStateException");
     }
 
     @Test
@@ -216,8 +218,8 @@ class FlagFailureTest {
             assertThat(log.list).hasSize(1);
             ILoggingEvent event = log.list.get(0);
             assertThat(event.getLevel()).isEqualTo(Level.WARN);
-            assertThat(event.getFormattedMessage()).contains("'k'").contains("default value true");
-            assertThat(event.getThrowableProxy().getMessage()).containsIgnoringCase("not yet initialized");
+            assertThat(event.getFormattedMessage()).contains("'k'").contains("the default value is used");
+            assertThat(event.getFormattedMessage()).containsIgnoringCase("not yet initialized");
 
             slow.release.countDown();
             await().atMost(java.time.Duration.ofSeconds(10)).untilAsserted(() -> {
@@ -249,8 +251,8 @@ class FlagFailureTest {
             assertThat(Engines.activeTask(engine, id)).isEqualTo("yes");
             assertThat(log.list).hasSize(1);
             assertThat(log.list.get(0).getLevel()).isEqualTo(Level.WARN);
-            assertThat(log.list.get(0).getFormattedMessage()).contains("'k'").contains("default value true");
-            assertThat(log.list.get(0).getThrowableProxy().getMessage()).containsIgnoringCase("not yet initialized");
+            assertThat(log.list.get(0).getFormattedMessage()).contains("'k'").contains("the default value is used");
+            assertThat(log.list.get(0).getFormattedMessage()).containsIgnoringCase("not yet initialized");
         });
     }
 
