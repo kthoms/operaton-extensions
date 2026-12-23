@@ -173,9 +173,10 @@ Best-guess decisions (recorded for review):
 
 ### Internal API
 
-The connector uses these engine-internal (non-public) accessors, all in `Iso20022Connector`:
+The connector uses these engine-internal (non-public) types:
 
-- `Context.getProcessEngineConfiguration()` and `CompositeProcessEnginePlugin`: find the `Iso20022ConnectorPlugin` of the running engine, to read its limits.
-- `Context.getBpmnExecutionContext()`: reach the running activity for `documentVariable` and `resultVariable`.
+- `Iso20022ConnectorPlugin`: extends `AbstractProcessEnginePlugin` and receives `ProcessEngineConfigurationImpl` (`org.operaton.bpm.engine.impl.cfg`), the usual way a plugin registers itself.
+- `Iso20022Connector`: `Context.getProcessEngineConfiguration()` with `ProcessEngineConfigurationImpl`, `ProcessEnginePlugin` and `CompositeProcessEnginePlugin` find the `Iso20022ConnectorPlugin` of the running engine, to read its limits; `Context.getBpmnExecutionContext()` with `BpmnExecutionContext` reaches the running activity for `documentVariable` and `resultVariable`.
+- `Iso20022Connector`, `Iso20022Request`, `Iso20022Response`: the connector SPI base classes `AbstractConnector`, `AbstractRequestInvocation`, `AbstractConnectorRequest` and `AbstractConnectorResponse` (`org.operaton.connect.impl`), as every Operaton connector uses them.
 
 The tests exercise them on Operaton 2.0, 2.1 and 2.2.
