@@ -78,6 +78,7 @@
     <module>docusign</module>
     <module>stripe-billing</module>
     <module>open-banking</module>
+    <module>n8n</module>
     <module>push-notifications</module>
     <module>iso20022</module>
     <module>azure-eventhubs</module>
