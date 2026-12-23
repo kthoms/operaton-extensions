@@ -5,7 +5,6 @@
 package io.github.kthoms.operaton.plugin.cibsevenbridge;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -102,15 +101,17 @@ class ForeignCallbacksTest {
     }
 
     @Test
-    void aClassWhoseTypeIsMissingFailsTheDeployment() {
+    void aClassTheConfigurationLoaderCannotLinkIsLinkedByTheEngineLoaderLikeOperatonDoes() {
+        // ReflectUtil.loadClass tries the next class loader after a LinkageError: so does the bridge
         ProcessEngine engine = engine("linkage", new HidingLoader());
         try {
-            assertThatThrownBy(() -> BridgeEngines.deploy(
-                            engine, "linkage.bpmn", process("linkage", "reference.NeedsMissingType")))
-                    .hasMessage("ENGINE-01009 Error while parsing process. CIB seven bridge: class"
-                            + " reference.NeedsMissingType of element work cannot be linked at deployment, a type it"
-                            + " needs is missing: reference.MissingType; the CIB seven bridge does not provide it.")
-                    .hasStackTraceContaining("Caused by: java.lang.NoClassDefFoundError: reference/MissingType");
+            BridgeEngines.deploy(engine, "linkage.bpmn", process("linkage", "reference.NeedsMissingType"));
+
+            assertThat(engine.getRepositoryService()
+                            .createProcessDefinitionQuery()
+                            .processDefinitionKey("linkage")
+                            .count())
+                    .isEqualTo(1);
         } finally {
             engine.close();
         }

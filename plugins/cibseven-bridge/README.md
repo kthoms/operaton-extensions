@@ -336,9 +336,12 @@ the decision service (`foreign-references.txt` names the type and `ProcessEngine
 Other members that are not backed:
 
 - Writable CIB seven identity providers (`WritableIdentityProvider`): the engine fails at start with "not implemented in
-  the CIB seven bridge: writable identity providers"; only read-only providers (such as Keycloak) are backed.
-- A CIB seven class that links to a type the bridge does not provide fails its deployment, naming the missing type
-  (the class is loaded and linked when the process is deployed).
+  the CIB seven bridge: writable identity providers (<provider type>)"; only read-only providers (such as Keycloak) are backed.
+- A CIB seven class that none of the engine's class loaders can link (it needs a type the bridge does not provide)
+  fails its deployment with a
+  `ProcessEngineException` "CIB seven bridge: class <class> of element <id> cannot be linked at deployment, a type it
+  needs is missing: <type>; the CIB seven bridge does not provide it" (the class is loaded, without running its static
+  initializer, when the process is deployed; a class that cannot be found at all is left to Operaton as before).
 - Members of a CIB seven type that no listed extension calls throw `UnsupportedOperationException("not implemented in the CIB seven
   bridge: <Type>#<method>")`, built in one place (`NotImplemented.of`).
 - `IoMapping` parameters and the on-parts and if-part of `CmmnSentryDeclaration`: the listeners receive the objects, but

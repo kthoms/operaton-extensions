@@ -230,8 +230,8 @@ API table (`DOC-15`). The catalog entry states the claim with the list link.
   ignored by Dependabot), not a folder under `compatibility/`, so the
   compatibility matrix itself (`compat-matrix.sh`) stays unchanged and a foreign bump rebuilds only the bridge. The CI
   change the shared generator needs (a `build.yml` step that builds `tools/bridge-generator` with `*-bridge` plugins,
-  the `changed-extensions.sh` mapping, a Dependabot entry for `tools/bridge-generator`) lands in its own PR ahead of
-  the bridge PR (repo convention SCOPE-1).
+  the `changed-extensions.sh` mapping, a Dependabot entry for `tools/bridge-generator`) lands with the bridge PR
+  (maintainer decision, 2026-12-23: an exception to repo convention SCOPE-1, justified in the PR body).
 - **Only Java extensions that need the adapter are on the list.** rest-client-java and the Python
   external task client talk to the REST API and do not load the foreign engine API; they are not
   part of the bridge's claim and the README says so ("REST clients need no bridge").

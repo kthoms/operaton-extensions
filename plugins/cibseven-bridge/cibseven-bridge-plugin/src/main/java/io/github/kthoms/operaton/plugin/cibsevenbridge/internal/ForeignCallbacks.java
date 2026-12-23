@@ -65,8 +65,14 @@ final class ForeignCallbacks {
      * @throws ProcessEngineException when the class is found but a type it needs is missing
      */
     static boolean isForeignClass(String className, Kind kind, String elementId) {
+        return isForeignClass(className, kind, elementId, engineClassLoaders());
+    }
+
+    /** {@link #isForeignClass(String, Kind, String)} over the given class loaders, tried in order. */
+    static boolean isForeignClass(String className, Kind kind, String elementId, List<ClassLoader> loaders) {
         Throwable firstFailure = null;
-        for (ClassLoader loader : engineClassLoaders()) {
+        LinkageError linkageFailure = null;
+        for (ClassLoader loader : loaders) {
             try {
                 return kind.matches(Class.forName(className, false, loader));
             } catch (ClassNotFoundException notHere) {
@@ -74,15 +80,21 @@ final class ForeignCallbacks {
                     firstFailure = notHere;
                 }
             } catch (LinkageError linkage) {
-                String missing = linkage instanceof NoClassDefFoundError && linkage.getMessage() != null
-                        ? linkage.getMessage().replace('/', '.')
-                        : linkage.toString();
-                throw new ProcessEngineException(
-                        "CIB seven bridge: class " + className + " of element " + elementId
-                                + " cannot be linked at deployment, a type it needs is missing: " + missing
-                                + "; the CIB seven bridge does not provide it",
-                        linkage);
+                // a later class loader may still link the class: fail only when none does
+                if (linkageFailure == null) {
+                    linkageFailure = linkage;
+                }
             }
+        }
+        if (linkageFailure != null) {
+            String missing = linkageFailure instanceof NoClassDefFoundError && linkageFailure.getMessage() != null
+                    ? linkageFailure.getMessage().replace('/', '.')
+                    : linkageFailure.toString();
+            throw new ProcessEngineException(
+                    "CIB seven bridge: class " + className + " of element " + elementId
+                            + " cannot be linked at deployment, a type it needs is missing: " + missing
+                            + "; the CIB seven bridge does not provide it",
+                    linkageFailure);
         }
         LOG.info(
                 "CIB seven bridge: class {} of element {} cannot be loaded at deployment, left to Operaton: {}",
