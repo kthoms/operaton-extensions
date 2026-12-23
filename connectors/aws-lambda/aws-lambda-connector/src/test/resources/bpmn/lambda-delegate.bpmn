@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_lambda-delegate" targetNamespace="http://operaton.org/extensions/aws-lambda/test">
   <bpmn:error id="Error_rejected" name="OrderRejected" errorCode="OrderRejected"/>
   <bpmn:process id="lambda-delegate" isExecutable="true" operaton:historyTimeToLive="P1D">

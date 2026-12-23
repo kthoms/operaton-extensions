@@ -1,4 +1,7 @@
 #!/bin/bash
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Runs inside LocalStack once Lambda is ready: creates one function per folder of /functions, then signals readiness.
 set -euo pipefail
 for dir in /functions/*/; do

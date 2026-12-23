@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Local services for running the example: docker compose up -d --wait
 # Then pull the small model once (about 1 GB): docker compose exec ollama ollama pull qwen2.5:1.5b
 services:

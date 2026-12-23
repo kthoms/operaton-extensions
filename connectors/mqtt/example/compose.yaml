@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Local services for running the example: docker compose up -d --wait
 # PostgreSQL on 5432 (operaton/operaton/operaton), Eclipse Mosquitto on 1883 (MQTT, anonymous, for the example only)
 services:

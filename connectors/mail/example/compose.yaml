@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Local services for the support-ticket example: docker compose up -d --wait
 #   PostgreSQL   localhost:5432  (operaton / operaton)
 #   GreenMail    SMTP localhost:3025, IMAP localhost:3143, mailbox support@localhost (IMAP user support, password secret) (incoming mail)

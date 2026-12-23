@@ -1,3 +1,6 @@
+-- Copyright 2026 the Operaton Extensions contributors
+-- SPDX-License-Identifier: Apache-2.0
+
 -- Idempotency keys of the Operaton webhook connector (H2, PostgreSQL, MySQL, MariaDB, SQL Server, DB2).
 -- Oracle: webhook-idempotency-oracle.sql. Run once in the engine's schema; the table name can be changed
 -- (operaton.extensions.connector.webhook.idempotency.table-name).

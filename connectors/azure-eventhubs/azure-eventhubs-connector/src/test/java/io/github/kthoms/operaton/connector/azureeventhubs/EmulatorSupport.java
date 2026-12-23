@@ -72,7 +72,7 @@ public final class EmulatorSupport {
      * {@link #IN} or {@link #IN2}, whose consumers fail on foreign events (the outbound tests read {@link #OUT} with
      * {@code $Default} and only the events of their own token).
      */
-    public static final List<String> OUT_GROUPS = List.of("ownership", "cpfail");
+    public static final List<String> OUT_GROUPS = List.of("ownership", "cpfail", "recovery");
 
     /** The inbound tests that own a hub, so that one test's events (a poison event) never reach another's consumer. */
     static final List<String> OWN_HUBS =

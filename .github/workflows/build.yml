@@ -3,6 +3,10 @@
 # structure check of every extension covers) and verifies each against the Operaton minors it
 # declares: the newest one (and those a change adds or re-pins) on pull requests into main;
 # every one on pull requests into release, on every push and on manual runs.
+# [skip-build] in a pull request's title (or in the message of a pushed head commit, such as the
+# squash commit of that pull request) builds no extension when every changed build input changes
+# only its leading comment block (a license header, comment_only.py); otherwise it is ignored with a warning.
+# build-result stays the required check either way.
 # See docs/conventions/repository-design.md#ci-buildyml and .github/workflows/README.md.
 name: Build
 
@@ -85,11 +89,19 @@ jobs:
           PR_BASE_REF: ${{ github.base_ref }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
+          # untrusted text: read from the environment only, never expanded into the script
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          HEAD_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           case "$EVENT_NAME" in
-            pull_request) BASE="$PR_BASE_SHA" ;;
-            push) BASE="$PUSH_BEFORE" ;;
-            *) BASE="" ;; # workflow_dispatch: everything
+            pull_request) BASE="$PR_BASE_SHA"; MARKER_TEXT="$PR_TITLE" ;;
+            push) BASE="$PUSH_BEFORE"; MARKER_TEXT="$HEAD_COMMIT_MESSAGE" ;;
+            *) BASE=""; MARKER_TEXT="" ;; # workflow_dispatch: everything
+          esac
+          # [skip-build]: changed-extensions.sh honours it only for a change of leading comment blocks
+          MARKER=()
+          case "$MARKER_TEXT" in
+            *"[skip-build]"*) MARKER=(--skip-build-marker); echo "[skip-build] requested" ;;
           esac
           # Pull requests into main: the newest declared minor (plus the minors a pull request adds or
           # whose pin it moves). Everything else (pull requests into release, the gate before a patch
@@ -98,7 +110,7 @@ jobs:
           case "$EVENT_NAME:$PR_BASE_REF" in
             pull_request:main) SCOPE=--newest-only ;;
           esac
-          EXTENSIONS="$(.github/scripts/changed-extensions.sh "$BASE" HEAD)"
+          EXTENSIONS="$(.github/scripts/changed-extensions.sh ${MARKER[@]+"${MARKER[@]}"} "$BASE" HEAD)"
           if [ -n "$SCOPE" ] && [ -n "$BASE" ]; then
             # a pull request that adds a minor to an extension's compatibility verifies that minor too
             COMPAT="$(.github/scripts/compat-matrix.sh --newest-only --since "$BASE" "$EXTENSIONS")"
@@ -114,6 +126,10 @@ jobs:
           {
             echo "### Changed extensions"
             echo
+            if [ ${#MARKER[@]} -gt 0 ]; then
+              echo "\`[skip-build]\` requested: honoured only when every changed build input changes only its leading comment block (see the log)."
+              echo
+            fi
             echo "$EXTENSIONS" | jq -r 'if length == 0 then "_none_" else .[] | "- `\(.)`" end'
             echo
             echo "### Compatibility matrix"
