@@ -41,6 +41,9 @@
     <cibseven.version>2.2.0</cibseven.version>
     <!-- Set true in the verification modules, which carry the foreign engine on purpose -->
     <cibseven.ban.skip>false</cibseven.ban.skip>
+    <!-- JUnit 4 for CIB seven's ProcessEngineRule; an optional dependency of the core (EPL-1.0, never pulled in
+         transitively). The user's tests that use the rule have it already -->
+    <junit4.version>4.13.2</junit4.version>
 
     <!-- Versions of the CIB seven Community Hub extensions the bridge is verified with (Maven Central, checked 2026-12-23).
          Declared here, used by the verification modules; the dependencies are added with them. -->

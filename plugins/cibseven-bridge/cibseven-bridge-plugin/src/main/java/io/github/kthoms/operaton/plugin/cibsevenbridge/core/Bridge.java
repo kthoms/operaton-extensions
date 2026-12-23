@@ -207,7 +207,10 @@ public final class Bridge {
      * Converts an Operaton object to {@code foreignType}.
      *
      * @return {@code null} for {@code null}; an already-foreign object or a reverse adapter's foreign target unwrapped,
-     *     never double-wrapped; otherwise the cached facade
+     *     never double-wrapped; otherwise the cached facade. An array of a bridged type ({@code ActivityInstance[]},
+     *     an {@code Object[]} source) is converted element by element into a new array of {@code foreignType}'s
+     *     component type: a copy, so a write to it does not reach the source array; a {@code null} element stays
+     *     {@code null}
      * @throws IllegalStateException if no mapping is registered for {@code foreignType} ({@code Object.class}: see the
      *     class comment, never thrown for an unmapped value)
      */
@@ -253,7 +256,8 @@ public final class Bridge {
      * Converts a foreign object to {@code operatonType}.
      *
      * @return {@code null} for {@code null}; an already-Operaton object or a facade's Operaton target unwrapped,
-     *     never double-wrapped; otherwise the cached reverse adapter
+     *     never double-wrapped; otherwise the cached reverse adapter. An array of a bridged type is converted element
+     *     by element into a new array (a copy; a {@code null} element stays {@code null})
      * @throws IllegalStateException if no mapping is registered for {@code operatonType} ({@code Object.class}: see
      *     the class comment, never thrown for an unmapped value)
      */

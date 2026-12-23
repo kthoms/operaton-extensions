@@ -160,3 +160,13 @@ The test support (`ProcessEngineRule`, `ProcessEngineExtension`) uses `TestHelpe
 `@Deployment` setup and teardown, the clean-database check and the id generator reset), the CIB seven platform-scenario
 runner reads the clock (`ClockUtil`), the timer duration of a catch event (`DurationHelper`) and the handler type and
 configuration of a job (`JobEntity`, `TimerEntity`, which the bridge hands out as facades of Operaton's job entities).
+
+### Test support notes
+
+- The engine of `ProcessEngineRule` and `ProcessEngineExtension` is built once per configuration resource (default
+  `camunda.cfg.xml`, an Operaton engine configuration in Spring beans XML, so `spring-beans` is on the test classpath),
+  with the bridge plugin added, and stays in the `ProcessEngines` registry for the life of the JVM: neither closes it.
+  After each test, including a failing one, the deployment is deleted and the id generator and the clock are reset; a
+  failing cleanup is reported and does not leave the clock set.
+- JUnit 4 (`junit:junit`, EPL-1.0) is an optional dependency of `cibseven-bridge-plugin`: it is only needed by tests
+  that use `ProcessEngineRule`, and those have JUnit 4 already. It is never pulled in transitively.

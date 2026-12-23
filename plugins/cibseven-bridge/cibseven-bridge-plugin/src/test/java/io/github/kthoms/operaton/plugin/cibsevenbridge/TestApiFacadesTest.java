@@ -191,6 +191,28 @@ class TestApiFacadesTest {
     }
 
     @Test
+    void arrayConversionKeepsNullElementsAndCopies() {
+        org.operaton.bpm.engine.runtime.ActivityInstance operatonInstance =
+                org.mockito.Mockito.mock(org.operaton.bpm.engine.runtime.ActivityInstance.class);
+        org.mockito.Mockito.when(operatonInstance.getActivityId()).thenReturn("review");
+        org.operaton.bpm.engine.runtime.ActivityInstance[] source = {operatonInstance, null};
+
+        ActivityInstance[] converted = Bridge.toForeign(source, ActivityInstance[].class);
+
+        assertThat(converted).hasSize(2);
+        assertThat(converted[0].getActivityId()).isEqualTo("review");
+        assertThat(converted[1]).isNull();
+        // a copy: writing to it does not reach the source, and the source's own element is what the facade wraps
+        converted[0] = null;
+        assertThat(source[0]).isSameAs(operatonInstance);
+        org.operaton.bpm.engine.runtime.ActivityInstance[] back = Bridge.toOperaton(
+                Bridge.toForeign(source, ActivityInstance[].class),
+                org.operaton.bpm.engine.runtime.ActivityInstance[].class);
+        assertThat(back).containsExactly(operatonInstance, null);
+        assertThat(back).isNotSameAs(source);
+    }
+
+    @Test
     void arrayConversionAcceptsNullAndAlreadyConvertedArrays() {
         assertThat(Bridge.toForeign(null, ActivityInstance[].class)).isNull();
         ActivityInstance[] empty = new ActivityInstance[0];

@@ -115,10 +115,16 @@ public class ProcessEngineRule extends TestWatcher implements ProcessEngineServi
     @Override
     public void finished(Description description) {
         org.operaton.bpm.engine.ProcessEngine engine = operaton();
-        engine.getIdentityService().clearAuthentication();
-        engine.getProcessEngineConfiguration().setTenantCheckEnabled(true);
-        TestSupport.finish(engine, deploymentId, additionalDeployments, ensureCleanAfterTest);
-        clearServiceReferences();
+        try {
+            engine.getIdentityService().clearAuthentication();
+            engine.getProcessEngineConfiguration().setTenantCheckEnabled(true);
+        } finally {
+            try {
+                TestSupport.finish(engine, deploymentId, additionalDeployments, ensureCleanAfterTest);
+            } finally {
+                clearServiceReferences();
+            }
+        }
     }
 
     protected void initializeProcessEngine() {
@@ -126,21 +132,20 @@ public class ProcessEngineRule extends TestWatcher implements ProcessEngineServi
     }
 
     protected void initializeServices() {
-        processEngineConfiguration =
-                ProcessEngineConfigurationImpl.of((org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl)
-                        operaton().getProcessEngineConfiguration());
-        repositoryService = processEngine.getRepositoryService();
-        runtimeService = processEngine.getRuntimeService();
-        taskService = processEngine.getTaskService();
-        historyService = processEngine.getHistoryService();
-        identityService = processEngine.getIdentityService();
-        managementService = processEngine.getManagementService();
-        formService = processEngine.getFormService();
-        authorizationService = processEngine.getAuthorizationService();
-        caseService = processEngine.getCaseService();
-        filterService = processEngine.getFilterService();
-        externalTaskService = processEngine.getExternalTaskService();
-        decisionService = processEngine.getDecisionService();
+        TestSupport.Services services = TestSupport.services(processEngine);
+        processEngineConfiguration = services.configuration();
+        repositoryService = services.repository();
+        runtimeService = services.runtime();
+        taskService = services.task();
+        historyService = services.history();
+        identityService = services.identity();
+        managementService = services.management();
+        formService = services.form();
+        authorizationService = services.authorization();
+        caseService = services.caseService();
+        filterService = services.filter();
+        externalTaskService = services.externalTask();
+        decisionService = services.decision();
     }
 
     protected void clearServiceReferences() {

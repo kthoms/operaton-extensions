@@ -99,6 +99,23 @@ class ProcessEngineRuleTest {
         }
     }
 
+    /** A class-level {@code @Deployment} without resources: {@code <package>/<Class>.bpmn20.xml}. */
+    @Deployment
+    public static class ClassDefault {
+        @Rule
+        public ProcessEngineRule rule =
+                new ProcessEngineRule(Bridge.toForeign(engine, org.cibseven.bpm.engine.ProcessEngine.class));
+
+        @org.junit.Test
+        public void deployedByTheClassName() {
+            seen.add("classDefault:"
+                    + rule.getRepositoryService()
+                            .createProcessDefinitionQuery()
+                            .processDefinitionKey("classDefaultProcess")
+                            .count());
+        }
+    }
+
     /** A test that fails: the rule still cleans up. */
     public static class Failing {
         @Rule
@@ -158,6 +175,16 @@ class ProcessEngineRuleTest {
 
         assertThat(result.getFailures()).isEmpty();
         assertThat(seen).containsExactly("named:1");
+        assertThat(deployments()).isZero();
+        engine.close();
+    }
+
+    @Test
+    void withoutResourcesTheClassNamesTheDeployment() {
+        Result result = run(ClassDefault.class);
+
+        assertThat(result.getFailures()).isEmpty();
+        assertThat(seen).containsExactly("classDefault:1");
         assertThat(deployments()).isZero();
         engine.close();
     }

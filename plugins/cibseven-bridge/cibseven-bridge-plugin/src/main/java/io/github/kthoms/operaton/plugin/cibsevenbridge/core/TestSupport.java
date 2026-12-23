@@ -64,9 +64,9 @@ public final class TestSupport {
         ProcessEngineConfigurationImpl configuration =
                 (ProcessEngineConfigurationImpl) engine.getProcessEngineConfiguration();
         if (!hasBridgePlugin(configuration)) {
-            throw new IllegalStateException(
-                    "the Operaton engine '" + engine.getName() + "' (configuration " + origin
-                            + ") runs without the CibsevenBridgePlugin: it was built before the bridge test support looked it up");
+            throw new IllegalStateException("the Operaton engine '" + engine.getName() + "' (configuration " + origin
+                    + ") runs without the CibsevenBridgePlugin: "
+                    + "it was built before the bridge test support looked it up");
         }
     }
 
@@ -102,8 +102,9 @@ public final class TestSupport {
     }
 
     /**
-     * What CIB seven's rule and extension do after a test: delete the test's deployments, reset the id generator and
-     * the clock, and (when asked) assert that the database and caches are clean.
+     * What CIB seven's rule and extension do after a test: delete the test's deployments, assert (when asked) that the
+     * database and caches are clean, and always reset the id generator and the clock, also when one of the first steps
+     * fails. A failure of the cleanup propagates; when the reset fails too, it is added to it as suppressed.
      */
     public static void finish(
             ProcessEngine engine,
@@ -111,14 +112,67 @@ public final class TestSupport {
             List<String> additionalDeployments,
             boolean ensureCleanAfterTest) {
         Objects.requireNonNull(engine, "engine");
-        TestHelper.deleteDeployment(engine, deploymentId);
-        for (String additional : additionalDeployments) {
-            TestHelper.deleteDeployment(engine, additional);
+        try {
+            TestHelper.deleteDeployment(engine, deploymentId);
+            for (String additional : additionalDeployments) {
+                TestHelper.deleteDeployment(engine, additional);
+            }
+            if (ensureCleanAfterTest) {
+                TestHelper.assertAndEnsureCleanDbAndCache(engine);
+            }
+        } catch (RuntimeException | Error cleanupFailure) {
+            try {
+                reset(engine);
+            } catch (RuntimeException | Error resetFailure) {
+                cleanupFailure.addSuppressed(resetFailure);
+            }
+            throw cleanupFailure;
         }
-        if (ensureCleanAfterTest) {
-            TestHelper.assertAndEnsureCleanDbAndCache(engine);
+        reset(engine);
+    }
+
+    private static void reset(ProcessEngine engine) {
+        try {
+            TestHelper.resetIdGenerator((ProcessEngineConfigurationImpl) engine.getProcessEngineConfiguration());
+        } finally {
+            ClockUtil.reset();
         }
-        TestHelper.resetIdGenerator((ProcessEngineConfigurationImpl) engine.getProcessEngineConfiguration());
-        ClockUtil.reset();
+    }
+
+    /** The CIB seven services and configuration of an engine, as the rule and the extension hold them. */
+    public record Services(
+            org.cibseven.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl configuration,
+            org.cibseven.bpm.engine.RepositoryService repository,
+            org.cibseven.bpm.engine.RuntimeService runtime,
+            org.cibseven.bpm.engine.TaskService task,
+            org.cibseven.bpm.engine.HistoryService history,
+            org.cibseven.bpm.engine.IdentityService identity,
+            org.cibseven.bpm.engine.ManagementService management,
+            org.cibseven.bpm.engine.FormService form,
+            org.cibseven.bpm.engine.AuthorizationService authorization,
+            org.cibseven.bpm.engine.CaseService caseService,
+            org.cibseven.bpm.engine.FilterService filter,
+            org.cibseven.bpm.engine.ExternalTaskService externalTask,
+            org.cibseven.bpm.engine.DecisionService decision) {}
+
+    /** The services of a CIB seven engine facade, with the configuration of the Operaton engine behind it. */
+    public static Services services(org.cibseven.bpm.engine.ProcessEngine engine) {
+        Objects.requireNonNull(engine, "engine");
+        ProcessEngine operaton = Bridge.toOperaton(engine, ProcessEngine.class);
+        return new Services(
+                org.cibseven.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl.of(
+                        (ProcessEngineConfigurationImpl) operaton.getProcessEngineConfiguration()),
+                engine.getRepositoryService(),
+                engine.getRuntimeService(),
+                engine.getTaskService(),
+                engine.getHistoryService(),
+                engine.getIdentityService(),
+                engine.getManagementService(),
+                engine.getFormService(),
+                engine.getAuthorizationService(),
+                engine.getCaseService(),
+                engine.getFilterService(),
+                engine.getExternalTaskService(),
+                engine.getDecisionService());
     }
 }

@@ -22,8 +22,10 @@ import org.cibseven.bpm.engine.test.Deployment;
 import org.cibseven.bpm.engine.test.junit5.ProcessEngineExtension;
 import org.cibseven.community.scenario.ProcessScenario;
 import org.cibseven.community.scenario.Scenario;
-import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestMethodOrder;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 /**
@@ -31,16 +33,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
  * and a timer, as the extension's README does it, with CIB seven's JUnit 5 test extension and {@code @Deployment}.
  */
 @ExtendWith(ProcessEngineExtension.class)
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class ScenarioVerificationTest {
 
     private static final Instant START = Instant.parse("2026-01-15T10:00:00Z");
 
-    @AfterEach
-    void resetClock() {
-        ClockUtil.reset();
-    }
-
     @Test
+    @Order(1)
     @Deployment(resources = "scenario-process.bpmn")
     void scenarioDrivesUserTaskAndTimer() {
         // the scenario runner starts its own clock at the current time and moves it to the due date of the timer job
@@ -71,7 +70,12 @@ class ScenarioVerificationTest {
         assertThat(ClockUtil.getCurrentTime()).isCloseTo(new Date(), 5_000);
     }
 
+    /**
+     * The first of an ordered pair: the scenario fails, and the test then leaves a fixed clock behind, with no reset of
+     * its own (no {@code @AfterEach}). The reset that the next test sees is the extension's.
+     */
     @Test
+    @Order(2)
     @Deployment(resources = "scenario-process.bpmn")
     void clockResetAfterTestEvenWhenScenarioFails() {
         List<Date> clockAtFailure = new ArrayList<>();
@@ -81,23 +85,25 @@ class ScenarioVerificationTest {
             clockAtFailure.add(ClockUtil.getCurrentTime());
             throw new IllegalStateException("the scenario fails at the timer");
         });
-        ClockUtil.setCurrentTime(Date.from(START));
-        try {
-            assertThatThrownBy(() ->
-                            Scenario.run(scenario).startByKey("scenarioProcess").execute())
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasMessage("the scenario fails at the timer");
-            // the scenario ran on a clock of its own and reset it when it failed: the fixed time is gone
-            assertThat(clockAtFailure).hasSize(1);
-            assertThat(clockAtFailure.get(0)).isNotEqualTo(Date.from(START));
-            assertThat(ClockUtil.getCurrentTime()).isNotEqualTo(Date.from(START));
-            assertThat(ClockUtil.getCurrentTime()).isCloseTo(new Date(), 5_000);
-        } finally {
-            ClockUtil.reset();
-        }
 
-        Date resetClock = ClockUtil.getCurrentTime();
-        assertThat(resetClock).isCloseTo(new Date(), 5_000);
-        assertThat(org.operaton.bpm.engine.impl.util.ClockUtil.getCurrentTime()).isEqualTo(resetClock);
+        assertThatThrownBy(() ->
+                        Scenario.run(scenario).startByKey("scenarioProcess").execute())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("the scenario fails at the timer");
+        assertThat(clockAtFailure).hasSize(1);
+
+        // the test leaves a fixed clock behind, as a test that sets the time for its assertions does
+        ClockUtil.setCurrentTime(Date.from(START));
+        assertThat(ClockUtil.getCurrentTime()).isEqualTo(Date.from(START));
+        assertThat(org.operaton.bpm.engine.impl.util.ClockUtil.getCurrentTime()).isEqualTo(Date.from(START));
+    }
+
+    /** The second of the pair: nothing of the fixed clock of the previous test is left. */
+    @Test
+    @Order(3)
+    void clockIsBackToNowInTheTestAfterAFailedScenario() {
+        assertThat(ClockUtil.getCurrentTime()).isNotEqualTo(Date.from(START));
+        assertThat(ClockUtil.getCurrentTime()).isCloseTo(new Date(), 5_000);
+        assertThat(org.operaton.bpm.engine.impl.util.ClockUtil.getCurrentTime()).isCloseTo(new Date(), 5_000);
     }
 }

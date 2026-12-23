@@ -120,21 +120,20 @@ public class ProcessEngineExtension
     }
 
     protected void initializeServices() {
-        processEngineConfiguration =
-                ProcessEngineConfigurationImpl.of((org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl)
-                        operaton().getProcessEngineConfiguration());
-        repositoryService = processEngine.getRepositoryService();
-        runtimeService = processEngine.getRuntimeService();
-        taskService = processEngine.getTaskService();
-        historyService = processEngine.getHistoryService();
-        identityService = processEngine.getIdentityService();
-        managementService = processEngine.getManagementService();
-        formService = processEngine.getFormService();
-        authorizationService = processEngine.getAuthorizationService();
-        caseService = processEngine.getCaseService();
-        filterService = processEngine.getFilterService();
-        externalTaskService = processEngine.getExternalTaskService();
-        decisionService = processEngine.getDecisionService();
+        TestSupport.Services services = TestSupport.services(processEngine);
+        processEngineConfiguration = services.configuration();
+        repositoryService = services.repository();
+        runtimeService = services.runtime();
+        taskService = services.task();
+        historyService = services.history();
+        identityService = services.identity();
+        managementService = services.management();
+        formService = services.form();
+        authorizationService = services.authorization();
+        caseService = services.caseService();
+        filterService = services.filter();
+        externalTaskService = services.externalTask();
+        decisionService = services.decision();
     }
 
     protected void clearServiceReferences() {
@@ -197,9 +196,12 @@ public class ProcessEngineExtension
 
     @Override
     public void afterTestExecution(ExtensionContext context) {
-        TestSupport.finish(operaton(), deploymentId, additionalDeployments, ensureCleanAfterTest);
-        deploymentId = null;
-        additionalDeployments.clear();
+        try {
+            TestSupport.finish(operaton(), deploymentId, additionalDeployments, ensureCleanAfterTest);
+        } finally {
+            deploymentId = null;
+            additionalDeployments.clear();
+        }
     }
 
     @Override

@@ -13,6 +13,7 @@ import org.cibseven.bpm.engine.test.Deployment;
 import org.cibseven.bpm.engine.test.junit5.ProcessEngineExtension;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
@@ -65,9 +66,28 @@ class ProcessEngineExtensionTest {
         assertThat(ClockUtil.getCurrentTime()).isCloseTo(new Date(), 5_000);
     }
 
+    /**
+     * A class-level {@code @Deployment} without resources names the resource after the class:
+     * {@code <package>/<Class>.bpmn20.xml} (a method-level one adds the method: {@code <Class>.<method>.bpmn20.xml}).
+     */
+    @Nested
+    @Deployment
+    class ClassLevel {
+        @Test
+        void classDefaultResourceIsDeployed(ProcessEngine engine) {
+            assertThat(engine.getRepositoryService()
+                            .createProcessDefinitionQuery()
+                            .processDefinitionKey("classLevelProcess")
+                            .count())
+                    .isEqualTo(1);
+        }
+    }
+
     @AfterAll
-    static void engineIsStillUsable() {
-        // the extension keeps the engine of the configuration for the whole class and closes it with the class
+    static void engineStaysInTheRegistry() {
+        // the engine is built once and stays in the ProcessEngines registry for the JVM: the extension never closes it
+        assertThat(org.operaton.bpm.engine.ProcessEngines.getProcessEngine("cibseven-bridge-test-support"))
+                .isNotNull();
         assertThat(ClockUtil.getCurrentTime()).isCloseTo(new Date(), 5_000);
     }
 }
