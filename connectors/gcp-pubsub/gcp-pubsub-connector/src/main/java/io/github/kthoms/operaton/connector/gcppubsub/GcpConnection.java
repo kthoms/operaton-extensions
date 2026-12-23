@@ -68,13 +68,21 @@ public final class GcpConnection implements AutoCloseable {
     // (FixedTransportChannelProvider#shouldAutoClose is false), so the connection closes them.
     private final ConcurrentMap<Publisher, ManagedChannel> publisherChannels = new ConcurrentHashMap<>();
     private final java.util.List<ManagedChannel> channels = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final java.util.function.Consumer<Publisher.Builder> publisherSettings;
     private volatile boolean closed;
 
     GcpConnection(String name, GcpConnectionConfig config) {
+        this(name, config, builder -> {});
+    }
+
+    /** As above, with extra settings applied to every publisher builder last (a seam for tests only). */
+    GcpConnection(
+            String name, GcpConnectionConfig config, java.util.function.Consumer<Publisher.Builder> publisherSettings) {
         this.name = name;
         this.config = config;
         this.credentials = credentialsOf(name, config);
         this.tls = Tls.context(name, config);
+        this.publisherSettings = java.util.Objects.requireNonNull(publisherSettings, "publisherSettings");
     }
 
     /** The name this connection is configured under. */
@@ -243,7 +251,8 @@ public final class GcpConnection implements AutoCloseable {
         ManagedChannel channel = null;
         try {
             // The publish timeout bounds the whole publish, retries included. The default batching delay (1 ms) is
-            // kept: the synchronous publish of this connector waits for the batch anyway.
+            // kept for messages without an ordering key: the synchronous publish of this connector waits for the batch
+            // anyway. A message with an ordering key is sent at once (see MessageSender#publishAtOnce).
             java.time.Duration timeout = config.getPublishTimeout();
             RetrySettings retry = RetrySettings.newBuilder()
                     .setInitialRetryDelayDuration(java.time.Duration.ofMillis(100))
@@ -259,6 +268,7 @@ public final class GcpConnection implements AutoCloseable {
                     .setRetrySettings(retry)
                     .setCredentialsProvider(credentials);
             channel = applyChannel(builder::setChannelProvider, builder::setEndpoint);
+            publisherSettings.accept(builder);
             Publisher publisher = builder.build();
             if (channel != null) {
                 channels.add(channel);

@@ -76,7 +76,14 @@ class OrderedPublishFailureTest {
                         + Duration.ofNanos(answeredAt.get(i) - released).toMillis()
                         + " ms after the proxy released the held publish (negative: before the release)";
                 assertThat(failure).as(where).isInstanceOf(GcpDeliveryException.class);
-                assertThat(failure.getMessage()).as(where).contains("NOT_FOUND").doesNotContain("Cancellation");
+                // its own failure: never "no answer" (a stall), "not sent" (failed for the one ahead) or a bare
+                // cancellation
+                assertThat(failure.getMessage())
+                        .as(where)
+                        .contains("NOT_FOUND")
+                        .doesNotContain("no answer")
+                        .doesNotContain("not sent")
+                        .doesNotContain("Cancellation");
             }
             pool.shutdownNow();
 
