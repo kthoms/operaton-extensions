@@ -24,7 +24,7 @@ class CallContextTest {
                     throw new AssertionError("not used: " + m.getName());
                 });
 
-        CallContext context = CallContext.of(foreign);
+        CallContext context = CallContext.of(foreign, new CallPasses());
 
         assertThat(context.idempotencyKey()).isNull();
         assertThat(context.missingKeyReason()).contains("no process context");

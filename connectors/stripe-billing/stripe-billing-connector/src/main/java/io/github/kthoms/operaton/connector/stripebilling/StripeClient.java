@@ -89,9 +89,9 @@ public final class StripeClient {
     /**
      * Sends one request.
      *
-     * @param operation names the operation in messages, for example {@code stripe-refund-create}
+     * @param operation names the operation in messages, for example {@code stripe-billing-subscription-create}
      * @param method {@code GET}, {@code POST} or {@code DELETE}
-     * @param path the API path, for example {@code /v1/customers/cus_123}
+     * @param path the API path, for example {@code /v1/subscriptions/sub_123}
      * @param form the request parameters as name and value, already flattened; the query of a {@code GET}, the
      *     body of a {@code POST}, the query of a {@code DELETE}
      * @param idempotencyKey sent as {@code Idempotency-Key}; required for {@code POST}, ignored for {@code GET} and

@@ -165,6 +165,29 @@ class StripeClientTest {
     }
 
     @Test
+    void anAnswerNestedSixtyFourLevelsParsesAndSixtyFiveIsRefusedNamingTheDepth() {
+        server.stubFor(post("/v1/customers")
+                .inScenario("depth")
+                .whenScenarioStateIs(STARTED)
+                .willReturn(aResponse().withBody(nested(64))));
+        assertThat(client().call("op", "POST", "/v1/customers", form(), "k").body())
+                .containsKey("a");
+
+        server.stubFor(post("/v1/customers")
+                .inScenario("depth")
+                .whenScenarioStateIs(STARTED)
+                .willReturn(aResponse().withBody(nested(65))));
+        assertThatThrownBy(() -> client().call("op", "POST", "/v1/customers", form(), "k2"))
+                .isInstanceOf(StripeException.class)
+                .hasMessageContaining("nesting deeper than 64");
+    }
+
+    /** An object whose innermost container sits at nesting depth {@code depth} (the top object is depth 0). */
+    private static String nested(int depth) {
+        return "{\"a\":".repeat(depth) + "{}" + "}".repeat(depth);
+    }
+
+    @Test
     void aPostWithoutAnIdempotencyKeyIsRefusedBeforeAnyRequest() {
         assertThatThrownBy(() -> client().call("op", "POST", "/v1/customers", form(), " "))
                 .isInstanceOf(StripeException.class)

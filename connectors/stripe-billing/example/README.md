@@ -32,6 +32,8 @@ docker compose -f example/compose.yaml up -d --wait
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
 
+The credentials in this example are throwaway values for stripe-mock and the local compose database, not secrets: the Stripe API key defaults to `sk_test_exampleonly123` (`STRIPE_API_KEY`), and the engine's web login is `demo` / `demo`. Never reuse them, and set a real `STRIPE_API_KEY` from your environment for anything but stripe-mock.
+
 To use Stripe's test mode instead, skip the `stripe` service and set `STRIPE_API_KEY=sk_test_...` and `STRIPE_BASE_URL=https://api.stripe.com`; the customer, price and payment intent ids of the start forms must then exist in your test account.
 
 ## Walkthrough

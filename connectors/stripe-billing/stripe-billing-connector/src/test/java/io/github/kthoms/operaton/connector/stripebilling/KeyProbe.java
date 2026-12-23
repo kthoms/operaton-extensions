@@ -4,7 +4,6 @@
  */
 package io.github.kthoms.operaton.connector.stripebilling;
 
-import io.github.kthoms.operaton.connector.stripebilling.internal.CallContext;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -53,7 +52,7 @@ public final class KeyProbe {
     public static class Record implements JavaDelegate {
         @Override
         public void execute(DelegateExecution execution) {
-            String key = CallContext.of(execution).idempotencyKey();
+            String key = StripeAccountRegistry.current().callContext(execution).idempotencyKey();
             if (key == null) {
                 throw new IllegalStateException("no key derived for " + execution.getCurrentActivityId());
             }

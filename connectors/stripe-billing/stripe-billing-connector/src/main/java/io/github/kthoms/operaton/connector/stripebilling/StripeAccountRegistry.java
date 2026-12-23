@@ -6,10 +6,13 @@
 // for stripe-billing
 package io.github.kthoms.operaton.connector.stripebilling;
 
+import io.github.kthoms.operaton.connector.stripebilling.internal.CallContext;
+import io.github.kthoms.operaton.connector.stripebilling.internal.CallPasses;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.impl.cfg.CompositeProcessEnginePlugin;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin;
@@ -32,6 +35,7 @@ public final class StripeAccountRegistry {
     private final Map<String, StripeClient> clients = new LinkedHashMap<>();
     private final String defaultAccount;
     private final int stringVariableLimit;
+    private final CallPasses passes = new CallPasses();
 
     /**
      * @param configs the accounts by name; at least one
@@ -81,6 +85,16 @@ public final class StripeAccountRegistry {
                     + "' is not configured; configured: " + clients.keySet());
         }
         this.defaultAccount = defaultAccount == null || defaultAccount.isBlank() ? null : defaultAccount;
+    }
+
+    /** The context of a delegate's execution, counting calls in this registry's (so this engine's) pass counter. Not API. */
+    public CallContext callContext(DelegateExecution execution) {
+        return CallContext.of(execution, passes);
+    }
+
+    /** The context of the activity the engine is executing now, counted like {@link #callContext}. Not API. */
+    public CallContext callContextFromEngine() {
+        return CallContext.fromEngine(passes);
     }
 
     /** Longest text a delegate stores as a string variable. */

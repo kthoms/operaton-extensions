@@ -2,7 +2,10 @@
  * Copyright 2026 the Operaton Extensions contributors
  * SPDX-License-Identifier: Apache-2.0
  */
-// Copied from connectors/stripe (same authors, Apache-2.0; extensions may not depend on each other, SCOPE-5)
+// Adapted from connectors/stripe (same authors, Apache-2.0; extensions may not depend on each other, SCOPE-5).
+// Changed: the key is derived from the job, the root-process anchor and the path through call activities and
+// multi-instance loop counters, with a pass counter per command context (the original uses the activity instance);
+// the pass counter is an instance (CallPasses) owned by the registry instead of static state.
 package io.github.kthoms.operaton.connector.stripebilling.internal;
 
 import java.nio.charset.StandardCharsets;
@@ -10,10 +13,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayDeque;
 import java.util.Deque;
-import java.util.HashMap;
 import java.util.HexFormat;
-import java.util.Map;
-import java.util.WeakHashMap;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.impl.context.BpmnExecutionContext;
 import org.operaton.bpm.engine.impl.context.Context;
@@ -74,12 +74,6 @@ public record CallContext(String anchor, String jobId, String path, int pass) {
 
     private static final String LOOP_COUNTER = "loopCounter";
 
-    /**
-     * Calls made so far per anchor and path, per command context (one run of a job, so a retry counts from 1
-     * again); weak, so the entry of a finished run goes with its command context. Guarded by itself.
-     */
-    private static final Map<CommandContext, Map<String, Integer>> PASSES = new WeakHashMap<>();
-
     /** A fixed context, first pass. */
     public CallContext(String anchor, String jobId, String path) {
         this(anchor, jobId, path, 1);
@@ -96,18 +90,18 @@ public record CallContext(String anchor, String jobId, String path, int pass) {
      * needs a derived key ({@link #missingKeyReason()}) and leaves a read or a {@code DELETE}, which sends none,
      * working.
      */
-    public static CallContext of(DelegateExecution execution) {
+    public static CallContext of(DelegateExecution execution, CallPasses passes) {
         if (!(execution instanceof ExecutionEntity entity)) {
             return none();
         }
-        return ofExecution(entity);
+        return ofExecution(entity, passes);
     }
 
     /**
      * The context of the activity the engine is executing now (what a connector sees), or {@link #none()} when no
      * activity is being executed.
      */
-    public static CallContext fromEngine() {
+    public static CallContext fromEngine(CallPasses passes) {
         BpmnExecutionContext bpmn = Context.getBpmnExecutionContext();
         if (bpmn == null) {
             return none();
@@ -116,10 +110,10 @@ public record CallContext(String anchor, String jobId, String path, int pass) {
         if (execution == null) {
             return none();
         }
-        return ofExecution(execution);
+        return ofExecution(execution, passes);
     }
 
-    private static CallContext ofExecution(ExecutionEntity execution) {
+    private static CallContext ofExecution(ExecutionEntity execution, CallPasses passes) {
         String activityId = execution.getCurrentActivityId();
         if (activityId == null) {
             return none();
@@ -177,11 +171,7 @@ public record CallContext(String anchor, String jobId, String path, int pass) {
         }
         String path = plain ? activityId : String.join("/", segments);
 
-        int pass;
-        synchronized (PASSES) {
-            pass = PASSES.computeIfAbsent(commandContext, c -> new HashMap<>())
-                    .merge((anchor == null ? "" : anchor) + '\u0000' + path, 1, Integer::sum);
-        }
+        int pass = passes.next(commandContext, (anchor == null ? "" : anchor) + '\u0000' + path);
         return new CallContext(anchor, job.getId(), path, pass);
     }
 

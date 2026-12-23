@@ -7,7 +7,6 @@ package io.github.kthoms.operaton.connector.stripebilling.delegate;
 
 import io.github.kthoms.operaton.connector.stripebilling.StripeAccountRegistry;
 import io.github.kthoms.operaton.connector.stripebilling.StripeException;
-import io.github.kthoms.operaton.connector.stripebilling.internal.CallContext;
 import io.github.kthoms.operaton.connector.stripebilling.internal.StripeAction;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -38,7 +37,7 @@ import org.slf4j.LoggerFactory;
  * number and boolean results become variables. A text longer than the registry's string-variable-limit (default
  * 2000 characters) is stored as an object value in the JSON data format that reads back as the same string; that
  * needs Spin JSON in the engine. A write whose result may need it (the whole answer with {@code
- * includeResponseJson}, a long echoed text, a Checkout Session URL) is refused before the call when the engine has
+ * includeResponseJson}, a long echoed text such as a subscription's description) is refused before the call when the engine has
  * no JSON serializer, because a failure to store the result after Stripe carried the call out would make the job
  * retry repeat the call (with the same idempotency key, which makes Stripe answer from the first result).
  *
@@ -87,7 +86,7 @@ public abstract class AbstractStripeDelegate implements JavaDelegate {
             }
         }
         Map<String, Object> result =
-                action.execute(accounts, parameters, true, DELEGATE_ONLY, CallContext.of(execution));
+                action.execute(accounts, parameters, true, DELEGATE_ONLY, accounts.callContext(execution));
         writeResults(execution, parameters, result, limit, configuration);
     }
 
