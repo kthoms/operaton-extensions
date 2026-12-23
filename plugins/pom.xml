@@ -42,6 +42,7 @@
     <module>secrets-provider</module>
     <module>sla-deadlines</module>
     <module>template-engines</module>
+    <module>feature-flags</module>
     <!-- extensions:end -->
   </modules>
 </project>
