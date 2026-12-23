@@ -216,7 +216,7 @@ to `main`).
 ### Publish npm (`publish-npm.yml`): the npm package of a released client, with a one-time code
 
 - **Trigger**: manual dispatch only, from `main` or `release`. Inputs: `extension`
-  (`clients/js`), `version` (the released `x.y.z`), `release_run` (the run id of the `Release` run that
+  (a list of the extensions built with npm: a new one is added to the workflow's `options`), `version` (the released `x.y.z`), `release_run` (the run id of the `Release` run that
   released it, the number in that run's URL; its step summary names `extension`, `version` and `release_run`), `otp` (a fresh code from
   the authenticator app of the npm account; not needed for a dry run) and `dry_run` (default `true`).
 - Why it is separate: a code lives about 30 seconds, and `release.yml` builds, tests and tags before it
