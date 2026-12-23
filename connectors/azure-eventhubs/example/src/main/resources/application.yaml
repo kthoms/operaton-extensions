@@ -1,0 +1,51 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      azure-eventhubs:
+        default-connection: eventhubs
+        connections:
+          eventhubs:
+            # the emulator from compose.yaml (its fixed development key); for Azure remove connection-string and set
+            # fully-qualified-namespace: <namespace>.servicebus.windows.net (Microsoft Entra ID, DefaultAzureCredential)
+            connection-string: "Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;"
+            # Azurite on localhost:10000; for Azure use checkpoint-blob-endpoint (Entra ID) or a storage connection string
+            checkpoint-connection-string: "DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://127.0.0.1:10000/devstoreaccount1;"
+            # UseDevelopmentEmulator=true switches TLS off and a plain-http checkpoint store is plain http: both are
+            # accepted only with emulator: true (remove it together with them for Azure)
+            emulator: true
+        subscriptions:
+          # a reading of a shipment's temperature logger starts one cold-chain instance
+          - name: readings
+            event-hub: telemetry
+            consumer-group: engine
+            action: start-process
+            process-definition-key: cold-chain
+            business-key: "$.shipmentId"
+            variables:
+              shipmentId: "$.shipmentId"
+              temperature: "$.temperature"
+            # a new consumer group reads from the end by default; read what is already there
+            start-position: earliest
+            # a reading that does not fit the mapping or fails in the engine is retried in place (the default, no event
+            # is lost, the partition waits); use on-failure: skip to log and skip it after max-attempts instead
+          # the inspector's report is correlated with the shipment that waits for it; it never starts a shipment
+          - name: inspections
+            event-hub: inspections
+            consumer-group: engine
+            action: correlate-message
+            message-name: inspection-completed
+            business-key: "$.shipmentId"
+            variables:
+              inspector: "$.inspector"
+            start-position: earliest

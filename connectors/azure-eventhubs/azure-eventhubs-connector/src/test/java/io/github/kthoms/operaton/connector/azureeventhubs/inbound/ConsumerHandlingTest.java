@@ -1,0 +1,438 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.azureeventhubs.inbound;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.operaton.bpm.engine.runtime.ProcessInstance;
+import org.operaton.bpm.engine.task.Task;
+import org.operaton.bpm.engine.test.Deployment;
+import org.operaton.bpm.engine.test.junit5.ProcessEngineExtension;
+import org.operaton.bpm.engine.variable.Variables;
+
+/**
+ * What a consumer does with a round of events on a real embedded engine, without Azure: the engine call, the checkpoint
+ * after it, the retry in place, skipping, stopping and the drop of duplicates (rounds 1 to 3).
+ */
+class ConsumerHandlingTest {
+
+    @RegisterExtension
+    static ProcessEngineExtension engine = ProcessEngineExtension.builder().build();
+
+    private static InboundSubscription.Builder start() {
+        return InboundSubscription.builder("s")
+                .eventHub("hub")
+                .startProcess("start-route")
+                .businessKey("$.orderId")
+                .variable("payload", "body")
+                .variable("amount", "$.amount")
+                .retryBackoff(Duration.ofMillis(20))
+                .maxRetryBackoff(Duration.ofMillis(40));
+    }
+
+    private static InboundSubscription.Builder correlate() {
+        return InboundSubscription.builder("c")
+                .eventHub("hub")
+                .correlateMessage("alert")
+                .correlationKey("orderId", "$.orderId")
+                .retryBackoff(Duration.ofMillis(20))
+                .maxRetryBackoff(Duration.ofMillis(40));
+    }
+
+    private static EventHubsProcessConsumer consumer(InboundSubscription subscription) {
+        MessageHandler handler =
+                new MessageHandler(subscription, engine.getRuntimeService(), engine.getHistoryService());
+        return EventHubsProcessConsumer.create(subscription, null, handler, Duration.ofSeconds(5));
+    }
+
+    private static InboundMessage event(long sequence, String body) {
+        return new InboundMessage(
+                "hub",
+                "$Default",
+                "0",
+                sequence,
+                String.valueOf(sequence * 10),
+                body,
+                body.length(),
+                Map.of(),
+                null,
+                null,
+                null,
+                null,
+                Instant.now());
+    }
+
+    private static InboundMessage event(long sequence, String body, long bodyBytes) {
+        return new InboundMessage(
+                "hub",
+                "$Default",
+                "0",
+                sequence,
+                String.valueOf(sequence * 10),
+                body,
+                bodyBytes,
+                Map.of(),
+                null,
+                null,
+                null,
+                null,
+                Instant.now());
+    }
+
+    private long instances(String key) {
+        return engine.getRuntimeService()
+                .createProcessInstanceQuery()
+                .processDefinitionKey(key)
+                .count();
+    }
+
+    // ------------------------------------------------------------------------------------------ round 1: happy path
+
+    @Test
+    @Deployment(resources = "bpmn/recording-start.bpmn")
+    void aStartRouteStartsAnInstanceWithBusinessKeyVariablesAndTheEventIdThenCheckpoints() {
+        EventHubsProcessConsumer consumer = consumer(start().build());
+        AtomicInteger checkpoints = new AtomicInteger();
+
+        consumer.handleBatch(List.of(event(5, "{\"orderId\":\"o-1\",\"amount\":12.5}")), () -> {
+            // the engine command committed before the checkpoint is taken
+            assertThat(instances("start-route")).isEqualTo(1);
+            checkpoints.incrementAndGet();
+        });
+
+        ProcessInstance instance = engine.getRuntimeService()
+                .createProcessInstanceQuery()
+                .processDefinitionKey("start-route")
+                .singleResult();
+        assertThat(instance.getBusinessKey()).isEqualTo("o-1");
+        assertThat(engine.getRuntimeService().getVariable(instance.getId(), "amount"))
+                .isEqualTo(12.5);
+        assertThat(engine.getRuntimeService()
+                        .getVariable(instance.getId(), "payload")
+                        .toString())
+                .contains("\"o-1\"");
+        assertThat(engine.getRuntimeService().getVariable(instance.getId(), InboundSubscription.EVENT_ID_VARIABLE))
+                .isEqualTo("hub/$Default/0/5");
+        assertThat(checkpoints).hasValue(1);
+        assertThat(consumer.handledCount()).isEqualTo(1);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/recording-start.bpmn")
+    void theRoundIsCheckpointedOnceAfterTheLastEvent() {
+        EventHubsProcessConsumer consumer = consumer(start().build());
+        AtomicInteger checkpoints = new AtomicInteger();
+
+        consumer.handleBatch(
+                List.of(
+                        event(1, "{\"orderId\":\"a\",\"amount\":1}"),
+                        event(2, "{\"orderId\":\"b\",\"amount\":2}"),
+                        event(3, "{\"orderId\":\"c\",\"amount\":3}")),
+                () -> {
+                    assertThat(instances("start-route")).isEqualTo(3);
+                    checkpoints.incrementAndGet();
+                });
+
+        assertThat(checkpoints).hasValue(1);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/wait-message.bpmn")
+    void aCorrelateRouteReachesTheWaitingInstanceAndSetsVariables() {
+        ProcessInstance waiting = engine.getRuntimeService()
+                .startProcessInstanceByKey("wait-message", Variables.putValue("orderId", "o-7"));
+        engine.getRuntimeService().startProcessInstanceByKey("wait-message", Variables.putValue("orderId", "o-8"));
+        InboundSubscription subscription =
+                correlate().variable("detail", "$.detail").build();
+
+        consumer(subscription).handleBatch(List.of(event(1, "{\"orderId\":\"o-7\",\"detail\":\"hot\"}")), () -> {});
+
+        Task task = engine.getTaskService().createTaskQuery().singleResult();
+        assertThat(task.getProcessInstanceId()).isEqualTo(waiting.getId());
+        assertThat(engine.getRuntimeService().getVariable(waiting.getId(), "detail"))
+                .isEqualTo("hot");
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/message-start.bpmn")
+    void aStartByMessageRouteStartsThroughTheMessageStartEvent() {
+        InboundSubscription subscription = InboundSubscription.builder("m")
+                .eventHub("hub")
+                .startByMessage("start-by-event")
+                .businessKey("$.id")
+                .build();
+
+        consumer(subscription).handleBatch(List.of(event(1, "{\"id\":\"k-1\"}")), () -> {});
+
+        assertThat(instances("message-start")).isEqualTo(1);
+        assertThat(engine.getRuntimeService()
+                        .createProcessInstanceQuery()
+                        .processInstanceBusinessKey("k-1")
+                        .count())
+                .isEqualTo(1);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/wait-message.bpmn")
+    void aCorrelateRouteNeverStartsAProcessEvenWhenAMessageStartEventHasTheName() {
+        // "alert" is the name of an intermediate event only; a waiting instance is required
+        InboundSubscription subscription =
+                correlate().onFailure(FailureHandling.SKIP).maxAttempts(1).build();
+        EventHubsProcessConsumer consumer = consumer(subscription);
+
+        consumer.handleBatch(List.of(event(1, "{\"orderId\":\"nobody\"}")), () -> {});
+
+        assertThat(consumer.skippedCount()).isEqualTo(1);
+        assertThat(instances("wait-message")).isZero();
+    }
+
+    @Test
+    void theEngineIsChecked() {
+        InboundSubscription subscription = correlate().build();
+        // fails loudly at consumer start when the engine's correlation builder cannot be restricted to waiting
+        // executions
+        new MessageHandler(subscription, engine.getRuntimeService(), engine.getHistoryService()).verifyEngine();
+    }
+
+    // ------------------------------------------------------------------------------------------ duplicates
+
+    @Test
+    @Deployment(resources = "bpmn/recording-start.bpmn")
+    void aStartRouteDropsAnEventItAlreadyStartedAnInstanceFor() {
+        EventHubsProcessConsumer consumer = consumer(start().build());
+        InboundMessage same = event(9, "{\"orderId\":\"d-1\",\"amount\":1}");
+        AtomicInteger checkpoints = new AtomicInteger();
+
+        consumer.handleBatch(List.of(same), checkpoints::incrementAndGet);
+        consumer.handleBatch(List.of(same), checkpoints::incrementAndGet);
+
+        assertThat(instances("start-route")).isEqualTo(1);
+        // the duplicate is handled (dropped) and its round checkpointed
+        assertThat(checkpoints).hasValue(2);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/recording-start.bpmn")
+    void aDuplicateIsAlsoDroppedWhenTheFirstInstanceIsFinished() {
+        EventHubsProcessConsumer consumer = consumer(start().build());
+        InboundMessage same = event(10, "{\"orderId\":\"d-2\",\"amount\":1}");
+        consumer.handleBatch(List.of(same), () -> {});
+        Task task = engine.getTaskService().createTaskQuery().singleResult();
+        engine.getTaskService().complete(task.getId());
+        assertThat(instances("start-route")).isZero();
+
+        consumer.handleBatch(List.of(same), () -> {});
+
+        assertThat(instances("start-route")).isZero();
+        assertThat(engine.getHistoryService()
+                        .createHistoricProcessInstanceQuery()
+                        .processDefinitionKey("start-route")
+                        .count())
+                .isEqualTo(1);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/recording-start.bpmn")
+    void anEventWithAnotherSequenceNumberIsNotADuplicate() {
+        EventHubsProcessConsumer consumer = consumer(start().build());
+        consumer.handleBatch(List.of(event(20, "{\"orderId\":\"x\",\"amount\":1}")), () -> {});
+        consumer.handleBatch(List.of(event(21, "{\"orderId\":\"x\",\"amount\":1}")), () -> {});
+
+        assertThat(instances("start-route")).isEqualTo(2);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/recording-start.bpmn")
+    void withDeduplicationOffADuplicateStartsAnotherInstance() {
+        EventHubsProcessConsumer consumer = consumer(start().deduplicate(false).build());
+        InboundMessage same = event(30, "{\"orderId\":\"x\",\"amount\":1}");
+        consumer.handleBatch(List.of(same), () -> {});
+        consumer.handleBatch(List.of(same), () -> {});
+
+        assertThat(instances("start-route")).isEqualTo(2);
+    }
+
+    // ------------------------------------------------------------------------------------------ round 2: bad input
+
+    @Test
+    @Deployment(resources = "bpmn/recording-start.bpmn")
+    void anEventThatDoesNotFitTheMappingIsSkippedAtOnceUnderSkipWithoutThePayloadInTheLog() {
+        EventHubsProcessConsumer consumer =
+                consumer(start().onFailure(FailureHandling.SKIP).build());
+        AtomicInteger checkpoints = new AtomicInteger();
+
+        consumer.handleBatch(
+                List.of(event(1, "this is not json PAYLOAD-SECRET"), event(2, "{\"orderId\":\"ok\",\"amount\":1}")),
+                checkpoints::incrementAndGet);
+
+        assertThat(consumer.skippedCount()).isEqualTo(1);
+        assertThat(consumer.errorCount()).isEqualTo(1);
+        assertThat(consumer.lastError()).isInstanceOf(MappingException.class).hasMessageNotContaining("PAYLOAD-SECRET");
+        assertThat(instances("start-route")).isEqualTo(1);
+        assertThat(checkpoints).hasValue(1);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/recording-start.bpmn")
+    void anEventWithoutItsBusinessKeyIsPoison() {
+        EventHubsProcessConsumer consumer =
+                consumer(start().onFailure(FailureHandling.SKIP).build());
+
+        consumer.handleBatch(List.of(event(1, "{\"amount\":1}")), () -> {});
+
+        assertThat(consumer.lastError()).isInstanceOf(MappingException.class).hasMessageContaining("yields no value");
+        assertThat(instances("start-route")).isZero();
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/recording-start.bpmn")
+    void aBusinessKeyOverTheColumnWidthIsPoison() {
+        EventHubsProcessConsumer consumer =
+                consumer(start().onFailure(FailureHandling.SKIP).build());
+        String key = "k".repeat(InboundSubscription.MAX_BUSINESS_KEY_LENGTH + 1);
+
+        consumer.handleBatch(List.of(event(1, "{\"orderId\":\"" + key + "\",\"amount\":1}")), () -> {});
+
+        assertThat(consumer.lastError()).isInstanceOf(MappingException.class).hasMessageContaining("business key");
+        assertThat(instances("start-route")).isZero();
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/recording-start.bpmn")
+    void anEventOneByteOverTheBodyLimitIsPoisonAndTheOneAtTheLimitIsNot() {
+        InboundSubscription subscription =
+                start().maxBodyBytes(100).onFailure(FailureHandling.SKIP).build();
+        EventHubsProcessConsumer consumer = consumer(subscription);
+        String atLimit = "{\"orderId\":\"a\",\"amount\":1}";
+
+        consumer.handleBatch(List.of(event(1, atLimit, 100)), () -> {});
+        consumer.handleBatch(List.of(event(2, "", 101)), () -> {});
+
+        assertThat(consumer.handledCount()).isEqualTo(1);
+        assertThat(consumer.skippedCount()).isEqualTo(1);
+        assertThat(instances("start-route")).isEqualTo(1);
+        assertThat(consumer.lastError()).isInstanceOf(MappingException.class).hasMessageContaining("max-body-bytes");
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/recording-start.bpmn")
+    void aTextOverTheStringVariableLimitWithoutAJsonSerializerIsPoison() {
+        EventHubsProcessConsumer consumer =
+                consumer(start().onFailure(FailureHandling.SKIP).build());
+        String body = "{\"orderId\":\"o\",\"amount\":1,\"pad\":\"" + "x".repeat(2100) + "\"}";
+
+        consumer.handleBatch(List.of(event(1, body)), () -> {});
+
+        assertThat(consumer.lastError()).isInstanceOf(MappingException.class).hasMessageContaining("cannot be stored");
+        assertThat(instances("start-route")).isZero();
+    }
+
+    // ------------------------------------------------------------------------------------------ round 3: failure
+
+    @Test
+    @Deployment(resources = "bpmn/wait-message.bpmn")
+    void blockRetriesTheSameEventInPlaceUntilTheInstanceWaitsThenCheckpoints() {
+        EventHubsProcessConsumer consumer = consumer(correlate().build());
+        AtomicInteger checkpoints = new AtomicInteger();
+        CompletableFuture<Void> round = CompletableFuture.runAsync(() -> consumer.handleBatch(
+                List.of(event(1, "{\"orderId\":\"late\"}"), event(2, "{\"orderId\":\"late\"}")),
+                checkpoints::incrementAndGet));
+
+        await().atMost(Duration.ofSeconds(20)).until(() -> consumer.errorCount() >= 2);
+        // nothing is lost and nothing is checkpointed while the event fails
+        assertThat(checkpoints).hasValue(0);
+        assertThat(round).isNotDone();
+        engine.getRuntimeService().startProcessInstanceByKey("wait-message", Variables.putValue("orderId", "late"));
+        // the first event correlates; the second one finds no waiting instance any more and blocks the round
+        await().atMost(Duration.ofSeconds(20)).until(() -> consumer.handledCount() == 1);
+        engine.getRuntimeService().startProcessInstanceByKey("wait-message", Variables.putValue("orderId", "late"));
+        round.orTimeout(20, java.util.concurrent.TimeUnit.SECONDS).join();
+
+        assertThat(consumer.handledCount()).isEqualTo(2);
+        assertThat(consumer.skippedCount()).isZero();
+        assertThat(checkpoints).hasValue(1);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/wait-message.bpmn")
+    void skipGivesUpAfterTheMaxAttemptsLogsAndCheckpoints() {
+        EventHubsProcessConsumer consumer = consumer(
+                correlate().onFailure(FailureHandling.SKIP).maxAttempts(3).build());
+        AtomicInteger checkpoints = new AtomicInteger();
+
+        consumer.handleBatch(List.of(event(1, "{\"orderId\":\"never\"}")), checkpoints::incrementAndGet);
+
+        assertThat(consumer.errorCount()).isEqualTo(3);
+        assertThat(consumer.skippedCount()).isEqualTo(1);
+        assertThat(consumer.handledCount()).isZero();
+        assertThat(checkpoints).hasValue(1);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/recording-start.bpmn")
+    void stoppingWhileAnEventBlocksAbandonsTheRoundWithoutCheckpointAndKeepsWhatCommitted() {
+        EventHubsProcessConsumer consumer = consumer(start().build());
+        AtomicInteger checkpoints = new AtomicInteger();
+        CompletableFuture<Void> round = CompletableFuture.runAsync(() -> consumer.handleBatch(
+                List.of(event(1, "{\"orderId\":\"good\",\"amount\":1}"), event(2, "not json")),
+                checkpoints::incrementAndGet));
+
+        await().atMost(Duration.ofSeconds(20)).until(() -> consumer.errorCount() >= 2);
+        consumer.close();
+
+        assertThatThrownBy(() -> round.orTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+                        .join())
+                .hasCauseInstanceOf(EventHubsProcessConsumer.StoppingException.class);
+        assertThat(checkpoints).hasValue(0);
+        // the first event committed in the engine before the stop: it is delivered again after the restart, where the
+        // deduplication drops it
+        assertThat(instances("start-route")).isEqualTo(1);
+    }
+
+    @Test
+    void aClosedConsumerRefusesNewRounds() {
+        EventHubsProcessConsumer consumer = consumer(start().build());
+        consumer.close();
+
+        assertThatThrownBy(() -> consumer.handleBatch(List.of(event(1, "{}")), () -> {}))
+                .isInstanceOf(EventHubsProcessConsumer.StoppingException.class);
+        consumer.close();
+    }
+
+    @Test
+    void aConsumerWithoutAConnectionRefusesToStart() {
+        assertThatThrownBy(() -> consumer(start().build()).start())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("no connection");
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/recording-start.bpmn")
+    void aFailureInTheCheckpointReachesTheCallerAndTheEventIsDeliveredAgainWithoutADuplicateInstance() {
+        EventHubsProcessConsumer consumer = consumer(start().build());
+        InboundMessage message = event(40, "{\"orderId\":\"cp\",\"amount\":1}");
+
+        assertThatThrownBy(() -> consumer.handleBatch(List.of(message), () -> {
+                    throw new IllegalStateException("blob store down");
+                }))
+                .hasMessageContaining("blob store down");
+        // redelivery after the failed checkpoint
+        AtomicInteger checkpoints = new AtomicInteger();
+        consumer.handleBatch(List.of(message), checkpoints::incrementAndGet);
+
+        assertThat(instances("start-route")).isEqualTo(1);
+        assertThat(checkpoints).hasValue(1);
+    }
+}

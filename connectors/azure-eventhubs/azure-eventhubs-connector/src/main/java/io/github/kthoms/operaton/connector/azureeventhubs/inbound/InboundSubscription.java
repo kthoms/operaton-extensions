@@ -1,0 +1,527 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.azureeventhubs.inbound;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * One route from an event hub (and consumer group) into the engine: which events are consumed, what each does in the
+ * engine and how its values are mapped. Immutable; validated when built, so an invalid route stops the application at
+ * startup, never at the first event. Thread-safe.
+ *
+ * <p>The mappings read {@link MessageSource sources} of the event; see there for the syntax. Without {@code variables}
+ * the body is stored as the process variable {@code payload}.
+ */
+public final class InboundSubscription {
+
+    /** The engine's business key column holds 255 characters. */
+    public static final int MAX_BUSINESS_KEY_LENGTH = 255;
+
+    /** The default consumer group every event hub has. */
+    public static final String DEFAULT_CONSUMER_GROUP = "$Default";
+
+    /** The default of {@code maxBodyBytes}: an event larger than this is refused as poison, not stored. */
+    public static final long DEFAULT_MAX_BODY_BYTES = 10L * 1024 * 1024;
+
+    /** The name of the process variable that carries the event id on a started instance (deduplication). */
+    public static final String EVENT_ID_VARIABLE = "eventHubsEventId";
+
+    public static final int DEFAULT_MAX_BATCH_SIZE = 10;
+    public static final Duration DEFAULT_MAX_WAIT_TIME = Duration.ofSeconds(1);
+    public static final Duration DEFAULT_RETRY_BACKOFF = Duration.ofSeconds(1);
+    public static final Duration DEFAULT_MAX_RETRY_BACKOFF = Duration.ofSeconds(30);
+    public static final int DEFAULT_MAX_ATTEMPTS = 5;
+
+    private final String name;
+    private final String connection;
+    private final String eventHub;
+    private final String consumerGroup;
+    private final String checkpointContainer;
+    private final InboundAction action;
+    private final String processDefinitionKey;
+    private final String messageName;
+    private final String tenantId;
+    private final MessageSource businessKey;
+    private final Map<String, MessageSource> correlationKeys;
+    private final Map<String, MessageSource> variables;
+    private final BodyFormat bodyFormat;
+    private final StartPosition startPosition;
+    private final int maxBatchSize;
+    private final Duration maxWaitTime;
+    private final int prefetchCount;
+    private final Duration retryBackoff;
+    private final Duration maxRetryBackoff;
+    private final int maxAttempts;
+    private final FailureHandling onFailure;
+    private final long maxBodyBytes;
+    private final boolean deduplicate;
+    private final Duration loadBalancingInterval;
+    private final Duration ownershipExpiration;
+
+    private InboundSubscription(Builder b) {
+        this.name = requireText(b.name, "name");
+        this.connection = blankToNull(b.connection);
+        this.eventHub = blankToNull(b.eventHub);
+        if (eventHub == null) {
+            throw invalid(name, "eventHub is required");
+        }
+        this.consumerGroup =
+                b.consumerGroup == null || b.consumerGroup.isBlank() ? DEFAULT_CONSUMER_GROUP : b.consumerGroup;
+        this.checkpointContainer = blankToNull(b.checkpointContainer);
+        this.action = Objects.requireNonNull(b.action, "action");
+        this.tenantId = blankToNull(b.tenantId);
+        this.bodyFormat = Objects.requireNonNull(b.bodyFormat, "bodyFormat");
+        if (action == InboundAction.START_PROCESS) {
+            if (b.processDefinitionKey == null || b.processDefinitionKey.isBlank()) {
+                throw invalid(name, "action START_PROCESS requires processDefinitionKey");
+            }
+            if (b.messageName != null && !b.messageName.isBlank()) {
+                throw invalid(name, "action START_PROCESS does not take a messageName");
+            }
+            if (!b.correlationKeys.isEmpty()) {
+                throw invalid(name, "action START_PROCESS does not take correlation keys");
+            }
+        } else {
+            if (b.messageName == null || b.messageName.isBlank()) {
+                throw invalid(name, "action " + action + " requires messageName");
+            }
+            if (b.processDefinitionKey != null && !b.processDefinitionKey.isBlank()) {
+                throw invalid(name, "action " + action + " does not take a processDefinitionKey");
+            }
+            if (action == InboundAction.START_BY_MESSAGE && !b.correlationKeys.isEmpty()) {
+                throw invalid(name, "action START_BY_MESSAGE does not take correlation keys");
+            }
+            if (action == InboundAction.CORRELATE_MESSAGE
+                    && (b.businessKey == null || b.businessKey.isBlank())
+                    && b.correlationKeys.isEmpty()) {
+                // without a selector every waiting instance of the message name matches: with two of them every
+                // delivery fails in the engine, with one the event reaches whichever instance happens to wait
+                throw invalid(name, "action CORRELATE_MESSAGE requires a businessKey or at least one correlation key");
+            }
+        }
+        this.processDefinitionKey = blankToNull(b.processDefinitionKey);
+        this.messageName = blankToNull(b.messageName);
+        this.businessKey =
+                b.businessKey == null || b.businessKey.isBlank() ? null : source(b.businessKey, "businessKey");
+        this.correlationKeys = parseAll(b.correlationKeys, "correlation key");
+        Map<String, String> variableSources = b.variables.isEmpty() ? Map.of("payload", "body") : b.variables;
+        this.variables = parseAll(variableSources, "variable");
+        if (variables.containsKey(EVENT_ID_VARIABLE)) {
+            throw invalid(name, "the variable name '" + EVENT_ID_VARIABLE + "' is reserved for the event id");
+        }
+        for (MessageSource source : allSources()) {
+            if (bodyFormat == BodyFormat.TEXT && source.requiresJson()) {
+                throw invalid(name, "source '%s' needs JSON, but bodyFormat is TEXT".formatted(source));
+            }
+        }
+        this.startPosition = Objects.requireNonNull(b.startPosition, "startPosition");
+        if (b.maxBatchSize < 1 || b.maxBatchSize > 1000) {
+            throw invalid(name, "maxBatchSize must be between 1 and 1000");
+        }
+        this.maxBatchSize = b.maxBatchSize;
+        if (b.maxWaitTime == null || b.maxWaitTime.isNegative() || b.maxWaitTime.isZero()) {
+            throw invalid(name, "maxWaitTime must be positive");
+        }
+        this.maxWaitTime = b.maxWaitTime;
+        if (b.prefetchCount < 0) {
+            throw invalid(name, "prefetchCount must not be negative (0 is the client's default)");
+        }
+        this.prefetchCount = b.prefetchCount;
+        if (b.retryBackoff == null || b.retryBackoff.isNegative() || b.retryBackoff.isZero()) {
+            throw invalid(name, "retryBackoff must be positive");
+        }
+        this.retryBackoff = b.retryBackoff;
+        if (b.maxRetryBackoff == null || b.maxRetryBackoff.compareTo(b.retryBackoff) < 0) {
+            throw invalid(name, "maxRetryBackoff must not be shorter than retryBackoff");
+        }
+        this.maxRetryBackoff = b.maxRetryBackoff;
+        if (b.maxAttempts < 1) {
+            throw invalid(name, "maxAttempts must be at least 1");
+        }
+        this.maxAttempts = b.maxAttempts;
+        this.onFailure = Objects.requireNonNull(b.onFailure, "onFailure");
+        if (b.maxBodyBytes < 1) {
+            throw invalid(name, "maxBodyBytes must be at least 1");
+        }
+        this.maxBodyBytes = b.maxBodyBytes;
+        this.deduplicate = b.deduplicate;
+        if (b.loadBalancingInterval != null
+                && (b.loadBalancingInterval.isNegative() || b.loadBalancingInterval.isZero())) {
+            throw invalid(name, "loadBalancingInterval must be positive");
+        }
+        this.loadBalancingInterval = b.loadBalancingInterval;
+        if (b.ownershipExpiration != null && (b.ownershipExpiration.isNegative() || b.ownershipExpiration.isZero())) {
+            throw invalid(name, "ownershipExpiration must be positive");
+        }
+        this.ownershipExpiration = b.ownershipExpiration;
+    }
+
+    /** Starts a subscription with this name (unique among the engine's subscriptions; used in logs and thread names). */
+    public static Builder builder(String name) {
+        return new Builder(name);
+    }
+
+    private List<MessageSource> allSources() {
+        List<MessageSource> all = new ArrayList<>(correlationKeys.values());
+        all.addAll(variables.values());
+        if (businessKey != null) {
+            all.add(businessKey);
+        }
+        return all;
+    }
+
+    private Map<String, MessageSource> parseAll(Map<String, String> sources, String what) {
+        Map<String, MessageSource> parsed = new LinkedHashMap<>();
+        sources.forEach((key, expression) -> {
+            requireText(key, what + " name");
+            parsed.put(key, source(expression, what + " '" + key + "'"));
+        });
+        return Map.copyOf(parsed);
+    }
+
+    private MessageSource source(String expression, String what) {
+        try {
+            return MessageSource.parse(expression);
+        } catch (IllegalArgumentException e) {
+            throw invalid(name, what + ": " + e.getMessage());
+        }
+    }
+
+    private static String blankToNull(String text) {
+        return text == null || text.isBlank() ? null : text;
+    }
+
+    private static String requireText(String text, String what) {
+        if (text == null || text.isBlank()) {
+            throw new IllegalArgumentException("Event Hubs subscription: " + what + " must not be blank");
+        }
+        return text;
+    }
+
+    private static IllegalArgumentException invalid(String name, String reason) {
+        return new IllegalArgumentException("Event Hubs subscription '%s': %s".formatted(name, reason));
+    }
+
+    public String name() {
+        return name;
+    }
+
+    /** The connection name, {@code null} for the default connection. */
+    public String connection() {
+        return connection;
+    }
+
+    public String eventHub() {
+        return eventHub;
+    }
+
+    public String consumerGroup() {
+        return consumerGroup;
+    }
+
+    /** The checkpoint container of this route, {@code null} for the one of the connection. */
+    public String checkpointContainer() {
+        return checkpointContainer;
+    }
+
+    public InboundAction action() {
+        return action;
+    }
+
+    public String processDefinitionKey() {
+        return processDefinitionKey;
+    }
+
+    public String messageName() {
+        return messageName;
+    }
+
+    public String tenantId() {
+        return tenantId;
+    }
+
+    /** The business key source, {@code null} for none. */
+    public MessageSource businessKey() {
+        return businessKey;
+    }
+
+    public Map<String, MessageSource> correlationKeys() {
+        return correlationKeys;
+    }
+
+    public Map<String, MessageSource> variables() {
+        return variables;
+    }
+
+    public BodyFormat bodyFormat() {
+        return bodyFormat;
+    }
+
+    public StartPosition startPosition() {
+        return startPosition;
+    }
+
+    public int maxBatchSize() {
+        return maxBatchSize;
+    }
+
+    public Duration maxWaitTime() {
+        return maxWaitTime;
+    }
+
+    public int prefetchCount() {
+        return prefetchCount;
+    }
+
+    public Duration retryBackoff() {
+        return retryBackoff;
+    }
+
+    public Duration maxRetryBackoff() {
+        return maxRetryBackoff;
+    }
+
+    public int maxAttempts() {
+        return maxAttempts;
+    }
+
+    public FailureHandling onFailure() {
+        return onFailure;
+    }
+
+    public long maxBodyBytes() {
+        return maxBodyBytes;
+    }
+
+    public boolean deduplicate() {
+        return deduplicate;
+    }
+
+    /** How often the consumers of the group rebalance the partitions, {@code null} for the client's default (10 s). */
+    public Duration loadBalancingInterval() {
+        return loadBalancingInterval;
+    }
+
+    /** How long a partition stays owned without an update, {@code null} for the client's default (30 s). */
+    public Duration ownershipExpiration() {
+        return ownershipExpiration;
+    }
+
+    @Override
+    public String toString() {
+        return "InboundSubscription[" + name + ": event hub " + eventHub + ", consumer group " + consumerGroup + " -> "
+                + action + (processDefinitionKey != null ? " " + processDefinitionKey : " " + messageName) + "]";
+    }
+
+    /** Builds an {@link InboundSubscription}. */
+    public static final class Builder {
+        private final String name;
+        private String connection;
+        private String eventHub;
+        private String consumerGroup;
+        private String checkpointContainer;
+        private InboundAction action;
+        private String processDefinitionKey;
+        private String messageName;
+        private String tenantId;
+        private String businessKey;
+        private final Map<String, String> correlationKeys = new LinkedHashMap<>();
+        private final Map<String, String> variables = new LinkedHashMap<>();
+        private BodyFormat bodyFormat = BodyFormat.JSON;
+        private StartPosition startPosition = StartPosition.LATEST;
+        private int maxBatchSize = DEFAULT_MAX_BATCH_SIZE;
+        private Duration maxWaitTime = DEFAULT_MAX_WAIT_TIME;
+        private int prefetchCount;
+        private Duration retryBackoff = DEFAULT_RETRY_BACKOFF;
+        private Duration maxRetryBackoff = DEFAULT_MAX_RETRY_BACKOFF;
+        private int maxAttempts = DEFAULT_MAX_ATTEMPTS;
+        private FailureHandling onFailure = FailureHandling.BLOCK;
+        private long maxBodyBytes = DEFAULT_MAX_BODY_BYTES;
+        private boolean deduplicate = true;
+        private Duration loadBalancingInterval;
+        private Duration ownershipExpiration;
+
+        private Builder(String name) {
+            this.name = name;
+        }
+
+        /** The connection name; default: the default connection. */
+        public Builder connection(String connection) {
+            this.connection = connection;
+            return this;
+        }
+
+        /** The event hub to consume. */
+        public Builder eventHub(String eventHub) {
+            this.eventHub = eventHub;
+            return this;
+        }
+
+        /** The consumer group, default {@value InboundSubscription#DEFAULT_CONSUMER_GROUP}. */
+        public Builder consumerGroup(String consumerGroup) {
+            this.consumerGroup = consumerGroup;
+            return this;
+        }
+
+        /** The blob container with the checkpoints; default: the one of the connection. */
+        public Builder checkpointContainer(String checkpointContainer) {
+            this.checkpointContainer = checkpointContainer;
+            return this;
+        }
+
+        /** What an event does in the engine; with {@link #processDefinitionKey} or {@link #messageName}. */
+        public Builder action(InboundAction action) {
+            this.action = action;
+            return this;
+        }
+
+        public Builder processDefinitionKey(String processDefinitionKey) {
+            this.processDefinitionKey = processDefinitionKey;
+            return this;
+        }
+
+        public Builder messageName(String messageName) {
+            this.messageName = messageName;
+            return this;
+        }
+
+        /** All correlation keys at once (variable name to source). */
+        public Builder correlationKeys(Map<String, String> correlationKeys) {
+            this.correlationKeys.putAll(correlationKeys);
+            return this;
+        }
+
+        /** All mapped variables at once (variable name to source). */
+        public Builder variables(Map<String, String> variables) {
+            this.variables.putAll(variables);
+            return this;
+        }
+
+        /** Start a process instance of the definition with this key. */
+        public Builder startProcess(String processDefinitionKey) {
+            this.action = InboundAction.START_PROCESS;
+            this.processDefinitionKey = processDefinitionKey;
+            return this;
+        }
+
+        /** Correlate the message with a waiting instance. */
+        public Builder correlateMessage(String messageName) {
+            this.action = InboundAction.CORRELATE_MESSAGE;
+            this.messageName = messageName;
+            return this;
+        }
+
+        /** Start a process through its message start event. */
+        public Builder startByMessage(String messageName) {
+            this.action = InboundAction.START_BY_MESSAGE;
+            this.messageName = messageName;
+            return this;
+        }
+
+        public Builder tenantId(String tenantId) {
+            this.tenantId = tenantId;
+            return this;
+        }
+
+        /** The source of the business key, for example {@code $.orderId}. */
+        public Builder businessKey(String source) {
+            this.businessKey = source;
+            return this;
+        }
+
+        /** A process variable the instance to correlate with must have, with the value of the source. */
+        public Builder correlationKey(String variable, String source) {
+            this.correlationKeys.put(variable, source);
+            return this;
+        }
+
+        /** A process variable to set from a source. */
+        public Builder variable(String variable, String source) {
+            this.variables.put(variable, source);
+            return this;
+        }
+
+        public Builder bodyFormat(BodyFormat bodyFormat) {
+            this.bodyFormat = bodyFormat;
+            return this;
+        }
+
+        public Builder startPosition(StartPosition startPosition) {
+            this.startPosition = startPosition;
+            return this;
+        }
+
+        /** The most events handed to one processing round (and checkpointed together), default 10. */
+        public Builder maxBatchSize(int maxBatchSize) {
+            this.maxBatchSize = maxBatchSize;
+            return this;
+        }
+
+        /** How long a round waits for a full batch before it processes what it has, default 1 second. */
+        public Builder maxWaitTime(Duration maxWaitTime) {
+            this.maxWaitTime = maxWaitTime;
+            return this;
+        }
+
+        /** The client's prefetch count; 0 (the default) keeps the client's default of 500. */
+        public Builder prefetchCount(int prefetchCount) {
+            this.prefetchCount = prefetchCount;
+            return this;
+        }
+
+        public Builder retryBackoff(Duration retryBackoff) {
+            this.retryBackoff = retryBackoff;
+            return this;
+        }
+
+        public Builder maxRetryBackoff(Duration maxRetryBackoff) {
+            this.maxRetryBackoff = maxRetryBackoff;
+            return this;
+        }
+
+        public Builder maxAttempts(int maxAttempts) {
+            this.maxAttempts = maxAttempts;
+            return this;
+        }
+
+        public Builder onFailure(FailureHandling onFailure) {
+            this.onFailure = onFailure;
+            return this;
+        }
+
+        public Builder maxBodyBytes(long maxBodyBytes) {
+            this.maxBodyBytes = maxBodyBytes;
+            return this;
+        }
+
+        /** Drop an event whose instance a start route already started (default true); see the README. */
+        public Builder deduplicate(boolean deduplicate) {
+            this.deduplicate = deduplicate;
+            return this;
+        }
+
+        public Builder loadBalancingInterval(Duration loadBalancingInterval) {
+            this.loadBalancingInterval = loadBalancingInterval;
+            return this;
+        }
+
+        public Builder ownershipExpiration(Duration ownershipExpiration) {
+            this.ownershipExpiration = ownershipExpiration;
+            return this;
+        }
+
+        /**
+         * @throws IllegalArgumentException when the route is not valid
+         */
+        public InboundSubscription build() {
+            return new InboundSubscription(this);
+        }
+    }
+}

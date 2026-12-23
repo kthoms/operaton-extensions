@@ -69,6 +69,7 @@
     <module>zendesk</module>
     <module>kubernetes-job</module>
     <module>tika</module>
+    <module>azure-eventhubs</module>
     <!-- extensions:end -->
   </modules>
 </project>

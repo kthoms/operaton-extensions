@@ -1,0 +1,203 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.azureeventhubs.example;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+
+import com.azure.messaging.eventhubs.EventData;
+import com.azure.messaging.eventhubs.EventDataBatch;
+import com.azure.messaging.eventhubs.EventHubClientBuilder;
+import com.azure.messaging.eventhubs.EventHubConsumerClient;
+import com.azure.messaging.eventhubs.EventHubProducerClient;
+import com.azure.messaging.eventhubs.models.EventPosition;
+import com.azure.messaging.eventhubs.models.PartitionEvent;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.operaton.bpm.engine.HistoryService;
+import org.operaton.bpm.engine.RuntimeService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.azure.AzuriteContainer;
+import org.testcontainers.azure.EventHubsEmulatorContainer;
+import org.testcontainers.containers.Network;
+import org.testcontainers.images.builder.Transferable;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.utility.DockerImageName;
+
+/**
+ * The cold-chain process end to end: a temperature reading in from Event Hubs, the process on PostgreSQL, an alert out
+ * to Event Hubs after the commit, and the inspector's report correlated back in. The event hubs are the ones {@code
+ * eventhubs/Config.json} declares, which {@code compose.yaml} mounts as well.
+ */
+@SpringBootTest
+@Testcontainers
+class ColdChainIT {
+
+    static final Network NETWORK = Network.newNetwork();
+
+    @Container
+    @ServiceConnection
+    static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
+
+    // Azurite holds the emulator's metadata and the consumer's checkpoints; its alias lets the emulator reach it
+    @Container
+    static AzuriteContainer azurite =
+            new AzuriteContainer(DockerImageName.parse("mcr.microsoft.com/azure-storage/azurite:3.38.0")) {
+                @Override
+                protected void configure() {
+                    super.configure();
+                    // the storage SDK may be newer than the API versions Azurite knows
+                    withCommand(
+                            "azurite",
+                            "--blobHost",
+                            "0.0.0.0",
+                            "--queueHost",
+                            "0.0.0.0",
+                            "--tableHost",
+                            "0.0.0.0",
+                            "--skipApiVersionCheck");
+                }
+            }.withNetwork(NETWORK).withNetworkAliases("azurite");
+
+    @Container
+    static EventHubsEmulatorContainer eventHubs = new EventHubsEmulatorContainer(
+                    DockerImageName.parse("mcr.microsoft.com/azure-messaging/eventhubs-emulator:2.2.1"))
+            .acceptLicense()
+            .withNetwork(NETWORK)
+            .withConfig(Transferable.of(readConfig()))
+            .withAzuriteContainer(azurite);
+
+    private static String readConfig() {
+        try {
+            return Files.readString(Path.of("eventhubs/Config.json"));
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException("cannot read eventhubs/Config.json", e);
+        }
+    }
+
+    @DynamicPropertySource
+    static void eventHubsProperties(DynamicPropertyRegistry registry) {
+        String prefix = "operaton.extensions.connector.azure-eventhubs.connections.eventhubs.";
+        registry.add(prefix + "connection-string", eventHubs::getConnectionString);
+        registry.add(prefix + "checkpoint-connection-string", azurite::getConnectionString);
+    }
+
+    @Autowired
+    HistoryService historyService;
+
+    @Autowired
+    RuntimeService runtimeService;
+
+    @Test
+    void aWarmReadingSendsAnAlertAndTheInspectionReportFinishesTheShipment() {
+        String shipment = "s-" + UUID.randomUUID();
+        send("telemetry", shipment, "{\"shipmentId\":\"%s\",\"temperature\":11.5}".formatted(shipment));
+
+        // the process started from the reading and sent the alert once it committed
+        EventData alert = awaitAlert(shipment);
+        assertThat(alert.getBodyAsString()).contains("\"severity\":\"warning\"").contains("11.5");
+        assertThat(alert.getPartitionKey()).isEqualTo(shipment);
+        assertThat(alert.getProperties()).containsEntry("severity", "warning");
+        await().atMost(Duration.ofSeconds(60))
+                .until(() -> runtimeService
+                                .createProcessInstanceQuery()
+                                .processInstanceBusinessKey(shipment)
+                                .count()
+                        == 1);
+
+        // the inspector's report is correlated with the waiting shipment by its business key
+        send("inspections", null, "{\"shipmentId\":\"%s\",\"inspector\":\"maria\"}".formatted(shipment));
+
+        await().atMost(Duration.ofSeconds(90))
+                .until(() -> historyService
+                                .createHistoricProcessInstanceQuery()
+                                .processInstanceBusinessKey(shipment)
+                                .finished()
+                                .count()
+                        == 1);
+        assertThat(historyService
+                        .createHistoricVariableInstanceQuery()
+                        .processInstanceId(historyService
+                                .createHistoricProcessInstanceQuery()
+                                .processInstanceBusinessKey(shipment)
+                                .singleResult()
+                                .getId())
+                        .variableName("inspector")
+                        .singleResult()
+                        .getValue())
+                .isEqualTo("maria");
+    }
+
+    @Test
+    void aReadingInRangeFinishesTheShipmentWithoutAnAlert() {
+        String shipment = "s-" + UUID.randomUUID();
+        send("telemetry", shipment, "{\"shipmentId\":\"%s\",\"temperature\":4}".formatted(shipment));
+
+        await().atMost(Duration.ofSeconds(90))
+                .until(() -> historyService
+                                .createHistoricProcessInstanceQuery()
+                                .processInstanceBusinessKey(shipment)
+                                .finished()
+                                .count()
+                        == 1);
+        assertThat(readAlerts(shipment, Duration.ofSeconds(3))).isEmpty();
+    }
+
+    private void send(String hub, String partitionKey, String body) {
+        try (EventHubProducerClient producer = new EventHubClientBuilder()
+                .connectionString(eventHubs.getConnectionString(), hub)
+                .buildProducerClient()) {
+            com.azure.messaging.eventhubs.models.CreateBatchOptions options =
+                    new com.azure.messaging.eventhubs.models.CreateBatchOptions();
+            if (partitionKey != null) {
+                options.setPartitionKey(partitionKey);
+            }
+            EventDataBatch batch = producer.createBatch(options);
+            assertThat(batch.tryAdd(new EventData(body))).isTrue();
+            producer.send(batch);
+        }
+    }
+
+    private EventData awaitAlert(String shipment) {
+        long deadline = System.nanoTime() + Duration.ofSeconds(90).toNanos();
+        while (System.nanoTime() < deadline) {
+            List<EventData> found = readAlerts(shipment, Duration.ofSeconds(3));
+            if (!found.isEmpty()) {
+                assertThat(found).hasSize(1);
+                return found.get(0);
+            }
+        }
+        throw new AssertionError("no alert for " + shipment);
+    }
+
+    private List<EventData> readAlerts(String shipment, Duration window) {
+        try (EventHubConsumerClient consumer = new EventHubClientBuilder()
+                .connectionString(eventHubs.getConnectionString(), "alerts")
+                .consumerGroup("monitor")
+                .buildConsumerClient()) {
+            List<EventData> found = new ArrayList<>();
+            for (String partition : consumer.getPartitionIds()) {
+                for (PartitionEvent event :
+                        consumer.receiveFromPartition(partition, 100, EventPosition.earliest(), window)) {
+                    if (event.getData().getBodyAsString().contains(shipment)) {
+                        found.add(event.getData());
+                    }
+                }
+            }
+            return found;
+        }
+    }
+}
