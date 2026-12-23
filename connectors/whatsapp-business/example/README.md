@@ -29,7 +29,7 @@ docker compose -f example/compose.yaml up -d --wait   # PostgreSQL on 5432, Wire
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo; front desk: alice / alice, bob / bob)
 ```
 
-**The demo secrets are published fallbacks**: anyone who reads this file can sign a delivery with `demo-app-secret`. Set `WHATSAPP_APP_SECRET` and `WHATSAPP_VERIFY_TOKEN` (and the access token) in the environment before you expose the endpoint through a tunnel or any public URL.
+**The demo secrets are published fallbacks**: anyone who reads this file can sign a delivery with `demo-app-secret`. Set `WHATSAPP_APP_SECRET` and `WHATSAPP_VERIFY_TOKEN` (and the access token) in the environment before you expose the endpoint through a tunnel or any public URL. The application listens on `127.0.0.1` only (`server.address`), so Cockpit with `demo / demo` is not reachable from the network; a tunnel running on the same host reaches it as is. Set `SERVER_ADDRESS` (for example `0.0.0.0`) only when the tunnel or proxy runs on another host, and only after the secrets above are set.
 
 The throwaway credentials are `operaton/operaton` (PostgreSQL) and, in `application.yaml`, the access token `demo-access-token`, the app secret `demo-app-secret` and the verify token `demo-verify-token`. For real messages set `WHATSAPP_BASE_URL=https://graph.facebook.com`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET` and `WHATSAPP_VERIFY_TOKEN`, and configure the callback URL `https://<public host>/operaton-whatsapp-business/webhook` in the Meta app dashboard (a public URL that reaches this application, for example through a tunnel).
 
