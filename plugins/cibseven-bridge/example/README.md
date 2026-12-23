@@ -23,13 +23,13 @@ confirmation mail (the connector `mail-send`: recipient `${customerEmail}`, subj
 
 ## Prerequisites
 
-JDK 21, Docker. The application uses an in-memory H2 database; the only external system is the mail server.
+JDK 21, Docker (PostgreSQL 17 for the engine, Mailpit as the mail server; throwaway credentials `operaton`/`operaton`).
 
 ## Run it
 
 ```bash
 cd plugins/cibseven-bridge                            # the extension's root, with its own Maven Wrapper
-docker compose -f example/compose.yaml up -d --wait   # Mailpit: SMTP on 1025, web UI on 8025 (no credentials)
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL on 5432, Mailpit: SMTP on 1025, web UI on 8025
 ./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
 ./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
@@ -47,8 +47,9 @@ The response is the id of the process instance, which has already ended. Open <h
 subject `Order 42`, to `ada@example.org`.
 
 Error path: stop the mail server (`docker compose -f example/compose.yaml stop mailpit`) and repeat the call with another
-order id. The `mail-send` connector fails, the start is rolled back (no process instance remains) and the request fails
-with the mail extension's own `MailConnectorException` ("Failed to send mail: Couldn't connect to host ...").
+order id. The `mail-send` connector fails with the mail extension's own `MailConnectorException` ("Failed to send mail:
+Couldn't connect to host ..."), the request fails with HTTP 500, and the start is rolled back: no process instance,
+running or historic, and no incident.
 
 ## How it works
 
@@ -64,12 +65,18 @@ with the mail extension's own `MailConnectorException` ("Failed to send mail: Co
 ## Run the tests
 
 ```bash
-# from the extension's root: the extension's tests and the example's end-to-end test
-./mvnw -B verify          # Testcontainers (Mailpit), Docker required
+# from the extension's root: the extension's tests and the example's integration tests (Failsafe)
+./mvnw -B verify          # Testcontainers (PostgreSQL, Mailpit), Docker required
 ```
 
-`ExampleApplicationTest` starts the application against a Mailpit container, places order 42 and asserts exactly one mail
-(subject `Order 42`, to `ada@example.org`) and exactly one end event seen by the subscriber. `MailServerDownTest` is the
-error path: with no mail server the start is rolled back and the caller gets the `MailConnectorException`.
-The mail extension keeps its configuration in static singletons, so each test class runs in its own JVM (surefire
+`./mvnw verify` runs the ITs of the example with Failsafe:
+
+* `OrderProcessIT` starts the application on a random port against PostgreSQL and Mailpit containers, places order 42
+  with a `POST`, and asserts the ended process instance (end event `order-confirmed`, variables `orderId` and
+  `customerEmail`), exactly one mail (subject `Order 42`, to `ada@example.org`) in Mailpit and exactly one end event
+  seen by the subscriber.
+* `MailServerDownIT` is the error path: with no mail server the request returns HTTP 500 and nothing of the order
+  remains (no process instance, no incident).
+
+The mail extension keeps its configuration in static singletons, so each IT class runs in its own JVM (Failsafe
 `reuseForks=false` in [`pom.xml`](pom.xml)).

@@ -487,6 +487,26 @@ The `## Internal API` list below is derived mechanically from the published modu
 Boot starter, test): every `org.operaton.**.impl.*` type their compiled classes refer to, plus every one their
 sources name; `ReadmeInternalApiTest` (verification module) fails the build when the list and the code differ.
 
+### Design notes and best-guess decisions
+
+- **Exceptions crossing the boundary.** An extension's own exception that extends the CIB seven `ProcessEngineException`
+  (or another engine exception) reaches Operaton as the cause of Operaton's counterpart exception, and the identical
+  original comes back to extension code. An exception with no registered engine superclass (the mail extension's
+  `MailConnectorException`) passes through unchanged. (Controller ruling 14.)
+- **Connectors.** The connect module registers every connector of the CIB seven registry generically; ids Operaton
+  provides itself (`http-connector`, `soap-http-connector`) keep Operaton's connector.
+- **Unbacked fields fail loudly.** Writing a protected configuration field the bridge does not back fails when the
+  engine is built, naming the field; an unbacked member throws `UnsupportedOperationException("not implemented in the
+  CIB seven bridge: <Type>#<method>")`. There are no stubs and no silent defaults.
+- **Delegate expressions and method expressions.** Delegate expressions are rebuilt around Operaton's own behaviour
+  classes (Operaton's dispatch and messages stay Operaton's); method expressions go through a bridge EL resolver,
+  because Operaton's EL factory checks argument types before the engine's converter runs.
+- **Any Operaton `impl` type may be used** (whitelisted for `*-bridge` plugins); each one is listed in `## Internal API`.
+- **Conventions over the plan.** The extension has no `CHANGELOG.md` (the release generates it), the example's artifactId
+  is `cibseven-bridge-plugin-example`, and the example follows the example conventions (PostgreSQL, Failsafe ITs).
+- **Claim.** An engine API artifact that is not an extension (`cibseven-bpm-engine-api`, `cibseven-dmn-engine-api`)
+  is named as an exception to the claim, as the user decided; REST clients are outside it.
+
 ### Regenerating the API
 
 The CIB seven API declarations (`cibseven-bridge-plugin/src/main/generated`, never edited by hand) and the type lists
