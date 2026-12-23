@@ -10,7 +10,7 @@
 
   <!-- Runnable example of the extension. Never released. See docs/conventions/examples.md.
        Under construction: the Spring Boot application and its dependencies arrive with the example task. -->
-  <artifactId>cibseven-bridge-example</artifactId>
+  <artifactId>cibseven-bridge-plugin-example</artifactId>
   <packaging>jar</packaging>
   <name>Operaton Bridge for CIB seven extensions - Example</name>
 
