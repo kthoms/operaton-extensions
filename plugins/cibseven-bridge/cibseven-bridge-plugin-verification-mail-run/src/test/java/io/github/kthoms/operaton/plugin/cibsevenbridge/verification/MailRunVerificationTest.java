@@ -52,7 +52,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * The released CIB seven mail extension (cibseven-mail-core) on an Operaton engine, wired the way its README does it:
+ * The released CIB seven mail extension as its runnable jar (cibseven-mail-extension-run) on an Operaton engine, wired the way its README does it:
  * the connect engine plugin, the extension jar on the class path, and its configuration properties. The mail server is
  * Mailpit.
  */
@@ -118,6 +118,16 @@ class MailRunVerificationTest {
                 HttpRequest.newBuilder(mailpit("/api/v1/messages")).DELETE().build(),
                 HttpResponse.BodyHandlers.ofString());
         assertThat(response.statusCode()).as("Mailpit DELETE /api/v1/messages").isEqualTo(200);
+    }
+
+    /** The extension's classes come from the cibseven-mail-extension-run jar this module declares, not from another artifact. */
+    @Test
+    @Order(0)
+    void theExtensionClassesComeFromTheJar() {
+        assertThat(jarOf(org.cibseven.community.mail.service.MailService.class))
+                .startsWith("cibseven-mail-extension-run-");
+        assertThat(jarOf(org.cibseven.community.mail.send.SendMailConnector.class))
+                .startsWith("cibseven-mail-extension-run-");
     }
 
     @Test
@@ -373,5 +383,13 @@ class MailRunVerificationTest {
         message.setSubject(subject);
         message.setText("Where is my order?");
         Transport.send(message);
+    }
+
+    /** The file name of the jar a class was loaded from. */
+    private static String jarOf(Class<?> type) {
+        return java.nio.file.Path.of(java.net.URI.create(
+                        type.getProtectionDomain().getCodeSource().getLocation().toString()))
+                .getFileName()
+                .toString();
     }
 }

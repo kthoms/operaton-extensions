@@ -95,6 +95,24 @@
       <artifactId>spring-boot-test</artifactId>
       <scope>test</scope>
     </dependency>
+    <!-- the Spring Boot 4 application of mailConnectorConfiguredOnlyByTheStarterProperties: Operaton's starter, the bridge
+         starter and a datasource -->
+    <dependency>
+      <groupId>io.github.kthoms.operaton.plugin.cibseven-bridge</groupId>
+      <artifactId>cibseven-bridge-plugin-spring-boot-starter</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.operaton.bpm.springboot</groupId>
+      <artifactId>operaton-bpm-spring-boot-starter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-jdbc</artifactId>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>org.operaton.bpm</groupId>
       <artifactId>operaton-engine-plugin-connect</artifactId>

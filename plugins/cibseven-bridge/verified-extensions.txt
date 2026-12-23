@@ -12,6 +12,7 @@ org.cibseven.community.mail:cibseven-mail-spring-boot-starter:2.2.0 MailStarterV
 org.cibseven.community.mail:cibseven-mail-extension-run:2.2.0 MailRunVerificationTest
 org.cibseven.community.keycloak:cibseven-keycloak:2.2.1 KeycloakVerificationTest
 org.cibseven.community.keycloak:cibseven-keycloak-all:2.2.1 KeycloakAllVerificationTest
+org.cibseven.community.keycloak:cibseven-keycloak-run:2.2.1 KeycloakRunStarterVerificationTest
 org.cibseven.community.keycloak:cibseven-keycloak-run:2.2.1 KeycloakRunVerificationTest
 org.cibseven.community.data:cibseven-bpm-data:2.2.0 BpmDataVerificationTest
 org.cibseven.community.mockito:cibseven-mockito:2.2.0 MockitoVerificationTest
@@ -33,4 +34,4 @@ org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-repo
 org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-spring-test-common:2.2.0 ProcessTestCoverageVerificationTest
 org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-spring-test-platform-7:2.2.0 ProcessTestCoverageVerificationTest
 except org.cibseven.community.cibseven-api:cibseven-bpm-engine-api slimmed copy of the engine API: 341 of its 370 classes have the bridge's class names, so the two cannot share a class path
-except org.cibseven.community.cibseven-api:cibseven-dmn-engine-api engine API artifact of the DMN engine, not an extension: 2 of its 22 classes duplicate the bridge's and 20 are not bridged
+except org.cibseven.community.cibseven-api:cibseven-dmn-engine-api declares DmnDecisionResult and DmnDecisionTableResult, which the bridge also declares with a different shape; on one class path one copy shadows the other (AbstractMethodError or NoSuchMethodError)

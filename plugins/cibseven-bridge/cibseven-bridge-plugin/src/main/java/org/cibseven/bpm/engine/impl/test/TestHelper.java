@@ -35,14 +35,14 @@ public final class TestHelper {
         return TestSupport.deploy(operaton(processEngine), testClass, methodName, deploymentAnnotation);
     }
 
-    /** Deletes the deployment {@code annotationDeploymentSetUp} made (a {@code null} id deletes nothing). */
+    /** Deletes the deployment {@code annotationDeploymentSetUp} made (the id must not be {@code null}: Operaton rejects it). */
     public static void annotationDeploymentTearDown(
             ProcessEngine processEngine, String deploymentId, Class<?> testClass, String methodName) {
         Objects.requireNonNull(processEngine, "processEngine");
         deleteDeployment(processEngine, deploymentId);
     }
 
-    /** Deletes the deployment with its process instances, history and jobs (a {@code null} id deletes nothing). */
+    /** Deletes the deployment with its process instances, history and jobs (the id must not be {@code null}: Operaton rejects it). */
     public static void deleteDeployment(ProcessEngine processEngine, String deploymentId) {
         Objects.requireNonNull(processEngine, "processEngine");
         org.operaton.bpm.engine.impl.test.TestHelper.deleteDeployment(operaton(processEngine), deploymentId);

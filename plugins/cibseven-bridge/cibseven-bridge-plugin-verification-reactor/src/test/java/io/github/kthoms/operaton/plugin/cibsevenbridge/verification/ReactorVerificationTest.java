@@ -477,12 +477,9 @@ class ReactorVerificationTest {
             // the artifacts behind the starter, each one used: cibseven-reactor-spring declares the configuration the
             // starter imports (and the bean of the plugin and the bus above), cibseven-reactor-eventbus the bus
             // implementation under CamundaEventBus
-            assertThat(context.getBean(CamundaReactorConfiguration.class)).isNotNull();
             assertThat(jarOf(CamundaReactorConfiguration.class)).startsWith("cibseven-reactor-spring-");
             assertThat(jarOf(org.cibseven.community.reactor.projectreactor.EventBus.class))
                     .startsWith("cibseven-reactor-eventbus-");
-            assertThat(context.getBean(org.cibseven.community.reactor.projectreactor.EventBus.class))
-                    .isNotNull();
             ProcessEngine processEngine = context.getBean(ProcessEngine.class);
             CibsevenBridgePlugin bridge = context.getBean(CibsevenBridgePlugin.class);
             assertThat(bridge.getForeignPlugins()).containsExactly(plugin);

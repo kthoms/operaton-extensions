@@ -40,19 +40,15 @@
       <artifactId>operaton-engine</artifactId>
       <scope>provided</scope>
     </dependency>
-    <!-- the released CIB seven mail extension; the foreign engine is excluded (the mail core declares none: its
-         engine and connect dependencies are test or provided scope) -->
+    <!-- the runnable jar of the released CIB seven mail extension (connectors, mail core and Jakarta Mail in one jar) -->
     <dependency>
       <groupId>org.cibseven.community.mail</groupId>
       <artifactId>cibseven-mail-extension-run</artifactId>
       <version>${cibseven-mail.version}</version>
+      <!-- a shaded drop-in: connectors, mail core and Jakarta Mail are in the jar, nothing else is taken from it -->
       <exclusions>
         <exclusion>
-          <groupId>org.cibseven.bpm</groupId>
-          <artifactId>*</artifactId>
-        </exclusion>
-        <exclusion>
-          <groupId>org.cibseven.bpm.springboot</groupId>
+          <groupId>*</groupId>
           <artifactId>*</artifactId>
         </exclusion>
       </exclusions>

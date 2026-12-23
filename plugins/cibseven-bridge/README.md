@@ -4,21 +4,23 @@ Lets the released Java extensions of the CIB seven Community Hub run unchanged o
 jars contain the CIB seven engine API, implemented over Operaton, and a process engine plugin that runs the
 foreign plugins and delegates.
 
-> **Under construction** (issue [#377](https://github.com/kthoms/operaton-extensions/issues/377)): the module
-> skeleton exists, the runtime does not. Nothing is verified yet and no compatibility is claimed.
+> **Incubating** (issue [#377](https://github.com/kthoms/operaton-extensions/issues/377)): no artifact is released
+> yet (`0.1.0-SNAPSHOT`). The released Java extensions of the CIB seven Community Hub listed under
+> [Compatibility](#compatibility) are verified on Operaton 2.0, 2.1 and 2.2; the remaining sections are written in the
+> documentation task.
 
 Not affiliated with, endorsed or sponsored by CIB software GmbH. CIB seven and Camunda are trademarks of their
 respective owners, named only to describe compatibility.
 
 ## When to use
 
-Under construction. Planned: when a process application depends on a CIB seven Community Hub extension
-(mail, keycloak, reactor, bpm-data, mockito, process-test-coverage, platform-scenario, jgiven) that has no
-Operaton counterpart. Where an Operaton extension of this repository covers the need, use that one instead.
+When a process application depends on a CIB seven Community Hub extension (mail, keycloak, reactor, bpm-data,
+mockito, process-test-coverage, platform-scenario, jgiven) that has no Operaton counterpart. Where an Operaton
+extension of this repository covers the need, use that one instead.
 
 ## Installation
 
-Under construction: no artifact is released yet. The coordinates will be:
+No artifact is released yet. The coordinates will be:
 
 ```xml
 <dependency>
@@ -32,13 +34,18 @@ The Spring Boot starter is `cibseven-bridge-plugin-spring-boot-starter`, with th
 
 ## Usage
 
-Under construction. Known limit so far: a CIB seven delegate or listener class named in `camunda:class` must be
+Add the CIB seven extension jar (without the CIB seven engine) next to the bridge. In a Spring Boot application the
+starter adds the bridge plugin to Operaton's engine and runs every CIB seven plugin bean (such as the plugin bean of
+an extension's own auto-configuration); without Spring Boot, give the CIB seven plugins to `CibsevenBridgePlugin`
+(`setForeignPlugins`) and put it in the engine's plugin list. The verification modules show each listed extension
+wired this way. Known limit so far: a CIB seven delegate or listener class named in `camunda:class` must be
 loadable when the process is deployed; a class that cannot be loaded then is left to Operaton, which fails at run
 time as it does for any class it cannot load.
 
 ## Configuration
 
-Under construction: the properties arrive with the runtime.
+The Spring Boot starter is switched off with `operaton.extensions.plugin.cibseven-bridge.enabled=false`; the bridge has
+no other properties. A CIB seven extension is configured as it documents it (its own properties or plugin setters).
 
 ## Compatibility
 
@@ -54,6 +61,7 @@ and Cucumber modules) are listed, each with the test that loads and uses it.
 - `org.cibseven.community.mail:cibseven-mail-extension-run:2.2.0` (`MailRunVerificationTest`)
 - `org.cibseven.community.keycloak:cibseven-keycloak:2.2.1` (`KeycloakVerificationTest`)
 - `org.cibseven.community.keycloak:cibseven-keycloak-all:2.2.1` (`KeycloakAllVerificationTest`)
+- `org.cibseven.community.keycloak:cibseven-keycloak-run:2.2.1` (`KeycloakRunStarterVerificationTest`)
 - `org.cibseven.community.keycloak:cibseven-keycloak-run:2.2.1` (`KeycloakRunVerificationTest`)
 - `org.cibseven.community.data:cibseven-bpm-data:2.2.0` (`BpmDataVerificationTest`)
 - `org.cibseven.community.mockito:cibseven-mockito:2.2.0` (`MockitoVerificationTest`)
@@ -79,7 +87,14 @@ and Cucumber modules) are listed, each with the test that loads and uses it.
 ### Not supported
 
 - except org.cibseven.community.cibseven-api:cibseven-bpm-engine-api: slimmed copy of the engine API: 341 of its 370 classes have the bridge's class names, so the two cannot share a class path
-- except org.cibseven.community.cibseven-api:cibseven-dmn-engine-api: engine API artifact of the DMN engine, not an extension: 2 of its 22 classes duplicate the bridge's and 20 are not bridged
+- except org.cibseven.community.cibseven-api:cibseven-dmn-engine-api: declares DmnDecisionResult and DmnDecisionTableResult, which the bridge also declares with a different shape; on one class path one copy shadows the other (AbstractMethodError or NoSuchMethodError)
+
+### Not backed by the bridge
+
+`DecisionService` and the DMN results: `DmnDecisionResult` and `DmnDecisionTableResult` are empty marker interfaces in the
+bridge (declared only because the engine API's `DecisionService` and `DecisionsEvaluationBuilder` signatures name
+them), so a CIB seven caller cannot read the result of evaluating a decision. None of the listed extensions calls
+the decision service (`foreign-references.txt` names the type and `ProcessEngine#getDecisionService()` only).
 
 ### Outside the claim
 
@@ -94,7 +109,9 @@ REST clients need no bridge: they talk to the REST API and load no engine class.
 
 The Python external task client (`cibseven-external-task-client-python3`) is a REST client too, and not a Maven artifact.
 
-Repositories of the hub with no release by the CIB seven Community Hub (no CIB seven artifact on Maven Central): `cibseven-custom-batch` (its artifacts are Camunda 7.21 ones in the Camunda Community Hub namespace), `cibseven-camel-common` (the Camunda namespace, last released 2020), `cibseven-process-instance-migrator` (unreleased; groupId `com.jeevision.bpm`) and `cibseven-extension-collection` (no release).
+Of the repositories of the hub that hold extensions (`community-hub-extension-example` is a template, the others
+are infrastructure, documentation and charts), these have no release by the CIB seven Community Hub (no CIB seven
+artifact on Maven Central): `cibseven-custom-batch` (its artifacts are Camunda 7.21 ones in the Camunda Community Hub namespace), `cibseven-camel-common` (the Camunda namespace, last released 2020), `cibseven-process-instance-migrator` (unreleased; groupId `com.jeevision.bpm`) and `cibseven-extension-collection` (no release).
 
 Tooling that never loads the engine API (no class of the 2.2.0 jar references `org.cibseven.bpm.engine`, checked on 2026-12-23): the report aggregators and the Sonar plugin of process-test-coverage run in Maven, Gradle and SonarQube.
 

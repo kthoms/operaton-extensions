@@ -36,7 +36,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.MountableFile;
 
 /**
- * The released CIB seven Keycloak identity provider (cibseven-keycloak) on an Operaton engine, wired the way its README
+ * The released CIB seven Keycloak identity provider as the jar for CIB seven Run (cibseven-keycloak-run) on an Operaton engine, wired the way its README
  * does it: the {@code KeycloakIdentityProviderPlugin} in the engine's plugin list (here: given to the bridge), with the
  * issuer and admin URLs of the realm and a client whose service account may view users and query groups.
  *
@@ -115,6 +115,13 @@ class KeycloakRunVerificationTest {
         // the container is stopped only by the last test (keycloakDownYieldsIdentityProviderException), after its own
         // BeforeEach: a stopped container here is a broken test setup, not something to skip
         assertThat(KEYCLOAK.isRunning()).as("Keycloak container is running").isTrue();
+    }
+
+    /** The extension's classes come from the cibseven-keycloak-run jar this module declares, not from another artifact. */
+    @Test
+    @Order(0)
+    void theExtensionClassesComeFromTheJar() {
+        assertThat(jarOf(KeycloakIdentityProviderPlugin.class)).startsWith("cibseven-keycloak-run-");
     }
 
     @Test
@@ -231,5 +238,13 @@ class KeycloakRunVerificationTest {
                         .list())
                 .isInstanceOf(org.cibseven.bpm.engine.impl.identity.IdentityProviderException.class)
                 .hasMessage("Unable to query groups of user grace");
+    }
+
+    /** The file name of the jar a class was loaded from. */
+    private static String jarOf(Class<?> type) {
+        return java.nio.file.Path.of(java.net.URI.create(
+                        type.getProtectionDomain().getCodeSource().getLocation().toString()))
+                .getFileName()
+                .toString();
     }
 }
