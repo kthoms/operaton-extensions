@@ -1,0 +1,27 @@
+# Local services for running the example: docker compose -f example/compose.yaml up -d --wait
+# DocuSign has no local server: "docusign" is a WireMock stand-in with canned answers (see wiremock/mappings).
+# Throwaway credentials, public: the ports are published on the loopback interface only.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: operaton
+      POSTGRES_USER: operaton
+      POSTGRES_PASSWORD: operaton
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U operaton"]
+      interval: 5s
+      retries: 10
+  docusign:
+    image: wiremock/wiremock:3.13.2
+    command: ["--port", "8089"]
+    volumes:
+      - ./wiremock:/home/wiremock:ro
+    ports:
+      - "127.0.0.1:8089:8089"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8089/__admin/mappings > /dev/null || wget -qO- http://localhost:8089/__admin/mappings > /dev/null"]
+      interval: 5s
+      retries: 10
