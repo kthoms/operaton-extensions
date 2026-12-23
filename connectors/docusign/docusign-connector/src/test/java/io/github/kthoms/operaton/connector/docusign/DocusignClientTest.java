@@ -412,6 +412,82 @@ class DocusignClientTest {
         server.verify(1, getRequestedFor(urlPathEqualTo(api("/envelopes/" + ENVELOPE))));
     }
 
+    private static String httpDate(Instant at) {
+        return java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME.format(at.atZone(ZoneOffset.UTC));
+    }
+
+    private List<ch.qos.logback.classic.spi.ILoggingEvent> warningsDuring(Runnable call) {
+        ch.qos.logback.classic.Logger logger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(
+                io.github.kthoms.operaton.connector.docusign.internal.DocusignHttp.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            call.run();
+            return appender.list.stream()
+                    .filter(e -> e.getLevel() == ch.qos.logback.classic.Level.WARN)
+                    .toList();
+        } finally {
+            logger.detachAppender(appender);
+        }
+    }
+
+    @Test
+    void anHttpDateRetryAfterWithinMaxRetryWaitIsWaitedAgainstTheInjectedClock() {
+        stub429Then200(httpDate(clock.instant().plusSeconds(4)));
+
+        assertThat(client.getEnvelope(ENVELOPE).status()).isEqualTo("sent");
+        assertThat(sleeps).containsExactly(Duration.ofSeconds(4));
+    }
+
+    @Test
+    void anHttpDateRetryAfterInThePastIsAWaitOfZero() {
+        stub429Then200(httpDate(clock.instant().minusSeconds(60)));
+
+        assertThat(client.getEnvelope(ENVELOPE).status()).isEqualTo("sent");
+        assertThat(sleeps).containsExactly(Duration.ZERO);
+    }
+
+    @Test
+    void anHttpDateRetryAfterBeyondMaxRetryWaitFailsAtOnceWithoutSleeping() {
+        stub429Then200(httpDate(clock.instant().plusSeconds(120)));
+
+        assertThatThrownBy(() -> client.getEnvelope(ENVELOPE)).isInstanceOfSatisfying(DocusignApiException.class, e -> {
+            assertThat(e.getStatus()).isEqualTo(429);
+            assertThat(e.getRetryAfter()).isEqualTo(Duration.ofSeconds(120));
+            assertThat(e.getMessage()).contains("max-retry-wait");
+        });
+        assertThat(sleeps).isEmpty();
+        server.verify(1, getRequestedFor(urlPathEqualTo(api("/envelopes/" + ENVELOPE))));
+    }
+
+    @Test
+    void anUnparseableRetryAfterIsWarnedAboutAndTheBackoffDecides() {
+        stub429Then200("soon, please");
+
+        var warnings = warningsDuring(
+                () -> assertThat(client.getEnvelope(ENVELOPE).status()).isEqualTo("sent"));
+
+        assertThat(warnings).hasSize(1);
+        assertThat(warnings.get(0).getFormattedMessage())
+                .contains("Retry-After")
+                .doesNotContain("soon");
+        assertThat(sleeps).containsExactly(Duration.ofMillis(500));
+    }
+
+    @Test
+    void aNegativeRetryAfterIsWarnedAboutAndTheBackoffDecides() {
+        stub429Then200("-5");
+
+        var warnings = warningsDuring(
+                () -> assertThat(client.getEnvelope(ENVELOPE).status()).isEqualTo("sent"));
+
+        assertThat(warnings).hasSize(1);
+        assertThat(warnings.get(0).getFormattedMessage()).contains("negative Retry-After");
+        assertThat(sleeps).containsExactly(Duration.ofMillis(500));
+    }
+
     @Test
     void aBackoffLongerThanMaxRetryWaitFailsAtOnceToo() {
         server.stubFor(get(urlPathEqualTo(api("/envelopes/" + ENVELOPE)))

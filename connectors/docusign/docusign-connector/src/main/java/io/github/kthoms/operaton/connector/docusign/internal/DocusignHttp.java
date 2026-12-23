@@ -12,7 +12,11 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.nio.ByteBuffer;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -21,6 +25,8 @@ import java.util.concurrent.Flow;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * One HTTP exchange with a connect timeout, a deadline for the whole exchange (headers and body, set by the caller per
@@ -28,6 +34,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * retryable {@link DocusignException}s. Not API.
  */
 public final class DocusignHttp {
+
+    private static final Logger LOG = LoggerFactory.getLogger(DocusignHttp.class);
 
     /** A completed exchange: status, the {@code Retry-After} header (if any) and the bounded body. */
     public record Response(int status, String retryAfter, String contentType, byte[] body) {}
@@ -107,17 +115,33 @@ public final class DocusignHttp {
         return m.length() > 200 ? m.substring(0, 200) : m;
     }
 
-    /** Parses a {@code Retry-After} header given in seconds; an HTTP date is not supported. */
-    public static Optional<Duration> parseRetryAfter(String value) {
+    /**
+     * Parses a {@code Retry-After} header: whole seconds or an HTTP date (RFC 1123), the date measured against the
+     * given clock (a date in the past is a wait of zero). A negative or unparseable value is logged at WARN (the value
+     * itself is not logged) and ignored, so the caller's exponential backoff decides the wait.
+     */
+    public static Optional<Duration> parseRetryAfter(String value, Clock clock) {
         if (value == null || value.isBlank()) {
             return Optional.empty();
         }
+        String text = value.trim();
         try {
-            long seconds = Long.parseLong(value.trim());
-            return seconds < 0 ? Optional.empty() : Optional.of(Duration.ofSeconds(seconds));
-        } catch (NumberFormatException e) {
-            // an HTTP-date or garbage: ignored on purpose, the backoff decides the wait
-            return Optional.empty();
+            long seconds = Long.parseLong(text);
+            if (seconds < 0) {
+                LOG.warn("Ignoring a negative Retry-After value; the exponential backoff decides the wait");
+                return Optional.empty();
+            }
+            return Optional.of(Duration.ofSeconds(seconds));
+        } catch (NumberFormatException notSeconds) {
+            try {
+                Duration until = Duration.between(
+                        ZonedDateTime.now(clock), ZonedDateTime.parse(text, DateTimeFormatter.RFC_1123_DATE_TIME));
+                return Optional.of(until.isNegative() ? Duration.ZERO : until);
+            } catch (DateTimeParseException notDate) {
+                LOG.warn("Ignoring a Retry-After value that is neither seconds nor an HTTP date;"
+                        + " the exponential backoff decides the wait");
+                return Optional.empty();
+            }
         }
     }
 

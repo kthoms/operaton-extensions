@@ -295,7 +295,7 @@ public final class DocusignClient {
             LOG.debug("DocuSign error answer {} has no JSON body: {}", response.status(), e.getMessage());
         }
         Duration retryAfter =
-                DocusignHttp.parseRetryAfter(response.retryAfter()).orElse(null);
+                DocusignHttp.parseRetryAfter(response.retryAfter(), clock).orElse(null);
         return new DocusignApiException(
                 "docusign: DocuSign answered " + response.status()
                         + (errorCode != null ? " " + clean(errorCode) : "")
@@ -525,7 +525,7 @@ public final class DocusignClient {
                         + (error != null ? " " + clean(error) : "") + hint,
                 response.status(),
                 error == null ? null : clean(error),
-                DocusignHttp.parseRetryAfter(response.retryAfter()).orElse(null));
+                DocusignHttp.parseRetryAfter(response.retryAfter(), clock).orElse(null));
     }
 
     private String jwt(Instant now) {
