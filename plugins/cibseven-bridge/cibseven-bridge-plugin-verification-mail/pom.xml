@@ -24,20 +24,6 @@
     <maven.source.skip>true</maven.source.skip>
   </properties>
 
-  <!-- one Jackson 2 line: the engine's FEEL implementation (jackson-module-scala) refuses to load next to annotations
-       of another line (operaton-connect-core brings jackson-annotations 2.20, the engine databind 2.22) -->
-  <dependencyManagement>
-    <dependencies>
-      <dependency>
-        <groupId>com.fasterxml.jackson</groupId>
-        <artifactId>jackson-bom</artifactId>
-        <version>2.22.1</version>
-        <type>pom</type>
-        <scope>import</scope>
-      </dependency>
-    </dependencies>
-  </dependencyManagement>
-
   <dependencies>
     <dependency>
       <groupId>io.github.kthoms.operaton.plugin.cibseven-bridge</groupId>
@@ -94,6 +80,14 @@
       <groupId>org.testcontainers</groupId>
       <artifactId>testcontainers-junit-jupiter</artifactId>
       <scope>test</scope>
+      <exclusions>
+        <!-- docker-java-api pins jackson-annotations 2.20, older than the engine's databind (the FEEL engine fails with
+             NoClassDefFoundError JsonSerializeAs): the engine's own annotations line must win, per Operaton minor -->
+        <exclusion>
+          <groupId>com.fasterxml.jackson.core</groupId>
+          <artifactId>jackson-annotations</artifactId>
+        </exclusion>
+      </exclusions>
     </dependency>
     <dependency>
       <groupId>org.awaitility</groupId>

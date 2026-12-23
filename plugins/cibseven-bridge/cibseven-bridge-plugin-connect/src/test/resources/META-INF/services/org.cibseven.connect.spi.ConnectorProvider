@@ -1,0 +1,3 @@
+io.github.kthoms.operaton.plugin.cibsevenbridge.connect.fixture.ForeignFixtureConnectors$EchoProvider
+io.github.kthoms.operaton.plugin.cibsevenbridge.connect.fixture.ForeignFixtureConnectors$FailingProvider
+io.github.kthoms.operaton.plugin.cibsevenbridge.connect.fixture.ForeignFixtureConnectors$CollidingProvider

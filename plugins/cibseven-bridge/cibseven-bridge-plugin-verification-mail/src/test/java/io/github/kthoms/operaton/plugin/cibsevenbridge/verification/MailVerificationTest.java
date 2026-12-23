@@ -8,9 +8,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.kthoms.operaton.plugin.cibsevenbridge.CibsevenBridgePlugin;
 import jakarta.mail.Message;
 import jakarta.mail.Session;
 import jakarta.mail.Transport;
+import jakarta.mail.internet.AddressException;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 import java.io.IOException;
@@ -19,12 +23,11 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.cibseven.community.mail.MailConnectorException;
 import org.cibseven.community.mail.config.JakartaMailProperties;
@@ -59,9 +62,7 @@ class MailVerificationTest {
 
     private static final String POP3_USER = "ada";
     private static final String POP3_PASSWORD = "secret";
-    private static final Pattern TOTAL = Pattern.compile("\"messages_count\":(\\d+)");
-    private static final Pattern SUBJECT = Pattern.compile("\"Subject\":\"([^\"]*)\"");
-    private static final Pattern TO = Pattern.compile("\"To\":\\[\\{[^\\]]*?\"Address\":\"([^\"]*)\"");
+    private static final ObjectMapper JSON = new ObjectMapper();
     private static final HttpClient HTTP = HttpClient.newHttpClient();
 
     @Container
@@ -98,7 +99,8 @@ class MailVerificationTest {
         cfg.setJobExecutorActivate(false);
         cfg.setHistory("none");
         cfg.setEnforceHistoryTimeToLive(false);
-        cfg.setProcessEnginePlugins(List.<ProcessEnginePlugin>of(new ConnectProcessEnginePlugin()));
+        cfg.setProcessEnginePlugins(
+                List.<ProcessEnginePlugin>of(new ConnectProcessEnginePlugin(), new CibsevenBridgePlugin()));
         engine = cfg.buildProcessEngine();
     }
 
@@ -109,14 +111,13 @@ class MailVerificationTest {
 
     @BeforeEach
     void emptyMailbox() throws Exception {
-        if (MAILPIT.isRunning()) {
-            HttpResponse<String> response = HTTP.send(
-                    HttpRequest.newBuilder(mailpit("/api/v1/messages")).DELETE().build(),
-                    HttpResponse.BodyHandlers.ofString());
-            assertThat(response.statusCode())
-                    .as("Mailpit DELETE /api/v1/messages")
-                    .isEqualTo(200);
-        }
+        // the container is stopped only by the last test (mailpitDownFailsServiceTaskWithIncident), after its own
+        // BeforeEach: a stopped container here is a broken test setup, not something to skip
+        assertThat(MAILPIT.isRunning()).as("Mailpit container is running").isTrue();
+        HttpResponse<String> response = HTTP.send(
+                HttpRequest.newBuilder(mailpit("/api/v1/messages")).DELETE().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).as("Mailpit DELETE /api/v1/messages").isEqualTo(200);
     }
 
     @Test
@@ -141,7 +142,7 @@ class MailVerificationTest {
                 .startProcessInstanceByKey("send", Map.of("to", "ada@example.org", "subject", "Order 42"));
 
         awaitMessages(1);
-        String body = mailbox();
+        JsonNode body = mailbox();
         assertThat(subjects(body)).containsExactly("Order 42");
         assertThat(recipients(body)).containsExactly("ada@example.org");
     }
@@ -211,7 +212,12 @@ class MailVerificationTest {
                                 Map.of())));
 
         assertThatThrownBy(() -> engine.getRuntimeService().startProcessInstanceByKey("invalid"))
-                .hasStackTraceContaining(MailConnectorException.class.getName());
+                .isExactlyInstanceOf(MailConnectorException.class)
+                .hasMessage("Failed to send mail: Local address contains control or whitespace")
+                .cause()
+                .isInstanceOf(AddressException.class)
+                .extracting(cause -> ((AddressException) cause).getRef())
+                .isEqualTo("not an address");
         assertThat(count()).isZero();
     }
 
@@ -320,29 +326,35 @@ class MailVerificationTest {
         return URI.create("http://" + MAILPIT.getHost() + ":" + MAILPIT.getMappedPort(8025) + path);
     }
 
-    /** The JSON body of Mailpit's message list. */
-    private static String mailbox() throws IOException, InterruptedException {
+    /** Mailpit's message list. */
+    private static JsonNode mailbox() throws IOException, InterruptedException {
         HttpResponse<String> response = HTTP.send(
                 HttpRequest.newBuilder(mailpit("/api/v1/messages")).GET().build(),
                 HttpResponse.BodyHandlers.ofString());
         assertThat(response.statusCode()).as("Mailpit GET /api/v1/messages").isEqualTo(200);
-        return response.body();
+        return JSON.readTree(response.body());
     }
 
     private static int count() throws IOException, InterruptedException {
-        Matcher total = TOTAL.matcher(mailbox());
-        assertThat(total.find())
-                .as("messages_count in the Mailpit message list")
-                .isTrue();
-        return Integer.parseInt(total.group(1));
+        JsonNode total = mailbox().get("messages_count");
+        assertThat(total).as("messages_count in the Mailpit message list").isNotNull();
+        return total.asInt();
     }
 
-    private static List<String> subjects(String body) {
-        return SUBJECT.matcher(body).results().map(m -> m.group(1)).toList();
+    private static List<String> subjects(JsonNode mailbox) {
+        List<String> subjects = new ArrayList<>();
+        mailbox.get("messages")
+                .forEach(message -> subjects.add(message.get("Subject").asText()));
+        return subjects;
     }
 
-    private static List<String> recipients(String body) {
-        return TO.matcher(body).results().map(m -> m.group(1)).toList();
+    /** The addresses of every recipient of every message, in order. */
+    private static List<String> recipients(JsonNode mailbox) {
+        List<String> addresses = new ArrayList<>();
+        mailbox.get("messages")
+                .forEach(message -> message.get("To")
+                        .forEach(to -> addresses.add(to.get("Address").asText())));
+        return addresses;
     }
 
     private static void awaitMessages(int expected) {

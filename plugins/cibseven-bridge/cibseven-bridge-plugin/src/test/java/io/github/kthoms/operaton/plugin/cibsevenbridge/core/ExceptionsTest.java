@@ -86,6 +86,16 @@ class ExceptionsTest {
     }
 
     @Test
+    void uncheckedOverloadReturnsAnUncheckedException() {
+        ForeignEngineException foreign = new ForeignEngineException("boom", null);
+        RuntimeException mapped = Exceptions.toOperaton(foreign);
+        RuntimeException plain = new IllegalStateException("plain");
+
+        assertThat(mapped).isExactlyInstanceOf(OperatonEngineException.class).hasCause(foreign);
+        assertThat(Exceptions.toOperaton(plain)).isSameAs(plain);
+    }
+
+    @Test
     void checkedExceptionPassesThroughUnchanged() {
         IOException checked = new IOException("io");
 

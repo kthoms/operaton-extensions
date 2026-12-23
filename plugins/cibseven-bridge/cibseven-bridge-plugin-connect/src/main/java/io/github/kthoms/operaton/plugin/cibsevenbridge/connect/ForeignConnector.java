@@ -24,11 +24,10 @@ import org.operaton.connect.spi.ConnectorRequestInterceptor;
  */
 final class ForeignConnector extends AbstractConnector<ConnectorRequest<ForeignResponse>, ForeignResponse> {
 
-    /** {@code null} when the CIB seven connector is not on the class path: every use then fails. */
     private final org.cibseven.connect.spi.Connector<?> foreign;
 
-    ForeignConnector(String connectorId, org.cibseven.connect.spi.Connector<?> foreign) {
-        super(connectorId);
+    ForeignConnector(org.cibseven.connect.spi.Connector<?> foreign) {
+        super(Objects.requireNonNull(foreign, "foreign").getId());
         this.foreign = foreign;
     }
 
@@ -40,16 +39,12 @@ final class ForeignConnector extends AbstractConnector<ConnectorRequest<ForeignR
     @Override
     public org.operaton.connect.spi.ConnectorResponse execute(ConnectorRequest<ForeignResponse> request) {
         Objects.requireNonNull(request, "request");
-        if (foreign == null) {
-            throw new ConnectorException("The CIB seven connector '" + getId()
-                    + "' is not on the class path: add the CIB seven extension that provides it");
-        }
         Invocation invocation = new Invocation(foreign, request, getRequestInterceptors());
         Object response;
         try {
             response = invocation.proceed();
         } catch (RuntimeException failure) {
-            throw (RuntimeException) Exceptions.toOperaton(failure);
+            throw Exceptions.toOperaton(failure);
         } catch (Exception checked) {
             throw new ConnectorException(
                     "The CIB seven connector '" + getId() + "' failed: " + checked.getMessage(), checked);

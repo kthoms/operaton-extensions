@@ -288,7 +288,14 @@ jobs:
       # ITs; Docker is available on the runner) at the default Operaton version of the parent POM
       - name: Build the extension
         if: matrix.build == 'maven'
-        run: .github/scripts/mvn-retry.sh -B -ntp -pl "$EXT" -am -amd verify
+        run: |
+          # a *-bridge extension's verification modules test against the shared generator (tools/bridge-generator),
+          # which is not a child of the extension's aggregator: -am -amd on the extension alone leaves it out
+          PROJECTS="$EXT"
+          case "$EXT" in
+            plugins/*-bridge) PROJECTS="$EXT,tools/bridge-generator" ;;
+          esac
+          .github/scripts/mvn-retry.sh -B -ntp -pl "$PROJECTS" -am -amd verify
 
       # Clients: lint, unit tests and integration tests at the newest declared Operaton version
       - name: Install dependencies

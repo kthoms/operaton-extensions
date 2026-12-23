@@ -113,12 +113,18 @@ public final class Exceptions {
      */
     public static Exception toOperaton(Exception exception) {
         Objects.requireNonNull(exception, "exception");
-        if (!(exception instanceof RuntimeException)) {
+        if (!(exception instanceof RuntimeException runtime)) {
             return exception;
         }
+        return toOperaton(runtime);
+    }
+
+    /** {@link #toOperaton(Exception)} for an unchecked exception: the result is unchecked too, so it can be thrown as is. */
+    public static RuntimeException toOperaton(RuntimeException exception) {
+        Objects.requireNonNull(exception, "exception");
         Bridge.ensureRegistered();
         Pair<?, ?> pair = nearest(BY_FOREIGN, exception.getClass(), foreignEngineRoot);
-        return pair == null ? exception : translate((RuntimeException) exception, pair.toOperaton);
+        return pair == null ? exception : translate(exception, pair.toOperaton);
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})

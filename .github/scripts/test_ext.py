@@ -844,7 +844,8 @@ class BuildSelectionTest(unittest.TestCase):
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "bridge plugins")
         base = self.git("rev-parse", "HEAD").strip()
-        bridges = ["plugins/demo-bridge", "plugins/other-bridge"]
+        # plugins/cibseven-bridge is part of the repository copy the fixture starts from
+        bridges = ["plugins/cibseven-bridge", "plugins/demo-bridge", "plugins/other-bridge"]
         cases = [
             ("a source file", {"tools/bridge-generator/src/main/java/Generator.java": lambda t: t + "// x\n"}, bridges),
             ("a POM", {"tools/bridge-generator/pom.xml": lambda t: t + "\n"}, bridges),

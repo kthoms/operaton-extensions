@@ -9,6 +9,7 @@ import io.github.kthoms.operaton.plugin.cibsevenbridge.internal.BridgeExpression
 import io.github.kthoms.operaton.plugin.cibsevenbridge.internal.EngineWiring;
 import jakarta.el.ExpressionFactory;
 import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -41,6 +42,9 @@ import org.slf4j.LoggerFactory;
 public class CibsevenBridgePlugin extends AbstractProcessEnginePlugin {
 
     private static final Logger LOG = LoggerFactory.getLogger(CibsevenBridgePlugin.class);
+
+    private static final String FOREIGN_CONNECTORS_CLASS =
+            "io.github.kthoms.operaton.plugin.cibsevenbridge.connect.ForeignConnectors";
 
     private final List<org.cibseven.bpm.engine.impl.cfg.ProcessEnginePlugin> foreignPlugins = new ArrayList<>();
 
@@ -94,12 +98,43 @@ public class CibsevenBridgePlugin extends AbstractProcessEnginePlugin {
 
     @Override
     public void postProcessEngineBuild(ProcessEngine processEngine) {
+        registerForeignConnectors();
         EngineWiring wiring = EngineWiring.installedOn(
                 (ProcessEngineConfigurationImpl) processEngine.getProcessEngineConfiguration());
         for (org.cibseven.bpm.engine.impl.cfg.ProcessEnginePlugin plugin : foreignPlugins) {
             if (wiring.firstRun(EngineWiring.Phase.POST_PROCESS_ENGINE_BUILD, plugin)) {
                 asOperaton(plugin).postProcessEngineBuild(processEngine);
             }
+        }
+    }
+
+    /**
+     * Registers the CIB seven connectors in Operaton's connector registry when the bridge's connect module is on the
+     * class path ({@code ForeignConnectors.registerAll()}, repeatable). The module is optional, so it is called by
+     * reflection: the core module does not depend on it.
+     */
+    private static void registerForeignConnectors() {
+        Class<?> helper;
+        try {
+            helper = Class.forName(FOREIGN_CONNECTORS_CLASS);
+        } catch (ClassNotFoundException absent) {
+            // the connect module is an optional add-on: without it there are no CIB seven connectors to register
+            return;
+        }
+        try {
+            helper.getMethod("registerAll").invoke(null);
+        } catch (InvocationTargetException failed) {
+            Throwable cause = failed.getCause();
+            if (cause instanceof RuntimeException runtime) {
+                throw runtime;
+            }
+            if (cause instanceof Error error) {
+                throw error;
+            }
+            throw new ProcessEngineException("CIB seven bridge: registering the CIB seven connectors failed", cause);
+        } catch (ReflectiveOperationException broken) {
+            throw new ProcessEngineException(
+                    "CIB seven bridge: cannot call " + FOREIGN_CONNECTORS_CLASS + ".registerAll()", broken);
         }
     }
 
