@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_payment-intent-capture-errors" targetNamespace="http://operaton.org/extensions/stripe-billing/test">
+  <!-- Captures a payment intent; card, invalid request and not found failures become the documented BPMN errors -->
+  <bpmn:error id="Error_card" name="Card error" errorCode="STRIPE_CARD_ERROR"/>
+  <bpmn:error id="Error_invalid" name="Invalid request" errorCode="STRIPE_INVALID_REQUEST"/>
+  <bpmn:error id="Error_notfound" name="Not found" errorCode="STRIPE_NOT_FOUND"/>
+  <bpmn:process id="payment-intent-capture-errors" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="capturePayment" name="Capture payment" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="account">${account}</operaton:inputParameter>
+            <operaton:inputParameter name="paymentIntentId">${paymentIntentId}</operaton:inputParameter>
+            <operaton:inputParameter name="amountToCapture">${amountToCapture}</operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorOn">CARD_ERROR, INVALID_REQUEST, NOT_FOUND</operaton:inputParameter>
+            <operaton:outputParameter name="captured">${status}</operaton:outputParameter>
+            <operaton:outputParameter name="amountReceived">${amountReceived}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>stripe-billing-payment-intent-capture</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="declined" attachedToRef="capturePayment">
+      <bpmn:errorEventDefinition id="ErrorEventDefinition_card" errorRef="Error_card" operaton:errorMessageVariable="errorMessage"/>
+    </bpmn:boundaryEvent>
+    <bpmn:boundaryEvent id="invalid" attachedToRef="capturePayment">
+      <bpmn:errorEventDefinition id="ErrorEventDefinition_invalid" errorRef="Error_invalid" operaton:errorMessageVariable="errorMessage"/>
+    </bpmn:boundaryEvent>
+    <bpmn:boundaryEvent id="unknown" attachedToRef="capturePayment">
+      <bpmn:errorEventDefinition id="ErrorEventDefinition_notfound" errorRef="Error_notfound" operaton:errorMessageVariable="errorMessage"/>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="end"/>
+    <bpmn:endEvent id="rejectedCard"/>
+    <bpmn:endEvent id="rejectedInvalid"/>
+    <bpmn:endEvent id="rejectedUnknown"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="capturePayment"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="capturePayment" targetRef="end"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="declined" targetRef="rejectedCard"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="invalid" targetRef="rejectedInvalid"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="unknown" targetRef="rejectedUnknown"/>
+  </bpmn:process>
+</bpmn:definitions>

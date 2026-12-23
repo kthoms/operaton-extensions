@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_subscription_lifecycle" targetNamespace="http://operaton.org/extensions/connector/stripe-billing/example">
+  <bpmn:error id="Error_invalid_request" name="Stripe rejected the request" errorCode="STRIPE_INVALID_REQUEST"/>
+  <bpmn:process id="subscription-lifecycle" name="Subscription lifecycle" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="start" name="Customer subscribes">
+      <bpmn:extensionElements>
+        <operaton:formData>
+          <operaton:formField id="customerId" label="Stripe customer id" type="string" defaultValue="cus_demo123"/>
+          <operaton:formField id="priceId" label="Stripe price id" type="string" defaultValue="price_demo_monthly"/>
+          <operaton:formField id="quantity" label="Seats" type="long" defaultValue="5"/>
+          <operaton:formField id="trialDays" label="Trial days" type="long" defaultValue="14"/>
+          <operaton:formField id="trialEnd" label="Trial end (now or a Unix timestamp, optional; replaces the trial days)" type="string"/>
+          <operaton:formField id="accountId" label="Our account id" type="string" defaultValue="acme-42"/>
+        </operaton:formData>
+      </bpmn:extensionElements>
+      <bpmn:outgoing>f1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="createSubscription" name="Create subscription" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R3/PT5S</operaton:failedJobRetryTimeCycle>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="customer">${customerId}</operaton:inputParameter>
+            <operaton:inputParameter name="items">
+              <operaton:list>
+                <operaton:map>
+                  <operaton:entry key="price">${priceId}</operaton:entry>
+                  <operaton:entry key="quantity">${quantity}</operaton:entry>
+                </operaton:map>
+              </operaton:list>
+            </operaton:inputParameter>
+            <operaton:inputParameter name="trialPeriodDays">${execution.getVariable('trialEnd') == null ? trialDays : null}</operaton:inputParameter>
+            <operaton:inputParameter name="trialEnd">${execution.getVariable('trialEnd')}</operaton:inputParameter>
+            <operaton:inputParameter name="metadata">
+              <operaton:map>
+                <operaton:entry key="account">${accountId}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorOn">INVALID_REQUEST</operaton:inputParameter>
+            <operaton:outputParameter name="subscriptionId">${id}</operaton:outputParameter>
+            <operaton:outputParameter name="subscriptionStatus">${status}</operaton:outputParameter>
+            <operaton:outputParameter name="itemId">${subscriptionItems.firstItemId(responseJson)}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>stripe-billing-subscription-create</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f1</bpmn:incoming>
+      <bpmn:outgoing>f2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="requestRejected" name="Stripe rejected request" attachedToRef="createSubscription">
+      <bpmn:outgoing>fRejected</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="ErrorEventDefinition_rejected" errorRef="Error_invalid_request" operaton:errorMessageVariable="subscriptionError"/>
+    </bpmn:boundaryEvent>
+    <bpmn:userTask id="reviewSubscription" name="Review subscription" operaton:assignee="demo">
+      <bpmn:documentation>Subscription ${subscriptionId} of account ${accountId} is ${subscriptionStatus} with ${quantity} seats. Choose what happens next.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <operaton:formData>
+          <operaton:formField id="decision" label="Decision (keep, changeSeats, cancelAtPeriodEnd, cancelNow)" type="string" defaultValue="keep"/>
+          <operaton:formField id="newQuantity" label="New number of seats (for changeSeats)" type="long"/>
+        </operaton:formData>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f2</bpmn:incoming>
+      <bpmn:incoming>fChanged</bpmn:incoming>
+      <bpmn:outgoing>f3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="decisionGateway" name="Decision?" default="fKeep">
+      <bpmn:incoming>f3</bpmn:incoming>
+      <bpmn:outgoing>fChange</bpmn:outgoing>
+      <bpmn:outgoing>fSchedule</bpmn:outgoing>
+      <bpmn:outgoing>fCancelNow</bpmn:outgoing>
+      <bpmn:outgoing>fKeep</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="changeSeats" name="Change seats" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R3/PT5S</operaton:failedJobRetryTimeCycle>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="subscriptionId">${subscriptionId}</operaton:inputParameter>
+            <operaton:inputParameter name="items">
+              <operaton:list>
+                <operaton:map>
+                  <operaton:entry key="id">${itemId}</operaton:entry>
+                  <operaton:entry key="quantity">${newQuantity}</operaton:entry>
+                </operaton:map>
+              </operaton:list>
+            </operaton:inputParameter>
+            <operaton:inputParameter name="prorationBehavior">create_prorations</operaton:inputParameter>
+            <operaton:outputParameter name="subscriptionStatus">${status}</operaton:outputParameter>
+            <operaton:outputParameter name="quantity">${newQuantity}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>stripe-billing-subscription-update</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>fChange</bpmn:incoming>
+      <bpmn:outgoing>fChanged</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="scheduleCancellation" name="Cancel at period end" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R3/PT5S</operaton:failedJobRetryTimeCycle>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="subscriptionId">${subscriptionId}</operaton:inputParameter>
+            <operaton:inputParameter name="cancellationDetails">
+              <operaton:map>
+                <operaton:entry key="feedback">too_expensive</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:outputParameter name="subscriptionStatus">${status}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>stripe-billing-subscription-cancel-at-period-end</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>fSchedule</bpmn:incoming>
+      <bpmn:outgoing>f4</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="cancelNow" name="Cancel subscription now" operaton:asyncBefore="true" operaton:delegateExpression="${subscriptionCancelDelegate}">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R3/PT5S</operaton:failedJobRetryTimeCycle>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="subscriptionId">${subscriptionId}</operaton:inputParameter>
+          <operaton:inputParameter name="invoiceNow">true</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">cancelled</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>fCancelNow</bpmn:incoming>
+      <bpmn:outgoing>f5</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="subscriptionActive" name="Subscription active">
+      <bpmn:incoming>fKeep</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="cancellationScheduled" name="Cancellation scheduled">
+      <bpmn:incoming>f4</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="subscriptionCancelled" name="Subscription cancelled">
+      <bpmn:incoming>f5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="subscriptionRejected" name="Subscription rejected">
+      <bpmn:incoming>fRejected</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="createSubscription"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="createSubscription" targetRef="reviewSubscription"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="reviewSubscription" targetRef="decisionGateway"/>
+    <bpmn:sequenceFlow id="fChange" name="change seats" sourceRef="decisionGateway" targetRef="changeSeats">
+      <bpmn:conditionExpression>${decision == 'changeSeats'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="fSchedule" name="cancel at period end" sourceRef="decisionGateway" targetRef="scheduleCancellation">
+      <bpmn:conditionExpression>${decision == 'cancelAtPeriodEnd'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="fCancelNow" name="cancel now" sourceRef="decisionGateway" targetRef="cancelNow">
+      <bpmn:conditionExpression>${decision == 'cancelNow'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="fKeep" name="keep" sourceRef="decisionGateway" targetRef="subscriptionActive"/>
+    <bpmn:sequenceFlow id="fChanged" sourceRef="changeSeats" targetRef="reviewSubscription"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="scheduleCancellation" targetRef="cancellationScheduled"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="cancelNow" targetRef="subscriptionCancelled"/>
+    <bpmn:sequenceFlow id="fRejected" sourceRef="requestRejected" targetRef="subscriptionRejected"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="subscription-lifecycle">
+      <bpmndi:BPMNShape id="start_di" bpmnElement="start"><dc:Bounds x="152" y="242" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="130" y="285" width="80" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="createSubscription_di" bpmnElement="createSubscription"><dc:Bounds x="240" y="220" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="requestRejected_di" bpmnElement="requestRejected"><dc:Bounds x="272" y="282" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="314" y="318" width="70" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="reviewSubscription_di" bpmnElement="reviewSubscription"><dc:Bounds x="410" y="220" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="decisionGateway_di" bpmnElement="decisionGateway" isMarkerVisible="true"><dc:Bounds x="575" y="235" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="515" y="212" width="60" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="changeSeats_di" bpmnElement="changeSeats"><dc:Bounds x="550" y="60" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="scheduleCancellation_di" bpmnElement="scheduleCancellation"><dc:Bounds x="700" y="120" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="cancelNow_di" bpmnElement="cancelNow"><dc:Bounds x="700" y="300" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="subscriptionActive_di" bpmnElement="subscriptionActive"><dc:Bounds x="582" y="432" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="562" y="475" width="76" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="cancellationScheduled_di" bpmnElement="cancellationScheduled"><dc:Bounds x="872" y="142" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="852" y="185" width="76" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="subscriptionCancelled_di" bpmnElement="subscriptionCancelled"><dc:Bounds x="872" y="322" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="852" y="365" width="76" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="subscriptionRejected_di" bpmnElement="subscriptionRejected"><dc:Bounds x="272" y="382" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="254" y="425" width="72" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1"><di:waypoint x="188" y="260"/><di:waypoint x="240" y="260"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2"><di:waypoint x="340" y="260"/><di:waypoint x="410" y="260"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3"><di:waypoint x="510" y="260"/><di:waypoint x="575" y="260"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fChange_di" bpmnElement="fChange"><di:waypoint x="600" y="235"/><di:waypoint x="600" y="140"/><bpmndi:BPMNLabel><dc:Bounds x="607" y="180" width="60" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fChanged_di" bpmnElement="fChanged"><di:waypoint x="550" y="100"/><di:waypoint x="460" y="100"/><di:waypoint x="460" y="220"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fSchedule_di" bpmnElement="fSchedule"><di:waypoint x="625" y="260"/><di:waypoint x="680" y="260"/><di:waypoint x="680" y="160"/><di:waypoint x="700" y="160"/><bpmndi:BPMNLabel><dc:Bounds x="640" y="215" width="70" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fCancelNow_di" bpmnElement="fCancelNow"><di:waypoint x="625" y="260"/><di:waypoint x="680" y="260"/><di:waypoint x="680" y="340"/><di:waypoint x="700" y="340"/><bpmndi:BPMNLabel><dc:Bounds x="632" y="300" width="50" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fKeep_di" bpmnElement="fKeep"><di:waypoint x="600" y="285"/><di:waypoint x="600" y="432"/><bpmndi:BPMNLabel><dc:Bounds x="570" y="390" width="26" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f4_di" bpmnElement="f4"><di:waypoint x="800" y="160"/><di:waypoint x="872" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f5_di" bpmnElement="f5"><di:waypoint x="800" y="340"/><di:waypoint x="872" y="340"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fRejected_di" bpmnElement="fRejected"><di:waypoint x="290" y="318"/><di:waypoint x="290" y="382"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

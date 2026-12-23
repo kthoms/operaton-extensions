@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_subscription-create-connector" targetNamespace="http://operaton.org/extensions/stripe-billing/test">
+  <!-- Creates a subscription with the connector; the key comes from a variable when set (null = derived) -->
+  <bpmn:process id="subscription-create-connector" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="createSubscription" name="Create subscription" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="account">${account}</operaton:inputParameter>
+            <operaton:inputParameter name="customer">${customer}</operaton:inputParameter>
+            <operaton:inputParameter name="items"><operaton:list>
+              <operaton:map>
+                <operaton:entry key="price">${priceId}</operaton:entry>
+                <operaton:entry key="quantity">${quantity}</operaton:entry>
+              </operaton:map>
+            </operaton:list></operaton:inputParameter>
+            <operaton:inputParameter name="trialPeriodDays">${trialDays}</operaton:inputParameter>
+            <operaton:inputParameter name="idempotencyKey">${key}</operaton:inputParameter>
+            <operaton:inputParameter name="metadata"><operaton:map><operaton:entry key="order">${orderId}</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:outputParameter name="subscriptionId">${id}</operaton:outputParameter>
+            <operaton:outputParameter name="subscriptionStatus">${status}</operaton:outputParameter>
+            <operaton:outputParameter name="requestId">${requestId}</operaton:outputParameter>
+            <operaton:outputParameter name="usedKey">${idempotencyKey}</operaton:outputParameter>
+            <operaton:outputParameter name="replayed">${idempotentReplayed}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>stripe-billing-subscription-create</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="createSubscription"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="createSubscription" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>
