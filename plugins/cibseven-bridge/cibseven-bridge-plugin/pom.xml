@@ -21,6 +21,13 @@
       <artifactId>operaton-engine</artifactId>
       <scope>provided</scope>
     </dependency>
+    <!-- test scope only so -pl ... -am builds and tests the generator with the bridge (generatedSourcesAreUpToDate) -->
+    <dependency>
+      <groupId>io.github.kthoms.operaton.tools</groupId>
+      <artifactId>bridge-generator</artifactId>
+      <version>1-SNAPSHOT</version>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>

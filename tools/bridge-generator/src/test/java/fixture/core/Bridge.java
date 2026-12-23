@@ -1,0 +1,147 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package fixture.core;
+
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+
+/**
+ * Test stand-in for the bridge runtime core's {@code Bridge}: the same public API ({@code register},
+ * {@code toForeign}, {@code toOperaton}), a strong identity cache, element-wise collection conversion, and a
+ * {@link #reset()} for tests.
+ */
+public final class Bridge {
+    private static final Map<Class<?>, Mapping> BY_FOREIGN = new LinkedHashMap<>();
+    private static final Map<Class<?>, Mapping> BY_OPERATON = new LinkedHashMap<>();
+
+    private Bridge() {}
+
+    public static synchronized void reset() {
+        BY_FOREIGN.clear();
+        BY_OPERATON.clear();
+        Exceptions.reset();
+    }
+
+    public static synchronized void register(
+            Class<?> foreignType,
+            Class<?> operatonType,
+            Function<Object, Object> toForeign,
+            Function<Object, Object> toOperaton) {
+        if (BY_FOREIGN.containsKey(foreignType) || BY_OPERATON.containsKey(operatonType)) {
+            throw new IllegalStateException("registered twice: " + foreignType.getName());
+        }
+        Mapping m = new Mapping(foreignType, operatonType, toForeign, toOperaton);
+        BY_FOREIGN.put(foreignType, m);
+        BY_OPERATON.put(operatonType, m);
+    }
+
+    public static synchronized boolean isRegistered(Class<?> foreignType) {
+        return BY_FOREIGN.containsKey(foreignType);
+    }
+
+    public static synchronized <F> F toForeign(Object operaton, Class<F> foreignType) {
+        if (operaton == null) {
+            return null;
+        }
+        Object c = convertCollection(operaton, foreignType, true);
+        if (c != null) {
+            return foreignType.cast(c);
+        }
+        if (foreignType.isInstance(operaton)) {
+            return foreignType.cast(operaton);
+        }
+        if (operaton instanceof Adapter<?> a && foreignType.isInstance(a.unwrap())) {
+            return foreignType.cast(a.unwrap());
+        }
+        Mapping m = BY_FOREIGN.get(foreignType);
+        if (m == null) {
+            throw new IllegalStateException("no bridge mapping for " + foreignType.getName());
+        }
+        return foreignType.cast(m.foreignCache.computeIfAbsent(operaton, m.toForeign));
+    }
+
+    public static synchronized <O> O toOperaton(Object foreign, Class<O> operatonType) {
+        if (foreign == null) {
+            return null;
+        }
+        Object c = convertCollection(foreign, operatonType, false);
+        if (c != null) {
+            return operatonType.cast(c);
+        }
+        if (operatonType.isInstance(foreign)) {
+            return operatonType.cast(foreign);
+        }
+        if (foreign instanceof Adapter<?> a && operatonType.isInstance(a.unwrap())) {
+            return operatonType.cast(a.unwrap());
+        }
+        Mapping m = BY_OPERATON.get(operatonType);
+        if (m == null) {
+            throw new IllegalStateException("no bridge mapping for " + operatonType.getName());
+        }
+        return operatonType.cast(m.operatonCache.computeIfAbsent(foreign, m.toOperaton));
+    }
+
+    private static Object convertCollection(Object value, Class<?> kind, boolean toForeign) {
+        if (kind == List.class && value instanceof List<?> list) {
+            List<Object> out = new ArrayList<>();
+            for (Object e : list) {
+                out.add(element(e, toForeign));
+            }
+            return out;
+        }
+        if (kind == Set.class && value instanceof Set<?> set) {
+            Set<Object> out = new LinkedHashSet<>();
+            for (Object e : set) {
+                out.add(element(e, toForeign));
+            }
+            return out;
+        }
+        if (kind == Map.class && value instanceof Map<?, ?> map) {
+            Map<Object, Object> out = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> e : map.entrySet()) {
+                out.put(e.getKey(), element(e.getValue(), toForeign));
+            }
+            return out;
+        }
+        return null;
+    }
+
+    private static Object element(Object e, boolean toForeign) {
+        if (e == null || e.getClass().getName().startsWith("java.")) {
+            return e;
+        }
+        for (Mapping m : BY_FOREIGN.values()) {
+            if (toForeign && m.operatonType.isInstance(e)) {
+                return toForeign(e, m.foreignType);
+            }
+            if (!toForeign && m.foreignType.isInstance(e)) {
+                return toOperaton(e, m.operatonType);
+            }
+        }
+        throw new IllegalStateException("no bridge mapping for " + e.getClass().getName());
+    }
+
+    private static final class Mapping {
+        final Class<?> foreignType;
+        final Class<?> operatonType;
+        final Function<Object, Object> toForeign;
+        final Function<Object, Object> toOperaton;
+        final Map<Object, Object> foreignCache = new IdentityHashMap<>();
+        final Map<Object, Object> operatonCache = new IdentityHashMap<>();
+
+        Mapping(Class<?> f, Class<?> o, Function<Object, Object> tf, Function<Object, Object> to) {
+            foreignType = f;
+            operatonType = o;
+            toForeign = tf;
+            toOperaton = to;
+        }
+    }
+}

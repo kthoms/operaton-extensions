@@ -32,6 +32,8 @@
     <module>cibseven-bridge-plugin-verification-coverage</module>
     <module>cibseven-bridge-plugin-verification-keycloak</module>
     <module>example</module>
+    <!-- the shared generator (not shipped): built and tested with the bridge in every matrix job -->
+    <module>../../tools/bridge-generator</module>
   </modules>
 
   <properties>
