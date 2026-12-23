@@ -5,8 +5,8 @@ A machine builder pays its supplier invoices once a month: the process collects 
 ## What it shows
 
 - `GENERATE_PAIN001` with the connector (`generatePaymentFile`): the payments come from the process variables set by the `openInvoices` delegate; the file is stored as the file variable `paymentFile` (`resultVariable`), and the control sum and the number of payments are mapped to variables;
-- `PARSE_CAMT053` with the connector (`parseStatement`): the statement is the file variable `statement`, the entries are mapped to the variable `entries`; the task has a retry cycle of `R1`, because a bad statement fails the same way every time;
-- the `reconciliation` delegate matches the debit entries with the payments by end-to-end id **and** amount (a `BigDecimal` comparison), and collects the payments without a debit and the entries without a payment (a bank fee, an incoming payment);
+- `PARSE_CAMT053` with the connector (`parseStatement`): the statement is the file variable `statement`, the entries are mapped to the variable `entries`; the task runs synchronously: a bad statement rolls back the completion of `importStatement`, which stays open;
+- the `reconciliation` delegate matches the entries with the payments by end-to-end id **and** amount (a `BigDecimal` comparison): a payment matches exactly one debit that is not a reversal. A missing, duplicate, reversed or differently valued debit, a credit with a payment's id, and an entry without a payment (a bank fee, an incoming payment) are differences, listed by entry reference (else account servicer reference, else position);
 - limits in `application.yaml` (`operaton.extensions.connector.iso20022`);
 - the failure path: a hostile statement (a `DOCTYPE` with an external entity) fails the import, the task stays open and no content of the statement is in the error.
 
@@ -14,7 +14,7 @@ A machine builder pays its supplier invoices once a month: the process collects 
 
 ![Month-end payment run](src/main/resources/bpmn/month-end-payment-run.png)
 
-Three service tasks and a delegate task around two user tasks (the bank hand-over is manual in the demo). `paymentFile` and `statement` are file variables; `payments` and `entries` are lists of maps.
+Two connector tasks and two delegate tasks around three user tasks (the bank hand-over is manual in the demo). `paymentFile` and `statement` are file variables; `payments` and `entries` are lists of maps.
 
 ## Prerequisites
 
@@ -50,6 +50,7 @@ Error path: a statement with a `DOCTYPE` fails `importStatement` with `The messa
 | `application.yaml`, `operaton.extensions.connector.iso20022` | the limits |
 | `month-end-payment-run.bpmn`, `generatePaymentFile`, `parseStatement` | the `iso20022` connector |
 | `OpenInvoices` | prepares the run: id, debtor, execution date and the payments |
+| `SeedUsers` | the users `alice` and `bob` and the group `accounting` (`demo` joins it) |
 | `Reconciliation` | matches entries and payments, sets the difference variables |
 
 ## Test it

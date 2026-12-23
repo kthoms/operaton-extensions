@@ -33,10 +33,11 @@ public class Iso20022OperationException extends RuntimeException {
      * A failure of a library that parsed or wrote a message: the message names the operation and the original
      * exception class only, and the cause is a {@link LibraryFailure} that keeps the original class name and stack
      * frames but neither its message nor its own causes, because parser messages can quote document content and the
-     * chained causes end up in the stored job stack trace. The full original is logged at DEBUG.
+     * chained causes end up in the stored job stack trace. Only the operation and the exception class are logged
+     * (at DEBUG), never the original message or its causes: they can quote the document.
      */
     static String describe(String what, Throwable original) {
-        LOG.debug("{}", what, original);
+        LOG.debug("{} ({})", what, original.getClass().getName());
         return "%s (%s)".formatted(what, original.getClass().getSimpleName());
     }
 

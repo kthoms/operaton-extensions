@@ -6,19 +6,24 @@ package io.github.kthoms.operaton.connector.iso20022.example;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
 import org.springframework.stereotype.Component;
 
 /**
  * Matches the entries of the bank statement with the payments of the run by end-to-end id. A payment is matched when
- * a debit entry carries its end-to-end id and the same amount; a payment whose debit is missing, or booked with
- * another amount, is a difference, and so is an entry that belongs to no payment (a fee, an incoming payment).
- * Sets {@code matchedCount}, {@code unmatchedPayments} (end-to-end ids), {@code unmatchedEntries} (entry
- * references) and {@code differenceCount}. Stateless, so thread-safe.
+ * exactly one entry carries its end-to-end id, that entry is a debit that is not a reversal, and it has the same
+ * amount. Every other case is a difference: a payment without a debit, a debit with another amount, a duplicate
+ * debit, a credit or a reversal with the id of a payment (all entries of such an id are unmatched), and an entry that
+ * belongs to no payment (a fee, an incoming payment). Sets {@code matchedCount}, {@code unmatchedPayments}
+ * (end-to-end ids), {@code unmatchedEntries} (entry references; an entry without one is named by its account servicer
+ * reference, else by its position as {@code #<index>}, never null) and {@code differenceCount}. Stateless, so
+ * thread-safe.
  */
 @Component("reconciliation")
 public class Reconciliation implements JavaDelegate {
@@ -29,39 +34,64 @@ public class Reconciliation implements JavaDelegate {
         List<Map<String, Object>> payments = (List<Map<String, Object>>) execution.getVariable("payments");
         List<Map<String, Object>> entries = (List<Map<String, Object>>) execution.getVariable("entries");
 
-        Map<String, Map<String, Object>> debitsByEndToEndId = new HashMap<>();
-        for (Map<String, Object> entry : entries) {
-            Object endToEndId = entry.get("endToEndId");
-            if ("DEBIT".equals(entry.get("creditDebit")) && endToEndId != null) {
-                debitsByEndToEndId.put((String) endToEndId, entry);
+        Result result = reconcile(payments, entries);
+
+        execution.setVariable("matchedCount", result.matched());
+        execution.setVariable("unmatchedPayments", result.unmatchedPayments());
+        execution.setVariable("unmatchedEntries", result.unmatchedEntries());
+        execution.setVariable(
+                "differenceCount",
+                result.unmatchedPayments().size() + result.unmatchedEntries().size());
+    }
+
+    /** The outcome of one reconciliation. */
+    record Result(int matched, List<String> unmatchedPayments, List<String> unmatchedEntries) {}
+
+    static Result reconcile(List<Map<String, Object>> payments, List<Map<String, Object>> entries) {
+        Map<String, List<Integer>> indexesByEndToEndId = new LinkedHashMap<>();
+        for (int i = 0; i < entries.size(); i++) {
+            Object endToEndId = entries.get(i).get("endToEndId");
+            if (endToEndId != null) {
+                indexesByEndToEndId
+                        .computeIfAbsent((String) endToEndId, k -> new ArrayList<>())
+                        .add(i);
             }
         }
 
         int matched = 0;
         List<String> unmatchedPayments = new ArrayList<>();
-        List<String> matchedIds = new ArrayList<>();
+        Set<Integer> matchedEntries = new HashSet<>();
         for (Map<String, Object> payment : payments) {
             String endToEndId = (String) payment.get("endToEndId");
-            Map<String, Object> debit = debitsByEndToEndId.get(endToEndId);
-            if (debit != null
-                    && ((BigDecimal) payment.get("amount")).compareTo((BigDecimal) debit.get("amount")) == 0) {
+            List<Integer> candidates = indexesByEndToEndId.getOrDefault(endToEndId, List.of());
+            if (candidates.size() == 1 && matches(payment, entries.get(candidates.get(0)))) {
                 matched++;
-                matchedIds.add(endToEndId);
+                matchedEntries.add(candidates.get(0));
             } else {
                 unmatchedPayments.add(endToEndId);
             }
         }
 
         List<String> unmatchedEntries = new ArrayList<>();
-        for (Map<String, Object> entry : entries) {
-            if (!matchedIds.contains((String) entry.get("endToEndId"))) {
-                unmatchedEntries.add((String) entry.get("entryReference"));
+        for (int i = 0; i < entries.size(); i++) {
+            if (!matchedEntries.contains(i)) {
+                unmatchedEntries.add(reference(entries.get(i), i));
             }
         }
+        return new Result(matched, unmatchedPayments, unmatchedEntries);
+    }
 
-        execution.setVariable("matchedCount", matched);
-        execution.setVariable("unmatchedPayments", unmatchedPayments);
-        execution.setVariable("unmatchedEntries", unmatchedEntries);
-        execution.setVariable("differenceCount", unmatchedPayments.size() + unmatchedEntries.size());
+    private static boolean matches(Map<String, Object> payment, Map<String, Object> entry) {
+        return "DEBIT".equals(entry.get("creditDebit"))
+                && !Boolean.TRUE.equals(entry.get("reversal"))
+                && ((BigDecimal) payment.get("amount")).compareTo((BigDecimal) entry.get("amount")) == 0;
+    }
+
+    private static String reference(Map<String, Object> entry, int index) {
+        Object reference = entry.get("entryReference");
+        if (reference == null) {
+            reference = entry.get("accountServicerReference");
+        }
+        return reference == null ? "#" + index : (String) reference;
     }
 }

@@ -21,8 +21,9 @@ import org.operaton.bpm.engine.variable.value.FileValue;
 
 /**
  * Executes one operation from its parameters; shared by the {@code iso20022} connector and the {@code iso20022}
- * delegate. A parameter that does not apply to the operation, or an unknown one, fails the task instead of being
- * ignored.
+ * delegate. A parameter that does not apply to the operation fails the task instead of being ignored, and so does an
+ * unknown one given to the connector. The delegate cannot tell an unknown input parameter from any other local
+ * variable of the activity: it reads only the names in {@link #PARAMETERS} (see {@code Iso20022Delegate}).
  *
  * <p>Parameters by operation (strings may come from literal BPMN input parameters):
  *

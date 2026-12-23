@@ -25,7 +25,7 @@
   </modules>
 
   <properties>
-    <!-- Prowide ISO 20022 message model (Apache-2.0; see NOTICE) -->
+    <!-- Prowide ISO 20022 message model (Apache-2.0; see README, Development) -->
     <pw-iso20022.version>SRU2025-10.4.2</pw-iso20022.version>
   </properties>
 

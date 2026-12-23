@@ -30,7 +30,9 @@ import org.operaton.bpm.engine.delegate.JavaDelegate;
  * Every output of the operation becomes a local variable of the activity named {@code iso20022} plus the capitalized
  * output name: {@code iso20022Entries}, {@code iso20022EntryCount}, {@code iso20022Document},
  * {@code iso20022ControlSum} and so on. Output parameters can map them out. See {@link Iso20022Action} for the
- * parameters. Thread-safe: immutable apart from the thread-safe service.
+ * parameters. The delegate reads only the names listed in {@link Iso20022Action#PARAMETERS} from the local variables
+ * and ignores any other, because it cannot tell an unknown input parameter from another local variable (a misspelled
+ * optional parameter is simply missing); use the connector where unknown parameters must fail. Thread-safe: immutable apart from the thread-safe service.
  */
 public class Iso20022Delegate implements JavaDelegate {
 

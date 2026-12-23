@@ -40,6 +40,9 @@ final class StatementReader {
     static final String NAMESPACE_CAMT053 = "urn:iso:std:iso:20022:tech:xsd:camt.053.001.08";
     static final String NAMESPACE_CAMT054 = "urn:iso:std:iso:20022:tech:xsd:camt.054.001.08";
 
+    /** The Max35Text facet of {@code GrpHdr/MsgId}; the id becomes a String process variable, which has a limit. */
+    static final int MAX_MESSAGE_ID_LENGTH = 35;
+
     private final Settings settings;
 
     StatementReader(Settings settings) {
@@ -107,6 +110,10 @@ final class StatementReader {
     private Report read(GroupHeader81 header, List<Source> sources) {
         if (header == null || header.getMsgId() == null) {
             throw new Iso20022DataException("The message has no GrpHdr/MsgId");
+        }
+        if (header.getMsgId().length() > MAX_MESSAGE_ID_LENGTH) {
+            throw new Iso20022DataException(
+                    "GrpHdr/MsgId is longer than %d characters (Max35Text)".formatted(MAX_MESSAGE_ID_LENGTH));
         }
         List<Map<String, Object>> entries = new ArrayList<>();
         Set<String> ibans = new LinkedHashSet<>();
@@ -177,6 +184,8 @@ final class StatementReader {
         if (direction == null) {
             throw new Iso20022DataException("An entry has no CdtDbtInd (credit or debit)");
         }
+        // "as booked": creditDebit and the counterparty follow the CdtDbtInd of the entry, whatever its reversal flag
+        // says
         map.put("creditDebit", direction == CreditDebitCode.CRDT ? "CREDIT" : "DEBIT");
         map.put("reversal", Boolean.TRUE.equals(entry.isRvslInd()));
         put(

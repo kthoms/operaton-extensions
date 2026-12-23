@@ -202,4 +202,56 @@ class StatementReaderTest {
                 .isInstanceOf(Iso20022DataException.class)
                 .hasMessage("The message has more entries than the limit of 5 (maxEntries)");
     }
+
+    @Test
+    void aMessageIdOfExactly35CharactersIsReadAndOneOf36IsADataError() {
+        String xml = new String(fixture("camt053-month-end.xml"), StandardCharsets.UTF_8);
+        String id35 = "M".repeat(35);
+        String id36 = "M".repeat(36);
+
+        assertThat(service.readStatement(withMessageId(xml, id35)).messageId()).isEqualTo(id35);
+        assertThatThrownBy(() -> service.readStatement(withMessageId(xml, id36)))
+                .isInstanceOf(Iso20022DataException.class)
+                .hasMessage("GrpHdr/MsgId is longer than 35 characters (Max35Text)");
+    }
+
+    @Test
+    void aTooLongMessageIdBecomesABpmnErrorWhenAnErrorCodeIsGiven() {
+        String xml = new String(fixture("camt053-month-end.xml"), StandardCharsets.UTF_8);
+        byte[] document = withMessageId(xml, "M".repeat(36));
+
+        assertThatThrownBy(() -> io.github.kthoms.operaton.connector.iso20022.operation.Iso20022Action.execute(
+                        service,
+                        io.github.kthoms.operaton.connector.iso20022.Samples.map(
+                                "operation", "PARSE_CAMT053", "document", document, "bpmnErrorCode", "BAD_STATEMENT"),
+                        null))
+                .isInstanceOf(org.operaton.bpm.engine.delegate.BpmnError.class)
+                .extracting(e -> ((org.operaton.bpm.engine.delegate.BpmnError) e).getErrorCode())
+                .isEqualTo("BAD_STATEMENT");
+    }
+
+    @Test
+    void aReversalKeepsItsBookedDirectionAndCounterpartyAsBooked() {
+        String xml = new String(fixture("camt054-notification.xml"), StandardCharsets.UTF_8);
+        // the reversal entry (DBIT, RvslInd true) gets a debtor and a creditor: the counterparty follows CdtDbtInd only
+        xml = xml.replace(
+                "<Refs><EndToEndId>DD-2026-0043</EndToEndId></Refs>",
+                "<Refs><EndToEndId>DD-2026-0043</EndToEndId></Refs><RltdPties>"
+                        + "<Dbtr><Pty><Nm>Booked Debtor</Nm></Pty></Dbtr>"
+                        + "<Cdtr><Pty><Nm>Booked Creditor</Nm></Pty></Cdtr></RltdPties>");
+
+        Map<String, Object> reversal = service.readNotification(xml.getBytes(StandardCharsets.UTF_8))
+                .entries()
+                .get(1);
+
+        assertThat(reversal)
+                .containsEntry("reversal", true)
+                .containsEntry("creditDebit", "DEBIT")
+                .containsEntry("counterpartyName", "Booked Creditor");
+    }
+
+    private static byte[] withMessageId(String xml, String id) {
+        return xml.replace("<MsgId>STMT-20261231-000417</MsgId>", "<MsgId>" + id + "</MsgId>")
+                .getBytes(StandardCharsets.UTF_8);
+    }
 }

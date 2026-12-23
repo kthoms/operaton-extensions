@@ -44,7 +44,6 @@
     </bpmn:userTask>
     <bpmn:serviceTask id="parseStatement" name="Read bank statement">
       <bpmn:extensionElements>
-        <operaton:failedJobRetryTimeCycle>R1</operaton:failedJobRetryTimeCycle>
         <operaton:connector>
           <operaton:inputOutput>
             <operaton:inputParameter name="operation">PARSE_CAMT053</operaton:inputParameter>
