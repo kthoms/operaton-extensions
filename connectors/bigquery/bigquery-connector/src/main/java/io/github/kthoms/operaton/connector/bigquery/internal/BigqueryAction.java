@@ -163,7 +163,8 @@ public enum BigqueryAction {
 
     /** Runs the action against the registry of the current engine, as a connector (unknown parameters fail). */
     public Map<String, Object> execute(Map<String, Object> parameters) {
-        return execute(BigqueryConnectionRegistry.current(), parameters, CallContext.fromEngine(), true);
+        BigqueryConnectionRegistry registry = BigqueryConnectionRegistry.current();
+        return execute(registry, parameters, CallContext.fromEngine(registry.callPasses()), true);
     }
 
     /**

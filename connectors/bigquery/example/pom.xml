@@ -11,7 +11,7 @@
   <!-- Runnable example of the extension. Never released. See docs/conventions/examples.md -->
   <artifactId>bigquery-connector-example</artifactId>
   <packaging>jar</packaging>
-  <name>Operaton BigQuery connector - Example</name>
+  <name>Operaton BigQuery Connector - Example</name>
 
   <properties>
     <maven.deploy.skip>true</maven.deploy.skip>

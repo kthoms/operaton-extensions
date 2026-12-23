@@ -11,9 +11,29 @@ import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
-import static io.github.kthoms.operaton.connector.bigquery.RestStubs.*;
+import static io.github.kthoms.operaton.connector.bigquery.RestStubs.JOBS;
+import static io.github.kthoms.operaton.connector.bigquery.RestStubs.PROJECT;
+import static io.github.kthoms.operaton.connector.bigquery.RestStubs.cancelJob;
+import static io.github.kthoms.operaton.connector.bigquery.RestStubs.config;
+import static io.github.kthoms.operaton.connector.bigquery.RestStubs.createJob;
+import static io.github.kthoms.operaton.connector.bigquery.RestStubs.createJobWithId;
+import static io.github.kthoms.operaton.connector.bigquery.RestStubs.createdJob;
+import static io.github.kthoms.operaton.connector.bigquery.RestStubs.error;
+import static io.github.kthoms.operaton.connector.bigquery.RestStubs.foundJob;
+import static io.github.kthoms.operaton.connector.bigquery.RestStubs.getJob;
+import static io.github.kthoms.operaton.connector.bigquery.RestStubs.getJobWithId;
+import static io.github.kthoms.operaton.connector.bigquery.RestStubs.insertAll;
+import static io.github.kthoms.operaton.connector.bigquery.RestStubs.jobError;
+import static io.github.kthoms.operaton.connector.bigquery.RestStubs.json;
+import static io.github.kthoms.operaton.connector.bigquery.RestStubs.loadStatistics;
+import static io.github.kthoms.operaton.connector.bigquery.RestStubs.queryResults;
+import static io.github.kthoms.operaton.connector.bigquery.RestStubs.queryStatistics;
+import static io.github.kthoms.operaton.connector.bigquery.RestStubs.results;
+import static io.github.kthoms.operaton.connector.bigquery.RestStubs.startServer;
+import static io.github.kthoms.operaton.connector.bigquery.RestStubs.verifyNoUnmatchedAndReset;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
@@ -858,7 +878,11 @@ class RestContractTest {
         wm.stubFor(createJob()
                 .willReturn(
                         error(429, "rateLimitExceeded", "Exceeded rate limits").withHeader("Retry-After", "60")));
-        try (BigqueryConnectionRegistry registry = registry(c -> c.setMaxRetries(3))) {
+        try (BigqueryConnectionRegistry registry = registry(c -> {
+            c.setMaxRetries(3);
+            // above the Retry-After, so it is the call budget that refuses the wait
+            c.setMaxRetryWait(Duration.ofMinutes(5));
+        })) {
             long start = System.nanoTime();
             assertThatThrownBy(() -> run(registry, BigqueryAction.LOAD, loadParams()))
                     .isInstanceOf(BigqueryConnectorException.class)
@@ -868,6 +892,88 @@ class RestContractTest {
             assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(3));
         }
         assertThat(wm.findAll(postRequestedFor(urlPathEqualTo(JOBS)))).hasSize(1);
+    }
+
+    @Test
+    void aRetryAfterAtMaxRetryWaitIsHonouredAndOneSecondAboveItFailsAtOnce() {
+        wm.stubFor(createJob()
+                .inScenario("limit")
+                .whenScenarioStateIs(com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED)
+                .willReturn(
+                        error(429, "rateLimitExceeded", "Exceeded rate limits").withHeader("Retry-After", "2"))
+                .willSetStateTo("recovered"));
+        wm.stubFor(createJob()
+                .inScenario("limit")
+                .whenScenarioStateIs("recovered")
+                .willReturn(createdJob("DONE", "load", loadStatistics(), null)));
+        try (BigqueryConnectionRegistry registry = registry(c -> {
+            c.setMaxRetries(1);
+            c.setMaxRetryWait(Duration.ofSeconds(2));
+        })) {
+            long start = System.nanoTime();
+            assertThat(run(registry, BigqueryAction.LOAD, loadParams()).get("outputRows"))
+                    .isEqualTo(7L);
+            assertThat(Duration.ofNanos(System.nanoTime() - start)).isGreaterThanOrEqualTo(Duration.ofMillis(1950));
+        }
+        wm.resetAll();
+
+        wm.stubFor(createJob()
+                .willReturn(
+                        error(429, "rateLimitExceeded", "Exceeded rate limits").withHeader("Retry-After", "3")));
+        try (BigqueryConnectionRegistry registry = registry(c -> {
+            c.setMaxRetries(3);
+            c.setMaxRetryWait(Duration.ofSeconds(2));
+        })) {
+            long start = System.nanoTime();
+            assertThatThrownBy(() -> run(registry, BigqueryAction.LOAD, loadParams()))
+                    .isInstanceOf(BigqueryConnectorException.class)
+                    .isNotInstanceOf(org.operaton.bpm.engine.delegate.BpmnError.class)
+                    .hasMessageContaining("BigQuery asked to wait 3000 ms before the next attempt (Retry-After)")
+                    .hasMessageContaining("more than max-retry-wait (2000 ms)");
+            // no sleep: the job retry of the engine takes over
+            assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofMillis(1500));
+        }
+        assertThat(wm.findAll(postRequestedFor(urlPathEqualTo(JOBS)))).hasSize(1);
+    }
+
+    @Test
+    void aResultPageRetryAfterAboveMaxRetryWaitFailsAtOnce() {
+        wm.stubFor(createJob().willReturn(createdJob("DONE", "query", queryStatistics(), null)));
+        wm.stubFor(queryResults()
+                .willReturn(error(503, "backendError", "Service unavailable").withHeader("Retry-After", "3")));
+        try (BigqueryConnectionRegistry registry = registry(c -> {
+            c.setMaxRetries(3);
+            c.setMaxRetryWait(Duration.ofSeconds(2));
+        })) {
+            long start = System.nanoTime();
+            assertThatThrownBy(() -> run(registry, BigqueryAction.QUERY, Map.of("query", "SELECT 1")))
+                    .isInstanceOf(BigqueryConnectorException.class)
+                    .hasMessageContaining("reading the result rows of job operaton-q-")
+                    .hasMessageContaining("more than max-retry-wait (2000 ms)");
+            assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofMillis(1500));
+        }
+        assertThat(wm.findAll(getRequestedFor(urlPathMatching(".*/queries/.*"))))
+                .hasSize(1);
+    }
+
+    @Test
+    void aBodyThatTricklesInEndsTheCallAtMaxCallDuration() {
+        wm.stubFor(createJob().willReturn(createdJob("DONE", "query", queryStatistics(), null)));
+        // forty chunks, one every 200 ms: each chunk is well inside the read timeout, the whole body takes 8 s
+        wm.stubFor(queryResults()
+                .willReturn(results("1", "{\"name\":\"n\",\"type\":\"INTEGER\"}", "{\"f\":[{\"v\":\"1\"}]}")
+                        .withChunkedDribbleDelay(40, 8000)));
+        try (BigqueryConnectionRegistry registry = registry(c -> {
+            c.setJobTimeout(Duration.ofSeconds(1));
+            c.setMaxCallDuration(Duration.ofSeconds(2));
+            c.setReadTimeout(Duration.ofSeconds(30));
+        })) {
+            long start = System.nanoTime();
+            assertThatThrownBy(() -> run(registry, BigqueryAction.QUERY, Map.of("query", "SELECT 1 AS n")))
+                    .isInstanceOf(BigqueryConnectorException.class)
+                    .hasMessageContaining("max-call-duration ran out while reading the result rows");
+            assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(5));
+        }
     }
 
     @Test
@@ -897,7 +1003,11 @@ class RestContractTest {
         wm.stubFor(createJob().willReturn(createdJob("DONE", "query", queryStatistics(), null)));
         wm.stubFor(queryResults()
                 .willReturn(error(503, "backendError", "Service unavailable").withHeader("Retry-After", "120")));
-        try (BigqueryConnectionRegistry registry = registry(c -> c.setMaxRetries(3))) {
+        try (BigqueryConnectionRegistry registry = registry(c -> {
+            c.setMaxRetries(3);
+            // above the Retry-After, so it is the call budget that refuses the wait
+            c.setMaxRetryWait(Duration.ofMinutes(5));
+        })) {
             long start = System.nanoTime();
             assertThatThrownBy(() -> run(registry, BigqueryAction.QUERY, Map.of("query", "SELECT 1")))
                     .hasMessageContaining("reading the result rows of job operaton-q-")
@@ -1045,11 +1155,11 @@ class RestContractTest {
                 }
             });
             worker.start();
-            long until = System.nanoTime() + Duration.ofSeconds(5).toNanos();
-            while (wm.findAll(postRequestedFor(urlPathEqualTo(JOBS))).isEmpty() && System.nanoTime() < until) {
-                Thread.sleep(20);
-            }
-            Thread.sleep(150);
+            // the worker is waiting for the job once it has polled it (the first poll follows a 100 ms backoff): an
+            // interrupt now, in the wait or in the poll's I/O (the flag then ends the next wait), cancels the job
+            await().atMost(Duration.ofSeconds(10))
+                    .until(() -> !wm.findAll(getRequestedFor(urlPathMatching(JOBS + "/[^/]+")))
+                            .isEmpty());
             worker.interrupt();
             worker.join(5000);
             assertThat(worker.isAlive()).isFalse();

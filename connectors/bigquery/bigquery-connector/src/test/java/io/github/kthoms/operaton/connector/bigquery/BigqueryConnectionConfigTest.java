@@ -88,6 +88,10 @@ class BigqueryConnectionConfigTest {
                         c -> c.setConnectTimeout(Duration.ofMillis(-1))),
                 Arguments.of("read-timeout", (Consumer<BigqueryConnectionConfig>) c -> c.setReadTimeout(Duration.ZERO)),
                 Arguments.of("retry-delay", (Consumer<BigqueryConnectionConfig>) c -> c.setRetryDelay(Duration.ZERO)),
+                Arguments.of(
+                        "max-retry-wait", (Consumer<BigqueryConnectionConfig>) c -> c.setMaxRetryWait(Duration.ZERO)),
+                Arguments.of("max-retry-wait", (Consumer<BigqueryConnectionConfig>)
+                        c -> c.setMaxRetryWait(Duration.ofMinutes(5).plusMillis(1))),
                 Arguments.of("max-call-duration", (Consumer<BigqueryConnectionConfig>)
                         c -> c.setMaxCallDuration(Duration.ZERO)));
     }
@@ -112,6 +116,8 @@ class BigqueryConnectionConfigTest {
         accepts(c -> c.setMaxInsertRows(10_000));
         accepts(c -> c.setMaxRetries(0));
         accepts(c -> c.setMaxRetries(10));
+        accepts(c -> c.setMaxRetryWait(Duration.ofMillis(1)));
+        accepts(c -> c.setMaxRetryWait(Duration.ofMinutes(5)));
     }
 
     @Test
@@ -122,6 +128,11 @@ class BigqueryConnectionConfigTest {
         accepts(c -> c.setConnectTimeout(Duration.ofMillis(Integer.MAX_VALUE)));
         rejects(c -> c.setReadTimeout(Duration.ofMillis(Integer.MAX_VALUE + 1L)), "read-timeout must be at most");
         rejects(c -> c.setConnectTimeout(Duration.ofDays(30)), "connect-timeout must be at most");
+    }
+
+    @Test
+    void theMaxRetryWaitDefaultsToTenSeconds() {
+        assertThat(new BigqueryConnectionConfig().getMaxRetryWait()).isEqualTo(Duration.ofSeconds(10));
     }
 
     @Test

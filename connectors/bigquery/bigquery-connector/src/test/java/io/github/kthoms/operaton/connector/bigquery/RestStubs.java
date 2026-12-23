@@ -40,7 +40,9 @@ final class RestStubs {
             WireMockServer server = new WireMockServer(WireMockConfiguration.options()
                     .dynamicPort()
                     .bindAddress("127.0.0.1")
-                    .globalTemplating(true));
+                    .globalTemplating(true)
+                    // a gzip filter would hold a dribbled body back until it is complete
+                    .gzipDisabled(true));
             try {
                 server.start();
                 return server;

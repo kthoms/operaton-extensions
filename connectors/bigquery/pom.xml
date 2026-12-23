@@ -15,7 +15,7 @@
   <version>0.1.0-SNAPSHOT</version>
   <packaging>pom</packaging>
 
-  <name>Operaton BigQuery connector</name>
+  <name>Operaton BigQuery Connector</name>
   <description>Runs parameterised BigQuery queries, streams rows into tables and starts load jobs from Cloud Storage from BPMN processes, with row, byte and cost caps.</description>
 
   <modules>

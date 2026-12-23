@@ -19,4 +19,8 @@ services:
     command: ["--project=example-project", "--port=9050"]
     ports:
       - "127.0.0.1:9050:9050"
-    # no healthcheck: the image is minimal and has no shell tools; the emulator listens within a second of starting
+    # the image has bash but no curl or wget: a plain HTTP request over bash's /dev/tcp, listing the datasets (200)
+    healthcheck:
+      test: ["CMD", "bash", "-c", 'exec 3<>/dev/tcp/127.0.0.1/9050 && printf "GET /projects/example-project/datasets HTTP/1.0\r\n\r\n" >&3 && head -n 1 <&3 | grep -q " 200 "']
+      interval: 5s
+      retries: 10

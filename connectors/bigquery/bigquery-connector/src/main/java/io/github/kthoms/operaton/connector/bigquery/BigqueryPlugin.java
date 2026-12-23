@@ -8,6 +8,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.operaton.bpm.engine.impl.jobexecutor.JobExecutor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Engine plugin that gives the BigQuery connectors ({@code bigquery-query}, {@code bigquery-insert}, {@code
@@ -28,6 +31,8 @@ import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
  * the plugin created itself, and leaves a registry passed to the constructor to its owner.
  */
 public class BigqueryPlugin extends AbstractProcessEnginePlugin implements AutoCloseable {
+
+    private static final Logger LOG = LoggerFactory.getLogger(BigqueryPlugin.class);
 
     private Map<String, BigqueryConnectionConfig> connections = new LinkedHashMap<>();
     private String defaultConnection;
@@ -79,6 +84,31 @@ public class BigqueryPlugin extends AbstractProcessEnginePlugin implements AutoC
                     + " differs from the limit " + registry.stringVariableLimit()
                     + " of the registry it was given: set the limit on the registry");
         }
+    }
+
+    /**
+     * Warns for every connection whose {@code max-call-duration} is longer than the engine's job lock time: such a job
+     * can be run again by another node while the first still waits for BigQuery. The idempotency key makes the repeat
+     * harmless for BigQuery, but the two runs then race on the same process instance.
+     */
+    @Override
+    public void postInit(ProcessEngineConfigurationImpl configuration) {
+        JobExecutor jobExecutor = configuration.getJobExecutor();
+        if (jobExecutor == null) {
+            LOG.info("The job executor is not configured; not comparing BigQuery call times with the job lock time");
+            return;
+        }
+        long lock = jobExecutor.getLockTimeInMillis();
+        BigqueryConnectionRegistry connectionRegistry = getRegistry();
+        connectionRegistry
+                .connectionsExceeding(lock)
+                .forEach((name, maxCallDuration) -> LOG.warn(
+                        "BigQuery connection '{}': max-call-duration ({}) is longer than the job lock time ({} ms); a slow"
+                                + " call can make another node run the job again. Lower max-call-duration or job-timeout,"
+                                + " or raise the job executor's lockTimeInMillis",
+                        name,
+                        maxCallDuration,
+                        lock));
     }
 
     /** The registry, available after the engine configuration was initialised. */

@@ -165,7 +165,7 @@ final class ResultReader {
                 HttpResponse response = request.execute();
                 try {
                     int status = response.getStatusCode();
-                    String body = read(response, answerBudget[0], cap, jobId);
+                    String body = read(response, answerBudget[0], cap, jobId, deadline);
                     if (status / 100 == 2) {
                         answerBudget[0] -= body.getBytes(StandardCharsets.UTF_8).length;
                         return parse(body, jobId);
@@ -187,6 +187,7 @@ final class ResultReader {
             long delay = RetryAfter.checkFits(
                     RetryAfter.waitMillis(config.getRetryDelay(), attempt, retryAfter),
                     retryAfter,
+                    config.getMaxRetryWait(),
                     deadline,
                     "query: reading the result rows of job " + jobId + " failed: " + failure);
             LOG.warn(
@@ -209,9 +210,11 @@ final class ResultReader {
 
     /**
      * Reads the whole answer, failing when it is longer than {@code budget} bytes, what is left of {@code cap} for
-     * the answers of all pages.
+     * the answers of all pages, and when {@code deadline} (max-call-duration) passes between two chunks: a server that
+     * trickles the body, each chunk inside the read timeout, still ends the call at the deadline.
      */
-    private static String read(HttpResponse response, long budget, long cap, String jobId) throws IOException {
+    private static String read(HttpResponse response, long budget, long cap, String jobId, Deadline deadline)
+            throws IOException {
         try (InputStream in = response.getContent()) {
             if (in == null) {
                 return "";
@@ -221,6 +224,7 @@ final class ResultReader {
             long total = 0;
             int n;
             while ((n = in.read(buffer)) >= 0) {
+                deadline.check("query", jobId, "reading the result rows");
                 total += n;
                 if (total > budget) {
                     throw new BigqueryConnectorException("query: the answer text with result rows of job " + jobId

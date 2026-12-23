@@ -4,11 +4,8 @@
  */
 package io.github.kthoms.operaton.connector.bigquery;
 
-import com.google.api.client.http.HttpRequestInitializer;
-import com.google.api.client.http.HttpResponseInterceptor;
-import com.google.cloud.ServiceOptions;
-import com.google.cloud.http.HttpTransportOptions;
-import java.io.Serial;
+import com.google.api.client.http.HttpResponseException;
+import com.google.cloud.bigquery.BigQueryException;
 import java.time.Duration;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -19,15 +16,12 @@ import org.slf4j.LoggerFactory;
 /**
  * The {@code Retry-After} header of a BigQuery answer (seconds or an HTTP date, RFC 9110 section 10.2.3), and the
  * wait before the next attempt that honours it. Both retry loops of the connector use it: {@link ResultReader} reads
- * the header of its own requests, and the SDK's requests record it through {@link #transportOptions}, because a
- * {@code BigQueryException} does not carry the headers of the answer.
+ * the header of its own requests, and for the SDK's requests {@link #of} reads it from the HTTP answer that a
+ * {@code BigQueryException} keeps as its cause. No state is shared between calls (no thread-local side channel).
  */
 final class RetryAfter {
 
     private static final Logger LOG = LoggerFactory.getLogger(RetryAfter.class);
-
-    /** The {@code Retry-After} of the last answer the SDK received on this thread, {@code null} for none. */
-    private static final ThreadLocal<Duration> LAST = new ThreadLocal<>();
 
     private RetryAfter() {}
 
@@ -73,9 +67,19 @@ final class RetryAfter {
      * that does not fit fails fast instead of sleeping, because an attempt before that time would only be refused
      * again.
      *
+     * <p>A {@code Retry-After} longer than {@code max-retry-wait} fails at once too, with a plain {@link
+     * BigqueryConnectorException} (never a BPMN error): the job executor's retry takes over instead of this thread
+     * sleeping.
+     *
+     * @param maxRetryWait the longest {@code Retry-After} that is waited for
      * @param what what failed, the start of the message of that failure
      */
-    static long checkFits(long waitMillis, Duration retryAfter, Deadline deadline, String what) {
+    static long checkFits(long waitMillis, Duration retryAfter, Duration maxRetryWait, Deadline deadline, String what) {
+        if (retryAfter != null && retryAfter.compareTo(maxRetryWait) > 0) {
+            throw new BigqueryConnectorException(what + "; BigQuery asked to wait " + retryAfter.toMillis()
+                    + " ms before the next attempt (Retry-After), more than max-retry-wait (" + maxRetryWait.toMillis()
+                    + " ms), so it is not retried here; the job retry of the engine takes over");
+        }
         long remaining = deadline.remaining().toMillis();
         if (retryAfter != null && retryAfter.toMillis() >= remaining) {
             throw new BigqueryConnectorException(what + "; BigQuery asked to wait " + retryAfter.toMillis()
@@ -85,48 +89,18 @@ final class RetryAfter {
         return Math.min(waitMillis, Math.max(1, remaining - 1));
     }
 
-    /** Clears what {@link #last()} returns, before an SDK call. */
-    static void clear() {
-        LAST.remove();
-    }
-
-    /** The {@code Retry-After} of the last answer the SDK received on this thread since {@link #clear()}. */
-    static Duration last() {
-        return LAST.get();
-    }
-
     /**
-     * Transport options of the SDK client whose requests record the {@code Retry-After} of every answer on the
-     * calling thread (the SDK executes a request on the thread that calls it).
+     * The {@code Retry-After} of the answer behind {@code e}, or {@code null}: the SDK keeps the failed HTTP answer as
+     * the cause of its {@link BigQueryException} (a {@link HttpResponseException}), which carries the headers. The
+     * value travels with the exception, so no state is shared between calls or threads.
      */
-    static HttpTransportOptions transportOptions(int connectTimeoutMillis, int readTimeoutMillis) {
-        return new Recording(HttpTransportOptions.newBuilder()
-                .setConnectTimeout(connectTimeoutMillis)
-                .setReadTimeout(readTimeoutMillis));
-    }
-
-    private static final class Recording extends HttpTransportOptions {
-
-        @Serial
-        private static final long serialVersionUID = 1L;
-
-        Recording(HttpTransportOptions.Builder builder) {
-            super(builder);
+    static Duration of(BigQueryException e) {
+        for (Throwable t = e; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            if (t instanceof HttpResponseException http) {
+                return parse(
+                        http.getHeaders() == null ? null : http.getHeaders().getFirstHeaderStringValue("Retry-After"));
+            }
         }
-
-        @Override
-        public HttpRequestInitializer getHttpRequestInitializer(ServiceOptions<?, ?> serviceOptions) {
-            HttpRequestInitializer delegate = super.getHttpRequestInitializer(serviceOptions);
-            return request -> {
-                delegate.initialize(request);
-                HttpResponseInterceptor previous = request.getResponseInterceptor();
-                request.setResponseInterceptor(response -> {
-                    LAST.set(parse(response.getHeaders().getFirstHeaderStringValue("Retry-After")));
-                    if (previous != null) {
-                        previous.interceptResponse(response);
-                    }
-                });
-            };
-        }
+        return null;
     }
 }

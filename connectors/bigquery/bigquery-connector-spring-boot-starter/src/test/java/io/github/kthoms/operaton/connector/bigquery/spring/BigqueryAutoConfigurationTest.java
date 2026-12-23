@@ -10,9 +10,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.github.kthoms.operaton.connector.bigquery.BigqueryConnectionConfig;
 import io.github.kthoms.operaton.connector.bigquery.BigqueryConnectionRegistry;
 import io.github.kthoms.operaton.connector.bigquery.BigqueryPlugin;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
@@ -28,6 +32,8 @@ import org.springframework.context.annotation.Configuration;
  * conditional beans and the plugin in a real engine (TEST-11).
  */
 class BigqueryAutoConfigurationTest {
+
+    private static final String SERVICE_ACCOUNT = "{\"type\":\"service_account\"}";
 
     private static final String PREFIX = BigqueryProperties.PREFIX + ".";
 
@@ -73,14 +79,16 @@ class BigqueryAutoConfigurationTest {
     }
 
     @Test
-    void everyPropertyOfAConnectionBinds() {
+    void everyPropertyOfAConnectionBinds(@TempDir Path dir) throws IOException {
+        Path key = dir.resolve("key.json");
+        Files.writeString(key, SERVICE_ACCOUNT);
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(BigqueryAutoConfiguration.class))
                 .withPropertyValues(
                         CONN + "project-id=my-project",
                         CONN + "location=EU",
                         CONN + "endpoint=https://bigquery.example.com",
-                        CONN + "credentials-file=/secrets/key.json",
+                        CONN + "credentials-file=" + key,
                         CONN + "default-dataset=sales",
                         CONN + "queries.monthly=SELECT 1",
                         CONN + "queries.weekly=SELECT 2",
@@ -98,6 +106,7 @@ class BigqueryAutoConfigurationTest {
                         CONN + "read-timeout=9s",
                         CONN + "max-retries=5",
                         CONN + "retry-delay=250ms",
+                        CONN + "max-retry-wait=7s",
                         CONN + "allow-insecure-http=true")
                 .run(context -> {
                     // the credentials file is only read when the connection is first used, so the context starts
@@ -108,7 +117,7 @@ class BigqueryAutoConfigurationTest {
                     assertThat(c.getProjectId()).isEqualTo("my-project");
                     assertThat(c.getLocation()).isEqualTo("EU");
                     assertThat(c.getEndpoint()).isEqualTo("https://bigquery.example.com");
-                    assertThat(c.getCredentialsFile()).isEqualTo("/secrets/key.json");
+                    assertThat(c.getCredentialsFile()).isEqualTo(key.toString());
                     assertThat(c.getDefaultDataset()).isEqualTo("sales");
                     assertThat(c.getQueries())
                             .containsEntry("monthly", "SELECT 1")
@@ -127,18 +136,55 @@ class BigqueryAutoConfigurationTest {
                     assertThat(c.getReadTimeout()).isEqualTo(Duration.ofSeconds(9));
                     assertThat(c.getMaxRetries()).isEqualTo(5);
                     assertThat(c.getRetryDelay()).isEqualTo(Duration.ofMillis(250));
+                    assertThat(c.getMaxRetryWait()).isEqualTo(Duration.ofSeconds(7));
                     assertThat(c.isAllowInsecureHttp()).isTrue();
                 });
     }
 
     @Test
     void credentialsJsonBindsToo() {
-        runner.withPropertyValues(CONN + "anonymous=false", CONN + "endpoint=", CONN + "credentials-json={}")
+        runner.withPropertyValues(
+                        CONN + "anonymous=false", CONN + "endpoint=", CONN + "credentials-json=" + SERVICE_ACCOUNT)
                 .run(context -> assertThat(context)
                         .getBean(BigqueryProperties.class)
                         .satisfies(
                                 p -> assertThat(p.getConnections().get("main").getCredentialsJson())
-                                        .isEqualTo("{}")));
+                                        .isEqualTo(SERVICE_ACCOUNT)));
+    }
+
+    @Test
+    void aBadCredentialsKeyFailsTheStartup(@TempDir Path dir) throws IOException {
+        runner.withPropertyValues(
+                        CONN + "anonymous=false",
+                        CONN + "endpoint=",
+                        CONN + "credentials-file=" + dir.resolve("none.json"))
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasStackTraceContaining("BigQuery connection 'main': credentials-file")
+                        .hasStackTraceContaining("does not exist"));
+        Path wrongType = dir.resolve("wif.json");
+        Files.writeString(wrongType, "{\"type\":\"external_account\"}");
+        runner.withPropertyValues(CONN + "anonymous=false", CONN + "endpoint=", CONN + "credentials-file=" + wrongType)
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasStackTraceContaining("must be a service account key")
+                        .hasStackTraceContaining("type 'external_account'"));
+    }
+
+    @Test
+    void aMaxRetryWaitOutsideItsRangeFailsTheStartup() {
+        runner.withPropertyValues(CONN + "max-retry-wait=0s")
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasStackTraceContaining("BigQuery connection 'main': max-retry-wait must be a positive"));
+        runner.withPropertyValues(CONN + "max-retry-wait=6m")
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasStackTraceContaining("max-retry-wait must be at most PT5M"));
     }
 
     @Test

@@ -25,8 +25,8 @@ Source: https://github.com/cibseven/cibseven/blob/v3.0.0/NOTICE
 
 Ported files (original header kept, "Ported from" line added):
 - bigquery-connector/src/main/java/io/github/kthoms/operaton/connector/bigquery/internal/LongText.java
-  (from AgentResponseImpl via connectors/ai-llm internal/LongText.java: texts over the string-variable-limit
-  stored as JSON object values)
+  (from AgentResponseImpl via connectors/ai-llm internal/LongText.java, copied from connectors/gcs of this
+  repository: texts over the string-variable-limit stored as JSON object values)
 
 - bigquery-connector/src/main/java/io/github/kthoms/operaton/connector/bigquery/internal/CallContext.java
   (copied from connectors/stripe internal/CallContext.java of this repository, Apache-2.0: the idempotency key

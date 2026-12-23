@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.bigquery;
 
+import io.github.kthoms.operaton.connector.bigquery.internal.CallPasses;
 import io.github.kthoms.operaton.connector.bigquery.internal.LongText;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -15,8 +16,9 @@ import org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin;
 import org.operaton.bpm.engine.impl.context.Context;
 
 /**
- * The named BigQuery connections of one process engine. Validated when constructed; the SDK clients are
- * created on first use of a connection. {@link #close()} refuses further use of the registry; the SDK
+ * The named BigQuery connections of one process engine. Validated when constructed, service account keys
+ * included (the key file exists and is readable, the key is JSON of type {@code service_account}; Google is not
+ * contacted); the SDK clients are created on first use of a connection. {@link #close()} refuses further use of the registry; the SDK
  * clients hold no connection that needs closing.
  *
  * <p>Thread-safe: the registry validates and keeps its own copy of every {@link BigqueryConnectionConfig}, so
@@ -31,6 +33,7 @@ public final class BigqueryConnectionRegistry implements AutoCloseable {
     private final String defaultConnection;
     private final int stringVariableLimit;
     private final Map<String, BigqueryConnection> connections = new ConcurrentHashMap<>();
+    private final CallPasses callPasses = new CallPasses();
     private volatile boolean closed;
 
     /**
@@ -69,6 +72,7 @@ public final class BigqueryConnectionRegistry implements AutoCloseable {
             }
             BigqueryConnectionConfig copy = config.copy();
             copy.validate(name);
+            BigqueryConnection.validateCredentials(name, copy);
             copy.warnAboutInsecureHttp(name);
             snapshot.put(name, copy);
         });
@@ -78,6 +82,22 @@ public final class BigqueryConnectionRegistry implements AutoCloseable {
         }
         this.configs = snapshot;
         this.defaultConnection = defaultConnection == null || defaultConnection.isBlank() ? null : defaultConnection;
+    }
+
+    /** The connections (name to {@code max-call-duration}) whose call may take longer than {@code lockTimeMillis}. */
+    Map<String, java.time.Duration> connectionsExceeding(long lockTimeMillis) {
+        Map<String, java.time.Duration> exceeding = new LinkedHashMap<>();
+        configs.forEach((name, config) -> {
+            if (config.getMaxCallDuration().toMillis() > lockTimeMillis) {
+                exceeding.put(name, config.getMaxCallDuration());
+            }
+        });
+        return exceeding;
+    }
+
+    /** The per-command call counter of the derived idempotency key; owned by this registry, not API. */
+    public CallPasses callPasses() {
+        return callPasses;
     }
 
     /** The longest text a delegate stores as a string variable; longer text becomes a JSON object value. */

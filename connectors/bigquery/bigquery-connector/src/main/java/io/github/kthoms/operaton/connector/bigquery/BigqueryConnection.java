@@ -110,10 +110,10 @@ public final class BigqueryConnection {
                 .setMaxRetryDelayDuration(max(config.getRetryDelay(), Duration.ofSeconds(10)))
                 .setTotalTimeoutDuration(config.getMaxCallDuration())
                 .build();
-        // records the Retry-After of every answer, which a BigQueryException does not carry (see retrying(...))
-        HttpTransportOptions transport =
-                RetryAfter.transportOptions((int) config.getConnectTimeout().toMillis(), (int)
-                        config.getReadTimeout().toMillis());
+        HttpTransportOptions transport = HttpTransportOptions.newBuilder()
+                .setConnectTimeout((int) config.getConnectTimeout().toMillis())
+                .setReadTimeout((int) config.getReadTimeout().toMillis())
+                .build();
         BigQueryOptions.Builder builder = BigQueryOptions.newBuilder()
                 .setProjectId(config.getProjectId())
                 .setCredentials(credentials)
@@ -562,14 +562,21 @@ public final class BigqueryConnection {
     }
 
     /**
-     * {@code BigQuery.create} answers a 409 by looking the job up itself and throws a raw
-     * {@link NullPointerException} when that lookup finds nothing (for example a job in another location); that is
-     * turned back into the 409 it stands for, so that the caller's reuse handling names the problem.
+     * {@code BigQuery.create} answers a 409 ("Already Exists: Job ...") by looking the job up itself and reading its
+     * statistics: in google-cloud-bigquery 2.77.0 ({@code BigQueryImpl.create(JobInfo, Supplier, JobOption...)}, bytecode
+     * offsets 388 to 395: {@code getJob(...)} followed by {@code Job.getStatistics()}) that is a raw {@link
+     * NullPointerException} when the lookup finds nothing, for example a job in another location. Only that case is
+     * turned back into the 409 it stands for, so that the caller's reuse handling names the problem; a
+     * {@code NullPointerException} thrown anywhere else (our own code, another SDK frame) is a bug and propagates.
      */
     private Job createJob(JobId jobId, com.google.cloud.bigquery.JobConfiguration configuration) {
         try {
             return bigquery.create(JobInfo.of(jobId, configuration));
         } catch (NullPointerException e) {
+            StackTraceElement[] stack = e.getStackTrace();
+            if (stack.length == 0 || !"com.google.cloud.bigquery.BigQueryImpl".equals(stack[0].getClassName())) {
+                throw e;
+            }
             throw new BigQueryException(
                     409,
                     "Already Exists: Job " + jobId.getJob() + " (the client library found no job under that id)",
@@ -586,19 +593,19 @@ public final class BigqueryConnection {
      */
     private <T> T retrying(String operation, Deadline deadline, java.util.function.Supplier<T> call) {
         for (int attempt = 0; ; attempt++) {
-            RetryAfter.clear();
             try {
                 return call.get();
             } catch (BigQueryException e) {
                 if (!retryable(e) || attempt >= config.getMaxRetries() || deadline.expired()) {
                     throw e;
                 }
-                Duration retryAfter = RetryAfter.last();
+                Duration retryAfter = RetryAfter.of(e);
                 long delay;
                 try {
                     delay = RetryAfter.checkFits(
                             RetryAfter.waitMillis(config.getRetryDelay(), attempt, retryAfter),
                             retryAfter,
+                            config.getMaxRetryWait(),
                             deadline,
                             operation + " failed (HTTP " + e.getCode() + " " + e.getReason() + ")");
                 } catch (BigqueryConnectorException tooLong) {
@@ -1007,18 +1014,40 @@ public final class BigqueryConnection {
         return a.compareTo(b) >= 0 ? a : b;
     }
 
+    /**
+     * Checks the service account key of {@code credentials-file} or {@code credentials-json} without contacting Google:
+     * the file exists and is readable, the text is JSON, and its type is {@code service_account}. Called by the
+     * registry at startup, so a bad key stops the engine instead of failing the first call. Nothing is checked for
+     * {@code anonymous} and Application Default Credentials, which are resolved on first use.
+     */
+    static void validateCredentials(String name, BigqueryConnectionConfig config) {
+        if (config.getCredentialsFile() != null) {
+            checkServiceAccountKey(name, "credentials-file", readKeyFile(name, config.getCredentialsFile()));
+        } else if (config.getCredentialsJson() != null) {
+            checkServiceAccountKey(
+                    name, "credentials-json", config.getCredentialsJson().getBytes(StandardCharsets.UTF_8));
+        }
+    }
+
+    private static byte[] readKeyFile(String name, String credentialsFile) {
+        Path file = Path.of(credentialsFile);
+        try {
+            return Files.readAllBytes(file);
+        } catch (NoSuchFileException e) {
+            throw new BigqueryConnectorException(
+                    "BigQuery connection '" + name + "': credentials-file " + file + " does not exist");
+        } catch (IOException | RuntimeException e) {
+            throw new BigqueryConnectorException(
+                    "BigQuery connection '" + name + "': credentials-file " + file + " is not readable ("
+                            + e.getClass().getSimpleName() + ")",
+                    sanitized(e));
+        }
+    }
+
     private static Credentials credentialsOf(String name, BigqueryConnectionConfig config) {
         try {
             if (config.getCredentialsFile() != null) {
-                Path file = Path.of(config.getCredentialsFile());
-                byte[] content;
-                try {
-                    content = Files.readAllBytes(file);
-                } catch (NoSuchFileException e) {
-                    throw new BigqueryConnectorException(
-                            "BigQuery connection '" + name + "': credentials-file " + file + " does not exist");
-                }
-                return serviceAccount(name, "credentials-file", content);
+                return serviceAccount(name, "credentials-file", readKeyFile(name, config.getCredentialsFile()));
             }
             if (config.getCredentialsJson() != null) {
                 return serviceAccount(
@@ -1047,7 +1076,7 @@ public final class BigqueryConnection {
      * external_account} configuration, which makes the client read files and fetch URLs named in the JSON. The type
      * is checked before the key is parsed; the message names it, never the content.
      */
-    private static Credentials serviceAccount(String name, String setting, byte[] content) throws IOException {
+    private static void checkServiceAccountKey(String name, String setting, byte[] content) {
         String type;
         try {
             JsonElement json = JsonParser.parseString(new String(content, StandardCharsets.UTF_8));
@@ -1070,6 +1099,10 @@ public final class BigqueryConnection {
                     + " (external_account, authorized_user, impersonated_service_account) are refused, use Application"
                     + " Default Credentials for them");
         }
+    }
+
+    private static Credentials serviceAccount(String name, String setting, byte[] content) throws IOException {
+        checkServiceAccountKey(name, setting, content);
         try (InputStream in = new ByteArrayInputStream(content)) {
             return ServiceAccountCredentials.fromStream(in);
         }

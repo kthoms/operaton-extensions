@@ -58,6 +58,9 @@ public class BigqueryConnectionConfig {
     /** Ceiling of the HTTP timeouts, which the HTTP client takes as an int of milliseconds (about 24 days). */
     static final Duration MAX_HTTP_TIMEOUT = Duration.ofMillis(Integer.MAX_VALUE);
 
+    /** Ceiling of {@code max-retry-wait}: 5 minutes. */
+    static final Duration MAX_RETRY_WAIT_CEILING = Duration.ofMinutes(5);
+
     /** The most rows one insert call may carry (the limit of the streaming API is 50,000 rows per request). */
     public static final int MAX_INSERT_ROWS_CEILING = 10_000;
 
@@ -89,6 +92,7 @@ public class BigqueryConnectionConfig {
     private Duration readTimeout = Duration.ofSeconds(60);
     private int maxRetries = 3;
     private Duration retryDelay = Duration.ofMillis(500);
+    private Duration maxRetryWait = Duration.ofSeconds(10);
     private boolean allowInsecureHttp;
 
     /** The Google Cloud project that runs and bills the jobs and holds the tables; required. */
@@ -296,6 +300,19 @@ public class BigqueryConnectionConfig {
     }
 
     /**
+     * The longest wait BigQuery may ask for with {@code Retry-After} that the connector honours (default 10 s, at most 5
+     * minutes). A longer requested wait fails the call at once, so the engine's job retry takes over instead of the job
+     * thread sleeping.
+     */
+    public Duration getMaxRetryWait() {
+        return maxRetryWait;
+    }
+
+    public void setMaxRetryWait(Duration maxRetryWait) {
+        this.maxRetryWait = maxRetryWait;
+    }
+
+    /**
      * Allows an {@code http://} endpoint that is not a loopback address. Off by default: with it off, a bearer token
      * never travels in clear text to another host.
      */
@@ -332,6 +349,7 @@ public class BigqueryConnectionConfig {
         c.readTimeout = readTimeout;
         c.maxRetries = maxRetries;
         c.retryDelay = retryDelay;
+        c.maxRetryWait = maxRetryWait;
         c.allowInsecureHttp = allowInsecureHttp;
         return c;
     }
@@ -403,6 +421,11 @@ public class BigqueryConnectionConfig {
         checkPositive(where, "connect-timeout", connectTimeout);
         checkPositive(where, "read-timeout", readTimeout);
         checkPositive(where, "retry-delay", retryDelay);
+        checkPositive(where, "max-retry-wait", maxRetryWait);
+        if (maxRetryWait.compareTo(MAX_RETRY_WAIT_CEILING) > 0) {
+            throw new BigqueryConnectorException(
+                    where + "max-retry-wait must be at most " + MAX_RETRY_WAIT_CEILING + ", was " + maxRetryWait);
+        }
         if (connectTimeout.compareTo(MAX_HTTP_TIMEOUT) > 0) {
             throw new BigqueryConnectorException(where + "connect-timeout must be at most " + MAX_HTTP_TIMEOUT
                     + " (2147483647 ms), was " + connectTimeout);

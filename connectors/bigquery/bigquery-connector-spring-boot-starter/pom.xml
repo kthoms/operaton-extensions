@@ -12,7 +12,7 @@
   <artifactId>bigquery-connector-spring-boot-starter</artifactId>
   <packaging>jar</packaging>
 
-  <name>Operaton BigQuery connector - Spring Boot Starter</name>
+  <name>Operaton BigQuery Connector - Spring Boot Starter</name>
   <description>Spring Boot auto-configuration for the Operaton BigQuery connector: Runs parameterised BigQuery queries, streams rows into tables and starts load jobs from Cloud Storage from BPMN processes, with row, byte and cost caps.</description>
   <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/bigquery</url>
 

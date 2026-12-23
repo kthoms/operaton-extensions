@@ -5,12 +5,14 @@
 package io.github.kthoms.operaton.connector.bigquery.delegate;
 
 import io.github.kthoms.operaton.connector.bigquery.BigqueryConnectionRegistry;
+import io.github.kthoms.operaton.connector.bigquery.BigqueryConnectorException;
 import io.github.kthoms.operaton.connector.bigquery.internal.BigqueryAction;
 import io.github.kthoms.operaton.connector.bigquery.internal.CallContext;
 import io.github.kthoms.operaton.connector.bigquery.internal.LongText;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
@@ -26,11 +28,41 @@ import org.operaton.bpm.engine.impl.context.Context;
  * Oracle and 4000 on the other databases) is stored as a JSON object value that reads back as the same {@code
  * String}; that needs Spin JSON in the engine. A result variable that BigQuery's answer did not fill stays unset.
  *
- * <p>A delegate reads only its own parameters from the local variables and leaves the other local variables alone.
+ * <p>A delegate reads only its own parameters from the local variables and leaves the other local variables alone,
+ * except that a local variable named like a credential or an endpoint ({@code token}, {@code password}, {@code url},
+ * ...) is refused: those names are configuration.
  * Stateless and therefore safe as a singleton bean or when instantiated per class name. The no-argument constructor
  * finds the connections through the engine that runs the task.
  */
 public abstract class AbstractBigqueryDelegate implements JavaDelegate {
+
+    /**
+     * Local variable names that look like credentials or endpoints (compared case-insensitively): those are
+     * configuration, never call input, so a delegate refuses them even when the modeller set one for another purpose.
+     */
+    private static final Set<String> REFUSED = Set.of(
+            "token",
+            "accesstoken",
+            "access_token",
+            "apikey",
+            "api_key",
+            "secret",
+            "password",
+            "url",
+            "baseurl",
+            "base_url",
+            "endpoint",
+            "host",
+            "authorization",
+            "headers",
+            "credentials",
+            "credentialsfile",
+            "credentials_file",
+            "credentialsjson",
+            "credentials_json",
+            "projectid",
+            "project_id",
+            "anonymous");
 
     private final BigqueryAction action;
     private final BigqueryConnectionRegistry registry;
@@ -43,6 +75,7 @@ public abstract class AbstractBigqueryDelegate implements JavaDelegate {
     @Override
     public void execute(DelegateExecution execution) {
         Map<String, Object> parameters = new HashMap<>(execution.getVariablesLocal());
+        refuseCredentialAndEndpointNames(parameters);
         BigqueryConnectionRegistry connections = registry != null ? registry : BigqueryConnectionRegistry.current();
         int limit = connections.stringVariableLimit();
         ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
@@ -55,7 +88,8 @@ public abstract class AbstractBigqueryDelegate implements JavaDelegate {
                             + limit,
                     128);
         }
-        Map<String, Object> result = action.execute(connections, parameters, CallContext.of(execution), false);
+        Map<String, Object> result =
+                action.execute(connections, parameters, CallContext.of(execution, connections.callPasses()), false);
 
         String prefix =
                 text(parameters.get("resultPrefix")) != null ? text(parameters.get("resultPrefix")) : "bigquery";
@@ -64,6 +98,18 @@ public abstract class AbstractBigqueryDelegate implements JavaDelegate {
             if (value == null || value instanceof CharSequence || value instanceof Number || value instanceof Boolean) {
                 execution.setVariable(
                         variableName(prefix, entry.getKey()), LongText.value(value, limit, configuration));
+            }
+        }
+    }
+
+    /** Fails naming the variable (never its value) when a local variable carries a credential or endpoint name. */
+    private void refuseCredentialAndEndpointNames(Map<String, Object> parameters) {
+        for (String name : parameters.keySet()) {
+            if (REFUSED.contains(name.toLowerCase(Locale.ROOT))) {
+                throw new BigqueryConnectorException(action.id() + ": local variable '" + name
+                        + "' is not accepted: credentials and endpoints are configuration"
+                        + " (operaton.extensions.connector.bigquery.connections.<name>.*), never call input; select the"
+                        + " configuration with 'connection'");
             }
         }
     }

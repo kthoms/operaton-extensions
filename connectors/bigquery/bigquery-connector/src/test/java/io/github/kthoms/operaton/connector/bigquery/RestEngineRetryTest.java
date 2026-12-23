@@ -6,7 +6,16 @@ package io.github.kthoms.operaton.connector.bigquery;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
-import static io.github.kthoms.operaton.connector.bigquery.RestStubs.*;
+import static io.github.kthoms.operaton.connector.bigquery.RestStubs.JOBS;
+import static io.github.kthoms.operaton.connector.bigquery.RestStubs.config;
+import static io.github.kthoms.operaton.connector.bigquery.RestStubs.createJob;
+import static io.github.kthoms.operaton.connector.bigquery.RestStubs.createdJob;
+import static io.github.kthoms.operaton.connector.bigquery.RestStubs.error;
+import static io.github.kthoms.operaton.connector.bigquery.RestStubs.foundJob;
+import static io.github.kthoms.operaton.connector.bigquery.RestStubs.getJob;
+import static io.github.kthoms.operaton.connector.bigquery.RestStubs.loadStatistics;
+import static io.github.kthoms.operaton.connector.bigquery.RestStubs.startServer;
+import static io.github.kthoms.operaton.connector.bigquery.RestStubs.verifyNoUnmatchedAndReset;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 

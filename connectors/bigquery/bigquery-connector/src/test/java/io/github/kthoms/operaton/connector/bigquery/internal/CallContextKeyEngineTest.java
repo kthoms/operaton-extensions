@@ -40,6 +40,9 @@ class CallContextKeyEngineTest {
     static final List<Call> CALLS = new ArrayList<>();
     static volatile boolean fail;
 
+    /** The counter a registry owns in production; weak-keyed by command context, so sharing it between engines is harmless. */
+    static final CallPasses PASSES = new CallPasses();
+
     /** A sending task: records the key the connector would use. */
     public static class Send implements JavaDelegate {
         @Override
@@ -78,7 +81,7 @@ class CallContextKeyEngineTest {
     }
 
     private static void record(DelegateExecution execution) {
-        String key = CallContext.of(execution).idempotencyKey();
+        String key = CallContext.of(execution, PASSES).idempotencyKey();
         assertThat(key).as("a key inside a job").isNotNull();
         synchronized (CALLS) {
             CALLS.add(new Call(execution.getProcessInstanceId(), execution.getCurrentActivityId(), key));

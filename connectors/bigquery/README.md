@@ -1,4 +1,4 @@
-# BigQuery connector
+# BigQuery Connector
 
 Runs parameterised Google BigQuery queries, streams rows into tables and starts load jobs from Cloud Storage from BPMN processes. Every call is capped (rows, result bytes, bytes billed, time) and every write is idempotent, so an engine job retry does not repeat it. For process authors who report from, or write back to, a data warehouse.
 
@@ -76,7 +76,7 @@ Query, in a service task (the SQL is the configured query `monthly-totals`; only
 </bpmn:serviceTask>
 ```
 
-The delegates (`bigqueryQueryDelegate`, `bigqueryInsertDelegate`, `bigqueryLoadDelegate`, Spring Boot starter) read the same parameters from the local variables of the scope and write the response as variables named `<resultPrefix><Name>`, for example `bigqueryRowsJson` (`resultPrefix` defaults to `bigquery`):
+The delegates (`bigqueryQueryDelegate`, `bigqueryInsertDelegate`, `bigqueryLoadDelegate`, Spring Boot starter) read the same parameters from the local variables of the scope and write the response as variables named `<resultPrefix><Name>`, for example `bigqueryRowsJson` (`resultPrefix` defaults to `bigquery`). A local variable named like a credential or an endpoint (`token`, `secret`, `password`, `url`, `endpoint`, `credentials`, `projectId`, ... compared case-insensitively) fails the call, naming the variable and never its value: those are configuration:
 
 ```xml
 <bpmn:serviceTask id="load" operaton:delegateExpression="${bigqueryLoadDelegate}" operaton:asyncBefore="true">
@@ -133,7 +133,7 @@ Every failure throws an exception with the operation, the job id and BigQuery's 
 
 ### Credentials and connections
 
-Credentials come from a service account key file (`credentials-file`), its content (`credentials-json`, for a secret), or, when neither is set, from Application Default Credentials (workload identity, `GOOGLE_APPLICATION_CREDENTIALS`). `credentials-file` and `credentials-json` accept only a key of type `service_account`: other types (`external_account`, `authorized_user`, `impersonated_service_account`) are refused at startup, because an `external_account` configuration makes the client read files and fetch URLs named in the JSON; use Application Default Credentials for them. The endpoint is fixed in the configuration; **no host or URL comes from a process variable**, so a process cannot redirect a call (SSRF). Name a connection with the `connection` parameter, or leave it out for the default.
+Credentials come from a service account key file (`credentials-file`), its content (`credentials-json`, for a secret), or, when neither is set, from Application Default Credentials (workload identity, `GOOGLE_APPLICATION_CREDENTIALS`). `credentials-file` and `credentials-json` accept only a key of type `service_account`: other types (`external_account`, `authorized_user`, `impersonated_service_account`) are refused at startup, because an `external_account` configuration makes the client read files and fetch URLs named in the JSON; use Application Default Credentials for them. The endpoint is fixed in the configuration; **no host or URL comes from a process variable**, so a process cannot redirect a call (SSRF). At startup, without contacting Google, the engine checks that a `credentials-file` exists and is readable and that the key (file or `credentials-json`) is JSON; a missing or unreadable file, text that is not JSON and any other type stop the engine, naming the connection and the setting, never the content. Application Default Credentials are resolved on first use. Name a connection with the `connection` parameter, or leave it out for the default.
 
 **What a process can reach.** The connection's service account bounds every call: by default a process model can stream rows into, and load with `writeDisposition=WRITE_TRUNCATE` (replacing the contents of) any table of the project the service account may write, and load from any Cloud Storage bucket the service account may read. Give each connection a least-privilege service account (BigQuery Data Editor on the datasets it writes, Job User on the project, Storage Object Viewer on the buckets it loads from), and set `allowed-datasets` to restrict inserts and loads to named datasets.
 
@@ -168,21 +168,10 @@ Properties of the Spring Boot starter under `operaton.extensions.connector.bigqu
 | `connections.<name>.read-timeout` | `60s` | HTTP read timeout of one request (at most 2147483647 ms) |
 | `connections.<name>.max-retries` | `3` | Repetitions of a request that failed with a connection error, 408, 429, 5xx or the reason `rateLimitExceeded` (sent with 403) (0 to 10) |
 | `connections.<name>.retry-delay` | `500ms` | Base of the exponential backoff between repetitions |
+| `connections.<name>.max-retry-wait` | `10s` | Longest `Retry-After` that is waited for (positive, at most 5 minutes); a longer one fails the call at once and the engine's job retry takes over |
 | `connections.<name>.allow-insecure-http` | `false` | Allows `http://` to a host that is not loopback (credentials travel in clear text; a warning is logged) |
 
-`credentials-file`, `credentials-json` and `anonymous` are mutually exclusive. Retried requests are safe to repeat (jobs have a fixed id, streamed rows have insert ids). The wait before a repetition is `retry-delay` doubled per attempt, or BigQuery's `Retry-After` (seconds or an HTTP date) when that is longer; a `Retry-After` that does not fit in what is left of `max-call-duration` fails the call at once instead of sleeping.
-
-## Internal API
-
-The connector uses public Operaton API, except for deriving the idempotency key of a call inside an engine job (`internal/CallContext`), which reads engine internals. `CallContextKeyEngineTest` drives the derivation in an embedded engine; the build runs it against every declared Operaton minor:
-
-| Type (`org.operaton.bpm.engine.impl…`) | Used for |
-|---|---|
-| `context.Context`, `context.BpmnExecutionContext` | the command and the execution a connector call runs in |
-| `interceptor.CommandContext` (`getCurrentJob`, `getDbEntityManager`) | the job the call runs in; the per-run call counter |
-| `persistence.entity.JobEntity` | the job id |
-| `persistence.entity.ExecutionEntity` (`getParent`, `getSuperExecution`, `getProcessDefinition`, `getVariableLocal("loopCounter")`) | the structural path of the call |
-| `db.entitymanager.DbEntityManager`, `db.entitymanager.cache.DbEntityCache` (`isTransient`) | whether the root process instance was created inside this job |
+`credentials-file`, `credentials-json` and `anonymous` are mutually exclusive. Retried requests are safe to repeat (jobs have a fixed id, streamed rows have insert ids). The wait before a repetition is `retry-delay` doubled per attempt, or BigQuery's `Retry-After` (seconds or an HTTP date) when that is longer. A `Retry-After` longer than `max-retry-wait`, or one that does not fit in what is left of `max-call-duration`, fails the call at once with a `BigqueryConnectorException` (never a BPMN error) instead of sleeping, so the job's own retry takes over. `max-call-duration` also covers reading the answer body: a server that trickles the body ends the call at the deadline. At startup a warning is logged for every connection whose `max-call-duration` is longer than the job executor's lock time (another node could run the job again while the first still waits for BigQuery).
 
 ## Compatibility
 
@@ -193,6 +182,8 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 | 2.0 | 2.0.x (latest patch) |
 | 2.1 | 2.1.x (latest patch) |
 | 2.2 | 2.2.x (latest patch) |
+
+The tests run against the BigQuery emulator `ghcr.io/goccy/bigquery-emulator:0.6.6` and, for what the emulator cannot do, WireMock 3.13.2 (`org.wiremock:wiremock-standalone`).
 
 ## Example
 
@@ -220,7 +211,23 @@ Docker is required: the tests start the BigQuery emulator `ghcr.io/goccy/bigquer
 - Result rows are read with `jobs.getQueryResults` page by page (at most 10000 rows per request, a 16 MiB cap per response) instead of the client's `TableResult`, which needs the job's destination table.
 - `rows` of a query result is also returned as a list; storing `rowsJson` is the recommended way.
 - Decimals are checked against BigQuery's range (76 integer, 38 fractional digits) before they are expanded or converted, so a value such as `1e500000000` is refused instead of computed.
-- `CallContext` (idempotency key derivation) is copied from the [Stripe connector](../stripe/) and `LongText` from the [GCS connector](../gcs/), both in this repository (see `NOTICE`).
+- `CallContext` (idempotency key derivation) is copied from the [Stripe connector](../stripe/) of this repository. `LongText` is ported from CIB seven `connect/ai-agent` (`AgentResponseImpl`) via `connectors/ai-llm` and copied from [`connectors/gcs`](../gcs/) of this repository (see `NOTICE`).
 - No data is changed by the connector outside the calls: it never creates datasets or tables, and `insert` with `skipInvalidRows` and `ignoreUnknownValues` off fails on any row BigQuery rejects.
 
-Known limits: streaming inserts into a table that BigQuery created moments ago can fail with `notFound` for a short time (retry the job); rows streamed into a table are not available for `UPDATE` or `DELETE` for about 30 minutes (a BigQuery restriction); `STRUCT` query parameters and `RANGE`/`INTERVAL` types are not supported as parameters.
+Known limits, each with its way around:
+
+- Streaming inserts into a table that BigQuery created moments ago can fail with `notFound` for a short time. The engine's job retry covers it; create tables ahead of the process that streams into them.
+- Rows streamed into a table are not available for `UPDATE` or `DELETE` for about 30 minutes (a BigQuery restriction). Use `bigquery-load` for rows that are changed soon after, or delay the DML step (a timer event before the task).
+- `STRUCT` query parameters and the `RANGE` and `INTERVAL` types are not supported as parameters. Pass the value as JSON text (a string parameter) and read it in the SQL with `JSON_VALUE` or `JSON_QUERY`, or pass its parts as typed scalars and build the value in SQL (`STRUCT(@a AS x, @b AS y)`, `RANGE(@from, @to)`).
+
+### Internal API
+
+The connector uses public Operaton API, except for deriving the idempotency key of a call inside an engine job (`internal/CallContext`), which reads engine internals. `CallContextKeyEngineTest` drives the derivation in an embedded engine; the build runs it against every declared Operaton minor:
+
+| Type (`org.operaton.bpm.engine.impl…`) | Used for |
+|---|---|
+| `context.Context`, `context.BpmnExecutionContext` | the command and the execution a connector call runs in |
+| `interceptor.CommandContext` (`getCurrentJob`, `getDbEntityManager`) | the job the call runs in; the key of the per-run call counter (held in a weak map owned by the connection registry) |
+| `persistence.entity.JobEntity` | the job id |
+| `persistence.entity.ExecutionEntity` (`getParent`, `getSuperExecution`, `getProcessDefinition`, `getVariableLocal("loopCounter")`) | the structural path of the call |
+| `db.entitymanager.DbEntityManager`, `db.entitymanager.cache.DbEntityCache` (`isTransient`) | whether the root process instance was created inside this job |

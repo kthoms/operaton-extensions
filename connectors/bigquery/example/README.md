@@ -2,6 +2,13 @@
 
 A month-end report: when a month is closed, a process totals that month's orders in BigQuery with a named, parameterised query and records the total in an audit table. Both steps run in their own job, so a retry after a failure never repeats either. The example runs against the BigQuery emulator, no Google Cloud project needed.
 
+## What it shows
+
+- A parameterised BigQuery query from a named configuration entry: the process supplies parameters only, never SQL.
+- A streaming insert, with insert ids derived from the engine job, so a job retry does not duplicate the row.
+- Each step in its own job (`asyncBefore`), the precondition for those derived keys.
+- A failure that BigQuery reports (a missing table) ending as a job retry and then an incident, with the reason in the message.
+
 ## Process model
 
 ![Month-end report](src/main/resources/bpmn/month-end-report.png)
@@ -24,6 +31,8 @@ docker compose -f example/compose.yaml up -d --wait   # PostgreSQL on 5432, the 
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
 
+Throwaway credentials, for this example only: PostgreSQL database, user and password `operaton`; Cockpit user `demo`, password `demo`; the emulator needs none.
+
 At startup `DemoData` creates the dataset `sales` with the tables `orders` and `audit` and four orders in the emulator (the connector itself never creates datasets or tables).
 
 ## Walkthrough
@@ -37,16 +46,16 @@ Start the process from Cockpit ("Start process", variable `month` = `2026-01`, t
 
 Query the emulator directly, for example `curl 'http://127.0.0.1:9050/projects/example-project/datasets/sales/tables/audit/data'`.
 
-## Test it
-
-```bash
-./mvnw verify    # from connectors/bigquery: the extension's tests and this example's Testcontainers integration test, Docker required
-```
-
-## What to look at
+## How it works
 
 - `month-end-report.bpmn`: connector id, parameters (`queryName`, `parameters`, `rows`) and the output mapping per task.
 - `application.yaml`: the connection `reporting` (emulator endpoint) and the named query `monthly-totals`. A real setup drops `endpoint` and `anonymous`, sets the project and uses Application Default Credentials.
 - `ReportData`: builds the query parameters and the audit row; the SQL stays in the configuration.
 - `DemoData`: seeds the emulator; delete it for a real project.
 - `ExampleApplicationIT`: the happy path and the failing insert, end to end.
+
+## Run the tests
+
+```bash
+./mvnw verify    # from connectors/bigquery: the extension's tests and this example's Testcontainers integration test, Docker required
+```

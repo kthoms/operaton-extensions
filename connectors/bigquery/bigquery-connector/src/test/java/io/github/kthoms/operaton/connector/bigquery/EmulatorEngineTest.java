@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
 
 /** The connectors and delegates run from BPMN in an embedded engine against the BigQuery emulator. */
@@ -22,6 +24,7 @@ class EmulatorEngineTest extends AbstractEngineTest {
                 "bigquery-query",
                 "bigquery-query-limited",
                 "bigquery-query-delegate",
+                "bigquery-query-delegate-bare",
                 "bigquery-inline",
                 "bigquery-unknown-parameter",
                 "bigquery-insert",
@@ -55,6 +58,49 @@ class EmulatorEngineTest extends AbstractEngineTest {
         assertThat((String) historic(instance, "reportRowsJson")).startsWith("[{\"id\":3,\"customer\":\"globex\"");
         assertThat(historic(instance, "reportRowCount")).isEqualTo(1);
         assertThat(historic(instance, "reportTruncated")).isEqualTo(false);
+    }
+
+    /** The names a delegate refuses as call input (CFG-12): the class table, one process per name, in any case. */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "token",
+                "Token",
+                "accessToken",
+                "access_token",
+                "apiKey",
+                "api_key",
+                "secret",
+                "PASSWORD",
+                "url",
+                "baseUrl",
+                "base_url",
+                "endpoint",
+                "host",
+                "authorization",
+                "headers",
+                "credentials",
+                "credentialsFile",
+                "credentials_file",
+                "credentialsJson",
+                "credentials_json",
+                "projectId",
+                "project_id",
+                "anonymous"
+            })
+    void aDelegateRefusesACredentialOrEndpointNameNamingTheVariableNeverTheValue(String name) {
+        assertThatThrownBy(() -> start("bigquery-query-delegate-bare", Map.of(name, "THE-SECRET-VALUE")))
+                .hasMessageContaining("bigquery-query: local variable '" + name + "' is not accepted")
+                .hasMessageContaining("configuration")
+                .satisfies(e -> assertThat(e.getMessage()).doesNotContain("THE-SECRET-VALUE"));
+    }
+
+    @Test
+    void aDelegateLeavesOtherLocalVariablesAlone() {
+        // not refused: the call then fails for the missing query, not for the variable
+        assertThatThrownBy(() -> start("bigquery-query-delegate-bare", Map.of("customer", "acme")))
+                .hasMessageContaining("give exactly one of 'queryName'")
+                .satisfies(e -> assertThat(e.getMessage()).doesNotContain("not accepted"));
     }
 
     @Test

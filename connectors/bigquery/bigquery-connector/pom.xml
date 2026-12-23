@@ -11,7 +11,7 @@
   <artifactId>bigquery-connector</artifactId>
   <packaging>jar</packaging>
 
-  <name>Operaton BigQuery connector</name>
+  <name>Operaton BigQuery Connector</name>
   <description>Runs parameterised BigQuery queries, streams rows into tables and starts load jobs from Cloud Storage from BPMN processes, with row, byte and cost caps.</description>
   <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/bigquery</url>
 
