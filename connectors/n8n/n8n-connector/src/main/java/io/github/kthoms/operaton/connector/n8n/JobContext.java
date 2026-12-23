@@ -38,7 +38,9 @@ import org.operaton.bpm.engine.impl.persistence.entity.JobEntity;
  *       on every run. A key longer than 255 characters, or with a character outside printable ASCII, is sent as
  *       {@code n8n:<SHA-256 hex of the key>}.
  *   <li><b>Outside a job</b> (a synchronous call; the engine retries nothing): {@code
- *       <processInstanceId>:<activityInstanceId>}, unique per visit of the activity.
+ *       <processInstanceId>:<activityInstanceId>}, unique per visit of the activity; an activity instance id
+ *       carries the activity id, so a key over 255 characters or outside printable ASCII is sent as {@code
+ *       n8n:<SHA-256 hex of the key>}.
  *   <li><b>Outside a process instance</b>: none; the caller must pass {@code idempotencyKey}.
  * </ul>
  *
@@ -86,7 +88,7 @@ public record JobContext(String processInstanceId, String businessKey, String de
         CommandContext command = Context.getCommandContext();
         JobEntity job = command == null ? null : command.getCurrentJob();
         if (job == null) {
-            return execution.getProcessInstanceId() + ":" + execution.getActivityInstanceId();
+            return sendable(execution.getProcessInstanceId() + ":" + execution.getActivityInstanceId());
         }
         Deque<String> path = new ArrayDeque<>();
         path.addFirst(execution.getCurrentActivityId());
@@ -119,6 +121,11 @@ public record JobContext(String processInstanceId, String businessKey, String de
         String joined = String.join("/", path);
         int n = passes.next(command, anchor + '\u0000' + joined);
         String key = PREFIX + job.getId() + ":" + anchor + ":" + joined + ":" + n;
+        return sendable(key);
+    }
+
+    /** The key itself when it is at most 255 printable ASCII characters, else {@code n8n:<SHA-256 hex of the key>}. */
+    private static String sendable(String key) {
         return key.length() <= MAX_KEY && isPrintableAscii(key) ? key : PREFIX + sha256(key);
     }
 

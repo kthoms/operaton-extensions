@@ -293,6 +293,39 @@ class EngineTest extends AbstractEngineTest {
     }
 
     @Test
+    void aSynchronousTriggerFromANonAsciiActivityIdSendsAHashedPrintableAsciiKey() {
+        WIREMOCK.stubFor(post(urlEqualTo("/webhook/onboarding-abc"))
+                .willReturn(aResponse().withStatus(200).withBody("{}")));
+
+        ProcessInstance instance = start("n8n-connector-cyrillic", Map.of());
+
+        var requests = WIREMOCK.findAll(postRequestedFor(urlEqualTo("/webhook/onboarding-abc")));
+        assertThat(requests).hasSize(1);
+        String key = requests.get(0).getHeader("Idempotency-Key");
+        assertThat(key).startsWith("n8n:").matches("n8n:[0-9a-f]{64}").matches("[ -~]+");
+        assertThat(key).doesNotContain(instance.getId());
+    }
+
+    @Test
+    void aSynchronousTriggerFromAnAsciiActivityIdKeepsTheUnchangedKey() {
+        WIREMOCK.stubFor(post(urlEqualTo("/webhook/onboarding-abc"))
+                .willReturn(aResponse().withStatus(200).withBody("{}")));
+
+        ProcessInstance instance = start("n8n-connector-trigger", Map.of("employee", "alice"));
+
+        String key = WIREMOCK.findAll(postRequestedFor(urlEqualTo("/webhook/onboarding-abc")))
+                .get(0)
+                .getHeader("Idempotency-Key");
+        String activityInstanceId = engine.getHistoryService()
+                .createHistoricActivityInstanceQuery()
+                .processInstanceId(instance.getId())
+                .activityId("trigger-task")
+                .singleResult()
+                .getId();
+        assertThat(key).isEqualTo(instance.getId() + ":" + activityInstanceId);
+    }
+
+    @Test
     void outsideAnExecutionTheRegistryNeedsAnExplicitKeyAndNeverFailsWithAnNpe() {
         WIREMOCK.stubFor(post(urlEqualTo("/webhook/onboarding-abc"))
                 .willReturn(aResponse().withStatus(200).withBody("{\"executionId\":\"5\"}")));

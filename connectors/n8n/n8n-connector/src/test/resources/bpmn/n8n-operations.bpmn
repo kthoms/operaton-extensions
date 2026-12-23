@@ -90,4 +90,21 @@
     <bpmn:sequenceFlow id="m1" sourceRef="start-multi" targetRef="multi-task"/>
     <bpmn:sequenceFlow id="m2" sourceRef="multi-task" targetRef="end-multi"/>
   </bpmn:process>
+  <bpmn:process id="n8n-connector-cyrillic" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-cyr"/>
+    <bpmn:serviceTask id="задача-n8n" name="Trigger from a Cyrillic activity">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">trigger</operaton:inputParameter>
+            <operaton:inputParameter name="webhook">onboarding</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>n8n</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-cyr"/>
+    <bpmn:sequenceFlow id="cy1" sourceRef="start-cyr" targetRef="задача-n8n"/>
+    <bpmn:sequenceFlow id="cy2" sourceRef="задача-n8n" targetRef="end-cyr"/>
+  </bpmn:process>
 </bpmn:definitions>
