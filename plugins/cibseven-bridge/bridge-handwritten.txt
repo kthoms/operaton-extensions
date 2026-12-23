@@ -69,9 +69,12 @@ org.cibseven.bpm.engine.impl.util.ClockUtil
 # Task 9: reactor (the pvm and core model classes up to CoreModelElement: their facades need a constructor that does
 # not throw)
 org.cibseven.bpm.engine.impl.cmmn.model.CmmnCaseDefinition
+org.cibseven.bpm.engine.impl.cmmn.model.CmmnSentryDeclaration
+org.cibseven.bpm.engine.impl.core.variable.mapping.IoMapping
 org.cibseven.bpm.engine.impl.core.model.CoreActivity
 org.cibseven.bpm.engine.impl.core.model.CoreModelElement
 org.cibseven.bpm.engine.impl.pvm.process.ProcessDefinitionImpl
+org.cibseven.bpm.engine.impl.variable.VariableDeclaration
 org.cibseven.bpm.engine.impl.bpmn.behavior.UserTaskActivityBehavior
 org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener
 org.cibseven.bpm.engine.impl.cmmn.behavior.HumanTaskActivityBehavior

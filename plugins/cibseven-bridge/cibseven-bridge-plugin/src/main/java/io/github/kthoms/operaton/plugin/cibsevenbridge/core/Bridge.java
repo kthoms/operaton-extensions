@@ -204,6 +204,20 @@ public final class Bridge {
     }
 
     /**
+     * Whether a slot of this foreign type can be served: a mapping is registered for the type itself or for a
+     * subtype of it (a {@code ScopeImpl} slot is served by the {@code ActivityImpl} and the process definition
+     * mappings). For the class-level checks over the bridged signatures; does not load the registrations.
+     */
+    static boolean isServed(Class<?> foreignType) {
+        for (Class<?> registered : BY_FOREIGN.keySet()) {
+            if (foreignType.isAssignableFrom(registered)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Converts an Operaton object to {@code foreignType}.
      *
      * @return {@code null} for {@code null}; an already-foreign object or a reverse adapter's foreign target unwrapped,

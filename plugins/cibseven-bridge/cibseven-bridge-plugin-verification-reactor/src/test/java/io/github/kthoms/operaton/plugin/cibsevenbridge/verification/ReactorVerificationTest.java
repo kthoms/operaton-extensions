@@ -84,12 +84,18 @@ class ReactorVerificationTest {
     }
 
     private static ProcessEngine engine(org.cibseven.bpm.engine.impl.cfg.ProcessEnginePlugin... foreignPlugins) {
+        return engine(org.operaton.bpm.engine.ProcessEngineConfiguration.HISTORY_DEFAULT, foreignPlugins);
+    }
+
+    private static ProcessEngine engine(
+            String history, org.cibseven.bpm.engine.impl.cfg.ProcessEnginePlugin... foreignPlugins) {
         String name = "reactor-" + UUID.randomUUID();
         StandaloneInMemProcessEngineConfiguration cfg = new StandaloneInMemProcessEngineConfiguration();
         cfg.setProcessEngineName(name);
         cfg.setJdbcUrl("jdbc:h2:mem:" + name + ";DB_CLOSE_DELAY=1000");
         cfg.setDatabaseSchemaUpdate("true");
         cfg.setJobExecutorActivate(false);
+        cfg.setHistory(history);
         CibsevenBridgePlugin bridge = new CibsevenBridgePlugin();
         bridge.setForeignPlugins(List.of(foreignPlugins));
         cfg.setProcessEnginePlugins(List.<ProcessEnginePlugin>of(bridge));
@@ -315,6 +321,134 @@ class ReactorVerificationTest {
         public void notify(DelegateTask delegateTask) {
             CALLS.add("model " + delegateTask.getEventName());
         }
+    }
+
+    /**
+     * Reactor listener first on a plain engine, on a user task without a listener in its model: the reactor's create
+     * listener still runs (its parse listener puts it first in the task definition's create listeners).
+     */
+    @Test
+    void reactorListenerFirstOnTaskWithoutModelListener() {
+        engine.close();
+        CamundaEventBus bus = new CamundaEventBus();
+        engine = engine(new ReactorProcessEnginePlugin(bus, true));
+        assertThat(CamundaReactor.eventBus(foreign(engine))).isSameAs(bus);
+        bus.register(CamundaReactor.selector().task().event(TaskListener.EVENTNAME_CREATE), (TaskListener)
+                task -> events.add("task " + task.getEventName() + ":" + task.getTaskDefinitionKey()));
+        deployReview();
+
+        engine.getRuntimeService().startProcessInstanceByKey("review");
+
+        assertThat(events).containsExactly("task create:reviewTask");
+    }
+
+    /**
+     * The same at history level none: the reactor's create listener does not run. The reactor sets the task
+     * definition's listener map with {@code setTaskListeners}, which only assigns the field; the listeners the engine
+     * runs are rebuilt by {@code addTaskListener} or {@code addBuiltInTaskListener}, and at the default history level
+     * the engine's HistoryParseListener calls {@code addBuiltInTaskListener} on every user task. At history level
+     * none the engine installs no HistoryParseListener, so nothing rebuilds the list. CIB seven 2.2.0's
+     * TaskDefinition and default parse listeners are the same (bytecode), so CIB seven loses it too: the reactor's
+     * behaviour, not the bridge's, pinned here so a change shows.
+     */
+    @Test
+    void reactorListenerFirstAtHistoryNoneDoesNotRun() {
+        engine.close();
+        CamundaEventBus bus = new CamundaEventBus();
+        engine = engine(
+                org.operaton.bpm.engine.ProcessEngineConfiguration.HISTORY_NONE,
+                new ReactorProcessEnginePlugin(bus, true));
+        bus.register(CamundaReactor.selector().task().event(TaskListener.EVENTNAME_CREATE), (TaskListener)
+                task -> events.add("task " + task.getEventName() + ":" + task.getTaskDefinitionKey()));
+        deployReview();
+
+        engine.getRuntimeService().startProcessInstanceByKey("review");
+
+        assertThat(events).isEmpty();
+        assertThat(engine.getTaskService().createTaskQuery().count()).isOne();
+    }
+
+    /**
+     * With the reactor installed, a process with an input/output mapping and a property and a case with a sentry
+     * deploy and run: the reactor's parse and transform listeners receive them (CIB seven deploys them too).
+     */
+    @Test
+    void inputOutputPropertyAndSentryDeployAndRun() {
+        CamundaEventBus bus = CamundaReactor.eventBus(foreign(engine));
+        bus.register(CamundaReactor.selector().task().event(TaskListener.EVENTNAME_CREATE), (TaskListener)
+                task -> events.add("task " + task.getEventName() + ":" + task.getTaskDefinitionKey() + " amount="
+                        + task.getVariable("amount")));
+        engine.getRepositoryService()
+                .createDeployment()
+                .addString("mapped.bpmn", """
+                        <?xml version="1.0" encoding="UTF-8"?>
+                        <definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                                     xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
+                                     targetNamespace="http://operaton.org/test">
+                          <process id="mapped" isExecutable="true" camunda:historyTimeToLive="180">
+                            <startEvent id="start"/>
+                            <sequenceFlow id="f1" sourceRef="start" targetRef="approve"/>
+                            <userTask id="approve">
+                              <extensionElements>
+                                <camunda:inputOutput>
+                                  <camunda:inputParameter name="amount">42</camunda:inputParameter>
+                                </camunda:inputOutput>
+                              </extensionElements>
+                              <property id="approvedProperty" name="approved"/>
+                            </userTask>
+                            <sequenceFlow id="f2" sourceRef="approve" targetRef="end"/>
+                            <endEvent id="end"/>
+                          </process>
+                        </definitions>
+                        """)
+                .addString("sentry.cmmn", """
+                        <?xml version="1.0" encoding="UTF-8"?>
+                        <definitions xmlns="http://www.omg.org/spec/CMMN/20151109/MODEL"
+                                     xmlns:camunda="http://camunda.org/schema/1.0/cmmn"
+                                     targetNamespace="http://operaton.org/test">
+                          <case id="guarded" camunda:historyTimeToLive="180">
+                            <casePlanModel id="guardedPlan">
+                              <planItem id="firstItem" definitionRef="first"/>
+                              <planItem id="secondItem" definitionRef="second">
+                                <entryCriterion sentryRef="afterFirst"/>
+                              </planItem>
+                              <sentry id="afterFirst">
+                                <planItemOnPart sourceRef="firstItem"><standardEvent>complete</standardEvent></planItemOnPart>
+                              </sentry>
+                              <humanTask id="first"/>
+                              <humanTask id="second"/>
+                            </casePlanModel>
+                          </case>
+                        </definitions>
+                        """)
+                .deploy();
+
+        String processInstanceId =
+                engine.getRuntimeService().startProcessInstanceByKey("mapped").getId();
+        Task approve = engine.getTaskService()
+                .createTaskQuery()
+                .processInstanceId(processInstanceId)
+                .singleResult();
+        engine.getTaskService().complete(approve.getId());
+        assertThat(engine.getRuntimeService()
+                        .createProcessInstanceQuery()
+                        .processInstanceId(processInstanceId)
+                        .count())
+                .isZero();
+
+        String caseInstanceId =
+                engine.getCaseService().createCaseInstanceByKey("guarded").getId();
+        Task first = engine.getTaskService()
+                .createTaskQuery()
+                .caseInstanceId(caseInstanceId)
+                .singleResult();
+        engine.getTaskService().complete(first.getId());
+
+        assertThat(events)
+                .containsExactly(
+                        "task create:approve amount=42",
+                        "task create:firstItem amount=null",
+                        "task create:secondItem amount=null");
     }
 
     /** The Spring Boot 4 application: Operaton's starter, the bridge starter and the reactor's starter. */

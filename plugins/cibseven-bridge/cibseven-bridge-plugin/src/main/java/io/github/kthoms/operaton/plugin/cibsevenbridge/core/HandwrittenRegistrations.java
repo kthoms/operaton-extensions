@@ -126,7 +126,8 @@ public final class HandwrittenRegistrations {
 
     /**
      * The parse objects a CIB seven BPMN parse listener or CMMN transform listener receives (the activity, its
-     * process definition, a sequence flow, the parsed XML element, a case plan item), what it reaches from them (an
+     * process definition, a sequence flow, the parsed XML element, an input/output mapping, a property declaration,
+     * a case plan item, a sentry declaration), what it reaches from them (an
      * activity's behaviour, a user or human task's task definition), and the bridge plugin as CIB seven code sees it
      * in the engine's plugin list (a {@code CompositeProcessEnginePlugin} of the CIB seven plugins), as is an Operaton
      * composite plugin (Operaton's Spring Boot starter runs the plugin beans as one). Each Operaton
@@ -185,6 +186,35 @@ public final class HandwrittenRegistrations {
                     throw new IllegalStateException(
                             "no bridge mapping from " + f.getClass().getName()
                                     + " to an Operaton CmmnCaseDefinition: only the bridge facade converts");
+                });
+        Bridge.register(
+                org.cibseven.bpm.engine.impl.variable.VariableDeclaration.class,
+                org.operaton.bpm.engine.impl.variable.VariableDeclaration.class,
+                o -> new org.cibseven.bpm.engine.impl.variable.bridge.VariableDeclarationFacade(
+                        (org.operaton.bpm.engine.impl.variable.VariableDeclaration) o),
+                f -> {
+                    throw new IllegalStateException(
+                            "no bridge mapping from " + f.getClass().getName()
+                                    + " to an Operaton VariableDeclaration: only the bridge facade converts");
+                });
+        Bridge.register(
+                org.cibseven.bpm.engine.impl.cmmn.model.CmmnSentryDeclaration.class,
+                org.operaton.bpm.engine.impl.cmmn.model.CmmnSentryDeclaration.class,
+                o -> new org.cibseven.bpm.engine.impl.cmmn.model.bridge.CmmnSentryDeclarationFacade(
+                        (org.operaton.bpm.engine.impl.cmmn.model.CmmnSentryDeclaration) o),
+                f -> {
+                    throw new IllegalStateException(
+                            "no bridge mapping from " + f.getClass().getName()
+                                    + " to an Operaton CmmnSentryDeclaration: only the bridge facade converts");
+                });
+        Bridge.register(
+                org.cibseven.bpm.engine.impl.core.variable.mapping.IoMapping.class,
+                org.operaton.bpm.engine.impl.core.variable.mapping.IoMapping.class,
+                o -> new org.cibseven.bpm.engine.impl.core.variable.mapping.bridge.IoMappingFacade(
+                        (org.operaton.bpm.engine.impl.core.variable.mapping.IoMapping) o),
+                f -> {
+                    throw new IllegalStateException("no bridge mapping from "
+                            + f.getClass().getName() + " to an Operaton IoMapping: only the bridge facade converts");
                 });
         Bridge.register(
                 org.cibseven.bpm.engine.impl.util.xml.Element.class,

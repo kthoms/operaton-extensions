@@ -5,13 +5,16 @@
 package io.github.kthoms.operaton.plugin.cibsevenbridge.core;
 
 import java.lang.ref.WeakReference;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
 /**
  * Converts BPMN and CMMN model elements (a {@code UserTask}, a {@code PlanItem}) between CIB seven's model API and
  * Operaton's: the element's model is converted as a whole ({@link Models}, an XML round trip) and the element is looked
- * up in it by its {@code id} (the document element by being the document element).
+ * up in it by its {@code id}, or, for an element without one (CMMN ids are optional), by its place in the document:
+ * the same child position on each level from the document element down (the XML round trip keeps the elements and
+ * their order; only namespace names of extension elements change).
  *
  * <p>The converted model is kept per model instance, both ways, for as long as the source model lives (weak identity):
  * the elements of one model convert into one model of the other side, every element of a model converts to the same
@@ -20,8 +23,8 @@ import java.util.Objects;
  * not changed after the deployment, so a kept conversion stays current. A model an extension changes after an element
  * of it crossed is not converted again: the other side still sees the model as it was at the first conversion.
  *
- * <p>An element without an {@code id} that is not the document element cannot be found in the other model: it fails
- * with an {@link IllegalStateException} naming its type, as does an id the converted model does not have.
+ * <p>An id the converted model does not have fails with an {@link IllegalStateException}, as does a place that holds
+ * no model element there.
  */
 final class ModelElements {
 
@@ -104,49 +107,89 @@ final class ModelElements {
         }
     }
 
-    /** The CIB seven element for an Operaton one: the element with its id in the converted model. */
+    /**
+     * The CIB seven element for an Operaton one: the element with its id in the converted model, or for an element
+     * without an id the element at the same place in the document.
+     */
     static org.cibseven.bpm.model.xml.instance.ModelElementInstance toForeign(
             org.operaton.bpm.model.xml.instance.ModelElementInstance element) {
         Objects.requireNonNull(element, "element");
-        org.operaton.bpm.model.xml.ModelInstance source = element.getModelInstance();
-        org.cibseven.bpm.model.xml.ModelInstance target = foreignModel(source);
-        if (source.getDocumentElement().getDomElement().equals(element.getDomElement())) {
-            return target.getDocumentElement();
+        org.cibseven.bpm.model.xml.ModelInstance target = foreignModel(element.getModelInstance());
+        String id = element.getAttributeValue("id");
+        if (id != null && !id.isEmpty()) {
+            org.cibseven.bpm.model.xml.instance.ModelElementInstance found = target.getModelElementById(id);
+            if (found == null) {
+                throw new IllegalStateException("the converted CIB seven model has no element with id " + id);
+            }
+            return found;
         }
-        String id =
-                idOf(element.getAttributeValue("id"), element.getElementType().getTypeName());
-        org.cibseven.bpm.model.xml.instance.ModelElementInstance found = target.getModelElementById(id);
-        if (found == null) {
-            throw new IllegalStateException("the converted CIB seven model has no element with id " + id);
+        // no id: the same child position on each level, from the document element down
+        List<Integer> path = new ArrayList<>();
+        for (org.operaton.bpm.model.xml.instance.DomElement dom = element.getDomElement();
+                dom.getParentElement() != null;
+                dom = dom.getParentElement()) {
+            path.add(0, dom.getParentElement().getChildElements().indexOf(dom));
         }
-        return found;
+        org.cibseven.bpm.model.xml.instance.DomElement dom =
+                target.getDocument().getRootElement();
+        for (int index : path) {
+            dom = dom.getChildElements().get(index);
+        }
+        org.cibseven.bpm.model.xml.type.ModelElementType type =
+                target.getModel().getTypeForName(dom.getNamespaceURI(), dom.getLocalName());
+        if (type == null) {
+            throw new IllegalStateException("the converted CIB seven model has no element type for "
+                    + dom.getNamespaceURI() + ":" + dom.getLocalName());
+        }
+        for (org.cibseven.bpm.model.xml.instance.ModelElementInstance candidate : target.getModelElementsByType(type)) {
+            if (candidate.getDomElement().equals(dom)) {
+                return candidate;
+            }
+        }
+        throw new IllegalStateException("the converted CIB seven model has no " + type.getTypeName()
+                + " element at the place of the " + element.getElementType().getTypeName() + " without an id");
     }
 
-    /** The Operaton element for a CIB seven one: the element with its id in the converted model. */
+    /**
+     * The Operaton element for a CIB seven one: the element with its id in the converted model, or for an element
+     * without an id the element at the same place in the document.
+     */
     static org.operaton.bpm.model.xml.instance.ModelElementInstance toOperaton(
             org.cibseven.bpm.model.xml.instance.ModelElementInstance element) {
         Objects.requireNonNull(element, "element");
-        org.cibseven.bpm.model.xml.ModelInstance source = element.getModelInstance();
-        org.operaton.bpm.model.xml.ModelInstance target = operatonModel(source);
-        if (source.getDocumentElement().getDomElement().equals(element.getDomElement())) {
-            return target.getDocumentElement();
+        org.operaton.bpm.model.xml.ModelInstance target = operatonModel(element.getModelInstance());
+        String id = element.getAttributeValue("id");
+        if (id != null && !id.isEmpty()) {
+            org.operaton.bpm.model.xml.instance.ModelElementInstance found = target.getModelElementById(id);
+            if (found == null) {
+                throw new IllegalStateException("the converted Operaton model has no element with id " + id);
+            }
+            return found;
         }
-        String id =
-                idOf(element.getAttributeValue("id"), element.getElementType().getTypeName());
-        org.operaton.bpm.model.xml.instance.ModelElementInstance found = target.getModelElementById(id);
-        if (found == null) {
-            throw new IllegalStateException("the converted Operaton model has no element with id " + id);
+        List<Integer> path = new ArrayList<>();
+        for (org.cibseven.bpm.model.xml.instance.DomElement dom = element.getDomElement();
+                dom.getParentElement() != null;
+                dom = dom.getParentElement()) {
+            path.add(0, dom.getParentElement().getChildElements().indexOf(dom));
         }
-        return found;
-    }
-
-    private static String idOf(String id, String typeName) {
-        if (id == null || id.isEmpty()) {
-            throw new IllegalStateException("cannot convert a " + typeName
-                    + " model element without an id: only elements with an id (and the document element) are found"
-                    + " in the converted model");
+        org.operaton.bpm.model.xml.instance.DomElement dom =
+                target.getDocument().getRootElement();
+        for (int index : path) {
+            dom = dom.getChildElements().get(index);
         }
-        return id;
+        org.operaton.bpm.model.xml.type.ModelElementType type =
+                target.getModel().getTypeForName(dom.getNamespaceURI(), dom.getLocalName());
+        if (type == null) {
+            throw new IllegalStateException("the converted Operaton model has no element type for "
+                    + dom.getNamespaceURI() + ":" + dom.getLocalName());
+        }
+        for (org.operaton.bpm.model.xml.instance.ModelElementInstance candidate : target.getModelElementsByType(type)) {
+            if (candidate.getDomElement().equals(dom)) {
+                return candidate;
+            }
+        }
+        throw new IllegalStateException("the converted Operaton model has no " + type.getTypeName()
+                + " element at the place of the " + element.getElementType().getTypeName() + " without an id");
     }
 
     private static org.cibseven.bpm.model.xml.ModelInstance foreignModel(

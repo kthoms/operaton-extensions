@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
+import reference.CallbackRecordingPlugin;
 import reference.LabelCaseExecutionListener;
 import reference.LabelTaskListener;
 import reference.ListReplacingPlugin;
@@ -121,6 +122,146 @@ class CibsevenBridgePluginTest {
                         .processInstanceId(processInstanceId)
                         .count())
                 .isZero();
+    }
+
+    /**
+     * Every BPMN parse and CMMN transform callback crosses the bridge with its arguments converted (the class guard is
+     * {@code CallbackTypesMappedTest}; this is the run against the engine): a no-op CIB seven parse and transform
+     * listener and a recording one are installed, one deployment reaches every callback, and the process and the
+     * case then run.
+     */
+    @Test
+    void everyParseAndTransformCallbackCrosses() throws Exception {
+        CallbackRecordingPlugin plugin = new CallbackRecordingPlugin();
+        ProcessEngine engine = build(BridgeEngines.configuration("callbacks", bridge(plugin), Map.of()));
+
+        engine.getRepositoryService()
+                .createDeployment()
+                .addClasspathResource("callbacks/catalog.bpmn")
+                .addClasspathResource("callbacks/catalog.cmmn")
+                .deploy();
+
+        // parseCompensateEventDefinition is declared but never called, by CIB seven 2.2.0's BpmnParse as by Operaton's
+        java.util.Set<String> bpmnCallbacks =
+                callbackNames(org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener.class);
+        bpmnCallbacks.remove("parseCompensateEventDefinition");
+        assertThat(plugin.bpmnCallbacks()).isEqualTo(bpmnCallbacks);
+        // transformEventListener is declared but never reached: no event listener item handler is registered, in CIB
+        // seven 2.2.0's DefaultCmmnElementHandlerRegistry as in Operaton's, so an event listener plan item is skipped
+        java.util.Set<String> cmmnCallbacks =
+                callbackNames(org.cibseven.bpm.engine.impl.cmmn.transformer.CmmnTransformListener.class);
+        cmmnCallbacks.remove("transformEventListener");
+        assertThat(plugin.cmmnCallbacks()).isEqualTo(cmmnCallbacks);
+        // a plan model without an id crosses by its place in the document
+        assertThat(plugin.casePlanModels())
+                .containsExactlyInAnyOrder(
+                        "Claim plan id=claimPlan in claim", "Plan without an id id=null in unnamedPlan");
+
+        // the process and the case run exactly as on an engine without the bridge
+        ProcessEngine plain = build(BridgeEngines.configuration("callbacksPlain", null, Map.of()));
+        plain.getRepositoryService()
+                .createDeployment()
+                .addClasspathResource("callbacks/catalog.bpmn")
+                .addClasspathResource("callbacks/catalog.cmmn")
+                .deploy();
+        Map<String, String> bridged = runCatalog(engine);
+        assertThat(bridged).isEqualTo(runCatalog(plain));
+        // the states the engine's history records (the same without the bridge, asserted above)
+        assertThat(bridged)
+                .isEqualTo(Map.ofEntries(
+                        Map.entry("process task", "approve"),
+                        Map.entry("process ended", "true"),
+                        Map.entry("process scripted", "done"),
+                        Map.entry("case task", "Check the claim"),
+                        Map.entry("case caseItem", "terminated"),
+                        Map.entry("case checkItem", "terminated"),
+                        Map.entry("case checkedItem", "terminated"),
+                        Map.entry("case decisionItem", "terminated"),
+                        Map.entry("case inspectItem", "completed"),
+                        Map.entry("case processItem", "terminated"),
+                        Map.entry("case reviewItem", "terminated"),
+                        Map.entry("case reviewTaskItem", "terminated")));
+    }
+
+    /**
+     * Runs the callback catalog: the process through the automatic activities and the call activity to the user task,
+     * then every catch event in turn to the script task and the end; the case from the check to the milestone, whose
+     * sentry exits the review stage. Returns what happened: the process's end and result, each case activity's state.
+     */
+    private static Map<String, String> runCatalog(ProcessEngine engine) {
+        Map<String, String> outcome = new java.util.TreeMap<>();
+        var runtime = engine.getRuntimeService();
+        var taskService = engine.getTaskService();
+        String processInstanceId = runtime.startProcessInstanceByKey("catalog").getId();
+        org.operaton.bpm.engine.task.Task approve = taskService
+                .createTaskQuery()
+                .processInstanceId(processInstanceId)
+                .singleResult();
+        outcome.put("process task", approve.getTaskDefinitionKey());
+        taskService.complete(approve.getId());
+        runtime.signal(runtime.createExecutionQuery()
+                .activityId("receive")
+                .singleResult()
+                .getId());
+        runtime.correlateMessage("paid");
+        runtime.signalEventReceived("shipped");
+        runtime.setVariable(processInstanceId, "go", true);
+        outcome.put(
+                "process ended",
+                String.valueOf(runtime.createProcessInstanceQuery()
+                                .processInstanceId(processInstanceId)
+                                .count()
+                        == 0));
+        outcome.put(
+                "process scripted",
+                String.valueOf(engine.getHistoryService()
+                        .createHistoricVariableInstanceQuery()
+                        .processInstanceId(processInstanceId)
+                        .variableName("scripted")
+                        .singleResult()
+                        .getValue()));
+
+        String caseInstanceId =
+                engine.getCaseService().createCaseInstanceByKey("claim").getId();
+        org.operaton.bpm.engine.task.Task check = taskService
+                .createTaskQuery()
+                .caseInstanceId(caseInstanceId)
+                .taskDefinitionKey("checkItem")
+                .singleResult();
+        outcome.put("case task", check.getName());
+        taskService.complete(check.getId());
+        caseActivityStates(engine, caseInstanceId).forEach((activity, state) -> outcome.put("case " + activity, state));
+        return outcome;
+    }
+
+    private static Map<String, String> caseActivityStates(ProcessEngine engine, String caseInstanceId) {
+        Map<String, String> states = new java.util.TreeMap<>();
+        for (org.operaton.bpm.engine.history.HistoricCaseActivityInstance instance : engine.getHistoryService()
+                .createHistoricCaseActivityInstanceQuery()
+                .caseInstanceId(caseInstanceId)
+                .list()) {
+            String state = instance.isCompleted()
+                    ? "completed"
+                    : instance.isTerminated()
+                            ? "terminated"
+                            : instance.isActive()
+                                    ? "active"
+                                    : instance.isEnabled()
+                                            ? "enabled"
+                                            : instance.isAvailable()
+                                                    ? "available"
+                                                    : instance.isDisabled() ? "disabled" : "other";
+            states.put(instance.getCaseActivityId(), state);
+        }
+        return states;
+    }
+
+    private static java.util.Set<String> callbackNames(Class<?> listener) {
+        java.util.Set<String> names = new java.util.TreeSet<>();
+        for (java.lang.reflect.Method method : listener.getMethods()) {
+            names.add(method.getName());
+        }
+        return names;
     }
 
     @Test

@@ -51,7 +51,10 @@ class ParseObjectFacadesTest {
             CmmnActivityBehaviorFacade.class,
             HumanTaskActivityBehaviorFacade.class,
             BridgePluginFacade.class,
-            CompositeProcessEnginePluginFacade.class);
+            CompositeProcessEnginePluginFacade.class,
+            org.cibseven.bpm.engine.impl.core.variable.mapping.bridge.IoMappingFacade.class,
+            org.cibseven.bpm.engine.impl.variable.bridge.VariableDeclarationFacade.class,
+            org.cibseven.bpm.engine.impl.cmmn.model.bridge.CmmnSentryDeclarationFacade.class);
 
     /**
      * The engine's own callbacks on a case activity's behaviour: no extension calls them, so the behaviour facades
@@ -268,18 +271,39 @@ class ParseObjectFacadesTest {
     }
 
     /**
-     * A model element converts by its id into one converted model, every time to the same object, and back to the
-     * original; an element without an id other than the document element fails naming its type.
+     * A model element converts by its id (without one, by its place) into one converted model, every time to the
+     * same object, and back to the original.
      */
     @Test
     void modelElementsConvertByIdIntoOneModel() {
-        BpmnModelInstance model = Bpmn.createExecutableProcess("review")
-                .startEvent("submitted")
-                .userTask("reviewTask")
-                .endEvent("done")
-                .done();
+        // a task without an id (BPMN and CMMN ids are optional) converts by its place in the document
+        String xml = """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" targetNamespace="http://test">
+                  <process id="review" isExecutable="true">
+                    <startEvent id="submitted"/>
+                    <userTask id="reviewTask"/>
+                    <task name="unnamed"/>
+                    <endEvent id="done"/>
+                  </process>
+                </definitions>
+                """;
+        BpmnModelInstance model = Bpmn.readModelFromStream(
+                new java.io.ByteArrayInputStream(xml.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        BpmnModelInstance second = Bpmn.readModelFromStream(
+                new java.io.ByteArrayInputStream(xml.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
         org.operaton.bpm.model.bpmn.instance.UserTask task = model.getModelElementById("reviewTask");
         org.operaton.bpm.model.bpmn.instance.FlowElement end = model.getModelElementById("done");
+        org.operaton.bpm.model.bpmn.instance.FlowElement unnamed =
+                model.getModelElementsByType(org.operaton.bpm.model.bpmn.instance.Task.class).stream()
+                        .filter(t -> t.getId() == null)
+                        .findFirst()
+                        .orElseThrow();
+        org.operaton.bpm.model.bpmn.instance.FlowElement unnamedElsewhere =
+                second.getModelElementsByType(org.operaton.bpm.model.bpmn.instance.Task.class).stream()
+                        .filter(t -> t.getId() == null)
+                        .findFirst()
+                        .orElseThrow();
 
         org.cibseven.bpm.model.bpmn.instance.UserTask foreignTask =
                 Bridge.toForeign(task, org.cibseven.bpm.model.bpmn.instance.UserTask.class);
@@ -295,13 +319,111 @@ class ParseObjectFacadesTest {
         assertThat(Bridge.toOperaton(foreignTask, org.operaton.bpm.model.bpmn.instance.UserTask.class))
                 .isSameAs(task);
 
-        org.operaton.bpm.model.bpmn.instance.FlowElement unnamed =
-                model.newInstance(org.operaton.bpm.model.bpmn.instance.Task.class);
-        model.getModelElementById("review").addChildElement(unnamed);
-        unnamed.removeAttribute("id");
-        assertThatThrownBy(() -> Bridge.toForeign(unnamed, org.cibseven.bpm.model.bpmn.instance.FlowElement.class))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessage("cannot convert a task model element without an id: only elements with an id (and the"
-                        + " document element) are found in the converted model");
+        org.cibseven.bpm.model.bpmn.instance.FlowElement foreignUnnamed =
+                Bridge.toForeign(unnamed, org.cibseven.bpm.model.bpmn.instance.FlowElement.class);
+        assertThat(foreignUnnamed.getElementType().getTypeName()).isEqualTo("task");
+        assertThat(foreignUnnamed.getName()).isEqualTo("unnamed");
+        assertThat(foreignUnnamed.getId()).isNull();
+        assertThat(foreignUnnamed.getParentElement().getAttributeValue("id")).isEqualTo("review");
+        assertThat(foreignUnnamed.getModelInstance()).isSameAs(foreignTask.getModelInstance());
+        assertThat(Bridge.toForeign(unnamed, org.cibseven.bpm.model.bpmn.instance.FlowElement.class))
+                .isSameAs(foreignUnnamed);
+        assertThat(Bridge.toOperaton(foreignUnnamed, org.operaton.bpm.model.bpmn.instance.FlowElement.class))
+                .isSameAs(unnamed);
+        assertThat(Bridge.toForeign(unnamedElsewhere, org.cibseven.bpm.model.bpmn.instance.FlowElement.class)
+                        .getModelInstance())
+                .isNotSameAs(foreignUnnamed.getModelInstance());
+    }
+
+    /**
+     * The composite facade's list is a snapshot that shows the bridge plugin as its CIB seven plugins, and additions
+     * write through to the Operaton composite; the bridge plugin's own facade refuses additions.
+     */
+    @Test
+    void compositePluginWritesThroughAndBridgePluginRefusesAdditions() {
+        org.cibseven.bpm.engine.impl.cfg.ProcessEnginePlugin foreign =
+                new org.cibseven.bpm.engine.impl.cfg.AbstractProcessEnginePlugin() {};
+        io.github.kthoms.operaton.plugin.cibsevenbridge.CibsevenBridgePlugin bridge =
+                new io.github.kthoms.operaton.plugin.cibsevenbridge.CibsevenBridgePlugin();
+        bridge.setForeignPlugins(List.of(foreign));
+        org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin operatonPlugin =
+                new org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin() {};
+        org.operaton.bpm.engine.impl.cfg.CompositeProcessEnginePlugin composite =
+                new org.operaton.bpm.engine.impl.cfg.CompositeProcessEnginePlugin(bridge, operatonPlugin);
+
+        org.cibseven.bpm.engine.impl.cfg.CompositeProcessEnginePlugin facade =
+                Bridge.toForeign(composite, org.cibseven.bpm.engine.impl.cfg.CompositeProcessEnginePlugin.class);
+        List<org.cibseven.bpm.engine.impl.cfg.ProcessEnginePlugin> before = facade.getPlugins();
+        assertThat(before).hasSize(2);
+        assertThat(before.get(0)).isSameAs(foreign);
+        assertThat(Bridge.toOperaton(before.get(1), org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin.class))
+                .isSameAs(operatonPlugin);
+        assertThatThrownBy(() -> before.add(foreign)).isInstanceOf(UnsupportedOperationException.class);
+
+        org.cibseven.bpm.engine.impl.cfg.ProcessEnginePlugin added =
+                new org.cibseven.bpm.engine.impl.cfg.AbstractProcessEnginePlugin() {};
+        assertThat(facade.addProcessEnginePlugins(List.of(added))).isSameAs(facade);
+        assertThat(composite.getPlugins()).hasSize(3);
+        assertThat(Bridge.toForeign(
+                        composite.getPlugins().get(2), org.cibseven.bpm.engine.impl.cfg.ProcessEnginePlugin.class))
+                .isSameAs(added);
+        // the earlier snapshot does not change; a new call sees the addition
+        assertThat(before).hasSize(2);
+        assertThat(facade.getPlugins()).hasSize(3).last().isSameAs(added);
+
+        org.cibseven.bpm.engine.impl.cfg.CompositeProcessEnginePlugin bridgeFacade =
+                Bridge.toForeign(bridge, org.cibseven.bpm.engine.impl.cfg.CompositeProcessEnginePlugin.class);
+        assertThat(bridgeFacade.getPlugins()).containsExactly(foreign);
+        String refusal = "the CIB seven plugins of the bridge are configured on the bridge plugin"
+                + " (CibsevenBridgePlugin.setForeignPlugins, or as beans with the starter), not added to it through"
+                + " the engine's plugin list";
+        assertThatThrownBy(() -> bridgeFacade.addProcessEnginePlugins(List.of(added)))
+                .isInstanceOf(UnsupportedOperationException.class)
+                .hasMessage(refusal);
+        assertThatThrownBy(() -> bridgeFacade.addProcessEnginePlugin(added))
+                .isInstanceOf(UnsupportedOperationException.class)
+                .hasMessage(refusal);
+        assertThat(bridge.getForeignPlugins()).containsExactly(foreign);
+    }
+
+    /**
+     * The declarations a parse or transform listener receives for an input/output mapping, a property and a sentry
+     * convert to their facades and back to the same Operaton object; a property's members read and write it.
+     */
+    @Test
+    void ioMappingPropertyAndSentryDeclarationsConvert() {
+        var ioMapping = new org.operaton.bpm.engine.impl.core.variable.mapping.IoMapping();
+        org.cibseven.bpm.engine.impl.core.variable.mapping.IoMapping foreignIoMapping =
+                Bridge.toForeign(ioMapping, org.cibseven.bpm.engine.impl.core.variable.mapping.IoMapping.class);
+        assertThat(Bridge.toOperaton(
+                        foreignIoMapping, org.operaton.bpm.engine.impl.core.variable.mapping.IoMapping.class))
+                .isSameAs(ioMapping);
+        assertThat(Bridge.toForeign(ioMapping, org.cibseven.bpm.engine.impl.core.variable.mapping.IoMapping.class))
+                .isSameAs(foreignIoMapping);
+
+        var property = new org.operaton.bpm.engine.impl.variable.VariableDeclaration("amount", "integer");
+        org.cibseven.bpm.engine.impl.variable.VariableDeclaration foreignProperty =
+                Bridge.toForeign(property, org.cibseven.bpm.engine.impl.variable.VariableDeclaration.class);
+        assertThat(foreignProperty.getName()).isEqualTo("amount");
+        assertThat(foreignProperty.getType()).isEqualTo("integer");
+        assertThat(foreignProperty.getSourceExpression()).isNull();
+        foreignProperty.setSourceVariableName("total");
+        foreignProperty.setDestinationVariableName("approved");
+        foreignProperty.setLink("linked");
+        assertThat(property.getSourceVariableName()).isEqualTo("total");
+        assertThat(property.getDestinationVariableName()).isEqualTo("approved");
+        assertThat(property.getLink()).isEqualTo("linked");
+        assertThat(Bridge.toOperaton(foreignProperty, org.operaton.bpm.engine.impl.variable.VariableDeclaration.class))
+                .isSameAs(property);
+
+        var sentry = new org.operaton.bpm.engine.impl.cmmn.model.CmmnSentryDeclaration("afterCheck");
+        org.cibseven.bpm.engine.impl.cmmn.model.CmmnSentryDeclaration foreignSentry =
+                Bridge.toForeign(sentry, org.cibseven.bpm.engine.impl.cmmn.model.CmmnSentryDeclaration.class);
+        assertThat(foreignSentry.getId()).isEqualTo("afterCheck");
+        foreignSentry.setId("renamed");
+        assertThat(sentry.getId()).isEqualTo("renamed");
+        assertThat(Bridge.toOperaton(
+                        foreignSentry, org.operaton.bpm.engine.impl.cmmn.model.CmmnSentryDeclaration.class))
+                .isSameAs(sentry);
     }
 }
