@@ -1,0 +1,30 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      docusign:
+        account-id: ${DOCUSIGN_ACCOUNT_ID:11111111-2222-3333-4444-555555555555}
+        integration-key: ${DOCUSIGN_INTEGRATION_KEY:example-integration-key}
+        user-id: ${DOCUSIGN_USER_ID:example-user-id}
+        # PEM text; the stand-in of compose.yaml does not check it, DocuSign does (see the README)
+        private-key: ${DOCUSIGN_PRIVATE_KEY}
+        # without DOCUSIGN_AUTH_HOST the example talks to the stand-in of compose.yaml
+        auth-host: ${DOCUSIGN_AUTH_HOST:localhost:8089}
+        allowed-hosts: ${DOCUSIGN_ALLOWED_HOSTS:localhost}
+        allow-insecure-http: ${DOCUSIGN_ALLOW_INSECURE_HTTP:true}
+        connect:
+          enabled: true
+          hmac-keys: ${DOCUSIGN_CONNECT_HMAC_KEY:example-connect-key}
+# The demo REST API (/engine-rest) is unauthenticated: listen on loopback only.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

@@ -33,6 +33,7 @@ extensions:
   - include: connectors/chat/extension.yml
   - include: connectors/cloudevents/extension.yml
   - include: connectors/data-transform/extension.yml
+  - include: connectors/docusign/extension.yml
   - include: connectors/elasticsearch/extension.yml
   - include: connectors/gcp-pubsub/extension.yml
   - include: connectors/gcs/extension.yml

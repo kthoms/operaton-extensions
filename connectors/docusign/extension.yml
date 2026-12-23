@@ -1,0 +1,22 @@
+id: docusign
+kind: connector
+title: "DocuSign connector"
+shortDescription: "Sends documents for e-signature through DocuSign from BPMN processes: creates envelopes from templates, reads their status, downloads the signed PDF, voids envelopes and correlates DocuSign Connect callbacks (completed, declined, voided) back to the waiting process."
+icon: "🔌"
+buildSystem: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating
+operatonVersion: "2.2"
+technologies:
+  - { name: "DocuSign eSignature REST API" }
+tags:
+  - { label: "Java", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.docusign", artifactId: docusign-connector }
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.docusign", artifactId: docusign-connector-spring-boot-starter, label: "Spring Boot starter" }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/HEAD/connectors/docusign/README.md"

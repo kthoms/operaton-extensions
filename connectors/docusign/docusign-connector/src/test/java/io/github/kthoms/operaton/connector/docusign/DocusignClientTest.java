@@ -1,0 +1,474 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.docusign;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.put;
+import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static io.github.kthoms.operaton.connector.docusign.TestSupport.ENVELOPE;
+import static io.github.kthoms.operaton.connector.docusign.TestSupport.TEMPLATE;
+import static io.github.kthoms.operaton.connector.docusign.TestSupport.api;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
+import io.github.kthoms.operaton.connector.docusign.internal.Json;
+import java.nio.charset.StandardCharsets;
+import java.security.Signature;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/** Round 1 (happy path), 2 (bad input, refused hosts, tokens) and 3 (429, 5xx, timeouts) against WireMock. */
+class DocusignClientTest {
+
+    private final List<Duration> sleeps = new ArrayList<>();
+    private WireMockServer server;
+    private MutableClock clock;
+    private DocusignClient client;
+
+    /** A clock the tests move forward. */
+    static final class MutableClock extends Clock {
+        private Instant now = Instant.parse("2026-12-23T10:00:00Z");
+
+        void advance(Duration d) {
+            now = now.plus(d);
+        }
+
+        @Override
+        public ZoneOffset getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(java.time.ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+    }
+
+    @BeforeEach
+    void start() {
+        server = new WireMockServer(WireMockConfiguration.options().dynamicPort());
+        server.start();
+        TestSupport.stubOAuth(server, 3600);
+        clock = new MutableClock();
+        client = new DocusignClient(TestSupport.config(server), clock, sleeps::add);
+    }
+
+    @AfterEach
+    void stop() {
+        server.stop();
+    }
+
+    private static EnvelopeRequest request(String transactionSeed) {
+        return EnvelopeRequest.fromParameters(
+                TEMPLATE,
+                List.of(Map.of(
+                        "roleName",
+                        "Signer",
+                        "name",
+                        "Ada Lovelace",
+                        "email",
+                        "ada@example.test",
+                        "tabs",
+                        Map.of("amount", "42.50"))),
+                "Please sign",
+                null,
+                true,
+                transactionSeed);
+    }
+
+    // ---- round 1
+
+    @Test
+    void createsAnEnvelopeFromATemplateWithRolesAndTabValues() {
+        server.stubFor(get(urlPathEqualTo(api("/envelopes")))
+                .willReturn(aResponse().withStatus(200).withBody("{\"resultSetSize\":\"0\"}")));
+        server.stubFor(post(urlPathEqualTo(api("/envelopes")))
+                .willReturn(aResponse()
+                        .withStatus(201)
+                        .withBody("{\"envelopeId\":\"" + ENVELOPE
+                                + "\",\"status\":\"sent\",\"statusDateTime\":\"2026-12-23T10:00:01Z\"}")));
+        EnvelopeRequest request = request("job-1");
+
+        EnvelopeSummary created = client.createEnvelope(request);
+
+        assertThat(created.envelopeId()).isEqualTo(ENVELOPE);
+        assertThat(created.status()).isEqualTo("sent");
+        server.verify(
+                1,
+                postRequestedFor(urlPathEqualTo(api("/envelopes")))
+                        .withHeader("Authorization", equalTo("Bearer tok-1"))
+                        .withRequestBody(equalToJson("{\"templateId\":\"" + TEMPLATE + "\",\"status\":\"sent\","
+                                + "\"transactionId\":\"" + request.transactionId()
+                                + "\",\"emailSubject\":\"Please sign\","
+                                + "\"templateRoles\":[{\"roleName\":\"Signer\",\"name\":\"Ada Lovelace\",\"email\":\"ada@example.test\","
+                                + "\"tabs\":{\"textTabs\":[{\"tabLabel\":\"amount\",\"value\":\"42.50\"}]}}]}")));
+    }
+
+    @Test
+    void theJwtAssertionIsSignedWithTheConfiguredKeyAndCarriesTheClaims() throws Exception {
+        stubEnvelope();
+        client.getEnvelope(ENVELOPE);
+
+        String form = server.findAll(postRequestedFor(urlPathEqualTo("/oauth/token")))
+                .get(0)
+                .getBodyAsString();
+        assertThat(form).startsWith("grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=");
+        String jwt = form.substring(form.indexOf("assertion=") + 10);
+        String[] parts = jwt.split("\\.");
+        Map<String, Object> header =
+                Json.readObject(new String(Base64.getUrlDecoder().decode(parts[0]), StandardCharsets.UTF_8));
+        Map<String, Object> claims =
+                Json.readObject(new String(Base64.getUrlDecoder().decode(parts[1]), StandardCharsets.UTF_8));
+        assertThat(header).containsEntry("alg", "RS256");
+        assertThat(claims)
+                .containsEntry("iss", "integration-key")
+                .containsEntry("sub", "user-guid")
+                .containsEntry("aud", "localhost:" + server.port())
+                .containsEntry("scope", "signature impersonation")
+                .containsEntry("iat", clock.instant().getEpochSecond())
+                .containsEntry("exp", clock.instant().getEpochSecond() + 600);
+        Signature verify = Signature.getInstance("SHA256withRSA");
+        verify.initVerify(TestSupport.KEYS.getPublic());
+        verify.update((parts[0] + "." + parts[1]).getBytes(StandardCharsets.UTF_8));
+        assertThat(verify.verify(Base64.getUrlDecoder().decode(parts[2]))).isTrue();
+    }
+
+    @Test
+    void theTokenIsCachedAndRenewedBeforeItExpires() {
+        stubEnvelope();
+        client.getEnvelope(ENVELOPE);
+        client.getEnvelope(ENVELOPE);
+        server.verify(1, postRequestedFor(urlPathEqualTo("/oauth/token")));
+
+        clock.advance(Duration.ofSeconds(3600 - 30));
+        client.getEnvelope(ENVELOPE);
+        server.verify(2, postRequestedFor(urlPathEqualTo("/oauth/token")));
+    }
+
+    @Test
+    void aUnauthorizedAnswerDropsTheTokenAndRepeatsTheCallOnce() {
+        server.stubFor(get(urlPathEqualTo(api("/envelopes/" + ENVELOPE)))
+                .willReturn(aResponse().withStatus(401).withBody("{\"errorCode\":\"AUTHORIZATION_INVALID_TOKEN\"}")));
+        assertThatThrownBy(() -> client.getEnvelope(ENVELOPE))
+                .isInstanceOf(DocusignApiException.class)
+                .hasMessageContaining("401");
+        server.verify(2, postRequestedFor(urlPathEqualTo("/oauth/token")));
+        server.verify(2, getRequestedFor(urlPathEqualTo(api("/envelopes/" + ENVELOPE))));
+    }
+
+    @Test
+    void readsTheStatusOfAnEnvelope() {
+        server.stubFor(
+                get(urlPathEqualTo(api("/envelopes/" + ENVELOPE)))
+                        .willReturn(
+                                aResponse()
+                                        .withStatus(200)
+                                        .withBody(
+                                                "{\"envelopeId\":\"" + ENVELOPE
+                                                        + "\",\"status\":\"voided\",\"statusChangedDateTime\":\"2026-12-23T11:00:00Z\",\"voidedReason\":\"typo\"}")));
+
+        EnvelopeSummary summary = client.getEnvelope(ENVELOPE);
+
+        assertThat(summary).isEqualTo(new EnvelopeSummary(ENVELOPE, "voided", "2026-12-23T11:00:00Z", "typo"));
+    }
+
+    @Test
+    void downloadsTheCombinedPdf() {
+        byte[] pdf = "%PDF-1.7 signed".getBytes(StandardCharsets.UTF_8);
+        server.stubFor(get(urlPathEqualTo(api("/envelopes/" + ENVELOPE + "/documents/combined")))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withHeader("Content-Type", "application/pdf")
+                        .withBody(pdf)));
+
+        assertThat(client.downloadCombinedDocument(ENVELOPE)).isEqualTo(pdf);
+        server.verify(getRequestedFor(urlPathEqualTo(api("/envelopes/" + ENVELOPE + "/documents/combined")))
+                .withHeader("Accept", equalTo("application/pdf")));
+    }
+
+    @Test
+    void voidsAnOpenEnvelopeAndTreatsAnAlreadyVoidedOneAsDone() {
+        server.stubFor(get(urlPathEqualTo(api("/envelopes/" + ENVELOPE)))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withBody("{\"envelopeId\":\"" + ENVELOPE + "\",\"status\":\"sent\"}")));
+        server.stubFor(put(urlPathEqualTo(api("/envelopes/" + ENVELOPE)))
+                .willReturn(aResponse().withStatus(200).withBody("{\"envelopeId\":\"" + ENVELOPE + "\"}")));
+
+        EnvelopeSummary voided = client.voidEnvelope(ENVELOPE, "wrong amount");
+
+        assertThat(voided.status()).isEqualTo("voided");
+        server.verify(
+                1,
+                putRequestedFor(urlPathEqualTo(api("/envelopes/" + ENVELOPE)))
+                        .withRequestBody(equalToJson("{\"status\":\"voided\",\"voidedReason\":\"wrong amount\"}")));
+
+        server.stubFor(get(urlPathEqualTo(api("/envelopes/" + ENVELOPE)))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withBody("{\"envelopeId\":\"" + ENVELOPE + "\",\"status\":\"voided\"}")));
+        client.voidEnvelope(ENVELOPE, "wrong amount");
+        server.verify(1, putRequestedFor(urlPathEqualTo(api("/envelopes/" + ENVELOPE))));
+    }
+
+    // ---- round 2
+
+    @Test
+    void aCompletedEnvelopeCannotBeVoided() {
+        server.stubFor(get(urlPathEqualTo(api("/envelopes/" + ENVELOPE)))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withBody("{\"envelopeId\":\"" + ENVELOPE + "\",\"status\":\"completed\"}")));
+
+        assertThatThrownBy(() -> client.voidEnvelope(ENVELOPE, "late"))
+                .isInstanceOf(DocusignException.class)
+                .hasMessageContaining("completed")
+                .matches(e -> !((DocusignException) e).isRetryable());
+        server.verify(0, putRequestedFor(urlPathEqualTo(api("/envelopes/" + ENVELOPE))));
+    }
+
+    @Test
+    void aBaseUriOutsideTheAllowListIsRefusedBeforeAnyApiCall() {
+        server.stubFor(get(urlPathEqualTo("/oauth/userinfo"))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withBody("{\"accounts\":[{\"account_id\":\"" + TestSupport.ACCOUNT
+                                + "\",\"base_uri\":\"http://evil.example.test\"}]}")));
+
+        assertThatThrownBy(() -> client.getEnvelope(ENVELOPE))
+                .isInstanceOf(DocusignException.class)
+                .hasMessageContaining("evil.example.test")
+                .hasMessageContaining("allowed-hosts");
+        server.verify(0, getRequestedFor(urlPathEqualTo(api("/envelopes/" + ENVELOPE))));
+    }
+
+    @Test
+    void aUserWithoutAccessToTheAccountFails() {
+        server.stubFor(get(urlPathEqualTo("/oauth/userinfo"))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withBody("{\"accounts\":[{\"account_id\":\"other\",\"base_uri\":\"http://localhost\"}]}")));
+
+        assertThatThrownBy(() -> client.getEnvelope(ENVELOPE)).hasMessageContaining("no access to account");
+    }
+
+    @Test
+    void consentRequiredIsReportedWithAHintAndWithoutSecrets() {
+        server.stubFor(post(urlPathEqualTo("/oauth/token"))
+                .willReturn(aResponse().withStatus(400).withBody("{\"error\":\"consent_required\"}")));
+
+        assertThatThrownBy(() -> client.getEnvelope(ENVELOPE))
+                .isInstanceOf(DocusignApiException.class)
+                .hasMessageContaining("consent_required")
+                .hasMessageContaining("grant consent")
+                .hasMessageNotContaining("BEGIN")
+                .hasMessageNotContaining("assertion");
+    }
+
+    @Test
+    void aTokenAnswerWithoutAccessTokenFailsLoudly() {
+        server.stubFor(post(urlPathEqualTo("/oauth/token"))
+                .willReturn(aResponse().withStatus(200).withBody("{\"expires_in\":3600}")));
+
+        assertThatThrownBy(() -> client.getEnvelope(ENVELOPE)).hasMessageContaining("no access_token");
+    }
+
+    @Test
+    void invalidParametersAreRefusedBeforeAnyCall() {
+        assertThatThrownBy(() -> client.getEnvelope("../../etc/passwd")).hasMessageContaining("GUID");
+        assertThatThrownBy(() -> client.voidEnvelope(ENVELOPE, " ")).hasMessageContaining("reason");
+        assertThatThrownBy(() -> EnvelopeRequest.fromParameters("nope", List.of(), null, null, null, "s"))
+                .hasMessageContaining("templateId");
+        assertThatThrownBy(() -> EnvelopeRequest.fromParameters(TEMPLATE, List.of(), null, null, null, "s"))
+                .hasMessageContaining("at least one signer");
+        assertThatThrownBy(() -> EnvelopeRequest.fromParameters(
+                        TEMPLATE,
+                        List.of(Map.of("roleName", "r", "name", "n", "email", "not-mail")),
+                        null,
+                        null,
+                        null,
+                        "s"))
+                .hasMessageContaining("e-mail");
+        assertThatThrownBy(() -> EnvelopeRequest.fromParameters(
+                        TEMPLATE,
+                        List.of(Map.of("roleName", "r", "name", "n", "email", "a@b.c", "bogus", "x")),
+                        null,
+                        null,
+                        null,
+                        "s"))
+                .hasMessageContaining("unknown signer field");
+        server.verify(0, postRequestedFor(urlPathEqualTo("/oauth/token")));
+    }
+
+    @Test
+    void aDocumentOverTheCapIsRefused() {
+        DocusignConfig config = TestSupport.config(server);
+        config.setMaxDocumentBytes(10);
+        DocusignClient small = new DocusignClient(config, clock, sleeps::add);
+        server.stubFor(get(urlPathEqualTo(api("/envelopes/" + ENVELOPE + "/documents/combined")))
+                .willReturn(aResponse().withStatus(200).withBody(new byte[11])));
+
+        assertThatThrownBy(() -> small.downloadCombinedDocument(ENVELOPE))
+                .hasMessageContaining("larger than the allowed 10 bytes")
+                .matches(e -> !((DocusignException) e).isRetryable());
+        server.stubFor(get(urlPathEqualTo(api("/envelopes/" + ENVELOPE + "/documents/combined")))
+                .willReturn(aResponse().withStatus(200).withBody(new byte[10])));
+        assertThat(small.downloadCombinedDocument(ENVELOPE)).hasSize(10);
+    }
+
+    @Test
+    void theConfigurationIsValidatedAtConstruction() {
+        DocusignConfig config = new DocusignConfig();
+        assertThatThrownBy(() -> new DocusignClient(config))
+                .hasMessageContaining("account-id is required")
+                .hasMessageContaining("private-key is required");
+        DocusignConfig badKey = TestSupport.config(server);
+        badKey.setPrivateKey("-----BEGIN PRIVATE KEY-----\nbm90IGEga2V5\n-----END PRIVATE KEY-----");
+        assertThatThrownBy(() -> new DocusignClient(badKey)).hasMessageContaining("not a valid RSA private key");
+        DocusignConfig badAuth = TestSupport.config(server);
+        badAuth.setAuthHost("evil.example.test");
+        assertThatThrownBy(() -> new DocusignClient(badAuth)).hasMessageContaining("OAuth host");
+        DocusignConfig toString = TestSupport.config(server);
+        assertThat(toString.toString())
+                .doesNotContain("BEGIN")
+                .doesNotContain(TestSupport.HMAC_KEY)
+                .contains("privateKey=***");
+    }
+
+    // ---- round 3
+
+    @Test
+    void a429IsRetriedAfterACappedRetryAfter() {
+        stubEnvelope();
+        server.stubFor(get(urlPathEqualTo(api("/envelopes/" + ENVELOPE)))
+                .inScenario("rate")
+                .whenScenarioStateIs("Started")
+                .willReturn(aResponse()
+                        .withStatus(429)
+                        .withHeader("Retry-After", "3600")
+                        .withBody("{\"errorCode\":\"HOURLY_APICALL_LIMIT_EXCEEDED\"}"))
+                .willSetStateTo("ok"));
+        server.stubFor(get(urlPathEqualTo(api("/envelopes/" + ENVELOPE)))
+                .inScenario("rate")
+                .whenScenarioStateIs("ok")
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withBody("{\"envelopeId\":\"" + ENVELOPE + "\",\"status\":\"sent\"}")));
+
+        assertThat(client.getEnvelope(ENVELOPE).status()).isEqualTo("sent");
+        assertThat(sleeps).containsExactly(Duration.ofSeconds(10));
+    }
+
+    @Test
+    void a5xxThatKeepsComingFailsAfterTheRetriesAsARetryableError() {
+        server.stubFor(get(urlPathEqualTo(api("/envelopes/" + ENVELOPE)))
+                .willReturn(aResponse().withStatus(503).withBody("<html>down</html>")));
+
+        assertThatThrownBy(() -> client.getEnvelope(ENVELOPE)).isInstanceOfSatisfying(DocusignApiException.class, e -> {
+            assertThat(e.getStatus()).isEqualTo(503);
+            assertThat(e.isRetryable()).isTrue();
+        });
+        server.verify(3, getRequestedFor(urlPathEqualTo(api("/envelopes/" + ENVELOPE))));
+        assertThat(sleeps).hasSize(2);
+    }
+
+    @Test
+    void aClientErrorIsNotRetried() {
+        server.stubFor(get(urlPathEqualTo(api("/envelopes/" + ENVELOPE)))
+                .willReturn(aResponse()
+                        .withStatus(404)
+                        .withBody("{\"errorCode\":\"ENVELOPE_DOES_NOT_EXIST\",\"message\":\"gone\"}")));
+
+        assertThatThrownBy(() -> client.getEnvelope(ENVELOPE)).isInstanceOfSatisfying(DocusignApiException.class, e -> {
+            assertThat(e.getErrorCode()).isEqualTo("ENVELOPE_DOES_NOT_EXIST");
+            assertThat(e.isRetryable()).isFalse();
+        });
+        assertThat(sleeps).isEmpty();
+    }
+
+    @Test
+    void aSlowAnswerEndsAtTheMaxCallDurationAndIsRetried() {
+        server.stubFor(get(urlPathEqualTo(api("/envelopes/" + ENVELOPE)))
+                .willReturn(aResponse().withStatus(200).withFixedDelay(5000).withBody("{}")));
+        DocusignConfig config = TestSupport.config(server);
+        config.setMaxCallDuration(Duration.ofMillis(400));
+        config.setRequestTimeout(Duration.ofMillis(300));
+        config.setMaxRetries(1);
+        DocusignClient fast = new DocusignClient(config, clock, sleeps::add);
+
+        long start = System.nanoTime();
+        assertThatThrownBy(() -> fast.getEnvelope(ENVELOPE))
+                .isInstanceOf(DocusignException.class)
+                .matches(e -> ((DocusignException) e).isRetryable());
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(4));
+        assertThat(sleeps).hasSize(1);
+    }
+
+    @Test
+    void aRetriedCreateFindsTheEnvelopeTheFirstAttemptMadeInsteadOfCreatingAnother() {
+        // attempt 1: no envelope yet, the POST fails with a 503 although DocuSign created it; attempt 2 finds it
+        server.stubFor(get(urlPathEqualTo(api("/envelopes")))
+                .inScenario("create")
+                .whenScenarioStateIs("Started")
+                .willReturn(aResponse().withStatus(200).withBody("{\"resultSetSize\":\"0\"}")));
+        server.stubFor(post(urlPathEqualTo(api("/envelopes")))
+                .inScenario("create")
+                .whenScenarioStateIs("Started")
+                .willReturn(aResponse().withStatus(503))
+                .willSetStateTo("created"));
+        server.stubFor(get(urlPathEqualTo(api("/envelopes")))
+                .inScenario("create")
+                .whenScenarioStateIs("created")
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withBody("{\"resultSetSize\":\"1\",\"envelopes\":[{\"envelopeId\":\"" + ENVELOPE
+                                + "\",\"status\":\"sent\"}]}")));
+
+        EnvelopeRequest request = request("job-7");
+        EnvelopeSummary created = client.createEnvelope(request);
+
+        assertThat(created.envelopeId()).isEqualTo(ENVELOPE);
+        server.verify(1, postRequestedFor(urlPathEqualTo(api("/envelopes"))));
+        server.verify(getRequestedFor(urlPathEqualTo(api("/envelopes")))
+                .withQueryParam("transaction_ids", equalTo(request.transactionId())));
+    }
+
+    @Test
+    void theSameSeedGivesTheSameTransactionIdAndAnotherSeedAnotherOne() {
+        assertThat(request("a").transactionId())
+                .isEqualTo(request("a").transactionId())
+                .isNotEqualTo(request("b").transactionId());
+    }
+
+    private void stubEnvelope() {
+        server.stubFor(get(urlPathEqualTo(api("/envelopes/" + ENVELOPE)))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withBody("{\"envelopeId\":\"" + ENVELOPE + "\",\"status\":\"sent\"}")));
+    }
+}

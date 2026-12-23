@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_signing" targetNamespace="http://operaton.org/extensions/docusign-test">
+  <bpmn:message id="Msg_completed" name="docusign-envelope-completed"/>
+  <bpmn:message id="Msg_declined" name="docusign-envelope-declined"/>
+  <bpmn:message id="Msg_voided" name="docusign-envelope-voided"/>
+  <bpmn:process id="signing" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="create"/>
+    <bpmn:serviceTask id="create" name="Create envelope" operaton:asyncBefore="true"
+                      operaton:class="io.github.kthoms.operaton.connector.docusign.delegate.CreateEnvelopeDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="templateId">${templateId}</operaton:inputParameter>
+          <operaton:inputParameter name="signers">${signers}</operaton:inputParameter>
+          <operaton:inputParameter name="emailSubject">Please sign</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f2" sourceRef="create" targetRef="afterCreate"/>
+    <bpmn:serviceTask id="afterCreate" name="Fail once after create" operaton:class="io.github.kthoms.operaton.connector.docusign.FailOnceDelegate"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="afterCreate" targetRef="gateway"/>
+    <bpmn:eventBasedGateway id="gateway"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="gateway" targetRef="completed"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="gateway" targetRef="declined"/>
+    <bpmn:sequenceFlow id="f6" sourceRef="gateway" targetRef="voided"/>
+    <bpmn:intermediateCatchEvent id="completed" name="Envelope completed">
+      <bpmn:messageEventDefinition messageRef="Msg_completed"/>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:intermediateCatchEvent id="declined" name="Envelope declined">
+      <bpmn:messageEventDefinition messageRef="Msg_declined"/>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:intermediateCatchEvent id="voided" name="Envelope voided">
+      <bpmn:messageEventDefinition messageRef="Msg_voided"/>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:sequenceFlow id="f7" sourceRef="completed" targetRef="download"/>
+    <bpmn:sequenceFlow id="f8" sourceRef="declined" targetRef="endDeclined"/>
+    <bpmn:sequenceFlow id="f9" sourceRef="voided" targetRef="endVoided"/>
+    <bpmn:serviceTask id="download" name="Download signed document"
+                      operaton:class="io.github.kthoms.operaton.connector.docusign.delegate.DownloadSignedDocumentDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="envelopeId">${docusignEnvelopeId}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f10" sourceRef="download" targetRef="endSigned"/>
+    <bpmn:endEvent id="endSigned"/>
+    <bpmn:endEvent id="endDeclined"/>
+    <bpmn:endEvent id="endVoided"/>
+  </bpmn:process>
+</bpmn:definitions>

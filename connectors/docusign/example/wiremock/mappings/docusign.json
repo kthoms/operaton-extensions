@@ -1,0 +1,18 @@
+{
+  "mappings": [
+    {"request": {"method": "POST", "urlPath": "/oauth/token"},
+     "response": {"status": 200, "headers": {"Content-Type": "application/json"}, "body": "{\"access_token\":\"stand-in-token\",\"token_type\":\"Bearer\",\"expires_in\":3600}"}},
+    {"request": {"method": "GET", "urlPath": "/oauth/userinfo"},
+     "response": {"status": 200, "headers": {"Content-Type": "application/json"}, "body": "{\"accounts\":[{\"account_id\":\"11111111-2222-3333-4444-555555555555\",\"is_default\":true,\"base_uri\":\"http://localhost:8089\"}]}"}},
+    {"request": {"method": "GET", "urlPath": "/restapi/v2.1/accounts/11111111-2222-3333-4444-555555555555/envelopes"},
+     "response": {"status": 200, "headers": {"Content-Type": "application/json"}, "body": "{\"resultSetSize\":\"0\"}"}},
+    {"request": {"method": "POST", "urlPath": "/restapi/v2.1/accounts/11111111-2222-3333-4444-555555555555/envelopes"},
+     "response": {"status": 201, "headers": {"Content-Type": "application/json"}, "body": "{\"envelopeId\":\"99999999-8888-7777-6666-555555555555\",\"status\":\"sent\",\"statusDateTime\":\"2026-12-23T10:00:00Z\"}"}},
+    {"request": {"method": "GET", "urlPath": "/restapi/v2.1/accounts/11111111-2222-3333-4444-555555555555/envelopes/99999999-8888-7777-6666-555555555555/documents/combined"},
+     "response": {"status": 200, "headers": {"Content-Type": "application/pdf"}, "bodyFileName": "signed-contract.pdf"}},
+    {"request": {"method": "GET", "urlPath": "/restapi/v2.1/accounts/11111111-2222-3333-4444-555555555555/envelopes/99999999-8888-7777-6666-555555555555"},
+     "response": {"status": 200, "headers": {"Content-Type": "application/json"}, "body": "{\"envelopeId\":\"99999999-8888-7777-6666-555555555555\",\"status\":\"sent\"}"}},
+    {"request": {"method": "PUT", "urlPath": "/restapi/v2.1/accounts/11111111-2222-3333-4444-555555555555/envelopes/99999999-8888-7777-6666-555555555555"},
+     "response": {"status": 200, "headers": {"Content-Type": "application/json"}, "body": "{\"envelopeId\":\"99999999-8888-7777-6666-555555555555\"}"}}
+  ]
+}
