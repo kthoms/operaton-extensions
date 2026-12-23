@@ -1,0 +1,19 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "POST",
+    "url": "/v1/projects/demo-project/messages:send",
+    "bodyPatterns": [ { "matchesJsonPath": "$.message[?(@.token =~ /rate-.*/)]" } ]
+  },
+  "response": {
+    "status": 429,
+    "headers": { "Content-Type": "application/json", "Retry-After": "120" },
+    "jsonBody": {
+      "error": {
+        "code": 429,
+        "message": "Quota exceeded for quota metric 'Send requests' and limit 'Send requests per minute'.",
+        "status": "RESOURCE_EXHAUSTED"
+      }
+    }
+  }
+}

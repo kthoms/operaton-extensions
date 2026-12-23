@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_order-shipped" targetNamespace="http://operaton.org/extensions/push-notifications/example">
+  <bpmn:process id="order-shipped" name="Order shipped" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="OrderShipped" name="Order shipped">
+      <bpmn:outgoing>Flow_toNotify</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="SendShipmentNotification" name="Send shipment notification" operaton:asyncBefore="true" operaton:delegateExpression="${pushSendDelegate}">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R3/PT1M</operaton:failedJobRetryTimeCycle>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="title">Your order ${orderId} has shipped</operaton:inputParameter>
+          <operaton:inputParameter name="body">It is on its way and arrives in two to three days.</operaton:inputParameter>
+          <operaton:inputParameter name="data">
+            <operaton:map>
+              <operaton:entry key="orderId">${orderId}</operaton:entry>
+            </operaton:map>
+          </operaton:inputParameter>
+          <operaton:inputParameter name="tokens">${deviceTokens}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_toNotify</bpmn:incoming>
+      <bpmn:outgoing>Flow_toCheck</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="InvalidTokens" name="Invalid tokens?" default="Flow_none">
+      <bpmn:incoming>Flow_toCheck</bpmn:incoming>
+      <bpmn:outgoing>Flow_some</bpmn:outgoing>
+      <bpmn:outgoing>Flow_none</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="RemoveInvalidTokens" name="Remove invalid device tokens" operaton:delegateExpression="${deviceTokenCleanup}">
+      <bpmn:incoming>Flow_some</bpmn:incoming>
+      <bpmn:outgoing>Flow_cleaned</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="CustomerNotified" name="Customer notified">
+      <bpmn:incoming>Flow_cleaned</bpmn:incoming>
+      <bpmn:incoming>Flow_none</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_toNotify" sourceRef="OrderShipped" targetRef="SendShipmentNotification" />
+    <bpmn:sequenceFlow id="Flow_toCheck" sourceRef="SendShipmentNotification" targetRef="InvalidTokens" />
+    <bpmn:sequenceFlow id="Flow_some" name="yes" sourceRef="InvalidTokens" targetRef="RemoveInvalidTokens">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${pushInvalidCount &gt; 0}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_none" name="no" sourceRef="InvalidTokens" targetRef="CustomerNotified" />
+    <bpmn:sequenceFlow id="Flow_cleaned" sourceRef="RemoveInvalidTokens" targetRef="CustomerNotified" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="order-shipped">
+      <bpmndi:BPMNShape id="OrderShipped_di" bpmnElement="OrderShipped">
+        <dc:Bounds x="152" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="133" y="225" width="75" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="SendShipmentNotification_di" bpmnElement="SendShipmentNotification">
+        <dc:Bounds x="240" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="InvalidTokens_di" bpmnElement="InvalidTokens" isMarkerVisible="true">
+        <dc:Bounds x="395" y="175" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="380" y="145" width="80" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="RemoveInvalidTokens_di" bpmnElement="RemoveInvalidTokens">
+        <dc:Bounds x="510" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CustomerNotified_di" bpmnElement="CustomerNotified">
+        <dc:Bounds x="682" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="659" y="225" width="82" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_toNotify_di" bpmnElement="Flow_toNotify">
+        <di:waypoint x="188" y="200" /><di:waypoint x="240" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_toCheck_di" bpmnElement="Flow_toCheck">
+        <di:waypoint x="340" y="200" /><di:waypoint x="395" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_some_di" bpmnElement="Flow_some">
+        <di:waypoint x="445" y="200" /><di:waypoint x="510" y="200" />
+        <bpmndi:BPMNLabel><dc:Bounds x="468" y="182" width="18" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_none_di" bpmnElement="Flow_none">
+        <di:waypoint x="420" y="225" /><di:waypoint x="420" y="290" /><di:waypoint x="700" y="290" /><di:waypoint x="700" y="218" />
+        <bpmndi:BPMNLabel><dc:Bounds x="429" y="255" width="15" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_cleaned_di" bpmnElement="Flow_cleaned">
+        <di:waypoint x="610" y="200" /><di:waypoint x="682" y="200" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
