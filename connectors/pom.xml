@@ -69,6 +69,7 @@
     <module>zendesk</module>
     <module>kubernetes-job</module>
     <module>tika</module>
+    <module>push-notifications</module>
     <!-- extensions:end -->
   </modules>
 </project>

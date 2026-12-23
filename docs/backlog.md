@@ -24,7 +24,6 @@ Ordered by priority, highest first.
 | Kind | Extension | What and why | Source / reuse | Test approach |
 |---|---|---|---|---|
 | connector | esign | Send documents for e-signature with DocuSign (envelopes, recipients, templates) and correlate the signed/declined/voided events back into the process. | Fresh (DocuSign eSignature REST API) | WireMock and signed Connect event fixtures |
-| connector | push-notifications | Send mobile push notifications through Firebase Cloud Messaging (HTTP v1, service-account OAuth) and Apple Push Notification service (token auth), with invalid-token results returned to the process. | Fresh (FCM HTTP v1 and APNs REST APIs) | WireMock per provider |
 | plugin | task-events | Streams user task events (created, assigned, completed, deleted) after commit to task lists over Server-Sent Events, filtered by engine authorization. | Fresh | Embedded engine with an HTTP SSE client in the test |
 | connector | payments | Same payment operations for Adyen, Mollie and PayPal behind one provider-neutral model (amount, currency, reference, status), with signed notification webhooks correlated back. | Fresh (Adyen Java library MIT, mollie-api-java BSD-2-Clause, PayPal REST API) | WireMock per provider, sandbox-recorded responses |
 | connector | iso20022 | Generate SEPA credit transfer and direct debit files (pain.001, pain.008) and parse bank statements and notifications (camt.053, camt.054) into process variables, for reconciliation processes. | Fresh (prowide-iso20022, Apache-2.0) | Schema-validated fixture messages, embedded engine |

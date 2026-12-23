@@ -1,0 +1,22 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      push-notifications:
+        providers:
+          fcm:
+            provider: fcm
+            # in a real setup: the content of the service account key file, from a secret store
+            service-account-json: ${FCM_SERVICE_ACCOUNT_JSON:}
+            # WireMock from compose.yaml plays FCM and Google's OAuth2 endpoint; drop this line for the real service
+            test-base-url: ${FCM_TEST_BASE_URL:http://localhost:8091}

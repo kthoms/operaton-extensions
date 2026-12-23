@@ -1,0 +1,364 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.pushnotifications.provider;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.verification.LoggedRequest;
+import io.github.kthoms.operaton.connector.pushnotifications.CallBudget;
+import io.github.kthoms.operaton.connector.pushnotifications.PushMessage;
+import io.github.kthoms.operaton.connector.pushnotifications.PushNotificationsException;
+import io.github.kthoms.operaton.connector.pushnotifications.PushProviderConfig;
+import io.github.kthoms.operaton.connector.pushnotifications.PushSendException;
+import io.github.kthoms.operaton.connector.pushnotifications.TestSupport;
+import io.github.kthoms.operaton.connector.pushnotifications.TestSupport.MutableClock;
+import io.github.kthoms.operaton.connector.pushnotifications.TestSupport.RecordingSleeper;
+import io.github.kthoms.operaton.connector.pushnotifications.TokenResult;
+import io.github.kthoms.operaton.connector.pushnotifications.internal.Json;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/**
+ * APNs with token-based authentication against a protocol-level stub (WireMock). The stub is reached over HTTP/1.1: the
+ * JDK client cannot start HTTP/2 over cleartext for a POST, and {@code test-base-url} only allows cleartext loopback.
+ */
+class ApnsProviderTest {
+
+    static final String TOKEN = TestSupport.APNS_TOKEN;
+    static final String PATH = "/3/device/" + TOKEN;
+
+    static WireMockServer wireMock;
+
+    final MutableClock clock = new MutableClock();
+    final RecordingSleeper sleeper = new RecordingSleeper();
+
+    @BeforeAll
+    static void start() {
+        wireMock = TestSupport.wireMock();
+    }
+
+    @AfterAll
+    static void stop() {
+        wireMock.stop();
+    }
+
+    @BeforeEach
+    void stubs() {
+        wireMock.resetAll();
+        wireMock.stubFor(post(urlEqualTo(PATH))
+                .willReturn(aResponse().withStatus(200).withHeader("apns-id", "apns-assigned-id")));
+    }
+
+    PushProvider provider(Consumer<PushProviderConfig> tweak) {
+        PushProviderConfig config = TestSupport.apns(TestSupport.base(wireMock));
+        tweak.accept(config);
+        config.validate("apns");
+        return PushProviders.create("apns", config, clock, sleeper);
+    }
+
+    PushProvider provider() {
+        return provider(config -> {});
+    }
+
+    static PushMessage message(String... tokens) {
+        return new PushMessage(
+                null,
+                null,
+                "Shipped",
+                "Your order 4711 is on its way",
+                Map.of("orderId", "4711"),
+                List.of(tokens),
+                null);
+    }
+
+    static CallBudget budget() {
+        return CallBudget.starting(Duration.ofSeconds(120));
+    }
+
+    @Test
+    void sendsTheNotificationWithAnEs256Token() {
+        TokenResult result = provider().send(message(TOKEN), TOKEN, "collapse-1", budget());
+
+        assertThat(result.status()).isEqualTo(TokenResult.Status.SENT);
+        assertThat(result.messageId()).isEqualTo("apns-assigned-id");
+        LoggedRequest request =
+                wireMock.findAll(postRequestedFor(urlEqualTo(PATH))).get(0);
+        assertThat(request.getHeader("apns-topic")).isEqualTo(TestSupport.APNS_TOPIC);
+        assertThat(request.getHeader("apns-push-type")).isEqualTo("alert");
+        assertThat(request.getHeader("apns-collapse-id")).isEqualTo("collapse-1");
+        assertThat(request.getHeader("apns-id")).matches("[0-9a-f-]{36}");
+        String authorization = request.getHeader("authorization");
+        assertThat(authorization).startsWith("bearer ");
+        Map<String, Map<String, Object>> jwt =
+                TestSupport.verifiedJwt(authorization.substring(7), TestSupport.EC.getPublic(), "ES256");
+        assertThat(jwt.get("header")).containsEntry("alg", "ES256").containsEntry("kid", "ABC123DEFG");
+        assertThat(jwt.get("claims"))
+                .containsEntry("iss", "TEAM123456")
+                .containsEntry("iat", clock.instant().getEpochSecond());
+        Map<String, Object> payload = Json.readObject(request.getBodyAsString());
+        assertThat(payload).containsEntry("orderId", "4711");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> aps = (Map<String, Object>) payload.get("aps");
+        assertThat(aps.get("alert")).isEqualTo(Map.of("title", "Shipped", "body", "Your order 4711 is on its way"));
+    }
+
+    @Test
+    void theApnsIdIsTheSameForARetriedCall() {
+        PushProvider provider = provider();
+        provider.send(message(TOKEN), TOKEN, "collapse-1", budget());
+        provider.send(message(TOKEN), TOKEN, "collapse-1", budget());
+        provider.send(message(TOKEN), TOKEN, "collapse-2", budget());
+
+        List<LoggedRequest> requests = wireMock.findAll(postRequestedFor(urlEqualTo(PATH)));
+        assertThat(requests.get(0).getHeader("apns-id"))
+                .isEqualTo(requests.get(1).getHeader("apns-id"));
+        assertThat(requests.get(2).getHeader("apns-id"))
+                .isNotEqualTo(requests.get(0).getHeader("apns-id"));
+    }
+
+    @Test
+    void theProviderTokenIsReusedForFortyFourMinutesAndRenewedAfterFortyFive() {
+        PushProvider provider = provider();
+        provider.send(message(TOKEN), TOKEN, "k", budget());
+        clock.advance(Duration.ofMinutes(44));
+        provider.send(message(TOKEN), TOKEN, "k", budget());
+        clock.advance(Duration.ofMinutes(2));
+        provider.send(message(TOKEN), TOKEN, "k", budget());
+
+        List<LoggedRequest> requests = wireMock.findAll(postRequestedFor(urlEqualTo(PATH)));
+        assertThat(requests.get(1).getHeader("authorization"))
+                .isEqualTo(requests.get(0).getHeader("authorization"));
+        assertThat(requests.get(2).getHeader("authorization"))
+                .isNotEqualTo(requests.get(0).getHeader("authorization"));
+        assertThat(TestSupport.verifiedJwt(
+                                requests.get(2).getHeader("authorization").substring(7),
+                                TestSupport.EC.getPublic(),
+                                "ES256")
+                        .get("claims"))
+                .containsEntry("iat", clock.instant().getEpochSecond());
+    }
+
+    @Test
+    void goneIsAnInvalidTokenResult() {
+        wireMock.stubFor(post(urlEqualTo(PATH))
+                .willReturn(aResponse()
+                        .withStatus(410)
+                        .withBody("{\"reason\":\"Unregistered\",\"timestamp\":1700000000000}")));
+
+        TokenResult result = provider().send(message(TOKEN), TOKEN, "k", budget());
+
+        assertThat(result.status()).isEqualTo(TokenResult.Status.INVALID_TOKEN);
+        assertThat(result.errorCode()).isEqualTo("Unregistered");
+    }
+
+    @Test
+    void badDeviceTokenAndATokenForAnotherTopicAreInvalidTokenResults() {
+        for (String reason : List.of("BadDeviceToken", "DeviceTokenNotForTopic")) {
+            wireMock.stubFor(post(urlEqualTo(PATH))
+                    .willReturn(aResponse().withStatus(400).withBody("{\"reason\":\"" + reason + "\"}")));
+
+            TokenResult result = provider().send(message(TOKEN), TOKEN, "k", budget());
+
+            assertThat(result.status()).as(reason).isEqualTo(TokenResult.Status.INVALID_TOKEN);
+            assertThat(result.errorCode()).isEqualTo(reason);
+        }
+    }
+
+    @Test
+    void aTokenThatIsNoHexStringIsInvalidWithoutARequest() {
+        for (String bad : List.of("../../v1/evil", "zz".repeat(32), "ab", TOKEN + "?x=1")) {
+            TokenResult result = provider().send(message(bad), bad, "k", budget());
+            assertThat(result.status()).as(bad).isEqualTo(TokenResult.Status.INVALID_TOKEN);
+            assertThat(result.errorCode()).isEqualTo("BadDeviceToken");
+        }
+        assertThat(wireMock.getAllServeEvents()).isEmpty();
+    }
+
+    @Test
+    void anExpiredProviderTokenIsRenewedOnceAndThenTheSendSucceeds() {
+        wireMock.stubFor(post(urlEqualTo(PATH))
+                .inScenario("expiry")
+                .whenScenarioStateIs("Started")
+                .willSetStateTo("renewed")
+                .willReturn(aResponse().withStatus(403).withBody("{\"reason\":\"ExpiredProviderToken\"}")));
+        wireMock.stubFor(post(urlEqualTo(PATH))
+                .inScenario("expiry")
+                .whenScenarioStateIs("renewed")
+                .willReturn(aResponse().withStatus(200).withHeader("apns-id", "x")));
+
+        assertThat(provider().send(message(TOKEN), TOKEN, "k", budget()).status())
+                .isEqualTo(TokenResult.Status.SENT);
+        assertThat(wireMock.findAll(postRequestedFor(urlEqualTo(PATH)))).hasSize(2);
+    }
+
+    @Test
+    void anInvalidProviderTokenFailsTheCallWithoutKeyMaterial() {
+        wireMock.stubFor(post(urlEqualTo(PATH))
+                .willReturn(aResponse().withStatus(403).withBody("{\"reason\":\"InvalidProviderToken\"}")));
+
+        assertThatThrownBy(() -> provider().send(message(TOKEN), TOKEN, "k", budget()))
+                .isInstanceOfSatisfying(PushSendException.class, e -> {
+                    assertThat(e.isRetryable()).isFalse();
+                    assertThat(e.getHttpStatus()).isEqualTo(403);
+                    assertThat(e.getMessage())
+                            .contains("InvalidProviderToken")
+                            .doesNotContain("PRIVATE KEY")
+                            .doesNotContain(TOKEN);
+                });
+    }
+
+    @Test
+    void aRateLimitIsWaitedForWithinMaxRetryWaitAndOneSecondAboveItFails() {
+        wireMock.stubFor(post(urlEqualTo(PATH))
+                .inScenario("limit")
+                .whenScenarioStateIs("Started")
+                .willSetStateTo("open")
+                .willReturn(aResponse()
+                        .withStatus(429)
+                        .withHeader("Retry-After", "30")
+                        .withBody("{\"reason\":\"TooManyRequests\"}")));
+        wireMock.stubFor(post(urlEqualTo(PATH))
+                .inScenario("limit")
+                .whenScenarioStateIs("open")
+                .willReturn(aResponse().withStatus(200)));
+        assertThat(provider().send(message(TOKEN), TOKEN, "k", budget()).status())
+                .isEqualTo(TokenResult.Status.SENT);
+        assertThat(sleeper.waits()).containsExactly(Duration.ofSeconds(30));
+
+        wireMock.stubFor(post(urlEqualTo(PATH))
+                .willReturn(aResponse()
+                        .withStatus(503)
+                        .withHeader("Retry-After", "31")
+                        .withBody("{\"reason\":\"ServiceUnavailable\"}")));
+        wireMock.resetScenarios();
+        assertThatThrownBy(() -> provider().send(message(TOKEN), TOKEN, "k", budget()))
+                .isInstanceOfSatisfying(PushSendException.class, e -> {
+                    assertThat(e.isRetryable()).isTrue();
+                    assertThat(e.getMessage()).contains("max-retry-wait of 30 s");
+                });
+    }
+
+    @Test
+    void aServerErrorOutlastingTheAttemptsFailsRetryable() {
+        wireMock.stubFor(post(urlEqualTo(PATH))
+                .willReturn(aResponse().withStatus(500).withBody("{\"reason\":\"InternalServerError\"}")));
+
+        assertThatThrownBy(() -> provider().send(message(TOKEN), TOKEN, "k", budget()))
+                .isInstanceOfSatisfying(PushSendException.class, e -> {
+                    assertThat(e.isRetryable()).isTrue();
+                    assertThat(e.getHttpStatus()).isEqualTo(500);
+                });
+        assertThat(wireMock.findAll(postRequestedFor(urlEqualTo(PATH)))).hasSize(3);
+    }
+
+    @Test
+    void aStalledAnswerFailsWithinTheRequestTimeout() {
+        wireMock.stubFor(
+                post(urlEqualTo(PATH)).willReturn(aResponse().withStatus(200).withFixedDelay(6000)));
+        PushProvider provider = provider(config -> config.setRequestTimeout(Duration.ofMillis(500)));
+
+        long start = System.nanoTime();
+        assertThatThrownBy(() -> provider.send(message(TOKEN), TOKEN, "k", budget()))
+                .isInstanceOf(PushSendException.class);
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(4));
+    }
+
+    @Test
+    void anAnswerOverTheCapFails() {
+        wireMock.stubFor(post(urlEqualTo(PATH))
+                .willReturn(aResponse().withStatus(400).withBody("x".repeat(Http.MAX_BODY_BYTES + 1))));
+
+        assertThatThrownBy(() -> provider().send(message(TOKEN), TOKEN, "k", budget()))
+                .isInstanceOfSatisfying(
+                        PushSendException.class, e -> assertThat(e.getMessage()).contains("larger than"));
+    }
+
+    @Test
+    void theHostIsFixedByTheEnvironment() {
+        PushProviderConfig production = TestSupport.apns(null);
+        assertThat(new ApnsProvider("apns", production, clock, sleeper).endpoint())
+                .isEqualTo("https://api.push.apple.com");
+        PushProviderConfig sandbox = TestSupport.apns(null);
+        sandbox.setEnvironment("sandbox");
+        assertThat(new ApnsProvider("apns", sandbox, clock, sleeper).endpoint())
+                .isEqualTo("https://api.sandbox.push.apple.com");
+        PushProviderConfig other = TestSupport.apns(null);
+        other.setEnvironment("https://evil.example.com");
+        assertThatThrownBy(() -> other.validate("apns"))
+                .isInstanceOf(PushNotificationsException.class)
+                .hasMessageContaining("environment must be production or sandbox");
+    }
+
+    @Test
+    void anAnswerOverAnotherHttpVersionThanHttp2IsRefusedUnlessTheTestEndpointIsSet() {
+        java.net.http.HttpHeaders none = java.net.http.HttpHeaders.of(Map.of(), (a, b) -> true);
+        Http.Response http1 = new Http.Response(200, "", none, java.net.http.HttpClient.Version.HTTP_1_1);
+        Http.Response http2 = new Http.Response(200, "", none, java.net.http.HttpClient.Version.HTTP_2);
+        ApnsProvider production = new ApnsProvider("apns", TestSupport.apns(null), clock, sleeper);
+
+        production.requireHttp2(http2);
+        assertThatThrownBy(() -> production.requireHttp2(http1))
+                .isInstanceOfSatisfying(
+                        PushSendException.class, e -> assertThat(e.getMessage()).contains("HTTP/2 is required"));
+        new ApnsProvider("apns", TestSupport.apns(TestSupport.base(wireMock)), clock, sleeper).requireHttp2(http1);
+    }
+
+    @Test
+    void aKeyThatIsNotAnEcKeyStopsTheStartup() {
+        PushProviderConfig config = TestSupport.apns(null);
+        config.setPrivateKey(TestSupport.pem(TestSupport.RSA.getPrivate()));
+
+        assertThatThrownBy(() -> PushProviders.create("apns", config, clock, sleeper))
+                .isInstanceOf(PushNotificationsException.class)
+                .hasMessageContaining("private-key")
+                .hasMessageNotContaining("MIIE");
+        config.setPrivateKey("-----BEGIN PRIVATE KEY-----\nnot base64 !!!\n-----END PRIVATE KEY-----");
+        assertThatThrownBy(() -> PushProviders.create("apns", config, clock, sleeper))
+                .hasMessageContaining("not a valid EC private key");
+    }
+
+    @Test
+    void aPemInOneLineWithEscapedNewlinesIsRead() {
+        PushProviderConfig config = TestSupport.apns(TestSupport.base(wireMock));
+        config.setPrivateKey(TestSupport.pem(TestSupport.EC.getPrivate()).replace("\n", "\\n"));
+
+        assertThat(PushProviders.create("apns", config, clock, sleeper)
+                        .send(message(TOKEN), TOKEN, "k", budget())
+                        .status())
+                .isEqualTo(TokenResult.Status.SENT);
+    }
+
+    @Test
+    void reservedDataKeyAndOversizedPayloadAreRefusedBeforeAnyRequest() {
+        PushProvider provider = provider();
+        PushMessage reserved = new PushMessage(null, null, null, "b", Map.of("aps", "x"), List.of(TOKEN), null);
+        assertThatThrownBy(() -> provider.validate(reserved)).hasMessageContaining("'aps'");
+        PushMessage big = new PushMessage(null, null, null, "b", Map.of("k", "x".repeat(4100)), List.of(TOKEN), null);
+        assertThatThrownBy(() -> provider.validate(big)).hasMessageContaining("APNs limit of 4096");
+        assertThat(wireMock.getAllServeEvents()).isEmpty();
+    }
+
+    @Test
+    void headersCarryNoSecretsOtherThanTheBearerToken() {
+        provider().send(message(TOKEN), TOKEN, "k", budget());
+
+        LoggedRequest request =
+                wireMock.findAll(postRequestedFor(urlEqualTo(PATH))).get(0);
+        assertThat(request.getHeaders().getHeader("apns-topic").firstValue()).isEqualTo(TestSupport.APNS_TOPIC);
+        assertThat(request.getBodyAsString()).doesNotContain("PRIVATE KEY").doesNotContain("ABC123DEFG");
+    }
+}
