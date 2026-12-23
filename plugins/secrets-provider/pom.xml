@@ -29,7 +29,7 @@
   </modules>
 
   <properties>
-    <jackson.version>2.23.0</jackson.version>
+    <jackson.version>2.23.1</jackson.version>
     <wiremock.version>3.13.2</wiremock.version>
   </properties>
 

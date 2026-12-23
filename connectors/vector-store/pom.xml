@@ -32,7 +32,7 @@
     <!-- LangChain4j: embedding model API, OpenAI-compatible embeddings, document splitters, pgvector store -->
     <langchain4j.version>1.24.1</langchain4j.version>
     <!-- Jackson 2 line that LangChain4j ${langchain4j.version} is built with -->
-    <jackson.version>2.23.0</jackson.version>
+    <jackson.version>2.23.1</jackson.version>
   </properties>
 
   <dependencyManagement>

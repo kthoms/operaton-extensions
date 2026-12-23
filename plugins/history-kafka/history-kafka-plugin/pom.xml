@@ -21,7 +21,7 @@
 
   <properties>
     <kafka-clients.version>4.4.0</kafka-clients.version>
-    <jackson.version>2.23.0</jackson.version>
+    <jackson.version>2.23.1</jackson.version>
   </properties>
 
   <dependencyManagement>

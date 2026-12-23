@@ -31,7 +31,7 @@
   <properties>
     <!-- One Jackson 2 line for the connector: the engine's FEEL implementation brings jackson-module-scala,
          which refuses to load next to a newer jackson-databind -->
-    <jackson.version>2.23.0</jackson.version>
+    <jackson.version>2.23.1</jackson.version>
   </properties>
 
   <dependencyManagement>

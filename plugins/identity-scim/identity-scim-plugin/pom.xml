@@ -20,7 +20,7 @@
   <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/plugins/identity-scim</url>
 
   <properties>
-    <jackson.version>2.23.0</jackson.version>
+    <jackson.version>2.23.1</jackson.version>
   </properties>
 
   <dependencyManagement>
