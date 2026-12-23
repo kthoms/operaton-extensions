@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_key-connector-umlaut-pair" targetNamespace="http://operaton.org/extensions/stripe/test">
   <!-- Two Stripe connector writes in one job whose activity ids differ only in one Latin-1 letter; 0.2.0 sent both as operaton-<pi>-<job>-Zahlung_?-1 -->
   <bpmn:process id="key-connector-umlaut-pair" isExecutable="true" operaton:historyTimeToLive="P1D">

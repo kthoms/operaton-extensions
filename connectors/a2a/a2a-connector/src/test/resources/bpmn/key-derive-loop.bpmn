@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_key-derive-loop" targetNamespace="http://operaton.org/extensions/a2a/test">
   <!-- Loop back via a gateway, 3 passes, in one job -->
   <bpmn:process id="key-derive-loop" isExecutable="true" operaton:historyTimeToLive="P1D">
