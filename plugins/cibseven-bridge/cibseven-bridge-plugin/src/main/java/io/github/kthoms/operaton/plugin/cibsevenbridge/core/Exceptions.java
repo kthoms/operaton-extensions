@@ -4,11 +4,8 @@
  */
 package io.github.kthoms.operaton.plugin.cibsevenbridge.core;
 
-import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
-import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
@@ -23,7 +20,7 @@ import java.util.function.BiConsumer;
  * <p>An engine exception is a registered class or a subclass of one, wherever the subclass is declared: an unregistered
  * subclass maps to the nearest registered superclass, so an extension's own exception extending the engine's base
  * exception reaches the other side as the counterpart base exception with the original as its cause. Such a
- * <em>wrapper</em> is remembered (weakly, by identity): when it crosses back, the translation returns the identical
+ * <em>wrapper</em> is remembered (weakly, by identity: {@code ==}, never {@code equals}): when it crosses back, the translation returns the identical
  * original, so the extension's own type survives a round trip. A plain exception that merely has the original as its
  * cause is not a wrapper made here and is translated like any other. Every other exception (a plain
  * {@code RuntimeException}, a checked exception, one with no registered superclass) passes through unchanged and
@@ -59,11 +56,10 @@ public final class Exceptions {
             new CopyOnWriteArrayList<>();
 
     /** Wrappers made for an extension's own subclass, by wrapper identity: the original they stand for. */
-    private static final Map<RuntimeException, RuntimeException> OPERATON_WRAPPERS =
-            Collections.synchronizedMap(new WeakHashMap<>());
+    private static final WeakIdentityMap<RuntimeException, RuntimeException> OPERATON_WRAPPERS =
+            new WeakIdentityMap<>();
 
-    private static final Map<RuntimeException, RuntimeException> FOREIGN_WRAPPERS =
-            Collections.synchronizedMap(new WeakHashMap<>());
+    private static final WeakIdentityMap<RuntimeException, RuntimeException> FOREIGN_WRAPPERS = new WeakIdentityMap<>();
 
     private Exceptions() {}
 
@@ -143,7 +139,7 @@ public final class Exceptions {
     private static RuntimeException translate(
             RuntimeException source,
             Pair<?, ?> pair,
-            Map<RuntimeException, RuntimeException> wrappers,
+            WeakIdentityMap<RuntimeException, RuntimeException> wrappers,
             Factory factory) {
         RuntimeException result = (RuntimeException) factory.create(source, source.getMessage(), source);
         if (result == null) {

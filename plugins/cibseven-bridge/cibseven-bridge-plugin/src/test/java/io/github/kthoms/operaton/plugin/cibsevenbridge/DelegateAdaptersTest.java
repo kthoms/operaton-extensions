@@ -594,6 +594,44 @@ class DelegateAdaptersTest {
         assertThat(activeActivities(id)).containsExactly("wait");
     }
 
+    /** A subclass of the CIB seven BpmnError crosses as an Operaton BpmnError with the same code and message. */
+    @Test
+    void foreignBpmnErrorSubclassCrossesAsOperatonBpmnError() {
+        org.cibseven.bpm.engine.delegate.BpmnError thrown =
+                new reference.SubclassedBpmnErrorDelegate.PolicyRejected("rejected by policy");
+
+        RuntimeException crossed = io.github.kthoms.operaton.plugin.cibsevenbridge.core.Exceptions.toOperaton(thrown);
+
+        assertThat(crossed).isExactlyInstanceOf(org.operaton.bpm.engine.delegate.BpmnError.class);
+        org.operaton.bpm.engine.delegate.BpmnError operatonError = (org.operaton.bpm.engine.delegate.BpmnError) crossed;
+        assertThat(operatonError.getErrorCode()).isEqualTo("E1");
+        assertThat(operatonError.getMessage()).isEqualTo(thrown.getMessage());
+        assertThat(operatonError.getCause()).isSameAs(thrown);
+
+        deploy("error-subclass.bpmn", """
+                <process id="bpmnErrorSubclass" isExecutable="true">
+                  <startEvent id="start"/>
+                  <sequenceFlow id="f1" sourceRef="start" targetRef="work"/>
+                  <serviceTask id="work" camunda:class="reference.SubclassedBpmnErrorDelegate"/>
+                  <boundaryEvent id="onError" attachedToRef="work">
+                    <errorEventDefinition errorRef="E1" camunda:errorCodeVariable="code"
+                                          camunda:errorMessageVariable="message"/>
+                  </boundaryEvent>
+                  <sequenceFlow id="f2" sourceRef="work" targetRef="end"/>
+                  <endEvent id="end"/>
+                  <sequenceFlow id="f3" sourceRef="onError" targetRef="afterError"/>
+                  <userTask id="afterError"/>
+                </process>
+                """);
+
+        String id = runtime.startProcessInstanceByKey("bpmnErrorSubclass").getId();
+
+        assertThat(activeActivities(id)).containsExactly("afterError");
+        assertThat(runtime.getVariable(id, "code")).isEqualTo("E1");
+        assertThat(runtime.getVariable(id, "message")).isEqualTo(thrown.getMessage());
+        assertThat(runtime.createIncidentQuery().processInstanceId(id).count()).isZero();
+    }
+
     @Test
     void foreignBpmnErrorInAsyncMultiInstanceWithBoundaryAndRetries() {
         deploy("mi-error.bpmn", """

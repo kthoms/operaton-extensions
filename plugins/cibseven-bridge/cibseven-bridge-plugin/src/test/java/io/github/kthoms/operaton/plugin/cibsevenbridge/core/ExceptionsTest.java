@@ -110,6 +110,73 @@ class ExceptionsTest {
         assertThat(Exceptions.toForeign(wrapper)).isSameAs(original);
     }
 
+    /** Exceptions of a pair whose classes compare by message, as an exception with a value-based {@code equals} would. */
+    static class ValueEqualsOperaton extends RuntimeException {
+        ValueEqualsOperaton(String message, Throwable cause) {
+            super(message, cause);
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof ValueEqualsOperaton o && java.util.Objects.equals(getMessage(), o.getMessage());
+        }
+
+        @Override
+        public int hashCode() {
+            return java.util.Objects.hashCode(getMessage());
+        }
+    }
+
+    static class ValueEqualsForeign extends RuntimeException {
+        ValueEqualsForeign(String message, Throwable cause) {
+            super(message, cause);
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof ValueEqualsForeign o && java.util.Objects.equals(getMessage(), o.getMessage());
+        }
+
+        @Override
+        public int hashCode() {
+            return java.util.Objects.hashCode(getMessage());
+        }
+    }
+
+    /** The wrapper registry compares by identity: two wrappers that are equal by {@code equals} stay two entries. */
+    @Test
+    void wrappersAreKeptByIdentityNotByEquals() {
+        Exceptions.register(
+                ValueEqualsForeign.class,
+                ValueEqualsOperaton.class,
+                (source, message, cause) -> new ValueEqualsForeign(message, cause),
+                (source, message, cause) -> new ValueEqualsOperaton(message, cause));
+        class First extends ValueEqualsForeign {
+            First() {
+                super("same message", null);
+            }
+        }
+        class Second extends ValueEqualsForeign {
+            Second() {
+                super("same message", null);
+            }
+        }
+        First first = new First();
+        Second second = new Second();
+
+        RuntimeException firstWrapper = Exceptions.toOperaton(first);
+        RuntimeException secondWrapper = Exceptions.toOperaton(second);
+
+        assertThat(firstWrapper).isEqualTo(secondWrapper).isNotSameAs(secondWrapper);
+        assertThat(Exceptions.toForeign(firstWrapper)).isSameAs(first);
+        assertThat(Exceptions.toForeign(secondWrapper)).isSameAs(second);
+        // an equal exception that is no wrapper made here is translated, not unwrapped
+        ValueEqualsOperaton lookalike = new ValueEqualsOperaton("same message", null);
+        RuntimeException translated = Exceptions.toForeign(lookalike);
+        assertThat(translated).isExactlyInstanceOf(ValueEqualsForeign.class);
+        assertThat(translated.getCause()).isSameAs(lookalike);
+    }
+
     @Test
     void plainOperatonExceptionWithAForeignCauseIsNotUnwrapped() {
         ForeignEngineException foreignCause = new ForeignEngineException("cause", null);
