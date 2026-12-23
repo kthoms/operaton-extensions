@@ -42,9 +42,25 @@ Under construction: the properties arrive with the runtime.
 
 ## Compatibility
 
-Under construction. No CIB seven extension and no Operaton minor is verified yet; the claim, with the
-extension versions and the check date, is written here when the verification modules pass on every declared
-minor (2.0, 2.1, 2.2).
+Compatible with all Java extensions of the CIB seven Community Hub, checked on 2026-12-23 on Operaton 2.0, 2.1 and
+2.2 (each extension below runs its own verification test, in a real embedded engine, on every declared minor):
+
+<!-- verified-extensions:begin (kept equal to verified-extensions.txt by ReadmeClaimMatchesVerificationTest) -->
+- `org.cibseven.community.mail:cibseven-mail-core:2.2.0` (`MailVerificationTest`)
+- `org.cibseven.community.keycloak:cibseven-keycloak:2.2.1` (`KeycloakVerificationTest`)
+- `org.cibseven.community.data:cibseven-bpm-data:2.2.0` (`BpmDataVerificationTest`)
+- `org.cibseven.community.mockito:cibseven-mockito:2.2.0` (`MockitoVerificationTest`)
+- `org.cibseven.community.scenario:cibseven-platform-scenario-runner:2.0.0` (`ScenarioVerificationTest`)
+- `org.cibseven.community:cibseven-bpm-jgiven:2.2.0` (`JGivenVerificationTest`)
+- `org.cibseven.community.reactor:cibseven-reactor-core:2.2.0` (`ReactorVerificationTest`)
+- `org.cibseven.community.reactor:cibseven-reactor-spring-starter:2.2.0` (`ReactorVerificationTest`)
+- `org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-junit4-platform-7:2.2.0` (`ProcessTestCoverageVerificationTest`)
+- `org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-junit5-platform-7:2.2.0` (`ProcessTestCoverageVerificationTest`)
+- `org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-starter-platform-7:2.2.0` (`ProcessTestCoverageVerificationTest`)
+<!-- verified-extensions:end -->
+
+Not supported: none. An extension that cannot be made to pass is named here with its reason and the failing test
+output (`except <groupId:artifactId>: <reason>`), and `verified-extensions.txt` carries the same `except` line.
 
 ## Example
 

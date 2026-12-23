@@ -1,0 +1,17 @@
+# The CIB seven Community Hub extensions the bridge is verified with, one line per verified artifact:
+#   groupId:artifactId:version <VerificationTest class>
+# plus `except <groupId:artifactId> <reason>` for an extension that cannot be made to pass.
+# Kept equal to the README's Compatibility list, the cibseven-*.version properties of pom.xml and the
+# *VerificationTest classes by ReadmeClaimMatchesVerificationTest. The scout-extensions skill compares the hub's
+# released repositories with this file.
+org.cibseven.community.mail:cibseven-mail-core:2.2.0 MailVerificationTest
+org.cibseven.community.keycloak:cibseven-keycloak:2.2.1 KeycloakVerificationTest
+org.cibseven.community.data:cibseven-bpm-data:2.2.0 BpmDataVerificationTest
+org.cibseven.community.mockito:cibseven-mockito:2.2.0 MockitoVerificationTest
+org.cibseven.community.scenario:cibseven-platform-scenario-runner:2.0.0 ScenarioVerificationTest
+org.cibseven.community:cibseven-bpm-jgiven:2.2.0 JGivenVerificationTest
+org.cibseven.community.reactor:cibseven-reactor-core:2.2.0 ReactorVerificationTest
+org.cibseven.community.reactor:cibseven-reactor-spring-starter:2.2.0 ReactorVerificationTest
+org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-junit4-platform-7:2.2.0 ProcessTestCoverageVerificationTest
+org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-junit5-platform-7:2.2.0 ProcessTestCoverageVerificationTest
+org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-starter-platform-7:2.2.0 ProcessTestCoverageVerificationTest
