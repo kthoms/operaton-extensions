@@ -29,7 +29,7 @@ docker compose -f example/compose.yaml up -d --wait   # PostgreSQL on 5432, Wire
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo; front desk: alice / alice, bob / bob)
 ```
 
-The throwaway credentials are `operaton/operaton` (PostgreSQL), the Twilio account SID `AC00000000000000000000000000000000` and the auth token `demo-auth-token` from `application.yaml`. For real messages set `TWILIO_BASE_URL=https://api.twilio.com`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` and `SMS_CALLBACK_URL` (a public URL that reaches this application, for example through a tunnel).
+The throwaway credentials are `operaton/operaton` (PostgreSQL), the Twilio account SID `AC00000000000000000000000000000000` and the auth token `demo-auth-token` from `application.yaml`. For real messages set `TWILIO_BASE_URL=https://api.twilio.com`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` and `SMS_CALLBACK_URL` (a public URL that reaches this application's callback endpoint `/operaton-sms/callbacks/twilio`, for example through a tunnel). Let the tunnel or proxy forward only `POST /operaton-sms/callbacks/twilio`: a tunnel to the whole port also publishes Cockpit and Tasklist with the throwaway login `demo / demo`, and the processes it can start send real messages.
 
 ## Walkthrough
 

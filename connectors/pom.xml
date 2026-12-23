@@ -70,6 +70,7 @@
     <module>kubernetes-job</module>
     <module>tika</module>
     <module>n8n</module>
+    <module>push-notifications</module>
     <module>iso20022</module>
     <!-- extensions:end -->
   </modules>
