@@ -18,3 +18,8 @@ order:
   inbox: ./target/orders/inbox
   # the external task route writes the shipping labels here
   outbox: ./target/orders/outbox
+
+# The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
+# Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

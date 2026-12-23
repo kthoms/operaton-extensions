@@ -35,3 +35,8 @@ operaton:
             max-attempts: 5
             on-poison: dead-letter
             # default dead-letter target: the queue legacy.orders.dlq
+
+# The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
+# Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

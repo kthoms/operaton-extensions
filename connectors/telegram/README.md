@@ -146,7 +146,7 @@ A route says which update starts a process or correlates a message. The first ro
 operaton.extensions.connector.telegram:
   bots:
     approvals:
-      token: ${TELEGRAM_BOT_TOKEN}
+      token: ${TELEGRAM_BOT_TOKEN:}
       default-chat-id: -1001234567890
       inbound-mode: polling            # none (default), polling or webhook
   routes:

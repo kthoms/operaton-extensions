@@ -111,7 +111,7 @@ In `operaton.cfg.xml` (Spring XML) the maps are set as `<map>` of beans:
           <property name="host" value="localhost"/>
           <property name="database" value="vectors"/>
           <property name="user" value="vector"/>
-          <property name="password" value="${VECTOR_DB_PASSWORD}"/>
+          <property name="password" value="REPLACE-WITH-PASSWORD"/>
           <property name="dimension" value="768"/>
         </bean>
       </entry>
@@ -120,6 +120,7 @@ In `operaton.cfg.xml` (Spring XML) the maps are set as `<map>` of beans:
 </bean>
 ```
 
+`operaton.cfg.xml` is read by a plain Spring bean factory that never resolves `${...}` placeholders (`BeansConfigurationHelper` uses a bare `DefaultListableBeanFactory`): the `REPLACE-WITH-PASSWORD` value above is a literal placeholder to replace with the database password, not environment lookups. To keep the password out of the file, use the Spring Boot starter with the `${...:}` properties under [Configuration](#configuration), or set it from code.
 ### Shared engine / distribution
 
 Put `vector-store-connector.jar` and its dependencies (LangChain4j, the PostgreSQL driver, Jackson)
