@@ -190,5 +190,12 @@ class FacadeWriterTest {
         Map<String, Task> byId = service.byId();
         assertThat(byId.get("1")).isSameAs(one);
         assertThat(service.tags()).containsExactly("a", "b");
+        // a bridged element type converts each element to the type the signature names (an engine object may
+        // implement several mapped interfaces)
+        assertThat(gen.result.read("fixture/foreign/api/bridge/TaskServiceFacade.java"))
+                .contains("Bridge.toForeign(bridgeResult, List.class, Task.class)")
+                .contains("Bridge.toOperaton(tasks, List.class, fixture.operaton.api.Task.class)")
+                .contains("Bridge.toForeign(bridgeResult, Map.class, Task.class)")
+                .doesNotContain("Set.class"); // Set<String>: no bridged type, passed through unchanged
     }
 }

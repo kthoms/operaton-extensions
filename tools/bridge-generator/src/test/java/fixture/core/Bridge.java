@@ -96,6 +96,37 @@ public final class Bridge {
         return operatonType.cast(m.operatonCache.computeIfAbsent(foreign, m.toOperaton));
     }
 
+    /** A {@code List}/{@code Set} (elements) or {@code Map} (values) whose elements convert to {@code elementType}. */
+    public static synchronized <C> C toForeign(Object operaton, Class<C> kind, Class<?> elementType) {
+        return kind.cast(typedCollection(operaton, kind, e -> toForeign(e, elementType)));
+    }
+
+    public static synchronized <C> C toOperaton(Object foreign, Class<C> kind, Class<?> elementType) {
+        return kind.cast(typedCollection(foreign, kind, e -> toOperaton(e, elementType)));
+    }
+
+    private static Object typedCollection(Object value, Class<?> kind, Function<Object, Object> convert) {
+        if (value == null) {
+            return null;
+        }
+        if (kind == List.class && value instanceof List<?> list) {
+            List<Object> out = new ArrayList<>();
+            list.forEach(e -> out.add(convert.apply(e)));
+            return out;
+        }
+        if (kind == Set.class && value instanceof Set<?> set) {
+            Set<Object> out = new LinkedHashSet<>();
+            set.forEach(e -> out.add(convert.apply(e)));
+            return out;
+        }
+        if (kind == Map.class && value instanceof Map<?, ?> map) {
+            Map<Object, Object> out = new LinkedHashMap<>();
+            map.forEach((k, e) -> out.put(k, convert.apply(e)));
+            return out;
+        }
+        throw new IllegalArgumentException(value.getClass().getName() + " is not a " + kind.getName());
+    }
+
     private static Object convertCollection(Object value, Class<?> kind, boolean toForeign) {
         if (kind == List.class && value instanceof List<?> list) {
             List<Object> out = new ArrayList<>();

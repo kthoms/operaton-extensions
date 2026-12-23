@@ -390,7 +390,38 @@ final class Members {
                 return Optional.of(CodeBlock.of("$T.$L($L, $T.class)", bridge, bridgeMethod, expr, c));
             }
             if (COLLECTIONS.contains(c) && c.equals(fromErasure)) {
+                Optional<ClassName> element = bridgedElement(toType, names, toBounds);
+                if (element.isPresent()) {
+                    // the element type is known statically: each element converts to it, so an engine object
+                    // implementing several mapped interfaces (an execution is a DelegateExecution and a
+                    // ProcessInstance) converts to the one the signature names
+                    return Optional.of(CodeBlock.of(
+                            "$T.$L($L, $T.class, $T.class)", bridge, bridgeMethod, expr, c, element.get()));
+                }
                 return Optional.of(CodeBlock.of("$T.$L($L, $T.class)", bridge, bridgeMethod, expr, c));
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * The bridged class a {@code List<E>}/{@code Set<E>} element or a {@code Map<K, V>} value erases to
+     * ({@code ? extends E} and bounded type variables included), or empty when it is not a class of either platform
+     * (then the runtime converts each element by its own class).
+     */
+    static Optional<ClassName> bridgedElement(TypeName collection, NameMap names, Map<String, List<TypeName>> bounds) {
+        if (!(collection instanceof ParameterizedTypeName p)
+                || p.typeArguments().isEmpty()) {
+            return Optional.empty();
+        }
+        TypeName element = p.typeArguments().get(p.typeArguments().size() - 1);
+        if (element instanceof WildcardTypeName w && !w.lowerBounds().isEmpty()) {
+            return Optional.empty(); // ? super E: the elements may be of any supertype
+        }
+        if (erasure(element, bounds) instanceof ClassName c) {
+            String internal = internalName(c);
+            if (names.isForeign(internal) || names.isOperaton(internal)) {
+                return Optional.of(c);
             }
         }
         return Optional.empty();

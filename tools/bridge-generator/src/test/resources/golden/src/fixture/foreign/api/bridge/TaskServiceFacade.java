@@ -32,7 +32,7 @@ public final class TaskServiceFacade implements TaskService, Adapter<fixture.ope
     public Map<String, Task> byId() {
         try {
             Object bridgeResult = this.delegate.byId();
-            return (Map<String, Task>) (Bridge.toForeign(bridgeResult, Map.class));
+            return (Map<String, Task>) (Bridge.toForeign(bridgeResult, Map.class, Task.class));
         } catch (RuntimeException bridgeError) {
             throw Exceptions.toForeign(bridgeError);
         }
@@ -84,7 +84,7 @@ public final class TaskServiceFacade implements TaskService, Adapter<fixture.ope
     public List<Task> findAll(List<String> ids) {
         try {
             Object bridgeResult = this.delegate.findAll(ids);
-            return (List<Task>) (Bridge.toForeign(bridgeResult, List.class));
+            return (List<Task>) (Bridge.toForeign(bridgeResult, List.class, Task.class));
         } catch (RuntimeException bridgeError) {
             throw Exceptions.toForeign(bridgeError);
         }
@@ -103,7 +103,7 @@ public final class TaskServiceFacade implements TaskService, Adapter<fixture.ope
     @Override
     public void saveAll(List<Task> tasks) {
         try {
-            this.delegate.saveAll(Bridge.toOperaton(tasks, List.class));
+            this.delegate.saveAll(Bridge.toOperaton(tasks, List.class, fixture.operaton.api.Task.class));
         } catch (RuntimeException bridgeError) {
             throw Exceptions.toForeign(bridgeError);
         }

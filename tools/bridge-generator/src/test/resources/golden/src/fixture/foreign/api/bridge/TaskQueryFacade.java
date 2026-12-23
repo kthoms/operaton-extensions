@@ -56,7 +56,7 @@ public final class TaskQueryFacade implements TaskQuery, Adapter<fixture.operato
     public List<Task> list() {
         try {
             Object bridgeResult = this.delegate.list();
-            return (List<Task>) (Bridge.toForeign(bridgeResult, List.class));
+            return (List<Task>) (Bridge.toForeign(bridgeResult, List.class, Task.class));
         } catch (RuntimeException bridgeError) {
             throw Exceptions.toForeign(bridgeError);
         }

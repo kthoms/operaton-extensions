@@ -122,7 +122,11 @@ the smallest set of types the output needs, from the API and `--references`, ins
 - **Facades.** Every method body runs in `try { ... } catch (RuntimeException e) { throw
   Exceptions.toForeign(e); }`. Arguments are converted to Operaton, results to the foreign type:
   - a bridged type with `Bridge.toOperaton/toForeign(value, Type.class)`; `List`, `Set` and `Map` element by
-    element;
+    element: with `Bridge.toOperaton/toForeign(value, List.class, Element.class)` when the element (map value)
+    type is a bridged class (`List<ProcessInstance>`, `Map<String, Task>`, `? extends E` and bounded type
+    variables included), so an engine object implementing several mapped interfaces (an execution entity is a
+    `DelegateExecution` and a `ProcessInstance`) converts to the type the signature names; otherwise by each
+    element's runtime class;
   - a type of neither platform passes through when its erasure is the same on both sides (`String`, `int`);
   - an `Object` slot (`Object`, an unbounded wildcard or type variable of the method or of the facade's
     class, and a `List`, `Set`, `Map` or `Collection` of those, raw or parameterized, map keys included) is
