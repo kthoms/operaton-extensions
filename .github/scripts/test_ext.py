@@ -1267,6 +1267,10 @@ class BuildSelectionTest(unittest.TestCase):
              ["connectors/s3"], ["connectors/s3"]),
             ("a header next to a shared code change", {pom: header, "parent/pom.xml": lambda t: t + "\n<x/>\n"},
              every, every),
+            # a module-only aggregator edit that selects an existing extension is a build input the marker must see
+            ("a header next to a re-registered module", {pom: header, "connectors/pom.xml": lambda t: t.replace(
+                "    <module>s3</module>\n", "").replace("    <!-- extensions:end -->", "    <module>s3</module>\n    <!-- extensions:end -->")},
+             ["connectors/s3"], ["connectors/s3"]),
         ]
         for name, edits, without, with_marker in cases:
             with self.subTest(name):

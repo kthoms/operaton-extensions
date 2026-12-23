@@ -219,9 +219,12 @@ $(printf '%s\n' "$ALL_EXTENSIONS" | grep -E '^plugins/[^/]+-bridge$' || true)" ;
       modules="$(aggregator_modules "$f")" || rc=$?
       if [ "$rc" -eq 0 ]; then
         echo "$f: only <module> lines changed: selecting the registered extensions among them (none for a deleted one)" >&2
+        counted=false
         while IFS= read -r m; do
           [ -n "$m" ] || continue
           if grep -qxF -- "${m:1}" <<<"$ALL_EXTENSIONS"; then
+            # it selects a build, so [skip-build] must see it (re-registering an existing extension changes no file of it)
+            [ "$counted" = true ] || { BUILD_FILES+=("$f"); counted=true; }
             SELECTED="$SELECTED
 ${m:1}"
           elif [ "${m:0:1}" = + ]; then # a module path to nowhere, or to a folder that is no extension
