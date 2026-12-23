@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**26 plugins · 54 connectors · 11 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
+**26 plugins · 55 connectors · 11 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -70,6 +70,7 @@ yet shows its status, "Incubating".
 | [Google Cloud Storage Connector](connectors/gcs/README.md) | Uploads, downloads, lists, copies and deletes objects and creates signed URLs on Google Cloud Storage from BPMN processes. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Google Workspace connector](connectors/google-workspace/README.md) | Reads and writes Google Sheets, manages Google Drive files and sends Gmail from BPMN service tasks, with a service account. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 | [HubSpot connector](connectors/hubspot/README.md) | Creates, updates, upserts, reads and searches HubSpot CRM objects (contacts, companies, deals) and associates them from BPMN service tasks, with a private-app access token and rate-limit aware retries. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [ISO 20022 connector](connectors/iso20022/README.md) | Generate SEPA credit transfer and direct debit files (pain.001, pain.008) and parse bank statements and notifications (camt.053, camt.054) into process variables, for payment-run and reconciliation processes. | 2.0, 2.1, 2.2 | Incubating |
 | [JDBC connector](connectors/jdbc/README.md) | Run parameterised SQL queries and updates against relational databases from BPMN processes. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Jira connector](connectors/jira/README.md) | Creates, reads, updates, searches, transitions, comments on and assigns Jira issues (Jira Cloud and Data Center) from BPMN processes. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 | [JMS connector](connectors/jms/README.md) | Jakarta Messaging (JMS 3.x) for Operaton processes, independent of the broker: send to queues and topics after the engine transaction committed, request/reply over a temporary queue, and listeners that start processes or correlate messages and commit the JMS session only after the engine call succeeded. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
