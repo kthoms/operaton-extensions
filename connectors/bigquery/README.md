@@ -228,7 +228,7 @@ Docker is required: the tests start the BigQuery emulator `ghcr.io/goccy/bigquer
 
 **Design notes and best-guess decisions.**
 
-- This is a connector, not an engine plugin: it uses the public Operaton API (`ConnectorProvider`, `JavaDelegate`, `ProcessEnginePlugin` as the hook for configuration) and a few engine internals, all listed under [Internal API](#internal-api). The delegates and connectors find their connections through the plugin registered in the running engine.
+- This is a connector, not an engine plugin: it uses the public Operaton API (`ConnectorProvider`, `JavaDelegate`) and a few engine internals, among them the whitelisted plugin interface `ProcessEnginePlugin` as the hook for configuration, all listed under [Internal API](#internal-api). The delegates and connectors find their connections through the plugin registered in the running engine.
 - Queries are named in the configuration and inline SQL is off by default. The brief said "parameterised query, named parameters only"; whether SQL may come from a variable was undecided, so the safe default is "no".
 - The connector retries requests itself instead of using the client library's retry (which did not retry job creation in our fixtures), under one deadline (`max-call-duration`); it polls job state on its own and cancels on timeout.
 - Result rows are read with `jobs.getQueryResults` page by page (at most 10000 rows per request, a cap of the answer text of all pages together, see [Result rows](#result-rows)) instead of the client's `TableResult`, which needs the job's destination table.
@@ -249,7 +249,7 @@ Known limits, each with its way around:
 
 ### Internal API
 
-The connector uses the public Operaton API (`ConnectorProvider`, `JavaDelegate`, `ProcessEnginePlugin`) and the engine internals below: the plugin base class and the engine configuration (configuration and lookup of the registry), the job executor (lock time warning), and the derivation of the idempotency key of a call inside an engine job (`internal/CallContext`). `CallContextKeyEngineTest` drives the key derivation, and the engine tests (`EmulatorEngineTest`, `CredentialsStartupTest`, `SharedEnginePluginTest`) the others in an embedded engine; the build runs them against every declared Operaton minor:
+The connector uses the public Operaton API (`ConnectorProvider`, `JavaDelegate`) and the engine internals below, among them the whitelisted plugin interface `ProcessEnginePlugin`: the plugin base class and the engine configuration (configuration and lookup of the registry), the job executor (lock time warning), and the derivation of the idempotency key of a call inside an engine job (`internal/CallContext`). `CallContextKeyEngineTest` drives the key derivation, and the engine tests (`EmulatorEngineTest`, `CredentialsStartupTest`, `SharedEnginePluginTest`) the others in an embedded engine; the build runs them against every declared Operaton minor:
 
 | Type (`org.operaton.bpm.engine.impl…`) | Used for |
 |---|---|
