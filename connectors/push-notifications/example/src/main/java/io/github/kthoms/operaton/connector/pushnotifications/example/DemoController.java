@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * The entry point of the demo: the shop's device register and the order system are plain beans, so this controller lets
@@ -39,13 +40,13 @@ public class DemoController {
     @PostMapping("/devices")
     @ResponseStatus(HttpStatus.CREATED)
     public Map<String, Object> registerDevice(@RequestBody DeviceRegistration registration) {
-        if (registration.customer() == null
-                || registration.customer().isBlank()
-                || registration.token() == null
-                || registration.token().isBlank()) {
-            throw new IllegalArgumentException("customer and token are required");
+        try {
+            deviceTokens.register(registration.customer(), registration.token());
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        } catch (DeviceTokens.RegisterRefusedException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, e.getMessage());
         }
-        deviceTokens.register(registration.customer(), registration.token());
         return Map.of("customer", registration.customer(), "devices", deviceTokens.of(registration.customer()));
     }
 

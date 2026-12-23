@@ -225,7 +225,11 @@ class FcmProviderTest {
                 .isInstanceOfSatisfying(PushSendException.class, e -> {
                     assertThat(e.isRetryable()).isFalse();
                     assertThat(e.getHttpStatus()).isEqualTo(400);
-                    assertThat(e.getMessage()).contains("INVALID_ARGUMENT").doesNotContain(TOKEN);
+                    assertThat(e.getMessage())
+                            .contains("INVALID_ARGUMENT")
+                            .doesNotContain(TOKEN)
+                            .doesNotContain("Invalid value at")
+                            .doesNotContain("message.data");
                 });
     }
 

@@ -8,6 +8,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
@@ -26,8 +27,10 @@ import org.operaton.bpm.engine.runtime.ProcessInstance;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.http.HttpStatus;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.web.server.ResponseStatusException;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -113,6 +116,27 @@ class OrderShippedIT {
         assertThat(FCM.findAll(requestsTo("phone-carla")).get(0).getBodyAsString())
                 .contains("Your order A-1001 has shipped")
                 .contains("\"orderId\":\"A-1001\"");
+    }
+
+    @Test
+    void theRegisterRefusesBadInputAndTooManyDevices() {
+        assertThatThrownBy(() -> demo.registerDevice(new DemoController.DeviceRegistration("bad customer!", "t")))
+                .isInstanceOfSatisfying(
+                        ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+        assertThatThrownBy(() -> demo.registerDevice(new DemoController.DeviceRegistration("gina", "has space")))
+                .isInstanceOfSatisfying(
+                        ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+        for (int i = 0; i < DeviceTokens.MAX_TOKENS_PER_CUSTOMER; i++) {
+            demo.registerDevice(new DemoController.DeviceRegistration("gina", "phone-gina-" + i % 10));
+        }
+        demo.registerDevice(new DemoController.DeviceRegistration("gina", "phone-gina-0"));
+        assertThat(demo.devices("gina")).hasSize(DeviceTokens.MAX_TOKENS_PER_CUSTOMER);
+        assertThatThrownBy(() -> demo.registerDevice(new DemoController.DeviceRegistration("gina", "one-too-many")))
+                .isInstanceOfSatisfying(
+                        ResponseStatusException.class,
+                        e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
     }
 
     @Test

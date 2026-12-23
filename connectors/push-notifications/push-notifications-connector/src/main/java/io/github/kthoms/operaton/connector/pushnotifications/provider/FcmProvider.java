@@ -268,6 +268,15 @@ public final class FcmProvider implements PushProvider {
             errorCode = status;
         }
         String reason = http.quote(message);
+        if (!reason.isEmpty()) {
+            // Google's free text can echo request fields (title, body, data), i.e. personal data: never in the
+            // exception text, which becomes the incident; the status and the error code say what failed
+            LOG.debug(
+                    "FCM error text for push provider configuration '{}' (HTTP {}): {}",
+                    name,
+                    response.status(),
+                    reason);
+        }
         if ("UNREGISTERED".equals(errorCode)
                 || (response.status() == 400 && "INVALID_ARGUMENT".equals(status) && tokenViolation)) {
             return TokenResult.invalid(token, errorCode, reason);
@@ -275,7 +284,7 @@ public final class FcmProvider implements PushProvider {
         throw new PushSendException(
                 "FCM rejected the notification of push provider configuration '" + name + "' with HTTP "
                         + response.status() + (errorCode == null ? "" : " " + errorCode)
-                        + (reason.isEmpty() ? "" : ": " + reason),
+                        + (status == null || status.equals(errorCode) ? "" : " (" + http.quote(status) + ")"),
                 ID,
                 response.status(),
                 false);

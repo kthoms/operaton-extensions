@@ -145,6 +145,8 @@ The lists are `java.util.ArrayList` values (stored by the engine as serialized J
 
 ### Failures and incidents
 
+The exception text of an FCM rejection carries the HTTP status, the FCM error code and the status, never Google's free-text message (it can echo the notification's title, body or data, which may be personal data); the connector logs that message at DEBUG only. APNs failures carry only APNs' `reason` code.
+
 A failure that is not a per-token result throws, so the job fails, is retried by the engine's retry cycle (`operaton:failedJobRetryTimeCycle`) and ends in an incident when the retries are used up. Make the send task `asyncBefore` so that the retries and the incident belong to it:
 
 - **429 and 5xx** (500, 502, 503, 504): the connector retries inside the call up to `max-attempts`, waiting the provider's `Retry-After` (whole seconds or an HTTP date; a date in the past means no wait; a negative or unparseable value is logged at WARN) or 1 s, 2 s, 4 s without it. A `Retry-After` longer than `max-retry-wait`, or a wait that would pass `max-call-duration`, fails the call at once instead of sleeping on the job thread. The message names the status and the limit.

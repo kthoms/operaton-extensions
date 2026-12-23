@@ -28,11 +28,13 @@ FCM_TEST_BASE_URL=http://localhost:8091 ./mvnw -pl example spring-boot:run   # t
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo); /demo and /engine-rest on the same port, see the walkthrough
 ```
 
+The example listens on loopback only (`server.address: ${SERVER_ADDRESS:127.0.0.1}`): `/engine-rest` and `/demo` have no authentication, so set `SERVER_ADDRESS` only on a network you trust.
+
 The throwaway credentials are `operaton/operaton` (PostgreSQL). `test-base-url` is empty by default, so the example talks to the real FCM and needs `FCM_SERVICE_ACCOUNT_JSON`, the content of your Firebase service account key file; without it the startup fails. The offline demo sets `FCM_TEST_BASE_URL=http://localhost:8091` as shown above (`compose.yaml` only starts WireMock, it does not set the variable): with that and no `FCM_SERVICE_ACCOUNT_JSON` the example generates a throwaway service account key at startup (`DemoCredentials`) that only the WireMock stand-in accepts. Never set `FCM_TEST_BASE_URL` together with a real key: the test endpoint replaces Google's hosts, the OAuth2 endpoint included.
 
 ## Walkthrough
 
-The shop's device register and the order system are plain beans, so `DemoController` (`/demo`, unauthenticated, local runs only) exposes them; the register is in memory and empty after every start, so register devices first. The engine REST API (`/engine-rest`, from `operaton-bpm-spring-boot-starter-rest`) and Cockpit run on the same port (`http://localhost:8080`).
+The shop's device register and the order system are plain beans, so `DemoController` (`/demo`, unauthenticated, local runs only; it refuses a customer id outside `[A-Za-z0-9._-]{1,64}`, a token over 4096 characters or with whitespace, more than 10 devices per customer and more than 1000 customers, with 400 or 409; a real shop authenticates these endpoints) exposes them; the register is in memory and empty after every start, so register devices first. The engine REST API (`/engine-rest`, from `operaton-bpm-spring-boot-starter-rest`) and Cockpit run on the same port (`http://localhost:8080`).
 
 Happy path: register two devices for carla (`stale-tablet-carla` is answered with `UNREGISTERED` by the WireMock mapping), then ship her order.
 
