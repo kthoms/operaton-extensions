@@ -239,14 +239,23 @@ class DocusignConnectHandlerTest extends AbstractEngineTest {
     }
 
     @Test
-    void aToleranceOfZeroTurnsTheReplayCheckOff() {
+    void aToleranceOfZeroWithTheAllowReplayOptInTurnsTheReplayCheckOff() {
         plugin.getConfig().setConnectTolerance(Duration.ZERO);
+        plugin.getConfig().setConnectAllowReplay(true);
         handler = new DocusignConnectHandler(
                 engine.getRuntimeService(), engine.getHistoryService(), plugin.getConfig(), clock);
         waiting(ENVELOPE);
         assertThat(deliver(HMAC_KEY, TestSupport.event("envelope-completed", ENVELOPE, "2020-01-01T00:00:00Z"))
                         .status())
                 .isEqualTo(200);
+    }
+
+    @Test
+    void aToleranceOfZeroWithoutTheOptInRefusesTheHandler() {
+        plugin.getConfig().setConnectTolerance(Duration.ZERO);
+        assertThatThrownBy(() -> new DocusignConnectHandler(
+                        engine.getRuntimeService(), engine.getHistoryService(), plugin.getConfig(), clock))
+                .hasMessageContaining("set connect.allow-replay=true");
     }
 
     @Test
@@ -280,6 +289,40 @@ class DocusignConnectHandlerTest extends AbstractEngineTest {
                 .isEqualTo(400);
         // deeply nested JSON is refused by the parser's depth cap, not a stack overflow
         assertThat(deliver(HMAC_KEY, "[".repeat(10_000)).status()).isEqualTo(400);
+    }
+
+    @Test
+    void anEngineFailureInTheCorrelationIsA500AndNothingIsCommitted() {
+        engine.getRepositoryService()
+                .createDeployment()
+                .addModelInstance(
+                        "failing.bpmn",
+                        Bpmn.createExecutableProcess("failingAfterWait")
+                                .operatonHistoryTimeToLive(1)
+                                .startEvent()
+                                .intermediateCatchEvent("waitFailing")
+                                .message("docusign-envelope-completed")
+                                .serviceTask("syncStep") // no asyncBefore: runs inside the correlation
+                                .operatonExpression("${noSuchBean.run()}")
+                                .endEvent()
+                                .done())
+                .deploy();
+        ProcessInstance instance = engine.getRuntimeService()
+                .startProcessInstanceByKey("failingAfterWait", Map.of("docusignEnvelopeId", ENVELOPE));
+
+        DocusignConnectHandler.Response response =
+                deliver(HMAC_KEY, TestSupport.event("envelope-completed", ENVELOPE, now()));
+
+        assertThat(response.status()).isEqualTo(500);
+        assertThat(response.body()).contains("engine_failure");
+        // rolled back: the instance still waits, and the status was not set
+        assertThat(engine.getRuntimeService()
+                        .createEventSubscriptionQuery()
+                        .processInstanceId(instance.getId())
+                        .count())
+                .isEqualTo(1);
+        assertThat(engine.getRuntimeService().getVariable(instance.getId(), "docusignEnvelopeStatus"))
+                .isNull();
     }
 
     @Test

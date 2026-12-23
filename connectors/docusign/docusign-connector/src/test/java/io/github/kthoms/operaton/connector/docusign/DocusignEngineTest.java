@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.connector.docusign;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
@@ -105,6 +106,17 @@ class DocusignEngineTest extends AbstractEngineTest {
         DocusignConnectHandler.Response response = plugin.connectHandler()
                 .handle(Map.of("X-DocuSign-Signature-1", List.of(TestSupport.sign(TestSupport.HMAC_KEY, body))), body);
         assertThat(response.status()).isEqualTo(200);
+        // the download is asyncBefore: it runs in its own job, never inside DocuSign's Connect request
+        assertThat(server.findAll(
+                        getRequestedFor(urlPathEqualTo(api("/envelopes/" + ENVELOPE + "/documents/combined")))))
+                .isEmpty();
+        Job download = engine.getManagementService()
+                .createJobQuery()
+                .processInstanceId(instance.getId())
+                .activityId("download")
+                .singleResult();
+        assertThat(download).isNotNull();
+        engine.getManagementService().executeJob(download.getId());
 
         HistoricProcessInstance finished = engine.getHistoryService()
                 .createHistoricProcessInstanceQuery()
@@ -129,6 +141,38 @@ class DocusignEngineTest extends AbstractEngineTest {
                         .singleResult()
                         .getValue())
                 .isEqualTo((long) pdf.length);
+    }
+
+    @Test
+    void aFailingDownloadAfterTheConnectEventIsAJobFailureNotAFailedConnectAnswer() {
+        stubCreate();
+        server.stubFor(get(urlPathEqualTo(api("/envelopes/" + ENVELOPE + "/documents/combined")))
+                .willReturn(aResponse().withStatus(400).withBody("{\"errorCode\":\"BROKEN\"}")));
+        FailOnceDelegate.CALLS.set(1);
+        ProcessInstance instance = start();
+        runJob(instance);
+        byte[] body = TestSupport.event(
+                        "envelope-completed", ENVELOPE, Instant.now().toString())
+                .getBytes(StandardCharsets.UTF_8);
+
+        DocusignConnectHandler.Response response = plugin.connectHandler()
+                .handle(Map.of("X-DocuSign-Signature-1", List.of(TestSupport.sign(TestSupport.HMAC_KEY, body))), body);
+
+        assertThat(response.status()).isEqualTo(200);
+        Job download = engine.getManagementService()
+                .createJobQuery()
+                .processInstanceId(instance.getId())
+                .activityId("download")
+                .singleResult();
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> engine.getManagementService().executeJob(download.getId()))
+                .hasStackTraceContaining("DocuSign answered 400 BROKEN");
+        Job failed = engine.getManagementService()
+                .createJobQuery()
+                .jobId(download.getId())
+                .singleResult();
+        assertThat(failed.getRetries()).isEqualTo(2);
+        assertThat(failed.getExceptionMessage()).contains("DocuSign answered 400");
     }
 
     @Test

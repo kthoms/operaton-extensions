@@ -77,7 +77,7 @@
     <bpmn:sequenceFlow id="flow_declined" sourceRef="declined" targetRef="endDeclined"/>
     <bpmn:sequenceFlow id="flow_voided" sourceRef="voided" targetRef="endVoided"/>
     <bpmn:sequenceFlow id="flow_timeout" sourceRef="timeout" targetRef="voidEnvelope"/>
-    <bpmn:serviceTask id="download" name="Download signed contract"
+    <bpmn:serviceTask id="download" name="Download signed contract" operaton:asyncBefore="true"
                       operaton:class="io.github.kthoms.operaton.connector.docusign.delegate.DownloadSignedDocumentDelegate">
       <bpmn:extensionElements>
         <operaton:inputOutput>

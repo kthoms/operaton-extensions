@@ -39,7 +39,9 @@ public class DocusignProperties {
     private Duration maxCallDuration = Duration.ofMinutes(2);
     private int maxRetries = 2;
     private Duration maxRetryWait = Duration.ofSeconds(10);
+    private Duration retryDelay = Duration.ofMillis(500);
     private long maxDocumentBytes = DocusignConfig.DEFAULT_MAX_DOCUMENT_BYTES;
+    private int stringVariableLimit = DocusignConfig.DEFAULT_STRING_VARIABLE_LIMIT;
     private final Connect connect = new Connect();
 
     /** The Connect webhook settings. */
@@ -51,6 +53,7 @@ public class DocusignProperties {
 
         private List<String> hmacKeys = new ArrayList<>();
         private Duration tolerance = Duration.ofHours(24);
+        private boolean allowReplay;
         private int maxBodyBytes = DocusignConfig.DEFAULT_CONNECT_MAX_BODY_BYTES;
         private String messagePrefix = "docusign-envelope-";
         private String envelopeIdVariable = "docusignEnvelopeId";
@@ -86,6 +89,14 @@ public class DocusignProperties {
 
         public void setTolerance(Duration tolerance) {
             this.tolerance = tolerance;
+        }
+
+        public boolean isAllowReplay() {
+            return allowReplay;
+        }
+
+        public void setAllowReplay(boolean allowReplay) {
+            this.allowReplay = allowReplay;
         }
 
         public int getMaxBodyBytes() {
@@ -249,6 +260,22 @@ public class DocusignProperties {
         this.maxDocumentBytes = maxDocumentBytes;
     }
 
+    public Duration getRetryDelay() {
+        return retryDelay;
+    }
+
+    public void setRetryDelay(Duration retryDelay) {
+        this.retryDelay = retryDelay;
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
+    }
+
     public Connect getConnect() {
         return connect;
     }
@@ -275,9 +302,12 @@ public class DocusignProperties {
         config.setMaxCallDuration(maxCallDuration);
         config.setMaxRetries(maxRetries);
         config.setMaxRetryWait(maxRetryWait);
+        config.setRetryDelay(retryDelay);
         config.setMaxDocumentBytes(maxDocumentBytes);
+        config.setStringVariableLimit(stringVariableLimit);
         config.setConnectHmacKeys(connect.hmacKeys);
         config.setConnectTolerance(connect.tolerance);
+        config.setConnectAllowReplay(connect.allowReplay);
         config.setConnectMaxBodyBytes(connect.maxBodyBytes);
         config.setMessagePrefix(connect.messagePrefix);
         config.setEnvelopeIdVariable(connect.envelopeIdVariable);

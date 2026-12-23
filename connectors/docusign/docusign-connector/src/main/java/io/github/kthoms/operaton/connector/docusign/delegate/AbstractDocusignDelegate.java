@@ -7,15 +7,18 @@ package io.github.kthoms.operaton.connector.docusign.delegate;
 import io.github.kthoms.operaton.connector.docusign.DocusignClient;
 import io.github.kthoms.operaton.connector.docusign.DocusignException;
 import io.github.kthoms.operaton.connector.docusign.DocusignPlugin;
+import io.github.kthoms.operaton.connector.docusign.internal.LongText;
 import java.util.Locale;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
+import org.operaton.bpm.engine.impl.context.Context;
 
 /**
  * Base of the DocuSign delegates. Parameters are read from the service task's <em>input parameters</em> ({@code
  * operaton:inputOutput}), which the engine makes local variables of the task; results are written as process
  * variables named {@code <resultPrefix><Name>} (default prefix {@code docusign}: {@code docusignEnvelopeId}, {@code
- * docusignStatus}, ...). A failure fails the job: the engine retries it and raises an incident when the retries are
+ * docusignStatus}, ...). Every text from DocuSign is stored through {@link LongText}: a text longer than {@code
+ * string-variable-limit} becomes a JSON object value instead of failing at flush time. A failure fails the job: the engine retries it and raises an incident when the retries are
  * used up; a retry never creates a second envelope.
  */
 public abstract class AbstractDocusignDelegate implements JavaDelegate {
@@ -74,6 +77,16 @@ public abstract class AbstractDocusignDelegate implements JavaDelegate {
             return Boolean.valueOf(text);
         }
         throw new DocusignException("docusign: input parameter '" + name + "' must be true or false");
+    }
+
+    /**
+     * Stores a DocuSign text as the result {@code name}: a string up to {@code string-variable-limit}, a JSON object
+     * value (Spin JSON needed) above it.
+     */
+    protected static void storeText(DocusignClient client, DelegateExecution execution, String name, String text) {
+        execution.setVariable(
+                resultName(execution, name),
+                LongText.textValue(text, client.stringVariableLimit(), Context.getProcessEngineConfiguration()));
     }
 
     /** The variable name of a result: the prefix (parameter {@code resultPrefix}) plus the capitalised name. */

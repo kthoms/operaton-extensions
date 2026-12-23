@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.docusign;
 
+import io.github.kthoms.operaton.connector.docusign.internal.LongText;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -35,6 +36,18 @@ public class DocusignConfig {
 
     /** The upper bound of {@code max-call-duration}: one hour. */
     public static final Duration MAX_CALL_DURATION_LIMIT = Duration.ofHours(1);
+
+    /**
+     * The upper bound of {@code connect.tolerance}: 72 hours, three times the default, so a captured delivery cannot be
+     * replayed for days by a mistyped value.
+     */
+    public static final Duration MAX_CONNECT_TOLERANCE = Duration.ofHours(72);
+
+    /** The default {@code string-variable-limit}: 2000, the text column on Oracle. */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
+
+    /** The upper bound of {@code string-variable-limit}: 4000, the text column on the other databases. */
+    public static final int MAX_STRING_VARIABLE_LIMIT = LongText.MAX_STRING_VARIABLE_LIMIT;
 
     /** DocuSign environment: the host of the OAuth server. */
     public enum Environment {
@@ -68,13 +81,16 @@ public class DocusignConfig {
     private Duration maxCallDuration = Duration.ofMinutes(2);
     private int maxRetries = 2;
     private Duration maxRetryWait = Duration.ofSeconds(10);
+    private Duration retryDelay = Duration.ofMillis(500);
     private long maxDocumentBytes = DEFAULT_MAX_DOCUMENT_BYTES;
     private List<String> connectHmacKeys = new ArrayList<>();
     private Duration connectTolerance = Duration.ofHours(24);
+    private boolean connectAllowReplay;
     private int connectMaxBodyBytes = DEFAULT_CONNECT_MAX_BODY_BYTES;
     private String messagePrefix = "docusign-envelope-";
     private String envelopeIdVariable = "docusignEnvelopeId";
     private String statusVariable = "docusignEnvelopeStatus";
+    private int stringVariableLimit = DEFAULT_STRING_VARIABLE_LIMIT;
 
     /** The account id (GUID) that envelopes are created in. Required. */
     public void setAccountId(String accountId) {
@@ -219,6 +235,15 @@ public class DocusignConfig {
         return maxRetryWait;
     }
 
+    /** The first wait before a repeat when DocuSign sends no {@code Retry-After}, doubled per retry; default 500 ms. */
+    public void setRetryDelay(Duration retryDelay) {
+        this.retryDelay = retryDelay;
+    }
+
+    public Duration getRetryDelay() {
+        return retryDelay;
+    }
+
     /** The largest document the download operation accepts, in bytes, default 25 MiB. */
     public void setMaxDocumentBytes(long maxDocumentBytes) {
         this.maxDocumentBytes = maxDocumentBytes;
@@ -247,8 +272,9 @@ public class DocusignConfig {
 
     /**
      * Replay window: a Connect delivery whose {@code generatedDateTime} is further from the clock is refused (403).
-     * Default 24 h, long enough for DocuSign's own redelivery after an outage; {@link Duration#ZERO} turns the check
-     * off.
+     * Default 24 h, long enough for DocuSign's own redelivery after an outage; positive and at most {@link
+     * #MAX_CONNECT_TOLERANCE}. {@link Duration#ZERO} turns the check off, and is accepted only together with {@link
+     * #setConnectAllowReplay connect.allow-replay=true}.
      */
     public void setConnectTolerance(Duration connectTolerance) {
         this.connectTolerance = connectTolerance;
@@ -256,6 +282,18 @@ public class DocusignConfig {
 
     public Duration getConnectTolerance() {
         return connectTolerance;
+    }
+
+    /**
+     * The explicit opt-in to turn the replay check off: {@code true} requires {@code connect.tolerance=PT0S}, and only
+     * then is a captured, validly signed delivery accepted at any time. Default false.
+     */
+    public void setConnectAllowReplay(boolean connectAllowReplay) {
+        this.connectAllowReplay = connectAllowReplay;
+    }
+
+    public boolean isConnectAllowReplay() {
+        return connectAllowReplay;
     }
 
     /**
@@ -295,6 +333,19 @@ public class DocusignConfig {
 
     public String getStatusVariable() {
         return statusVariable;
+    }
+
+    /**
+     * The longest DocuSign text the delegates store as a string variable, default 2000 (the text column on Oracle),
+     * 1 to 4000 (the column on the other databases). A longer text is stored as a JSON object value, which needs Spin
+     * JSON in the engine.
+     */
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
     }
 
     /** The OAuth host in effect. */
@@ -341,11 +392,23 @@ public class DocusignConfig {
             problems.add("max-retries must be 0 to 10");
         }
         positive(problems, maxRetryWait, "max-retry-wait");
+        positive(problems, retryDelay, "retry-delay");
         if (maxDocumentBytes < 1 || maxDocumentBytes > Integer.MAX_VALUE) {
             problems.add("max-document-bytes must be 1 to " + Integer.MAX_VALUE);
         }
         if (connectTolerance == null || connectTolerance.isNegative()) {
-            problems.add("connect.tolerance must not be negative (zero turns the replay check off)");
+            problems.add("connect.tolerance must be a positive duration");
+        } else if (connectTolerance.isZero() && !connectAllowReplay) {
+            problems.add("connect.tolerance PT0S turns the replay check off, so that a captured delivery is accepted"
+                    + " at any time: set connect.allow-replay=true to accept that, or give a positive window");
+        } else if (!connectTolerance.isZero() && connectAllowReplay) {
+            problems.add("connect.allow-replay=true needs connect.tolerance=PT0S, was " + connectTolerance);
+        } else if (connectTolerance.compareTo(MAX_CONNECT_TOLERANCE) > 0) {
+            problems.add("connect.tolerance must be at most " + MAX_CONNECT_TOLERANCE + ", was " + connectTolerance);
+        }
+        if (stringVariableLimit < 1 || stringVariableLimit > MAX_STRING_VARIABLE_LIMIT) {
+            problems.add("string-variable-limit must be between 1 and " + MAX_STRING_VARIABLE_LIMIT
+                    + " (2000 on Oracle," + " 4000 on the other databases), was " + stringVariableLimit);
         }
         if (connectMaxBodyBytes < 1 || connectMaxBodyBytes > MAX_CONNECT_MAX_BODY_BYTES) {
             problems.add("connect.max-body-bytes must be 1 to " + MAX_CONNECT_MAX_BODY_BYTES);

@@ -51,6 +51,11 @@ public final class DocusignClient {
     private static final Duration TRANSACTION_ID_VALIDITY = Duration.ofDays(7);
     private static final int MESSAGE_LENGTH = 300;
 
+    /** The {@code string-variable-limit} of the configuration: the longest text the delegates store as a string. */
+    public int stringVariableLimit() {
+        return config.getStringVariableLimit();
+    }
+
     /** The per-run call counter of the idempotency key derivation; owned by this client, so by its plugin. Not API. */
     public CallPasses callPasses() {
         return callPasses;
@@ -218,9 +223,16 @@ public final class DocusignClient {
                 Json.readObject(utf8(call(budget, "GET", path, null, "application/json", MAX_JSON_BYTES)));
         Object envelopes = answer.get("envelopes");
         if (envelopes == null) {
+            // DocuSign leaves the field out when no envelope carries the transaction id
             return null;
         }
-        if (!(envelopes instanceof List<?> list) || list.isEmpty()) {
+        if (!(envelopes instanceof List<?> list)) {
+            // never read as "none": that would create a second envelope for this job
+            throw new DocusignException("docusign: the envelope list of DocuSign has an unexpected shape:"
+                    + " 'envelopes' is not a list, so whether the envelope of transaction " + transactionId
+                    + " exists is unknown; not creating one");
+        }
+        if (list.isEmpty()) {
             return null;
         }
         if (!(list.get(0) instanceof Map<?, ?> first)) {
@@ -380,16 +392,16 @@ public final class DocusignClient {
         return new DocusignException(reason, e, true);
     }
 
-    /** What the server asked for ({@code Retry-After}), or the exponential backoff; not capped here. */
-    private static Duration waitBeforeBackoff(int attempt) {
-        return Duration.ofMillis(500L << Math.min(attempt, 10));
+    /** The exponential backoff: {@code retry-delay}, doubled per retry; not capped here. */
+    private Duration waitBeforeBackoff(int attempt) {
+        return config.getRetryDelay().multipliedBy(1L << Math.min(attempt, 10));
     }
 
     private Duration waitBefore(DocusignException e, int attempt) {
         if (e instanceof DocusignApiException api && api.getRetryAfter() != null) {
             return api.getRetryAfter();
         }
-        return waitBeforeBackoff(attempt);
+        return waitBeforeBackoff(attempt); // no Retry-After: the backoff
     }
 
     // ---------------------------------------------------------------- authentication

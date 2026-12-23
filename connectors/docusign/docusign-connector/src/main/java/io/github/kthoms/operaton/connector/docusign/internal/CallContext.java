@@ -45,9 +45,9 @@ import org.operaton.bpm.engine.impl.persistence.entity.JobEntity;
  * continues are told apart by their own (pre-existing) root, so a change in the set or order of receivers between two
  * runs does not move a key from one instance to another.
  *
- * <p><b>The plain case keeps the key of earlier versions:</b> a call in the job's own process instance, at its top
- * level, outside multi-instance, gets {@code operaton-<process instance>-<job>-<activity>-<n>}, so a job that failed
- * before an upgrade derives the same key when it is retried after it.
+ * <p><b>The plain case has a short form:</b> a call in the job's own process instance, at its top level, outside
+ * multi-instance, gets {@code operaton-<process instance>-<job>-<activity>-<n>}: the anchor is the job's own process
+ * instance and the path is the activity id alone, so nothing more is needed to keep the keys apart.
  *
  * <p>A call that does not run in a job (a task without an asynchronous continuation, executed in the transaction of
  * an API call) gets no derived key: the repeat after a rollback could not be told apart from a new pass. Such a
@@ -61,9 +61,9 @@ import org.operaton.bpm.engine.impl.persistence.entity.JobEntity;
  * @param jobId the job the call runs in, {@code null} when it runs in none
  * @param path the structural path of the call, {@code null} without a process context
  * @param pass the number of this call among the calls with the same anchor and path within the run, starting at 1
- * @param legacy whether this is the plain case, whose key keeps the format of earlier versions
+ * @param shortForm whether this is the plain case, whose key has the short form
  */
-public record CallContext(String anchor, String jobId, String path, int pass, boolean legacy) {
+public record CallContext(String anchor, String jobId, String path, int pass, boolean shortForm) {
 
     private static final int MAX_KEY_LENGTH = 255;
     private static final String LOOP_COUNTER = "loopCounter";
@@ -133,9 +133,9 @@ public record CallContext(String anchor, String jobId, String path, int pass, bo
                 commandContext.getDbEntityManager().getDbEntityCache().isTransient(root);
         String anchor = createdInThisJob ? "+" + root.getProcessDefinition().getKey() : root.getId();
         String path = String.join("/", parts);
-        boolean legacy = plain && anchor.equals(job.getProcessInstanceId());
+        boolean shortForm = plain && anchor.equals(job.getProcessInstanceId());
         int pass = passes.next(commandContext, anchor + '\u0000' + path);
-        return new CallContext(anchor, job.getId(), legacy ? activityId : path, pass, legacy);
+        return new CallContext(anchor, job.getId(), shortForm ? activityId : path, pass, shortForm);
     }
 
     /** The {@code #<loopCounter>} of every execution from {@code execution} up to its process instance, outermost first. */
@@ -170,7 +170,7 @@ public record CallContext(String anchor, String jobId, String path, int pass, bo
         if (missingKeyReason() != null) {
             return null;
         }
-        String key = legacy
+        String key = shortForm
                 ? "operaton-" + anchor + "-" + jobId + "-" + path + "-" + pass
                 : "operaton:" + jobId + ":" + anchor + ":" + path + ":" + pass;
         if (key.length() <= MAX_KEY_LENGTH) {

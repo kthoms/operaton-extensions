@@ -6,12 +6,14 @@ package io.github.kthoms.operaton.connector.docusign;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static io.github.kthoms.operaton.connector.docusign.TestSupport.ENVELOPE;
 import static io.github.kthoms.operaton.connector.docusign.TestSupport.api;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import java.lang.reflect.Field;
@@ -87,7 +89,12 @@ class DocusignClientConcurrencyTest {
             assertThat(client.getEnvelope(ENVELOPE).status()).isEqualTo("sent"); // the session exists
 
             Future<?> refusedCall = pool.submit(() -> client.getEnvelope(refused));
-            Thread.sleep(300); // the call has its session and waits for the slow 401
+            // the call has its session and waits for the slow 401: WireMock journals the request before it applies
+            // the fixed delay, so the journal shows the request while its answer is still pending
+            await().atMost(Duration.ofSeconds(5))
+                    .until(() -> server.findAll(getRequestedFor(urlPathEqualTo(api("/envelopes/" + refused))))
+                                    .size()
+                            == 1);
             ReentrantLock lock = sessionLock(client);
             CountDownLatch held = new CountDownLatch(1);
             pool.submit(() -> {

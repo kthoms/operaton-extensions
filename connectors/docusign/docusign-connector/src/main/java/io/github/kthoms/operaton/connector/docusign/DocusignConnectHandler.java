@@ -108,6 +108,10 @@ public final class DocusignConnectHandler {
         }
         this.keys = List.copyOf(keyBytes);
         this.tolerance = config.getConnectTolerance();
+        if (tolerance.isZero()) {
+            LOG.warn("DocuSign Connect: the replay check is off (connect.allow-replay=true): a captured, validly signed"
+                    + " delivery is accepted at any time");
+        }
         this.maxBodyBytes = config.getConnectMaxBodyBytes();
         this.messagePrefix = config.getMessagePrefix();
         this.envelopeIdVariable = config.getEnvelopeIdVariable();
@@ -126,9 +130,25 @@ public final class DocusignConnectHandler {
      *
      * @param headers the request headers by name (case-insensitive match), each with all its values
      * @param body the raw request body, exactly as received
-     * @return status and JSON body to answer with
+     * @return status and JSON body to answer with; 500 {@code engine_failure} (logged at ERROR) when the engine fails
+     *     while it processes the event: the correlation's transaction is rolled back and DocuSign redelivers
      */
     public Response handle(Map<String, List<String>> headers, byte[] body) {
+        try {
+            return process(headers, body);
+        } catch (RuntimeException e) {
+            // an engine failure in the correlation (a failing synchronous step after the catch event, a database
+            // error): nothing was committed, and DocuSign redelivers a delivery that was not answered with 200
+            LOG.error(
+                    "DocuSign Connect delivery answered 500: the engine failed while processing it, nothing was"
+                            + " committed and DocuSign redelivers it. Mark the step after the Connect catch events"
+                            + " operaton:asyncBefore=\"true\" so that it runs in its own job",
+                    e);
+            return reply(500, "engine_failure", "the engine failed while processing the event");
+        }
+    }
+
+    private Response process(Map<String, List<String>> headers, byte[] body) {
         if (body.length > maxBodyBytes) {
             return reply(413, "too_large", "the body exceeds " + maxBodyBytes + " bytes");
         }

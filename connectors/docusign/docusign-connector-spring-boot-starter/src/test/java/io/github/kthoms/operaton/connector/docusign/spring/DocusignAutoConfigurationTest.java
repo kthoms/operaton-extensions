@@ -95,7 +95,9 @@ class DocusignAutoConfigurationTest {
                 PREFIX + "max-call-duration=PT3S",
                 PREFIX + "max-retries=4",
                 PREFIX + "max-retry-wait=PT5S",
+                PREFIX + "retry-delay=PT0.2S",
                 PREFIX + "max-document-bytes=1234",
+                PREFIX + "string-variable-limit=1500",
                 PREFIX + "connect.enabled=true",
                 PREFIX + "connect.path=/hooks/docusign",
                 PREFIX + "connect.hmac-keys=k1,k2",
@@ -121,15 +123,43 @@ class DocusignAutoConfigurationTest {
             assertThat(c.getMaxCallDuration()).isEqualTo(Duration.ofSeconds(3));
             assertThat(c.getMaxRetries()).isEqualTo(4);
             assertThat(c.getMaxRetryWait()).isEqualTo(Duration.ofSeconds(5));
+            assertThat(c.getRetryDelay()).isEqualTo(Duration.ofMillis(200));
             assertThat(c.getMaxDocumentBytes()).isEqualTo(1234);
+            assertThat(c.getStringVariableLimit()).isEqualTo(1500);
             assertThat(c.getConnectHmacKeyCount()).isEqualTo(2);
             assertThat(c.getConnectTolerance()).isEqualTo(Duration.ofHours(6));
+            assertThat(c.isConnectAllowReplay()).isFalse();
             assertThat(c.getConnectMaxBodyBytes()).isEqualTo(4096);
             assertThat(c.getMessagePrefix()).isEqualTo("sign-");
             assertThat(c.getEnvelopeIdVariable()).isEqualTo("envId");
             assertThat(c.getStatusVariable()).isEqualTo("envStatus");
             assertThat(context.getBean(DocusignProperties.class).getConnect().getPath())
                     .isEqualTo("/hooks/docusign");
+        });
+    }
+
+    @Test
+    void theReplayCheckIsTurnedOffOnlyWithTheOptIn() {
+        String[] optIn = java.util.stream.Stream.concat(
+                        java.util.Arrays.stream(required()),
+                        java.util.stream.Stream.of(
+                                PREFIX + "connect.tolerance=PT0S", PREFIX + "connect.allow-replay=true"))
+                .toArray(String[]::new);
+        runner.withPropertyValues(optIn).run(context -> {
+            assertThat(context).hasNotFailed();
+            DocusignConfig c = context.getBean(DocusignPlugin.class).getConfig();
+            assertThat(c.isConnectAllowReplay()).isTrue();
+            assertThat(c.getConnectTolerance()).isZero();
+            assertThat(c.validate()).isSameAs(c);
+        });
+        String[] noOptIn = java.util.stream.Stream.concat(
+                        java.util.Arrays.stream(required()),
+                        java.util.stream.Stream.of(PREFIX + "connect.tolerance=PT0S"))
+                .toArray(String[]::new);
+        runner.withPropertyValues(noOptIn).run(context -> {
+            DocusignPlugin plugin = context.getBean(DocusignPlugin.class);
+            org.assertj.core.api.Assertions.assertThatThrownBy(engineConfiguration(plugin)::buildProcessEngine)
+                    .hasStackTraceContaining("set connect.allow-replay=true");
         });
     }
 

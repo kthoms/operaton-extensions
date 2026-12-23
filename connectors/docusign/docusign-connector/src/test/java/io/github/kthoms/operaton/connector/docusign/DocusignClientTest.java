@@ -515,6 +515,22 @@ class DocusignClientTest {
     }
 
     @Test
+    void withoutRetryAfterTheBackoffStartsAtRetryDelayAndDoubles() {
+        assertThat(new DocusignConfig().getRetryDelay()).isEqualTo(Duration.ofMillis(500));
+        DocusignConfig config = TestSupport.config(server);
+        config.setRetryDelay(Duration.ofMillis(200));
+        DocusignClient quick = new DocusignClient(config, clock, sleeps::add);
+        server.stubFor(get(urlPathEqualTo(api("/envelopes/" + ENVELOPE)))
+                .willReturn(aResponse().withStatus(503)));
+
+        assertThatThrownBy(() -> quick.getEnvelope(ENVELOPE)).isInstanceOf(DocusignApiException.class);
+        assertThat(sleeps).containsExactly(Duration.ofMillis(200), Duration.ofMillis(400));
+
+        config.setRetryDelay(Duration.ZERO);
+        assertThatThrownBy(config::validate).hasMessageContaining("retry-delay must be a positive duration");
+    }
+
+    @Test
     void aClientErrorIsNotRetried() {
         server.stubFor(get(urlPathEqualTo(api("/envelopes/" + ENVELOPE)))
                 .willReturn(aResponse()
@@ -710,5 +726,51 @@ class DocusignClientTest {
                 .willReturn(aResponse()
                         .withStatus(200)
                         .withBody("{\"envelopeId\":\"" + ENVELOPE + "\",\"status\":\"sent\"}")));
+    }
+
+    @Test
+    void aTransactionLookupWhoseEnvelopesFieldIsNotAListFailsAndCreatesNothing() {
+        server.stubFor(post(urlPathEqualTo(api("/envelopes")))
+                .willReturn(aResponse()
+                        .withStatus(201)
+                        .withBody("{\"envelopeId\":\"" + ENVELOPE + "\",\"status\":\"sent\"}")));
+        for (String shape : List.of("\"x\"", "{}", "42", "true", "[\"x\"]")) {
+            server.stubFor(get(urlPathEqualTo(api("/envelopes")))
+                    .willReturn(aResponse().withStatus(200).withBody("{\"envelopes\":" + shape + "}")));
+
+            assertThatThrownBy(() -> client.createEnvelope(request("shape-" + shape)))
+                    .as("envelopes = %s", shape)
+                    .isInstanceOf(DocusignException.class)
+                    .hasMessageContaining("unexpected shape");
+        }
+        server.verify(0, postRequestedFor(urlPathEqualTo(api("/envelopes"))));
+
+        // the legal "none found" answers still create: the field left out, and an empty list
+        for (String none : List.of("{\"resultSetSize\":\"0\"}", "{\"envelopes\":[]}")) {
+            server.stubFor(get(urlPathEqualTo(api("/envelopes")))
+                    .willReturn(aResponse().withStatus(200).withBody(none)));
+            assertThat(client.createEnvelope(request("none-" + none)).envelopeId())
+                    .isEqualTo(ENVELOPE);
+        }
+        server.verify(2, postRequestedFor(urlPathEqualTo(api("/envelopes"))));
+    }
+
+    @Test
+    void anApiAnswerIsReadUpToTheJsonCapAndRefusedOneByteOver() {
+        int cap = 2 * 1024 * 1024;
+        String base = "{\"envelopeId\":\"" + ENVELOPE + "\",\"status\":\"sent\",\"pad\":\"\"}";
+        String atCap = base.replace("\"pad\":\"\"", "\"pad\":\"" + "x".repeat(cap - base.length()) + "\"");
+        assertThat(atCap.getBytes(StandardCharsets.UTF_8)).hasSize(cap);
+        server.stubFor(get(urlPathEqualTo(api("/envelopes/" + ENVELOPE)))
+                .willReturn(aResponse().withStatus(200).withBody(atCap)));
+        assertThat(client.getEnvelope(ENVELOPE).status()).isEqualTo("sent");
+
+        String overCap = atCap.replace("\"pad\":\"", "\"pad\":\"x");
+        assertThat(overCap.getBytes(StandardCharsets.UTF_8)).hasSize(cap + 1);
+        server.stubFor(get(urlPathEqualTo(api("/envelopes/" + ENVELOPE)))
+                .willReturn(aResponse().withStatus(200).withBody(overCap)));
+        assertThatThrownBy(() -> client.getEnvelope(ENVELOPE))
+                .isInstanceOf(DocusignException.class)
+                .hasMessageContaining("larger than the allowed " + cap + " bytes");
     }
 }

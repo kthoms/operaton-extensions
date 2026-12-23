@@ -37,7 +37,7 @@
     <bpmn:sequenceFlow id="f7" sourceRef="completed" targetRef="download"/>
     <bpmn:sequenceFlow id="f8" sourceRef="declined" targetRef="endDeclined"/>
     <bpmn:sequenceFlow id="f9" sourceRef="voided" targetRef="endVoided"/>
-    <bpmn:serviceTask id="download" name="Download signed document"
+    <bpmn:serviceTask id="download" name="Download signed document" operaton:asyncBefore="true"
                       operaton:class="io.github.kthoms.operaton.connector.docusign.delegate.DownloadSignedDocumentDelegate">
       <bpmn:extensionElements>
         <operaton:inputOutput>

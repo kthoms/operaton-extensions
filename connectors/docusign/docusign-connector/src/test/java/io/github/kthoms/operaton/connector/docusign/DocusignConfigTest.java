@@ -94,4 +94,50 @@ class DocusignConfigTest {
         config.setConnectMaxBodyBytes(Integer.MAX_VALUE);
         assertThatThrownBy(config::validate).hasMessageContaining("connect.max-body-bytes");
     }
+
+    @Test
+    void aToleranceOfZeroNeedsTheExplicitAllowReplayOptIn() {
+        DocusignConfig config = TestSupport.config(server);
+        config.setConnectTolerance(Duration.ZERO);
+        assertThatThrownBy(config::validate)
+                .hasMessageContaining("connect.tolerance PT0S turns the replay check off")
+                .hasMessageContaining("set connect.allow-replay=true");
+
+        config.setConnectAllowReplay(true);
+        assertThat(config.validate()).isSameAs(config);
+
+        // the opt-in with a window is contradictory: refused, never silently ignored
+        config.setConnectTolerance(Duration.ofHours(1));
+        assertThatThrownBy(config::validate)
+                .hasMessageContaining("connect.allow-replay=true needs connect.tolerance=PT0S");
+    }
+
+    @Test
+    void theToleranceIsBoundedByThreeDays() {
+        DocusignConfig config = TestSupport.config(server);
+        config.setConnectTolerance(DocusignConfig.MAX_CONNECT_TOLERANCE);
+        assertThat(config.validate()).isSameAs(config);
+        config.setConnectTolerance(DocusignConfig.MAX_CONNECT_TOLERANCE.plusSeconds(1));
+        assertThatThrownBy(config::validate).hasMessageContaining("connect.tolerance must be at most PT72H");
+        config.setConnectTolerance(Duration.ofSeconds(-1));
+        assertThatThrownBy(config::validate).hasMessageContaining("connect.tolerance must be a positive duration");
+        config.setConnectTolerance(null);
+        assertThatThrownBy(config::validate).hasMessageContaining("connect.tolerance must be a positive duration");
+    }
+
+    @Test
+    void theStringVariableLimitIsTwoThousandByDefaultAndOneToFourThousand() {
+        assertThat(new DocusignConfig().getStringVariableLimit()).isEqualTo(2000);
+        DocusignConfig config = TestSupport.config(server);
+        for (int legal : new int[] {1, 2000, 4000}) {
+            config.setStringVariableLimit(legal);
+            assertThat(config.validate()).isSameAs(config);
+        }
+        for (int illegal : new int[] {0, -1, 4001}) {
+            config.setStringVariableLimit(illegal);
+            assertThatThrownBy(config::validate)
+                    .hasMessageContaining("string-variable-limit must be between 1 and 4000")
+                    .hasMessageContaining("was " + illegal);
+        }
+    }
 }

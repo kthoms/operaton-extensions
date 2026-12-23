@@ -6,11 +6,13 @@ package io.github.kthoms.operaton.connector.docusign;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import java.time.Clock;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin;
 import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
 
 /** A real in-memory engine (H2) with the plugin, pointed at a WireMock server for DocuSign. */
@@ -36,6 +38,7 @@ abstract class AbstractEngineTest {
         configuration.setJdbcUrl("jdbc:h2:mem:" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1");
         configuration.setJobExecutorActivate(false);
         configuration.setHistory(historyLevel());
+        configuration.getProcessEnginePlugins().addAll(otherPlugins());
         configuration.getProcessEnginePlugins().add(plugin);
         engine = configuration.buildProcessEngine();
     }
@@ -43,6 +46,11 @@ abstract class AbstractEngineTest {
     /** The history level of the engine; tests of the duplicate detection change it. */
     protected String historyLevel() {
         return "full";
+    }
+
+    /** Plugins registered before the DocuSign plugin (for example Spin); none by default. */
+    protected List<ProcessEnginePlugin> otherPlugins() {
+        return List.of();
     }
 
     /** Hook for tests that need other settings. */

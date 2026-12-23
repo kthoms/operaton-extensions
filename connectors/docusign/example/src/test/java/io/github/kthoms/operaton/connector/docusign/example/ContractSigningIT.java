@@ -4,10 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.docusign.example;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
-import static com.github.tomakehurst.wiremock.client.WireMock.get;
-import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -22,16 +19,18 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.security.KeyPairGenerator;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Map;
-import java.util.UUID;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.operaton.bpm.engine.HistoryService;
@@ -60,9 +59,11 @@ class ContractSigningIT {
 
     private static final String ACCOUNT = "11111111-2222-3333-4444-555555555555";
     private static final String TEMPLATE = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+    private static final String ENVELOPE = "99999999-8888-7777-6666-555555555555";
     private static final String HMAC_KEY = "it-connect-key";
+    // The same mappings the example's compose.yaml serves (wiremock/mappings, wiremock/__files)
     private static final WireMockServer DOCUSIGN =
-            new WireMockServer(WireMockConfiguration.options().dynamicPort());
+            new WireMockServer(WireMockConfiguration.options().dynamicPort().usingFilesUnderDirectory("wiremock"));
     private static final String PRIVATE_KEY = privateKeyPem();
 
     static {
@@ -103,34 +104,21 @@ class ContractSigningIT {
 
     private final HttpClient http = HttpClient.newHttpClient();
 
-    private String envelopeId;
+    private final String envelopeId = ENVELOPE;
     private byte[] pdf;
 
     @BeforeEach
-    void stubDocusign() throws Exception {
-        DOCUSIGN.resetAll();
-        envelopeId = UUID.randomUUID().toString();
-        pdf = ("%PDF-1.7 signed " + envelopeId).getBytes(StandardCharsets.UTF_8);
-        String api = "/restapi/v2.1/accounts/" + ACCOUNT;
-        DOCUSIGN.stubFor(post(urlPathEqualTo("/oauth/token"))
-                .willReturn(
-                        aResponse().withStatus(200).withBody("{\"access_token\":\"it-token\",\"expires_in\":3600}")));
-        DOCUSIGN.stubFor(get(urlPathEqualTo("/oauth/userinfo"))
-                .willReturn(aResponse()
-                        .withStatus(200)
-                        .withBody("{\"accounts\":[{\"account_id\":\"" + ACCOUNT + "\",\"base_uri\":\"http://localhost:"
-                                + DOCUSIGN.port() + "\"}]}")));
-        DOCUSIGN.stubFor(get(urlPathEqualTo(api + "/envelopes"))
-                .willReturn(aResponse().withStatus(200).withBody("{\"resultSetSize\":\"0\"}")));
-        DOCUSIGN.stubFor(post(urlPathEqualTo(api + "/envelopes"))
-                .willReturn(aResponse()
-                        .withStatus(201)
-                        .withBody("{\"envelopeId\":\"" + envelopeId + "\",\"status\":\"sent\"}")));
-        DOCUSIGN.stubFor(get(urlPathEqualTo(api + "/envelopes/" + envelopeId + "/documents/combined"))
-                .willReturn(aResponse()
-                        .withStatus(200)
-                        .withHeader("Content-Type", "application/pdf")
-                        .withBody(pdf)));
+    void loadSignedPdf() throws Exception {
+        pdf = Files.readAllBytes(Path.of("wiremock/__files/signed-contract.pdf"));
+        DOCUSIGN.resetRequests();
+    }
+
+    @AfterEach
+    void removeRunningInstances() {
+        runtimeService
+                .createProcessInstanceQuery()
+                .list()
+                .forEach(i -> runtimeService.deleteProcessInstance(i.getId(), "test cleanup"));
     }
 
     private ProcessInstance sendContract() {

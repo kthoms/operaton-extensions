@@ -26,13 +26,13 @@ public class GetEnvelopeStatusDelegate extends AbstractDocusignDelegate {
     @Override
     protected void run(DocusignClient client, DelegateExecution execution) {
         EnvelopeSummary envelope = client.getEnvelope(required(execution, "envelopeId"));
-        execution.setVariable(resultName(execution, "envelopeId"), envelope.envelopeId());
-        execution.setVariable(resultName(execution, "status"), envelope.status());
+        storeText(client, execution, "envelopeId", envelope.envelopeId());
+        storeText(client, execution, "status", envelope.status());
         if (envelope.statusDateTime() != null) {
-            execution.setVariable(resultName(execution, "statusDateTime"), envelope.statusDateTime());
+            storeText(client, execution, "statusDateTime", envelope.statusDateTime());
         }
         if (envelope.voidedReason() != null) {
-            execution.setVariable(resultName(execution, "voidedReason"), envelope.voidedReason());
+            storeText(client, execution, "voidedReason", envelope.voidedReason());
         }
     }
 }

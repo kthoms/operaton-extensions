@@ -63,9 +63,9 @@ class DocusignKeyDerivationTest extends AbstractEngineTest {
         distinctAndRepeatable(asyncJobOf("key-loop"), 3);
     }
 
-    /** The plain case (the job's own instance, no loop counter, no call level) keeps the key of earlier versions. */
+    /** The plain case (the job's own instance, no loop counter, no call level) gets the short form of the key. */
     @Test
-    void row2ThePlainCaseKeepsTheKeyEarlierVersionsDerived() {
+    void row2ThePlainCaseGetsTheShortFormOfTheKey() {
         Job job = asyncJobOf("key-loop");
         List<String> keys = run(job);
         String prefix = "operaton-" + job.getProcessInstanceId() + "-" + job.getId() + "-send-";
