@@ -68,6 +68,7 @@ extensions:
   - include: connectors/spreadsheet/extension.yml
   - include: connectors/ssh/extension.yml
   - include: connectors/stripe/extension.yml
+  - include: connectors/stripe-billing/extension.yml
   - include: connectors/telegram/extension.yml
   - include: connectors/tika/extension.yml
   - include: connectors/twilio/extension.yml

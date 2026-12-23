@@ -1,0 +1,239 @@
+# Stripe Billing connector
+
+Calls the Stripe API from BPMN processes: subscriptions (create, update, cancel), payment intent capture and cancel, and payouts, with idempotency keys derived from the job so a retry never charges twice.
+
+## When to use
+
+Use it when a process manages recurring billing or finishes a payment that was only authorized: a subscription process creates a subscription after a trial, changes its seats on a plan change and cancels it on churn (now, or at the end of the paid period); an order process captures an authorized payment intent on shipment, in full or in part, or releases the authorization when the order cannot be delivered; a finance process pays out the Stripe balance. Every POST carries an `Idempotency-Key` derived from the job, the activity and the pass, so the repeat of a failed job (an incident retry, a lost answer, a node that took over) reaches Stripe with the same key and Stripe answers from the first result instead of charging or cancelling twice.
+
+This extension covers what the [Stripe connector](../stripe/README.md) leaves out by decision (its README, Development: "Not covered, by decision: subscriptions, capture and cancel of payment intents, payouts"). One-off payments, refunds, customers, charges, invoices and checkout sessions stay in that connector; the two are separate extensions with no dependency on each other and can run in one engine (their connector ids, beans and property prefixes differ). **Inbound Stripe events** (`invoice.paid`, `customer.subscription.deleted`, `payment_intent.succeeded`, `payout.paid`) are out of scope: the [webhook connector](../webhook/README.md) verifies Stripe's signature and starts processes or correlates messages from them. The official `stripe-java` SDK is not used on purpose, see Development.
+
+## Installation
+
+The connectors are registered through the Operaton Connect SPI (`META-INF/services/org.operaton.connect.spi.ConnectorProvider`). The host needs the Connect plugin (`operaton-engine-plugin-connect`, which brings `operaton-connect-core`); it is `provided` here. The artifact has no other runtime dependencies: calls use the JDK HTTP client.
+
+**Spring Boot**:
+
+```xml
+<dependency>
+  <groupId>io.github.kthoms.operaton.connector.stripe-billing</groupId>
+  <artifactId>stripe-billing-connector-spring-boot-starter</artifactId>
+  <version>VERSION</version>
+</dependency>
+<dependency>
+  <groupId>org.operaton.bpm</groupId>
+  <artifactId>operaton-engine-plugin-connect</artifactId>
+</dependency>
+```
+
+Configure at least one account (see Configuration); the application refuses to start without one.
+
+**Plain engine**:
+
+```xml
+<dependency>
+  <groupId>io.github.kthoms.operaton.connector.stripe-billing</groupId>
+  <artifactId>stripe-billing-connector</artifactId>
+  <version>VERSION</version>
+</dependency>
+```
+
+```java
+StripeAccountConfig shop = new StripeAccountConfig();
+shop.setApiKey(System.getenv("STRIPE_API_KEY"));
+StripeBillingPlugin stripe = new StripeBillingPlugin();
+stripe.setAccounts(Map.of("shop", shop));
+configuration.getProcessEnginePlugins().add(new ConnectProcessEnginePlugin());
+configuration.getProcessEnginePlugins().add(stripe);
+```
+
+**Shared engine / distribution**: put `stripe-billing-connector-VERSION.jar` into the engine's `lib/`. The plugin's `accounts` are objects, which the `bpm-platform.xml` property mapping (text, int, long, float, boolean only) cannot set, so a shared engine needs a small subclass of `StripeBillingPlugin` that builds its accounts in the constructor from environment variables, registered in `bpm-platform.xml` by its class name.
+
+```java
+public class EnvStripeBillingPlugin extends StripeBillingPlugin {
+    public EnvStripeBillingPlugin() {
+        this(System::getenv);
+    }
+
+    EnvStripeBillingPlugin(UnaryOperator<String> env) {
+        StripeAccountConfig config = new StripeAccountConfig();
+        config.setApiKey(env.apply("STRIPE_API_KEY"));
+        setAccounts(Map.of("default", config));
+    }
+}
+```
+
+```xml
+<plugin>
+  <class>com.example.EnvStripeBillingPlugin</class>
+</plugin>
+```
+
+Registered like this, with no `<properties>`, the plugin serves the connectors of every deployment of the engine (the test `SharedEnginePluginTest` registers exactly this class).
+
+**Stripe side**: create a restricted key (`rk_...`) in the Dashboard with write access to exactly the resources you use (Subscriptions, PaymentIntents, Payouts) and read access where you only retrieve. Use `sk_test_...` keys until you go live. The secret key comes from configuration only, never from a process variable or a BPMN parameter, and is never logged or put into an exception message.
+
+## Usage
+
+| Connector id | Stripe call | Required parameters |
+|---|---|---|
+| `stripe-billing-subscription-create` | `POST /v1/subscriptions` | `customer`, `items` |
+| `stripe-billing-subscription-update` | `POST /v1/subscriptions/{id}` | `subscriptionId` and at least one change |
+| `stripe-billing-subscription-cancel` | `DELETE /v1/subscriptions/{id}` (cancel now) | `subscriptionId` |
+| `stripe-billing-subscription-cancel-at-period-end` | `POST /v1/subscriptions/{id}` with `cancel_at_period_end=true` | `subscriptionId` |
+| `stripe-billing-subscription-retrieve` | `GET /v1/subscriptions/{id}` | `subscriptionId` |
+| `stripe-billing-payment-intent-capture` | `POST /v1/payment_intents/{id}/capture` | `paymentIntentId` |
+| `stripe-billing-payment-intent-cancel` | `POST /v1/payment_intents/{id}/cancel` | `paymentIntentId` |
+| `stripe-billing-payout-create` | `POST /v1/payouts` | `amount`, `currency` |
+| `stripe-billing-payout-retrieve` | `GET /v1/payouts/{id}` | `payoutId` |
+
+Every action also takes `account`, `bpmnErrorOn`, `idempotencyKey` (POST only), `expand` (a list, or a comma separated text, of fields to expand) and `parameters`. The connector ids start with `stripe-billing-`, so both extensions can be installed in one engine.
+
+Named parameters (camel case; sent to Stripe in snake case):
+
+| Action | Parameters |
+|---|---|
+| subscription-create | `customer`, `items` (list of maps such as `{"price": "price_123", "quantity": 2}`, or JSON text), `trialPeriodDays` (whole number), `trialEnd` (`now` or a Unix timestamp), `defaultPaymentMethod`, `collectionMethod` (`charge_automatically`, `send_invoice`), `daysUntilDue`, `paymentBehavior` (`allow_incomplete`, `default_incomplete`, `error_if_incomplete`, `pending_if_incomplete`), `prorationBehavior` (`create_prorations`, `none`, `always_invoice`), `cancelAtPeriodEnd` (boolean), `description`, `metadata` |
+| subscription-update | `items` (maps with the item's `id` and `quantity`, or `price`, or `deleted`), `prorationBehavior`, `paymentBehavior`, `defaultPaymentMethod`, `cancelAtPeriodEnd` (`false` resumes a subscription that was set to end), `trialEnd`, `description`, `metadata` |
+| subscription-cancel | `invoiceNow` (boolean), `prorate` (boolean), `cancellationDetails` (map with `comment`, `feedback`) |
+| subscription-cancel-at-period-end | `cancellationDetails` |
+| payment-intent-capture | `amountToCapture` (smallest currency unit, whole number above zero, at most the authorized amount; empty captures all), `finalCapture` (boolean; `false` keeps the rest authorized for a later partial capture), `statementDescriptor`, `metadata` |
+| payment-intent-cancel | `cancellationReason` (`duplicate`, `fraudulent`, `requested_by_customer`, `abandoned`) |
+| payout-create | `amount` (smallest currency unit, whole number above zero), `currency` (three letters, sent in lower case), `description`, `method` (`standard`, `instant`), `sourceType` (`card`, `bank_account`, `fpx`), `statementDescriptor`, `metadata` |
+
+Money is always a whole number in the currency's smallest unit (cents): a number with a fraction (`19.99`) is refused, never rounded, an amount of zero or less is refused, and a currency that is not three letters is refused, all before a request is sent. An enum parameter with a value Stripe does not know is refused the same way. `metadata`, `items`, `cancellationDetails` and `parameters` take a map or list (as `operaton:map` / `operaton:list` in an input parameter, or a Java object from a delegate) or JSON text and are sent in Stripe's bracket notation (`items[0][price]=price_123`). `parameters` is a map of any other field of the Stripe API in its own snake case names (`{"billing_cycle_anchor": 1767225600}`); setting a field both there and by a named parameter fails. A `null` inside a map fails. A parameter that is not known fails the connector task, a misspelling is never ignored. A subscription update that sets nothing fails ("nothing to change") instead of sending an empty request.
+
+A connector task that creates a subscription with a trial:
+
+```xml
+<bpmn:serviceTask id="createSubscription" name="Create subscription" operaton:asyncBefore="true">
+  <bpmn:extensionElements>
+    <operaton:connector>
+      <operaton:inputOutput>
+        <operaton:inputParameter name="customer">${customerId}</operaton:inputParameter>
+        <operaton:inputParameter name="items">
+          <operaton:list>
+            <operaton:map>
+              <operaton:entry key="price">${priceId}</operaton:entry>
+              <operaton:entry key="quantity">${quantity}</operaton:entry>
+            </operaton:map>
+          </operaton:list>
+        </operaton:inputParameter>
+        <operaton:inputParameter name="trialPeriodDays">14</operaton:inputParameter>
+        <operaton:inputParameter name="bpmnErrorOn">INVALID_REQUEST</operaton:inputParameter>
+        <operaton:outputParameter name="subscriptionId">${id}</operaton:outputParameter>
+        <operaton:outputParameter name="subscriptionStatus">${status}</operaton:outputParameter>
+      </operaton:inputOutput>
+      <operaton:connectorId>stripe-billing-subscription-create</operaton:connectorId>
+    </operaton:connector>
+  </bpmn:extensionElements>
+</bpmn:serviceTask>
+```
+
+**Delegates** are the alternative: `operaton:class="io.github.kthoms.operaton.connector.stripebilling.delegate.PayoutCreateDelegate"` (or the bean `${payoutCreateDelegate}` with the starter; the beans are `subscriptionCreateDelegate`, `subscriptionUpdateDelegate`, `subscriptionCancelDelegate`, `subscriptionCancelAtPeriodEndDelegate`, `subscriptionRetrieveDelegate`, `paymentIntentCaptureDelegate`, `paymentIntentCancelDelegate`, `payoutCreateDelegate`, `payoutRetrieveDelegate`). They read the same parameters from the task's input parameters and write the results as variables named `<resultPrefix><Name>`, default prefix `stripe` (`stripeId`, `stripeStatus`, ...). Delegate-only parameters: `resultPrefix`; `includeResponseJson` (default `false`) also stores the whole answer as `<prefix>ResponseJson`; `includeClientSecret` (default `false`) stores a payment intent's `client_secret` (capture and cancel answer with the payment intent). A delegate reads its input parameters and no other variable, and an input parameter that the action does not know (a misspelled `ammount`) fails the task, as it does for a connector. The results are process variables, so the instances of a parallel multi-instance delegate task overwrite each other's: give each its own `resultPrefix` (for example `item${loopCounter}`), or use the connector with an output mapping into a local variable.
+
+### Results
+
+Every top-level text, number and boolean field of Stripe's answer, under its camel case name (`id`, `object`, `status`, `currency`, `cancelAtPeriodEnd`, `amount`, `arrivalDate`, ...), plus:
+
+| Result | Meaning |
+|---|---|
+| `httpStatus` | the HTTP status, 2xx |
+| `requestId` | Stripe's `Request-Id`, to quote to Stripe support |
+| `idempotencyKey` | the key that was sent (POST only) |
+| `idempotentReplayed` | `true` when Stripe answered from an earlier request with the same key |
+| `responseJson` | the answer as received, without any `client_secret`; the delegate stores it only with `includeResponseJson` |
+
+Nested objects (a subscription's `items`, `latest_invoice`, `metadata`) are not results; read them from `responseJson` (for example with Spin, or with a bean in an output mapping as the example does for the id of the first subscription item, which Stripe needs to change an item's quantity) or ask Stripe to expand them. A subscription's `status` tells whether the first payment worked: with `paymentBehavior` `allow_incomplete` or `default_incomplete` a subscription can be `incomplete` and the process has to handle that, Stripe does not answer with an error.
+
+#### Long texts and the string-variable-limit
+
+A string variable is stored in a column of 2000 characters on Oracle and 4000 on other databases. A delegate stores a result text longer than `string-variable-limit` (default 2000, 1 to 4000; any other value stops the engine) as an object value in the JSON data format, which reads back as the same string in expressions and delegates (`${piDescription}`); that needs Spin JSON (`operaton-engine-plugin-spin`, `operaton-spin-dataformat-json-jackson`) in the engine and fails with an explanation without it. The connector leaves storing to your output mapping: map a long text with `${S(responseJson)}` or narrow it there.
+
+A write must not fail while storing its result, because the job would run again and repeat the call. A delegate therefore computes before the call the longest text a write's result can hold, because the result copies every top-level text of Stripe's answer: the text parameters it sends and every text inside the `parameters` map (Stripe echoes them; their length is known, a long `metadata` value in `parameters` counts too), 255 characters for the ids and the short texts Stripe makes up (`status`, `cancellation_reason`, enum values), and, only with `includeClientSecret`, 512 for the `client_secret` of a payment intent. **The numbers 255 and 512 are assumptions**: the API references of the [Subscription](https://docs.stripe.com/api/subscriptions/object), [PaymentIntent](https://docs.stripe.com/api/payment_intents/object) and [Payout](https://docs.stripe.com/api/payouts/object) objects state no maximum for these texts (their examples have 8 to 60 characters for the ids and short texts). With `includeResponseJson` the length of the whole answer is not known. If the bound exceeds `string-variable-limit` and the engine has no JSON serializer, the write is refused before any request: with the default limit, a write that sets no text above 1024 characters needs no Spin unless it sets `includeResponseJson`. Reads are not refused: a read changes nothing, so a failure to store the result is harmless to repeat.
+
+**After Stripe confirmed a write (`ERR-9`).** The bound for Stripe's own texts is an assumption, so Stripe can answer a text longer than it, in a field the request did not set. If the engine has no JSON serializer, the job does not fail (a retry would repeat the call): the delegate logs a `WARN` with the operation, the Stripe object type and id (cut to 200 characters; never the value) and leaves that one variable `<prefix><Name>` unset; the other result variables are still set. Any result variable of a write can therefore be unset after a confirmed call on an engine without Spin: check for it with `${execution.hasVariable('stripeDescription')}`, or add Spin. A read still fails loudly.
+
+### Errors, retries and idempotency
+
+- **Idempotency.** A write sends `Idempotency-Key: operaton-<process instance>-<job>-<activity>-<pass>` (a SHA-256 of that text when it would exceed Stripe's 255 characters). The job is the one the call runs in, and the pass counts the calls of the activity within one run of that job (1 for the first). The repeat of a failed job keeps the job's id and runs the same steps again, so it sends the same keys; this holds for a scope task (input/output mapping, a boundary event) and for the items of a multi-instance activity too, whose executions the engine creates anew on every attempt. A new pass through a task, a loop back to it or the next item of a multi-instance activity, runs in a new job or is a further call in the same job, so it gets a new key and never Stripe's answer to an earlier pass. **A POST must run in a job: mark the task `asyncBefore`.** Without an asynchronous continuation a failure rolls back to the previous wait state, and the repeat could not be told apart from a new pass, so no key is derived and the write fails before anything is sent, unless it sets `idempotencyKey` itself (as must a call without a process context, made from your own Java code). An explicit key is sent as it is, on every pass: in a loop it must name the pass, for example `order-${orderId}-line-${loopCounter}`.
+- **Cancel now is a DELETE and carries no key.** Stripe ignores `Idempotency-Key` on GET and DELETE, so none is sent and none is derived (the call needs no job). Retrying inside the call is still safe for the cancellation: if Stripe cancelled the subscription but the answer was lost, the repeat is answered with an error about the already cancelled subscription (a 404 or 400 from Stripe, `NOT_FOUND` or `INVALID_REQUEST` for `bpmnErrorOn`), which fails the task with the status and code in the message; read the subscription then (`stripe-billing-subscription-retrieve`) to see that it is `canceled`. Use cancel at period end (a POST with a key) when the process must be able to repeat the call blindly.
+- **What a key does not cover.** Stripe stores the first result of a key, failures included once it started on the request (a declined card, a 500), and answers every repeat with it: an incident retry of a declined payment replays the decline. If the same key arrives with different parameters (a variable corrected before the retry) Stripe answers 400 `idempotency_error`, which fails the task and is never a BPMN error. To send the request anew, start the task again with a new job (Cockpit's restart or instance modification), which derives new keys; that also means such a restart of a write that went through is carried out again. Stripe keeps keys for at least 24 hours, after which a repeat is a new request. Keys are unique within one engine's database: two engines (or a staging copy of the database) on the same Stripe account with the default numeric ids can produce the same key, so give each engine its own Stripe account or a UUID id generator (the Spring Boot starter's default).
+- **Retries inside one call.** HTTP 429, 409, 500, 502, 503, 504 and I/O failures are retried up to `max-retries` times, with `Retry-After` when Stripe sends it, else `retry-delay` doubled per retry; a wait above `max-retry-wait` ends the retries. `Stripe-Should-Retry` overrides the status. Retrying is safe because a read repeats, a POST carries its key, and a DELETE is covered by the bullet "Cancel now is a DELETE" above. Redirects are never followed.
+- **Failures.** Every failure that is not selected for a BPMN error throws a `StripeException` (`StripeApiException` when Stripe answered), the job fails, retries and creates an incident. The message names the operation, the account, the HTTP status, Stripe's `type`, `code`, `decline_code` and `param`, the `Request-Id` and the idempotency key; Stripe's free-text message is left out because it can echo customer data. A failure after Stripe answered a write (an answer above `max-response-bytes`) comes after the write took effect: the retry gets the same answer and fails the same way, so raise the limit before retrying; nothing is carried out twice. A delegate's input parameter or `parameters` entry that overlaps a named parameter (`metadata` and `metadata[order]`) fails before anything is sent, and so does an `idempotencyKey` on a read or on a cancel now (a DELETE).
+- **BPMN errors.** `bpmnErrorOn` takes a comma separated list; a failure of a listed kind is thrown as a BPMN error with the code `STRIPE_<KIND>` and the message above (`operaton:errorMessageVariable`):
+
+| Kind | Selects | Error code |
+|---|---|---|
+| `CARD_ERROR` | Stripe type `card_error` (declined card, HTTP 402) | `STRIPE_CARD_ERROR` |
+| `INVALID_REQUEST` | HTTP 400 with type `invalid_request_error` | `STRIPE_INVALID_REQUEST` |
+| `NOT_FOUND` | HTTP 404 | `STRIPE_NOT_FOUND` |
+
+Authentication (401), permission (403), conflict (409: a request with the same key is still being processed, which can still move the money, so the process must not take an error path), rate limit (429), idempotency misuse and server errors (5xx) are never BPMN errors: they are incidents.
+
+Inbound webhooks are out of scope, see "When to use".
+
+## Configuration
+
+Properties of the Spring Boot starter under `operaton.extensions.connector.stripe-billing`; on a plain engine the same names are setters of `StripeBillingPlugin` and `StripeAccountConfig`.
+
+| Property | Default | Meaning |
+|---|---|---|
+| `default-account` | none | Account used when a call names none; optional when exactly one account is configured |
+| `string-variable-limit` | `2000` | Longest text a delegate stores as a string variable, 1 to 4000 (2000 is the text column on Oracle, 4000 fits the other databases); a longer text is stored as a JSON object value (Spin JSON needed), see "Long texts" |
+| `accounts.<name>.api-key` | none, required | Secret (`sk_...`) or restricted (`rk_...`) key; a publishable key is refused; never logged |
+| `accounts.<name>.base-url` | `https://api.stripe.com` | API endpoint; plain `http` only for a loopback host (stripe-mock) |
+| `accounts.<name>.api-version` | none | `Stripe-Version` to send, such as `2025-06-30.basil`; unset means the account's default version |
+| `accounts.<name>.stripe-account` | none | Connected account `acct_...` to act for (Stripe Connect) |
+| `accounts.<name>.connect-timeout` | `PT5S` | Time to open a connection |
+| `accounts.<name>.request-timeout` | `PT30S` | Time for one attempt, request to the last byte of the body |
+| `accounts.<name>.max-retries` | `2` | Retries after a throttled, conflicting, failed or interrupted attempt, 0 to 10 |
+| `accounts.<name>.retry-delay` | `PT0.5S` | First wait before a retry, doubled each time |
+| `accounts.<name>.max-retry-wait` | `PT5S` | Longest single wait; a longer one ends the retries |
+| `accounts.<name>.max-call-duration` | `PT2M` | The longest one call may take across all attempts, including the waits between them: no retry starts when it could not finish inside it (the wait plus one `request-timeout` must still fit). At least `request-timeout`, otherwise the engine refuses to start; at most `PT1H`. The default is above the worst case of the default retry settings (100 s), so it does not shorten a call that ran before this setting existed. |
+| `accounts.<name>.max-response-bytes` | `1048576` | Largest answer body read, at most 64 MiB |
+| `enabled` | `true` | Switches the auto-configuration off |
+
+Invalid values stop the application at startup. The engine logs a warning when an account's worst-case call time (`request-timeout` times attempts plus the longest waits, at most `max-call-duration`) is longer than the job lock time: another node could then run the job again while the first still waits. The idempotency key makes that repeat harmless for Stripe.
+
+## Compatibility
+
+Verified in CI against these Operaton versions (from `extension.yml`):
+
+| Operaton | Verified with |
+|---|---|
+| 2.0 | 2.0.x (latest patch) |
+| 2.1 | 2.1.x (latest patch) |
+| 2.2 | 2.2.x (latest patch) |
+
+## Example
+
+[`example/`](example/): a SaaS subscription lifecycle (create with a trial, change the seats with proration, cancel at the period end or now) and an order shipment that captures an authorized payment, or releases it when the order cannot be delivered. It runs against stripe-mock.
+
+![Subscription lifecycle](example/src/main/resources/bpmn/subscription-lifecycle.png)
+
+## Development
+
+**The split with the Stripe connector.** `connectors/stripe` covers one-off payments, refunds and customers (customers, payment intents create and retrieve, refunds, charges, invoices, checkout sessions). Its README (Development) lists what it left out *by decision*: "subscriptions, capture and cancel of payment intents, payouts". `connectors/stripe-billing` is exactly that list, the issue #374 scope. Extensions may not depend on each other (SCOPE-5), so the HTTP client, the account configuration, the error mapping, the job-derived idempotency key and the delegate base class are copies of `connectors/stripe` (each file says "Copied from connectors/stripe" in its header), adapted where billing differs: the `DELETE` method, the `{id}` path template, amount, currency and enum validation, and the `stripe-billing-` connector ids and beans.
+
+Ported code: `delegate/LongText.java` is ported from CIB seven (Apache-2.0) via the AI LLM connector of this repository (this copy is taken from the stripe connector), see `NOTICE` and `origin.yml`.
+
+```bash
+cd connectors/stripe-billing   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
+./mvnw -B -pl stripe-billing-connector -am verify -Doperaton.version=2.0.0   # another Operaton version
+```
+
+The tests need Docker: stripe-mock (`stripe/stripe-mock`, Stripe's server generated from its OpenAPI spec, pinned to `v0.207.0` as in the Stripe connector) checks that every action sends parameters the real API accepts and runs the happy paths, WireMock plays declines, a missing object, throttling, server errors and the retry of a job with the same key (what stripe-mock cannot produce), and the engine tests run real BPMN on an embedded H2 engine.
+
+Design decisions (best guesses, recorded for review):
+
+- **Same client approach as the Stripe connector** (JDK `HttpClient`, form encoding, bounded body read, retries inside a call with a capped `Retry-After`, `max-call-duration`), not `stripe-java`: its API base is global state that cannot be pointed at a stub per account.
+- **Connector ids, delegate beans and the property prefix carry `billing`** (`stripe-billing-subscription-create`, `operaton.extensions.connector.stripe-billing.*`), so that both Stripe extensions can run in one engine without a clash.
+- **Cancel now is a DELETE without an idempotency key**: Stripe ignores keys on DELETE (documented above). Cancel at period end is a POST with the key and sets `cancel_at_period_end=true` itself; a subscription is resumed with `subscription-update` and `cancelAtPeriodEnd=false`.
+- **Subscription items are a list of maps** as Stripe's form encoding takes them; the connector does not model price objects, so any field of an item (`price_data`, `tax_rates`, `metadata`) works.
+- **Money is validated locally** (whole number, above zero, three letter currency) so a mistake in a variable fails the task with the parameter's name, before any request; Stripe's own limits (the authorized amount, the available balance) are Stripe's answer, an `invalid_request_error`.
+- **Partial capture releases the rest by default**: Stripe cancels the uncaptured remainder unless `finalCapture` is `false`; the connector sends only what is set.
+- **Payout `destination` and `source_type`**: only `sourceType` is a named parameter; send `destination` through `parameters`.
+- **Free text of Stripe errors is never put into messages** (incident messages are stored and shown in Cockpit); codes and ids are.
+- **`responseJson` is not stored by delegates unless asked, and never carries `client_secret`**; a text over the `string-variable-limit` is stored as a JSON object value that reads back as the same string (never cut), and a write whose result may need that is refused before the call when the engine has no Spin.
