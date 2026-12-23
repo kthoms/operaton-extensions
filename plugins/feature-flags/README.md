@@ -191,6 +191,7 @@ Fresh implementation; no code is ported. Dependencies: `dev.openfeature:sdk` 1.2
 - `flag()` needs a running engine command (any process start, job or task call); in a unit test of an expression without an engine it fails with a message that says so. Mitigation: test with an embedded engine as the plugin's own tests do.
 - JUEL has no map or list literals, so an object flag's default comes from a variable or a bean.
 - Long integer flags beyond 32 bits are not supported by OpenFeature's integer evaluation; use a double flag.
+- The refusal of a domain that is already bound to another provider cannot see one case: the application bound the same provider instance to the domain and as the global default. OpenFeature's public API (`getProvider(domain)`, `getProvider()`) answers the same for that and for a domain that merely inherits the default, and the second case must start. The plugin then binds its provider to the domain and leaves the global default alone (`aProviderBoundToTheDomainAndAsDefaultIsReplacedInTheDomainOnly`). Mitigation: give each engine its own domain, as the refusal message says.
 
 ## Internal API
 

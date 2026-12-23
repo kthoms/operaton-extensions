@@ -111,17 +111,15 @@ public final class EngineBinding {
      * a user without READ when {@code authorizationEnabledForCustomCode} is on.
      *
      * @return the key, or {@code null} outside an execution
-     * @throws IllegalStateException when the execution names a definition the engine cannot resolve
+     * @throws org.operaton.bpm.engine.exception.NotFoundException when the execution names a definition the
+     *     engine cannot resolve: the deployment cache throws instead of returning {@code null}
+     *     ({@code ProcessDefinitionCache#checkDefinitionFound}, checked in the sources of 2.0.0 and 2.2.2)
      */
     private static String processDefinitionKey(ExecutionEntity execution) {
         if (execution == null || execution.getProcessDefinitionId() == null) {
             return null;
         }
         ProcessDefinition definition = execution.getProcessDefinition();
-        if (definition == null) {
-            throw new IllegalStateException(PREFIX + "the process definition " + execution.getProcessDefinitionId()
-                    + " of execution " + execution.getId() + " is not deployed");
-        }
         return definition.getKey();
     }
 

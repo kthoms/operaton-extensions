@@ -343,6 +343,36 @@ class FlagFailureTest {
     }
 
     /**
+     * The edge OpenFeature's public API cannot see: one provider instance bound to the domain and also as the global
+     * default looks like "no provider of its own" ({@code getProvider(domain) == getProvider()}), so the plugin cannot
+     * tell it from a domain that merely inherits the default. Documented behaviour (README, Limitations): the plugin
+     * binds its provider to the domain; the global default is untouched.
+     */
+    @Test
+    void aProviderBoundToTheDomainAndAsDefaultIsReplacedInTheDomainOnly() {
+        OpenFeatureAPI api = OpenFeatureAPI.getInstance();
+        FeatureProvider previous = api.getProvider();
+        GoldProvider shared = new GoldProvider();
+        String domain = "shared-" + java.util.UUID.randomUUID();
+        api.setProviderAndWait(shared);
+        try {
+            api.setProviderAndWait(domain, shared);
+            FeatureProvider other = Engines.provider(Map.of("tier", text("silver")));
+            FeatureFlagsPlugin plugin = new FeatureFlagsPlugin();
+            plugin.setDomain(domain);
+            plugin.setProvider(other);
+
+            engines.start(plugin);
+
+            assertThat(api.getProvider(domain)).isSameAs(other);
+            assertThat(api.getProvider()).isSameAs(shared);
+        } finally {
+            engines.close();
+            api.setProviderAndWait(previous instanceof NoOpProvider ? new NoOpProvider() : previous);
+        }
+    }
+
+    /**
      * The plugin does not unbind its provider when the engine closes (the application owns it): a new engine with a
      * new provider in the same domain fails and the message names the remedies; after OpenFeature's shutdown it
      * starts and evaluates through the new provider.
