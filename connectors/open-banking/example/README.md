@@ -28,7 +28,7 @@ To use the GoCardless sandbox instead, skip the `gocardless` service and set `GO
 
 ## Walkthrough
 
-1. In Tasklist start "Loan application" with the defaults. After a few seconds the instance waits at "Grant bank access". The link went to `ConsentLinkOutbox`, the stand-in for the mail to the applicant: it keeps the link in memory (the test reads it there) and logs only that it was sent, with the consent id. No variable holds the link; Cockpit shows `consentId`.
+1. In Tasklist start "Loan application" with the defaults. After a few seconds the instance waits at "Grant bank access". The link went to `ConsentLinkOutbox`, the stand-in for the mail to the applicant: it keeps the link in memory (the test reads it there) and logs only that it was sent, with the business key and process instance id (nothing that identifies the applicant). No variable holds the link; Cockpit shows `consentId`.
 2. The applicant would open the link now (with the WireMock stand-in it is a placeholder; to see the bank's consent screen with the sandbox, replace `ConsentLinkOutbox` with a sender of your own), then complete "Grant bank access".
 3. The instance checks the consent and reads the data. At "Review application" the variables `bookedBalance` (`1305.50`), `availableBalance`, `currency` and `transactionCount` are set. Complete the task with or without the approval box: the process ends as "Loan approved" or "Loan declined".
 

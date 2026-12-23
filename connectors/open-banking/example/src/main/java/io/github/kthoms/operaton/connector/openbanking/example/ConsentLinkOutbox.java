@@ -33,10 +33,10 @@ public class ConsentLinkOutbox implements JavaDelegate {
                     + " 'Create consent link' to the transient variable 'consentLink'");
         }
         sent.put(execution.getProcessInstanceId(), link);
+        // nothing that identifies the applicant (personal data) and never the link
         LOG.info(
-                "Sent the consent link of consent {} to applicant {} (process instance {})",
-                execution.getVariable("consentId"),
-                execution.getVariable("applicant"),
+                "Sent a consent link (business key {}, process instance {})",
+                execution.getProcessBusinessKey(),
                 execution.getProcessInstanceId());
     }
 

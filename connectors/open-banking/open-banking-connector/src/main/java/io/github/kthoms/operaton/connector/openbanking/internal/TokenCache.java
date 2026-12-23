@@ -21,7 +21,8 @@ import java.util.function.Supplier;
  *
  * <p>The token call runs outside the lock: a slow call for one key never blocks a job thread that needs another key
  * or a cached token. Threads that need the same key while its call runs wait for that call's result, bounded by
- * their own operation deadline, instead of sending a second call; a failure of that call fails them too.
+ * their own operation deadline, instead of sending a second call; a failure of that call fails them too, with an
+ * exception of their own operation id and the owner's exception as its cause.
  *
  * <p>Thread-safe: the maps are guarded by this object.
  *
@@ -109,11 +110,11 @@ final class TokenCache<K> {
             Thread.currentThread().interrupt();
             throw new OpenBankingException(op.id() + ": interrupted while waiting for a token", e);
         } catch (ExecutionException e) {
-            // the same failure applies to this operation: the same credentials, the same provider answer
-            if (e.getCause() instanceof RuntimeException failure) {
-                throw failure;
-            }
-            throw new OpenBankingException(op.id() + ": the token call failed", e.getCause());
+            // the same failure applies to this operation (same credentials, same provider answer), but it is reported
+            // under this operation's own id, with the owner's exception as the cause: rethrowing the owner's object
+            // would name the owner's operation in this operation's incident
+            throw new OpenBankingException(
+                    op.id() + ": the token call of a concurrent operation on this connection failed", e.getCause());
         }
     }
 
