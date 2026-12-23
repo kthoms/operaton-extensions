@@ -61,7 +61,12 @@ public final class DocusignClient {
         return callPasses;
     }
 
-    private record Session(String token, Instant expiresAt, String apiRoot) {}
+    private record Session(String token, Instant expiresAt, String apiRoot) {
+        @Override
+        public String toString() {
+            return "Session[token=****, expiresAt=" + expiresAt + ", apiRoot=" + apiRoot + "]";
+        }
+    }
 
     private final CallPasses callPasses = new CallPasses();
     private final DocusignConfig config;

@@ -63,7 +63,8 @@ public record EnvelopeRequest(
             signer.tabs().forEach((label, value) -> {
                 requireText(label, "a tab label");
                 if (value == null) {
-                    throw new DocusignException("docusign: the value of tab '" + label + "' must not be null");
+                    throw new DocusignException("docusign: the value of tab '" + DocusignConnectHandler.sanitise(label)
+                            + "' must not be null");
                 }
             });
         }
@@ -97,7 +98,8 @@ public record EnvelopeRequest(
             for (Object key : map.keySet()) {
                 if (!List.of("roleName", "name", "email", "tabs").contains(String.valueOf(key))) {
                     throw new DocusignException(
-                            "docusign: unknown signer field '" + key + "'" + " (roleName, name, email, tabs)");
+                            "docusign: unknown signer field '" + DocusignConnectHandler.sanitise(String.valueOf(key))
+                                    + "'" + " (roleName, name, email, tabs)");
                 }
             }
             Map<String, String> tabs = new LinkedHashMap<>();

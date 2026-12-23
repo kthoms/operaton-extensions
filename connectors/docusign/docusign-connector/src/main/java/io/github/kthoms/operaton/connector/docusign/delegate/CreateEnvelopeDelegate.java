@@ -52,7 +52,7 @@ public class CreateEnvelopeDelegate extends AbstractDocusignDelegate {
                 flag(execution, "sent"),
                 seed);
         EnvelopeSummary created = client.createEnvelope(request);
-        storeText(client, execution, "envelopeId", created.envelopeId());
+        execution.setVariable(resultName(execution, "envelopeId"), created.envelopeId());
         storeText(client, execution, "status", created.status());
         if (created.statusDateTime() != null) {
             storeText(client, execution, "statusDateTime", created.statusDateTime());

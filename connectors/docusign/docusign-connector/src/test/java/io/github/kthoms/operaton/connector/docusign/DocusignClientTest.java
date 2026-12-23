@@ -324,6 +324,33 @@ class DocusignClientTest {
     }
 
     @Test
+    void controlCharactersOfProcessVariablesNeverReachAnExceptionMessage() {
+        Map<String, Object> signer =
+                new java.util.LinkedHashMap<>(Map.of("roleName", "r", "name", "n", "email", "a@b.c"));
+        signer.put("evil\r\nERROR forged", "x");
+        assertThatThrownBy(() -> EnvelopeRequest.fromParameters(TEMPLATE, List.of(signer), null, null, null, "s"))
+                .hasMessageContaining("unknown signer field 'evil__ERROR forged'")
+                .matches(e -> !e.getMessage().matches("(?s).*\\p{Cntrl}.*"));
+        Map<String, Object> tabs = new java.util.HashMap<>();
+        tabs.put("tab\nforged", null);
+        Map<String, Object> withTab =
+                new java.util.LinkedHashMap<>(Map.of("roleName", "r", "name", "n", "email", "a@b.c"));
+        withTab.put("tabs", tabs);
+        assertThatThrownBy(() -> EnvelopeRequest.fromParameters(TEMPLATE, List.of(withTab), null, null, null, "s"))
+                .hasMessageContaining("the value of tab 'tab_forged' must not be null")
+                .matches(e -> !e.getMessage().matches("(?s).*\\p{Cntrl}.*"));
+    }
+
+    @Test
+    void theSessionRecordNeverPrintsTheToken() throws Exception {
+        Class<?> session = Class.forName(DocusignClient.class.getName() + "$Session");
+        var ctor = session.getDeclaredConstructors()[0];
+        ctor.setAccessible(true);
+        Object value = ctor.newInstance("secret-token-value", java.time.Instant.EPOCH, "https://x.docusign.net");
+        assertThat(value.toString()).doesNotContain("secret-token-value").contains("token=****");
+    }
+
+    @Test
     void aDocumentOverTheCapIsRefused() {
         DocusignConfig config = TestSupport.config(server);
         config.setMaxDocumentBytes(10);

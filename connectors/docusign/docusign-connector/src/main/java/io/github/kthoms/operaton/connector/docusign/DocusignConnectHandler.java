@@ -84,6 +84,9 @@ public final class DocusignConnectHandler {
     private final RuntimeService runtimeService;
     private final HistoryService historyService;
     private final List<byte[]> keys;
+    /** The clock skew allowed to a delivery dated in the future (a best guess). */
+    static final Duration FUTURE_SKEW = Duration.ofMinutes(5);
+
     private final Duration tolerance;
     private final int maxBodyBytes;
     private final String messagePrefix;
@@ -181,9 +184,13 @@ public final class DocusignConnectHandler {
             if (at == null) {
                 return reply(400, "invalid_body", "generatedDateTime is missing or not an ISO 8601 time");
             }
-            long skew = Math.abs(Duration.between(at, clock.instant()).getSeconds());
-            if (skew > tolerance.getSeconds()) {
-                return reply(403, "stale_delivery", "generatedDateTime is outside the allowed window of " + tolerance);
+            long age = Duration.between(at, clock.instant()).getSeconds();
+            if (age > tolerance.getSeconds() || age < -FUTURE_SKEW.getSeconds()) {
+                return reply(
+                        403,
+                        "stale_delivery",
+                        "generatedDateTime is outside the allowed window of " + tolerance + " in the past and "
+                                + FUTURE_SKEW + " in the future");
             }
         }
         String status = EVENTS.get(name.toLowerCase(Locale.ROOT));
@@ -388,7 +395,8 @@ public final class DocusignConnectHandler {
         }
     }
 
-    private static String sanitise(String value) {
+    /** Control characters replaced and cut to 100 characters: for text from outside in a message or a log line. */
+    static String sanitise(String value) {
         String clean = value.replaceAll("\\p{Cntrl}", "_");
         return clean.length() > 100 ? clean.substring(0, 100) : clean;
     }

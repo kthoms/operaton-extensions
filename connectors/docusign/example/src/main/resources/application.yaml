@@ -25,7 +25,7 @@ operaton:
         allow-insecure-http: ${DOCUSIGN_ALLOW_INSECURE_HTTP:false}
         connect:
           enabled: true
-          hmac-keys: ${DOCUSIGN_CONNECT_HMAC_KEY:example-connect-key}
+          hmac-keys: ${DOCUSIGN_CONNECT_HMAC_KEY}
 # The demo REST API (/engine-rest) is unauthenticated: listen on loopback only.
 server:
   address: ${SERVER_ADDRESS:127.0.0.1}

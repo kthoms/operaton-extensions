@@ -26,7 +26,7 @@ public class GetEnvelopeStatusDelegate extends AbstractDocusignDelegate {
     @Override
     protected void run(DocusignClient client, DelegateExecution execution) {
         EnvelopeSummary envelope = client.getEnvelope(required(execution, "envelopeId"));
-        storeText(client, execution, "envelopeId", envelope.envelopeId());
+        execution.setVariable(resultName(execution, "envelopeId"), envelope.envelopeId());
         storeText(client, execution, "status", envelope.status());
         if (envelope.statusDateTime() != null) {
             storeText(client, execution, "statusDateTime", envelope.statusDateTime());

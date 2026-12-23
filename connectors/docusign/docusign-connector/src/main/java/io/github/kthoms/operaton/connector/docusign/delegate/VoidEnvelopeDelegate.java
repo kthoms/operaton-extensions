@@ -26,7 +26,7 @@ public class VoidEnvelopeDelegate extends AbstractDocusignDelegate {
     @Override
     protected void run(DocusignClient client, DelegateExecution execution) {
         EnvelopeSummary voided = client.voidEnvelope(required(execution, "envelopeId"), required(execution, "reason"));
-        storeText(client, execution, "envelopeId", voided.envelopeId());
+        execution.setVariable(resultName(execution, "envelopeId"), voided.envelopeId());
         storeText(client, execution, "status", voided.status());
     }
 }

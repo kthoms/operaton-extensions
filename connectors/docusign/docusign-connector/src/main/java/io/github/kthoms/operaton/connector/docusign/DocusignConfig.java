@@ -25,6 +25,9 @@ public class DocusignConfig {
     /** The variable the delegates write the polled status to (default result prefix); not allowed as the status variable. */
     static final String DELEGATE_STATUS_VARIABLE = "docusignStatus";
 
+    /** The largest {@code max-document-bytes} accepted: 100 MiB (the download is held in memory, 2-3 copies). */
+    public static final long MAX_MAX_DOCUMENT_BYTES = 100L * 1024 * 1024;
+
     /** The default longest signed document the connector downloads: 25 MiB. */
     public static final long DEFAULT_MAX_DOCUMENT_BYTES = 25L * 1024 * 1024;
 
@@ -393,8 +396,8 @@ public class DocusignConfig {
         }
         positive(problems, maxRetryWait, "max-retry-wait");
         positive(problems, retryDelay, "retry-delay");
-        if (maxDocumentBytes < 1 || maxDocumentBytes > Integer.MAX_VALUE) {
-            problems.add("max-document-bytes must be 1 to " + Integer.MAX_VALUE);
+        if (maxDocumentBytes < 1 || maxDocumentBytes > MAX_MAX_DOCUMENT_BYTES) {
+            problems.add("max-document-bytes must be 1 to " + MAX_MAX_DOCUMENT_BYTES);
         }
         if (connectTolerance == null || connectTolerance.isNegative()) {
             problems.add("connect.tolerance must be a positive duration");

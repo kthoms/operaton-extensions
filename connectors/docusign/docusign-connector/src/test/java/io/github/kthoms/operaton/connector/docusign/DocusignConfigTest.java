@@ -113,6 +113,21 @@ class DocusignConfigTest {
     }
 
     @Test
+    void theDocumentCapIsBoundedBy100MiBExactToTheByte() {
+        DocusignConfig config = TestSupport.config(server);
+        long max = 100L * 1024 * 1024;
+        assertThat(DocusignConfig.MAX_MAX_DOCUMENT_BYTES).isEqualTo(max);
+        config.setMaxDocumentBytes(max);
+        assertThat(config.validate()).isSameAs(config);
+        config.setMaxDocumentBytes(max + 1);
+        assertThatThrownBy(config::validate).hasMessageContaining("max-document-bytes must be 1 to " + max);
+        config.setMaxDocumentBytes(1);
+        assertThat(config.validate()).isSameAs(config);
+        config.setMaxDocumentBytes(0);
+        assertThatThrownBy(config::validate).hasMessageContaining("max-document-bytes must be 1 to " + max);
+    }
+
+    @Test
     void theToleranceIsBoundedByThreeDays() {
         DocusignConfig config = TestSupport.config(server);
         config.setConnectTolerance(DocusignConfig.MAX_CONNECT_TOLERANCE);

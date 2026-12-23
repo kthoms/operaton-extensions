@@ -239,6 +239,30 @@ class DocusignConnectHandlerTest extends AbstractEngineTest {
     }
 
     @Test
+    void theReplayWindowIsExactToTheSecondInThePastAndFiveMinutesInTheFuture() {
+        Instant t = Instant.parse("2026-12-23T12:00:00Z");
+        handler = new DocusignConnectHandler(
+                engine.getRuntimeService(),
+                engine.getHistoryService(),
+                plugin.getConfig(),
+                java.time.Clock.fixed(t, java.time.ZoneOffset.UTC));
+        Duration tolerance = plugin.getConfig().getConnectTolerance();
+        Duration skew = DocusignConnectHandler.FUTURE_SKEW;
+        assertThat(skew).isEqualTo(Duration.ofMinutes(5));
+        // ignored events (no correlation) still pass the window check: 200 'ignored' against 403 'stale_delivery'
+        assertThat(window(t.minus(tolerance))).isEqualTo(200);
+        assertThat(window(t.minus(tolerance).minusSeconds(1))).isEqualTo(403);
+        assertThat(window(t.plus(skew))).isEqualTo(200);
+        assertThat(window(t.plus(skew).plusSeconds(1))).isEqualTo(403);
+        assertThat(window(t.plus(tolerance))).isEqualTo(403);
+    }
+
+    private int window(Instant generated) {
+        return deliver(HMAC_KEY, TestSupport.event("recipient-sent", ENVELOPE, generated.toString()))
+                .status();
+    }
+
+    @Test
     void aToleranceOfZeroWithTheAllowReplayOptInTurnsTheReplayCheckOff() {
         plugin.getConfig().setConnectTolerance(Duration.ZERO);
         plugin.getConfig().setConnectAllowReplay(true);
