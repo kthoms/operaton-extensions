@@ -85,7 +85,8 @@ public abstract class AbstractOpenBankingDelegate implements JavaDelegate {
                             + limit,
                     CONSENT_TEXT);
         }
-        Map<String, Object> result = action.execute(connections, parameters, DELEGATE_ONLY, CallContext.of(execution));
+        Map<String, Object> result =
+                action.execute(connections, parameters, DELEGATE_ONLY, CallContext.of(execution, connections.passes()));
         writeResults(execution, parameters, result, limit, configuration, createsConsent);
     }
 

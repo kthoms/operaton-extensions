@@ -24,6 +24,12 @@
     <module>example</module>
   </modules>
 
+  <properties>
+    <wiremock.version>3.13.2</wiremock.version>
+    <!-- tests only: the documented script output mapping that keeps the consent link transient -->
+    <groovy.version>5.1.4</groovy.version>
+  </properties>
+
   <build>
     <plugins>
       <plugin>

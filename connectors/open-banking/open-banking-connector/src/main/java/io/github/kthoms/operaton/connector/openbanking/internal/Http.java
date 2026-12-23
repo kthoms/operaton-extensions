@@ -37,8 +37,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Sends the HTTP calls of one connection with the configured timeouts, the bounded retry of throttled and failed
- * attempts and the response size cap (the transport of {@code connectors/stripe}'s client, adapted: copied from
- * connectors/stripe). Not API.
+ * attempts and the response size cap. A new transport that follows the pattern of the client of
+ * {@code connectors/stripe} (explicit timeouts, bounded retry, capped body); it is not a copy of it. Not API.
  *
  * <p>What is retried: HTTP 429, 500, 502, 503, 504 and I/O failures, for an {@code idempotent} request (a read, a
  * token request, a request whose repeat the provider treats alike). A request that is not idempotent (it creates

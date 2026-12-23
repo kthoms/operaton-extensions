@@ -1,10 +1,14 @@
 # Open Banking connector
 
-Reads bank accounts, balances and transactions through the PSD2 aggregators GoCardless Bank Account Data (formerly Nordigen) and Tink from BPMN processes, with the end user's consent as a user task: the connector returns the consent link, the process waits for the applicant, then reads the data.
+Reads bank accounts, balances and transactions through the PSD2 aggregators GoCardless Bank Account Data and Tink from BPMN processes, with the end user consent flow as a user task.
+
+GoCardless Bank Account Data was formerly Nordigen. The connector returns the consent link, the process waits for the end user at the bank, then reads the data.
 
 ## When to use
 
 Use it when a process needs the bank data of a person or company that grants access: a loan application that checks balances and income, an onboarding that verifies an account, a bookkeeping process that fetches transactions. The consent is a human step at the bank, so the model has the shape *create consent link, user task, check consent, read data*; a consent runs out (90 days in PSD2) and the connector reports the expiry and creates the renewal link, so a process can renew before the data stops.
+
+The provider call is not part of the engine transaction: when a job fails after the provider answered, the engine rolls back its own changes and retries the job, and the call is made again. A consent is not created twice (the requisition `reference` is derived from the job, see "Errors, retries and idempotency"), which needs the task to be `asyncBefore` so that a job exists; other reads are repeated harmlessly. Results longer than the `string-variable-limit` (default 2000 characters) are stored as JSON object values, which needs Spin JSON in the engine.
 
 Which provider is a property of a named connection, not of the process: the same BPMN runs against GoCardless or Tink when the `connection` differs. Both providers are reached at their fixed hosts only (`bankaccountdata.gocardless.com`, `api.tink.com`).
 
@@ -258,7 +262,10 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 ```bash
 cd connectors/open-banking   # the extension's root, with its own Maven Wrapper
 ./mvnw -B verify
+./mvnw -B -pl open-banking-connector -am verify -Doperaton.version=2.0.0   # another Operaton version
 ```
+
+**API versions.** The tests follow GoCardless Bank Account Data API v2 and Tink API v1 (OAuth, users, providers) with data v2 (accounts, balances, transactions), stubbed with WireMock; neither provider is called with real credentials.
 
 **Tests.** Three rounds, all against WireMock in the response shapes of the providers' public API references, on a real embedded engine (H2) for the connectors and delegates: the happy paths of every operation for both providers (`GoCardlessApiTest`, `TinkApiTest`, `OpenBankingEngineTest`, the starter's `OpenBankingAutoConfigurationTest`), bad input and configuration (`InputValidationTest`, `ConfigurationTest`, `JsonTest`), and provider failures: `429` with and without a usable `Retry-After`, `5xx`, timeouts including a stalled body, oversized answers, a lost answer to a creating request followed by the job retry (`ProviderFailureTest`, and on the engine with a real failed and retried job in `OpenBankingEngineTest`). `EveryOperationEngineTest` runs every operation from BPMN, as connector and as delegate; `IdempotencyKeyTableTest` checks the derived keys for parallel multi-instance tasks, loops, called processes, the receivers of a signal and a timer start, including a failed and retried job; `OpenBankingEngineWithoutJsonSerializerTest` and `SharedEnginePluginTest` cover an engine without Spin and the shared-engine plugin subclass. The example's `LoanApplicationIT` runs the whole process on PostgreSQL and WireMock in Testcontainers.
 
@@ -272,20 +279,20 @@ cd connectors/open-banking   # the extension's root, with its own Maven Wrapper
 - No SDK and no JSON library: the providers' APIs are small, the JDK HTTP client and a small JSON reader (exponent-safe: an absurd exponent fails instead of computing a huge number) keep the artifact free of runtime dependencies. The JSON reader and the HTTP retry rules are the ones of the other HTTP connectors of this repository.
 - The consent is always a user task of the process; the connector does not wait for it and does not receive provider callbacks.
 - One normalised consent status (`PENDING`, `LINKED`, `REJECTED`, `EXPIRED`, `ERROR`) for both providers, mapped from the GoCardless requisition status codes and the Tink credentials status; an unknown code fails loudly.
-- For Tink the consent is the external user id (`consentId` = `reference`): data is read with a user token from an authorization grant for that user, and expiry comes from the provider consent's session expiry. The Tink-side items that are not in the public reference pages this was built from, and so were written from the documented behaviour and should be checked against a Tink account before production use: the provider list path `/api/v1/providers/{market}`, the mapping of credentials statuses, and the `409` answer of user creation meaning "exists".
+- For Tink the consent is the external user id (`consentId` = `reference`): data is read with a user token from an authorization grant for that user, and expiry comes from the provider consent's session expiry. **Written from Tink's documentation, not verified against a Tink account** (no account was available, so the tests only prove the connector against WireMock stubs of that documentation): the provider list path `/api/v1/providers/{market}`, the mapping of credentials statuses to the consent status, and the `409` answer of user creation meaning "exists". Check these three against a Tink account before production use; the other Tink calls are likewise stubbed from the reference pages, not run against Tink.
 - A consent link is a credential for a short time (Tink's holds a delegated authorization code; create it right before the user task): the delegates set it as a transient variable that the next step in the same transaction passes on, and nothing writes it to the runtime or history tables. A connector's output mapping is yours; map it to a transient variable as shown above and never to a persisted one.
 - Amounts are `BigDecimal` strings; Tink's `unscaledValue` and `scale` are combined without rounding.
 - The provider hosts are fixed; the only override is a loopback `test-base-url`, so a secret can never be sent to another host.
 
-**Ported code.** `delegate/LongText.java` is copied from `connectors/stripe` (originally CIB seven `connect/ai-agent`, Apache-2.0); the original header is kept and the origin is recorded in `NOTICE` and `origin.yml`. Copied from `connectors/stripe` of this repository (same license; extensions share no code, so each keeps its own copy): `internal/Http.java` (the transport, adapted), `internal/Json.java`, `internal/Codes.java` and `internal/CallContext.java` (the idempotency key, kept identical to the other connectors' copies). A fix to one of these belongs in every copy: grep `connectors/*/` for the class name.
+**Ported and adapted code.** `delegate/LongText.java` is copied from `connectors/stripe` (originally CIB seven `connect/ai-agent`, Apache-2.0); the original header is kept and the origin is recorded in `NOTICE` and `origin.yml`. `internal/Json.java` and `internal/Codes.java` are adapted from `connectors/stripe` of this repository (same license; extensions share no code; `Json` reads whole numbers as `Long` and fractions as `BigDecimal` with an exponent limit). `internal/Http.java` is a new transport that follows the pattern of the Stripe client (explicit timeouts, bounded retry, capped body), and `internal/CallContext.java` is a new design based on the one of `connectors/stripe`: the key derives a requisition `reference`, and the pass counter belongs to the engine's registry.
 
-**Limitations.** No payment initiation, no consent revocation, no webhooks; Tink transactions are read up to 100 pages (more fails unless truncation is allowed). Only GoCardless and Tink; further aggregators would be further `BankingApi` implementations.
+**Limitations.** No payment initiation, no webhooks, no consent revocation by the connector. Mitigation for revocation: a GoCardless requisition is deleted by id with `DELETE /api/v2/requisitions/{id}/` (the connector has no operation for it; call it from your own code with the connection's token, [GoCardless OpenAPI document](https://bankaccountdata.gocardless.com/api/v2/swagger.json), checked there), and the end user can withdraw access at the bank. For Tink, remove the user or the credentials in Tink Console or at the bank (written from Tink's documentation, not verified against a Tink account). A consent also ends by itself at its expiry. Tink transactions are read up to 100 pages (more fails unless truncation is allowed). Only GoCardless and Tink; further aggregators would be further `BankingApi` implementations.
 
-## Internal API
+### Internal API
 
 These engine implementation classes (not public API) are used; each exists with the same signature in every declared minor, which the build verifies:
 
-`DbEntityCache#isTransient` (`DbEntityManager#getDbEntityCache`) is listed below. Verified on 2.0, 2.1, 2.2.
+`DbEntityCache#isTransient` (reached through `CommandContext#getDbEntityManager` and `DbEntityManager#getDbEntityCache`) is in the table below. Verified on 2.0, 2.1, 2.2.
 
 | Class | Used for | Where |
 |---|---|---|
@@ -299,3 +306,5 @@ These engine implementation classes (not public API) are used; each exists with 
 | `org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin`, `ProcessEnginePlugin`, `CompositeProcessEnginePlugin` | the plugin itself, and finding it in the running engine | `OpenBankingPlugin.java`, `OpenBankingRegistry.java` |
 | `org.operaton.bpm.engine.impl.jobexecutor.JobExecutor` | the job lock time the call times are compared with | `OpenBankingPlugin.java` |
 | `org.operaton.bpm.engine.impl.context.Context` | the running engine's configuration | `OpenBankingRegistry.java`, `delegate/AbstractOpenBankingDelegate.java` |
+| `org.operaton.bpm.engine.impl.interceptor.CommandContext` | the weak key of the per-run pass counter | `internal/PassCounter.java`, `internal/CallContext.java` |
+| `org.operaton.connect.impl.AbstractConnector`, `AbstractConnectorRequest`, `AbstractConnectorResponse`, `AbstractRequestInvocation` | the base classes of the connector, its request and response | `connector/OpenBankingConnector.java`, `connector/OpenBankingRequest.java`, `connector/OpenBankingResponse.java` |

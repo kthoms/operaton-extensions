@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.openbanking;
 
+import io.github.kthoms.operaton.connector.openbanking.internal.PassCounter;
 import io.github.kthoms.operaton.connector.openbanking.internal.Sleeper;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -32,6 +33,7 @@ public final class OpenBankingRegistry {
     private final Map<String, OpenBankingClient> clients = new LinkedHashMap<>();
     private final String defaultConnection;
     private final int stringVariableLimit;
+    private final PassCounter passes = new PassCounter();
 
     /**
      * @param configs the connections by name; at least one
@@ -85,6 +87,11 @@ public final class OpenBankingRegistry {
                     + "' is not configured; configured: " + clients.keySet());
         }
         this.defaultConnection = defaultConnection == null || defaultConnection.isBlank() ? null : defaultConnection;
+    }
+
+    /** The counter of calls per run of a job that this engine's idempotency keys use. Not API. */
+    public PassCounter passes() {
+        return passes;
     }
 
     /** Longest text a delegate stores as a string variable. */

@@ -77,12 +77,16 @@ class LoanApplicationIT {
     ConsentLinkOutbox outbox;
 
     private ProcessInstance apply() {
+        return apply("SANDBOXFINANCE_SFIN0000");
+    }
+
+    private ProcessInstance apply(String institution) {
         return runtimeService.startProcessInstanceByKey(
                 "loan-application",
                 Map.of(
                         "applicant", "Jane Doe",
                         "amount", "12000",
-                        "institution", "SANDBOXFINANCE_SFIN0000",
+                        "institution", institution,
                         "redirectUrl", "https://app.example.com/consent/done",
                         "dateFrom", "2026-03-01"));
     }
@@ -200,5 +204,46 @@ class LoanApplicationIT {
 
         awaitFinished(instance);
         assertThat(endEvent(instance)).isEqualTo("declined");
+    }
+
+    /** The WireMock bank answers a requisition of {@code DEMO_NO_CONSENT} with status RJ (rejected). */
+    @Test
+    void anApplicantWhoDoesNotGrantAccessEndsAsNoBankAccess() {
+        ProcessInstance instance = apply("DEMO_NO_CONSENT");
+        taskService.complete(awaitTask(instance, "grantAccess").getId());
+
+        awaitFinished(instance);
+
+        assertThat(endEvent(instance)).isEqualTo("noConsent");
+        assertThat(variable(instance, "consentStatus")).isEqualTo("REJECTED");
+        assertThat(variable(instance, "consentId")).isEqualTo("c5a1d3e2-7b44-4f0e-9a10-0d2f6b8e1a01");
+        // nothing was read from the bank
+        assertThat(variable(instance, "accountIds")).isNull();
+        assertThat(variable(instance, "bookedBalance")).isNull();
+    }
+
+    /**
+     * The WireMock bank answers the first read of the requisition of {@code DEMO_CONSENT_EXPIRES} with status LN and
+     * every later read with EX (a WireMock scenario): the consent is granted at "Check consent" and has run out at
+     * "List accounts", whose {@code bpmnErrorOn=CONSENT_EXPIRED} turns that into the BPMN error the boundary event
+     * catches.
+     */
+    @Test
+    void aConsentThatRunsOutBeforeTheDataIsReadEndsAsConsentExpired() {
+        ProcessInstance instance = apply("DEMO_CONSENT_EXPIRES");
+        taskService.complete(awaitTask(instance, "grantAccess").getId());
+
+        awaitFinished(instance);
+
+        assertThat(endEvent(instance)).isEqualTo("consentExpired");
+        assertThat(variable(instance, "consentStatus")).isEqualTo("LINKED");
+        assertThat(variable(instance, "accountIds")).isNull();
+        assertThat(variable(instance, "bookedBalance")).isNull();
+        // a BPMN error, not a failed job: no incident was left
+        assertThat(historyService
+                        .createHistoricIncidentQuery()
+                        .processInstanceId(instance.getId())
+                        .count())
+                .isZero();
     }
 }

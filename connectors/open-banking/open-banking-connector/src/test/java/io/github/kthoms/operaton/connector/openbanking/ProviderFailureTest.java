@@ -25,11 +25,13 @@ import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import io.github.kthoms.operaton.connector.openbanking.Stubs.RecordingSleeper;
 import io.github.kthoms.operaton.connector.openbanking.internal.CallContext;
 import io.github.kthoms.operaton.connector.openbanking.internal.OpenBankingAction;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.operaton.bpm.engine.delegate.BpmnError;
 
 /** Round 3: throttling, server errors, timeouts, oversized answers and the retry of a job that lost its answer. */
 class ProviderFailureTest {
@@ -90,6 +92,43 @@ class ProviderFailureTest {
                 })
                 .hasMessageContaining("HTTP 429")
                 .hasMessageContaining("retry after PT1M");
+        assertThat(sleeper.waits).isEmpty();
+        WIREMOCK.verify(1, getRequestedFor(urlPathEqualTo(REQUISITION_PATH)));
+    }
+
+    @Test
+    void aRetryAfterEqualToMaxRetryWaitIsWaitedFor() {
+        String limit = String.valueOf(config.getMaxRetryWait().toSeconds());
+        WIREMOCK.stubFor(get(urlPathEqualTo(REQUISITION_PATH))
+                .inScenario("boundary")
+                .whenScenarioStateIs(Scenario.STARTED)
+                .willReturn(aResponse().withStatus(429).withHeader("Retry-After", limit))
+                .willSetStateTo("open"));
+        WIREMOCK.stubFor(get(urlPathEqualTo(REQUISITION_PATH))
+                .inScenario("boundary")
+                .whenScenarioStateIs("open")
+                .willReturn(json(200, Stubs.requisition(REQ, "LN", "r", List.of(ACC)))));
+
+        assertThat(run(registry, OpenBankingAction.CONSENT_STATUS, "consentId", REQ))
+                .containsEntry("status", "LINKED");
+
+        assertThat(sleeper.waits).containsExactly(config.getMaxRetryWait());
+        WIREMOCK.verify(2, getRequestedFor(urlPathEqualTo(REQUISITION_PATH)));
+    }
+
+    @Test
+    void aRetryAfterOneSecondAboveMaxRetryWaitFailsAtOnceWithoutSleepingAndIsNoBpmnError() {
+        String above = String.valueOf(config.getMaxRetryWait().toSeconds() + 1);
+        WIREMOCK.stubFor(get(urlPathEqualTo(REQUISITION_PATH))
+                .willReturn(aResponse().withStatus(429).withHeader("Retry-After", above)));
+
+        assertThatThrownBy(this::status)
+                .isInstanceOfSatisfying(OpenBankingApiException.class, e -> {
+                    assertThat(e.httpStatus()).isEqualTo(429);
+                    assertThat(e.retryAfter())
+                            .isEqualTo(config.getMaxRetryWait().plusSeconds(1));
+                })
+                .isNotInstanceOf(BpmnError.class);
         assertThat(sleeper.waits).isEmpty();
         WIREMOCK.verify(1, getRequestedFor(urlPathEqualTo(REQUISITION_PATH)));
     }
@@ -293,6 +332,24 @@ class ProviderFailureTest {
         assertThatThrownBy(this::status)
                 .isInstanceOf(OpenBankingException.class)
                 .hasMessageContaining("larger than the allowed 200 bytes");
+    }
+
+    @Test
+    void anAnswerOfExactlyMaxResponseBytesPassesAndOneByteMoreFails() {
+        String body = Stubs.requisition(REQ, "LN", "r", List.of(ACC));
+        String exact = body + " ".repeat(50);
+        int max = exact.getBytes(StandardCharsets.UTF_8).length;
+        config.setMaxResponseBytes(max);
+        registry = Stubs.registry("bank", config, sleeper);
+
+        WIREMOCK.stubFor(get(urlPathEqualTo(REQUISITION_PATH)).willReturn(json(200, exact)));
+        assertThat(run(registry, OpenBankingAction.CONSENT_STATUS, "consentId", REQ))
+                .containsEntry("status", "LINKED");
+
+        WIREMOCK.stubFor(get(urlPathEqualTo(REQUISITION_PATH)).willReturn(json(200, exact + " ")));
+        assertThatThrownBy(this::status)
+                .isInstanceOf(OpenBankingException.class)
+                .hasMessageContaining("larger than the allowed " + max + " bytes");
     }
 
     @Test

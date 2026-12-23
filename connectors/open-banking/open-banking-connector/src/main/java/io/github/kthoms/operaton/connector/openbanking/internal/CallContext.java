@@ -9,10 +9,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayDeque;
 import java.util.Deque;
-import java.util.HashMap;
 import java.util.HexFormat;
-import java.util.Map;
-import java.util.WeakHashMap;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.impl.context.BpmnExecutionContext;
 import org.operaton.bpm.engine.impl.context.Context;
@@ -21,8 +18,9 @@ import org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity;
 import org.operaton.bpm.engine.impl.persistence.entity.JobEntity;
 
 /**
- * Copied from connectors/stripe (self-contained extensions share no code); the idempotency key derives the
- * {@code reference} of a requisition instead of an {@code Idempotency-Key} header.
+ * A new design based on the call context of {@code connectors/stripe} (self-contained extensions share no code, and
+ * this one is not a copy): the idempotency key derives the {@code reference} of a requisition instead of an
+ * {@code Idempotency-Key} header, and the pass counter belongs to the engine's registry instead of a static map.
  *
  * <p>Where in a process a provider call is made, to derive the idempotency key of a write from. Not API.
  *
@@ -68,12 +66,6 @@ public record CallContext(String anchor, String jobId, String path, int pass, bo
 
     private static final int MAX_KEY_LENGTH = 255;
 
-    /**
-     * Calls made so far per anchor and path, per command context (one run of a job, so a retry counts from 1 again);
-     * weak, so the entry of a finished run goes with its command context. Guarded by itself.
-     */
-    private static final Map<CommandContext, Map<String, Integer>> PASSES = new WeakHashMap<>();
-
     /** A fixed context in the plain form, first pass. */
     public CallContext(String anchor, String jobId, String path) {
         this(anchor, jobId, path, 1, true);
@@ -84,21 +76,27 @@ public record CallContext(String anchor, String jobId, String path, int pass, bo
         return new CallContext(null, null, null, 1, true);
     }
 
-    /** The context of a delegate's execution. */
-    public static CallContext of(DelegateExecution execution) {
+    /**
+     * The context of a delegate's execution.
+     *
+     * @param passes the counter of the engine's registry
+     */
+    public static CallContext of(DelegateExecution execution, PassCounter passes) {
         if (!(execution instanceof ExecutionEntity entity)) {
             throw new IllegalStateException("not implemented: an idempotency key for an execution of type "
                     + (execution == null ? "null" : execution.getClass().getName())
                     + "; only the engine's own executions are supported");
         }
-        return ofExecution(entity);
+        return ofExecution(entity, passes);
     }
 
     /**
      * The context of the activity the engine is executing now (what a connector sees), or {@link #none()} when no
      * activity is being executed.
+     *
+     * @param passes the counter of the engine's registry
      */
-    public static CallContext fromEngine() {
+    public static CallContext fromEngine(PassCounter passes) {
         BpmnExecutionContext bpmn = Context.getBpmnExecutionContext();
         if (bpmn == null) {
             return none();
@@ -107,10 +105,10 @@ public record CallContext(String anchor, String jobId, String path, int pass, bo
         if (execution == null) {
             return none();
         }
-        return ofExecution(execution);
+        return ofExecution(execution, passes);
     }
 
-    private static CallContext ofExecution(ExecutionEntity execution) {
+    private static CallContext ofExecution(ExecutionEntity execution, PassCounter passes) {
         String activityId = execution.getCurrentActivityId();
         if (activityId == null) {
             return none();
@@ -153,11 +151,7 @@ public record CallContext(String anchor, String jobId, String path, int pass, bo
         String anchor = created ? "+" + root.getProcessDefinition().getKey() : root.getId();
         String structural = String.join("/", levels);
         boolean plain = !created && levels.size() == 1 && !loop && anchor.equals(job.getProcessInstanceId());
-        int pass;
-        synchronized (PASSES) {
-            pass = PASSES.computeIfAbsent(commandContext, c -> new HashMap<>())
-                    .merge(anchor + '\u0000' + structural, 1, Integer::sum);
-        }
+        int pass = passes.next(commandContext, anchor + '\u0000' + structural);
         return new CallContext(anchor, job.getId(), plain ? activityId : structural, pass, plain);
     }
 

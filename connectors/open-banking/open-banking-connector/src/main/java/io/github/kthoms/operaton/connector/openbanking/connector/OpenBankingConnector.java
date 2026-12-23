@@ -37,11 +37,12 @@ public final class OpenBankingConnector extends AbstractConnector<OpenBankingReq
                 new AbstractRequestInvocation<>(this, request, requestInterceptors) {
                     @Override
                     public Object invokeTarget() {
+                        OpenBankingRegistry registry = OpenBankingRegistry.current();
                         return action.execute(
-                                OpenBankingRegistry.current(),
+                                registry,
                                 request.getRequestParameters(),
                                 Set.of(),
-                                CallContext.fromEngine());
+                                CallContext.fromEngine(registry.passes()));
                     }
                 };
         try {

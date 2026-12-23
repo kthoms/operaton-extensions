@@ -1,0 +1,32 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/api/v2/requisitions/d6b2e4f3-8c55-4a1f-8b21-1e3a7c9f2b02/"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "id": "d6b2e4f3-8c55-4a1f-8b21-1e3a7c9f2b02",
+      "created": "2026-05-01T10:00:00.000000Z",
+      "redirect": "https://app.example.com/consent/done",
+      "status": "LN",
+      "institution_id": "DEMO_CONSENT_EXPIRES",
+      "agreement": "2dea1b84-97b0-4cb4-8805-302c227587c8",
+      "reference": "demo",
+      "accounts": [
+        "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+      ],
+      "user_language": "EN",
+      "link": "https://ob.gocardless.com/psd2/start/d6b2e4f3-8c55-4a1f-8b21-1e3a7c9f2b02/DEMO_CONSENT_EXPIRES",
+      "ssn": null,
+      "account_selection": false,
+      "redirect_immediate": false
+    }
+  },
+  "scenarioName": "consent-expires",
+  "requiredScenarioState": "Started",
+  "newScenarioState": "expired"
+}

@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Minimal JSON reader and writer so the connector needs no JSON library (copied from connectors/stripe). The writer keeps the
+ * Minimal JSON reader and writer so the connector needs no JSON library (adapted from connectors/stripe). The writer keeps the
  * iteration order of maps, which makes the rendered payloads deterministic. The reader returns
  * {@link Map} (insertion ordered), {@link List}, {@link String}, {@link Long} (a whole number) or {@link BigDecimal} (a fraction or a number
  * too large for a long, never rounded),

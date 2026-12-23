@@ -1,7 +1,7 @@
 id: open-banking
 kind: connector
 title: "Open Banking connector"
-shortDescription: "Read bank accounts, balances and transactions through the PSD2 aggregators GoCardless Bank Account Data and Tink from BPMN processes, with the end user consent flow as a user task."
+shortDescription: "Reads bank accounts, balances and transactions through the PSD2 aggregators GoCardless Bank Account Data and Tink from BPMN processes, with the end user consent flow as a user task."
 icon: "🔌"
 buildSystem: maven
 compatibility: [2.0, 2.1, 2.2]

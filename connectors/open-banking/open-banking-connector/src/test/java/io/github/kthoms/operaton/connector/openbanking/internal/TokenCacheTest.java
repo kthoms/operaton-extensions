@@ -7,6 +7,7 @@ package io.github.kthoms.operaton.connector.openbanking.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.awaitility.Awaitility.await;
 
 import io.github.kthoms.operaton.connector.openbanking.OpenBankingException;
 import java.time.Clock;
@@ -16,6 +17,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 class TokenCacheTest {
@@ -34,14 +36,24 @@ class TokenCacheTest {
         try {
             Future<?> owner = pool.submit(() -> cache.get(op("open-banking-accounts-list"), "k", () -> {
                 ownerInFetch.countDown();
-                await(releaseOwner);
+                awaitLatch(releaseOwner);
                 throw ownerFailure;
             }));
             assertThat(ownerInFetch.await(5, TimeUnit.SECONDS)).isTrue();
-            Future<?> waiter = pool.submit(() -> cache.get(op("open-banking-balances-read"), "k", () -> {
-                throw new IllegalStateException("the waiter must not send a second token call");
-            }));
-            Thread.sleep(300);
+            AtomicReference<Thread> waiterThread = new AtomicReference<>();
+            Future<?> waiter = pool.submit(() -> {
+                waiterThread.set(Thread.currentThread());
+                return cache.get(op("open-banking-balances-read"), "k", () -> {
+                    throw new IllegalStateException("the waiter must not send a second token call");
+                });
+            });
+            // the waiter is blocked on the owner's token call
+            await().atMost(Duration.ofSeconds(5)).until(() -> {
+                Thread thread = waiterThread.get();
+                return thread != null
+                        && (thread.getState() == Thread.State.WAITING
+                                || thread.getState() == Thread.State.TIMED_WAITING);
+            });
             releaseOwner.countDown();
 
             assertThatThrownBy(() -> owner.get(5, TimeUnit.SECONDS)).hasCause(ownerFailure);
@@ -60,7 +72,7 @@ class TokenCacheTest {
         }
     }
 
-    private static void await(CountDownLatch latch) {
+    private static void awaitLatch(CountDownLatch latch) {
         try {
             latch.await(5, TimeUnit.SECONDS);
         } catch (InterruptedException e) {

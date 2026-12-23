@@ -7,7 +7,7 @@ package io.github.kthoms.operaton.connector.openbanking.internal;
 import java.util.regex.Pattern;
 
 /**
- * Admits only short identifiers from provider answers into exception messages (copied from connectors/stripe).
+ * Admits only short identifiers from provider answers into exception messages (adapted from connectors/stripe).
  * Free text of an answer can echo names, account numbers and amounts of process data, and incident messages are
  * stored in the engine database and shown in Cockpit, so only codes and ids are ever quoted. Not API.
  */

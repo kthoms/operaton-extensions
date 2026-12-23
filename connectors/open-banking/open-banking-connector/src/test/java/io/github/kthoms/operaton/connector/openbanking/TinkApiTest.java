@@ -18,6 +18,7 @@ import static io.github.kthoms.operaton.connector.openbanking.Stubs.json;
 import static io.github.kthoms.operaton.connector.openbanking.Stubs.run;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
@@ -26,6 +27,7 @@ import io.github.kthoms.operaton.connector.openbanking.internal.OpenBankingActio
 import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -581,7 +583,7 @@ class TinkApiTest {
                                 200,
                                 "{\"access_token\":\"slow-user-token\",\"token_type\":\"bearer\","
                                         + "\"expires_in\":1800}")
-                        .withFixedDelay(1500)));
+                        .withFixedDelay(3000)));
         // the client token and the first user's token are cached
         run(registry, OpenBankingAction.CONSENT_STATUS, "consentId", USER);
 
@@ -589,14 +591,16 @@ class TinkApiTest {
         try {
             Future<Map<String, Object>> slow =
                     pool.submit(() -> run(registry, OpenBankingAction.CONSENT_STATUS, "consentId", "slow-user"));
-            Thread.sleep(300); // the slow token call is in flight
-            long start = System.nanoTime();
+            // the slow token call is in flight once WireMock has received it
+            await().atMost(Duration.ofSeconds(5))
+                    .until(() -> WIREMOCK.countRequestsMatching(postRequestedFor(urlPathEqualTo("/api/v1/oauth/token"))
+                                            .withRequestBody(containing("code=data-code-slow"))
+                                            .build())
+                                    .getCount()
+                            == 1);
             run(registry, OpenBankingAction.CONSENT_STATUS, "consentId", USER);
-            long millis = (System.nanoTime() - start) / 1_000_000;
 
-            assertThat(millis)
-                    .as("the call with a cached token did not wait for the slow token call")
-                    .isLessThan(1000);
+            // the call with the cached token returned while the slow token call had not
             assertThat(slow.isDone()).as("the slow call was still running").isFalse();
             assertThat(slow.get(10, TimeUnit.SECONDS)).containsEntry("status", "LINKED");
         } finally {

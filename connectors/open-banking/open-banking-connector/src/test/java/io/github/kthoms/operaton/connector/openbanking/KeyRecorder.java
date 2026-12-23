@@ -29,7 +29,9 @@ public class KeyRecorder implements JavaDelegate {
     @Override
     public void execute(DelegateExecution execution) {
         KEYS.add(new Key(
-                execution.getProcessInstanceId(), CallContext.of(execution).idempotencyKey()));
+                execution.getProcessInstanceId(),
+                CallContext.of(execution, OpenBankingRegistry.current().passes())
+                        .idempotencyKey()));
         if (execution.getVariable("passes") instanceof Number passes) {
             execution.setVariable("passes", passes.intValue() + 1);
         }

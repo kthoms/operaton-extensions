@@ -45,4 +45,23 @@ class JsonTest {
                 .isInstanceOf(OpenBankingException.class)
                 .hasMessageNotContaining("secret");
     }
+
+    private static String nested(int levels) {
+        return "[".repeat(levels) + "1" + "]".repeat(levels);
+    }
+
+    @Test
+    void nestingOf64LevelsParses() {
+        assertThat(Json.read(nested(64))).isInstanceOf(java.util.List.class);
+    }
+
+    @Test
+    void nestingOf65LevelsFailsWithOpenBankingExceptionNotAStackOverflow() {
+        assertThatThrownBy(() -> Json.read(nested(65)))
+                .isInstanceOf(OpenBankingException.class)
+                .hasMessageContaining("nesting deeper than 64");
+        assertThatThrownBy(() -> Json.read(nested(100_000)))
+                .isInstanceOf(OpenBankingException.class)
+                .hasMessageContaining("nesting deeper than 64");
+    }
 }
