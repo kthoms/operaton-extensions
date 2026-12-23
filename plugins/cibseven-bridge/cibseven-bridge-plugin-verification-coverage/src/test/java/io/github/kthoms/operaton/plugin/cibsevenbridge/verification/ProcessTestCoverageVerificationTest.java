@@ -63,6 +63,43 @@ class ProcessTestCoverageVerificationTest {
     private static final List<String> LOOP_WALKED =
             List.of("start", "decide", "review", "toDecide", "toReview", "backToDecide");
 
+    /**
+     * Every released artifact of the extension that the three entry artifacts (JUnit 5, JUnit 4, starter) bring in
+     * resolves to its own jar, so the other tests of this class run on all of them: core (the coverage model the
+     * assertions read), engine-platform-7 (the parse listener and configuration the engines in
+     * {@code subclassInitHookAndFieldReachEngine} and {@code springConfigurationSubclassesInstallCoverage} install),
+     * junit5-common (the extension builder), report-generator (the report the assertions read), spring-test-platform-7
+     * and spring-test-common (the listener {@code springTestListenerReportsCoverage} runs).
+     */
+    @Test
+    void everyArtifactOfTheExtensionIsOnTheClassPathAndUsed() throws ClassNotFoundException {
+        String base = "org.cibseven.community.process_test_coverage.";
+        java.util.Map<String, String> classToJar = java.util.Map.of(
+                base + "core.model.Event", "cibseven-process-test-coverage-core-",
+                base + "engine.platform7.ElementCoverageParseListener",
+                        "cibseven-process-test-coverage-engine-platform-7-",
+                base + "engine.platform7.ProcessCoverageInMemProcessEngineConfiguration",
+                        "cibseven-process-test-coverage-engine-platform-7-",
+                base + "junit5.common.ProcessEngineCoverageExtensionBuilder",
+                        "cibseven-process-test-coverage-junit5-common-",
+                base + "report.CoverageReportUtil", "cibseven-process-test-coverage-report-generator-",
+                base + "spring_test.platform7.ProcessEngineCoverageTestExecutionListener",
+                        "cibseven-process-test-coverage-spring-test-platform-7-",
+                base + "spring_test.common.BaseProcessEngineCoverageTestExecutionListener",
+                        "cibseven-process-test-coverage-spring-test-common-");
+        for (java.util.Map.Entry<String, String> entry : classToJar.entrySet()) {
+            Class<?> type = Class.forName(entry.getKey());
+            assertThat(java.nio.file.Path.of(java.net.URI.create(type.getProtectionDomain()
+                                    .getCodeSource()
+                                    .getLocation()
+                                    .toString()))
+                            .getFileName()
+                            .toString())
+                    .as("jar of %s", entry.getKey())
+                    .startsWith(entry.getValue());
+        }
+    }
+
     @Test
     void junit5CoverageReportCountsNodes() throws IOException {
         assertSucceeded(runJupiter(Junit5Fixture.class));

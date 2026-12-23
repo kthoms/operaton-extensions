@@ -1,7 +1,7 @@
 id: cibseven-bridge
 kind: plugin
 title: "Bridge for CIB seven extensions"
-shortDescription: "Compatible with all Java extensions of the CIB seven Community Hub: runs them unchanged on Operaton 2.0, 2.1 and 2.2."
+shortDescription: "Compatible with all Java extensions of the CIB seven Community Hub (except the engine API artifacts cibseven-bpm-engine-api and cibseven-dmn-engine-api): runs them unchanged on Operaton 2.0, 2.1 and 2.2."
 icon: "🧩"
 buildSystem: maven
 compatibility: [2.0, 2.1, 2.2]

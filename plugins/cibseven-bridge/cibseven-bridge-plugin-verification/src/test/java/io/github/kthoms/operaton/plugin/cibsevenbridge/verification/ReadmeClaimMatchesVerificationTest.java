@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
@@ -112,8 +113,14 @@ class ReadmeClaimMatchesVerificationTest {
         }
         String shortDescription = Files.readString(EXTENSION.resolve("extension.yml"), StandardCharsets.UTF_8);
         assertThat(shortDescription).contains("shortDescription: \"" + CLAIM);
-        for (Map.Entry<String, String> except : verified.excepts().entrySet()) {
-            assertThat(shortDescription).contains("except " + except.getKey() + ": " + except.getValue());
+        for (String except : verified.excepts().keySet()) {
+            String artifact = except.substring(except.indexOf(':') + 1);
+            assertThat(shortDescription)
+                    .as("extension.yml names the exception %s", artifact)
+                    .contains(artifact);
+            assertThat(readme.substring(0, readme.indexOf("<!-- verified-extensions:begin")))
+                    .as("the claim paragraph names the exception %s", artifact)
+                    .contains(artifact);
         }
     }
 
@@ -127,6 +134,81 @@ class ReadmeClaimMatchesVerificationTest {
         assertThat(LIST_LINE.matcher("g:a AVerificationTest").matches()).isFalse();
         assertThat(EXCEPT_LINE.matcher("except g:a").matches()).isFalse();
         assertThat(EXCEPT_LINE.matcher("except g:a it fails on 2.0").matches()).isTrue();
+    }
+
+    @Test
+    void everyHubArtifactNamedInTheReadmeIsVerifiedExceptedOrOutsideTheClaim() throws IOException {
+        VerifiedFile verified = verifiedLines();
+        Set<String> verifiedGa = new TreeSet<>();
+        verified.listed().keySet().forEach(gav -> verifiedGa.add(gav.substring(0, gav.lastIndexOf(':'))));
+        Set<String> excepted = verified.excepts().keySet();
+        Set<String> outside = new TreeSet<>();
+        for (String block : OUTSIDE_BLOCKS) {
+            Set<String> entries = readmeBlock(block);
+            assertThat(entries).as("README block %s", block).isNotEmpty();
+            assertThat(outside)
+                    .as("a coordinate listed in two outside blocks (%s)", block)
+                    .doesNotContainAnyElementsOf(entries);
+            outside.addAll(entries);
+        }
+
+        assertThat(outside).as("outside the claim and verified").doesNotContainAnyElementsOf(verifiedGa);
+        assertThat(outside).as("outside the claim and excepted").doesNotContainAnyElementsOf(excepted);
+        assertThat(verifiedGa).as("verified and excepted").doesNotContainAnyElementsOf(excepted);
+
+        Set<String> known = new TreeSet<>(verifiedGa);
+        known.addAll(excepted);
+        known.addAll(outside);
+        assertThat(unlistedHubCoordinates(compatibilitySection(), known)).isEmpty();
+    }
+
+    @Test
+    void anUnlistedHubCoordinateInTheReadmeIsFound() {
+        String text = "- `org.cibseven.community.mail:cibseven-mail-core:2.2.0` and"
+                + " `org.cibseven.community.mail:cibseven-mail-new:2.2.0` and org.cibseven.community.x:y: z";
+
+        assertThat(unlistedHubCoordinates(text, Set.of("org.cibseven.community.mail:cibseven-mail-core")))
+                .containsExactly("org.cibseven.community.mail:cibseven-mail-new", "org.cibseven.community.x:y");
+    }
+
+    private static final List<String> OUTSIDE_BLOCKS =
+            List.of("rest-clients", "no-engine-tooling", "pom-only", "examples");
+
+    private static final Pattern HUB_COORDINATE =
+            Pattern.compile("(org\\.cibseven\\.community[A-Za-z0-9_.-]*):([A-Za-z0-9_.-]+)");
+
+    /** Every {@code groupId:artifactId} under the Hub's groupIds in the text that is not in {@code known}, sorted. */
+    private static Set<String> unlistedHubCoordinates(String text, Set<String> known) {
+        Set<String> unlisted = new TreeSet<>();
+        Matcher coordinate = HUB_COORDINATE.matcher(text);
+        while (coordinate.find()) {
+            String ga = coordinate.group(1) + ":" + coordinate.group(2);
+            // a trailing dot or colon is the sentence's, not the artifact's
+            ga = ga.replaceAll("[.:]+$", "");
+            if (!known.contains(ga)) {
+                unlisted.add(ga);
+            }
+        }
+        return unlisted;
+    }
+
+    /** The {@code groupId:artifactId} of each item of the README block {@code <!-- name:begin -->} to {@code end}. */
+    private static Set<String> readmeBlock(String name) throws IOException {
+        String section = compatibilitySection();
+        int begin = section.indexOf("<!-- " + name + ":begin -->");
+        int end = section.indexOf("<!-- " + name + ":end -->");
+        assertThat(begin).as("begin marker of %s", name).isNotNegative();
+        assertThat(end).as("end marker of %s", name).isGreaterThan(begin);
+        Set<String> entries = new TreeSet<>();
+        for (String line : section.substring(begin, end).lines().skip(1).toList()) {
+            Matcher item =
+                    Pattern.compile("^- `(?<ga>[^`:\\s]+:[^`:\\s]+)`( — .+)?$").matcher(line.strip());
+            assertThat(item.matches()).as("README %s line: %s", name, line).isTrue();
+            assertThat(entries.add(item.group("ga")))
+                    .as("duplicate %s line: %s", name, line)
+                    .isTrue();
+        }
+        return entries;
     }
 
     private record VerifiedFile(Map<String, String> listed, Map<String, String> excepts) {}

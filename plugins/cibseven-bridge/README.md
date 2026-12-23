@@ -43,24 +43,107 @@ Under construction: the properties arrive with the runtime.
 ## Compatibility
 
 Compatible with all Java extensions of the CIB seven Community Hub, checked on 2026-12-23 on Operaton 2.0, 2.1 and
-2.2 (each extension below runs its own verification test, in a real embedded engine, on every declared minor):
+2.2, except `cibseven-bpm-engine-api` and `cibseven-dmn-engine-api` (the engine API artifacts, see "Not supported").
+Each artifact below runs its own verification test, in a real embedded engine, on every declared minor; the entry
+artifacts of an extension and every other released artifact of it (its Spring Boot starter, its runnable jar, its report
+and Cucumber modules) are listed, each with the test that loads and uses it.
 
 <!-- verified-extensions:begin (kept equal to verified-extensions.txt by ReadmeClaimMatchesVerificationTest) -->
 - `org.cibseven.community.mail:cibseven-mail-core:2.2.0` (`MailVerificationTest`)
+- `org.cibseven.community.mail:cibseven-mail-spring-boot-starter:2.2.0` (`MailStarterVerificationTest`)
+- `org.cibseven.community.mail:cibseven-mail-extension-run:2.2.0` (`MailRunVerificationTest`)
 - `org.cibseven.community.keycloak:cibseven-keycloak:2.2.1` (`KeycloakVerificationTest`)
+- `org.cibseven.community.keycloak:cibseven-keycloak-all:2.2.1` (`KeycloakAllVerificationTest`)
+- `org.cibseven.community.keycloak:cibseven-keycloak-run:2.2.1` (`KeycloakRunVerificationTest`)
 - `org.cibseven.community.data:cibseven-bpm-data:2.2.0` (`BpmDataVerificationTest`)
 - `org.cibseven.community.mockito:cibseven-mockito:2.2.0` (`MockitoVerificationTest`)
 - `org.cibseven.community.scenario:cibseven-platform-scenario-runner:2.0.0` (`ScenarioVerificationTest`)
+- `org.cibseven.community.scenario:cibseven-platform-scenario-report:2.0.0` (`ScenarioReportVerificationTest`)
+- `org.cibseven.community.scenario:cibseven-platform-scenario-cucumber:2.0.0` (`ScenarioCucumberVerificationTest`)
 - `org.cibseven.community:cibseven-bpm-jgiven:2.2.0` (`JGivenVerificationTest`)
 - `org.cibseven.community.reactor:cibseven-reactor-core:2.2.0` (`ReactorVerificationTest`)
+- `org.cibseven.community.reactor:cibseven-reactor-spring:2.2.0` (`ReactorVerificationTest`)
+- `org.cibseven.community.reactor:cibseven-reactor-eventbus:2.2.0` (`ReactorVerificationTest`)
 - `org.cibseven.community.reactor:cibseven-reactor-spring-starter:2.2.0` (`ReactorVerificationTest`)
 - `org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-junit4-platform-7:2.2.0` (`ProcessTestCoverageVerificationTest`)
 - `org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-junit5-platform-7:2.2.0` (`ProcessTestCoverageVerificationTest`)
 - `org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-starter-platform-7:2.2.0` (`ProcessTestCoverageVerificationTest`)
+- `org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-core:2.2.0` (`ProcessTestCoverageVerificationTest`)
+- `org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-engine-platform-7:2.2.0` (`ProcessTestCoverageVerificationTest`)
+- `org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-junit5-common:2.2.0` (`ProcessTestCoverageVerificationTest`)
+- `org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-report-generator:2.2.0` (`ProcessTestCoverageVerificationTest`)
+- `org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-spring-test-common:2.2.0` (`ProcessTestCoverageVerificationTest`)
+- `org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-spring-test-platform-7:2.2.0` (`ProcessTestCoverageVerificationTest`)
 <!-- verified-extensions:end -->
 
-Not supported: none. An extension that cannot be made to pass is named here with its reason and the failing test
-output (`except <groupId:artifactId>: <reason>`), and `verified-extensions.txt` carries the same `except` line.
+### Not supported
+
+- except org.cibseven.community.cibseven-api:cibseven-bpm-engine-api: slimmed copy of the engine API: 341 of its 370 classes have the bridge's class names, so the two cannot share a class path
+- except org.cibseven.community.cibseven-api:cibseven-dmn-engine-api: engine API artifact of the DMN engine, not an extension: 2 of its 22 classes duplicate the bridge's and 20 are not bridged
+
+### Outside the claim
+
+REST clients need no bridge: they talk to the REST API and load no engine class.
+
+<!-- rest-clients:begin -->
+- `org.cibseven.community.rest-client:cibseven-engine-rest-client-openapi-java` — REST client
+- `org.cibseven.community.rest-client:cibseven-engine-rest-client-openapi-springboot` — REST client
+- `org.cibseven.community.rest-client:cibseven-engine-rest-client-complete-springboot-starter` — REST client
+- `org.cibseven.community.rest-client:cibseven-engine-rest-client-root` — REST client
+<!-- rest-clients:end -->
+
+The Python external task client (`cibseven-external-task-client-python3`) is a REST client too, and not a Maven artifact.
+
+Repositories of the hub with no release by the CIB seven Community Hub (no CIB seven artifact on Maven Central): `cibseven-custom-batch` (its artifacts are Camunda 7.21 ones in the Camunda Community Hub namespace), `cibseven-camel-common` (the Camunda namespace, last released 2020), `cibseven-process-instance-migrator` (unreleased; groupId `com.jeevision.bpm`) and `cibseven-extension-collection` (no release).
+
+Tooling that never loads the engine API (no class of the 2.2.0 jar references `org.cibseven.bpm.engine`, checked on 2026-12-23): the report aggregators and the Sonar plugin of process-test-coverage run in Maven, Gradle and SonarQube.
+
+<!-- no-engine-tooling:begin -->
+- `org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-report-aggregator-maven-plugin` — no reference to org.cibseven.bpm.engine
+- `org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-report-aggregator-gradle-plugin` — no reference to org.cibseven.bpm.engine
+- `org.cibseven.community.process_test_coverage:sonar-cibseven-process-test-coverage-plugin` — no reference to org.cibseven.bpm.engine
+<!-- no-engine-tooling:end -->
+
+POM-only artifacts (parents, roots, BOM) carry no code.
+
+<!-- pom-only:begin -->
+- `org.cibseven.community:release-parent`
+- `org.cibseven.community:cibseven-bpm-jgiven-parent`
+- `org.cibseven.community.cibseven-api:cibseven-api-parent`
+- `org.cibseven.community.data:cibseven-bpm-data-parent`
+- `org.cibseven.community.keycloak:cibseven-keycloak-root`
+- `org.cibseven.community.mail:cibseven-mail-root`
+- `org.cibseven.community.mail:cibseven-mail-extension-root`
+- `org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-bom`
+- `org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-parent`
+- `org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-root`
+- `org.cibseven.community.reactor.project:cibseven-reactor-root`
+- `org.cibseven.community.reactor.project:cibseven-reactor-extension-root`
+- `org.cibseven.community.reactor.project:cibseven-reactor-example-root`
+- `org.cibseven.community.scenario.project:cibseven-platform-scenario-root`
+<!-- pom-only:end -->
+
+Example and cross-version test modules of the extensions' own builds, published with them; they are not extensions to install.
+
+<!-- examples:begin -->
+- `org.cibseven.community.keycloak.examples:cibseven-keycloak-examples`
+- `org.cibseven.community.keycloak.examples:cibseven-keycloak-examples-sso-kubernetes`
+- `org.cibseven.community.reactor.example:cibseven-reactor-example-bpmn-execution-listener`
+- `org.cibseven.community.reactor.example:cibseven-reactor-example-bpmn-task-listener`
+- `org.cibseven.community.reactor.example:cibseven-reactor-example-cmmn-task-listener`
+- `org.cibseven.community.reactor.example:cibseven-reactor-example-spring-plugin`
+- `org.cibseven.community.reactor.example:cibseven-reactor-example-spring-starter`
+- `org.cibseven.community.scenario.project:cibseven-platform-scenario-example`
+- `org.cibseven.community.scenario.project:cibseven-platform-scenario-test`
+- `org.cibseven.community.scenario.project:cibseven-platform-scenario-test-7.0`
+- `org.cibseven.community.scenario.project:cibseven-platform-scenario-test-7.1`
+- `org.cibseven.community.scenario.project:cibseven-platform-scenario-test-7.10`
+- `org.cibseven.community.scenario.project:cibseven-platform-scenario-test-7.12`
+- `org.cibseven.community.scenario.project:cibseven-platform-scenario-test-7.4`
+- `org.cibseven.community.scenario.project:cibseven-platform-scenario-test-7.5`
+- `org.cibseven.community.scenario.project:cibseven-platform-scenario-test-7.6`
+- `org.cibseven.community.scenario.project:cibseven-platform-scenario-test-7.7`
+<!-- examples:end -->
 
 ## Example
 
@@ -216,5 +299,8 @@ configuration of a job (`JobEntity`, `TimerEntity`, which the bridge hands out a
   `-junit4-platform-7`, `-starter-platform-7`). Its Spring test listener is a Kotlin class: Spring instantiates it
   only with `org.jetbrains.kotlin:kotlin-reflect` on the test classpath (without it the listener is skipped and the
   test fails with "Coverage state must be initialized").
+- `org.cibseven.bpm.engine.impl.test.TestHelper` is backed for what released extensions call: `annotationDeploymentSetUp`
+  (the overload with a `@Deployment`), `annotationDeploymentTearDown`, `deleteDeployment` and `getProcessEngine(String)`
+  (the platform-scenario Cucumber plugin uses all four); its other static members are absent (`NoSuchMethodError`).
 - JUnit 4 (`junit:junit`, EPL-1.0) is an optional dependency of `cibseven-bridge-plugin`: it is only needed by tests
   that use `ProcessEngineRule`, and those have JUnit 4 already. It is never pulled in transitively.

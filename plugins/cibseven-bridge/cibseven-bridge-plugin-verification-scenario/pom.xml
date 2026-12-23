@@ -22,6 +22,8 @@
     <maven.install.skip>true</maven.install.skip>
     <maven.javadoc.skip>true</maven.javadoc.skip>
     <maven.source.skip>true</maven.source.skip>
+    <!-- the Cucumber line cibseven-platform-scenario-cucumber 2.0.0 is built on -->
+    <cucumber.version>6.10.4</cucumber.version>
   </properties>
 
   <dependencyManagement>
@@ -69,6 +71,50 @@
           <artifactId>*</artifactId>
         </exclusion>
       </exclusions>
+    </dependency>
+    <!-- the released report and Cucumber artifacts of the scenario extension (both declare the foreign engine provided);
+         the Cucumber line is the one the extension is built on (its root POM: 6.10.4) -->
+    <dependency>
+      <groupId>org.cibseven.community.scenario</groupId>
+      <artifactId>cibseven-platform-scenario-report</artifactId>
+      <version>${cibseven-platform-scenario.version}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>org.cibseven.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.cibseven.bpm.springboot</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.cibseven.community.scenario</groupId>
+      <artifactId>cibseven-platform-scenario-cucumber</artifactId>
+      <version>${cibseven-platform-scenario.version}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>org.cibseven.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.cibseven.bpm.springboot</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>io.cucumber</groupId>
+      <artifactId>cucumber-java</artifactId>
+      <version>${cucumber.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.cucumber</groupId>
+      <artifactId>cucumber-core</artifactId>
+      <version>${cucumber.version}</version>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>org.cibseven.community</groupId>

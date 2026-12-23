@@ -24,6 +24,18 @@
     <maven.source.skip>true</maven.source.skip>
   </properties>
 
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-dependencies</artifactId>
+        <version>${spring-boot.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
   <dependencies>
     <dependency>
       <groupId>io.github.kthoms.operaton.plugin.cibseven-bridge</groupId>
@@ -56,6 +68,32 @@
           <artifactId>*</artifactId>
         </exclusion>
       </exclusions>
+    </dependency>
+    <!-- the released Spring Boot starter of the mail extension (the MailConnectorConfiguration auto-configuration);
+         it declares Spring Boot provided, so the application's Spring Boot is added here -->
+    <dependency>
+      <groupId>org.cibseven.community.mail</groupId>
+      <artifactId>cibseven-mail-spring-boot-starter</artifactId>
+      <version>${cibseven-mail.version}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>org.cibseven.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.cibseven.bpm.springboot</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-test</artifactId>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>org.operaton.bpm</groupId>
@@ -105,4 +143,18 @@
       <scope>test</scope>
     </dependency>
   </dependencies>
+
+  <build>
+    <plugins>
+      <!-- The mail extension keeps its configuration in static singletons (JakartaMailProperties, the configuration and
+           service factories): each test class of this module sets its own, so each runs in its own JVM -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <reuseForks>false</reuseForks>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
 </project>

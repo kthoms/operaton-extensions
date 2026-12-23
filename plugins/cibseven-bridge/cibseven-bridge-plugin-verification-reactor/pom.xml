@@ -97,6 +97,38 @@
       <artifactId>spring-boot-starter-jdbc</artifactId>
       <scope>test</scope>
     </dependency>
+    <!-- the other released artifacts of the extension, which the entry artifacts above bring in: declared so that each
+         one is a named dependency of the verified set (the claim check reads them), with the foreign engine excluded -->
+    <dependency>
+      <groupId>org.cibseven.community.reactor</groupId>
+      <artifactId>cibseven-reactor-spring</artifactId>
+      <version>${cibseven-reactor.version}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>org.cibseven.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.cibseven.bpm.springboot</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.cibseven.community.reactor</groupId>
+      <artifactId>cibseven-reactor-eventbus</artifactId>
+      <version>${cibseven-reactor.version}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>org.cibseven.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.cibseven.bpm.springboot</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
     <dependency>
       <groupId>org.slf4j</groupId>
       <artifactId>slf4j-api</artifactId>

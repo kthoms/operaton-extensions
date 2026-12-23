@@ -28,6 +28,7 @@ import org.cibseven.community.reactor.CamundaReactor;
 import org.cibseven.community.reactor.bus.CamundaEventBus;
 import org.cibseven.community.reactor.plugin.ReactorProcessEnginePlugin;
 import org.cibseven.community.reactor.spring.CamundaReactorAutoConfiguration;
+import org.cibseven.community.reactor.spring.CamundaReactorConfiguration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -473,6 +474,15 @@ class ReactorVerificationTest {
             assertThat(plugin.isReactorListenerFirstOnUserTask()).isTrue();
             CamundaEventBus bus = context.getBean(CamundaEventBus.class);
             assertThat(plugin.getEventBus()).isSameAs(bus);
+            // the artifacts behind the starter, each one used: cibseven-reactor-spring declares the configuration the
+            // starter imports (and the bean of the plugin and the bus above), cibseven-reactor-eventbus the bus
+            // implementation under CamundaEventBus
+            assertThat(context.getBean(CamundaReactorConfiguration.class)).isNotNull();
+            assertThat(jarOf(CamundaReactorConfiguration.class)).startsWith("cibseven-reactor-spring-");
+            assertThat(jarOf(org.cibseven.community.reactor.projectreactor.EventBus.class))
+                    .startsWith("cibseven-reactor-eventbus-");
+            assertThat(context.getBean(org.cibseven.community.reactor.projectreactor.EventBus.class))
+                    .isNotNull();
             ProcessEngine processEngine = context.getBean(ProcessEngine.class);
             CibsevenBridgePlugin bridge = context.getBean(CibsevenBridgePlugin.class);
             assertThat(bridge.getForeignPlugins()).containsExactly(plugin);
@@ -506,5 +516,13 @@ class ReactorVerificationTest {
 
             assertThat(ModelTaskListener.CALLS).containsExactly("reactor create", "model create");
         }
+    }
+
+    /** The file name of the jar a class was loaded from. */
+    private static String jarOf(Class<?> type) {
+        return java.nio.file.Path.of(java.net.URI.create(
+                        type.getProtectionDomain().getCodeSource().getLocation().toString()))
+                .getFileName()
+                .toString();
     }
 }
