@@ -1,0 +1,8 @@
+io.github.kthoms.operaton.connector.openbanking.connector.InstitutionsListConnectorProvider
+io.github.kthoms.operaton.connector.openbanking.connector.ConsentCreateConnectorProvider
+io.github.kthoms.operaton.connector.openbanking.connector.ConsentStatusConnectorProvider
+io.github.kthoms.operaton.connector.openbanking.connector.AccountsListConnectorProvider
+io.github.kthoms.operaton.connector.openbanking.connector.BalancesReadConnectorProvider
+io.github.kthoms.operaton.connector.openbanking.connector.TransactionsReadConnectorProvider
+io.github.kthoms.operaton.connector.openbanking.connector.ConsentExpiryConnectorProvider
+io.github.kthoms.operaton.connector.openbanking.connector.ConsentRenewConnectorProvider

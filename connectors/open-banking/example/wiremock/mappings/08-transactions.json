@@ -1,0 +1,54 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/api/v2/accounts/3fa85f64-5717-4562-b3fc-2c963f66afa6/transactions/"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "transactions": {
+        "booked": [
+          {
+            "transactionId": "2026053001",
+            "bookingDate": "2026-05-30",
+            "valueDate": "2026-05-30",
+            "transactionAmount": {
+              "currency": "EUR",
+              "amount": "-45.10"
+            },
+            "creditorName": "Grocer",
+            "remittanceInformationUnstructured": "Card payment",
+            "endToEndId": "e2e-1"
+          },
+          {
+            "transactionId": "2026052901",
+            "bookingDate": "2026-05-29",
+            "valueDate": "2026-05-29",
+            "transactionAmount": {
+              "currency": "EUR",
+              "amount": "2500.00"
+            },
+            "debtorName": "Employer",
+            "remittanceInformationUnstructuredArray": [
+              "Salary",
+              "May"
+            ]
+          }
+        ],
+        "pending": [
+          {
+            "valueDate": "2026-06-01",
+            "transactionAmount": {
+              "currency": "EUR",
+              "amount": "-9.99"
+            },
+            "remittanceInformationUnstructured": "Pending card payment"
+          }
+        ]
+      }
+    }
+  }
+}
