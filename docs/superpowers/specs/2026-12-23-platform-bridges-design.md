@@ -110,15 +110,17 @@ exclusion list per listed extension. The bridge cannot be published under the fo
 ### How an extension reaches the engine
 
 - **Entry point.** The bridge plugin is an Operaton `ProcessEnginePlugin` (extending
-  `AbstractProcessEnginePlugin`, `CODE-6`). It discovers foreign `ProcessEnginePlugin`s through
-  `ServiceLoader` (foreign service file names) and, in the starter, as Spring beans of the
-  foreign type, and calls their `preInit`/`postInit`/`postProcessEngineBuild` with an adapted
+  `AbstractProcessEnginePlugin`, `CODE-6`). It is given the foreign `ProcessEnginePlugin`s the way
+  the foreign platform registers them (a list on the plain engine; Spring beans of the foreign
+  type in the starter; no `ServiceLoader`, which neither platform uses for plugins), and calls their `preInit`/`postInit`/`postProcessEngineBuild` with an adapted
   configuration.
-- **Delegates and listeners named in BPMN** (`camunda:class`, `camunda:delegateExpression`): the
-  bridge installs an `ArtifactFactory` (public Operaton API) that wraps instances implementing a
-  foreign `JavaDelegate`, `ExecutionListener`, `TaskListener`, `ActivityBehavior` and friends in
-  Operaton adapters; for expressions, the starter's bean resolution and the plain engine's
-  `beans` map are wrapped the same way.
+- **Delegates and listeners named in BPMN** (`camunda:class`, `camunda:delegateExpression`): a
+  bridge post-parse listener replaces the engine's class- and expression-delegate behaviours and
+  listeners with bridge subclasses. At run time they instantiate or resolve the object as the
+  engine does (so `camunda:field` injection reaches the foreign object), and wrap it in an
+  Operaton adapter only when it implements a foreign callback type. (An `ArtifactFactory` cannot
+  do this: the engine applies field declarations to the object the factory returns, and
+  delegate expressions never pass through the factory. Found in plan review.)
 - **Connect and Spin.** Foreign `ConnectorProvider` and Spin `DataFormatProvider` service entries
   are discovered and registered with Operaton Connect and Spin through adapters.
 - **Spring Boot starter.** Exposes foreign-typed beans (`ProcessEngine`, the services,
@@ -157,8 +159,10 @@ exclusion list per listed extension. The bridge cannot be published under the fo
 - **CIB seven 2.2** (the version the hub extensions are built against): the Java extensions of
   the CIB seven Community Hub that run in or against an engine: process-test-coverage, keycloak,
   reactor, bpm-data, mockito, mail-connectors, platform-scenario (2.0.0), bpm-jgiven, bpm-api,
-  each at its released version on Maven Central (2.2.x unless noted). REST-based ones (rest-client-java, the Python external task client)
-  talk HTTP and need no adapter: they are verified against an Operaton engine container instead.
+  each at its released version on Maven Central (2.2.x unless noted). REST-based ones
+  (rest-client-java, the Python external task client) need no adapter and are outside the
+  bridge's claim. `cibseven-bpm-api` is a slimmed copy of the engine API, not an extension: it
+  holds the same classes as the bridge and cannot be used next to it.
   Repositories with no release or still in the Camunda namespace (custom-batch, camel-common,
   process-instance-migrator: unreleased, groupId `com.jeevision.bpm`) are listed as "not released
   by the CIB seven Community Hub".
@@ -186,7 +190,8 @@ with the reason, and the claim text names the list it covers.
   failing on a known process).
 - Runs on every declared Operaton minor through the existing matrix (`compatibility/operaton-*`).
 - The foreign side is pinned in the bridge's own POM (foreign version and each listed
-  extension's version), kept current by Dependabot.
+  extension's version). Dependabot ignores them: a new foreign version means regenerating the
+  facades and re-verifying, a deliberate change, never an unattended bump.
 - Keeping "all" true: the `scout-extensions` skill (already run periodically) compares the CIB
   seven Community Hub repository list with the bridge's list and proposes any new extension for
   the list. No new workflow.
@@ -200,20 +205,27 @@ API table (`DOC-15`). The catalog entry states the claim with the list link.
 
 ## Calls made while writing (the builder's, open to correction)
 
-- **Every foreign artifact a listed extension needs is bridged**, not only the engine: engine,
-  bpmn/dmn model, connect, spin, engine-spring, the Spring Boot starter and starter-test, and the
-  test support the listed test libraries use (JUnit 5 extension, JUnit 4 rule, bpm-assert). One
-  bridge module per foreign artifact (`<platform>-bridge-engine`, `-model`, `-connect`, `-spin`,
-  `-spring`, `-spring-boot-starter`, `-test`, `-assert`), so the README's exclusion list maps one
-  foreign artifact to one bridge module and no foreign jar stays on the classpath (anti-goal: two
-  engines).
+- **The foreign engine artifacts are bridged; the foreign standalone libraries are used as they
+  are.** A scan of the 14 listed CIB seven extension jars (140 public and 58 internal foreign
+  classes, 75 inheritance edges) shows two groups. Engine artifacts (`cibseven-engine`,
+  `-engine-spring`, `-engine-plugin-connect`, `-bpm-junit5`, the Spring Boot starters) contain an
+  engine and are replaced by bridge modules (`cibseven-bridge-plugin`, `-connect`, `-spring`,
+  `-spring-boot-starter`, `-test`). Standalone libraries with no engine in them
+  (`cibseven-bpmn-model`/`-cmmn-model`/`-dmn-model`, `cibseven-commons-typed-values`,
+  `cibseven-commons-logging`, `cibseven-connect-core`, `cibseven-spin-*`) stay on the classpath as
+  released: they hold no engine state, so the anti-goal "two engines" does not apply, and the
+  extensions get their exact behaviour (for example `AbstractConnector`, `ObjectValueImpl`). The
+  bridge converts at the engine boundary: typed values by value type, model instances by XML
+  round trip, connectors through an Operaton connector that delegates to the foreign `Connectors`.
+  `cibseven-bpm-assert` is declared by jgiven and bpm-data but referenced by no class, so it gets
+  no bridge module.
 - **One foreign version per bridge**, the one the listed extensions are built on: CIB seven 2.2,
   Camunda 7.24, Fluxnova 3.x (the Spring Boot 4 line; 2.0.x is Boot 3.5), EximeeBPMS 1.4. An
   extension built on an older version of the same line (cibseven-platform-scenario 2.0.0) is on
   the list only if its tests pass against the bridge. CIB seven 3.0 is out of scope until a hub
   extension is released for it; then it is a new bridge version, generated again.
-- **No second CI axis.** The foreign version is a property in the bridge's own POM (Dependabot
-  watches it like other dependencies), not a folder under `compatibility/`, so `build.yml` and
+- **No second CI axis.** The foreign version is a property in the bridge's own POM (pinned,
+  ignored by Dependabot), not a folder under `compatibility/`, so `build.yml` and
   `compat-matrix.sh` stay unchanged and a foreign bump rebuilds only the bridge.
 - **Only Java extensions that need the adapter are on the list.** rest-client-java and the Python
   external task client talk to the REST API and do not load the foreign engine API; they are not
