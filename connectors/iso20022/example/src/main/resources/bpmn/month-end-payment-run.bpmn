@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_month_end_payment_run" targetNamespace="http://operaton.org/extensions/iso20022-example">
+  <bpmn:process id="month-end-payment-run" name="Month-end payment run" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="start" name="Payment run due">
+      <bpmn:outgoing>flow_start_openInvoices</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="openInvoices" name="Collect open invoices" operaton:delegateExpression="${openInvoices}">
+      <bpmn:incoming>flow_start_openInvoices</bpmn:incoming>
+      <bpmn:outgoing>flow_openInvoices_generatePaymentFile</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="generatePaymentFile" name="Generate payment file">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">GENERATE_PAIN001</operaton:inputParameter>
+            <operaton:inputParameter name="messageId">${runId}</operaton:inputParameter>
+            <operaton:inputParameter name="debtor">${debtor}</operaton:inputParameter>
+            <operaton:inputParameter name="requestedExecutionDate">${executionDate}</operaton:inputParameter>
+            <operaton:inputParameter name="payments">${payments}</operaton:inputParameter>
+            <operaton:inputParameter name="fileName">pain001-RUN-2026-12.xml</operaton:inputParameter>
+            <operaton:inputParameter name="resultVariable">paymentFile</operaton:inputParameter>
+            <operaton:outputParameter name="controlSum">${controlSum}</operaton:outputParameter>
+            <operaton:outputParameter name="paymentCount">${paymentCount}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>iso20022</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow_openInvoices_generatePaymentFile</bpmn:incoming>
+      <bpmn:outgoing>flow_generatePaymentFile_sendToBank</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="sendToBank" name="Send payment file to the bank" operaton:candidateGroups="accounting">
+      <bpmn:incoming>flow_generatePaymentFile_sendToBank</bpmn:incoming>
+      <bpmn:outgoing>flow_sendToBank_importStatement</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="importStatement" name="Import bank statement" operaton:candidateGroups="accounting">
+      <bpmn:incoming>flow_sendToBank_importStatement</bpmn:incoming>
+      <bpmn:outgoing>flow_importStatement_parseStatement</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="parseStatement" name="Read bank statement">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R1</operaton:failedJobRetryTimeCycle>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">PARSE_CAMT053</operaton:inputParameter>
+            <operaton:inputParameter name="documentVariable">statement</operaton:inputParameter>
+            <operaton:outputParameter name="entries">${entries}</operaton:outputParameter>
+            <operaton:outputParameter name="entryCount">${entryCount}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>iso20022</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow_importStatement_parseStatement</bpmn:incoming>
+      <bpmn:outgoing>flow_parseStatement_reconcile</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="reconcile" name="Match payments and entries" operaton:delegateExpression="${reconciliation}">
+      <bpmn:incoming>flow_parseStatement_reconcile</bpmn:incoming>
+      <bpmn:outgoing>flow_reconcile_differences</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="differences" name="Differences?" default="flow_differences_endReconciled">
+      <bpmn:incoming>flow_reconcile_differences</bpmn:incoming>
+      <bpmn:outgoing>flow_differences_clearDifferences</bpmn:outgoing>
+      <bpmn:outgoing>flow_differences_endReconciled</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="clearDifferences" name="Clear differences" operaton:candidateGroups="accounting">
+      <bpmn:incoming>flow_differences_clearDifferences</bpmn:incoming>
+      <bpmn:outgoing>flow_clearDifferences_endCleared</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="endReconciled" name="Run reconciled">
+      <bpmn:incoming>flow_differences_endReconciled</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="endCleared" name="Differences cleared">
+      <bpmn:incoming>flow_clearDifferences_endCleared</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="flow_start_openInvoices" sourceRef="start" targetRef="openInvoices"/>
+    <bpmn:sequenceFlow id="flow_openInvoices_generatePaymentFile" sourceRef="openInvoices" targetRef="generatePaymentFile"/>
+    <bpmn:sequenceFlow id="flow_generatePaymentFile_sendToBank" sourceRef="generatePaymentFile" targetRef="sendToBank"/>
+    <bpmn:sequenceFlow id="flow_sendToBank_importStatement" sourceRef="sendToBank" targetRef="importStatement"/>
+    <bpmn:sequenceFlow id="flow_importStatement_parseStatement" sourceRef="importStatement" targetRef="parseStatement"/>
+    <bpmn:sequenceFlow id="flow_parseStatement_reconcile" sourceRef="parseStatement" targetRef="reconcile"/>
+    <bpmn:sequenceFlow id="flow_reconcile_differences" sourceRef="reconcile" targetRef="differences"/>
+    <bpmn:sequenceFlow id="flow_differences_clearDifferences" name="yes" sourceRef="differences" targetRef="clearDifferences">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${differenceCount &gt; 0}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="flow_differences_endReconciled" name="no" sourceRef="differences" targetRef="endReconciled"/>
+    <bpmn:sequenceFlow id="flow_clearDifferences_endCleared" sourceRef="clearDifferences" targetRef="endCleared"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="month-end-payment-run">
+      <bpmndi:BPMNShape id="start_di" bpmnElement="start">
+        <dc:Bounds x="150" y="82" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="120" y="122" width="96" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="openInvoices_di" bpmnElement="openInvoices">
+        <dc:Bounds x="236" y="60" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="generatePaymentFile_di" bpmnElement="generatePaymentFile">
+        <dc:Bounds x="386" y="60" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sendToBank_di" bpmnElement="sendToBank">
+        <dc:Bounds x="536" y="60" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="importStatement_di" bpmnElement="importStatement">
+        <dc:Bounds x="686" y="60" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="parseStatement_di" bpmnElement="parseStatement">
+        <dc:Bounds x="836" y="60" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="reconcile_di" bpmnElement="reconcile">
+        <dc:Bounds x="986" y="60" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="differences_di" bpmnElement="differences" isMarkerVisible="true">
+        <dc:Bounds x="1136" y="75" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1106" y="129" width="110" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="clearDifferences_di" bpmnElement="clearDifferences">
+        <dc:Bounds x="1236" y="60" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="endReconciled_di" bpmnElement="endReconciled">
+        <dc:Bounds x="1143" y="230" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1113" y="270" width="96" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="endCleared_di" bpmnElement="endCleared">
+        <dc:Bounds x="1386" y="82" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1356" y="122" width="96" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="flow_start_openInvoices_di" bpmnElement="flow_start_openInvoices">
+        <di:waypoint x="186" y="100"/>
+        <di:waypoint x="236" y="100"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_openInvoices_generatePaymentFile_di" bpmnElement="flow_openInvoices_generatePaymentFile">
+        <di:waypoint x="336" y="100"/>
+        <di:waypoint x="386" y="100"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_generatePaymentFile_sendToBank_di" bpmnElement="flow_generatePaymentFile_sendToBank">
+        <di:waypoint x="486" y="100"/>
+        <di:waypoint x="536" y="100"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_sendToBank_importStatement_di" bpmnElement="flow_sendToBank_importStatement">
+        <di:waypoint x="636" y="100"/>
+        <di:waypoint x="686" y="100"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_importStatement_parseStatement_di" bpmnElement="flow_importStatement_parseStatement">
+        <di:waypoint x="786" y="100"/>
+        <di:waypoint x="836" y="100"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_parseStatement_reconcile_di" bpmnElement="flow_parseStatement_reconcile">
+        <di:waypoint x="936" y="100"/>
+        <di:waypoint x="986" y="100"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_reconcile_differences_di" bpmnElement="flow_reconcile_differences">
+        <di:waypoint x="1086" y="100"/>
+        <di:waypoint x="1136" y="100"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_differences_clearDifferences_di" bpmnElement="flow_differences_clearDifferences">
+        <di:waypoint x="1186" y="100"/>
+        <di:waypoint x="1236" y="100"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1194" y="80" width="20" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_differences_endReconciled_di" bpmnElement="flow_differences_endReconciled">
+        <di:waypoint x="1161" y="125"/>
+        <di:waypoint x="1161" y="230"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1169" y="135" width="20" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_clearDifferences_endCleared_di" bpmnElement="flow_clearDifferences_endCleared">
+        <di:waypoint x="1336" y="100"/>
+        <di:waypoint x="1386" y="100"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

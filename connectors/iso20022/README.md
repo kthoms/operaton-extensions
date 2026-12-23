@@ -1,0 +1,168 @@
+# ISO 20022 connector
+
+Generate SEPA credit transfer (pain.001) and direct debit (pain.008) files from process variables and read bank statements and notifications (camt.053, camt.054) into lists of maps in service tasks, with checksum-validated IBANs, exact amounts and a hardened XML parser.
+
+## When to use
+
+- A process **pays suppliers or collects money by SEPA**: it holds the payments as process data and must hand the bank an ISO 20022 file (`pain.001.001.09` for credit transfers, `pain.008.001.08` for direct debits), without a hand-written XML template.
+- A process **reconciles the bank's report**: the bank delivers a statement (`camt.053.001.08`) or a debit/credit notification (`camt.054.001.08`), and the process needs its entries as data (amount, currency, credit or debit, booking date, end-to-end id, remittance information) to match them with open items.
+- The message comes from outside, so it is read **defensively**: no DTD, no external entities, a cap on size, depth and element count, and failures that never echo the content (messages are stored with incidents and shown in Cockpit).
+
+Not for: other message types or versions (`pain.001.001.03`, `camt.052`, `pacs.*`, SWIFT MT), non-SEPA payments (only EUR, only SEPA countries' IBANs), several payment information blocks in one file (one run is one block: one debtor, one execution date), transferring the file to the bank (EBICS, SFTP, a bank API: use a connector for the channel), or deciding what a payment means: the connector writes and reads messages, matching belongs in the process (a delegate, a DMN table). **No network access is made, ever.**
+
+### Behaviour worth knowing
+
+| Topic | Behaviour |
+|---|---|
+| Validation | A generated file is checked by rules that mirror the facets of the schema and the EPC rulebook instead of an XSD: IBAN mod-97 checksum and the length of each SEPA country, BIC layout, the SEPA character set (a character outside it fails, or is replaced with `transliterate=true`), field lengths, the SEPA creditor identifier's check digits, EUR only, amounts above zero and up to `999999999.99` with at most two decimals (kept as `BigDecimal`, a `double` is rejected), unique end-to-end ids (except `NOTPROVIDED`), and the number and sum of the transactions. **The XSDs are not bundled** (the ISO and EPC licences for redistribution are not clear), so the output is not validated against the XSD itself; the message is built from the typed Prowide model, which only produces the elements of the schema. A bank's XSD check remains the last gate, run it in your test environment with the XSD you are licensed to use. |
+| Failures | Every failure is an exception: the task fails, the job is retried and finally creates an incident. Messages name the field path (`payments[2].creditorIban has an invalid checksum`), never the value. A parse failure names the problem (`The message contains a DOCTYPE declaration; DTDs are not accepted`) but never quotes the document, and a library failure is reported by the class only. Failures caused by the **data** are deterministic: give the task a retry cycle of `R1` or use `bpmnErrorCode`. |
+| BPMN error | With the parameter `bpmnErrorCode`, a failure caused by the data (an invalid IBAN, a statement that is not well-formed, hostile or over a limit) throws a BPMN error with that code, for an error boundary event. A **wrong call** (unknown or missing parameter) is never converted: it fails the job. **Trap:** an output parameter on a task with an error boundary event fails with `Unknown property used in expression` when the error interrupts the task (the engine maps the outputs of the interrupted task, and the output variables do not exist), shown for a delegate (`${iso20022Entries}`); do not map outputs on a task with an error boundary event, and read the results on the normal path in a task of their own. |
+| Statement entries | Every transaction is one entry: a batch entry with several `TxDtls` gives one entry per transaction. Absent values are absent keys, not `null`. Dates are ISO strings (`2026-12-28`), amounts `BigDecimal`. Statements with several accounts give entries with `statementId` and `accountIban`. |
+| Output | `entries` is a list of maps stored by the engine as an object variable in Java serialization format (works with the default engine configuration; only JDK types are stored). A generated file is a file value; with `resultVariable` it is also stored under that name. An output mapping `${document}` alone stores only the content, because expressions resolve a file value to its content. |
+| Idempotency | No operation has a side effect outside the process. The same input gives the same file, except for the generated creation time, which `creationDateTime` pins. |
+| Limits | Exceeding a limit fails the task; nothing is truncated (see [Configuration](#configuration)). |
+| Hostile XML | Statements are scanned before they are mapped to the model: a `DOCTYPE`, an entity reference or a wrong namespace of the `Document` element is rejected, and the size, the nesting depth and the element count are capped; the scan reads with the JDK's StAX parser with DTD support off. Tested with an external entity file, an external DTD and parameter entity (no connection is made), billion laughs, a UTF-16 `DOCTYPE`, 50,000 nested elements (no stack overflow) and exact boundaries of every limit. |
+
+## Installation
+
+Plain engine or any JVM application:
+
+```xml
+<dependency>
+  <groupId>io.github.kthoms.operaton.connector.iso20022</groupId>
+  <artifactId>iso20022-connector</artifactId>
+  <version>VERSION</version>
+</dependency>
+```
+
+Register the plugin next to the connect plugin (the order does not matter). It validates the limits at startup, makes the `iso20022` connector use them and exposes the `iso20022` delegate bean:
+
+```java
+Iso20022Plugin iso20022 = new Iso20022Plugin();
+iso20022.setMaxEntries(20_000);
+configuration.getProcessEnginePlugins().add(new ConnectProcessEnginePlugin());
+configuration.getProcessEnginePlugins().add(iso20022);
+```
+
+Without the plugin the connector still works with the default limits (and logs a warning once); the delegate needs the plugin. The Connect registry keeps one connector instance per JVM, but the connector looks up the plugin of the engine that runs the call, so **every engine of a JVM keeps its own limits**.
+
+Spring Boot: the starter configures everything from properties.
+
+```xml
+<dependency>
+  <groupId>io.github.kthoms.operaton.connector.iso20022</groupId>
+  <artifactId>iso20022-connector-spring-boot-starter</artifactId>
+  <version>VERSION</version>
+</dependency>
+```
+
+Shared engine or distribution: put `iso20022-connector` and its dependencies (`pw-iso20022`, `pw-swift-core`, `jaxb-impl` and its API, `commons-lang3`, `commons-text`, `gson`) into the engine's `lib` folder, make sure `operaton-engine-plugin-connect` is active, and add the plugin to `bpm-platform.xml` (a `ProcessEnginePlugin` entry with class `io.github.kthoms.operaton.connector.iso20022.Iso20022Plugin` and its properties).
+
+## Usage
+
+One connector id `iso20022` with an `operation` parameter: `GENERATE_PAIN001`, `GENERATE_PAIN008`, `PARSE_CAMT053`, `PARSE_CAMT054`. The delegate `${iso20022}` takes the same parameters as input parameters and returns its outputs as local variables prefixed with `iso20022` (`iso20022Document`, `iso20022Entries`, `iso20022EntryCount`, ...). Do not name a process variable `iso20022`: it would shadow the delegate bean.
+
+### Generate a credit transfer file
+
+```xml
+<serviceTask id="generatePaymentFile" name="Generate payment file">
+  <extensionElements>
+    <operaton:connector>
+      <operaton:inputOutput>
+        <operaton:inputParameter name="operation">GENERATE_PAIN001</operaton:inputParameter>
+        <operaton:inputParameter name="messageId">${runId}</operaton:inputParameter>
+        <operaton:inputParameter name="debtor">${debtor}</operaton:inputParameter>
+        <operaton:inputParameter name="requestedExecutionDate">${executionDate}</operaton:inputParameter>
+        <operaton:inputParameter name="payments">${payments}</operaton:inputParameter>
+        <operaton:inputParameter name="resultVariable">paymentFile</operaton:inputParameter>
+        <operaton:outputParameter name="controlSum">${controlSum}</operaton:outputParameter>
+      </operaton:inputOutput>
+      <operaton:connectorId>iso20022</operaton:connectorId>
+    </operaton:connector>
+  </extensionElements>
+</serviceTask>
+```
+
+`debtor` is a map `{name, iban, bic?}`; `payments` is a list of maps `{endToEndId, amount, creditorName, creditorIban, creditorBic?, remittanceInfo?, instructionId?}` with `amount` as `BigDecimal` (or an integer, or a plain decimal string). `GENERATE_PAIN008` takes `creditor` (`{name, iban, creditorId, bic?}`), `requestedCollectionDate`, `sequenceType` (`OOFF`, `FRST`, `RCUR`, `FNAL`), `localInstrument` (`CORE` default, `B2B`) and `collections` (`{endToEndId, amount, debtorName, debtorIban, mandateId, mandateSignatureDate, debtorBic?, remittanceInfo?}`).
+
+### Read a bank statement
+
+```xml
+<operaton:inputParameter name="operation">PARSE_CAMT053</operaton:inputParameter>
+<operaton:inputParameter name="documentVariable">statement</operaton:inputParameter>
+<operaton:inputParameter name="bpmnErrorCode">STATEMENT_INVALID</operaton:inputParameter>
+<operaton:outputParameter name="entries">${entries}</operaton:outputParameter>
+```
+
+An entry is a map with `amount`, `currency`, `creditDebit` (`CREDIT` or `DEBIT`), `reversal`, and when the message has them `statementId`, `accountIban`, `accountCurrency`, `entryReference`, `status`, `bookingDate`, `valueDate`, `endToEndId`, `instructionId`, `paymentInformationId`, `mandateId`, `accountServicerReference`, `counterpartyName`, `counterpartyIban`, `remittanceInfo`, `creditorReference` and `additionalInfo`.
+
+### Parameters
+
+| Parameter | Operation | Meaning |
+|---|---|---|
+| `operation` | all | One of the four operations (case-insensitive). Required. |
+| `bpmnErrorCode` | all | Turn a failure caused by the data into a BPMN error with this code. Optional. |
+| `messageId` | `GENERATE_*` | Message identification, up to 35 characters. Required. |
+| `debtor` / `creditor` | pain.001 / pain.008 | The account holder, see above. Required. |
+| `requestedExecutionDate` / `requestedCollectionDate` | pain.001 / pain.008 | A `LocalDate` or `yyyy-MM-dd`. Required. |
+| `payments` / `collections` | pain.001 / pain.008 | The transactions (at most `max-payments`). Required. |
+| `sequenceType`, `localInstrument` | pain.008 | See above. |
+| `creationDateTime` | `GENERATE_*` | Pins the creation time (default: now, UTC). |
+| `initiatingPartyName` | `GENERATE_*` | Default: the debtor's or creditor's name. |
+| `paymentInformationId` | `GENERATE_*` | Default: the message id. |
+| `batchBooking` | `GENERATE_*` | Default `true`. |
+| `transliterate` | `GENERATE_*` | Replace umlauts, accents and `&` instead of rejecting them. Default `false`. |
+| `fileName`, `resultVariable` | `GENERATE_*` | Name of the file value (no path, no control characters; default `pain.001.xml` / `pain.008.xml`) and the variable that also receives it. |
+| `document` / `documentVariable` | `PARSE_*` | The message, or the name of the process variable that holds it (file value, byte array or stream). Exactly one. |
+
+Outputs: `GENERATE_*`: `document` (file value, `application/xml`), `messageId`, `paymentCount`, `controlSum`, `size`. `PARSE_*`: `entries`, `entryCount`, `messageId`, `creationDateTime`, `reportCount`, `accountIbans`. All: `operation`. A parameter that is unknown or does not apply to the operation fails the task. The delegate reads only the listed names from the local variables of the activity and ignores any other (a misspelled input parameter is simply missing); use `documentVariable` with it.
+
+## Configuration
+
+| Property | Default | Meaning |
+|---|---|---|
+| `operaton.extensions.connector.iso20022.enabled` | `true` | Whether the Spring Boot auto-configuration is active. |
+| `operaton.extensions.connector.iso20022.max-document-size` | `10MB` | The largest message read or written. |
+| `operaton.extensions.connector.iso20022.max-xml-depth` | `32` | The deepest element nesting accepted (4 to 1000). |
+| `operaton.extensions.connector.iso20022.max-xml-elements` | `1000000` | The largest number of elements in a statement. |
+| `operaton.extensions.connector.iso20022.max-entries` | `50000` | The largest number of entries read from a statement. |
+| `operaton.extensions.connector.iso20022.max-payments` | `10000` | The largest number of payments or collections in one file. |
+
+Plain engine: the same limits as setters of `Iso20022Plugin` (`setMaxDocumentBytes`, `setMaxXmlDepth`, `setMaxXmlElements`, `setMaxEntries`, `setMaxPayments`, `setRegisterDelegateBean`); they are frozen once the engine started, and an invalid value fails the startup naming the limit. Memory is bounded by the document size: the message is held in memory several times (bytes, text, model, entries).
+
+## Compatibility
+
+Verified in CI against these Operaton versions (from `extension.yml`):
+
+| Operaton | Verified with |
+|---|---|
+| 2.0 | 2.0.x (latest patch) |
+| 2.1 | 2.1.x (latest patch) |
+| 2.2 | 2.2.x (latest patch) |
+
+## Example
+
+[`example/`](example/): a month-end payment run that generates a pain.001 file for the open invoices and reconciles the bank's camt.053 statement by end-to-end id.
+
+## Development
+
+```bash
+cd connectors/iso20022   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
+./mvnw -B -pl iso20022-connector -am verify -Doperaton.version=2.1.6   # another Operaton version
+```
+
+Dependencies: [Prowide ISO 20022](https://github.com/prowide/prowide-iso20022) `SRU2025-10.4.2` (Apache-2.0; `pw-swift-core` Apache-2.0, `jaxb-impl` EDL/BSD, `commons-lang3`, `commons-text` and `gson` Apache-2.0). Fresh code: nothing is ported. Parts of the connector scaffolding (the document and value helpers, the delegate and the plugin lookup per engine) follow `connectors/spreadsheet` and `connectors/data-transform`, with a "Copied from"/"Adapted from" note in the file.
+
+Tests, in three rounds: happy path (generate pain.001 and pain.008, read camt.053 and camt.054, through the connector and the delegate in an embedded engine), bad input (invalid IBAN and BIC, characters outside the SEPA set, duplicate ids, wrong amounts, hostile and unparseable statements, BPMN error boundary) and failure (an async job that fails and is retried without duplicate output, incidents that do not contain statement content, identical files on a re-run). `HostileXmlTest` holds the XML attacks.
+
+Best-guess decisions (recorded for review):
+
+- **Rule-based validation instead of the XSD**, because the XSDs are not bundled (see Behaviour). Rules follow the schema facets and the EPC rulebook.
+- **EUR only**, SEPA countries' IBANs only (non-SEPA countries are rejected).
+- **One payment information block per message**; the agent's BIC is optional and written as `NOTPROVIDED` where the schema demands an agent.
+- **Default namespace output** (no `pain:` prefix); the creation time is written with a UTC offset.
+- **Transliteration is opt-in**: a character outside the SEPA set fails by default instead of changing the data.
+- **Duplicate end-to-end ids are rejected** (except `NOTPROVIDED`): they make reconciliation ambiguous.
+- **Dates are ISO strings** in the entries; `java.util.Date` and `double` amounts are rejected as ambiguous.
+- Statements: only the versions `camt.053.001.08` and `camt.054.001.08` are accepted; another namespace fails naming it.
