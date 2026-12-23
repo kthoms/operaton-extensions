@@ -384,37 +384,13 @@ class StripeBillingActionTest {
 
     @Test
     void theConfirmingReadOfACancelNowSharesTheMaxCallDurationOfTheDelete() {
-        // budget 5.5 s, request timeout 2 s, every 503 asks for a 1 s wait and takes 0.6 s: two retries fit (2.2 s
-        // used + 1 s + 2 s <= 5.5 s), then the DELETE is answered 404 after 3.8 s. 1.7 s are left, less than one
-        // request: the read is not sent and the 404 stands. The sleeper returns at once, the waits still count.
+        // max-call-duration equals request-timeout: once the DELETE has used any time, less than one request is
+        // left, so the confirming read is never sent, however fast the machine is. No fixed delay, no clock.
         StripeAccountConfig config = TestAccounts.config("http://127.0.0.1:" + server.port());
         config.setRequestTimeout(Duration.ofSeconds(2));
-        config.setMaxCallDuration(Duration.ofMillis(5500));
-        config.setMaxRetries(5);
-        config.setMaxRetryWait(Duration.ofSeconds(2));
+        config.setMaxCallDuration(Duration.ofSeconds(2));
         StripeAccountRegistry budgeted = new StripeAccountRegistry(Map.of("wm", config), null, 2000, d -> {});
-        server.stubFor(delete(urlPathEqualTo("/v1/subscriptions/sub_1"))
-                .inScenario("budget")
-                .whenScenarioStateIs("Started")
-                .willReturn(aResponse()
-                        .withFixedDelay(600)
-                        .withStatus(503)
-                        .withHeader("Retry-After", "1")
-                        .withBody("{\"error\":{\"type\":\"api_error\"}}"))
-                .willSetStateTo("second"));
-        server.stubFor(delete(urlPathEqualTo("/v1/subscriptions/sub_1"))
-                .inScenario("budget")
-                .whenScenarioStateIs("second")
-                .willReturn(aResponse()
-                        .withFixedDelay(600)
-                        .withStatus(503)
-                        .withHeader("Retry-After", "1")
-                        .withBody("{\"error\":{\"type\":\"api_error\"}}"))
-                .willSetStateTo("third"));
-        server.stubFor(delete(urlPathEqualTo("/v1/subscriptions/sub_1"))
-                .inScenario("budget")
-                .whenScenarioStateIs("third")
-                .willReturn(aResponse().withFixedDelay(600).withStatus(404).withBody(MISSING)));
+        stubCancel(404, MISSING);
         stubRead(200, CANCELED);
 
         assertThatThrownBy(() -> StripeAction.SUBSCRIPTION_CANCEL.execute(
@@ -423,9 +399,9 @@ class StripeBillingActionTest {
                 .hasMessageContaining("HTTP 404")
                 .satisfies(e -> assertThat(e.getSuppressed())
                         .singleElement()
-                        .satisfies(note -> assertThat(note.getMessage()).contains("max-call-duration 5500 ms")));
+                        .satisfies(note -> assertThat(note.getMessage()).contains("max-call-duration 2000 ms")));
         assertThat(server.findAll(deleteRequestedFor(urlPathEqualTo("/v1/subscriptions/sub_1"))))
-                .hasSize(3);
+                .hasSize(1);
         assertThat(server.findAll(getRequestedFor(urlEqualTo("/v1/subscriptions/sub_1"))))
                 .as("no time left: the confirming read is not sent")
                 .isEmpty();

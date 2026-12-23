@@ -63,7 +63,22 @@ class StripeAccountConfigTest {
         assertThat(config.getConnectTimeout()).isEqualTo(Duration.ofSeconds(5));
         assertThat(config.getRequestTimeout()).isEqualTo(Duration.ofSeconds(30));
         assertThat(config.getMaxResponseBytes()).isEqualTo(1024 * 1024);
-        assertThat(config.worstCaseCall()).isEqualTo(Duration.ofSeconds(30 * 3 + 5 * 2));
+        // one request 30*3 + 5*2 = 100 s, two requests 200 s, capped by the default max-call-duration of 120 s
+        assertThat(config.worstCaseCall()).isEqualTo(Duration.ofSeconds(120));
+    }
+
+    @Test
+    void theWorstCaseCallIsTwoRequestsBelowTheCapAndTheCapAbove() {
+        StripeAccountConfig config = valid();
+        config.setRequestTimeout(Duration.ofSeconds(10));
+        config.setMaxRetries(1);
+        config.setMaxRetryWait(Duration.ofSeconds(5));
+        // one request 10*2 + 5*1 = 25 s: two requests 50 s, below the cap
+        config.setMaxCallDuration(Duration.ofSeconds(60));
+        assertThat(config.worstCaseCall()).isEqualTo(Duration.ofSeconds(50));
+        // the cap below two requests (and above one) wins
+        config.setMaxCallDuration(Duration.ofSeconds(40));
+        assertThat(config.worstCaseCall()).isEqualTo(Duration.ofSeconds(40));
     }
 
     @ParameterizedTest

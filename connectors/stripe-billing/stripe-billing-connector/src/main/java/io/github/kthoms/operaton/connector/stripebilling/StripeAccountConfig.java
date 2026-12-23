@@ -179,14 +179,16 @@ public class StripeAccountConfig {
     }
 
     /**
-     * The longest time a call can take: every attempt at its full request timeout plus every wait at its
-     * longest, at most {@code max-call-duration}. {@code max-call-duration} covers the whole connector call: the
-     * requests of one call (a cancel now sends a {@code DELETE} and may send a confirming {@code GET}) share it,
-     * so this is also the longest a call with several requests takes.
+     * The longest time a connector call can take, at most {@code max-call-duration}. One request takes at most
+     * every attempt at its full request timeout plus every wait at its longest. A call sends two requests at most
+     * (a cancel now sends a {@code DELETE} and, when that is refused, a confirming {@code GET}; every other
+     * operation sends one), so this is twice that, capped by {@code max-call-duration}, which the requests of
+     * one call share.
      */
     public Duration worstCaseCall() {
-        Duration formula = requestTimeout.multipliedBy(maxRetries + 1L).plus(maxRetryWait.multipliedBy(maxRetries));
-        return formula.compareTo(maxCallDuration) < 0 ? formula : maxCallDuration;
+        Duration oneRequest = requestTimeout.multipliedBy(maxRetries + 1L).plus(maxRetryWait.multipliedBy(maxRetries));
+        Duration twoRequests = oneRequest.multipliedBy(2);
+        return twoRequests.compareTo(maxCallDuration) < 0 ? twoRequests : maxCallDuration;
     }
 
     /**

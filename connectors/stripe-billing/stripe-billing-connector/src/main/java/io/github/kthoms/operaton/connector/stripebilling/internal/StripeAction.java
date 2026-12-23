@@ -6,7 +6,6 @@
 // for stripe-billing
 package io.github.kthoms.operaton.connector.stripebilling.internal;
 
-import io.github.kthoms.operaton.connector.stripebilling.CallBudget;
 import io.github.kthoms.operaton.connector.stripebilling.StripeAccountRegistry;
 import io.github.kthoms.operaton.connector.stripebilling.StripeApiException;
 import io.github.kthoms.operaton.connector.stripebilling.StripeClient;

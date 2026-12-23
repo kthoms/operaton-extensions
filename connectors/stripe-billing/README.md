@@ -197,7 +197,7 @@ Properties of the Spring Boot starter under `operaton.extensions.connector.strip
 | `accounts.<name>.max-response-bytes` | `1048576` | Largest answer body read, at most 64 MiB |
 | `enabled` | `true` | Switches the auto-configuration off |
 
-Invalid values stop the application at startup. The engine logs a warning when an account's worst-case call time (`request-timeout` times attempts plus the longest waits, at most `max-call-duration`) is longer than the job lock time: another node could then run the job again while the first still waits. The idempotency key makes that repeat harmless for Stripe.
+Invalid values stop the application at startup. The engine logs a warning when an account's worst-case call time (`request-timeout` times attempts plus the longest waits, twice for a cancel now that confirms with a read, at most `max-call-duration`) is longer than the job lock time: another node could then run the job again while the first still waits. The idempotency key makes that repeat harmless for Stripe.
 
 ## Compatibility
 
@@ -222,6 +222,8 @@ On each of them the tests run against stripe-mock `v0.207.0` and WireMock 3.13.2
 **The split with the Stripe connector.** `connectors/stripe` covers one-off payments, refunds and customers (customers, payment intents create and retrieve, refunds, charges, invoices, checkout sessions). Its README (Development) lists what it left out *by decision*: "subscriptions, capture and cancel of payment intents, payouts". `connectors/stripe-billing` is exactly that list, the issue #374 scope. Extensions may not depend on each other (SCOPE-5), so the HTTP client, the account configuration, the error mapping, the job-derived idempotency key and the delegate base class are copies of `connectors/stripe` (each file says "Copied from connectors/stripe" in its header), adapted where billing differs: the `DELETE` method, the `{id}` path template, amount, currency and enum validation, and the `stripe-billing-` connector ids and beans.
 
 Ported code: `delegate/LongText.java` is ported from CIB seven (Apache-2.0) via the AI LLM connector of this repository (this copy is taken from the stripe connector), see `NOTICE` and `origin.yml`.
+
+**Internal types in a public signature.** `StripeClient.call(…, CallBudget)` and `newBudget()` are public, and `CallBudget` is public in the `internal` package (documented "Not API"), because `internal.StripeAction` shares one `max-call-duration` between a cancel now's `DELETE` and its confirming `GET` and Java has no friend access between packages. The API package exports no new type.
 
 ```bash
 cd connectors/stripe-billing   # the extension's root, with its own Maven Wrapper

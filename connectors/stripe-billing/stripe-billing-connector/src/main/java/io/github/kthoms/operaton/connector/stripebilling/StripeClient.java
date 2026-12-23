@@ -6,6 +6,7 @@
 // for stripe-billing
 package io.github.kthoms.operaton.connector.stripebilling;
 
+import io.github.kthoms.operaton.connector.stripebilling.internal.CallBudget;
 import io.github.kthoms.operaton.connector.stripebilling.internal.Codes;
 import io.github.kthoms.operaton.connector.stripebilling.internal.Json;
 import java.io.ByteArrayOutputStream;
@@ -104,13 +105,14 @@ public final class StripeClient {
         return call(operation, method, path, form, idempotencyKey, newBudget());
     }
 
-    /** Starts the {@code max-call-duration} of one connector call, to share between its requests. */
+    /** Not API: starts the {@code max-call-duration} of one connector call, to share between its requests. */
     public CallBudget newBudget() {
         return new CallBudget(config.getMaxCallDuration());
     }
 
     /**
-     * Sends one request of a connector call that may send several: the retries of this request count against
+     * Not API (the budget type is internal; public only for {@code internal.StripeAction}). Sends one request of a
+     * connector call that may send several: the retries of this request count against
      * {@code budget}, which the other requests of the call share.
      *
      * @param budget the {@code max-call-duration} of the whole connector call, from {@link #newBudget()}
