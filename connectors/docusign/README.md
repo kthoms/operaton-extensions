@@ -165,7 +165,9 @@ cd connectors/docusign   # the extension's root, with its own Maven Wrapper
 ./mvnw -B -pl docusign-connector,docusign-connector-spring-boot-starter -am verify -Doperaton.version=2.0.0
 ```
 
-Tests run against a real embedded engine (H2) and WireMock for DocuSign's REST and OAuth endpoints: signed Connect payload fixtures (valid, rotated key, wrong key, tampered body, stale, one byte over the cap, hostile JSON), JWT claims and signature, token cache and renewal, a refused `base_uri`, 429 with `Retry-After`, 5xx, timeouts and a retried job that finds its envelope.
+Tests run against a real embedded engine (H2) and WireMock for DocuSign's REST and OAuth endpoints: signed Connect payload fixtures (valid, rotated key, wrong key, tampered body, stale, one byte over the cap, hostile JSON), JWT claims and signature, token cache and renewal, a refused `base_uri`, 429 with `Retry-After`, 5xx, timeouts and a retried job that finds its envelope. A Connect event never starts a process, not even one with a message start event of the same name.
+
+Fixture source: the WireMock responses and the Connect payloads are written by hand in the shapes of the [eSignature REST API v2.1 reference](https://developers.docusign.com/docs/esign-rest-api/reference/) (Envelopes: create, get, list status changes; EnvelopeDocuments: get), the [JWT grant and userinfo documentation](https://developers.docusign.com/platform/auth/jwt/jwt-get-token/) and the [Connect JSON SIM event format](https://developers.docusign.com/platform/webhooks/connect/json-sim-event-model/) with its [HMAC signature](https://developers.docusign.com/platform/webhooks/connect/hmac/). They are not recorded from DocuSign's servers; behaviour of the hosted service beyond those documents is not covered by a test.
 
 Design decisions (best guesses, change them by issue):
 

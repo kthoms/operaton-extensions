@@ -25,6 +25,8 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.operaton.bpm.engine.HistoryService;
 import org.operaton.bpm.engine.RuntimeService;
+import org.operaton.bpm.engine.impl.MessageCorrelationBuilderImpl;
+import org.operaton.bpm.engine.runtime.MessageCorrelationBuilder;
 import org.operaton.bpm.engine.runtime.MessageCorrelationResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -154,11 +156,12 @@ public final class DocusignConnectHandler {
     }
 
     private Response correlate(String status, String envelopeId, String event) {
-        List<MessageCorrelationResult> results = runtimeService
+        MessageCorrelationBuilder builder = runtimeService
                 .createMessageCorrelation(messagePrefix + status)
                 .processInstanceVariableEquals(envelopeIdVariable, envelopeId)
-                .setVariable(statusVariable, status)
-                .correlateAllWithResult();
+                .setVariable(statusVariable, status);
+        executionsOnly(builder);
+        List<MessageCorrelationResult> results = builder.correlateAllWithResult();
         if (!results.isEmpty()) {
             LOG.info(
                     "DocuSign {} of envelope {} correlated to {} execution(s)",
@@ -249,5 +252,21 @@ public final class DocusignConnectHandler {
 
     private static Response reply(int status, String result, String detail) {
         return new Response(status, Json.write(Map.of("result", result, "detail", detail)));
+    }
+
+    /**
+     * Restricts a correlation to waiting executions, so that a Connect event never triggers a message start event.
+     * {@code executionsOnly()} is not on the public builder interface; the engine's builder is the implementation class
+     * (same approach as {@code connectors/sms}).
+     *
+     * @throws IllegalStateException when the engine's builder is not the expected class
+     */
+    private static void executionsOnly(MessageCorrelationBuilder builder) {
+        if (!(builder instanceof MessageCorrelationBuilderImpl impl)) {
+            throw new IllegalStateException(
+                    "the engine's message correlation builder is a %s: only %s can be restricted to waiting executions, which DocuSign Connect callbacks need"
+                            .formatted(builder.getClass().getName(), MessageCorrelationBuilderImpl.class.getName()));
+        }
+        impl.executionsOnly();
     }
 }

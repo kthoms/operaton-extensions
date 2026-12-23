@@ -138,6 +138,31 @@ class DocusignConnectHandlerTest extends AbstractEngineTest {
     }
 
     @Test
+    void anEventNeverStartsAProcessWithAMessageStartEventOfTheSameName() {
+        BpmnModelInstance starter = Bpmn.createExecutableProcess("started-by-docusign")
+                .operatonHistoryTimeToLive(1)
+                .startEvent()
+                .message("docusign-envelope-completed")
+                .userTask()
+                .endEvent()
+                .done();
+        engine.getRepositoryService()
+                .createDeployment()
+                .addModelInstance("started-by-docusign.bpmn", starter)
+                .deploy();
+
+        DocusignConnectHandler.Response response =
+                deliver(HMAC_KEY, TestSupport.event("envelope-completed", ENVELOPE, now()));
+
+        assertThat(response.status()).isEqualTo(404);
+        assertThat(engine.getRuntimeService()
+                        .createProcessInstanceQuery()
+                        .processDefinitionKey("started-by-docusign")
+                        .count())
+                .isZero();
+    }
+
+    @Test
     void aRedeliveryAfterTheInstanceFinishedIsADuplicate() {
         waiting(ENVELOPE);
         String body = TestSupport.event("envelope-completed", ENVELOPE, now());
