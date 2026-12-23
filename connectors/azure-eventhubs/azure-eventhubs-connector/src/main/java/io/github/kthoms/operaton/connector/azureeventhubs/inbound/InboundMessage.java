@@ -135,11 +135,20 @@ public final class InboundMessage {
     }
 
     /**
-     * The identity of the event for one consumer group: the same event delivered again has the same id. It is the
-     * value of the process variable the start routes use to drop a duplicate.
+     * The identity of the event for one subscription: the same event delivered again to the same subscription has the
+     * same id, and no other subscription shares it. The format is
+     * {@code <connection>/<subscription>/<event hub>/<consumer group>/<partition>/<sequence number>}. It is the value
+     * of the process variable the start routes use to drop a duplicate. The connection and the subscription are part
+     * of it because two start routes on one hub and group with different checkpoint containers, or two namespaces with
+     * hubs of the same name, each read every event and must not drop each other's.
+     *
+     * @param connection the name of the connection of the subscription, {@code null} for the default connection (written
+     *     as {@code (default)})
+     * @param subscription the name of the subscription
      */
-    public String eventId() {
-        return eventHub + "/" + consumerGroup + "/" + partitionId + "/" + sequenceNumber;
+    public String eventId(String connection, String subscription) {
+        return (connection == null ? "(default)" : connection) + "/" + subscription + "/" + eventHub + "/"
+                + consumerGroup + "/" + partitionId + "/" + sequenceNumber;
     }
 
     /**

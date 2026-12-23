@@ -113,7 +113,7 @@ class MessageSourceTest {
 
     @Test
     void theEventIdIdentifiesTheEventPerConsumerGroup() {
-        assertThat(message("{}").eventId()).isEqualTo("hub/grp/1/42");
+        assertThat(message("{}").eventId("conn", "sub")).isEqualTo("conn/sub/hub/grp/1/42");
         assertThat(message("{}").coordinates()).isEqualTo("hub/1/42");
     }
 }

@@ -110,7 +110,7 @@ class InboundTest {
                     .isEqualTo("0");
             assertThat(engine.getRuntimeService().getVariable(instance.getId(), InboundSubscription.EVENT_ID_VARIABLE))
                     .asString()
-                    .startsWith(EmulatorSupport.hub("start") + "/start/0/");
+                    .startsWith("azure/start/" + EmulatorSupport.hub("start") + "/start/0/");
             await().atMost(WAIT).until(() -> EmulatorSupport.checkpointBlobs("cp-start") >= 1);
             assertThat(consumer.lastError()).isNull();
         } finally {

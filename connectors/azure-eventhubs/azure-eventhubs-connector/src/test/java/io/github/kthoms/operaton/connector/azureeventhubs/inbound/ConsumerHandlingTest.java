@@ -124,7 +124,7 @@ class ConsumerHandlingTest {
                         .toString())
                 .contains("\"o-1\"");
         assertThat(engine.getRuntimeService().getVariable(instance.getId(), InboundSubscription.EVENT_ID_VARIABLE))
-                .isEqualTo("hub/$Default/0/5");
+                .isEqualTo("(default)/s/hub/$Default/0/5");
         assertThat(checkpoints).hasValue(1);
         assertThat(consumer.handledCount()).isEqualTo(1);
     }
@@ -251,6 +251,68 @@ class ConsumerHandlingTest {
         consumer.handleBatch(List.of(event(21, "{\"orderId\":\"x\",\"amount\":1}")), () -> {});
 
         assertThat(instances("start-route")).isEqualTo(2);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/recording-start.bpmn")
+    void subscriptionsOnOneHubAndGroupWithOtherContainersOrConnectionsEachStartTheirOwnInstance() {
+        EventHubsProcessConsumer first =
+                consumer(start().checkpointContainer("c1").build());
+        EventHubsProcessConsumer second = consumer(InboundSubscription.builder("s2")
+                .eventHub("hub")
+                .checkpointContainer("c2")
+                .startProcess("start-route")
+                .businessKey("$.orderId")
+                .variable("payload", "body")
+                .variable("amount", "$.amount")
+                .build());
+        EventHubsProcessConsumer otherNamespace =
+                consumer(start().connection("other").build());
+        InboundMessage same = event(40, "{\"orderId\":\"x\",\"amount\":1}");
+
+        first.handleBatch(List.of(same), () -> {});
+        second.handleBatch(List.of(same), () -> {});
+        otherNamespace.handleBatch(List.of(same), () -> {});
+        assertThat(instances("start-route")).isEqualTo(3);
+
+        // the same subscription redelivering is still dropped
+        first.handleBatch(List.of(same), () -> {});
+        second.handleBatch(List.of(same), () -> {});
+        otherNamespace.handleBatch(List.of(same), () -> {});
+        assertThat(instances("start-route")).isEqualTo(3);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/recording-start.bpmn")
+    void aRoundThatFinishesAfterTheShutdownTimeoutDoesNotCheckpoint() throws Exception {
+        java.util.concurrent.CountDownLatch inHandler = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        InboundSubscription subscription = start().build();
+        MessageHandler slow = new MessageHandler(subscription, engine.getRuntimeService(), engine.getHistoryService()) {
+            @Override
+            void handle(InboundMessage message) {
+                inHandler.countDown();
+                try {
+                    release.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                super.handle(message);
+            }
+        };
+        EventHubsProcessConsumer consumer =
+                EventHubsProcessConsumer.create(subscription, null, slow, Duration.ofMillis(100));
+        AtomicInteger checkpoints = new AtomicInteger();
+        CompletableFuture<Void> round = CompletableFuture.runAsync(() -> consumer.handleBatch(
+                List.of(event(50, "{\"orderId\":\"late\",\"amount\":1}")), checkpoints::incrementAndGet));
+        assertThat(inHandler.await(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+
+        consumer.close();
+        release.countDown();
+        round.orTimeout(20, java.util.concurrent.TimeUnit.SECONDS).join();
+
+        assertThat(checkpoints).hasValue(0);
+        assertThat(instances("start-route")).isEqualTo(1);
     }
 
     @Test

@@ -84,6 +84,8 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
     private int inFlight;
 
     private volatile boolean stopping;
+    /** Set when close() gave up waiting for a round: that round must not checkpoint any more. */
+    private volatile boolean abandoned;
     /** Released by {@link #close()}: ends every retry backoff at once. */
     private final CountDownLatch stopSignal = new CountDownLatch(1);
 
@@ -320,7 +322,15 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
             for (Pending event : round) {
                 handleWithRetry(event);
             }
-            checkpoint.run();
+            if (abandoned) {
+                // close() stopped waiting: another owner may have checkpointed further, an older position must not
+                // overwrite it; the round is delivered again (duplicates are dropped by the start routes)
+                LOG.warn(
+                        "Subscription '{}': a round finished after the shutdown timeout; its checkpoint is skipped",
+                        subscription.name());
+            } else {
+                checkpoint.run();
+            }
         } finally {
             HANDLING.remove();
             synchronized (lock) {
@@ -536,6 +546,7 @@ public final class EventHubsProcessConsumer implements AutoCloseable {
             while (inFlight > (selfCall ? 1 : 0)) {
                 long left = deadline - System.nanoTime();
                 if (left <= 0) {
+                    abandoned = true;
                     LOG.warn(
                             "Subscription '{}': the event in progress did not finish within {}; stopping anyway (it"
                                     + " is delivered again after the restart)",

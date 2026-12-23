@@ -124,7 +124,7 @@ class MessageHandler {
         if (!subscription.deduplicate()) {
             return true;
         }
-        String id = message.eventId();
+        String id = message.eventId(subscription.connection(), subscription.name());
         boolean duplicate = runtimeService
                                 .createVariableInstanceQuery()
                                 .variableValueEquals(InboundSubscription.EVENT_ID_VARIABLE, id)

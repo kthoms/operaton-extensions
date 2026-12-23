@@ -115,9 +115,14 @@ class AfterCommitCutOffTest {
         assertThat(FAILURES)
                 .allSatisfy(f ->
                         assertThat(f).hasMessageContaining("event hub 'cutoff'").hasMessageNotContaining("PAYLOAD"));
-        // a run that was never handed to Event Hubs says so: an operator can tell it from one that may still arrive
-        assertThat(FAILURES).anySatisfy(f -> assertThat(f.getMessage()).containsAnyOf("never sent", "timeout"));
+        // each event is reported by exactly one failure, whichever way the close and the send timeout interleave:
+        // a run that was handed over says "outcome unknown", a run that was not says "never sent", or, when its turn
+        // came after the connection had closed, "is closed"; a timeout is also legal. All say why.
+        assertThat(FAILURES)
+                .allSatisfy(f -> assertThat(f.getMessage())
+                        .containsAnyOf("never sent", "outcome unknown", "is closed", "timeout", "Timeout"));
         // nothing is reported twice, also not later
         await().during(Duration.ofSeconds(2)).atMost(Duration.ofSeconds(5)).until(() -> FAILED.size() == 3);
+        assertThat(FAILURES).hasSize(3);
     }
 }
