@@ -58,7 +58,7 @@ operaton:
   extensions:
     connector:
       pagerduty:
-        routing-key: ${PAGERDUTY_ROUTING_KEY}
+        routing-key: ${PAGERDUTY_ROUTING_KEY:}
 ```
 
 **Shared engine / distribution**: put `pagerduty-connector-VERSION.jar` into the engine's `lib/` folder and register the plugin in `bpm-platform.xml`. Plugin `<properties>` there are plain values and cannot describe a `PagerDutyConfig`, so register a small subclass of `PagerDutyPlugin` whose constructor sets the configuration, reading the routing key from the environment:

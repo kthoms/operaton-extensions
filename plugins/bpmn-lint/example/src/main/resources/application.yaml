@@ -18,3 +18,8 @@ operaton:
         severities:
           history-time-to-live: error   # no process without a retention period reaches production
           element-name: warning
+
+# The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
+# Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

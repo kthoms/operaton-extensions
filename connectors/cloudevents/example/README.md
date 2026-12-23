@@ -26,17 +26,23 @@ JDK 21, Docker.
 cd connectors/cloudevents                             # the extension's root, with its own Maven Wrapper
 docker compose -f example/compose.yaml up -d --wait   # PostgreSQL on 5432 (operaton / operaton / operaton), notifications (WireMock) on 8089
 ./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+# the token senders present has no default (a published one would let anyone send events); without it the
+# application refuses to start. Generate one into example/.env (git-ignored) and load it
+(umask 077; printf 'export CLOUDEVENTS_TOKEN=%s\n' "$(openssl rand -hex 32)" > example/.env)
+. example/.env
 ./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
 
 ## Walkthrough
 
-An order arrives (binary mode; the demo token is `demo-cloudevents-token`, set `CLOUDEVENTS_TOKEN` to change it):
+Run the commands in a second terminal, also in `connectors/cloudevents`; `. example/.env` loads the token there too.
+An order arrives (binary mode, with the token from `CLOUDEVENTS_TOKEN`):
 
 ```bash
+. example/.env                                        # CLOUDEVENTS_TOKEN of the running application
 curl -i -X POST localhost:8080/operaton-cloudevents \
-  -H 'Authorization: Bearer demo-cloudevents-token' \
+  -H "Authorization: Bearer $CLOUDEVENTS_TOKEN" \
   -H 'ce-specversion: 1.0' -H 'ce-id: evt-1' -H 'ce-source: https://shop.example.com/storefront' \
   -H 'ce-type: com.example.shop.order.placed' -H 'ce-subject: ord-1001' \
   -H 'Content-Type: application/json' \
@@ -47,7 +53,7 @@ curl -i -X POST localhost:8080/operaton-cloudevents \
 
 ```bash
 curl -i -X POST localhost:8080/operaton-cloudevents \
-  -H 'Authorization: Bearer demo-cloudevents-token' \
+  -H "Authorization: Bearer $CLOUDEVENTS_TOKEN" \
   -H 'Content-Type: application/cloudevents+json' \
   -d '{"specversion":"1.0","id":"evt-2","source":"https://payments.example.com","type":"com.example.shop.payment.received","subject":"ord-1001","datacontenttype":"application/json","data":{"paymentId":"pay-77","amount":4900}}'
 ```

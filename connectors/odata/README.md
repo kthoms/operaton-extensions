@@ -211,13 +211,13 @@ operaton:
             authentication: oauth2-client-credentials
             token-url: https://login.acme.example/oauth/token
             client-id: operaton
-            client-secret: ${ERP_CLIENT_SECRET}
+            client-secret: ${ERP_CLIENT_SECRET:}
             scope: sales
           s4:
             service-root: https://my300000.s4hana.cloud.sap/sap/opu/odata4/sap/api_salesorder/srvd_a2x/sap/salesorder/0001
             authentication: basic
-            username: ${S4_USER}
-            password: ${S4_PASSWORD}
+            username: ${S4_USER:}
+            password: ${S4_PASSWORD:}
             csrf-protection: true
             headers:
               sap-client: "100"

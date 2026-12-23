@@ -19,7 +19,12 @@ operaton:
             provider: twilio
             base-url: ${TWILIO_BASE_URL:http://localhost:8090}
             account-sid: ${TWILIO_ACCOUNT_SID:AC00000000000000000000000000000000}
-            auth-token: ${TWILIO_AUTH_TOKEN:demo-auth-token}
+            auth-token: ${TWILIO_AUTH_TOKEN:}
             from: ${TWILIO_FROM:+15005550006}
             # the public URL at which Twilio reaches this application's callback endpoint
             callback-url: ${SMS_CALLBACK_URL:http://localhost:8080/operaton-sms/callbacks/twilio}
+
+# The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
+# Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

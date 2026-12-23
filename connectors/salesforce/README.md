@@ -43,8 +43,8 @@ Register the Connect plugin and the Salesforce plugin (`operaton-engine-plugin-c
           <entry key="crm"><bean class="io.github.kthoms.operaton.connector.salesforce.SalesforceOrgConfig">
             <property name="authFlow" value="client-credentials"/>
             <property name="loginUrl" value="https://acme.my.salesforce.com"/>
-            <property name="clientId" value="${SF_CLIENT_ID}"/>
-            <property name="clientSecret" value="${SF_CLIENT_SECRET}"/>
+            <property name="clientId" value="REPLACE-WITH-CLIENT-ID"/>
+            <property name="clientSecret" value="REPLACE-WITH-CLIENT-SECRET"/>
           </bean></entry>
         </map>
       </property>
@@ -53,6 +53,7 @@ Register the Connect plugin and the Salesforce plugin (`operaton-engine-plugin-c
 </property>
 ```
 
+`operaton.cfg.xml` is read by a plain Spring bean factory that never resolves `${...}` placeholders (`BeansConfigurationHelper` uses a bare `DefaultListableBeanFactory`): the `REPLACE-WITH-...` values above are literal placeholders to replace with the connected app's consumer key and secret, not environment lookups. To keep the secret out of the file, use the Spring Boot starter with the `${...:}` properties under [Configuration](#configuration), or set it from code.
 Spring Boot: add the starter instead; it registers the plugin and the delegate bean `salesforceDelegate` from the properties under [Configuration](#configuration). The application also needs `operaton-engine-plugin-connect`.
 
 ```xml
