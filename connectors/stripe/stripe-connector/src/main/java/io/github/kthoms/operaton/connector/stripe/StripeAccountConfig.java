@@ -4,11 +4,17 @@
  */
 package io.github.kthoms.operaton.connector.stripe;
 
+import io.github.kthoms.operaton.connector.stripe.internal.RedirectUrls;
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.UnknownHostException;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 /**
@@ -32,6 +38,42 @@ public class StripeAccountConfig {
     /** Largest accepted {@code max-response-bytes}: 64 MiB. */
     public static final long MAX_RESPONSE_BYTES_LIMIT = 64L * 1024 * 1024;
 
+    /**
+     * The Stripe fields that send money to another account, take a fee for one or move money back from one, on the
+     * endpoints this connector calls (form names, at any nesting level, such as {@code transfer_data} and {@code
+     * payment_intent_data[transfer_data]}). They are refused in the free-form {@code parameters} of every action
+     * unless {@link #setAllowedRoutingParameters allowed-routing-parameters} lists them, so that a process variable
+     * can never choose where money goes. Sources: the API reference of <a
+     * href="https://docs.stripe.com/api/payment_intents/create">PaymentIntent create</a> ({@code
+     * application_fee_amount}, {@code on_behalf_of}, {@code transfer_data}, {@code transfer_group}), <a
+     * href="https://docs.stripe.com/api/checkout/sessions/create">Checkout Session create</a> (the same under {@code
+     * payment_intent_data}, {@code application_fee_percent}, {@code on_behalf_of} and {@code transfer_data} under
+     * {@code subscription_data}, {@code on_behalf_of} under {@code setup_intent_data}; the
+     * connected accounts named by {@code issuer} under {@code invoice_creation.invoice_data} and {@code
+     * subscription_data.invoice_settings}, and by {@code automatic_tax.liability}), <a
+     * href="https://docs.stripe.com/api/refunds/create">Refund create</a> ({@code refund_application_fee}, {@code
+     * reverse_transfer}) and the legacy {@code destination} of charges and payouts.
+     */
+    public static final Set<String> ROUTING_PARAMETERS = Set.of(
+            "destination",
+            "transfer_data",
+            "on_behalf_of",
+            "application_fee_amount",
+            "application_fee_percent",
+            "transfer_group",
+            "refund_application_fee",
+            "reverse_transfer",
+            "issuer",
+            "liability");
+
+    /**
+     * The Stripe fields that name a page the customer's browser is sent to (form names, at any nesting level). Their
+     * value, set through a named parameter or through {@code parameters}, must lie under one of the account's {@link
+     * #setAllowedRedirectUrls allowed-redirect-urls}.
+     */
+    public static final Set<String> REDIRECT_PARAMETERS =
+            Set.of("success_url", "cancel_url", "return_url", "refresh_url");
+
     private String apiKey;
     private String baseUrl = DEFAULT_BASE_URL;
     private String apiVersion;
@@ -43,6 +85,8 @@ public class StripeAccountConfig {
     private Duration maxRetryWait = Duration.ofSeconds(5);
     private Duration maxCallDuration = Duration.ofMinutes(2);
     private long maxResponseBytes = 1024 * 1024;
+    private List<String> allowedRoutingParameters = List.of();
+    private List<String> allowedRedirectUrls = List.of();
 
     /** The secret ({@code sk_...}) or restricted ({@code rk_...}) API key. Required; never logged. */
     public String getApiKey() {
@@ -157,6 +201,35 @@ public class StripeAccountConfig {
     }
 
     /**
+     * The {@link #ROUTING_PARAMETERS money-routing fields} the free-form {@code parameters} may set on this account,
+     * default none. Configuration only: no process variable can widen it.
+     */
+    public List<String> getAllowedRoutingParameters() {
+        return allowedRoutingParameters;
+    }
+
+    public void setAllowedRoutingParameters(List<String> allowedRoutingParameters) {
+        this.allowedRoutingParameters = allowedRoutingParameters == null
+                ? null
+                : Collections.unmodifiableList(new ArrayList<>(allowedRoutingParameters));
+    }
+
+    /**
+     * The https URL prefixes ({@code https://shop.example.com/checkout}) a redirect URL ({@code successUrl}, {@code
+     * cancelUrl}, {@code returnUrl}, or a {@link #REDIRECT_PARAMETERS redirect field} in {@code parameters}) must lie
+     * under, compared by scheme, host, port and path prefix at a {@code /} boundary; default none, so every redirect
+     * URL is refused until an operator lists its site. Configuration only: no process variable can widen it.
+     */
+    public List<String> getAllowedRedirectUrls() {
+        return allowedRedirectUrls;
+    }
+
+    public void setAllowedRedirectUrls(List<String> allowedRedirectUrls) {
+        this.allowedRedirectUrls =
+                allowedRedirectUrls == null ? null : Collections.unmodifiableList(new ArrayList<>(allowedRedirectUrls));
+    }
+
+    /**
      * A copy of every setting. {@link StripeAccountRegistry} validates and keeps a copy, so a later change of
      * the bound bean can never bypass {@link #validate(String)}. All fields are immutable values, so a
      * field-wise copy is a deep copy.
@@ -174,6 +247,8 @@ public class StripeAccountConfig {
         copy.maxRetryWait = maxRetryWait;
         copy.maxCallDuration = maxCallDuration;
         copy.maxResponseBytes = maxResponseBytes;
+        copy.allowedRoutingParameters = allowedRoutingParameters;
+        copy.allowedRedirectUrls = allowedRedirectUrls;
         return copy;
     }
 
@@ -206,14 +281,12 @@ public class StripeAccountConfig {
         if (apiVersion != null
                 && !apiVersion.isBlank()
                 && !API_VERSION.matcher(apiVersion).matches()) {
-            throw new StripeException(
-                    where + "api-version must look like 2025-06-30 or 2025-06-30.basil, was '" + apiVersion + "'");
+            throw new StripeException(where + "api-version must look like 2025-06-30 or 2025-06-30.basil");
         }
         if (stripeAccount != null
                 && !stripeAccount.isBlank()
                 && !CONNECTED_ACCOUNT.matcher(stripeAccount).matches()) {
-            throw new StripeException(
-                    where + "stripe-account must be a connected account id acct_..., was '" + stripeAccount + "'");
+            throw new StripeException(where + "stripe-account must be a connected account id acct_...");
         }
         positive(where, "connect-timeout", connectTimeout);
         positive(where, "request-timeout", requestTimeout);
@@ -232,6 +305,31 @@ public class StripeAccountConfig {
         if (maxResponseBytes < 1 || maxResponseBytes > MAX_RESPONSE_BYTES_LIMIT) {
             throw new StripeException(where + "max-response-bytes must be between 1 and " + MAX_RESPONSE_BYTES_LIMIT
                     + ", was " + maxResponseBytes);
+        }
+        if (allowedRoutingParameters == null) {
+            throw new StripeException(where + "allowed-routing-parameters must not be null; leave it unset for none");
+        }
+        for (String allowed : allowedRoutingParameters) {
+            if (allowed == null) {
+                throw new StripeException(where + "allowed-routing-parameters must not contain an empty entry");
+            }
+            if (!ROUTING_PARAMETERS.contains(allowed)) {
+                // the entry is not quoted, like every other text value of the configuration
+                throw new StripeException(where + "allowed-routing-parameters lists a name that is not one of "
+                        + new TreeSet<>(ROUTING_PARAMETERS));
+            }
+        }
+        if (allowedRedirectUrls == null) {
+            throw new StripeException(where + "allowed-redirect-urls must not be null; leave it unset for none");
+        }
+        for (int i = 0; i < allowedRedirectUrls.size(); i++) {
+            if (allowedRedirectUrls.get(i) == null) {
+                throw new StripeException(where + "allowed-redirect-urls[" + i + "] must not be empty");
+            }
+            if (!RedirectUrls.isValidPrefix(allowedRedirectUrls.get(i))) {
+                throw new StripeException(where + "allowed-redirect-urls[" + i + "] must be an https URL with a plain"
+                        + " host name and without user info, query or fragment");
+            }
         }
     }
 
@@ -259,13 +357,12 @@ public class StripeAccountConfig {
         }
         if ("http".equalsIgnoreCase(scheme)) {
             if (!loopback(uri.getHost())) {
-                throw new StripeException(where + "base-url '" + baseUrl + "' uses plain http: the API key would cross "
+                throw new StripeException(where + "base-url uses plain http: the API key would cross "
                         + "the network unencrypted; use https (http is accepted for loopback hosts only)");
             }
             return trimmed(uri);
         }
-        throw new StripeException(
-                where + "base-url must use https (or http for a loopback host), was '" + baseUrl + "'");
+        throw new StripeException(where + "base-url must use https (or http for a loopback host)");
     }
 
     private static URI trimmed(URI uri) {
@@ -300,6 +397,7 @@ public class StripeAccountConfig {
     @Override
     public String toString() {
         return "StripeAccountConfig[baseUrl=" + baseUrl + ", apiVersion=" + apiVersion + ", stripeAccount="
-                + stripeAccount + ", apiKey=***]";
+                + stripeAccount + ", allowedRoutingParameters=" + allowedRoutingParameters + ", allowedRedirectUrls="
+                + allowedRedirectUrls + ", apiKey=***]";
     }
 }

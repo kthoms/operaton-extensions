@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The class-level table of the default idempotency key: every process runs in one job (asyncBefore on its start,
+     or a timer start) and ends in a task that fails once, so the job is retried. -->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_kc" targetNamespace="http://operaton.org/extensions/whatsapp-business/test">
+
+  <!-- row 1: parallel multi-instance task, 3 items -->
+  <bpmn:process id="kc-mi-task" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="kc-mi-task.start" operaton:asyncBefore="true"/>
+    <bpmn:serviceTask id="kc-mi-task.send" operaton:class="io.github.kthoms.operaton.connector.whatsappbusiness.KeyRecorder">
+      <bpmn:multiInstanceLoopCharacteristics isSequential="false">
+        <bpmn:loopCardinality>3</bpmn:loopCardinality>
+      </bpmn:multiInstanceLoopCharacteristics>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="kc-mi-task.fail" operaton:class="io.github.kthoms.operaton.connector.whatsappbusiness.FailOnceDelegate"/>
+    <bpmn:endEvent id="kc-mi-task.end"/>
+    <bpmn:sequenceFlow id="kc-mi-task.f1" sourceRef="kc-mi-task.start" targetRef="kc-mi-task.send"/>
+    <bpmn:sequenceFlow id="kc-mi-task.f2" sourceRef="kc-mi-task.send" targetRef="kc-mi-task.fail"/>
+    <bpmn:sequenceFlow id="kc-mi-task.f3" sourceRef="kc-mi-task.fail" targetRef="kc-mi-task.end"/>
+  </bpmn:process>
+
+  <!-- row 2: loop back via a gateway, 3 passes -->
+  <bpmn:process id="kc-loop" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="kc-loop.start" operaton:asyncBefore="true"/>
+    <bpmn:serviceTask id="kc-loop.init" operaton:expression="${execution.setVariable('n', 0)}"/>
+    <bpmn:serviceTask id="kc-loop.count" operaton:expression="${execution.setVariable('n', n + 1)}"/>
+    <bpmn:serviceTask id="kc-loop.send" operaton:class="io.github.kthoms.operaton.connector.whatsappbusiness.KeyRecorder"/>
+    <bpmn:exclusiveGateway id="kc-loop.again" default="kc-loop.done"/>
+    <bpmn:serviceTask id="kc-loop.fail" operaton:class="io.github.kthoms.operaton.connector.whatsappbusiness.FailOnceDelegate"/>
+    <bpmn:endEvent id="kc-loop.end"/>
+    <bpmn:sequenceFlow id="kc-loop.f1" sourceRef="kc-loop.start" targetRef="kc-loop.init"/>
+    <bpmn:sequenceFlow id="kc-loop.f2" sourceRef="kc-loop.init" targetRef="kc-loop.count"/>
+    <bpmn:sequenceFlow id="kc-loop.f3" sourceRef="kc-loop.count" targetRef="kc-loop.send"/>
+    <bpmn:sequenceFlow id="kc-loop.f4" sourceRef="kc-loop.send" targetRef="kc-loop.again"/>
+    <bpmn:sequenceFlow id="kc-loop.loop" sourceRef="kc-loop.again" targetRef="kc-loop.count">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${n &lt; 3}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="kc-loop.done" sourceRef="kc-loop.again" targetRef="kc-loop.fail"/>
+    <bpmn:sequenceFlow id="kc-loop.f5" sourceRef="kc-loop.fail" targetRef="kc-loop.end"/>
+  </bpmn:process>
+
+  <!-- row 3: parallel multi-instance call activity whose child has a non-async sending task -->
+  <bpmn:process id="kc-mi-call" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="kc-mi-call.start" operaton:asyncBefore="true"/>
+    <bpmn:callActivity id="kc-mi-call.call" calledElement="kc-child">
+      <bpmn:multiInstanceLoopCharacteristics isSequential="false">
+        <bpmn:loopCardinality>3</bpmn:loopCardinality>
+      </bpmn:multiInstanceLoopCharacteristics>
+    </bpmn:callActivity>
+    <bpmn:serviceTask id="kc-mi-call.fail" operaton:class="io.github.kthoms.operaton.connector.whatsappbusiness.FailOnceDelegate"/>
+    <bpmn:endEvent id="kc-mi-call.end"/>
+    <bpmn:sequenceFlow id="kc-mi-call.f1" sourceRef="kc-mi-call.start" targetRef="kc-mi-call.call"/>
+    <bpmn:sequenceFlow id="kc-mi-call.f2" sourceRef="kc-mi-call.call" targetRef="kc-mi-call.fail"/>
+    <bpmn:sequenceFlow id="kc-mi-call.f3" sourceRef="kc-mi-call.fail" targetRef="kc-mi-call.end"/>
+  </bpmn:process>
+  <bpmn:process id="kc-child" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="kc-child.start"/>
+    <bpmn:serviceTask id="kc-child.send" operaton:class="io.github.kthoms.operaton.connector.whatsappbusiness.KeyRecorder"/>
+    <bpmn:endEvent id="kc-child.end"/>
+    <bpmn:sequenceFlow id="kc-child.f1" sourceRef="kc-child.start" targetRef="kc-child.send"/>
+    <bpmn:sequenceFlow id="kc-child.f2" sourceRef="kc-child.send" targetRef="kc-child.end"/>
+  </bpmn:process>
+
+  <!-- row 4: a called process containing a parallel multi-instance task, itself called twice -->
+  <bpmn:process id="kc-call-twice" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="kc-call-twice.start" operaton:asyncBefore="true"/>
+    <bpmn:callActivity id="kc-call-twice.first" calledElement="kc-mi-child"/>
+    <bpmn:callActivity id="kc-call-twice.second" calledElement="kc-mi-child"/>
+    <bpmn:serviceTask id="kc-call-twice.fail" operaton:class="io.github.kthoms.operaton.connector.whatsappbusiness.FailOnceDelegate"/>
+    <bpmn:endEvent id="kc-call-twice.end"/>
+    <bpmn:sequenceFlow id="kc-call-twice.f1" sourceRef="kc-call-twice.start" targetRef="kc-call-twice.first"/>
+    <bpmn:sequenceFlow id="kc-call-twice.f2" sourceRef="kc-call-twice.first" targetRef="kc-call-twice.second"/>
+    <bpmn:sequenceFlow id="kc-call-twice.f3" sourceRef="kc-call-twice.second" targetRef="kc-call-twice.fail"/>
+    <bpmn:sequenceFlow id="kc-call-twice.f4" sourceRef="kc-call-twice.fail" targetRef="kc-call-twice.end"/>
+  </bpmn:process>
+  <bpmn:process id="kc-mi-child" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="kc-mi-child.start"/>
+    <bpmn:serviceTask id="kc-mi-child.send" operaton:class="io.github.kthoms.operaton.connector.whatsappbusiness.KeyRecorder">
+      <bpmn:multiInstanceLoopCharacteristics isSequential="false">
+        <bpmn:loopCardinality>3</bpmn:loopCardinality>
+      </bpmn:multiInstanceLoopCharacteristics>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="kc-mi-child.end"/>
+    <bpmn:sequenceFlow id="kc-mi-child.f1" sourceRef="kc-mi-child.start" targetRef="kc-mi-child.send"/>
+    <bpmn:sequenceFlow id="kc-mi-child.f2" sourceRef="kc-mi-child.send" targetRef="kc-mi-child.end"/>
+  </bpmn:process>
+
+  <!-- row 5: an intermediate signal throw that continues pre-existing instances; the receivers run after the rest of
+       the thrower, so the job fails in the last receiver (FailAtCall armed with the number of receivers) -->
+  <bpmn:signal id="kc-signal" name="kc-go"/>
+  <bpmn:process id="kc-thrower" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="kc-thrower.start" operaton:asyncBefore="true"/>
+    <bpmn:intermediateThrowEvent id="kc-thrower.throw">
+      <bpmn:signalEventDefinition signalRef="kc-signal"/>
+    </bpmn:intermediateThrowEvent>
+    <bpmn:endEvent id="kc-thrower.end"/>
+    <bpmn:sequenceFlow id="kc-thrower.f1" sourceRef="kc-thrower.start" targetRef="kc-thrower.throw"/>
+    <bpmn:sequenceFlow id="kc-thrower.f2" sourceRef="kc-thrower.throw" targetRef="kc-thrower.end"/>
+  </bpmn:process>
+  <bpmn:process id="kc-receiver" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="kc-receiver.start"/>
+    <bpmn:intermediateCatchEvent id="kc-receiver.wait">
+      <bpmn:signalEventDefinition signalRef="kc-signal"/>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="kc-receiver.send" operaton:class="io.github.kthoms.operaton.connector.whatsappbusiness.KeyRecorder"/>
+    <bpmn:serviceTask id="kc-receiver.fail" operaton:class="io.github.kthoms.operaton.connector.whatsappbusiness.FailAtCall"/>
+    <bpmn:endEvent id="kc-receiver.end"/>
+    <bpmn:sequenceFlow id="kc-receiver.f1" sourceRef="kc-receiver.start" targetRef="kc-receiver.wait"/>
+    <bpmn:sequenceFlow id="kc-receiver.f2" sourceRef="kc-receiver.wait" targetRef="kc-receiver.send"/>
+    <bpmn:sequenceFlow id="kc-receiver.f3" sourceRef="kc-receiver.send" targetRef="kc-receiver.fail"/>
+    <bpmn:sequenceFlow id="kc-receiver.f4" sourceRef="kc-receiver.fail" targetRef="kc-receiver.end"/>
+  </bpmn:process>
+
+  <!-- row 6: a timer start event whose instance sends twice (a loop through the same task) -->
+  <bpmn:process id="kc-timer-start" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="kc-timer-start.start">
+      <bpmn:timerEventDefinition>
+        <bpmn:timeDate>2099-01-01T00:00:00Z</bpmn:timeDate>
+      </bpmn:timerEventDefinition>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="kc-timer-start.init" operaton:expression="${execution.setVariable('n', 0)}"/>
+    <bpmn:serviceTask id="kc-timer-start.count" operaton:expression="${execution.setVariable('n', n + 1)}"/>
+    <bpmn:serviceTask id="kc-timer-start.send" operaton:class="io.github.kthoms.operaton.connector.whatsappbusiness.KeyRecorder"/>
+    <bpmn:exclusiveGateway id="kc-timer-start.again" default="kc-timer-start.done"/>
+    <bpmn:serviceTask id="kc-timer-start.fail" operaton:class="io.github.kthoms.operaton.connector.whatsappbusiness.FailOnceDelegate"/>
+    <bpmn:endEvent id="kc-timer-start.end"/>
+    <bpmn:sequenceFlow id="kc-timer-start.f1" sourceRef="kc-timer-start.start" targetRef="kc-timer-start.init"/>
+    <bpmn:sequenceFlow id="kc-timer-start.f2" sourceRef="kc-timer-start.init" targetRef="kc-timer-start.count"/>
+    <bpmn:sequenceFlow id="kc-timer-start.f3" sourceRef="kc-timer-start.count" targetRef="kc-timer-start.send"/>
+    <bpmn:sequenceFlow id="kc-timer-start.f4" sourceRef="kc-timer-start.send" targetRef="kc-timer-start.again"/>
+    <bpmn:sequenceFlow id="kc-timer-start.loop" sourceRef="kc-timer-start.again" targetRef="kc-timer-start.count">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${n &lt; 2}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="kc-timer-start.done" sourceRef="kc-timer-start.again" targetRef="kc-timer-start.fail"/>
+    <bpmn:sequenceFlow id="kc-timer-start.f5" sourceRef="kc-timer-start.fail" targetRef="kc-timer-start.end"/>
+  </bpmn:process>
+
+  <!-- the same as row 3, sending for real: two children with different recipients -->
+  <bpmn:process id="kc-mi-call-send" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="kc-mi-call-send.start" operaton:asyncBefore="true"/>
+    <bpmn:callActivity id="kc-mi-call-send.call" calledElement="kc-child-send">
+      <bpmn:extensionElements>
+        <operaton:in source="recipient" target="to"/>
+      </bpmn:extensionElements>
+      <bpmn:multiInstanceLoopCharacteristics isSequential="false" operaton:collection="${recipients}" operaton:elementVariable="recipient"/>
+    </bpmn:callActivity>
+    <bpmn:serviceTask id="kc-mi-call-send.fail" operaton:class="io.github.kthoms.operaton.connector.whatsappbusiness.FailOnceDelegate"/>
+    <bpmn:endEvent id="kc-mi-call-send.end"/>
+    <bpmn:sequenceFlow id="kc-mi-call-send.f1" sourceRef="kc-mi-call-send.start" targetRef="kc-mi-call-send.call"/>
+    <bpmn:sequenceFlow id="kc-mi-call-send.f2" sourceRef="kc-mi-call-send.call" targetRef="kc-mi-call-send.fail"/>
+    <bpmn:sequenceFlow id="kc-mi-call-send.f3" sourceRef="kc-mi-call-send.fail" targetRef="kc-mi-call-send.end"/>
+  </bpmn:process>
+  <bpmn:process id="kc-child-send" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="kc-child-send.start"/>
+    <bpmn:serviceTask id="kc-child-send.send" operaton:class="io.github.kthoms.operaton.connector.whatsappbusiness.delegate.WhatsappDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="to">${to}</operaton:inputParameter>
+          <operaton:inputParameter name="text">your appointment is confirmed</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="kc-child-send.end"/>
+    <bpmn:sequenceFlow id="kc-child-send.f1" sourceRef="kc-child-send.start" targetRef="kc-child-send.send"/>
+    <bpmn:sequenceFlow id="kc-child-send.f2" sourceRef="kc-child-send.send" targetRef="kc-child-send.end"/>
+  </bpmn:process>
+</bpmn:definitions>

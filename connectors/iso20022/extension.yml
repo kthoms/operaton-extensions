@@ -1,0 +1,24 @@
+id: iso20022
+kind: connector
+title: "ISO 20022 connector"
+shortDescription: "Generate SEPA credit transfer and direct debit files (pain.001, pain.008) and parse bank statements and notifications (camt.053, camt.054) into process variables, for payment-run and reconciliation processes."
+icon: "🔌"
+buildSystem: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating
+operatonVersion: "2.2"
+technologies:
+  - { name: "ISO 20022" }
+  - { name: "SEPA" }
+  - { name: "Prowide ISO 20022" }
+tags:
+  - { label: "Java", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.iso20022", artifactId: iso20022-connector }
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.iso20022", artifactId: iso20022-connector-spring-boot-starter, label: "Spring Boot starter" }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/HEAD/connectors/iso20022/README.md"
