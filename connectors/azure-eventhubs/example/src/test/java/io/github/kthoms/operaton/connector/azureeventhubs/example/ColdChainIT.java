@@ -7,6 +7,7 @@ package io.github.kthoms.operaton.connector.azureeventhubs.example;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import com.azure.core.amqp.exception.AmqpException;
 import com.azure.messaging.eventhubs.EventData;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,6 +17,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.operaton.bpm.engine.HistoryService;
 import org.operaton.bpm.engine.RuntimeService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -198,9 +201,51 @@ class ColdChainIT {
         throw new AssertionError("no alert for " + shipment);
     }
 
+    private static final Logger LOG = LoggerFactory.getLogger(ColdChainIT.class);
+
+    /** Attempts of one read: the emulator now and then closes a receive link with an internal error. */
+    private static final int READ_ATTEMPTS = 5;
+
+    /**
+     * Reads the alerts of the shipment. A receiver the service terminated (an {@code AmqpException} such as the
+     * emulator's {@code INTERNAL_ERROR} "please retry", or the client's "The receiver client is terminated") is created
+     * again and the read repeated, each retry logged with its cause; any other error fails at once, and so does a
+     * terminated receiver that persists through {@value #READ_ATTEMPTS} attempts (all attached).
+     */
     private List<EventData> readAlerts(String shipment, Duration window) {
-        return EventTool.read(eventHubs.getConnectionString(), "alerts", "monitor", window).stream()
-                .filter(event -> event.getBodyAsString().contains(shipment))
-                .toList();
+        RuntimeException failure = null;
+        for (int attempt = 1; attempt <= READ_ATTEMPTS; attempt++) {
+            try {
+                return EventTool.read(eventHubs.getConnectionString(), "alerts", "monitor", window).stream()
+                        .filter(event -> event.getBodyAsString().contains(shipment))
+                        .toList();
+            } catch (RuntimeException e) {
+                if (!isTerminatedReceiver(e)) {
+                    throw e;
+                }
+                LOG.warn(
+                        "reading the alerts, attempt {} of {}: the receiver was terminated: {}",
+                        attempt,
+                        READ_ATTEMPTS,
+                        e.toString());
+                if (failure == null) {
+                    failure = new IllegalStateException(
+                            "reading the alerts failed " + READ_ATTEMPTS + " times in a row", e);
+                } else {
+                    failure.addSuppressed(e);
+                }
+            }
+        }
+        throw failure;
+    }
+
+    private static boolean isTerminatedReceiver(Throwable failure) {
+        for (Throwable t = failure; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            if ((t instanceof AmqpException amqp && amqp.isTransient())
+                    || (t.getMessage() != null && t.getMessage().contains("The receiver client is terminated"))) {
+                return true;
+            }
+        }
+        return false;
     }
 }
