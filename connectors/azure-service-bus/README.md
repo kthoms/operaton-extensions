@@ -168,12 +168,12 @@ Spring Boot properties `operaton.extensions.connector.azure-service-bus.*` (the 
 | `connections.<name>.emulator` | `false` | the connection points at the Service Bus emulator. `UseDevelopmentEmulator=true` switches TLS off, so a connection string that carries it is refused at startup unless this is `true` |
 | `connections.<name>.fully-qualified-namespace` | | `<name>.servicebus.windows.net`; authenticates with Microsoft Entra ID through the SDK's `DefaultAzureCredential` (managed identity, workload identity, environment variables, developer sign-in). For a user-assigned managed identity set the environment variable `AZURE_CLIENT_ID` to its client id |
 | `connections.<name>.transport` | `AMQP_TCP` | `AMQP_TCP` (port 5671) or `AMQP_WEB_SOCKETS` (port 443) |
-| `connections.<name>.send-timeout` | `30s` | longest a send may take, retries included; at least `1s`. Also the longest closing waits for after-commit sends in flight |
+| `connections.<name>.send-timeout` | `30s` | longest a send may take, retries included; `1s` to `10m`. Also the longest closing waits for after-commit sends in flight |
 | `connections.<name>.max-retries` | `3` | retries of a transient send failure, 0 to 10. Each try may itself take up to `send-timeout`, so a try that hangs uses the whole budget: the retries help against failures that come back quickly |
-| `connections.<name>.retry-delay` | `800ms` | delay before the first retry, growing exponentially |
+| `connections.<name>.retry-delay` | `800ms` | delay before the first retry, growing exponentially; positive and less than `send-timeout` (a startup error otherwise: the client clamps every delay to `send-timeout` and the whole send is cut off after it, so a delay of that size would mean no retry) |
 | `connections.<name>.max-body-bytes` | `230000` | largest message body accepted for sending, 1 to 100 000 000. The default fits the 256 KB of the Standard tier; raise it for Premium. Only the body is counted: the application properties and message fields count against the service's limit too (headers at most 64 KB), so keep `properties` small or lower this value; a message the service rejects fails after the commit |
-| `connections.<name>.startup-timeout` | `60s` | longest the check of an inbound queue or subscription at startup may take; at least `1s` |
-| `consumer.shutdown-timeout` | `30s` | wait for the message in progress on stop |
+| `connections.<name>.startup-timeout` | `60s` | longest the check of an inbound queue or subscription at startup may take; `1s` to `10m` |
+| `consumer.shutdown-timeout` | `30s` | wait for the message in progress on stop; `1ms` to `10m`; an empty or out-of-range value stops the application at startup. Plugin setters `setShutdownTimeout(Duration)` and `setShutdownTimeoutMillis`; `ServiceBusProcessConsumer.create` checks it too |
 | `subscriptions[n].name` | required | unique name (threads, logs) |
 | `subscriptions[n].connection` | default | connection |
 | `subscriptions[n].queue` | | the queue to receive from; or `topic` and `subscription` |
@@ -186,14 +186,14 @@ Spring Boot properties `operaton.extensions.connector.azure-service-bus.*` (the 
 | `subscriptions[n].correlation-keys.<variable>` | | source expressions; the target must have the variable equal to the value (`correlate-message`) |
 | `subscriptions[n].variables.<name>` | `payload` = `body` | source expressions of the process variables |
 | `subscriptions[n].body-format` | `JSON` | `JSON` or `TEXT` (then only non-JSON sources are allowed) |
-| `subscriptions[n].concurrency` | `1` | messages handled at the same time; must be `1` with `sessions` (use `max-concurrent-sessions`) |
-| `subscriptions[n].prefetch-count` | `0` | messages fetched ahead (their locks are not renewed while they wait) |
+| `subscriptions[n].concurrency` | `1` | messages handled at the same time, 1 to 1000; must be `1` with `sessions` (use `max-concurrent-sessions`) |
+| `subscriptions[n].prefetch-count` | `0` | messages fetched ahead, 0 to 8000 (their locks are not renewed while they wait) |
 | `subscriptions[n].max-lock-renewal` | `5m` | longest renewal of the message lock, `0` to `24h` |
 | `subscriptions[n].retry-backoff` | `5s` | how long the message of a failed engine call is held before it is abandoned, `0` to `max-lock-renewal` |
 | `subscriptions[n].sessions` | `false` | the entity requires sessions |
-| `subscriptions[n].max-concurrent-sessions` | `1` | sessions served at the same time (needs `sessions`) |
+| `subscriptions[n].max-concurrent-sessions` | `1` | sessions served at the same time, 1 to 1000 (needs `sessions`) |
 | `subscriptions[n].on-poison` | `dead-letter` | `dead-letter`, `drop` or `abandon` |
-| `subscriptions[n].max-body-bytes` | `10485760` | largest message body accepted, in bytes (at least 1); a larger message is poison (reason names the cap and the size, never the body) and is not decoded or mapped |
+| `subscriptions[n].max-body-bytes` | `10485760` | largest message body accepted, in bytes, 1 to 100 000 000 (the largest message the service accepts, Premium tier; a Standard namespace caps messages at 256 KB, so a larger value has no effect there); a larger message is poison (reason names the cap and the size, never the body) and is not decoded or mapped |
 
 Invalid configuration (no connection, both credentials, a malformed value, a subscription that mixes the settings of two actions) stops the application at startup, as does a queue or subscription that does not exist or cannot be read.
 
@@ -209,7 +209,7 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 ## Example
 
-[`example/`](example/): a shop's order process. An `order-placed` queue message starts the process, a payment step approves or rejects the order, an `order-confirmed` or `order-rejected` event is sent to the `order-events` topic after the commit, and a `shipments` queue message is correlated with the waiting confirmed order. Run it from `connectors/azure-service-bus` with `docker compose -f example/compose.yaml up -d --wait`, `./mvnw install -Dmaven.test.skip` and `./mvnw -pl example spring-boot:run`; see its README.
+[`example/`](example/): a shop's order process. An `order-placed` queue message starts the process, a payment step approves or rejects the order, an `order-confirmed` or `order-rejected` event is sent to the `order-events` topic after the commit, and a `shipments` queue message is correlated with the waiting confirmed order. Run it from `connectors/azure-service-bus` with `docker compose -f example/compose.yaml up -d --wait` (then wait for the emulator's log line `Emulator Service is Successfully Up`), `./mvnw install -Dmaven.test.skip` and `./mvnw -pl example spring-boot:run`; see its README.
 
 ## Development
 
