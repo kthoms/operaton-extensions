@@ -70,6 +70,7 @@
     <module>kubernetes-job</module>
     <module>tika</module>
     <module>open-banking</module>
+    <module>iso20022</module>
     <!-- extensions:end -->
   </modules>
 </project>
