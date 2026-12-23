@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_contract_signing" targetNamespace="http://operaton.org/extensions/docusign-example">
+  <bpmn:message id="Message_completed" name="docusign-envelope-completed"/>
+  <bpmn:message id="Message_declined" name="docusign-envelope-declined"/>
+  <bpmn:message id="Message_voided" name="docusign-envelope-voided"/>
+  <bpmn:process id="contract-signing" name="Contract signing" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="start" name="Contract ready">
+      <bpmn:outgoing>flow_start</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="flow_start" sourceRef="start" targetRef="createEnvelope"/>
+    <bpmn:serviceTask id="createEnvelope" name="Send contract for signature" operaton:asyncBefore="true"
+                      operaton:class="io.github.kthoms.operaton.connector.docusign.delegate.CreateEnvelopeDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="templateId">${templateId}</operaton:inputParameter>
+          <operaton:inputParameter name="emailSubject">Please sign: ${contractTitle}</operaton:inputParameter>
+          <operaton:inputParameter name="signers">
+            <operaton:list>
+              <operaton:map>
+                <operaton:entry key="roleName">Customer</operaton:entry>
+                <operaton:entry key="name">${signerName}</operaton:entry>
+                <operaton:entry key="email">${signerEmail}</operaton:entry>
+                <operaton:entry key="tabs">
+                  <operaton:map>
+                    <operaton:entry key="contractTitle">${contractTitle}</operaton:entry>
+                    <operaton:entry key="amount">${amount}</operaton:entry>
+                  </operaton:map>
+                </operaton:entry>
+              </operaton:map>
+            </operaton:list>
+          </operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow_start</bpmn:incoming>
+      <bpmn:outgoing>flow_created</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="flow_created" sourceRef="createEnvelope" targetRef="gateway"/>
+    <bpmn:eventBasedGateway id="gateway" name="Wait for the outcome">
+      <bpmn:incoming>flow_created</bpmn:incoming>
+      <bpmn:outgoing>flow_to_completed</bpmn:outgoing>
+      <bpmn:outgoing>flow_to_declined</bpmn:outgoing>
+      <bpmn:outgoing>flow_to_voided</bpmn:outgoing>
+      <bpmn:outgoing>flow_to_timer</bpmn:outgoing>
+    </bpmn:eventBasedGateway>
+    <bpmn:sequenceFlow id="flow_to_completed" name="signed" sourceRef="gateway" targetRef="completed"/>
+    <bpmn:sequenceFlow id="flow_to_declined" name="declined" sourceRef="gateway" targetRef="declined"/>
+    <bpmn:sequenceFlow id="flow_to_voided" name="voided elsewhere" sourceRef="gateway" targetRef="voided"/>
+    <bpmn:sequenceFlow id="flow_to_timer" name="no answer" sourceRef="gateway" targetRef="timeout"/>
+    <bpmn:intermediateCatchEvent id="completed" name="Envelope completed">
+      <bpmn:incoming>flow_to_completed</bpmn:incoming>
+      <bpmn:outgoing>flow_completed</bpmn:outgoing>
+      <bpmn:messageEventDefinition messageRef="Message_completed"/>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:intermediateCatchEvent id="declined" name="Envelope declined">
+      <bpmn:incoming>flow_to_declined</bpmn:incoming>
+      <bpmn:outgoing>flow_declined</bpmn:outgoing>
+      <bpmn:messageEventDefinition messageRef="Message_declined"/>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:intermediateCatchEvent id="voided" name="Envelope voided">
+      <bpmn:incoming>flow_to_voided</bpmn:incoming>
+      <bpmn:outgoing>flow_voided</bpmn:outgoing>
+      <bpmn:messageEventDefinition messageRef="Message_voided"/>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:intermediateCatchEvent id="timeout" name="14 days">
+      <bpmn:incoming>flow_to_timer</bpmn:incoming>
+      <bpmn:outgoing>flow_timeout</bpmn:outgoing>
+      <bpmn:timerEventDefinition>
+        <bpmn:timeDuration>P14D</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:sequenceFlow id="flow_completed" sourceRef="completed" targetRef="download"/>
+    <bpmn:sequenceFlow id="flow_declined" sourceRef="declined" targetRef="endDeclined"/>
+    <bpmn:sequenceFlow id="flow_voided" sourceRef="voided" targetRef="endVoided"/>
+    <bpmn:sequenceFlow id="flow_timeout" sourceRef="timeout" targetRef="voidEnvelope"/>
+    <bpmn:serviceTask id="download" name="Download signed contract" operaton:asyncBefore="true"
+                      operaton:class="io.github.kthoms.operaton.connector.docusign.delegate.DownloadSignedDocumentDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="envelopeId">${docusignEnvelopeId}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow_completed</bpmn:incoming>
+      <bpmn:outgoing>flow_downloaded</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="voidEnvelope" name="Withdraw the request"
+                      operaton:class="io.github.kthoms.operaton.connector.docusign.delegate.VoidEnvelopeDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="envelopeId">${docusignEnvelopeId}</operaton:inputParameter>
+          <operaton:inputParameter name="reason">Not signed within 14 days</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow_timeout</bpmn:incoming>
+      <bpmn:outgoing>flow_withdrawn</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="flow_downloaded" sourceRef="download" targetRef="endSigned"/>
+    <bpmn:sequenceFlow id="flow_withdrawn" sourceRef="voidEnvelope" targetRef="endExpired"/>
+    <bpmn:endEvent id="endSigned" name="Contract signed">
+      <bpmn:incoming>flow_downloaded</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="endDeclined" name="Contract declined">
+      <bpmn:incoming>flow_declined</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="endVoided" name="Contract withdrawn">
+      <bpmn:incoming>flow_voided</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="endExpired" name="Contract expired">
+      <bpmn:incoming>flow_withdrawn</bpmn:incoming>
+    </bpmn:endEvent>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="contract-signing">
+      <bpmndi:BPMNShape id="start_di" bpmnElement="start"><dc:Bounds x="152" y="232" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="133" y="275" width="74" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="createEnvelope_di" bpmnElement="createEnvelope"><dc:Bounds x="240" y="210" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="gateway_di" bpmnElement="gateway"><dc:Bounds x="395" y="225" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="380" y="282" width="80" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="completed_di" bpmnElement="completed"><dc:Bounds x="532" y="92" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="510" y="135" width="80" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="declined_di" bpmnElement="declined"><dc:Bounds x="532" y="232" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="510" y="275" width="80" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="voided_di" bpmnElement="voided"><dc:Bounds x="532" y="332" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="515" y="375" width="70" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="timeout_di" bpmnElement="timeout"><dc:Bounds x="532" y="432" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="533" y="475" width="35" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="download_di" bpmnElement="download"><dc:Bounds x="640" y="70" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="voidEnvelope_di" bpmnElement="voidEnvelope"><dc:Bounds x="640" y="410" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="endSigned_di" bpmnElement="endSigned"><dc:Bounds x="802" y="92" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="781" y="135" width="78" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="endDeclined_di" bpmnElement="endDeclined"><dc:Bounds x="802" y="232" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="778" y="275" width="84" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="endVoided_di" bpmnElement="endVoided"><dc:Bounds x="802" y="332" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="777" y="375" width="86" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="endExpired_di" bpmnElement="endExpired"><dc:Bounds x="802" y="432" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="781" y="475" width="78" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="flow_start_di" bpmnElement="flow_start"><di:waypoint x="188" y="250"/><di:waypoint x="240" y="250"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_created_di" bpmnElement="flow_created"><di:waypoint x="340" y="250"/><di:waypoint x="395" y="250"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_to_completed_di" bpmnElement="flow_to_completed"><di:waypoint x="420" y="225"/><di:waypoint x="420" y="110"/><di:waypoint x="532" y="110"/><bpmndi:BPMNLabel><dc:Bounds x="440" y="92" width="36" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_to_declined_di" bpmnElement="flow_to_declined"><di:waypoint x="445" y="250"/><di:waypoint x="532" y="250"/><bpmndi:BPMNLabel><dc:Bounds x="466" y="232" width="44" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_to_voided_di" bpmnElement="flow_to_voided"><di:waypoint x="420" y="275"/><di:waypoint x="420" y="350"/><di:waypoint x="532" y="350"/><bpmndi:BPMNLabel><dc:Bounds x="432" y="332" width="90" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_to_timer_di" bpmnElement="flow_to_timer"><di:waypoint x="420" y="275"/><di:waypoint x="420" y="450"/><di:waypoint x="532" y="450"/><bpmndi:BPMNLabel><dc:Bounds x="437" y="432" width="55" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_completed_di" bpmnElement="flow_completed"><di:waypoint x="568" y="110"/><di:waypoint x="640" y="110"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_declined_di" bpmnElement="flow_declined"><di:waypoint x="568" y="250"/><di:waypoint x="802" y="250"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_voided_di" bpmnElement="flow_voided"><di:waypoint x="568" y="350"/><di:waypoint x="802" y="350"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_timeout_di" bpmnElement="flow_timeout"><di:waypoint x="568" y="450"/><di:waypoint x="640" y="450"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_downloaded_di" bpmnElement="flow_downloaded"><di:waypoint x="740" y="110"/><di:waypoint x="802" y="110"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow_withdrawn_di" bpmnElement="flow_withdrawn"><di:waypoint x="740" y="450"/><di:waypoint x="802" y="450"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
