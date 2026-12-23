@@ -18,6 +18,12 @@ Goal over time: "Is there an extension for …?" is answered with yes.
    - n8n integration categories and usage ranking (n8n.io/integrations) — ideas only, the
      Sustainable Use License forbids code reuse.
    - What Operaton core already ships (never duplicate it).
+   - **Keep the CIB seven bridge's "all" true:** list the repositories of github.com/cibseven-community-hub
+     (`gh repo list cibseven-community-hub --limit 200 --json name,isArchived,pushedAt`), find those with a Maven
+     release (a `v*` release or tag, then the groupId on Maven Central under `org/cibseven/community/` or the
+     repository's POM groupId), and compare their artifacts with `plugins/cibseven-bridge/verified-extensions.txt`
+     (its `except` lines count as covered). A released extension that is neither listed nor excepted is proposed as
+     bridge work (extend `cibseven-bridge`'s verification, or an `except` line with a reason), never dropped.
 3. **Judge each candidate:** demand, fit for a BPMN engine (server-side, transactional or
    async), self-contained (one module, few dependencies), testable (embedded engine,
    Testcontainers), example feasible, license (port vs. fresh).
