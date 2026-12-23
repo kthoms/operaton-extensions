@@ -17,7 +17,6 @@ import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
-import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -50,7 +49,7 @@ class StripeClientTest {
 
     @BeforeAll
     static void start() {
-        server = new WireMockServer(wireMockConfig().dynamicPort());
+        server = TestSupport.startServer();
         server.start();
     }
 
@@ -68,7 +67,7 @@ class StripeClientTest {
     private StripeClient client(java.util.function.Consumer<StripeAccountConfig> change) {
         StripeAccountConfig config = new StripeAccountConfig();
         config.setApiKey(KEY);
-        config.setBaseUrl("http://localhost:" + server.port());
+        config.setBaseUrl("http://127.0.0.1:" + server.port());
         config.setRetryDelay(Duration.ofMillis(10));
         config.setMaxRetryWait(Duration.ofSeconds(2));
         config.setRequestTimeout(Duration.ofSeconds(5));
@@ -127,7 +126,7 @@ class StripeClientTest {
         server.stubFor(post("/v1/customers").willReturn(aResponse().withBody("{}")));
         StripeAccountConfig config = new StripeAccountConfig();
         config.setApiKey(KEY);
-        config.setBaseUrl("http://localhost:" + server.port());
+        config.setBaseUrl("http://127.0.0.1:" + server.port());
         StripeAccountRegistry registry = new StripeAccountRegistry(Map.of("shop", config), null, 2000, sleeps::add);
 
         // a property refresh or setter call on the validated bean: an unchecked URL and another key

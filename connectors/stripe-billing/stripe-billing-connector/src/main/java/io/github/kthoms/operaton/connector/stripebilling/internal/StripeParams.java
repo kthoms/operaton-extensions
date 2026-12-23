@@ -26,9 +26,34 @@ public final class StripeParams {
         this.values = values;
     }
 
+    /**
+     * Whether the parameter holds something: not {@code null}, not blank text, and not an empty map or list (also
+     * as JSON text, {@code {}} or {@code []}).
+     */
     public boolean has(String name) {
         Object value = values.get(name);
-        return value != null && !value.toString().isBlank();
+        if (value == null || value.toString().isBlank()) {
+            return false;
+        }
+        if (value instanceof Map<?, ?> map) {
+            return !map.isEmpty();
+        }
+        if (value instanceof Collection<?> collection) {
+            return !collection.isEmpty();
+        }
+        if (value instanceof CharSequence text) {
+            String trimmed = text.toString().trim();
+            if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+                Object structure = structure(name);
+                if (structure instanceof Map<?, ?> map) {
+                    return !map.isEmpty();
+                }
+                if (structure instanceof Collection<?> collection) {
+                    return !collection.isEmpty();
+                }
+            }
+        }
+        return true;
     }
 
     /** A string parameter; blank counts as absent. */

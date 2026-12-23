@@ -7,6 +7,7 @@ package io.github.kthoms.operaton.connector.stripebilling;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.delete;
 import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
@@ -60,6 +61,7 @@ class StripeBillingEngineTest {
                 .addClasspathResource("bpmn/subscription-update-connector.bpmn")
                 .addClasspathResource("bpmn/subscription-cancel-at-period-end-connector.bpmn")
                 .addClasspathResource("bpmn/subscription-cancel-delegate.bpmn")
+                .addClasspathResource("bpmn/subscription-cancel-incident.bpmn")
                 .addClasspathResource("bpmn/payment-intent-capture-errors.bpmn")
                 .addClasspathResource("bpmn/payment-intent-capture-incident.bpmn")
                 .addClasspathResource("bpmn/payment-intent-cancel-delegate.bpmn")
@@ -492,6 +494,29 @@ class StripeBillingEngineTest {
                 .hasSize(2)
                 .allSatisfy(r -> assertThat(r.getHeader("Idempotency-Key")).isEqualTo(key));
         assertThat(historic(instance, "captured")).isEqualTo("succeeded");
+        assertThat(reached(instance, "end")).isEqualTo(1);
+    }
+
+    @Test
+    void aJobRetryOfACancelNowAfterALostAnswerSucceeds() {
+        // Stripe cancelled sub_9, but the answer never arrived (5xx on every attempt): the job fails; its retry
+        // sends the DELETE again, is answered 404, reads the subscription and finds it cancelled
+        WIREMOCK.stubFor(delete(urlPathEqualTo("/v1/subscriptions/sub_9"))
+                .willReturn(aResponse().withStatus(500).withBody("{\"error\":{\"type\":\"api_error\"}}")));
+        ProcessInstance instance = start("subscription-cancel-incident", "account", "wm", "subscriptionId", "sub_9");
+
+        assertThatThrownBy(() -> runJob(instance)).hasMessageContaining("HTTP 500");
+        assertThat(job(instance).getRetries()).isEqualTo(2);
+
+        WIREMOCK.stubFor(delete(urlPathEqualTo("/v1/subscriptions/sub_9"))
+                .willReturn(aResponse()
+                        .withStatus(404)
+                        .withBody("{\"error\":{\"type\":\"invalid_request_error\",\"code\":\"resource_missing\"}}")));
+        WIREMOCK.stubFor(get(urlEqualTo("/v1/subscriptions/sub_9"))
+                .willReturn(aResponse().withBody("{\"id\":\"sub_9\",\"status\":\"canceled\"}")));
+        runJob(instance);
+
+        assertThat(historic(instance, "cancelled")).isEqualTo("canceled");
         assertThat(reached(instance, "end")).isEqualTo(1);
     }
 

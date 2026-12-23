@@ -26,6 +26,8 @@ import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import org.operaton.bpm.engine.delegate.BpmnError;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * One operation on the Stripe API: its connector id, HTTP method, path, parameters and the mapping of the answer
@@ -151,6 +153,7 @@ public enum StripeAction {
     /** Parameters every action takes. */
     public static final Set<String> COMMON = Set.of("account", "bpmnErrorOn", "idempotencyKey", "expand", "parameters");
 
+    private static final Logger LOG = LoggerFactory.getLogger(StripeAction.class);
     private static final Pattern RESOURCE_ID = Pattern.compile("[A-Za-z0-9_\\-]{1,255}");
     private static final String CLIENT_SECRET = "client_secret";
     private static final int GENERATED_ID_LENGTH = 255;
@@ -219,18 +222,16 @@ public enum StripeAction {
      *   <li>the texts Stripe echoes from the call: every text parameter, and every text inside the free-form
      *       {@code parameters} map (which can set any top-level field, such as {@code description} or {@code
      *       statement_descriptor}); their length is known;
-     *   <li>object ids and the short texts Stripe generates (Customer {@code invoice_prefix}, Refund {@code
-     *       receipt_number}, {@code status} and enum values): at most {@value #GENERATED_ID_LENGTH} characters. The
-     *       object references at <a href="https://docs.stripe.com/api/customers/object">Customer</a>, <a
-     *       href="https://docs.stripe.com/api/payment_intents/object">PaymentIntent</a>, <a
-     *       href="https://docs.stripe.com/api/refunds/object">Refund</a> and <a
-     *       href="https://docs.stripe.com/api/checkout/sessions/object">Checkout Session</a> state no maximum for
-     *       these (their examples have 8 to 60 characters), so this is an assumption;
-     *   <li>the URL of a Checkout Session ({@code url}), documented without a maximum (its example has about 600
-     *       characters): assumed to fit {@value #GENERATED_URL_LENGTH};
-     *   <li>the {@code client_secret} of a PaymentIntent or an embedded Checkout Session, which is a result only
-     *       when {@code includeClientSecret} is set: its object id plus {@code _secret_} plus a random token (the
-     *       example has 57 characters), assumed to fit {@value #GENERATED_SECRET_LENGTH}.
+     *   <li>object ids and the short texts Stripe generates (Subscription {@code status} and {@code collection_method},
+     *       PaymentIntent {@code status}, Payout {@code status} and {@code failure_code}, enum values): at most
+     *       {@value #GENERATED_ID_LENGTH} characters. The object references at <a
+     *       href="https://docs.stripe.com/api/subscriptions/object">Subscription</a>, <a
+     *       href="https://docs.stripe.com/api/payment_intents/object">PaymentIntent</a> and <a
+     *       href="https://docs.stripe.com/api/payouts/object">Payout</a> state no maximum for these, so this is an
+     *       assumption;
+     *   <li>the {@code client_secret} of a PaymentIntent (capture and cancel), which is a result only when {@code
+     *       includeClientSecret} is set: its object id plus {@code _secret_} plus a random token (the example has 57
+     *       characters), assumed to fit {@value #GENERATED_SECRET_LENGTH}.
      * </ul>
      *
      * @param raw the parameters of the call
@@ -330,12 +331,41 @@ public enum StripeAction {
         try {
             reply = client.call(id, method, requestPath, form, idempotencyKey);
         } catch (StripeApiException e) {
+            StripeReply cancelled = alreadyCancelled(client, requestPath, e);
+            if (cancelled != null) {
+                return result(cancelled, null);
+            }
             if (e.errorKind() != null && bpmnErrorOn.contains(e.errorKind())) {
                 throw new BpmnError(e.bpmnErrorCode(), e.getMessage(), e);
             }
             throw e;
         }
         return result(reply, idempotencyKey);
+    }
+
+    /**
+     * The repeat of a cancel-now {@code DELETE} whose answer was lost: Stripe cancelled the subscription, and the
+     * repeat is answered 404 or 400 (a {@code DELETE} has no idempotency key, so Stripe does not replay the first
+     * answer). Reads the subscription: when its status is {@code canceled}, the cancellation happened and the
+     * subscription is the result; otherwise the failure stands.
+     *
+     * @return the answer of the read when the subscription is cancelled, else {@code null}
+     * @throws StripeException the failure of the read itself, when it fails
+     */
+    private StripeReply alreadyCancelled(StripeClient client, String requestPath, StripeApiException failure) {
+        if (this != SUBSCRIPTION_CANCEL || (failure.getHttpStatus() != 404 && failure.getHttpStatus() != 400)) {
+            return null;
+        }
+        StripeReply read = client.call(id, "GET", requestPath, List.of(), null);
+        if (!"canceled".equals(read.body().get("status"))) {
+            return null;
+        }
+        LOG.info(
+                "{}: Stripe answered HTTP {} to the cancellation, but the subscription is already cancelled (a repeat"
+                        + " of a cancellation whose answer was lost); returning the cancelled subscription",
+                id,
+                failure.getHttpStatus());
+        return read;
     }
 
     private List<Map.Entry<String, String>> form(StripeParams params) {

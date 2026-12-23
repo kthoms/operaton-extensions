@@ -13,7 +13,7 @@
   <packaging>jar</packaging>
 
   <name>Operaton Stripe Billing connector - Spring Boot Starter</name>
-  <description>Spring Boot auto-configuration for the Operaton Stripe Billing connector. Calls the Stripe API from BPMN processes: subscriptions (create, update, cancel), payment intent capture and cancel, and payouts, with idempotency keys derived from the job so a retry never charges twice.</description>
+  <description>Spring Boot auto-configuration for the Operaton Stripe Billing connector. Calls the Stripe API from BPMN processes: subscriptions (create, update, cancel), payment intent capture and cancel, and payouts, with idempotency keys derived from the job, so a job retry repeats a write with the same key.</description>
   <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/stripe-billing</url>
 
   <dependencyManagement>

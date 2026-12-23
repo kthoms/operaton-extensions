@@ -8,12 +8,12 @@ import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.delete;
 import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlMatching;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
-import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -32,6 +32,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.operaton.bpm.engine.delegate.BpmnError;
 
 /**
  * Parameter handling and idempotency key derivation of the billing actions: everything that must fail before a request is
@@ -45,10 +46,10 @@ class StripeBillingActionTest {
 
     @BeforeAll
     static void start() {
-        server = new WireMockServer(wireMockConfig().dynamicPort());
+        server = TestSupport.startServer();
         server.start();
         registry =
-                new StripeAccountRegistry(Map.of("wm", TestAccounts.config("http://localhost:" + server.port())), null);
+                new StripeAccountRegistry(Map.of("wm", TestAccounts.config("http://127.0.0.1:" + server.port())), null);
     }
 
     @AfterAll
@@ -292,6 +293,150 @@ class StripeBillingActionTest {
         assertRefused(
                 () -> run(StripeAction.SUBSCRIPTION_UPDATE, CONTEXT, "subscriptionId", "sub_1"),
                 "stripe-billing-subscription-update: nothing to change");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "[]", " "})
+    void anEmptyParametersMapCountsAsNothingToChange(String text) {
+        assertRefused(
+                () -> run(StripeAction.SUBSCRIPTION_UPDATE, CONTEXT, "subscriptionId", "sub_1", "parameters", Map.of()),
+                "stripe-billing-subscription-update: nothing to change");
+        assertRefused(
+                () -> run(StripeAction.SUBSCRIPTION_UPDATE, CONTEXT, "subscriptionId", "sub_1", "parameters", text),
+                "stripe-billing-subscription-update: nothing to change");
+        // the class: every map or list parameter of the update, empty, is nothing to change
+        for (String name : List.of("items", "metadata")) {
+            assertRefused(
+                    () -> run(StripeAction.SUBSCRIPTION_UPDATE, CONTEXT, "subscriptionId", "sub_1", name, List.of()),
+                    "nothing to change");
+            assertRefused(
+                    () -> run(StripeAction.SUBSCRIPTION_UPDATE, CONTEXT, "subscriptionId", "sub_1", name, Map.of()),
+                    "nothing to change");
+        }
+    }
+
+    @Test
+    void aNonEmptyParametersMapIsSomethingToChange() {
+        run(
+                StripeAction.SUBSCRIPTION_UPDATE,
+                CONTEXT,
+                "subscriptionId",
+                "sub_1",
+                "parameters",
+                Map.of("description", "x"));
+        server.verify(postRequestedFor(urlEqualTo("/v1/subscriptions/sub_1")));
+    }
+
+    private static final String CANCELED = "{\"id\":\"sub_1\",\"status\":\"canceled\"}";
+    private static final String ACTIVE = "{\"id\":\"sub_1\",\"status\":\"active\"}";
+    private static final String MISSING =
+            "{\"error\":{\"type\":\"invalid_request_error\",\"code\":\"resource_missing\"}}";
+    private static final String ALREADY_CANCELED =
+            "{\"error\":{\"type\":\"invalid_request_error\",\"message\":\"already canceled\"}}";
+
+    private static void stubCancel(int status, String body) {
+        server.stubFor(delete(urlPathEqualTo("/v1/subscriptions/sub_1"))
+                .willReturn(aResponse().withStatus(status).withBody(body)));
+    }
+
+    private static void stubRead(int status, String body) {
+        server.stubFor(get(urlEqualTo("/v1/subscriptions/sub_1"))
+                .willReturn(aResponse().withStatus(status).withBody(body)));
+    }
+
+    @Test
+    void aCancelNowWhoseAnswerWasLostAndIsRepeatedSucceedsWithTheCancelledSubscription() {
+        // first DELETE: Stripe cancelled but answered 500 (here: before the retry); the repeat is answered 404
+        server.stubFor(delete(urlPathEqualTo("/v1/subscriptions/sub_1"))
+                .inScenario("lost")
+                .whenScenarioStateIs("Started")
+                .willReturn(aResponse().withStatus(500).withBody("{\"error\":{\"type\":\"api_error\"}}"))
+                .willSetStateTo("cancelled"));
+        server.stubFor(delete(urlPathEqualTo("/v1/subscriptions/sub_1"))
+                .inScenario("lost")
+                .whenScenarioStateIs("cancelled")
+                .willReturn(aResponse().withStatus(404).withBody(MISSING)));
+        stubRead(200, CANCELED);
+
+        Map<String, Object> result = run(StripeAction.SUBSCRIPTION_CANCEL, CONTEXT, "subscriptionId", "sub_1");
+
+        assertThat(result).containsEntry("id", "sub_1").containsEntry("status", "canceled");
+        assertThat(result).containsEntry("httpStatus", 200).doesNotContainKey("idempotencyKey");
+        assertThat(server.findAll(deleteRequestedFor(urlPathEqualTo("/v1/subscriptions/sub_1"))))
+                .hasSize(2);
+        assertThat(server.findAll(getRequestedFor(urlEqualTo("/v1/subscriptions/sub_1"))))
+                .hasSize(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {400, 404})
+    void aRepeatedCancelNowAnsweredWithAnErrorForACancelledSubscriptionSucceeds(int status) {
+        stubCancel(status, status == 404 ? MISSING : ALREADY_CANCELED);
+        stubRead(200, CANCELED);
+
+        Map<String, Object> result = run(
+                StripeAction.SUBSCRIPTION_CANCEL,
+                CONTEXT,
+                "subscriptionId",
+                "sub_1",
+                "bpmnErrorOn",
+                List.of("NOT_FOUND", "INVALID_REQUEST"));
+
+        assertThat(result).containsEntry("status", "canceled");
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {400, 404})
+    void aCancelNowRefusedForASubscriptionThatIsNotCancelledKeepsTheOriginalError(int status) {
+        stubCancel(status, status == 404 ? MISSING : ALREADY_CANCELED);
+        stubRead(200, ACTIVE);
+
+        assertThatThrownBy(() -> run(StripeAction.SUBSCRIPTION_CANCEL, CONTEXT, "subscriptionId", "sub_1"))
+                .isInstanceOf(StripeApiException.class)
+                .hasMessageContaining("HTTP " + status);
+        String kind = status == 404 ? "NOT_FOUND" : "INVALID_REQUEST";
+        assertThatThrownBy(() -> run(
+                        StripeAction.SUBSCRIPTION_CANCEL,
+                        CONTEXT,
+                        "subscriptionId",
+                        "sub_1",
+                        "bpmnErrorOn",
+                        List.of(kind)))
+                .isInstanceOfSatisfying(
+                        BpmnError.class, e -> assertThat(e.getErrorCode()).isEqualTo("STRIPE_" + kind));
+    }
+
+    @Test
+    void aFailingReadAfterARefusedCancelNowPropagatesItsOwnError() {
+        stubCancel(404, MISSING);
+        stubRead(403, "{\"error\":{\"type\":\"invalid_request_error\",\"code\":\"forbidden\"}}");
+
+        assertThatThrownBy(() -> run(
+                        StripeAction.SUBSCRIPTION_CANCEL,
+                        CONTEXT,
+                        "subscriptionId",
+                        "sub_1",
+                        "bpmnErrorOn",
+                        List.of("NOT_FOUND")))
+                .isInstanceOf(StripeApiException.class)
+                .hasMessageContaining("HTTP 403");
+    }
+
+    @Test
+    void onlyACancelNowReadsTheObjectAfterAFailure() {
+        // the class: no other action turns a 404 into a read or a success
+        server.stubFor(post(urlEqualTo("/v1/payouts"))
+                .willReturn(aResponse().withStatus(404).withBody(MISSING)));
+        server.stubFor(post(urlEqualTo("/v1/subscriptions/sub_1"))
+                .willReturn(aResponse().withStatus(404).withBody(MISSING)));
+        stubRead(200, CANCELED);
+
+        assertThatThrownBy(() -> run(StripeAction.PAYOUT_CREATE, CONTEXT, "amount", 1, "currency", "eur"))
+                .isInstanceOf(StripeApiException.class);
+        assertThatThrownBy(
+                        () -> run(StripeAction.SUBSCRIPTION_CANCEL_AT_PERIOD_END, CONTEXT, "subscriptionId", "sub_1"))
+                .isInstanceOf(StripeApiException.class);
+        server.verify(0, getRequestedFor(urlEqualTo("/v1/subscriptions/sub_1")));
     }
 
     @ParameterizedTest

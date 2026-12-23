@@ -5,8 +5,6 @@
 // Copied from connectors/stripe (same authors, Apache-2.0; extensions may not depend on each other, SCOPE-5)
 package io.github.kthoms.operaton.connector.stripebilling;
 
-import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
-
 import com.github.tomakehurst.wiremock.WireMockServer;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
@@ -24,13 +22,13 @@ final class StripeStubs {
     static final GenericContainer<?> STRIPE_MOCK;
 
     static {
-        WIREMOCK = new WireMockServer(wireMockConfig().dynamicPort());
+        WIREMOCK = TestSupport.startServer();
         WIREMOCK.start();
         STRIPE_MOCK = new GenericContainer<>(STRIPE_MOCK_IMAGE)
                 .withExposedPorts(12111)
                 .waitingFor(Wait.forListeningPort());
         STRIPE_MOCK.start();
-        System.setProperty("stripe.test.wiremock", "http://localhost:" + WIREMOCK.port());
+        System.setProperty("stripe.test.wiremock", "http://127.0.0.1:" + WIREMOCK.port());
         System.setProperty(
                 "stripe.test.stripemock", "http://" + STRIPE_MOCK.getHost() + ":" + STRIPE_MOCK.getMappedPort(12111));
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
@@ -42,7 +40,7 @@ final class StripeStubs {
     private StripeStubs() {}
 
     static String wiremockUrl() {
-        return "http://localhost:" + WIREMOCK.port();
+        return "http://127.0.0.1:" + WIREMOCK.port();
     }
 
     static String stripeMockUrl() {

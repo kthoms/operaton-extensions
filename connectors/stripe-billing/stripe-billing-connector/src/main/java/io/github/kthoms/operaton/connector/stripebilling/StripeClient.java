@@ -39,9 +39,12 @@ import org.slf4j.LoggerFactory;
  * Calls the Stripe REST API for one account: form-encoded requests, the API key as bearer token, the
  * configured timeouts and the bounded retry of throttled, conflicting and failed attempts.
  *
- * <p>Retrying is safe for every request: a {@code GET} reads, and every {@code POST} carries an {@code
- * Idempotency-Key}, so Stripe answers a repeated request from the first one's result instead of executing it
- * again (https://docs.stripe.com/api/idempotent_requests). What is retried: HTTP 429, 409, 500, 502, 503, 504
+ * <p>Retrying a {@code GET} is safe (it reads), and every {@code POST} carries an {@code Idempotency-Key}, so
+ * Stripe answers a repeated request from the first one's result instead of executing it again
+ * (https://docs.stripe.com/api/idempotent_requests). A {@code DELETE} has no key (Stripe ignores one), so a repeat
+ * after a lost answer meets a resource that is already deleted and is answered 404 or 400: the caller must not
+ * take that for a failure of the first attempt ({@code StripeAction} reads the subscription to tell a cancel-now
+ * that already happened from a real failure). What is retried: HTTP 429, 409, 500, 502, 503, 504
  * and I/O failures, unless Stripe says otherwise in {@code Stripe-Should-Retry}. The wait is the service's
  * {@code Retry-After}, else {@code retry-delay} doubled per retry; a wait above {@code max-retry-wait} ends the
  * retries. Redirects are never followed.
