@@ -78,8 +78,8 @@ final class TestSupport {
         config.setIntegrationKey("integration-key");
         config.setUserId("user-guid");
         config.setPrivateKey(pkcs8Pem());
-        config.setAuthHost("localhost:" + server.port());
-        config.setAllowedHosts(List.of("localhost"));
+        config.setAuthHost("127.0.0.1:" + server.port());
+        config.setAllowedHosts(List.of("127.0.0.1"));
         config.setAllowInsecureHttp(true);
         config.setConnectTimeout(Duration.ofSeconds(2));
         config.setRequestTimeout(Duration.ofSeconds(2));
@@ -99,7 +99,7 @@ final class TestSupport {
                         .withStatus(200)
                         .withBody(
                                 "{\"accounts\":[{\"account_id\":\"" + ACCOUNT.toUpperCase() + "\",\"is_default\":true,"
-                                        + "\"base_uri\":\"http://localhost:" + server.port() + "\"}]}")));
+                                        + "\"base_uri\":\"http://127.0.0.1:" + server.port() + "\"}]}")));
     }
 
     static String api(String path) {

@@ -59,6 +59,16 @@ class DocusignConfigTest {
     }
 
     @Test
+    void theStatusVariableMustNotBeTheOneTheDelegatesWrite() {
+        DocusignConfig config = TestSupport.config(server);
+        config.setStatusVariable("docusignStatus");
+        assertThatThrownBy(config::validate)
+                .hasMessageContaining("connect.status-variable must not be 'docusignStatus'");
+        config.setStatusVariable("docusignEnvelopeStatus");
+        assertThat(config.validate()).isSameAs(config);
+    }
+
+    @Test
     void maxRetryWaitMustBePositive() {
         DocusignConfig config = TestSupport.config(server);
         config.setMaxRetryWait(Duration.ZERO);

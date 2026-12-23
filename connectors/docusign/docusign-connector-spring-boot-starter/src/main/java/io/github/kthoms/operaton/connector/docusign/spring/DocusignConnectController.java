@@ -14,6 +14,8 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -27,6 +29,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class DocusignConnectController {
 
+    private static final Logger LOG = LoggerFactory.getLogger(DocusignConnectController.class);
+
     private final DocusignPlugin plugin;
 
     DocusignConnectController(DocusignPlugin plugin) {
@@ -39,6 +43,7 @@ public class DocusignConnectController {
         try {
             handler = plugin.connectHandler();
         } catch (DocusignException e) {
+            LOG.warn("DocuSign Connect delivery answered 503, the event is not processed: {}", e.getMessage());
             return json(503, "{\"result\":\"unavailable\",\"detail\":\"the Connect handler is not ready\"}");
         }
         Map<String, List<String>> headers = new LinkedHashMap<>();

@@ -150,6 +150,55 @@ class DocusignConnectDuplicateHistoryTest {
             assertThat(response.status()).isEqualTo(404);
         }
 
+        /**
+         * The race: the correlation found no subscription, then the instance reached the catch event. The state the
+         * handler meets after its failed correlation is a subscription for the event's own status: 404, never
+         * {@code not_awaited}, also when the instance awaits another outcome as well (an event-based gateway).
+         */
+        @Test
+        void aSubscriptionForTheEventsOwnStatusAfterTheFailedCorrelationIsRedeliveredNotAcknowledged() {
+            engine.getRepositoryService()
+                    .createDeployment()
+                    .addModelInstance(
+                            "gateway.bpmn",
+                            Bpmn.createExecutableProcess("gateway")
+                                    .operatonHistoryTimeToLive(1)
+                                    .startEvent()
+                                    .eventBasedGateway()
+                                    .intermediateCatchEvent("onCompleted")
+                                    .message("docusign-envelope-completed")
+                                    .endEvent()
+                                    .moveToLastGateway()
+                                    .intermediateCatchEvent("onDeclined")
+                                    .message("docusign-envelope-declined")
+                                    .endEvent()
+                                    .done())
+                    .deploy();
+            String both = engine.getRuntimeService()
+                    .startProcessInstanceByKey("gateway", Map.of("docusignEnvelopeId", ENVELOPE))
+                    .getId();
+            DocusignConnectHandler handler = plugin.connectHandler();
+
+            DocusignConnectHandler.Response raced =
+                    handler.runningButNotWaiting("completed", ENVELOPE, "envelope-completed", List.of(both));
+            assertThat(raced.status()).isEqualTo(404);
+            assertThat(raced.body()).contains("not_waiting");
+
+            // a plain waiter for the status itself: the same
+            String plain = engine.getRuntimeService()
+                    .startProcessInstanceByKey("waiter", Map.of("docusignEnvelopeId", ENVELOPE))
+                    .getId();
+            DocusignConnectHandler.Response plainRace =
+                    handler.runningButNotWaiting("completed", ENVELOPE, "envelope-completed", List.of(plain));
+            assertThat(plainRace.status()).isEqualTo(404);
+
+            // an instance that awaits only other outcomes: still not_awaited (a redelivery cannot help)
+            DocusignConnectHandler.Response declinedOnly =
+                    handler.runningButNotWaiting("voided", ENVELOPE, "envelope-voided", List.of(plain));
+            assertThat(declinedOnly.status()).isEqualTo(200);
+            assertThat(declinedOnly.body()).contains("not_awaited");
+        }
+
         private static DocusignConnectHandler.Response deliver(DocusignConnectHandler handler, String event) {
             byte[] body =
                     TestSupport.event(event, ENVELOPE, Instant.now().toString()).getBytes(StandardCharsets.UTF_8);
@@ -245,6 +294,22 @@ class DocusignConnectDuplicateHistoryTest {
         @Override
         String resultOfTheSecondDelivery() {
             return "unknown_envelope";
+        }
+    }
+
+    @Nested
+    class WithoutHmacKeys extends AbstractEngineTest {
+
+        @Override
+        protected void customise(DocusignConfig config) {
+            config.setConnectHmacKeys(List.of());
+        }
+
+        @Test
+        void thereIsNoHandlerAndTheMessageNamesTheProperty() {
+            assertThatThrownBy(plugin::connectHandler)
+                    .isInstanceOf(DocusignException.class)
+                    .hasMessageContaining("connect.hmac-keys");
         }
     }
 

@@ -44,6 +44,19 @@ config.setConnectHmacKeys(List.of(System.getenv("DOCUSIGN_CONNECT_HMAC_KEY"))); 
 configuration.getProcessEnginePlugins().add(new DocusignPlugin(config));
 ```
 
+DocuSign must reach the endpoint from the internet without a login: the endpoint authenticates each request by its HMAC signature. With Spring Security on the classpath, permit the path and exempt it from CSRF protection, or every delivery is refused with 401 or 403; no filter in front of it may read the body (for example through `getParameter`), because the signature covers the raw body:
+
+```java
+@Bean
+@Order(1)
+SecurityFilterChain docusignConnect(HttpSecurity http) throws Exception {
+    return http.securityMatcher("/operaton-docusign/connect")
+            .authorizeHttpRequests(requests -> requests.anyRequest().permitAll())
+            .csrf(csrf -> csrf.disable())
+            .build();
+}
+```
+
 Without Spring Boot, route the Connect webhook yourself: call `plugin.connectHandler().handle(headers, rawBodyBytes)` from your servlet or router and answer with the status and body it returns. Read at most `handler.maxBodyBytes() + 1` bytes and pass the bytes unchanged: the signature covers the exact bytes.
 
 **Shared engine / distribution**: put `docusign-connector-VERSION.jar` into the engine's `lib/`. `DocusignConfig` is an object, which the `bpm-platform.xml` property mapping (text, numbers, booleans only) cannot set: subclass `DocusignPlugin`, build the config from environment variables in the constructor and register the subclass by class name.
@@ -102,13 +115,13 @@ Mark the create task `operaton:asyncBefore="true"`: the job id is what makes a r
 | 400 | not JSON, or no event name, or no valid `data.envelopeId` |
 | 404 | no execution waits for that envelope id, and the event was not correlated before: DocuSign redelivers. `not_waiting` (logged as a WARN): a **running** process instance holds the envelope id but is not at the catch event yet (a user task, a reminder, an async continuation before the gateway); the redelivery reaches it once it waits. `unknown_envelope`: no process instance holds it, which covers an event that arrives before the create task committed. It is also the answer to a late event of an ended instance when the history is not kept (history level below `audit`, or the instance already removed by history cleanup): DocuSign then redelivers until `connect.tolerance` (default 24 h) makes the delivery a 403 (stale) |
 | 413 | the body is larger than `connect.max-body-bytes` |
-| 503 | the engine is not built yet |
+| 503 | the engine is not built yet (logged at WARN). With `connect.enabled=true` and no `connect.hmac-keys` the application does not start at all, see below |
 
 The signature is checked over the raw bytes before anything is parsed, in constant time, against every key in `connect.hmac-keys` and every `X-DocuSign-Signature-<n>` header, so keys can be rotated: configure old and new, switch DocuSign, remove the old one.
 
 #### Duplicate events and history
 
-When no execution waits for the envelope, the handler first looks at the **running** process instances whose variable `docusignEnvelopeId` holds it. If there are any, the event is a duplicate (200) only when every one of them already holds the event's status in `docusignEnvelopeStatus`, which only a correlation sets; otherwise it came too early (the instance is in a user task, a reminder or an async continuation before the catch event) and is answered 404 `not_waiting` with a WARN, so that DocuSign redelivers it until the instance waits. An instance that waits at the catch events of the envelope's other outcomes only (the model awaits `completed` and not `declined`) gets 200 `not_awaited` with a WARN: it is at its wait state, and a redelivery could not reach it. A running instance is never answered with a 200 it has not been correlated for.
+When no execution waits for the envelope, the handler first looks at the **running** process instances whose variable `docusignEnvelopeId` holds it. If there are any, the event is a duplicate (200) only when every one of them already holds the event's status in `docusignEnvelopeStatus`, which only a correlation sets; otherwise it came too early (the instance is in a user task, a reminder or an async continuation before the catch event) and is answered 404 `not_waiting` with a WARN, so that DocuSign redelivers it until the instance waits. An instance that waits at the catch events of the envelope's other outcomes only (the model awaits `completed` and not `declined`) gets 200 `not_awaited` with a WARN: it is at its wait state, and a redelivery could not reach it. The `not_awaited` answer is given only when no running instance holds a subscription for this event's own status (one that reached the catch event after the failed correlation gets 404 `not_waiting`, so the redelivery correlates). Apart from `not_awaited` and the duplicate answers above, a running instance is never answered with a 200: it is either correlated or answered 404.
 
 Only when no running instance holds the envelope id is the history read: a historic variable instance of the envelope id variable with that envelope id, whose process instance has **ended**, makes a late or duplicate event a 200. That needs **history level `audit` or `full`** (the engine writes historic variable instances from `audit` on; at `activity` and `none` it writes none) **and** an instance that history cleanup has not removed yet (`historyTimeToLive` of the process). Without it, an event for an envelope that no instance waits for is indistinguishable from an event that came too early, and is answered with 404 (`unknown_envelope`): DocuSign redelivers it until `connect.tolerance` makes it a 403 (`stale_delivery`, default after 24 h), which ends the redelivery. This is harmless for the process (nothing is correlated twice) but noisy for the DocuSign Connect log, and it is covered by tests at the history levels `full`, `audit`, `activity` and `none`, and with a user task between the create task and the catch event.
 
@@ -182,12 +195,12 @@ Plugin settings are the setters of `DocusignConfig`; in Spring Boot the properti
 | `max-document-bytes` | `26214400` | Largest PDF the download accepts. The file is stored in the engine's database: keep it small. |
 | `connect.enabled` | `false` | Registers the Connect endpoint (Spring Boot, servlet). |
 | `connect.path` | `/operaton-docusign/connect` | The endpoint path. |
-| `connect.hmac-keys` | none | Connect HMAC keys; at least one is needed to receive callbacks. Secret. |
+| `connect.hmac-keys` | none | Connect HMAC keys; at least one is needed to receive callbacks, and `connect.enabled=true` without one stops the application at startup. Secret. |
 | `connect.tolerance` | `PT24H` | A delivery whose `generatedDateTime` is further from the clock is refused (403). `PT0S` turns the check off. DocuSign redelivers a failed delivery with its original timestamp, so keep it longer than an outage you want to survive. |
 | `connect.max-body-bytes` | `1048576` | Largest accepted Connect body, in bytes: 1 to 16777216 (16 MiB), checked at startup. |
 | `connect.message-prefix` | `docusign-envelope-` | Message names are this prefix plus `completed`, `declined`, `voided`. |
 | `connect.envelope-id-variable` | `docusignEnvelopeId` | The process variable matched against the envelope id. |
-| `connect.status-variable` | `docusignEnvelopeStatus` | The variable that receives the status. |
+| `connect.status-variable` | `docusignEnvelopeStatus` | The variable that receives the status. Must not be `docusignStatus`, the variable the delegates write the polled status to (refused at startup): the duplicate check would read it as an event that was correlated before. The same holds for a variable a `resultPrefix` makes the delegates write. |
 
 ## Compatibility
 

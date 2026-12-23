@@ -49,6 +49,12 @@ public class DocusignAutoConfiguration {
         @Bean
         @ConditionalOnMissingBean
         DocusignConnectController docusignConnectController(DocusignPlugin plugin) {
+            if (plugin.getConfig().getConnectHmacKeyCount() == 0) {
+                throw new IllegalStateException("The DocuSign Connect endpoint is enabled (" + DocusignProperties.PREFIX
+                        + ".connect.enabled=true) but " + DocusignProperties.PREFIX
+                        + ".connect.hmac-keys is empty: every delivery would be refused with 503."
+                        + " Set at least one HMAC key or disable the endpoint");
+            }
             return new DocusignConnectController(plugin);
         }
     }

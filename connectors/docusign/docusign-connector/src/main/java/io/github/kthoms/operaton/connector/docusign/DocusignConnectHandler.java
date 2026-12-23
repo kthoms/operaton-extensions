@@ -243,7 +243,7 @@ public final class DocusignConnectHandler {
      * Running instances hold the envelope id, none waits: a duplicate when every one of them already holds this status
      * (the event was correlated before), otherwise an event that came too early, answered 404 so DocuSign redelivers.
      */
-    private Response runningButNotWaiting(String status, String envelopeId, String event, List<String> running) {
+    Response runningButNotWaiting(String status, String envelopeId, String event, List<String> running) {
         Set<String> correlated = new HashSet<>();
         for (VariableInstance variable : runtimeService
                 .createVariableInstanceQuery()
@@ -265,7 +265,10 @@ public final class DocusignConnectHandler {
         }
         List<String> pending =
                 running.stream().filter(id -> !correlated.contains(id)).toList();
-        if (pending.stream().allMatch(this::waitsForAnotherOutcome)) {
+        // The correlation above found no subscription for this status. One that exists now means the instance reached
+        // the catch event after it (another node committed the job that moves the token): redeliver, never acknowledge.
+        boolean arrivedMeanwhile = pending.stream().anyMatch(id -> waitsFor(id, status));
+        if (!arrivedMeanwhile && pending.stream().allMatch(id -> waitsForAnotherOutcome(id, status))) {
             // at the catch events of this envelope, but the model awaits other outcomes only: a redelivery cannot help
             LOG.warn(
                     "DocuSign {} of envelope {}: the running process instance(s) {} wait for other DocuSign events of"
@@ -286,20 +289,25 @@ public final class DocusignConnectHandler {
         return reply(404, "not_waiting", "a running process instance holds this envelope but does not wait yet");
     }
 
-    /** Whether the process instance waits at a catch event for one of the Connect messages (another outcome). */
-    private boolean waitsForAnotherOutcome(String processInstanceId) {
+    /** Whether the process instance waits at a catch event for one of the Connect messages other than {@code status}. */
+    private boolean waitsForAnotherOutcome(String processInstanceId, String status) {
         for (String outcome : EVENTS.values()) {
-            if (runtimeService
-                            .createEventSubscriptionQuery()
-                            .processInstanceId(processInstanceId)
-                            .eventType("message")
-                            .eventName(messagePrefix + outcome)
-                            .count()
-                    > 0) {
+            if (!outcome.equals(status) && waitsFor(processInstanceId, outcome)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** Whether the process instance has a message subscription for the Connect message of this status. */
+    private boolean waitsFor(String processInstanceId, String status) {
+        return runtimeService
+                        .createEventSubscriptionQuery()
+                        .processInstanceId(processInstanceId)
+                        .eventType("message")
+                        .eventName(messagePrefix + status)
+                        .count()
+                > 0;
     }
 
     /** All signature header values, by number; header names match case-insensitively. */

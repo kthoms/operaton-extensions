@@ -21,6 +21,9 @@ public class DocusignConfig {
     /** The default allowed hosts for the account's {@code base_uri}. */
     public static final List<String> DEFAULT_ALLOWED_HOSTS = List.of("*.docusign.net", "*.docusign.com");
 
+    /** The variable the delegates write the polled status to (default result prefix); not allowed as the status variable. */
+    static final String DELEGATE_STATUS_VARIABLE = "docusignStatus";
+
     /** The default longest signed document the connector downloads: 25 MiB. */
     public static final long DEFAULT_MAX_DOCUMENT_BYTES = 25L * 1024 * 1024;
 
@@ -357,6 +360,11 @@ public class DocusignConfig {
         require(problems, messagePrefix, "connect.message-prefix");
         require(problems, envelopeIdVariable, "connect.envelope-id-variable");
         require(problems, statusVariable, "connect.status-variable");
+        if (DELEGATE_STATUS_VARIABLE.equals(statusVariable)) {
+            problems.add("connect.status-variable must not be '" + DELEGATE_STATUS_VARIABLE
+                    + "': the delegates write the polled envelope status there, and the duplicate check of the Connect"
+                    + " handler would read it as an event that was correlated before");
+        }
         if (!problems.isEmpty()) {
             throw new DocusignException("Invalid DocuSign connector configuration: " + String.join("; ", problems));
         }

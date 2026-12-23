@@ -204,8 +204,31 @@ class DocusignAutoConfigurationTest {
                 .run(context -> assertThat(context).doesNotHaveBean(DocusignConnectController.class));
         webRunner
                 .withPropertyValues(required())
-                .withPropertyValues(PREFIX + "connect.enabled=true")
+                .withPropertyValues(PREFIX + "connect.enabled=true", PREFIX + "connect.hmac-keys=k")
                 .run(context -> assertThat(context).hasSingleBean(DocusignConnectController.class));
+    }
+
+    @Test
+    void theEndpointWithoutHmacKeysStopsTheStartupAndNamesTheProperties() {
+        webRunner
+                .withPropertyValues(required())
+                .withPropertyValues(PREFIX + "connect.enabled=true")
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasStackTraceContaining(PREFIX + "connect.hmac-keys is empty")
+                        .hasStackTraceContaining(PREFIX + "connect.enabled=true"));
+    }
+
+    @Test
+    void aStatusVariableTheDelegatesWriteStopsTheEngineAtStartup() {
+        runner.withPropertyValues(required())
+                .withPropertyValues(PREFIX + "connect.status-variable=docusignStatus")
+                .run(context -> {
+                    DocusignPlugin plugin = context.getBean(DocusignPlugin.class);
+                    org.assertj.core.api.Assertions.assertThatThrownBy(engineConfiguration(plugin)::buildProcessEngine)
+                            .hasStackTraceContaining("connect.status-variable must not be 'docusignStatus'");
+                });
     }
 
     @Test
@@ -222,8 +245,22 @@ class DocusignAutoConfigurationTest {
             DocusignConnectController controller = context.getBean(DocusignConnectController.class);
 
             // before the engine is built there is no handler: 503, not a stack trace
-            assertThat(controller.receive(post("{}", null)).getStatusCode().value())
-                    .isEqualTo(503);
+            ch.qos.logback.classic.Logger log =
+                    (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(DocusignConnectController.class);
+            ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                    new ch.qos.logback.core.read.ListAppender<>();
+            appender.start();
+            log.addAppender(appender);
+            try {
+                assertThat(controller.receive(post("{}", null)).getStatusCode().value())
+                        .isEqualTo(503);
+            } finally {
+                log.detachAppender(appender);
+            }
+            assertThat(appender.list).singleElement().satisfies(e -> {
+                assertThat(e.getLevel()).isEqualTo(ch.qos.logback.classic.Level.WARN);
+                assertThat(e.getFormattedMessage()).contains("503");
+            });
 
             ProcessEngine engine = engineConfiguration(plugin).buildProcessEngine();
             try {

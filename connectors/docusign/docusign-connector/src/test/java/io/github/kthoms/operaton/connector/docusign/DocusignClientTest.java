@@ -146,7 +146,7 @@ class DocusignClientTest {
         assertThat(claims)
                 .containsEntry("iss", "integration-key")
                 .containsEntry("sub", "user-guid")
-                .containsEntry("aud", "localhost:" + server.port())
+                .containsEntry("aud", "127.0.0.1:" + server.port())
                 .containsEntry("scope", "signature impersonation")
                 .containsEntry("iat", clock.instant().getEpochSecond())
                 .containsEntry("exp", clock.instant().getEpochSecond() + 600);
