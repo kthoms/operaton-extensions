@@ -6,6 +6,9 @@ package io.github.kthoms.operaton.connector.n8n;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
@@ -23,6 +26,7 @@ import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
 import org.operaton.bpm.engine.test.junit5.ProcessEngineExtension;
 import org.operaton.bpm.model.bpmn.Bpmn;
+import org.slf4j.LoggerFactory;
 
 /** Round 3 edges of the callback handler: ambiguous correlation and the bounded replay memory. */
 class CallbackHandlerEdgeTest {
@@ -219,5 +223,23 @@ class CallbackHandlerEdgeTest {
         public Instant instant() {
             return now;
         }
+    }
+
+    @Test
+    void aFieldNameWithCrAndLfNeverReachesTheLogAsARawLineBreak() {
+        Logger logger = (Logger) LoggerFactory.getLogger(N8nCallbackHandler.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            N8nCallbackHandler.Response response =
+                    send(handler(10), "{\"messageName\":\"n8n-result\",\"bad\\r\\nINJECTED\":1}");
+            assertThat(response.status()).isEqualTo(400);
+        } finally {
+            logger.detachAppender(appender);
+        }
+        assertThat(appender.list).hasSize(1);
+        String line = appender.list.get(0).getFormattedMessage();
+        assertThat(line).contains("INJECTED").doesNotContain("\r").doesNotContain("\n");
     }
 }

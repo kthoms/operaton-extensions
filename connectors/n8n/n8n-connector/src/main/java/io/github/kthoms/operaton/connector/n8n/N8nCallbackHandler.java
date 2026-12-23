@@ -4,6 +4,8 @@
  *
  * The signature check follows connectors/webhook (HmacVerifier.java) of this repository: HMAC over the raw
  * bytes before any parse and a constant-time compare.
+ *
+ * Adapted from connectors/sms (SmsCallbackHandler.java, printable): request-derived text in a log line.
  */
 package io.github.kthoms.operaton.connector.n8n;
 
@@ -69,6 +71,7 @@ public final class N8nCallbackHandler {
     private static final Pattern VARIABLE_NAME = Pattern.compile("[A-Za-z_][A-Za-z0-9_]{0,63}");
     private static final Pattern IDENTIFIER = Pattern.compile("[^\\p{Cntrl}]{1,255}");
     private static final int MAX_VARIABLES = 100;
+    private static final int MAX_LOGGED_LENGTH = 120;
     private static final String HMAC = "HmacSHA256";
     private static final int MAX_TIMESTAMP_DIGITS = 12;
 
@@ -140,9 +143,29 @@ public final class N8nCallbackHandler {
         try {
             return process(timestamp, signature, body);
         } catch (CallbackRejectedException e) {
-            LOG.warn("n8n callback refused: {} ({})", e.getCode(), e.getMessage());
+            LOG.warn("n8n callback refused: {} ({})", e.getCode(), printable(e.getMessage()));
             return new Response(e.getStatus(), "{\"result\":\"" + e.getCode() + "\"}");
         }
+    }
+
+    /** Request-derived text for a log line: control and line-separator characters replaced, length capped. */
+    static String printable(String text) {
+        if (text == null) {
+            return null;
+        }
+        StringBuilder out = new StringBuilder(Math.min(text.length(), MAX_LOGGED_LENGTH) + 3);
+        for (int i = 0; i < text.length() && i < MAX_LOGGED_LENGTH; i++) {
+            char c = text.charAt(i);
+            int type = Character.getType(c);
+            boolean unsafe = Character.isISOControl(c)
+                    || type == Character.LINE_SEPARATOR
+                    || type == Character.PARAGRAPH_SEPARATOR;
+            out.append(unsafe ? '?' : c);
+        }
+        if (text.length() > MAX_LOGGED_LENGTH) {
+            out.append("...");
+        }
+        return out.toString();
     }
 
     private Response process(String timestamp, String signature, byte[] body) {

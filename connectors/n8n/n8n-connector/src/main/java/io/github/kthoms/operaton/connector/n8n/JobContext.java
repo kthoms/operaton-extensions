@@ -125,7 +125,7 @@ public record JobContext(String processInstanceId, String businessKey, String de
     }
 
     /** The key itself when it is at most 255 printable ASCII characters, else {@code n8n:<SHA-256 hex of the key>}. */
-    private static String sendable(String key) {
+    static String sendable(String key) {
         return key.length() <= MAX_KEY && isPrintableAscii(key) ? key : PREFIX + sha256(key);
     }
 

@@ -320,29 +320,30 @@ class IdempotencyKeyTableTest extends AbstractEngineTest {
     }
 
     @org.junit.jupiter.api.Test
-    void aJobKeyOfExactly255CharactersIsSentUnchangedAndOneMoreIsSentHashed() {
-        // probe: the length of the key for a one-character activity id (the job and instance ids have a fixed length
-        // within this test class run, and the final length is asserted below, so a shift fails loudly)
-        String[] probe = keySentByJobOf(PADDED_PROCESS + "0", "a").split("\\|");
-        int padding = 255 - probe[0].length();
-        String at255 = "a".repeat(1 + padding);
-        String over = "a".repeat(2 + padding);
-
-        String[] exact = keySentByJobOf(PADDED_PROCESS + "1", at255).split("\\|");
-        String[] longer = keySentByJobOf(PADDED_PROCESS + "2", over).split("\\|");
-
-        String exactFull = fullKey(exact[1], exact[2], PADDED_PROCESS + "1", at255);
-        assertThat(exactFull)
-                .as("the test built a key of exactly 255 characters")
-                .hasSize(255);
-        assertThat(exact[0]).isEqualTo(exactFull);
-        String longerFull = fullKey(longer[1], longer[2], PADDED_PROCESS + "2", over);
-        assertThat(longerFull)
-                .as("the test built a key of exactly 256 characters")
-                .hasSize(256);
-        assertThat(longer[0])
-                .isEqualTo("n8n:" + TestSupport.sha256Hex(longerFull))
+    void sendableKeepsAtMost255PrintableAsciiCharactersAndHashesTheRest() {
+        String at254 = "a".repeat(254);
+        String at255 = "a".repeat(255);
+        String at256 = "a".repeat(256);
+        assertThat(JobContext.sendable(at254)).isEqualTo(at254);
+        assertThat(JobContext.sendable(at255)).isEqualTo(at255);
+        assertThat(JobContext.sendable("k")).isEqualTo("k");
+        assertThat(JobContext.sendable(at256))
+                .isEqualTo("n8n:" + TestSupport.sha256Hex(at256))
                 .hasSize(68);
+        String control = "key\u0000x";
+        assertThat(JobContext.sendable(control)).isEqualTo("n8n:" + TestSupport.sha256Hex(control));
+        String cyrillic = "ключ";
+        assertThat(JobContext.sendable(cyrillic)).isEqualTo("n8n:" + TestSupport.sha256Hex(cyrillic));
+    }
+
+    @org.junit.jupiter.api.Test
+    void aJobKeyFromALongActivityIdIsSentAsTheSha256OfTheFullKey() {
+        String activityId = "a".repeat(250); // ACT_ID_ holds at most 255 characters
+        String[] sent = keySentByJobOf(PADDED_PROCESS, activityId).split("\\|");
+
+        String full = fullKey(sent[1], sent[2], PADDED_PROCESS, activityId);
+        assertThat(full).as("the full key is over 255 characters").hasSizeGreaterThan(255);
+        assertThat(sent[0]).isEqualTo("n8n:" + TestSupport.sha256Hex(full)).hasSize(68);
     }
 
     @org.junit.jupiter.api.Test

@@ -18,7 +18,7 @@ When not to use it:
 - To manage workflows (create, activate, edit), use the n8n API directly; this connector only triggers workflows and reads executions.
 - To receive signed calls from senders other than n8n, use [connectors/webhook](../webhook/), the generic HMAC-signed inbound endpoint that starts or correlates. The callback of this connector is built in because it answers the workflows this connector triggered: it correlates only with waiting executions, has a fixed field contract that an n8n node fills, and shares the n8n configuration.
 
-**Effects in n8n are not part of the engine's transaction.** The call happens inside the job; n8n starts the workflow even if the transaction is rolled back afterwards, and a job retry calls the webhook again. To make the step safe to retry every trigger carries an idempotency key, the same for every attempt of the same job: the HTTP header `Idempotency-Key` and the field `idempotencyKey` of the JSON body. **n8n does not deduplicate on its own: the workflow must check the key** (for example an IF node against a data table or Redis, as the first node after the Webhook node) if running it twice is harmful.
+**Effects in n8n are not part of the engine's transaction.** The call happens inside the job; n8n starts the workflow even if the transaction is rolled back afterwards, and a job retry calls the webhook again. To make the step safe to retry every trigger carries an idempotency key, the same for every attempt of the same job: the HTTP header `Idempotency-Key` and the field `idempotencyKey` of the JSON body. **A trigger can reach n8n up to (1 + `max-retries`) x job retries times with the same key** (a `429`/`5xx` is retried inside the call, `max-retries` default 2, and every failed call fails the job, which the engine retries, 3 times by default: 9 deliveries with the defaults; n8n answers `500` also after a workflow that ran and then failed). **n8n does not deduplicate on its own: the workflow must check the key** (for example an IF node against a data table or Redis, as the first node after the Webhook node) if running it twice is harmful.
 
 The default key (when `idempotencyKey` is not set):
 
@@ -143,7 +143,7 @@ A service task with the connector `n8n`. The `webhook` is a name from the config
 </bpmn:serviceTask>
 ```
 
-The workflow receives this JSON in the Webhook node (`$json.body`), with the header `Idempotency-Key` (here the key of a task that runs in the caller's transaction: `<processInstanceId>:<activityInstanceId>`; inside a job it has the form described under Idempotency):
+The workflow receives this JSON in the Webhook node (`$json.body`), with the header `Idempotency-Key` (here the key of a task that runs in the caller's transaction: `<processInstanceId>:<activityInstanceId>`; inside a job it has the form described under [When to use](#when-to-use)):
 
 ```json
 {"idempotencyKey": "12:trigger-workflow:15", "processInstanceId": "12", "businessKey": "emp-001", "data": {"employee": "Alice Example"}}
@@ -196,6 +196,8 @@ Headers: `X-Operaton-Timestamp` is the time in seconds since the epoch; `X-Opera
 
 Answers: `200` with `{"result":"correlated"|"started","processInstanceId":...}` or `{"result":"duplicate"}` (the same signature was already accepted and took effect; nothing is done again, so an n8n retry is harmless); `400 malformed`; `401 missing_signature | invalid_signature | missing_timestamp | invalid_timestamp | stale_timestamp`; `403 not_allowed`; `404 no_match` (no instance waits for the message yet; n8n can retry, and the refused attempt is not remembered); `409 ambiguous` (several waiting instances match the business key or instance id, ENGINE-13031; **not retryable**, nothing was changed, the correlation keys must be made unique); `413 too_large` (body over 64 KiB); `500` when the engine fails (an allow-listed process definition that is not deployed, an exception in a listener or delegate of the continued process): the signature is released, so the same callback may be sent again once the cause is fixed; `503 in_progress` (the same signature is still being processed, its outcome is not known yet) and `503 busy` (the replay memory is full of callbacks that are still inside `callback.timestamp-tolerance`): both are **retryable**. Let the n8n HTTP Request node retry on `404`, `500` and `503` only: `400`, `401`, `403`, `409` and `413` repeat the same answer for the same request. A signature is remembered until its timestamp leaves the tolerance window and is never evicted before; a callback that failed is forgotten at once and may be sent again. The memory is per engine node and lost on restart, so within the tolerance window a captured callback can still be replayed against another node or after a restart. Variables a callback sets overwrite process variables of the same name: allow-list only the messages and process definitions you accept that from.
 
+**Security: the callback secret is write access.** A correctly signed callback can set any process variable whose name matches `[A-Za-z_][A-Za-z0-9_]{0,63}` on the instance it correlates (including variables that drive gateways or assignees, and `n8nExecutionId`); `allowed-messages` and `allowed-process-definitions` restrict only which messages and definitions it may reach, not which variables. Whoever holds `callback.secret` therefore has write access to the variables of every instance waiting for an allowed message: keep the secret in a secret store, rotate it, and never share it with workflow authors who must not have that access. Refused callbacks are logged with the request-derived text stripped of control characters and cut to 120 characters.
+
 ### Parameters
 
 | Parameter | Operation | Meaning |
@@ -204,7 +206,7 @@ Answers: `200` with `{"result":"correlated"|"started","processInstanceId":...}` 
 | `webhook` | trigger | The name of a configured webhook; required. |
 | `test` | trigger | `true` for the test URL; default `false`. |
 | `payload` | trigger | Map or JSON object text, sent as `data`; default empty object. |
-| `idempotencyKey` | trigger | Printable ASCII, at most 255 characters; default: derived from the job, see "When to use". Required outside a process instance. |
+| `idempotencyKey` | trigger | Printable ASCII, at most 255 characters; default: inside a job derived from the job, outside one `<processInstanceId>:<activityInstanceId>`; see [When to use](#when-to-use). Required outside a process instance. |
 | `includeResponse` | trigger | `true` to return the answer text as `response`; default `false`. With the delegate it needs Spin JSON in the engine (see "String variable limit"). |
 | `executionId` | get-execution | 1 to 64 letters, digits, `-` or `_`; required. |
 | `includeData` | get-execution | `true` to return the execution data as `data`; default `false`. |
