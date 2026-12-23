@@ -21,9 +21,21 @@
       <artifactId>cibseven-bridge-plugin</artifactId>
       <version>${project.version}</version>
     </dependency>
+    <!-- CIB seven's standalone connect library stays on the class path as released -->
+    <dependency>
+      <groupId>org.cibseven.connect</groupId>
+      <artifactId>cibseven-connect-core</artifactId>
+      <version>${cibseven.version}</version>
+    </dependency>
     <dependency>
       <groupId>org.operaton.bpm</groupId>
       <artifactId>operaton-engine</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <!-- the host application provides Operaton's connect support (and with it connect-core) -->
+    <dependency>
+      <groupId>org.operaton.bpm</groupId>
+      <artifactId>operaton-engine-plugin-connect</artifactId>
       <scope>provided</scope>
     </dependency>
     <dependency>

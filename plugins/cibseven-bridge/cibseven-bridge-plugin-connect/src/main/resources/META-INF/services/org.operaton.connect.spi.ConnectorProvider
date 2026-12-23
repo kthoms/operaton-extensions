@@ -1,0 +1,3 @@
+io.github.kthoms.operaton.plugin.cibsevenbridge.connect.MailSendConnectorProvider
+io.github.kthoms.operaton.plugin.cibsevenbridge.connect.MailPollConnectorProvider
+io.github.kthoms.operaton.plugin.cibsevenbridge.connect.MailDeleteConnectorProvider

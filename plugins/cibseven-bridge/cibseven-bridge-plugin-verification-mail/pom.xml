@@ -24,6 +24,20 @@
     <maven.source.skip>true</maven.source.skip>
   </properties>
 
+  <!-- one Jackson 2 line: the engine's FEEL implementation (jackson-module-scala) refuses to load next to annotations
+       of another line (operaton-connect-core brings jackson-annotations 2.20, the engine databind 2.22) -->
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>com.fasterxml.jackson</groupId>
+        <artifactId>jackson-bom</artifactId>
+        <version>2.22.1</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
   <dependencies>
     <dependency>
       <groupId>io.github.kthoms.operaton.plugin.cibseven-bridge</groupId>
@@ -31,9 +45,60 @@
       <version>${project.version}</version>
     </dependency>
     <dependency>
+      <groupId>io.github.kthoms.operaton.plugin.cibseven-bridge</groupId>
+      <artifactId>cibseven-bridge-plugin-connect</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
       <groupId>org.operaton.bpm</groupId>
       <artifactId>operaton-engine</artifactId>
       <scope>provided</scope>
+    </dependency>
+    <!-- the released CIB seven mail extension; the foreign engine is excluded (the mail core declares none: its
+         engine and connect dependencies are test or provided scope) -->
+    <dependency>
+      <groupId>org.cibseven.community.mail</groupId>
+      <artifactId>cibseven-mail-core</artifactId>
+      <version>${cibseven-mail.version}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>org.cibseven.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.cibseven.bpm.springboot</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.operaton.bpm</groupId>
+      <artifactId>operaton-engine-plugin-connect</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.slf4j</groupId>
+      <artifactId>slf4j-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>ch.qos.logback</groupId>
+      <artifactId>logback-classic</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.h2database</groupId>
+      <artifactId>h2</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.awaitility</groupId>
+      <artifactId>awaitility</artifactId>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>
