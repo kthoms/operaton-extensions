@@ -41,12 +41,13 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
         properties = {
             "operaton.extensions.plugin.grpc-external-tasks.port=0",
             "operaton.extensions.plugin.grpc-external-tasks.poll-interval-millis=500",
+            "operaton.extensions.plugin.grpc-external-tasks.bearer-tokens.worker=" + OrderFulfilmentIT.WORKER_TOKEN,
             "operaton.extensions.plugin.grpc-external-tasks.bearer-tokens.visitor=visitor-token-0123456789abcdef"
         })
 @Testcontainers
 class OrderFulfilmentIT {
 
-    static final String WORKER_TOKEN = "warehouse-worker-token-do-not-use-in-production";
+    static final String WORKER_TOKEN = "it-worker-token-0123456789abcdef";
     static final String VISITOR_TOKEN = "visitor-token-0123456789abcdef";
 
     @Container

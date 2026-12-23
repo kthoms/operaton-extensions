@@ -45,8 +45,22 @@ The Java package is `io.github.kthoms.operaton.<kind>.<name without dashes>.exam
   service_healthy`, fixed documented ports published on the loopback interface only (`"127.0.0.1:5432:5432"`: the
   credentials are throwaway and public; the same holds for every `docker run -p` in docs and scripts), throwaway
   credentials stated in the README.
-  The [run commands](#run-commands) work without further configuration.
   Examples assume they run one at a time.
+- **Run commands**: the [run commands](#run-commands) work without further configuration, except for the
+  environment variables the README exports first (see Inbound secrets).
+- **Listen address**: the example application listens on loopback only, with `server.address:
+  ${SERVER_ADDRESS:127.0.0.1}` as the last key of `application.yaml`: its web apps use the demo user `demo / demo`
+  and any REST API it includes is unauthenticated. The README names `SERVER_ADDRESS` only where a step needs the
+  application reachable from elsewhere (a tunnel on another host, a container calling back, a SaaS callback), and
+  says that the demo user and the REST API are then open to that network.
+- **Inbound secrets**: an example never ships a value for a secret it verifies on incoming requests (webhook
+  signing keys, bearer tokens, verify tokens) and for keys that protect the example's stored data. `application.yaml` reads it as `${VAR:}`: empty when unset, so the
+  extension refuses to start with an error about the missing secret (a placeholder without a default stays the literal
+  text `${VAR}` in Spring Boot binding, which is a published value). The README generates the value once into
+  `example/.env` (git-ignored; `umask 077`, `openssl rand -hex 32`, one `export VAR=value` line per variable, so `docker compose` reads the same file) and sources it
+  (`. example/.env`) in every terminal that needs it, so the application and the walkthrough share one value. A test
+  asserts that startup fails without it. Outbound credentials sent only to the example's own stand-ins (WireMock, dev containers) may keep throwaway
+  defaults.
 - **Integration tests** (`*IT`, Failsafe) run the process **end to end**: deploy, start, drive
   through wait states, assert the end event, variable values and the effect on the external system.
   External systems run as real Testcontainers; no mocks of the system the extension integrates

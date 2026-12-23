@@ -23,3 +23,8 @@ operaton:
             client-id: ${SALESFORCE_CLIENT_ID:demo-consumer-key}
             client-secret: ${SALESFORCE_CLIENT_SECRET:demo-consumer-secret}
             api-version: "62.0"
+
+# The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
+# Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

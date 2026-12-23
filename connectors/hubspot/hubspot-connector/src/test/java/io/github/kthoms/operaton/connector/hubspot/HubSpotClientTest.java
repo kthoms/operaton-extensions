@@ -1265,6 +1265,48 @@ class HubSpotClientTest {
         assertThat(wiremock.getAllServeEvents()).isEmpty();
     }
 
+    @Test
+    void aFilterNumberThatWouldExpandPastTheLimitIsRefusedWithoutExpandingIt() {
+        for (String text : List.of("1e500000000", "-1e500000000")) {
+            org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(
+                    java.time.Duration.ofSeconds(1),
+                    () -> assertThatThrownBy(() -> run(
+                                    "operation",
+                                    "search",
+                                    "objectType",
+                                    "contacts",
+                                    "filters",
+                                    List.of(filter("a", "EQ", new BigDecimal(text)))))
+                            .as(text)
+                            .isInstanceOf(HubSpotException.class)
+                            .hasMessage("hubspot search: a filter 'value' is a number whose exponent expands to more"
+                                    + " than 1000 digits, the limit"));
+        }
+        assertThat(wiremock.getAllServeEvents()).isEmpty();
+    }
+
+    @Test
+    void aFilterNumberOfExactlyTheLimitIsSentExactly() {
+        stubEmptySearch();
+
+        run(
+                "operation",
+                "search",
+                "objectType",
+                "contacts",
+                "filters",
+                List.of(filter("a", "EQ", new BigDecimal("1E+999"))));
+
+        wiremock.verify(
+                1,
+                postRequestedFor(urlEqualTo("/crm/v3/objects/contacts/search"))
+                        .withRequestBody(equalToJson(
+                                "{\"filterGroups\":[{\"filters\":[" + wireFilter("a", "EQ", "1" + "0".repeat(999))
+                                        + "]}],\"limit\":100}",
+                                false,
+                                false)));
+    }
+
     // --- search answers ---------------------------------------------------------------------
 
     @Test

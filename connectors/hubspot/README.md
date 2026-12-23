@@ -43,7 +43,7 @@ Register the Connect plugin and the HubSpot plugin (`operaton-engine-plugin-conn
       <property name="accounts">
         <map>
           <entry key="crm"><bean class="io.github.kthoms.operaton.connector.hubspot.HubSpotAccountConfig">
-            <property name="accessToken" value="${HUBSPOT_ACCESS_TOKEN}"/>
+            <property name="accessToken" value="REPLACE-WITH-ACCESS-TOKEN"/>
           </bean></entry>
         </map>
       </property>
@@ -52,6 +52,7 @@ Register the Connect plugin and the HubSpot plugin (`operaton-engine-plugin-conn
 </property>
 ```
 
+`operaton.cfg.xml` is read by a plain Spring bean factory that never resolves `${...}` placeholders (`BeansConfigurationHelper` uses a bare `DefaultListableBeanFactory`): the `REPLACE-WITH-ACCESS-TOKEN` value above is a literal placeholder to replace with the private app's token, not environment lookups. To keep the token out of the file, use the Spring Boot starter with the `${...:}` properties under [Configuration](#configuration), or set it from code.
 Spring Boot: add the starter instead; it registers the plugin and the delegate bean `hubspotDelegate` from the properties under [Configuration](#configuration). The application also needs `operaton-engine-plugin-connect`.
 
 ```xml
@@ -69,7 +70,7 @@ operaton:
       hubspot:
         accounts:
           crm:
-            access-token: ${HUBSPOT_ACCESS_TOKEN}
+            access-token: ${HUBSPOT_ACCESS_TOKEN:}
 ```
 
 Shared engine / distribution: put the jar into the engine's `lib/`. The plugin's `accounts` is a map of beans, which the `processEnginePlugins` property mechanism of `bpm-platform.xml` cannot set (it converts only primitive properties); register the plugin in a Spring-based engine configuration or from a small subclass that builds its accounts in code.

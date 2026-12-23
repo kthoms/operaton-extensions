@@ -2,10 +2,12 @@ package io.github.kthoms.operaton.connector.awsdynamodb.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import io.github.kthoms.operaton.connector.awsdynamodb.DynamoDbConnectorException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -165,6 +167,42 @@ class ItemCodecTest {
 
         assertThat(read.getClass().getName()).isEqualTo(type);
         assertThat(new BigDecimal(read.toString())).isEqualByComparingTo(new BigDecimal(expected));
+    }
+
+    @ParameterizedTest(name = "{0} returned by DynamoDB is refused before it is expanded")
+    @CsvSource({"1e500000000", "1e-500000000", "-1e500000000", "1E+126", "1E-131"})
+    void aReturnedNumberOutsideDynamoDbsRangeIsRefusedWithoutExpandingIt(String text) {
+        assertTimeoutPreemptively(Duration.ofSeconds(1), () -> {
+            assertThatThrownBy(() -> ItemCodec.fromAttributeValue(
+                            AttributeValue.builder().n(text).build()))
+                    .isInstanceOf(DynamoDbConnectorException.class)
+                    .hasMessageContaining("DynamoDB returned a number outside DynamoDB's range (at most 38 digits");
+            assertThatThrownBy(() -> ItemCodec.fromAttributeValue(
+                            AttributeValue.builder().ns("1", text).build()))
+                    .isInstanceOf(DynamoDbConnectorException.class)
+                    .hasMessageContaining("DynamoDB returned a number outside DynamoDB's range");
+        });
+    }
+
+    @Test
+    void returnedNumbersAtTheEdgesOfDynamoDbsRangeAreReadAndWrittenAsJson() {
+        String largest = "9.9999999999999999999999999999999999999E+125";
+        String smallest = "-1.2345678901234567890123456789012345678E-130";
+        Object large =
+                ItemCodec.fromAttributeValue(AttributeValue.builder().n(largest).build());
+        Object small = ItemCodec.fromAttributeValue(
+                AttributeValue.builder().n(smallest).build());
+        Object set = ItemCodec.fromAttributeValue(
+                AttributeValue.builder().ns(largest, smallest).build());
+
+        assertThat(new BigDecimal(large.toString())).isEqualByComparingTo(largest);
+        assertThat(new BigDecimal(small.toString())).isEqualByComparingTo(smallest);
+        assertThat(Json.write(List.of(large, small)))
+                .isEqualTo("[" + new BigDecimal(largest).toPlainString() + ","
+                        + new BigDecimal(smallest).toPlainString() + "]");
+        assertThat(Json.write(set))
+                .isEqualTo("[" + new BigDecimal(smallest).toPlainString() + ","
+                        + new BigDecimal(largest).toPlainString() + "]");
     }
 
     @Test
