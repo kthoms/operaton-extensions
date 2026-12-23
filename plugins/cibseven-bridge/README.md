@@ -492,7 +492,7 @@ sources name; `ReadmeInternalApiTest` (verification module) fails the build when
 - **Exceptions crossing the boundary.** An extension's own exception that extends the CIB seven `ProcessEngineException`
   (or another engine exception) reaches Operaton as the cause of Operaton's counterpart exception, and the identical
   original comes back to extension code. An exception with no registered engine superclass (the mail extension's
-  `MailConnectorException`) passes through unchanged. (Controller ruling 14.)
+  `MailConnectorException`) passes through unchanged.
 - **Connectors.** The connect module registers every connector of the CIB seven registry generically; ids Operaton
   provides itself (`http-connector`, `soap-http-connector`) keep Operaton's connector.
 - **Unbacked fields fail loudly.** Writing a protected configuration field the bridge does not back fails when the
