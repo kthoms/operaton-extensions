@@ -13,7 +13,7 @@ A dental practice asks patients on WhatsApp to confirm their appointment: a *Con
 
 ![Appointment confirmation](src/main/resources/bpmn/appointment-confirmation.png)
 
-`Ask for confirmation` sends the template `appointment_reminder` to the patient's `mobile`. The event-based gateway `Await answer` waits for `Reply received` (the message `whatsappReply`) or `No reply within 1 day` (timer `P1D`). `Confirmed?` goes to `Send confirmation` and `Appointment confirmed` when the reply's payload is `confirm`; otherwise, and after the timer, the user task `Call patient` goes to the group `frontdesk`.
+`Ask for confirmation` sends the template `appointment_reminder` to the patient's `mobile`. The event-based gateway `Await answer` waits for `Reply received` (the message `whatsappReply`) or `No reply within 1 day` (timer `P1D`). `Confirmed?` (asynchronous before, so that the work after the reply runs in a job and not inside Meta's webhook request, see the extension's README) goes to `Send confirmation` and `Appointment confirmed` when the reply's payload is `confirm`; otherwise, and after the timer, the user task `Call patient` goes to the group `frontdesk`.
 
 ## Prerequisites
 

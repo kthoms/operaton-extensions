@@ -24,7 +24,6 @@
                 <operaton:value>cancel</operaton:value>
               </operaton:list>
             </operaton:inputParameter>
-            <operaton:inputParameter name="idempotencyKey">${execution.id}:${execution.currentActivityId}</operaton:inputParameter>
             <operaton:outputParameter name="whatsappMessageId">${messageId}</operaton:outputParameter>
             <operaton:outputParameter name="whatsappContact">${recipient}</operaton:outputParameter>
           </operaton:inputOutput>
@@ -51,7 +50,7 @@
         <bpmn:timeDuration>P1D</bpmn:timeDuration>
       </bpmn:timerEventDefinition>
     </bpmn:intermediateCatchEvent>
-    <bpmn:exclusiveGateway id="Confirmed" name="Confirmed?" default="Flow_no">
+    <bpmn:exclusiveGateway id="Confirmed" name="Confirmed?" operaton:asyncBefore="true" default="Flow_no">
       <bpmn:incoming>Flow_toDecide</bpmn:incoming>
       <bpmn:outgoing>Flow_yes</bpmn:outgoing>
       <bpmn:outgoing>Flow_no</bpmn:outgoing>
@@ -62,7 +61,6 @@
           <operaton:inputOutput>
             <operaton:inputParameter name="to">${whatsappContact}</operaton:inputParameter>
             <operaton:inputParameter name="text">Thank you, ${patientName}. Your appointment on ${appointmentTime} is confirmed.</operaton:inputParameter>
-            <operaton:inputParameter name="idempotencyKey">${execution.id}:${execution.currentActivityId}</operaton:inputParameter>
           </operaton:inputOutput>
           <operaton:connectorId>whatsapp-business-send</operaton:connectorId>
         </operaton:connector>

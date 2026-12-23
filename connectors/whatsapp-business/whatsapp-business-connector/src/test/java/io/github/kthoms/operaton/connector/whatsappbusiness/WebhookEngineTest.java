@@ -370,22 +370,114 @@ class WebhookEngineTest extends AbstractWhatsappTest {
     }
 
     @Test
-    void anEventThatCannotBeStoredWithoutAJsonSerializerIsAcknowledgedAndDroppedLoudly() {
-        // no Spin plugin in this engine: a reply longer than the limit cannot be stored
+    void aWebhookOnAnEngineWithoutAJsonSerializerRefusesToStartInsteadOfDroppingTheFirstLongReply() {
+        // no Spin plugin in this engine: a reply longer than the limit could not be stored
         org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl configuration =
                 new org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration();
         configuration.setProcessEngineName("whatsapp-nospin-" + java.util.UUID.randomUUID());
         configuration.setJdbcUrl("jdbc:h2:mem:" + java.util.UUID.randomUUID() + ";DB_CLOSE_DELAY=1000");
         configuration.setJobExecutorActivate(false);
         engine = configuration.buildProcessEngine();
-        WhatsappBusinessConfig config = config();
-        config.setStringVariableLimit(5);
-        WhatsappWebhookHandler plain = new WhatsappWebhookHandler(config, engine);
-        String body = Fixtures.textReply(Fixtures.PHONE, "wamid.BIG", "123456", NOW);
 
-        assertThat(plain.receive(sign(body), body.getBytes(StandardCharsets.UTF_8))
+        assertThatThrownBy(() -> new WhatsappWebhookHandler(config(), engine))
+                .isInstanceOf(WhatsappBusinessException.class)
+                .hasMessageContaining("The WhatsApp Business webhook")
+                .hasMessageContaining("application/json")
+                .hasMessageContaining("operaton-spin-dataformat-json-jackson");
+        engine.close();
+        engine = null;
+
+        // the same through the plugin: the engine does not start
+        org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl withPlugin =
+                new org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration();
+        withPlugin.setProcessEngineName("whatsapp-nospin-plugin-" + java.util.UUID.randomUUID());
+        withPlugin.setJdbcUrl("jdbc:h2:mem:" + java.util.UUID.randomUUID() + ";DB_CLOSE_DELAY=1000");
+        withPlugin.setJobExecutorActivate(false);
+        WhatsappBusinessPlugin webhookPlugin = new WhatsappBusinessPlugin();
+        webhookPlugin.setConfig(config());
+        withPlugin.getProcessEnginePlugins().add(webhookPlugin);
+        assertThatThrownBy(withPlugin::buildProcessEngine)
+                .hasStackTraceContaining("application/json")
+                .hasStackTraceContaining("operaton-engine-plugin-spin");
+
+        // without the webhook (no app secret, no verify token) the engine needs no JSON serializer
+        WhatsappBusinessConfig outbound = config();
+        outbound.setAppSecret(null);
+        outbound.setWebhookVerifyToken(null);
+        org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl outboundOnly =
+                new org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration();
+        outboundOnly.setProcessEngineName("whatsapp-nospin-outbound-" + java.util.UUID.randomUUID());
+        outboundOnly.setJdbcUrl("jdbc:h2:mem:" + java.util.UUID.randomUUID() + ";DB_CLOSE_DELAY=1000");
+        outboundOnly.setJobExecutorActivate(false);
+        WhatsappBusinessPlugin outboundPlugin = new WhatsappBusinessPlugin();
+        outboundPlugin.setConfig(outbound);
+        outboundOnly.getProcessEnginePlugins().add(outboundPlugin);
+        engine = outboundOnly.buildProcessEngine();
+        assertThat(outboundPlugin.webhookHandler()).isEmpty();
+    }
+
+    @Test
+    void aReplyWithoutThePhoneNumberIdIsIgnoredWithAWarningWhateverElseItCarries() {
+        start();
+        ProcessInstance ada = waitingProcess("wa-two-replies", Fixtures.PHONE, "m1");
+        ch.qos.logback.classic.Logger logger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(
+                "io.github.kthoms.operaton.connector.whatsappbusiness.inbound.WhatsappEvent");
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            String noMetadata = Fixtures.withoutMetadata(Fixtures.textReply(Fixtures.PHONE, "wamid.NM", "hi", NOW));
+            String noNumber = Fixtures.withoutPhoneNumberId(Fixtures.textReply(Fixtures.PHONE, "wamid.NN", "hi", NOW));
+
+            assertThat(post(noMetadata).status()).isEqualTo(200);
+            assertThat(post(noNumber).status()).isEqualTo(200);
+
+            assertThat(activity(ada)).isEqualTo("first");
+            assertThat(appender.list)
+                    .filteredOn(e -> e.getLevel() == ch.qos.logback.classic.Level.WARN)
+                    .hasSize(2)
+                    .allSatisfy(e -> assertThat(e.getFormattedMessage())
+                            .contains("without metadata.phone_number_id is ignored"));
+        } finally {
+            logger.detachAppender(appender);
+        }
+        // the same event with the right number is handled
+        assertThat(post(Fixtures.textReply(Fixtures.PHONE, "wamid.OK", "hi", NOW))
                         .status())
                 .isEqualTo(200);
+        assertThat(activity(ada)).isEqualTo("second");
+    }
+
+    @Test
+    void twoConcurrentDeliveriesOfOneEventCorrelateOnce() throws Exception {
+        start();
+        deploy("wa-blocking-reply.bpmn");
+        ProcessInstance ada = waitingProcess("wa-blocking-reply", Fixtures.PHONE, "m1");
+        BlockingListener.reset();
+        String delivery = Fixtures.textReply(Fixtures.PHONE, "wamid.RACE", "once", NOW);
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            java.util.concurrent.Future<Response> first = pool.submit(() -> post(delivery));
+            // the first delivery is inside the engine now, its correlation is held open
+            assertThat(BlockingListener.entered.await(10, java.util.concurrent.TimeUnit.SECONDS))
+                    .isTrue();
+
+            java.util.concurrent.Future<Response> duplicate = pool.submit(() -> post(delivery));
+            // the duplicate is answered while the first is still in flight; it must not correlate
+            assertThat(duplicate.get(10, java.util.concurrent.TimeUnit.SECONDS))
+                    .isEqualTo(new Response(200, "EVENT_RECEIVED"));
+            assertThat(BlockingListener.CALLS.get()).isEqualTo(1);
+
+            BlockingListener.release.countDown();
+            assertThat(first.get(10, java.util.concurrent.TimeUnit.SECONDS))
+                    .isEqualTo(new Response(200, "EVENT_RECEIVED"));
+        } finally {
+            BlockingListener.release.countDown();
+            pool.shutdownNow();
+        }
+        assertThat(BlockingListener.CALLS.get()).isEqualTo(1);
+        assertThat(activity(ada)).isEqualTo("after");
     }
 
     @Test

@@ -9,6 +9,8 @@ import io.github.kthoms.operaton.connector.whatsappbusiness.inbound.WhatsappWebh
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.io.InputStream;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,6 +26,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class WhatsappWebhookController {
 
+    private static final Logger LOG = LoggerFactory.getLogger(WhatsappWebhookController.class);
+
     private final WhatsappBusinessPlugin plugin;
 
     WhatsappWebhookController(WhatsappBusinessPlugin plugin) {
@@ -35,7 +39,8 @@ public class WhatsappWebhookController {
             @RequestParam(name = "hub.mode", required = false) String mode,
             @RequestParam(name = "hub.verify_token", required = false) String token,
             @RequestParam(name = "hub.challenge", required = false) String challenge) {
-        return answer(handler().verify(mode, token, challenge));
+        WhatsappWebhookHandler handler = handler();
+        return handler == null ? notReady() : answer(handler.verify(mode, token, challenge));
     }
 
     @PostMapping("${operaton.extensions.connector.whatsapp-business.webhook.path:/operaton-whatsapp-business/webhook}")
@@ -47,14 +52,22 @@ public class WhatsappWebhookController {
         try (InputStream in = http.getInputStream()) {
             body = in.readNBytes(WhatsappWebhookHandler.MAX_BODY_BYTES + 1);
         }
-        return answer(handler().receive(signature, body));
+        WhatsappWebhookHandler handler = handler();
+        return handler == null ? notReady() : answer(handler.receive(signature, body));
     }
 
+    /** The handler, or {@code null} while the process engine is not built yet. */
     private WhatsappWebhookHandler handler() {
-        return plugin.webhookHandler()
-                .orElseThrow(() -> new IllegalStateException(
-                        "The WhatsApp Business webhook is not ready: the process engine is not built yet or"
-                                + " app-secret and webhook-verify-token are not set"));
+        return plugin.webhookHandler().orElse(null);
+    }
+
+    /**
+     * The engine is still starting (the handler exists once it is built; the start fails when app-secret or
+     * webhook-verify-token is missing): Meta retries a 503.
+     */
+    private static ResponseEntity<String> notReady() {
+        LOG.warn("WhatsApp Business: webhook request answered 503, the process engine is not built yet");
+        return ResponseEntity.status(503).contentType(MediaType.TEXT_PLAIN).body("not ready, retry");
     }
 
     private static ResponseEntity<String> answer(WhatsappWebhookHandler.Response response) {

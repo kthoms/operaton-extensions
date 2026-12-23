@@ -4,8 +4,11 @@
  */
 package io.github.kthoms.operaton.connector.whatsappbusiness.spring;
 
+import io.github.kthoms.operaton.connector.whatsappbusiness.WhatsappBusinessConfig;
 import io.github.kthoms.operaton.connector.whatsappbusiness.WhatsappBusinessPlugin;
 import io.github.kthoms.operaton.connector.whatsappbusiness.delegate.WhatsappDelegate;
+import java.util.ArrayList;
+import java.util.List;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -62,7 +65,26 @@ public class WhatsappBusinessAutoConfiguration {
         @Bean
         @ConditionalOnMissingBean
         WhatsappWebhookController whatsappWebhookController(WhatsappBusinessPlugin plugin) {
+            requireWebhookSecrets(plugin.getConfig());
             return new WhatsappWebhookController(plugin);
+        }
+
+        /** The endpoint is useless and would answer every request with an error: stop the start instead. */
+        static void requireWebhookSecrets(WhatsappBusinessConfig config) {
+            List<String> missing = new ArrayList<>();
+            if (config.getAppSecret() == null || config.getAppSecret().isBlank()) {
+                missing.add(WhatsappBusinessProperties.PREFIX + ".app-secret");
+            }
+            if (config.getWebhookVerifyToken() == null
+                    || config.getWebhookVerifyToken().isBlank()) {
+                missing.add(WhatsappBusinessProperties.PREFIX + ".webhook-verify-token");
+            }
+            if (!missing.isEmpty()) {
+                throw new IllegalStateException(WhatsappBusinessProperties.PREFIX
+                        + ".webhook.enabled is true but " + String.join(" and ", missing)
+                        + (missing.size() == 1 ? " is" : " are") + " not set: the webhook cannot check a signature or"
+                        + " answer Meta's verification without them");
+            }
         }
     }
 }

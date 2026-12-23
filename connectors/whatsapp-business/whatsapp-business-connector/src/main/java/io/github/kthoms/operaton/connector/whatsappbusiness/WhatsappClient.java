@@ -28,12 +28,13 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Sends messages through the WhatsApp Business Cloud API (Graph API) over the JDK {@link HttpClient}: explicit
- * timeouts that bound the whole answer, answers read up to {@value #MAX_RESPONSE_BYTES} bytes, a bounded retry on rate
- * limiting (HTTP 429) that honours {@code Retry-After} only up to {@code max-retry-wait}, and error messages that
+ * timeouts that bound the whole answer, answers read up to {@value #MAX_RESPONSE_BYTES} bytes, a bounded retry on
+ * throttling (HTTP 429 or one of the Graph throttling codes 4, 80007, 130429, 131048, 131056) that honours {@code Retry-After} only up to {@code max-retry-wait}, and error messages that
  * never contain the access token. The host is the configured {@code base-url} (Graph API by default), never a value
  * from a process variable.
  *
- * <p>Thread-safe: the {@link HttpClient} is, and this class holds no mutable state. Only a 429 is retried: a transport
+ * <p>Thread-safe: the {@link HttpClient} is, and this class holds no mutable state. Only throttling is retried (the
+ * message was not accepted then): a transport
  * failure, a timeout or a server error may mean the message was accepted, and sending it again would deliver it twice.
  */
 public final class WhatsappClient {
@@ -101,7 +102,7 @@ public final class WhatsappClient {
             if (answer.status() >= 200 && answer.status() <= 299) {
                 return confirmation(answer);
             }
-            if (answer.status() != 429) {
+            if (!throttled(answer)) {
                 throw rejected(answer, null);
             }
             Duration requested = answer.retryAfter();
@@ -126,7 +127,9 @@ public final class WhatsappClient {
             }
             retries++;
             LOG.warn(
-                    "WhatsApp Business answered 429 to a send; retry {}/{} after {}",
+                    "WhatsApp Business throttled a send (HTTP {}, error code {}); retry {}/{} after {}",
+                    answer.status(),
+                    graphCode(answer),
                     retries,
                     config.getMaxRetries(),
                     wait);
@@ -138,6 +141,24 @@ public final class WhatsappClient {
                 throw new WhatsappBusinessException("Interrupted while waiting to retry a WhatsApp Business send", e);
             }
         }
+    }
+
+    /**
+     * Whether the answer says the call was throttled: HTTP 429 or one of the throttling error codes (4, 80007,
+     * 130429, 131048, 131056). Meta's error reference describes them as limits reached before the message is sent, so
+     * the message was not accepted and repeating the call cannot deliver it twice.
+     */
+    private static boolean throttled(Answer answer) {
+        return WhatsappErrorKind.of(answer.status(), graphCode(answer)) == WhatsappErrorKind.RATE_LIMITED;
+    }
+
+    private static Integer graphCode(Answer answer) {
+        if (answer.json() != null
+                && answer.json().get("error") instanceof Map<?, ?> error
+                && error.get("code") instanceof Number number) {
+            return number.intValue();
+        }
+        return null;
     }
 
     private SendResult confirmation(Answer answer) {
@@ -216,13 +237,10 @@ public final class WhatsappClient {
     }
 
     private WhatsappApiException rejected(Answer answer, String detail) {
-        Integer code = null;
+        Integer code = graphCode(answer);
         String description = "";
         String trace = "";
         if (answer.json() != null && answer.json().get("error") instanceof Map<?, ?> error) {
-            if (error.get("code") instanceof Number number) {
-                code = number.intValue();
-            }
             if (error.get("message") instanceof String text) {
                 description = clean(text);
             }

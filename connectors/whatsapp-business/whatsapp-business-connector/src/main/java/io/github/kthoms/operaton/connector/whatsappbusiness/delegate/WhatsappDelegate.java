@@ -7,6 +7,7 @@ package io.github.kthoms.operaton.connector.whatsappbusiness.delegate;
 import io.github.kthoms.operaton.connector.whatsappbusiness.WhatsappAccount;
 import io.github.kthoms.operaton.connector.whatsappbusiness.WhatsappActions;
 import io.github.kthoms.operaton.connector.whatsappbusiness.WhatsappBusinessException;
+import io.github.kthoms.operaton.connector.whatsappbusiness.internal.DefaultIdempotencyKey;
 import io.github.kthoms.operaton.connector.whatsappbusiness.internal.LongText;
 import java.util.HashMap;
 import java.util.Locale;
@@ -25,9 +26,9 @@ import org.slf4j.LoggerFactory;
  * process variables named {@code <resultPrefix><Name>} (default prefix {@code whatsapp}): {@code whatsappMessageId},
  * {@code whatsappRecipient}, {@code whatsappMessageStatus}. A result the confirmation did not carry stays unset.
  *
- * <p>Unless {@code idempotencyKey} is given, the key is the execution id and the activity id, so a job retry of the
- * same step sends nothing twice; a step that runs again in the same execution (a loop) must pass its own key, or an
- * identical message is not sent a second time. Stateless and therefore safe as a singleton bean or when instantiated per class name; the
+ * <p>Unless {@code idempotencyKey} is given, the key is derived from the job (or the activity instance) that runs the
+ * step, see {@link DefaultIdempotencyKey}: a job retry of the same step sends nothing twice, and a loop, a
+ * multi-instance step or a second visit of the same activity sends every message. Stateless and therefore safe as a singleton bean or when instantiated per class name; the
  * no-argument constructor finds the account through the engine that runs the task.
  */
 public class WhatsappDelegate implements JavaDelegate {
@@ -90,7 +91,7 @@ public class WhatsappDelegate implements JavaDelegate {
             }
         }
         if (parameters.get("idempotencyKey") == null) {
-            parameters.put("idempotencyKey", execution.getId() + ":" + execution.getCurrentActivityId());
+            parameters.put("idempotencyKey", DefaultIdempotencyKey.of(execution));
         }
         WhatsappAccount whatsapp = account != null ? account : WhatsappAccount.current();
         int limit = whatsapp.stringVariableLimit();

@@ -5,15 +5,19 @@
 package io.github.kthoms.operaton.connector.whatsappbusiness;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.any;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
+import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import java.time.Duration;
 import java.util.HashMap;
@@ -367,6 +371,88 @@ class SendEngineTest extends AbstractWhatsappTest {
     }
 
     @Test
+    void everyThrottlingCodeIsRetriedInsideTheCallBecauseTheMessageWasNotAccepted() {
+        startEngine(fast());
+        // Meta's error reference: these limits are reached before the message is sent, so repeating the call is safe
+        int[][] throttling = {{400, 4}, {400, 80007}, {429, 130429}, {400, 131048}, {400, 131056}, {429, 0}};
+        for (int[] row : throttling) {
+            wiremock.resetAll();
+            String scenario = "throttle-" + row[0] + "-" + row[1];
+            wiremock.stubFor(sendRequest()
+                    .inScenario(scenario)
+                    .whenScenarioStateIs(Scenario.STARTED)
+                    .willReturn(graphError(row[0], row[1], "throttled").withHeader("Retry-After", "0"))
+                    .willSetStateTo("accepting"));
+            wiremock.stubFor(sendRequest()
+                    .inScenario(scenario)
+                    .whenScenarioStateIs("accepting")
+                    .willReturn(accepted("wamid.AFTER" + row[1], Fixtures.PHONE)));
+
+            Map<String, Object> result = WhatsappActions.execute(
+                    plugin.getAccount(), Map.of("to", Fixtures.PHONE, "text", "x"), true, Set.of());
+
+            assertThat(result.get("messageId")).as("code %s", row[1]).isEqualTo("wamid.AFTER" + row[1]);
+            wiremock.verify(2, postRequestedFor(urlEqualTo(SEND_PATH)));
+        }
+    }
+
+    @Test
+    void aThrottlingCodeAskingForMoreThanMaxRetryWaitFailsAtOnceAndOtherCodesAreNeverRetried() {
+        WhatsappBusinessConfig config = fast();
+        config.setMaxRetryWait(Duration.ofSeconds(2));
+        startEngine(config);
+        wiremock.stubFor(sendRequest()
+                .willReturn(graphError(400, 131056, "pair rate limit").withHeader("Retry-After", "3")));
+        WhatsappApiException throttled = sendText();
+        assertThat(throttled.kind()).isEqualTo(WhatsappErrorKind.RATE_LIMITED);
+        assertThat(throttled.getMessage()).contains("more than max-retry-wait PT2S");
+        wiremock.verify(1, postRequestedFor(urlEqualTo(SEND_PATH)));
+
+        // a persistent throttling code stops after max-retries (2 retries, 3 requests)
+        wiremock.resetAll();
+        wiremock.stubFor(
+                sendRequest().willReturn(graphError(400, 130429, "throughput").withHeader("Retry-After", "0")));
+        assertThat(sendText().getMessage()).contains("still rate limited after 2 retries");
+        wiremock.verify(3, postRequestedFor(urlEqualTo(SEND_PATH)));
+
+        // an invalid request, a recipient error and a server error are not retried
+        for (int[] row : new int[][] {{400, 100}, {400, 131026}, {500, 1}, {401, 190}}) {
+            wiremock.resetAll();
+            wiremock.stubFor(sendRequest().willReturn(graphError(row[0], row[1], "no")));
+            sendText();
+            wiremock.verify(1, postRequestedFor(urlEqualTo(SEND_PATH)));
+        }
+    }
+
+    @Test
+    void aRedirectOfTheGraphApiIsNotFollowedSoTheAccessTokenNeverReachesAnotherHost() {
+        WireMockServer elsewhere = new WireMockServer(wireMockConfig().dynamicPort());
+        elsewhere.start();
+        try {
+            elsewhere.stubFor(any(anyUrl()).willReturn(accepted("wamid.STOLEN", Fixtures.PHONE)));
+            startEngine(fast());
+            for (int status : new int[] {301, 302, 303, 307, 308}) {
+                wiremock.resetAll();
+                wiremock.stubFor(sendRequest()
+                        .willReturn(aResponse()
+                                .withStatus(status)
+                                .withHeader("Location", "http://localhost:" + elsewhere.port() + "/collect")));
+
+                WhatsappApiException e = sendText();
+
+                assertThat(e.httpStatus()).isEqualTo(status);
+                assertThat(e.kind()).isEqualTo(WhatsappErrorKind.OTHER);
+                wiremock.verify(1, postRequestedFor(urlEqualTo(SEND_PATH)));
+                assertThat(elsewhere.getAllServeEvents())
+                        .as("the redirect target of a %s", status)
+                        .isEmpty();
+            }
+        } finally {
+            elsewhere.stop();
+        }
+    }
+
+    @Test
     void serverErrorIsNotRetriedInsideTheCallBecauseTheMessageMayHaveBeenAccepted() {
         startEngine(fast());
         wiremock.stubFor(sendRequest().willReturn(graphError(503, 2, "Service temporarily unavailable")));
@@ -398,8 +484,9 @@ class SendEngineTest extends AbstractWhatsappTest {
         for (Object[] row : table) {
             wiremock.resetAll();
             int code = (Integer) row[1];
-            // a rate limit code with HTTP 400 is retried; Retry-After 0 and maxRetries 2 make that quick, so count only
-            // the kind
+            // a throttling code is retried inside the call (here Retry-After 0, so quickly) and then fails with its
+            // kind;
+            // every other code fails at once
             wiremock.stubFor(sendRequest()
                     .willReturn(graphError((Integer) row[0], code, "err").withHeader("Retry-After", "0")));
             WhatsappApiException e = sendText();

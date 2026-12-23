@@ -152,6 +152,14 @@ class AppointmentConfirmationIT {
 
         assertThat(deliver(body, signed(body)).statusCode()).isEqualTo(200);
 
+        // the step after the reply runs in a job of its own (asyncBefore), not inside Meta's webhook request
+        await().atMost(Duration.ofSeconds(10))
+                .until(() -> taskService
+                                .createTaskQuery()
+                                .processInstanceId(instance.getId())
+                                .taskCandidateUser("alice")
+                                .count()
+                        == 1);
         Task call = taskService
                 .createTaskQuery()
                 .processInstanceId(instance.getId())

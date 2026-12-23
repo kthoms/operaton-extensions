@@ -7,8 +7,12 @@ package io.github.kthoms.operaton.connector.whatsappbusiness.connector;
 import io.github.kthoms.operaton.connector.whatsappbusiness.WhatsappAccount;
 import io.github.kthoms.operaton.connector.whatsappbusiness.WhatsappActions;
 import io.github.kthoms.operaton.connector.whatsappbusiness.WhatsappBusinessException;
+import io.github.kthoms.operaton.connector.whatsappbusiness.internal.DefaultIdempotencyKey;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import org.operaton.bpm.engine.impl.context.BpmnExecutionContext;
+import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.connect.impl.AbstractConnector;
 import org.operaton.connect.impl.AbstractRequestInvocation;
 
@@ -25,6 +29,23 @@ public final class WhatsappConnector extends AbstractConnector<WhatsappRequest, 
         super(ID);
     }
 
+    /**
+     * The parameters with the default idempotency key of the step that runs the connector when the model gives none, see
+     * {@link DefaultIdempotencyKey}. Outside a process step there is none and the call has no key.
+     */
+    private static Map<String, Object> withDefaultKey(Map<String, Object> parameters) {
+        if (parameters.get("idempotencyKey") != null) {
+            return parameters;
+        }
+        BpmnExecutionContext context = Context.getBpmnExecutionContext();
+        if (context == null || context.getExecution() == null) {
+            return parameters;
+        }
+        Map<String, Object> withKey = new HashMap<>(parameters);
+        withKey.put("idempotencyKey", DefaultIdempotencyKey.of(context.getExecution()));
+        return withKey;
+    }
+
     @Override
     public WhatsappRequest createRequest() {
         return new WhatsappRequest(this);
@@ -37,7 +58,10 @@ public final class WhatsappConnector extends AbstractConnector<WhatsappRequest, 
                     @Override
                     public Object invokeTarget() {
                         return WhatsappActions.execute(
-                                WhatsappAccount.current(), request.getRequestParameters(), true, Set.of());
+                                WhatsappAccount.current(),
+                                withDefaultKey(request.getRequestParameters()),
+                                true,
+                                Set.of());
                     }
                 };
         try {

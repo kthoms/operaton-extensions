@@ -154,6 +154,29 @@ public final class LongText {
         }
     }
 
+    /**
+     * Fails when the engine has no serializer for the JSON data format. For a component that stores text it does not
+     * control the length of (a customer's reply, up to 4096 characters, more than the largest string variable): it
+     * checks at startup instead of dropping the first long text later.
+     *
+     * @param purpose what needs the serializer, for the message
+     * @throws WhatsappBusinessException when there is none
+     */
+    public static void requireJsonSerializer(ProcessEngineConfigurationImpl configuration, String purpose) {
+        ObjectValue probe = Variables.objectValue("probe")
+                .serializationDataFormat(Variables.SerializationDataFormats.JSON)
+                .create();
+        String refusal = purpose + " needs a serializer for the data format application/json in the engine: add"
+                + " operaton-engine-plugin-spin and operaton-spin-dataformat-json-jackson to the engine.";
+        try {
+            if (configuration.getVariableSerializers().findSerializerForValue(probe) == null) {
+                throw new WhatsappBusinessException(refusal);
+            }
+        } catch (ProcessEngineException e) {
+            throw new WhatsappBusinessException(refusal, e);
+        }
+    }
+
     private static void requireSerializer(
             ObjectValue value, ProcessEngineConfigurationImpl configuration, String what) {
         if (configuration == null) {

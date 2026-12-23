@@ -143,7 +143,7 @@ public class WhatsappBusinessConfig {
         return maxCallDuration;
     }
 
-    /** How often a call that Meta rejected as rate limited (HTTP 429) is repeated, 0 to 10, default 2. */
+    /** How often a call that Meta throttled (HTTP 429 or a throttling error code) is repeated, 0 to 10, default 2. */
     public void setMaxRetries(int maxRetries) {
         this.maxRetries = maxRetries;
     }

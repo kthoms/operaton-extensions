@@ -4,7 +4,6 @@
  */
 package io.github.kthoms.operaton.connector.whatsappbusiness.spring;
 
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -27,6 +26,7 @@ import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
 import org.operaton.bpm.model.bpmn.Bpmn;
+import org.operaton.spin.plugin.impl.SpinProcessEnginePlugin;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -54,6 +54,7 @@ class WhatsappWebhookControllerTest {
         ProcessEngineConfigurationImpl configuration = new StandaloneInMemProcessEngineConfiguration();
         configuration.setProcessEngineName("wa-controller-" + UUID.randomUUID());
         configuration.setJdbcUrl("jdbc:h2:mem:" + UUID.randomUUID());
+        configuration.getProcessEnginePlugins().add(new SpinProcessEnginePlugin());
         configuration.getProcessEnginePlugins().add(plugin);
         engine = configuration.buildProcessEngine();
         engine.getRepositoryService()
@@ -129,11 +130,20 @@ class WhatsappWebhookControllerTest {
     }
 
     @Test
-    void anEndpointWithoutAWebhookConfigurationFailsLoudly() {
+    void anEndpointWhoseEngineIsNotBuiltYetAnswers503SoThatMetaRetries() throws Exception {
         WhatsappBusinessPlugin unready = new WhatsappBusinessPlugin();
-        WhatsappWebhookController controller = new WhatsappWebhookController(unready);
-        assertThatThrownBy(() -> controller.verify("subscribe", VERIFY, "1"))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("webhook is not ready");
+        MockMvc notReady = MockMvcBuilders.standaloneSetup(new WhatsappWebhookController(unready))
+                .addPlaceholderValue("operaton.extensions.connector.whatsapp-business.webhook.path", PATH)
+                .build();
+        byte[] body = "{}".getBytes(StandardCharsets.UTF_8);
+
+        notReady.perform(get(PATH).param("hub.mode", "subscribe").param("hub.verify_token", VERIFY))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(content().string("not ready, retry"));
+        notReady.perform(post(PATH)
+                        .header(WhatsappWebhookHandler.SIGNATURE_HEADER, sign(body))
+                        .content(body))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(content().string("not ready, retry"));
     }
 }

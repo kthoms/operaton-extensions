@@ -214,6 +214,8 @@ class WhatsappBusinessAutoConfigurationTest {
                 .withPropertyValues(
                         PREFIX + "access-token=test-token",
                         PREFIX + "phone-number-id=123456",
+                        PREFIX + "app-secret=test-secret",
+                        PREFIX + "webhook-verify-token=test-verify",
                         PREFIX + "webhook.enabled=true",
                         PREFIX + "webhook.path=/hooks/wa")
                 .run(context -> {
@@ -228,6 +230,43 @@ class WhatsappBusinessAutoConfigurationTest {
                 .withConfiguration(AutoConfigurations.of(WhatsappBusinessAutoConfiguration.class))
                 .withPropertyValues(PREFIX + "access-token=test-token", PREFIX + "phone-number-id=123456")
                 .run(context -> assertThat(context).doesNotHaveBean(WhatsappWebhookController.class));
+    }
+
+    @Test
+    void theWebhookEndpointWithoutTheSecretsStopsTheStartNamingTheMissingProperty() {
+        WebApplicationContextRunner web = new WebApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(WhatsappBusinessAutoConfiguration.class))
+                .withPropertyValues(
+                        PREFIX + "access-token=test-token",
+                        PREFIX + "phone-number-id=123456",
+                        PREFIX + "webhook.enabled=true");
+        web.run(context -> assertThat(context)
+                .hasFailed()
+                .getFailure()
+                .hasStackTraceContaining(WhatsappBusinessProperties.PREFIX + ".app-secret and "
+                        + WhatsappBusinessProperties.PREFIX + ".webhook-verify-token are not set"));
+        // the message names the property, never its value
+        web.withPropertyValues(PREFIX + "app-secret=test-secret-value").run(context -> {
+            assertThat(context)
+                    .hasFailed()
+                    .getFailure()
+                    .hasStackTraceContaining(WhatsappBusinessProperties.PREFIX + ".webhook-verify-token is not set");
+            assertThat(stackTrace(context.getStartupFailure())).doesNotContain("test-secret-value");
+        });
+        web.withPropertyValues(PREFIX + "webhook-verify-token=test-verify-value")
+                .run(context -> {
+                    assertThat(context)
+                            .hasFailed()
+                            .getFailure()
+                            .hasStackTraceContaining(WhatsappBusinessProperties.PREFIX + ".app-secret is not set");
+                    assertThat(stackTrace(context.getStartupFailure())).doesNotContain("test-verify-value");
+                });
+    }
+
+    private static String stackTrace(Throwable failure) {
+        java.io.StringWriter out = new java.io.StringWriter();
+        failure.printStackTrace(new java.io.PrintWriter(out));
+        return out.toString();
     }
 
     @Configuration(proxyBeanMethods = false)

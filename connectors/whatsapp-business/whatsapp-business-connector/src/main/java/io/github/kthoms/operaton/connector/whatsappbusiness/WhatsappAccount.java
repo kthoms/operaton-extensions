@@ -45,7 +45,7 @@ public final class WhatsappAccount {
         }
     };
 
-    private final Map<String, Object> locks = new ConcurrentHashMap<>();
+    private final Map<String, KeyLock> locks = new ConcurrentHashMap<>();
 
     private record Remembered(String payloadDigest, SendResult result) {}
 
@@ -86,8 +86,9 @@ public final class WhatsappAccount {
         }
         String digest = digest(Json.write(call.payload()));
         // one lock per key: two executions of one step must not both send, but unrelated sends must not wait for each
-        // other
-        Object lock = locks.computeIfAbsent(key, k -> new Object());
+        // other. The entry is counted and removed only by the last thread that uses it, so every thread that waits for
+        // a key waits for the same lock object, also after a failed send.
+        KeyLock lock = acquire(key);
         try {
             synchronized (lock) {
                 Remembered earlier;
@@ -112,8 +113,36 @@ public final class WhatsappAccount {
                 return result;
             }
         } finally {
-            locks.remove(key, lock);
+            release(key);
         }
+    }
+
+    /** The lock of a key; counts the users so that the entry lives as long as one of them needs it. */
+    private KeyLock acquire(String key) {
+        return locks.compute(key, (k, existing) -> {
+            KeyLock lock = existing != null ? existing : new KeyLock();
+            lock.users++;
+            return lock;
+        });
+    }
+
+    private void release(String key) {
+        locks.compute(key, (k, existing) -> {
+            if (existing == null) {
+                throw new IllegalStateException("The lock of idempotencyKey '" + key + "' was released twice");
+            }
+            return --existing.users == 0 ? null : existing;
+        });
+    }
+
+    /** A lock that counts its users; {@code users} is only changed inside {@link ConcurrentHashMap#compute}. */
+    private static final class KeyLock {
+        private int users;
+    }
+
+    /** How many keys have a lock right now: zero when no send is running. For tests. */
+    int lockedKeys() {
+        return locks.size();
     }
 
     private static String digest(String text) {

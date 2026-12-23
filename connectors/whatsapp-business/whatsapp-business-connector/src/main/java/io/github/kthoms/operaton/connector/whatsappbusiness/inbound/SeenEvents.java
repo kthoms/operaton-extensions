@@ -26,13 +26,17 @@ final class SeenEvents {
         };
     }
 
-    /** Whether the event was handled before. */
-    synchronized boolean contains(String id) {
-        return seen.get(id) != null;
+    /**
+     * Reserves an event id before the event is handled: the first caller gets {@code true}, every other caller (also a
+     * concurrent one) {@code false} until the reservation is {@link #release released}. Atomic, so one event is handled
+     * by one delivery only.
+     */
+    synchronized boolean reserve(String id) {
+        return seen.putIfAbsent(id, Boolean.TRUE) == null;
     }
 
-    /** Remembers a handled event. */
-    synchronized void add(String id) {
-        seen.put(id, Boolean.TRUE);
+    /** Gives a reservation back, so that a redelivery of an event that could not be handled is handled. */
+    synchronized void release(String id) {
+        seen.remove(id);
     }
 }

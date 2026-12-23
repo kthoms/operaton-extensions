@@ -15,7 +15,6 @@
             <operaton:inputParameter name="quickReplyPayloads">${quickReplyPayloads}</operaton:inputParameter>
             <operaton:inputParameter name="text">${text}</operaton:inputParameter>
             <operaton:inputParameter name="bpmnErrorOn">${bpmnErrorOn}</operaton:inputParameter>
-            <operaton:inputParameter name="idempotencyKey">${execution.id}:${execution.currentActivityId}</operaton:inputParameter>
             <operaton:outputParameter name="whatsappMessageId">${messageId}</operaton:outputParameter>
             <operaton:outputParameter name="whatsappContact">${recipient}</operaton:outputParameter>
           </operaton:inputOutput>

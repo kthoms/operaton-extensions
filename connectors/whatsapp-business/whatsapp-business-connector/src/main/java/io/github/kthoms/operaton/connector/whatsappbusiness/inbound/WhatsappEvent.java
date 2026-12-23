@@ -8,12 +8,16 @@ import io.github.kthoms.operaton.connector.whatsappbusiness.WhatsappBusinessExce
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * One event of a webhook delivery: a customer message ({@link Reply}) or the status of a sent message ({@link
  * Status}). Parsed from the delivery before any of them is handled, so a malformed delivery handles nothing.
  */
 sealed interface WhatsappEvent {
+
+    Logger LOG = LoggerFactory.getLogger(WhatsappEvent.class);
 
     /** The unique id used to drop a duplicate delivery. */
     String eventId();
@@ -72,8 +76,17 @@ sealed interface WhatsappEvent {
                 }
                 @SuppressWarnings("unchecked")
                 Map<String, Object> value = (Map<String, Object>) raw;
-                if (value.get("metadata") instanceof Map<?, ?> metadata
-                        && !phoneNumberId.equals(String.valueOf(metadata.get("phone_number_id")))) {
+                String sentTo = value.get("metadata") instanceof Map<?, ?> metadata
+                                && (metadata.get("phone_number_id") instanceof String
+                                        || metadata.get("phone_number_id") instanceof Number)
+                        ? String.valueOf(metadata.get("phone_number_id")).strip()
+                        : null;
+                if (sentTo == null || sentTo.isEmpty()) {
+                    // without the number we cannot tell whether the event is for this account: not handled
+                    LOG.warn("WhatsApp Business: a webhook change without metadata.phone_number_id is ignored");
+                    continue;
+                }
+                if (!phoneNumberId.equals(sentTo)) {
                     continue; // another number of the same app: not ours
                 }
                 for (Map<String, Object> message : objects(value, "messages", false)) {

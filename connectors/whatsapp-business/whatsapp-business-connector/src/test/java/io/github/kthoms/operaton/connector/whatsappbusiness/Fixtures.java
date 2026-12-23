@@ -62,4 +62,23 @@ final class Fixtures {
     static String otherNumber(String from, String id, long ts) {
         return textReply(from, id, "hi", ts).replace(AbstractWhatsappTest.PHONE_NUMBER_ID, "999999999999999");
     }
+
+    /** The same delivery without the {@code metadata} object. */
+    static String withoutMetadata(String delivery) {
+        String stripped = delivery.replaceAll("\"metadata\":\\{[^}]*\\},", "");
+        if (stripped.equals(delivery)) {
+            throw new IllegalArgumentException("the delivery has no metadata to remove");
+        }
+        return stripped;
+    }
+
+    /** The same delivery with a {@code metadata} object that carries no {@code phone_number_id}. */
+    static String withoutPhoneNumberId(String delivery) {
+        String stripped =
+                delivery.replace("\"phone_number_id\":\"" + AbstractWhatsappTest.PHONE_NUMBER_ID + "\"", "\"x\":1");
+        if (stripped.equals(delivery)) {
+            throw new IllegalArgumentException("the delivery has no phone_number_id to remove");
+        }
+        return stripped;
+    }
 }

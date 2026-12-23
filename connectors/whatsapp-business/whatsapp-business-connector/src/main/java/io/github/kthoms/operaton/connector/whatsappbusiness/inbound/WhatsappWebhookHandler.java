@@ -66,6 +66,7 @@ public final class WhatsappWebhookHandler {
     public record Response(int status, String body) {}
 
     private static final Logger LOG = LoggerFactory.getLogger(WhatsappWebhookHandler.class);
+    private static final int MAX_LOGGED = 200;
     private static final Pattern CHALLENGE = Pattern.compile("[A-Za-z0-9._~-]{1,256}");
 
     private final byte[] verifyToken;
@@ -80,13 +81,27 @@ public final class WhatsappWebhookHandler {
     private final RuntimeService runtime;
     private final ProcessEngineConfigurationImpl engineConfiguration;
     private final SeenEvents seen;
+    private final EventParser parser;
+
+    /** Extracts the events of this account from a parsed delivery. */
+    @FunctionalInterface
+    interface EventParser {
+        List<WhatsappEvent> parse(Map<String, Object> delivery, String phoneNumberId);
+    }
 
     /**
      * @param config the validated settings; the app secret and the webhook verify token must be set
      * @param engine the engine whose waiting executions are correlated
-     * @throws WhatsappBusinessException when the app secret or the verify token is missing
+     * @throws WhatsappBusinessException when the app secret or the verify token is missing, or the engine has no
+     *     serializer for the JSON data format (Spin JSON)
      */
     public WhatsappWebhookHandler(WhatsappBusinessConfig config, ProcessEngine engine) {
+        this(config, engine, WhatsappEvent::parse);
+    }
+
+    /** Takes the parser as a parameter so that a test can make it fail in a way no payload does. */
+    WhatsappWebhookHandler(WhatsappBusinessConfig config, ProcessEngine engine, EventParser parser) {
+        this.parser = parser;
         config.validate();
         if (!config.inboundConfigured()) {
             throw new WhatsappBusinessException(
@@ -103,6 +118,12 @@ public final class WhatsappWebhookHandler {
         this.stringVariableLimit = config.getStringVariableLimit();
         this.runtime = engine.getRuntimeService();
         this.engineConfiguration = (ProcessEngineConfigurationImpl) engine.getProcessEngineConfiguration();
+        // a customer's reply can be longer than any string variable; storing it needs the JSON serializer, and an
+        // engine without one must not start with the webhook on and drop the first long reply later
+        LongText.requireJsonSerializer(
+                engineConfiguration,
+                "The WhatsApp Business webhook (a customer's reply of up to 4096 characters is stored as a JSON value"
+                        + " when it is longer than string-variable-limit)");
         this.seen = new SeenEvents(config.getRememberedEvents());
     }
 
@@ -147,9 +168,15 @@ public final class WhatsappWebhookHandler {
         }
         List<WhatsappEvent> events;
         try {
-            events = WhatsappEvent.parse(Json.readObject(new String(body, StandardCharsets.UTF_8)), phoneNumberId);
+            events = parser.parse(Json.readObject(new String(body, StandardCharsets.UTF_8)), phoneNumberId);
         } catch (WhatsappBusinessException e) {
-            LOG.warn("WhatsApp Business: signed webhook delivery refused: {}", e.getMessage());
+            LOG.warn("WhatsApp Business: signed webhook delivery refused: {}", cap(e.getMessage()));
+            return new Response(400, "the body is not a WhatsApp Business notification");
+        } catch (RuntimeException e) {
+            // a delivery that cannot be parsed can never be handled: 400, not a 500 that Meta would retry
+            LOG.warn(
+                    "WhatsApp Business: signed webhook delivery refused, it could not be parsed: {}",
+                    e.getClass().getSimpleName());
             return new Response(400, "the body is not a WhatsApp Business notification");
         }
         try {
@@ -190,33 +217,41 @@ public final class WhatsappWebhookHandler {
     }
 
     private void handle(WhatsappEvent event) {
-        if (seen.contains(event.eventId())) {
+        // reserve first: of two concurrent deliveries of one event only one gets to correlate it
+        if (!seen.reserve(event.eventId())) {
             LOG.debug("WhatsApp Business: duplicate delivery of event {} dropped", event.eventId());
             return;
         }
-        if (stale(event)) {
-            LOG.warn(
-                    "WhatsApp Business: event {} is older than max-event-age {} and is ignored",
-                    event.eventId(),
-                    maxEventAge);
-            seen.add(event.eventId());
-            return;
-        }
+        boolean handled = false;
         try {
-            if (event instanceof WhatsappEvent.Reply reply) {
-                correlate(replyMessageName, contactVariable, reply.from(), replyVariables(reply), event);
-            } else if (event instanceof WhatsappEvent.Status status) {
-                correlate(statusMessageName, messageIdVariable, status.id(), statusVariables(status), event);
+            if (stale(event)) {
+                LOG.warn(
+                        "WhatsApp Business: event {} is older than max-event-age {} and is ignored",
+                        event.eventId(),
+                        maxEventAge);
+            } else {
+                try {
+                    if (event instanceof WhatsappEvent.Reply reply) {
+                        correlate(replyMessageName, contactVariable, reply.from(), replyVariables(reply), event);
+                    } else if (event instanceof WhatsappEvent.Status status) {
+                        correlate(statusMessageName, messageIdVariable, status.id(), statusVariables(status), event);
+                    }
+                } catch (LongText.MissingSerializerException e) {
+                    // can never succeed on a redelivery: acknowledged so that Meta stops resending, but loudly
+                    LOG.error(
+                            "WhatsApp Business: event {} cannot be stored and is dropped: {}",
+                            event.eventId(),
+                            e.getMessage(),
+                            e);
+                }
             }
-        } catch (LongText.MissingSerializerException e) {
-            // can never succeed on a redelivery: acknowledged so that Meta stops resending, but loudly
-            LOG.error(
-                    "WhatsApp Business: event {} cannot be stored and is dropped: {}",
-                    event.eventId(),
-                    e.getMessage(),
-                    e);
+            handled = true;
+        } finally {
+            if (!handled) {
+                // the correlation failed: the answer is not 200, Meta redelivers, and the redelivery must be handled
+                seen.release(event.eventId());
+            }
         }
-        seen.add(event.eventId());
     }
 
     private boolean stale(WhatsappEvent event) {
@@ -292,6 +327,14 @@ public final class WhatsappWebhookHandler {
                     + " can be restricted to waiting executions, which WhatsApp events need");
         }
         return impl.executionsOnly();
+    }
+
+    /** A message for the log, cut so that a delivery's content never fills the log. */
+    private static String cap(String message) {
+        if (message == null) {
+            return "";
+        }
+        return message.length() > MAX_LOGGED ? message.substring(0, MAX_LOGGED) + "..." : message;
     }
 
     private static boolean isTransient(RuntimeException e) {

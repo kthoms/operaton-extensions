@@ -51,7 +51,7 @@ public class WhatsappBusinessProperties {
     /** The time a whole call may take including retries and waits. */
     private Duration maxCallDuration = DEFAULTS.getMaxCallDuration();
 
-    /** How often a rate-limited (429) call is repeated. */
+    /** How often a throttled call (HTTP 429 or a throttling error code) is repeated. */
     private int maxRetries = DEFAULTS.getMaxRetries();
 
     /** The wait before a retry when the answer has no Retry-After. */
