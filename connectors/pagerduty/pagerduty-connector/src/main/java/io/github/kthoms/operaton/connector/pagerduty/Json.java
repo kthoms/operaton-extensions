@@ -17,6 +17,9 @@ import java.util.Map;
  */
 final class Json {
 
+    /** Largest integer a JSON number may expand to, in digits; far above any PagerDuty value. */
+    static final int MAX_INTEGER_DIGITS = 1000;
+
     /** The deepest nesting of objects and arrays the reader accepts and the writer emits. */
     static final int MAX_DEPTH = 64;
 
@@ -290,7 +293,15 @@ final class Json {
             }
             try {
                 BigDecimal number = new BigDecimal(token);
-                return number.scale() <= 0 ? (Object) number.toBigIntegerExact() : number;
+                if (number.scale() > 0) {
+                    return number;
+                }
+                // 1e500000000 is a 12-byte token whose exact integer has 500 million digits: refuse it before expanding
+                if (number.precision() - number.scale() > MAX_INTEGER_DIGITS) {
+                    throw new PagerDutyException("JSON number at offset " + start + " has more than "
+                            + MAX_INTEGER_DIGITS + " integer digits");
+                }
+                return number.toBigIntegerExact();
             } catch (NumberFormatException | ArithmeticException e) {
                 throw new PagerDutyException("Invalid JSON number at offset " + start, e);
             }
