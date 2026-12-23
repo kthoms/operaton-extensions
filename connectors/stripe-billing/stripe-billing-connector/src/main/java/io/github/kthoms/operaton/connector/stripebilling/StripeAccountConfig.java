@@ -10,6 +10,10 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.UnknownHostException;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 /**
@@ -33,6 +37,19 @@ public class StripeAccountConfig {
     /** Largest accepted {@code max-response-bytes}: 64 MiB. */
     public static final long MAX_RESPONSE_BYTES_LIMIT = 64L * 1024 * 1024;
 
+    /**
+     * The Stripe fields that send money to another account or take a fee for one (top-level form names). They are
+     * refused in the free-form {@code parameters} of every action unless {@link #setAllowedRoutingParameters
+     * allowed-routing-parameters} lists them, so that a process variable can never choose where money goes.
+     */
+    public static final Set<String> ROUTING_PARAMETERS = Set.of(
+            "destination",
+            "transfer_data",
+            "on_behalf_of",
+            "application_fee_amount",
+            "application_fee_percent",
+            "transfer_group");
+
     private String apiKey;
     private String baseUrl = DEFAULT_BASE_URL;
     private String apiVersion;
@@ -44,6 +61,9 @@ public class StripeAccountConfig {
     private Duration maxRetryWait = Duration.ofSeconds(5);
     private Duration maxCallDuration = Duration.ofMinutes(2);
     private long maxResponseBytes = 1024 * 1024;
+    private boolean payoutsEnabled;
+    private Long maxPayoutAmount;
+    private List<String> allowedRoutingParameters = List.of();
 
     /** The secret ({@code sk_...}) or restricted ({@code rk_...}) API key. Required; never logged. */
     public String getApiKey() {
@@ -158,6 +178,44 @@ public class StripeAccountConfig {
     }
 
     /**
+     * Whether {@code stripe-billing-payout-create} may run on this account, default {@code false}: a payout moves
+     * money out of the Stripe balance, so an operator switches it on per account.
+     */
+    public boolean isPayoutsEnabled() {
+        return payoutsEnabled;
+    }
+
+    public void setPayoutsEnabled(boolean payoutsEnabled) {
+        this.payoutsEnabled = payoutsEnabled;
+    }
+
+    /**
+     * The largest payout {@code amount} in the smallest currency unit (the same unit as the parameter), any
+     * currency. Optional: unset means no cap of the connector (Stripe's balance still limits it). A payout above it
+     * fails before any request.
+     */
+    public Long getMaxPayoutAmount() {
+        return maxPayoutAmount;
+    }
+
+    public void setMaxPayoutAmount(Long maxPayoutAmount) {
+        this.maxPayoutAmount = maxPayoutAmount;
+    }
+
+    /**
+     * The {@link #ROUTING_PARAMETERS money-routing fields} the free-form {@code parameters} may set on this account,
+     * default none.
+     */
+    public List<String> getAllowedRoutingParameters() {
+        return allowedRoutingParameters;
+    }
+
+    public void setAllowedRoutingParameters(List<String> allowedRoutingParameters) {
+        this.allowedRoutingParameters =
+                allowedRoutingParameters == null ? null : List.copyOf(new ArrayList<>(allowedRoutingParameters));
+    }
+
+    /**
      * A copy of every setting. {@link StripeAccountRegistry} validates and keeps a copy, so a later change of
      * the bound bean can never bypass {@link #validate(String)}. All fields are immutable values, so a
      * field-wise copy is a deep copy.
@@ -175,6 +233,9 @@ public class StripeAccountConfig {
         copy.maxRetryWait = maxRetryWait;
         copy.maxCallDuration = maxCallDuration;
         copy.maxResponseBytes = maxResponseBytes;
+        copy.payoutsEnabled = payoutsEnabled;
+        copy.maxPayoutAmount = maxPayoutAmount;
+        copy.allowedRoutingParameters = allowedRoutingParameters;
         return copy;
     }
 
@@ -211,14 +272,13 @@ public class StripeAccountConfig {
         if (apiVersion != null
                 && !apiVersion.isBlank()
                 && !API_VERSION.matcher(apiVersion).matches()) {
-            throw new StripeException(
-                    where + "api-version must look like 2025-06-30 or 2025-06-30.basil, was '" + apiVersion + "'");
+            // the value is not quoted: a key put into the wrong property would end up in the startup log
+            throw new StripeException(where + "api-version must look like 2025-06-30 or 2025-06-30.basil");
         }
         if (stripeAccount != null
                 && !stripeAccount.isBlank()
                 && !CONNECTED_ACCOUNT.matcher(stripeAccount).matches()) {
-            throw new StripeException(
-                    where + "stripe-account must be a connected account id acct_..., was '" + stripeAccount + "'");
+            throw new StripeException(where + "stripe-account must be a connected account id acct_...");
         }
         positive(where, "connect-timeout", connectTimeout);
         positive(where, "request-timeout", requestTimeout);
@@ -237,6 +297,20 @@ public class StripeAccountConfig {
         if (maxResponseBytes < 1 || maxResponseBytes > MAX_RESPONSE_BYTES_LIMIT) {
             throw new StripeException(where + "max-response-bytes must be between 1 and " + MAX_RESPONSE_BYTES_LIMIT
                     + ", was " + maxResponseBytes);
+        }
+        if (maxPayoutAmount != null && maxPayoutAmount <= 0) {
+            throw new StripeException(where + "max-payout-amount must be greater than zero (smallest currency unit),"
+                    + " was " + maxPayoutAmount);
+        }
+        if (allowedRoutingParameters == null) {
+            throw new StripeException(where + "allowed-routing-parameters must not be null; leave it unset for none");
+        }
+        for (String allowed : allowedRoutingParameters) {
+            if (allowed == null || !ROUTING_PARAMETERS.contains(allowed)) {
+                // the entry is not quoted, like every other text value of the configuration
+                throw new StripeException(where + "allowed-routing-parameters lists a name that is not one of "
+                        + new TreeSet<>(ROUTING_PARAMETERS));
+            }
         }
     }
 
@@ -264,13 +338,12 @@ public class StripeAccountConfig {
         }
         if ("http".equalsIgnoreCase(scheme)) {
             if (!loopback(uri.getHost())) {
-                throw new StripeException(where + "base-url '" + baseUrl + "' uses plain http: the API key would cross "
+                throw new StripeException(where + "base-url uses plain http: the API key would cross "
                         + "the network unencrypted; use https (http is accepted for loopback hosts only)");
             }
             return trimmed(uri);
         }
-        throw new StripeException(
-                where + "base-url must use https (or http for a loopback host), was '" + baseUrl + "'");
+        throw new StripeException(where + "base-url must use https (or http for a loopback host)");
     }
 
     private static URI trimmed(URI uri) {
@@ -304,7 +377,24 @@ public class StripeAccountConfig {
 
     @Override
     public String toString() {
-        return "StripeAccountConfig[baseUrl=" + baseUrl + ", apiVersion=" + apiVersion + ", stripeAccount="
-                + stripeAccount + ", apiKey=***]";
+        // texts are shown only in their valid shape: an unvalidated value could be a misplaced API key
+        return "StripeAccountConfig[baseUrl=" + shown(baseUrl, null) + ", apiVersion=" + shown(apiVersion, API_VERSION)
+                + ", stripeAccount=" + shown(stripeAccount, CONNECTED_ACCOUNT) + ", payoutsEnabled=" + payoutsEnabled
+                + ", maxPayoutAmount=" + maxPayoutAmount + ", allowedRoutingParameters=" + allowedRoutingParameters
+                + ", apiKey=***]";
+    }
+
+    private String shown(String value, Pattern shape) {
+        if (value == null) {
+            return null;
+        }
+        if (shape == null) {
+            try {
+                return baseUri("").toString();
+            } catch (StripeException e) {
+                return "<invalid>";
+            }
+        }
+        return shape.matcher(value).matches() ? value : "<invalid>";
     }
 }

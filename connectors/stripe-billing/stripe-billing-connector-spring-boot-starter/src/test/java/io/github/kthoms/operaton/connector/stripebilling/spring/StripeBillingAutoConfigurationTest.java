@@ -129,6 +129,45 @@ class StripeBillingAutoConfigurationTest {
     }
 
     @Test
+    void bindsTheMoneyMovementSettingsAndDefaultsThemToOff() {
+        runner.withPropertyValues(ACCOUNT)
+                .withPropertyValues(P + "accounts.payouts.api-key=rk_live_abc123")
+                .withPropertyValues(
+                        P + "default-account=shop",
+                        P + "accounts.payouts.payouts-enabled=true",
+                        P + "accounts.payouts.max-payout-amount=500000",
+                        P + "accounts.payouts.allowed-routing-parameters=destination,transfer_data")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    StripeAccountRegistry registry = context.getBean(StripeAccountRegistry.class);
+                    assertThat(registry.account("shop").config().isPayoutsEnabled())
+                            .isFalse();
+                    assertThat(registry.account("shop").config().getMaxPayoutAmount())
+                            .isNull();
+                    assertThat(registry.account("shop").config().getAllowedRoutingParameters())
+                            .isEmpty();
+                    assertThat(registry.account("payouts").config().isPayoutsEnabled())
+                            .isTrue();
+                    assertThat(registry.account("payouts").config().getMaxPayoutAmount())
+                            .isEqualTo(500000L);
+                    assertThat(registry.account("payouts").config().getAllowedRoutingParameters())
+                            .containsExactly("destination", "transfer_data");
+                });
+    }
+
+    @Test
+    void refusesToStartWithAnUnknownRoutingParameterWithoutQuotingIt() {
+        runner.withPropertyValues(ACCOUNT)
+                .withPropertyValues(P + "accounts.shop.allowed-routing-parameters=destination,sk_live_misplaced9")
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure())
+                            .hasStackTraceContaining("allowed-routing-parameters lists a name that is not one of");
+                    assertThat(context.getStartupFailure().toString()).doesNotContain("sk_live_misplaced9");
+                });
+    }
+
+    @Test
     void canBeSwitchedOff() {
         runner.withPropertyValues(P + "enabled=false")
                 .run(context -> assertThat(context).doesNotHaveBean(StripeBillingPlugin.class));

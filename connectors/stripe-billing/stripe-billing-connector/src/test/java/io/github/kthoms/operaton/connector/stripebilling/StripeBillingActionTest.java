@@ -131,25 +131,7 @@ class StripeBillingActionTest {
         server.stubFor(post(urlMatching("/v1/.*")).willReturn(aResponse().withBody("{\"id\":\"x_1\"}")));
         server.stubFor(get(urlMatching("/v1/.*")).willReturn(aResponse().withBody("{\"id\":\"x_1\"}")));
         server.stubFor(delete(urlMatching("/v1/.*")).willReturn(aResponse().withBody("{\"id\":\"x_1\"}")));
-        Map<StripeAction, Object[]> minimal = Map.of(
-                StripeAction.SUBSCRIPTION_CREATE,
-                new Object[] {"customer", "cus_1", "items", List.of(Map.of("price", "price_1"))},
-                StripeAction.SUBSCRIPTION_UPDATE,
-                new Object[] {"subscriptionId", "sub_1", "cancelAtPeriodEnd", false},
-                StripeAction.SUBSCRIPTION_CANCEL,
-                new Object[] {"subscriptionId", "sub_1"},
-                StripeAction.SUBSCRIPTION_CANCEL_AT_PERIOD_END,
-                new Object[] {"subscriptionId", "sub_1"},
-                StripeAction.SUBSCRIPTION_RETRIEVE,
-                new Object[] {"subscriptionId", "sub_1"},
-                StripeAction.PAYMENT_INTENT_CAPTURE,
-                new Object[] {"paymentIntentId", "pi_1"},
-                StripeAction.PAYMENT_INTENT_CANCEL,
-                new Object[] {"paymentIntentId", "pi_1"},
-                StripeAction.PAYOUT_CREATE,
-                new Object[] {"amount", 100, "currency", "eur"},
-                StripeAction.PAYOUT_RETRIEVE,
-                new Object[] {"payoutId", "po_1"});
+        Map<StripeAction, Object[]> minimal = TestSupport.minimalParameters();
         assertThat(minimal.keySet()).containsExactlyInAnyOrder(StripeAction.values());
 
         minimal.forEach((action, parameters) -> {
@@ -337,7 +319,7 @@ class StripeBillingActionTest {
                 "subscriptionId",
                 "sub_1",
                 "parameters",
-                Map.of("description", "x"));
+                Map.of("off_session", "true"));
         server.verify(postRequestedFor(urlEqualTo("/v1/subscriptions/sub_1")));
     }
 
@@ -631,11 +613,11 @@ class StripeBillingActionTest {
     void parametersMustNotRepeatWhatANamedParameterSets() {
         assertRefused(
                 () -> createSubscription(CONTEXT, "description", "a", "parameters", Map.of("description", "b")),
-                "'parameters' sets 'description', which overlaps 'description' set by a named parameter");
+                "'parameters' sets 'description', which has the named parameter 'description'; use that one");
         assertRefused(
                 () -> createSubscription(
                         CONTEXT, "metadata", Map.of("k", "v"), "parameters", Map.of("metadata", Map.of("other", "w"))),
-                "'parameters' sets 'metadata[other]', which overlaps 'metadata[k]'");
+                "'parameters' sets 'metadata', which has the named parameter 'metadata'");
     }
 
     @Test

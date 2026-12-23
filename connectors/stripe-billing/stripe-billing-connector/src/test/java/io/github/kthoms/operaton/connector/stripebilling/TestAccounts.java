@@ -34,6 +34,7 @@ public final class TestAccounts {
         config.setRetryDelay(Duration.ofMillis(10));
         config.setMaxRetryWait(Duration.ofSeconds(1));
         config.setRequestTimeout(Duration.ofSeconds(10));
+        config.setPayoutsEnabled(true); // the payout tests run on these accounts; the switch has its own tests
         return config;
     }
 }

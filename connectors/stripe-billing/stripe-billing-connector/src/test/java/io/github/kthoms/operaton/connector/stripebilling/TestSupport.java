@@ -6,11 +6,37 @@ package io.github.kthoms.operaton.connector.stripebilling;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
+import io.github.kthoms.operaton.connector.stripebilling.internal.StripeAction;
+import java.util.List;
+import java.util.Map;
 
-/** Shared test fixtures: the WireMock server start. */
+/** Shared test fixtures: the WireMock server start and the smallest valid parameters of every action. */
 final class TestSupport {
 
     private TestSupport() {}
+
+    /** The smallest valid parameters of every action, for class tests over all of them. */
+    static Map<StripeAction, Object[]> minimalParameters() {
+        return Map.of(
+                StripeAction.SUBSCRIPTION_CREATE,
+                new Object[] {"customer", "cus_1", "items", List.of(Map.of("price", "price_1"))},
+                StripeAction.SUBSCRIPTION_UPDATE,
+                new Object[] {"subscriptionId", "sub_1", "cancelAtPeriodEnd", false},
+                StripeAction.SUBSCRIPTION_CANCEL,
+                new Object[] {"subscriptionId", "sub_1"},
+                StripeAction.SUBSCRIPTION_CANCEL_AT_PERIOD_END,
+                new Object[] {"subscriptionId", "sub_1"},
+                StripeAction.SUBSCRIPTION_RETRIEVE,
+                new Object[] {"subscriptionId", "sub_1"},
+                StripeAction.PAYMENT_INTENT_CAPTURE,
+                new Object[] {"paymentIntentId", "pi_1"},
+                StripeAction.PAYMENT_INTENT_CANCEL,
+                new Object[] {"paymentIntentId", "pi_1"},
+                StripeAction.PAYOUT_CREATE,
+                new Object[] {"amount", 100, "currency", "eur"},
+                StripeAction.PAYOUT_RETRIEVE,
+                new Object[] {"payoutId", "po_1"});
+    }
 
     /**
      * A started WireMock server on a free port, bound to the IPv4 loopback address only. A server bound to the wildcard

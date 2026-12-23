@@ -6,6 +6,7 @@
 // for stripe-billing
 package io.github.kthoms.operaton.connector.stripebilling.internal;
 
+import io.github.kthoms.operaton.connector.stripebilling.StripeAccountConfig;
 import io.github.kthoms.operaton.connector.stripebilling.StripeAccountRegistry;
 import io.github.kthoms.operaton.connector.stripebilling.StripeApiException;
 import io.github.kthoms.operaton.connector.stripebilling.StripeClient;
@@ -309,6 +310,11 @@ public enum StripeAction {
         }
         Set<String> bpmnErrorOn = bpmnErrorOn(params);
         StripeClient client = registry.account(params.string("account"));
+        StripeAccountConfig account = client.config();
+        if (this == PAYOUT_CREATE && !account.isPayoutsEnabled()) {
+            throw new StripeException(id + ": payouts are not enabled on Stripe account '" + client.account()
+                    + "'; an operator switches them on with the account setting payouts-enabled=true");
+        }
 
         String requestPath = path;
         if (idParameter != null) {
@@ -319,7 +325,14 @@ public enum StripeAction {
             }
             requestPath = path.replace("{id}", URLEncoder.encode(resourceId, StandardCharsets.UTF_8));
         }
-        List<Map.Entry<String, String>> form = form(params);
+        List<Map.Entry<String, String>> form = form(params, account.getAllowedRoutingParameters(), client.account());
+        if (this == PAYOUT_CREATE && account.getMaxPayoutAmount() != null) {
+            long amount = params.longValue("amount"); // checked present and above zero by form()
+            if (amount > account.getMaxPayoutAmount()) {
+                throw new StripeException(id + ": parameter 'amount' (" + amount + ") is above max-payout-amount ("
+                        + account.getMaxPayoutAmount() + ") of Stripe account '" + client.account() + "'");
+            }
+        }
         if (!method.equals("POST") && params.string("idempotencyKey") != null) {
             throw new StripeException(id + ": parameter 'idempotencyKey' is only for POST calls; "
                     + (method.equals("GET") ? "a read" : "Stripe ignores a key on DELETE, so this call")
@@ -393,7 +406,7 @@ public enum StripeAction {
         return read;
     }
 
-    private List<Map.Entry<String, String>> form(StripeParams params) {
+    private List<Map.Entry<String, String>> form(StripeParams params, List<String> allowedRouting, String accountName) {
         List<Map.Entry<String, String>> form = new ArrayList<>();
         if (validation != null) {
             validation.accept(params);
@@ -469,6 +482,8 @@ public enum StripeAction {
             }
             Set<String> given = new HashSet<>();
             form.forEach(entry -> given.add(entry.getKey()));
+            Map<String, String> modelled = new LinkedHashMap<>();
+            fields.forEach(field -> modelled.put(FormEncoder.snake(field.name()), field.name()));
             List<Map.Entry<String, String>> more = new ArrayList<>();
             ((Map<?, ?>) extra).forEach((name, value) -> {
                 if (!(name instanceof String text) || text.isBlank() || text.contains("[") || text.contains("]")) {
@@ -478,6 +493,18 @@ public enum StripeAction {
                 FormEncoder.flatten(id, text, value, more);
             });
             for (Map.Entry<String, String> entry : more) {
+                String field = root(entry.getKey());
+                // a field with a named parameter is checked there (amount, currency, enum values); through
+                // 'parameters' it would skip that check, so it is refused whether the named one is set or not
+                if (modelled.containsKey(field)) {
+                    throw new StripeException(id + ": 'parameters' sets '" + field
+                            + "', which has the named parameter '" + modelled.get(field) + "'; use that one");
+                }
+                if (StripeAccountConfig.ROUTING_PARAMETERS.contains(field) && !allowedRouting.contains(field)) {
+                    throw new StripeException(id + ": 'parameters' sets '" + field + "', which routes money to"
+                            + " another account; Stripe account '" + accountName + "' does not allow it (an operator"
+                            + " lists it in the account setting allowed-routing-parameters)");
+                }
                 for (String named : given) {
                     if (overlaps(entry.getKey(), named)) {
                         throw new StripeException(id + ": 'parameters' sets '" + entry.getKey() + "', which overlaps '"

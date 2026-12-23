@@ -12,6 +12,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
@@ -52,6 +54,60 @@ class StripeAccountConfigTest {
         boundary.setMaxCallDuration(Duration.ofHours(1));
         boundary.validate("shop");
         assertThat(valid().getMaxCallDuration()).isEqualTo(Duration.ofMinutes(2));
+    }
+
+    /** S-3: a value in the wrong property (an API key in api-version, say) never reaches the startup log. */
+    @Test
+    void invalidTextValuesAreNotEchoed() {
+        String secret = "sk_live_misplacedSecret123";
+        for (Consumer<StripeAccountConfig> change : List.<Consumer<StripeAccountConfig>>of(
+                c -> c.setApiVersion(secret),
+                c -> c.setStripeAccount(secret),
+                c -> c.setBaseUrl("http://example.com/" + secret),
+                c -> c.setBaseUrl("ftp://example.com/" + secret))) {
+            StripeAccountConfig config = valid();
+            change.accept(config);
+            assertThatThrownBy(() -> config.validate("shop"))
+                    .isInstanceOf(StripeException.class)
+                    .hasMessageNotContaining(secret)
+                    .hasMessageNotContaining("misplaced");
+            assertThat(config.toString()).doesNotContain(secret).contains("<invalid>");
+        }
+        rejects(c -> c.setApiVersion(secret), "api-version must look like 2025-06-30");
+        rejects(c -> c.setStripeAccount(secret), "stripe-account must be a connected account id acct_...");
+    }
+
+    @Test
+    void payoutsAreOffAndRoutingIsRefusedByDefault() {
+        StripeAccountConfig config = valid();
+        assertThat(config.isPayoutsEnabled()).isFalse();
+        assertThat(config.getMaxPayoutAmount()).isNull();
+        assertThat(config.getAllowedRoutingParameters()).isEmpty();
+    }
+
+    @Test
+    void maxPayoutAmountMustBePositive() {
+        rejects(c -> c.setMaxPayoutAmount(0L), "max-payout-amount must be greater than zero");
+        rejects(c -> c.setMaxPayoutAmount(-1L), "max-payout-amount must be greater than zero");
+        StripeAccountConfig one = valid();
+        one.setMaxPayoutAmount(1L);
+        assertThatCode(() -> one.validate("shop")).doesNotThrowAnyException();
+    }
+
+    @Test
+    void allowedRoutingParametersTakesOnlyRoutingFields() {
+        rejects(
+                c -> c.setAllowedRoutingParameters(List.of("destination", "sk_live_misplacedSecret123")),
+                "allowed-routing-parameters lists a name that is not one of [application_fee_amount");
+        rejects(c -> c.setAllowedRoutingParameters(null), "allowed-routing-parameters must not be null");
+        List<String> all = new ArrayList<>(StripeAccountConfig.ROUTING_PARAMETERS);
+        StripeAccountConfig config = valid();
+        config.setAllowedRoutingParameters(all);
+        assertThatCode(() -> config.validate("shop")).doesNotThrowAnyException();
+        all.clear();
+        assertThat(config.getAllowedRoutingParameters())
+                .as("a copy, not the caller's list")
+                .hasSize(6);
     }
 
     @Test
@@ -226,7 +282,7 @@ class StripeAccountConfigTest {
 
         StripeAccountConfig copy = original.copy();
 
-        assertThat(fields).isEqualTo(11);
+        assertThat(fields).isEqualTo(14);
         assertThat(copy).isNotSameAs(original);
         for (Field field : StripeAccountConfig.class.getDeclaredFields()) {
             if (!Modifier.isStatic(field.getModifiers())) {
@@ -248,6 +304,15 @@ class StripeAccountConfigTest {
         }
         if (type == long.class) {
             return 12345L;
+        }
+        if (type == boolean.class) {
+            return true;
+        }
+        if (type == Long.class) {
+            return 4242L;
+        }
+        if (type == List.class) {
+            return List.of("destination");
         }
         throw new IllegalStateException("no non-default value for " + type + ": extend nonDefault and copy()");
     }
