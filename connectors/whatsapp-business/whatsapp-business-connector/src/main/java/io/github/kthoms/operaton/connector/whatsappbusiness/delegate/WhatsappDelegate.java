@@ -28,8 +28,9 @@ import org.slf4j.LoggerFactory;
  *
  * <p>Unless {@code idempotencyKey} is given, the key is derived from the job (or the activity instance) that runs the
  * step, see {@link DefaultIdempotencyKey}: a job retry of the same step sends nothing twice, and a loop, a
- * multi-instance step or a second visit of the same activity sends every message. Stateless and therefore safe as a singleton bean or when instantiated per class name; the
- * no-argument constructor finds the account through the engine that runs the task.
+ * multi-instance step, a called process or several process instances continued by one job send every message.
+ * Stateless and therefore safe as a singleton bean or when instantiated per class name; the no-argument constructor
+ * finds the account through the engine that runs the task.
  */
 public class WhatsappDelegate implements JavaDelegate {
 

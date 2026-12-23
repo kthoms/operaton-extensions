@@ -9,7 +9,6 @@ import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
-import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
@@ -56,7 +55,7 @@ class AppointmentConfirmationIT {
     static final String VERIFY_TOKEN = "it-verify-token";
     static final String MOBILE = "4915112345678";
     static final String WEBHOOK = "/operaton-whatsapp-business/webhook";
-    static final WireMockServer GRAPH = new WireMockServer(wireMockConfig().dynamicPort());
+    static final WireMockServer GRAPH = TestSupport.startServer();
 
     static {
         GRAPH.start();
@@ -70,7 +69,7 @@ class AppointmentConfirmationIT {
     @DynamicPropertySource
     static void whatsappProperties(DynamicPropertyRegistry registry) {
         String prefix = "operaton.extensions.connector.whatsapp-business.";
-        registry.add(prefix + "base-url", () -> "http://localhost:" + GRAPH.port());
+        registry.add(prefix + "base-url", () -> "http://127.0.0.1:" + GRAPH.port());
         registry.add(prefix + "access-token", () -> "it-access-token");
         registry.add(prefix + "phone-number-id", () -> PHONE_NUMBER_ID);
         registry.add(prefix + "app-secret", () -> APP_SECRET);

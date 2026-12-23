@@ -7,37 +7,61 @@ package io.github.kthoms.operaton.connector.whatsappbusiness.internal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashMap;
 import java.util.HexFormat;
+import java.util.Map;
+import java.util.WeakHashMap;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.impl.interceptor.CommandContext;
+import org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity;
 import org.operaton.bpm.engine.impl.persistence.entity.JobEntity;
-import org.operaton.bpm.engine.variable.Variables;
 
 /**
  * The idempotency key a send gets when the model gives none. It must be the same when the job that runs the step is
  * retried (a retry after a rolled-back transaction must not send the message again) and different for every other
- * visit of the step, so that a loop, a multi-instance step or a second visit of the same activity sends every message.
+ * send, so that a loop, a multi-instance step, a called process or several process instances continued by one job
+ * send every message.
+ *
+ * <p>Inside a job (the usual case for a step after an asynchronous continuation, a timer or a message) the key is
+ * {@code job:<job id>:<anchor>:<path>:<n>}, built only from what is the same on a retry of the job:
  *
  * <ul>
- *   <li>Inside a job (the usual case for a step after an asynchronous continuation, a timer or a message) the key is
- *       the job id, the activity id and the number of times any execution ran this step in this job's transaction.
- *       The job id is the same for every retry of the job, and the transaction runs the same path again in the same
- *       order, so the same visit gets the same key. A loop that runs through the step twice inside one job, or the
- *       instances of a multi-instance step, get different numbers. The execution id is not part of the key: a step
- *       with input parameters runs in a scope execution that gets a new id when the job is retried.
- *   <li>Outside a job (the step runs inside the command of an API call) the key is the id of the activity instance,
- *       which is new for every visit. Nothing retries such a command: a failure rolls the whole command back.
+ *   <li><b>anchor</b>: the id of the root process instance of the sending execution's tree, when that instance existed
+ *       before the job ran; {@code +<process definition key>} when the job created it (a timer, message or signal
+ *       start, or a process started by a delegate), because such an instance gets a new id on every run.
+ *   <li><b>path</b>: from the root down, per process level the process definition key with the {@code loopCounter} of
+ *       every multi-instance execution on the way ({@code #<n>}), the id of the call activity between two levels, and
+ *       at the end the id of the sending activity, joined by {@code /}. No execution, activity instance or process
+ *       instance id of something the job created is used: those are new on every run.
+ *   <li><b>n</b>: the number of sends with the same anchor and path in this run of the job (a loop), counted per
+ *       command context, so a retry counts from 1 again and runs the same path in the same order.
  * </ul>
  *
- * Stateless; the counter is a transient process variable that lives for the command only.
+ * In the plain case (the anchor is the job's own process instance, no call activity, no multi-instance) the key is
+ * {@code job:<job id>:<activity id>:<n - 1>}, the key earlier versions derived, so a job that failed before an upgrade
+ * keeps its keys when it is retried after it.
+ *
+ * <p>Outside a job (the step runs inside the command of an API call) the key is the id of the activity instance, which
+ * is new for every visit. Nothing retries such a command: a failure rolls the whole command back.
+ *
+ * <p>Uses engine implementation types ({@link Context}, {@link CommandContext}, {@link JobEntity}, {@link
+ * ExecutionEntity} and the command's entity cache); they are listed in the README's "Internal API" section.
  */
 public final class DefaultIdempotencyKey {
 
     /** The longest key a call accepts. */
     private static final int MAX_LENGTH = 200;
 
-    private static final String VISIT_PREFIX = "whatsappBusinessVisit:";
+    private static final String LOOP_COUNTER = "loopCounter";
+
+    /**
+     * Sends counted so far per anchor and path, per command context (one run of a job, so a retry counts from 1
+     * again); weak, so the entry of a finished command goes with its context. Guarded by itself.
+     */
+    private static final Map<CommandContext, Map<String, Integer>> SENDS = new WeakHashMap<>();
 
     private DefaultIdempotencyKey() {}
 
@@ -52,15 +76,75 @@ public final class DefaultIdempotencyKey {
         JobEntity job = commandContext != null ? commandContext.getCurrentJob() : null;
         String key;
         if (job != null) {
-            key = "job:" + job.getId() + ":" + execution.getCurrentActivityId() + ":" + nextVisit(execution);
+            key = inJob(commandContext, job, entity(execution));
         } else {
             String instance = execution.getActivityInstanceId();
-            key = "act:"
-                    + (instance != null
-                            ? instance
-                            : execution.getId() + ":" + execution.getCurrentActivityId() + ":" + nextVisit(execution));
+            if (instance != null) {
+                key = "act:" + instance;
+            } else if (commandContext == null) {
+                throw new IllegalStateException("whatsapp-business: no idempotency key can be derived for activity '"
+                        + execution.getCurrentActivityId()
+                        + "': it runs outside an engine command and has no activity instance; give the step an "
+                        + "explicit idempotencyKey");
+            } else {
+                String step = execution.getId() + ":" + execution.getCurrentActivityId();
+                key = "act:" + step + ":" + (count(commandContext, "act\u0000" + step) - 1);
+            }
         }
         return key.length() <= MAX_LENGTH ? key : "sha256:" + sha256(key);
+    }
+
+    private static ExecutionEntity entity(DelegateExecution execution) {
+        if (execution instanceof ExecutionEntity entity) {
+            return entity;
+        }
+        throw new IllegalStateException(
+                "whatsapp-business: no idempotency key can be derived from an execution of type "
+                        + execution.getClass().getName() + "; give the step an explicit idempotencyKey");
+    }
+
+    private static String inJob(CommandContext commandContext, JobEntity job, ExecutionEntity execution) {
+        String activityId = execution.getCurrentActivityId();
+        Deque<String> path = new ArrayDeque<>();
+        path.push(activityId);
+        boolean plain = true;
+        ExecutionEntity at = execution;
+        ExecutionEntity root;
+        while (true) {
+            ExecutionEntity instance = at.getProcessInstance();
+            Deque<String> counters = new ArrayDeque<>();
+            for (ExecutionEntity e = at; e != null; e = e.getParent()) {
+                Object counter = e.getVariableLocal(LOOP_COUNTER);
+                if (counter != null) {
+                    counters.push("#" + counter);
+                }
+            }
+            plain &= counters.isEmpty();
+            path.push(instance.getProcessDefinition().getKey() + String.join("", counters));
+            ExecutionEntity caller = instance.getSuperExecution();
+            if (caller == null) {
+                root = instance;
+                break;
+            }
+            plain = false;
+            path.push(caller.getCurrentActivityId());
+            at = caller;
+        }
+        String anchor = commandContext.getDbEntityManager().getDbEntityCache().isTransient(root)
+                ? "+" + root.getProcessDefinition().getKey()
+                : root.getId();
+        String joined = String.join("/", path);
+        int n = count(commandContext, anchor + "\u0000" + joined);
+        if (plain && anchor.equals(job.getProcessInstanceId())) {
+            return "job:" + job.getId() + ":" + activityId + ":" + (n - 1);
+        }
+        return "job:" + job.getId() + ":" + anchor + ":" + joined + ":" + n;
+    }
+
+    private static int count(CommandContext commandContext, String step) {
+        synchronized (SENDS) {
+            return SENDS.computeIfAbsent(commandContext, c -> new HashMap<>()).merge(step, 1, Integer::sum);
+        }
     }
 
     private static String sha256(String text) {
@@ -70,15 +154,5 @@ public final class DefaultIdempotencyKey {
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("The JDK has no SHA-256", e);
         }
-    }
-
-    private static int nextVisit(DelegateExecution execution) {
-        String name = VISIT_PREFIX + execution.getCurrentActivityId();
-        // a variable of the process instance, not of the execution: a step with input parameters runs in a scope
-        // execution of its own that is created again, with a new id, when the job is retried
-        Object previous = execution.getVariable(name);
-        int visit = previous instanceof Integer count ? count + 1 : 0;
-        execution.setVariable(name, Variables.integerValue(visit, true));
-        return visit;
     }
 }

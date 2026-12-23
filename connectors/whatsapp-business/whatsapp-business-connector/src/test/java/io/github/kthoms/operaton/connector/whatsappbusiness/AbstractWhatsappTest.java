@@ -7,7 +7,6 @@ package io.github.kthoms.operaton.connector.whatsappbusiness;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
-import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.MappingBuilder;
@@ -48,7 +47,7 @@ abstract class AbstractWhatsappTest {
 
     @BeforeAll
     static void startWireMock() {
-        wiremock = new WireMockServer(wireMockConfig().dynamicPort());
+        wiremock = TestSupport.startServer();
         wiremock.start();
     }
 
@@ -75,7 +74,7 @@ abstract class AbstractWhatsappTest {
         config.setAccessToken(ACCESS_TOKEN);
         config.setPhoneNumberId(PHONE_NUMBER_ID);
         config.setBusinessAccountId("102290129340398");
-        config.setBaseUrl("http://localhost:" + wiremock.port());
+        config.setBaseUrl("http://127.0.0.1:" + wiremock.port());
         config.setAppSecret(APP_SECRET);
         config.setWebhookVerifyToken(VERIFY_TOKEN);
         return config;

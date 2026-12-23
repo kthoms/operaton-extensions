@@ -12,7 +12,6 @@ import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
-import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -426,7 +425,7 @@ class SendEngineTest extends AbstractWhatsappTest {
 
     @Test
     void aRedirectOfTheGraphApiIsNotFollowedSoTheAccessTokenNeverReachesAnotherHost() {
-        WireMockServer elsewhere = new WireMockServer(wireMockConfig().dynamicPort());
+        WireMockServer elsewhere = TestSupport.startServer();
         elsewhere.start();
         try {
             elsewhere.stubFor(any(anyUrl()).willReturn(accepted("wamid.STOLEN", Fixtures.PHONE)));
@@ -436,7 +435,7 @@ class SendEngineTest extends AbstractWhatsappTest {
                 wiremock.stubFor(sendRequest()
                         .willReturn(aResponse()
                                 .withStatus(status)
-                                .withHeader("Location", "http://localhost:" + elsewhere.port() + "/collect")));
+                                .withHeader("Location", "http://127.0.0.1:" + elsewhere.port() + "/collect")));
 
                 WhatsappApiException e = sendText();
 

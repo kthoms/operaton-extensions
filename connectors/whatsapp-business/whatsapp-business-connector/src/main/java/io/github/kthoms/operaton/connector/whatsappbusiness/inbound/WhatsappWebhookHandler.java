@@ -45,9 +45,9 @@ import org.slf4j.LoggerFactory;
  * to the instances whose message id variable equals the id, with {@code status-message-name}. A duplicate delivery of an
  * event is dropped.
  *
- * <p>The answer decides what Meta does: 200 means "delivered" (also for an event that cannot be handled for good, which
- * is logged at error level, so that Meta stops resending it); anything else makes Meta retry. A temporary engine problem
- * answers 503, any other failure 500. Thread-safe.
+ * <p>The answer decides what Meta does: 200 means "delivered" (also for an event that matches no waiting execution,
+ * logged at info level); anything else makes Meta retry. A temporary engine problem answers 503, any other failure 500,
+ * logged at error level. Thread-safe.
  */
 public final class WhatsappWebhookHandler {
 
@@ -229,21 +229,12 @@ public final class WhatsappWebhookHandler {
                         "WhatsApp Business: event {} is older than max-event-age {} and is ignored",
                         event.eventId(),
                         maxEventAge);
-            } else {
-                try {
-                    if (event instanceof WhatsappEvent.Reply reply) {
-                        correlate(replyMessageName, contactVariable, reply.from(), replyVariables(reply), event);
-                    } else if (event instanceof WhatsappEvent.Status status) {
-                        correlate(statusMessageName, messageIdVariable, status.id(), statusVariables(status), event);
-                    }
-                } catch (LongText.MissingSerializerException e) {
-                    // can never succeed on a redelivery: acknowledged so that Meta stops resending, but loudly
-                    LOG.error(
-                            "WhatsApp Business: event {} cannot be stored and is dropped: {}",
-                            event.eventId(),
-                            e.getMessage(),
-                            e);
-                }
+            } else if (event instanceof WhatsappEvent.Reply reply) {
+                // a missing JSON serializer is refused when the handler is built; should one still be missing here,
+                // the exception reaches receive(): logged as an error, answered 500, never acknowledged as handled
+                correlate(replyMessageName, contactVariable, reply.from(), replyVariables(reply), event);
+            } else if (event instanceof WhatsappEvent.Status status) {
+                correlate(statusMessageName, messageIdVariable, status.id(), statusVariables(status), event);
             }
             handled = true;
         } finally {
