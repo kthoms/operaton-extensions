@@ -56,6 +56,25 @@ public final class ForeignFixtureConnectors {
         }
     }
 
+    /** Fails with a checked exception (thrown past the compiler, as a real connector's I/O failure would be). */
+    public static final class CheckedFailingProvider implements ConnectorProvider {
+        @Override
+        public String getConnectorId() {
+            return "fixture-checked";
+        }
+
+        @Override
+        public Connector<?> createConnectorInstance() {
+            return new Fixture("fixture-checked", params -> ForeignFixtureConnectors.<RuntimeException>sneaky(
+                    new java.io.IOException("fixture io " + params.get("value"))));
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T extends Throwable> Map<String, Object> sneaky(Throwable failure) throws T {
+        throw (T) failure;
+    }
+
     /** Has the id of an Operaton connector of the fixtures: Operaton's must win. */
     public static final class CollidingProvider implements ConnectorProvider {
         @Override
