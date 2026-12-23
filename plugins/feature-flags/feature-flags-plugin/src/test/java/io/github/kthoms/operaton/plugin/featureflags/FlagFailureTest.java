@@ -231,6 +231,7 @@ class FlagFailureTest {
      * new provider in the same domain fails and the message names the remedies; after OpenFeature's shutdown it
      * starts and evaluates through the new provider.
      */
+    // calls the global OpenFeatureAPI.shutdown(): safe only while test classes run sequentially (surefire's default here)
     @Test
     void aProviderOfAClosedEngineStaysBoundAndTheMessageNamesTheRemedy() {
         FeatureFlagsPlugin first = Engines.plugin(Engines.provider(Map.of("tier", text("silver"))));
