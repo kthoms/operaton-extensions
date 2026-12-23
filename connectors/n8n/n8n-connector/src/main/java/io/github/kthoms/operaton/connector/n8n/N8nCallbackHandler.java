@@ -357,7 +357,7 @@ public final class N8nCallbackHandler {
                                 : result.getProcessInstance().getId();
                 return new Response(200, "{\"result\":\"correlated\",\"processInstanceId\":" + Json.write(id) + "}");
             } catch (MismatchingMessageCorrelationException e) {
-                if (String.valueOf(e.getMessage()).contains("ENGINE-13031")) {
+                if (String.valueOf(e.getMessage()).startsWith("ENGINE-13031")) {
                     // several waiting executions match: sending it again cannot help
                     throw new CallbackRejectedException(
                             409,
