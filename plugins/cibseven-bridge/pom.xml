@@ -35,8 +35,6 @@
     <module>cibseven-bridge-plugin-verification-keycloak-run</module>
     <module>cibseven-bridge-plugin-verification-mail-run</module>
     <module>example</module>
-    <!-- the shared generator (not shipped): built and tested with the bridge in every matrix job -->
-    <module>../../tools/bridge-generator</module>
   </modules>
 
   <properties>

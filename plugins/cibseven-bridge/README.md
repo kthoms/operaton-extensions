@@ -497,11 +497,11 @@ The tests that need an external system (Keycloak, Mailpit) run it with Testconta
 Colima, Testcontainers' Ryuk container cannot mount the Docker socket: run with `TESTCONTAINERS_RYUK_DISABLED=true`, or
 point Testcontainers at the socket inside the VM with `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`.
 Run against one Operaton version with `-Doperaton.version=<x.y.z>` (the versions are in
-`compatibility/operaton-<minor>/pom.xml` at the repository's root), one run per declared minor, from the repository's root, with the shared generator (`tools/bridge-generator`: the extension's aggregator lists it as a module, but `-pl <extension> -am -amd` does
-not select it) as CI does:
+`compatibility/operaton-<minor>/pom.xml` at the repository's root), one run per declared minor, from the repository's root, as CI does (`-am` builds and tests the shared generator `tools/bridge-generator`,
+which the verification module depends on):
 
 ```bash
-./mvnw -B -pl plugins/cibseven-bridge,tools/bridge-generator -am -amd verify -Doperaton.version=2.1.6
+./mvnw -B -pl plugins/cibseven-bridge -am -amd verify -Doperaton.version=2.1.6
 ```
 
 Modules (the folder is the artifactId):

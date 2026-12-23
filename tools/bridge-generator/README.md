@@ -12,8 +12,9 @@ and of Operaton from their jars, and writes the Java sources a bridge compiles:
 | Skeletons | the foreign package | a hand-written type's declaration with every member throwing `NotImplemented`, written once; closure types (see "Skeleton closure") the same way, regenerated each run |
 | Registrations | `<core>.Registrations` | registers every facade, reverse adapter, enum and exception mapping, then calls `HandwrittenRegistrations.registerAll()` |
 
-It is a build tool, not shipped: deploy is skipped, and it is a reactor module of every bridge aggregator
-(`<module>../../tools/bridge-generator</module>`), so the bridge's CI job builds and tests it.
+It is a build tool, not shipped: deploy is skipped. It is registered once, in the root `pom.xml`
+(`<module>tools/bridge-generator</module>`), and every bridge's verification module depends on it (test scope), so
+a bridge's CI job (`-pl plugins/<x>-bridge -am -amd verify`) builds and tests it, and never another bridge.
 
 ## Usage
 
