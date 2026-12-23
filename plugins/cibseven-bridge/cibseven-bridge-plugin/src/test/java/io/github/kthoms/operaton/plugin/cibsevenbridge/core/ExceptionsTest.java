@@ -7,7 +7,6 @@ package io.github.kthoms.operaton.plugin.cibsevenbridge.core;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.kthoms.operaton.plugin.cibsevenbridge.core.fixture.foreign.ForeignBpmnError;
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.fixture.foreign.ForeignEngineException;
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.fixture.foreign.ForeignSpecialException;
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.fixture.foreign.ForeignSuspended;
@@ -37,11 +36,6 @@ class ExceptionsTest {
                 OperatonEngineException.class,
                 (source, message, cause) -> new ForeignEngineException(message, cause),
                 (source, message, cause) -> new OperatonEngineException(message, cause));
-        Exceptions.register(
-                ForeignBpmnError.class,
-                BpmnError.class,
-                (source, message, cause) -> new ForeignBpmnError(source.getErrorCode(), message, cause),
-                (source, message, cause) -> new BpmnError(source.getErrorCode(), message, cause));
     }
 
     @Test
@@ -98,9 +92,11 @@ class ExceptionsTest {
         assertThat(Exceptions.toOperaton(checked)).isSameAs(checked);
     }
 
+    /** The real pair, registered by {@code HandwrittenRegistrations} through the generated registrations. */
     @Test
     void foreignBpmnErrorMapsToOperatonBpmnErrorWithCodeAndMessage() {
-        ForeignBpmnError foreign = new ForeignBpmnError("E42", "no stock");
+        org.cibseven.bpm.engine.delegate.BpmnError foreign =
+                new org.cibseven.bpm.engine.delegate.BpmnError("E42", "no stock");
 
         Exception mapped = Exceptions.toOperaton(foreign);
 
@@ -110,8 +106,9 @@ class ExceptionsTest {
         assertThat(mapped.getCause()).isSameAs(foreign);
 
         RuntimeException back = Exceptions.toForeign((BpmnError) mapped);
-        assertThat(back).isExactlyInstanceOf(ForeignBpmnError.class);
-        assertThat(((ForeignBpmnError) back).getErrorCode()).isEqualTo("E42");
+        assertThat(back).isExactlyInstanceOf(org.cibseven.bpm.engine.delegate.BpmnError.class);
+        assertThat(((org.cibseven.bpm.engine.delegate.BpmnError) back).getErrorCode())
+                .isEqualTo("E42");
     }
 
     @Test

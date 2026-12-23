@@ -465,4 +465,134 @@ class BridgeTest {
         // ... and dropped by the registration
         assertThat(Bridge.toForeign(late, Object.class)).isSameAs(facade);
     }
+
+    /** Value pairs for {@link #aValueMappingConvertsAgainEveryTime}. */
+    static final class OpValue {
+        final StringBuilder text = new StringBuilder();
+    }
+
+    static final class ForeignValue {
+        final String text;
+
+        ForeignValue(String text) {
+            this.text = text;
+        }
+    }
+
+    @Test
+    void aValueMappingConvertsAgainEveryTime() {
+        Bridge.registerValue(
+                ForeignValue.class, OpValue.class, op -> new ForeignValue(((OpValue) op).text.toString()), f -> {
+                    OpValue op = new OpValue();
+                    op.text.append(((ForeignValue) f).text);
+                    return op;
+                });
+        OpValue mutable = new OpValue();
+        mutable.text.append("one");
+        ForeignValue first = Bridge.toForeign(mutable, ForeignValue.class);
+        mutable.text.append(", two");
+        ForeignValue second = Bridge.toForeign(mutable, ForeignValue.class);
+        // nothing is cached: the second conversion sees the change
+        assertThat(first.text).isEqualTo("one");
+        assertThat(second.text).isEqualTo("one, two");
+        assertThat(second).isNotSameAs(first);
+        assertThat(Bridge.toForeign(mutable, Object.class)).isInstanceOf(ForeignValue.class);
+        assertThat(Bridge.toOperaton(second, OpValue.class).text.toString()).isEqualTo("one, two");
+    }
+
+    /** An interface pair with a generic facade, and an enum pair implementing those interfaces. */
+    interface OpLevel {
+        String level();
+    }
+
+    interface ForeignLevel {
+        String level();
+    }
+
+    enum OpLevels implements OpLevel {
+        LOW,
+        HIGH;
+
+        @Override
+        public String level() {
+            return name();
+        }
+    }
+
+    enum ForeignLevels implements ForeignLevel {
+        LOW,
+        HIGH;
+
+        @Override
+        public String level() {
+            return name();
+        }
+    }
+
+    @Test
+    void anInterfaceSlotUsesTheMoreSpecificMappingOfTheRuntimeClass() {
+        Bridge.register(
+                ForeignLevel.class,
+                OpLevel.class,
+                op -> (ForeignLevel) () -> "facade of " + ((OpLevel) op).level(),
+                f -> {
+                    throw new IllegalStateException("only callbacks may be implemented by a foreign class");
+                });
+        Bridge.register(
+                ForeignLevels.class,
+                OpLevels.class,
+                op -> ForeignLevels.valueOf(((OpLevels) op).name()),
+                f -> OpLevels.valueOf(((ForeignLevels) f).name()));
+        // the enum constant in an interface-typed slot converts by its own mapping, both ways
+        assertThat(Bridge.toOperaton(ForeignLevels.HIGH, OpLevel.class)).isSameAs(OpLevels.HIGH);
+        assertThat(Bridge.toForeign(OpLevels.LOW, ForeignLevel.class)).isSameAs(ForeignLevels.LOW);
+        // another implementation of the interface still gets the interface's facade
+        OpLevel custom = () -> "custom";
+        assertThat(Bridge.toForeign(custom, ForeignLevel.class).level()).isEqualTo("facade of custom");
+    }
+
+    /** An Operaton object implementing two mapped interfaces, like an execution entity. */
+    interface OpExecution {}
+
+    interface OpInstance {}
+
+    interface ForeignExecution {}
+
+    interface ForeignInstance {}
+
+    static final class OpEntity implements OpExecution, OpInstance {}
+
+    record ForeignInstanceFacade(Object target) implements ForeignInstance {}
+
+    @Test
+    void anElementTypedCollectionConvertsEachElementToTheNamedType() {
+        Bridge.register(ForeignExecution.class, OpExecution.class, op -> new ForeignExecution() {}, f -> {
+            throw new IllegalStateException("not used");
+        });
+        Bridge.register(ForeignInstance.class, OpInstance.class, ForeignInstanceFacade::new, f -> {
+            throw new IllegalStateException("not used");
+        });
+        OpEntity entity = new OpEntity();
+        // by runtime class the element is ambiguous ...
+        assertThatThrownBy(() -> Bridge.toForeign(List.of(entity), List.class))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("ambiguous bridge mapping");
+        // ... the element type of the signature decides
+        List<?> converted = Bridge.toForeign(new ArrayList<>(List.of(entity)), List.class, ForeignInstance.class);
+        assertThat(converted).singleElement().isInstanceOf(ForeignInstanceFacade.class);
+        assertThat(((ForeignInstanceFacade) converted.get(0)).target()).isSameAs(entity);
+        Set<?> set = Bridge.toForeign(Set.of(entity), Set.class, ForeignInstance.class);
+        assertThat(set).singleElement().isInstanceOf(ForeignInstanceFacade.class);
+        Map<?, ?> map = Bridge.toForeign(Map.of("k", entity), Map.class, ForeignInstance.class);
+        assertThat(map.get("k")).isInstanceOf(ForeignInstanceFacade.class);
+        List<Object> withNull = new ArrayList<>();
+        withNull.add(null);
+        List<?> nulls = Bridge.toForeign(withNull, List.class, ForeignInstance.class);
+        assertThat(nulls).hasSize(1).containsOnlyNulls();
+        assertThat((Object) Bridge.toForeign(null, List.class, ForeignInstance.class))
+                .isNull();
+        assertThatThrownBy(() -> Bridge.toForeign(Set.of(entity), List.class, ForeignInstance.class))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("is not a java.util.List");
+    }
 }

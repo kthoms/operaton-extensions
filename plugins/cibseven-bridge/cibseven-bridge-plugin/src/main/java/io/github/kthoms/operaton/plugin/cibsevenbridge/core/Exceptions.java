@@ -4,8 +4,11 @@
  */
 package io.github.kthoms.operaton.plugin.cibsevenbridge.core;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BiConsumer;
 
 /**
  * Translates engine exceptions at the boundary. Exceptions cross it only through this class.
@@ -21,6 +24,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * checked exception) passes through unchanged and identical.
  *
  * <p>Suppressed exceptions of the source are not copied: the source itself is the cause and carries them.
+ *
+ * <p>State that every pair shares (the error code of the engine's base exception) is copied by the functions added
+ * with {@link #addStateCopier}, after each translation, so the per-pair factories need not repeat it.
  */
 public final class Exceptions {
 
@@ -43,6 +49,8 @@ public final class Exceptions {
     private static final ConcurrentHashMap<Class<?>, Pair<?, ?>> BY_FOREIGN = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<Class<?>, Pair<?, ?>> BY_OPERATON = new ConcurrentHashMap<>();
     private static final Object LOCK = new Object();
+    private static final List<BiConsumer<RuntimeException, RuntimeException>> STATE_COPIERS =
+            new CopyOnWriteArrayList<>();
 
     private static volatile String operatonEngineRoot = "org.operaton.bpm.engine";
     private static volatile String foreignEngineRoot = "org.cibseven.bpm.engine";
@@ -83,6 +91,14 @@ public final class Exceptions {
         }
     }
 
+    /**
+     * Adds a function called after every translation with the source and the translated exception, in both directions,
+     * to copy state every pair shares; it decides by type which pairs it applies to.
+     */
+    public static void addStateCopier(BiConsumer<RuntimeException, RuntimeException> copier) {
+        STATE_COPIERS.add(Objects.requireNonNull(copier, "copier"));
+    }
+
     /** Translates an Operaton engine exception to its foreign counterpart; any other exception is returned as is. */
     public static RuntimeException toForeign(RuntimeException exception) {
         Objects.requireNonNull(exception, "exception");
@@ -118,6 +134,9 @@ public final class Exceptions {
                             + result.getClass().getName());
         }
         result.setStackTrace(source.getStackTrace());
+        for (BiConsumer<RuntimeException, RuntimeException> copier : STATE_COPIERS) {
+            copier.accept(source, result);
+        }
         return result;
     }
 

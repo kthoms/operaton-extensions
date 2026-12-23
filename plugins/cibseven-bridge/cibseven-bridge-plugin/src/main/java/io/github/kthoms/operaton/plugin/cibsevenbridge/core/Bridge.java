@@ -34,7 +34,9 @@ import java.util.function.Function;
  * elements and elements of JDK classes ({@code java.*}) with no mapping pass through; any other unmapped element
  * fails with {@code no bridge mapping for <type>}. An element that is already of the requested side (a facade or an
  * adapter's target) passes through like the scalar path does. Nested collections are not converted: they are
- * {@code java.*} elements and pass through as they are.
+ * {@code java.*} elements and pass through as they are. When the signature names a bridged element type, generated code
+ * calls {@link #toForeign(Object, Class, Class)} / {@link #toOperaton(Object, Class, Class)} instead: each element
+ * converts to that type, so an engine object implementing several mapped interfaces is not ambiguous.
  *
  * <p><b>{@code Object} slots.</b> A target of {@code Object.class} (generated code passes it for {@code Object}, an
  * unbounded type variable, or a {@code List}/{@code Set}/{@code Map} of those, whose static type cannot tell the
@@ -50,6 +52,16 @@ import java.util.function.Function;
  * {@code Object}-slot argument that the callee fills or changes (an in/out parameter) is not reflected in the caller's
  * collection, and changes to a returned copy do not reach the engine's collection. Only an unchanged collection is
  * passed as the same instance.
+ *
+ * <p><b>Values.</b> {@link #registerValue} registers a pair with value semantics (typed values, variable maps,
+ * models): each conversion builds a new object and nothing is cached, so a mutable value changed after one conversion
+ * is converted again with its changes instead of returning a stale earlier copy.
+ *
+ * <p><b>The most specific mapping.</b> A typed conversion uses the mapping of the requested type, unless the value's
+ * runtime class has a more specific mapping whose target is still of the requested type: a foreign enum constant in a
+ * slot typed with the interface it implements ({@code Permissions.READ} as a {@code Permission}) converts to the
+ * Operaton constant, not to an interface facade. When two such mappings are unrelated, the requested type's mapping
+ * is used.
  *
  * <p><b>Lock order.</b> {@code Registrations.registerAll()} runs while the registry lock is held and must only call
  * {@link #register} and {@link Exceptions#register}, never a conversion from another thread; a conversion on the
@@ -68,6 +80,10 @@ public final class Bridge {
     private static final ConcurrentHashMap<Class<?>, Mapping> FOREIGN_BY_RUNTIME_CLASS = new ConcurrentHashMap<>();
 
     private static final ConcurrentHashMap<Class<?>, Mapping> OPERATON_BY_RUNTIME_CLASS = new ConcurrentHashMap<>();
+    /** (runtime class, requested type) → the mapping a typed conversion uses, per direction; cleared on registration. */
+    private static final ConcurrentHashMap<List<Class<?>>, Mapping> TYPED_TO_FOREIGN = new ConcurrentHashMap<>();
+
+    private static final ConcurrentHashMap<List<Class<?>>, Mapping> TYPED_TO_OPERATON = new ConcurrentHashMap<>();
     /**
      * Runtime classes with no mapping, per direction (weak keys, so a class loader can still go away), cleared on
      * every registration; guarded by itself, together with {@link #registrationGeneration}.
@@ -81,6 +97,8 @@ public final class Bridge {
     private static volatile boolean registrationsLoaded;
     private static IllegalStateException registrationsFailure;
     private static Thread loadingThread;
+    /** Registrations classes whose {@code registerAll()} completed: never run twice, not even after a test reset. */
+    private static final Set<String> COMPLETED_REGISTRATIONS = new java.util.HashSet<>();
 
     private Bridge() {}
 
@@ -98,6 +116,29 @@ public final class Bridge {
             Class<?> operatonType,
             Function<Object, Object> toForeign,
             Function<Object, Object> toOperaton) {
+        register(foreignType, operatonType, toForeign, toOperaton, true);
+    }
+
+    /**
+     * Registers a mapping pair with value semantics: every conversion calls the function again, nothing is cached (see
+     * the class comment).
+     *
+     * @throws IllegalStateException if either type is already registered
+     */
+    public static void registerValue(
+            Class<?> foreignType,
+            Class<?> operatonType,
+            Function<Object, Object> toForeign,
+            Function<Object, Object> toOperaton) {
+        register(foreignType, operatonType, toForeign, toOperaton, false);
+    }
+
+    private static void register(
+            Class<?> foreignType,
+            Class<?> operatonType,
+            Function<Object, Object> toForeign,
+            Function<Object, Object> toOperaton,
+            boolean cached) {
         Objects.requireNonNull(foreignType, "foreignType");
         Objects.requireNonNull(operatonType, "operatonType");
         Objects.requireNonNull(toForeign, "toForeign");
@@ -109,13 +150,15 @@ public final class Bridge {
             if (BY_OPERATON.containsKey(operatonType)) {
                 throw new IllegalStateException("bridge mapping registered twice for " + operatonType.getName());
             }
-            Mapping mapping = new Mapping(foreignType, operatonType, toForeign, toOperaton);
+            Mapping mapping = new Mapping(foreignType, operatonType, toForeign, toOperaton, cached);
             BY_FOREIGN.put(foreignType, mapping);
             BY_OPERATON.put(operatonType, mapping);
             synchronized (UNMAPPED_TO_FOREIGN) {
                 registrationGeneration++;
                 FOREIGN_BY_RUNTIME_CLASS.clear();
                 OPERATON_BY_RUNTIME_CLASS.clear();
+                TYPED_TO_FOREIGN.clear();
+                TYPED_TO_OPERATON.clear();
                 UNMAPPED_TO_FOREIGN.clear();
                 UNMAPPED_TO_OPERATON.clear();
             }
@@ -151,7 +194,7 @@ public final class Bridge {
         if (operaton instanceof Adapter<?> adapter && foreignType.isInstance(adapter.unwrap())) {
             return foreignType.cast(adapter.unwrap());
         }
-        Mapping mapping = BY_FOREIGN.get(foreignType);
+        Mapping mapping = typedMapping(operaton.getClass(), foreignType, true);
         if (mapping == null) {
             throw new IllegalStateException("no bridge mapping for " + foreignType.getName());
         }
@@ -159,7 +202,10 @@ public final class Bridge {
             throw new IllegalArgumentException(operaton.getClass().getName() + " is not a "
                     + mapping.operatonType.getName() + ", cannot convert it to " + foreignType.getName());
         }
-        return foreignType.cast(mapping.foreignCache.computeIfAbsent(operaton, mapping.toForeign::apply));
+        return foreignType.cast(
+                mapping.cached
+                        ? mapping.foreignCache.computeIfAbsent(operaton, mapping.toForeign::apply)
+                        : mapping.toForeign.apply(operaton));
     }
 
     /**
@@ -191,7 +237,7 @@ public final class Bridge {
         if (foreign instanceof Adapter<?> adapter && operatonType.isInstance(adapter.unwrap())) {
             return operatonType.cast(adapter.unwrap());
         }
-        Mapping mapping = BY_OPERATON.get(operatonType);
+        Mapping mapping = typedMapping(foreign.getClass(), operatonType, false);
         if (mapping == null) {
             throw new IllegalStateException("no bridge mapping for " + operatonType.getName());
         }
@@ -199,7 +245,62 @@ public final class Bridge {
             throw new IllegalArgumentException(foreign.getClass().getName() + " is not a "
                     + mapping.foreignType.getName() + ", cannot convert it to " + operatonType.getName());
         }
-        return operatonType.cast(mapping.operatonCache.computeIfAbsent(foreign, mapping.toOperaton::apply));
+        return operatonType.cast(
+                mapping.cached
+                        ? mapping.operatonCache.computeIfAbsent(foreign, mapping.toOperaton::apply)
+                        : mapping.toOperaton.apply(foreign));
+    }
+
+    /**
+     * Converts an Operaton {@code List} or {@code Set} (each element) or {@code Map} (each value) into a new mutable
+     * copy whose elements are converted to {@code foreignElementType} with {@link #toForeign(Object, Class)}. Generated
+     * code uses it when the signature names a bridged element type ({@code List<ProcessInstance>}): an engine object
+     * that implements several mapped interfaces (an execution entity is a {@code DelegateExecution} and a
+     * {@code ProcessInstance}) converts to the one the signature names instead of failing as ambiguous.
+     *
+     * @return {@code null} for {@code null}
+     * @throws IllegalArgumentException if {@code operaton} is not of {@code kind}, or {@code kind} is not {@code List},
+     *     {@code Set} or {@code Map}
+     */
+    public static <C> C toForeign(Object operaton, Class<C> kind, Class<?> foreignElementType) {
+        Objects.requireNonNull(foreignElementType, "foreignElementType");
+        return kind.cast(typedCollection(operaton, kind, e -> toForeign(e, foreignElementType)));
+    }
+
+    /** The reverse of {@link #toForeign(Object, Class, Class)}: elements convert to {@code operatonElementType}. */
+    public static <C> C toOperaton(Object foreign, Class<C> kind, Class<?> operatonElementType) {
+        Objects.requireNonNull(operatonElementType, "operatonElementType");
+        return kind.cast(typedCollection(foreign, kind, e -> toOperaton(e, operatonElementType)));
+    }
+
+    private static Object typedCollection(Object value, Class<?> kind, Function<Object, Object> convert) {
+        Objects.requireNonNull(kind, "kind");
+        if (value == null) {
+            return null;
+        }
+        if (kind == List.class && value instanceof List<?> list) {
+            List<Object> out = new ArrayList<>(list.size());
+            for (Object element : list) {
+                out.add(convert.apply(element));
+            }
+            return out;
+        }
+        if (kind == Set.class && value instanceof Set<?> set) {
+            Set<Object> out = new LinkedHashSet<>();
+            for (Object element : set) {
+                out.add(convert.apply(element));
+            }
+            return out;
+        }
+        if (kind == Map.class && value instanceof Map<?, ?> map) {
+            Map<Object, Object> out = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : map.entrySet()) {
+                out.put(entry.getKey(), convert.apply(entry.getValue()));
+            }
+            return out;
+        }
+        throw new IllegalArgumentException(value.getClass().getName() + " is not a " + kind.getName()
+                + " (element-typed conversion takes List, Set or Map)");
     }
 
     /**
@@ -225,6 +326,11 @@ public final class Bridge {
                 // loaded, or a conversion called from inside registerAll() on the loading thread
                 return;
             }
+            if (COMPLETED_REGISTRATIONS.contains(className)) {
+                // registered before a test reset: its mappings are still in place, a second run would fail
+                registrationsLoaded = true;
+                return;
+            }
             ClassLoader loader = Bridge.class.getClassLoader();
             if (loader.getResource(className.replace('.', '/') + ".class") == null) {
                 // not generated (yet): only explicit register() calls count
@@ -246,6 +352,7 @@ public final class Bridge {
             } finally {
                 loadingThread = null;
             }
+            COMPLETED_REGISTRATIONS.add(className);
             registrationsLoaded = true;
         }
     }
@@ -254,7 +361,7 @@ public final class Bridge {
         return new IllegalStateException(registrationsFailure.getMessage(), registrationsFailure.getCause());
     }
 
-    /** Test seam: forgets the load state (not the registered mappings). */
+    /** Test seam: forgets the load state (not the registered mappings, nor which classes completed). */
     static void resetRegistrationsForTests() {
         synchronized (LOCK) {
             registrationsLoaded = false;
@@ -358,6 +465,60 @@ public final class Bridge {
         return toForeign ? toForeign(element, mapping.foreignType) : toOperaton(element, mapping.operatonType);
     }
 
+    /**
+     * The mapping a typed conversion of a {@code runtimeClass} value to {@code requested} uses: the requested type's
+     * mapping, or a more specific one of the runtime class whose target is a subtype of {@code requested} (see the class
+     * comment); {@code null} when there is none.
+     */
+    private static Mapping typedMapping(Class<?> runtimeClass, Class<?> requested, boolean toForeign) {
+        ConcurrentHashMap<List<Class<?>>, Mapping> cache = toForeign ? TYPED_TO_FOREIGN : TYPED_TO_OPERATON;
+        List<Class<?>> key = List.of(runtimeClass, requested);
+        Mapping known = cache.get(key);
+        if (known != null) {
+            return known;
+        }
+        long generation;
+        synchronized (UNMAPPED_TO_FOREIGN) {
+            generation = registrationGeneration;
+        }
+        Mapping best = (toForeign ? BY_FOREIGN : BY_OPERATON).get(requested);
+        Mapping specific = null;
+        boolean ambiguous = false;
+        for (Mapping candidate : (toForeign ? BY_OPERATON : BY_FOREIGN).values()) {
+            Class<?> source = toForeign ? candidate.operatonType : candidate.foreignType;
+            Class<?> target = toForeign ? candidate.foreignType : candidate.operatonType;
+            if (candidate == best || !source.isAssignableFrom(runtimeClass) || !requested.isAssignableFrom(target)) {
+                continue;
+            }
+            if (specific == null) {
+                specific = candidate;
+                continue;
+            }
+            Class<?> specificSource = toForeign ? specific.operatonType : specific.foreignType;
+            if (specificSource.isAssignableFrom(source)) {
+                specific = candidate;
+                ambiguous = false;
+            } else if (!source.isAssignableFrom(specificSource)) {
+                ambiguous = true;
+            }
+        }
+        Class<?> bestSource = best == null ? null : toForeign ? best.operatonType : best.foreignType;
+        if (specific != null && !ambiguous) {
+            Class<?> specificSource = toForeign ? specific.operatonType : specific.foreignType;
+            if (bestSource == null || bestSource.isAssignableFrom(specificSource)) {
+                best = specific;
+            }
+        }
+        if (best != null) {
+            synchronized (UNMAPPED_TO_FOREIGN) {
+                if (generation == registrationGeneration) { // no registration since the scan began
+                    cache.put(key, best);
+                }
+            }
+        }
+        return best;
+    }
+
     /** The mapping whose type (Operaton side when {@code toForeign}, else foreign side) is the most specific supertype. */
     private static Mapping resolveByRuntimeClass(Class<?> runtimeClass, boolean toForeign) {
         ConcurrentHashMap<Class<?>, Mapping> resolved =
@@ -411,12 +572,16 @@ public final class Bridge {
         final Function<Object, Object> toOperaton;
         final WeakIdentityCache<Object, Object> foreignCache = new WeakIdentityCache<>();
         final WeakIdentityCache<Object, Object> operatonCache = new WeakIdentityCache<>();
+        /** {@code false} for {@link #registerValue}: every conversion builds a new object. */
+        final boolean cached;
 
         Mapping(
                 Class<?> foreignType,
                 Class<?> operatonType,
                 Function<Object, Object> toForeign,
-                Function<Object, Object> toOperaton) {
+                Function<Object, Object> toOperaton,
+                boolean cached) {
+            this.cached = cached;
             this.foreignType = foreignType;
             this.operatonType = operatonType;
             this.toForeign = toForeign;
