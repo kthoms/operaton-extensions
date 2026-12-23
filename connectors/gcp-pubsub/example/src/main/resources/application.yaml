@@ -34,3 +34,8 @@ operaton:
             # undecodable or unmappable messages are kept for inspection in the dead-letter topic; a message that fails
             # in the engine is redelivered by Pub/Sub (retry policy of the subscription) until it succeeds
             dead-letter-topic: order-placed-dlq
+
+# The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
+# Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

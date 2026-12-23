@@ -250,6 +250,40 @@ class PublishTest {
     }
 
     @Test
+    void aUserPropertyNumberThatWouldExpandPastTheLimitIsRefusedWithoutExpandingIt() {
+        var connector = org.operaton.connect.Connectors.getConnector("mqtt-publish");
+        for (String text : new String[] {"1e500000000", "-1e500000000"}) {
+            var request = (io.github.kthoms.operaton.connector.mqtt.connector.MqttRequest) connector.createRequest();
+            request.topic("a").with("userProperties", Map.of("big", new java.math.BigDecimal(text)));
+            org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(
+                    Duration.ofSeconds(1),
+                    () -> assertThatThrownBy(request::execute)
+                            .as(text)
+                            .hasMessageContaining("user property 'big'")
+                            .hasMessageContaining("1000 digits")
+                            .hasMessageNotContaining("500000000"));
+        }
+    }
+
+    @Test
+    void aUserPropertyNumberOfExactlyTheLimitIsEncodedExactly() {
+        String expected = "1" + "0".repeat(999);
+        var properties = new java.util.HashMap<String, String>();
+        invokeAddExplicitProperties(properties, Map.of("big", new java.math.BigDecimal("1E+999")));
+        assertThat(properties).containsEntry("big", expected);
+    }
+
+    private static void invokeAddExplicitProperties(Map<String, String> properties, Object explicit) {
+        try {
+            var method = PublishAction.class.getDeclaredMethod("addExplicitProperties", Map.class, Object.class);
+            method.setAccessible(true);
+            method.invoke(null, properties, explicit);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    @Test
     void anOverlongContentTypeIsRejectedUpFrontAndNothingIsPublished() {
         String topic = MosquittoBroker.unique("ctype");
         try (Collector collector = MosquittoBroker.collect(topic)) {

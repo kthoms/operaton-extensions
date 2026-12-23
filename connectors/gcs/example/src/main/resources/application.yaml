@@ -25,3 +25,8 @@ operaton:
             max-download-bytes: 10485760
             signed-url-expiry: PT1H
             # the demo signing key is generated at startup, see DemoSigningKey
+
+# The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
+# Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
