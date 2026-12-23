@@ -229,9 +229,10 @@ API table (`DOC-15`). The catalog entry states the claim with the list link.
 - **No second CI axis.** The foreign version is a property in the bridge's own POM (pinned,
   ignored by Dependabot), not a folder under `compatibility/`, so the
   compatibility matrix itself (`compat-matrix.sh`) stays unchanged and a foreign bump rebuilds only the bridge. The CI
-  change the shared generator needs (a `build.yml` step that builds `tools/bridge-generator` with `*-bridge` plugins,
-  the `changed-extensions.sh` mapping, a Dependabot entry for `tools/bridge-generator`) lands with the bridge PR
-  (maintainer decision, 2026-12-23: an exception to repo convention SCOPE-1, justified in the PR body).
+  change the shared generator needs (the generator installed before a `*-bridge` build or release, the
+  `changed-extensions.sh` mapping) landed on its own in #405, before the first bridge, so that a bridge PR builds only
+  that bridge (maintainer, 2026-12-24: "Make sure that the next bridges won't trigger so many extensions in the
+  matrix"). The generator is registered once in the root `pom.xml`; the Dependabot entry for it comes with the bridge.
 - **Only Java extensions that need the adapter are on the list.** rest-client-java and the Python
   external task client talk to the REST API and do not load the foreign engine API; they are not
   part of the bridge's claim and the README says so ("REST clients need no bridge").
