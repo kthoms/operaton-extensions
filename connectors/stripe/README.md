@@ -97,7 +97,7 @@ Named parameters (camel case; sent to Stripe in snake case):
 | refund-create | `paymentIntent`, `charge`, `amount`, `reason`, `metadata` |
 | checkout-session-create | `mode`, `successUrl`, `cancelUrl`, `customer`, `customerEmail`, `clientReferenceId`, `lineItems` (list of maps, or JSON text), `metadata` |
 
-`metadata`, `address`, `lineItems` and `parameters` take a map or list (as `operaton:map` / `operaton:list` in an input parameter, or a Java object from a delegate) or JSON text. They are sent in Stripe's bracket notation (`metadata[order]=4711`). `parameters` is a map of any other field of the Stripe API in its own snake case names (`{"tax_exempt": "none"}`); setting a field both there and by a named parameter fails. A `null` inside a map fails (Stripe unsets a field with an empty string). A parameter that is not known fails the connector task, a misspelling is never ignored.
+`metadata`, `address`, `lineItems` and `parameters` take a map or list (as `operaton:map` / `operaton:list` in an input parameter, or a Java object from a delegate) or JSON text. They are sent in Stripe's bracket notation (`metadata[order]=4711`). `parameters` is a map of any other field of the Stripe API in its own snake case names (`{"tax_exempt": "none"}`); setting a field both there and by a named parameter fails. Money-routing fields and redirect URLs in `parameters` are refused unless the account's configuration allows them (see Configuration). A `null` inside a map fails (Stripe unsets a field with an empty string). A parameter that is not known fails the connector task, a misspelling is never ignored.
 
 A connector task, with the customer and the payment intent of an order:
 
@@ -190,7 +190,33 @@ Properties of the Spring Boot starter under `operaton.extensions.connector.strip
 | `accounts.<name>.max-retry-wait` | `PT5S` | Longest single wait; a longer one ends the retries |
 | `accounts.<name>.max-call-duration` | `PT2M` | The longest one call may take across all attempts, including the waits between them: no retry starts when it could not finish inside it (the wait plus one `request-timeout` must still fit). At least `request-timeout`, otherwise the engine refuses to start; at most `PT1H`. The default is above the worst case of the default retry settings (100 s), so it does not shorten a call that ran before this setting existed. |
 | `accounts.<name>.max-response-bytes` | `1048576` | Largest answer body read, at most 64 MiB |
+| `accounts.<name>.allowed-routing-parameters` | none | Money-routing fields that `parameters` may set on this account: any of `destination`, `transfer_data`, `on_behalf_of`, `application_fee_amount`, `application_fee_percent`, `transfer_group`, `refund_application_fee`, `reverse_transfer`, `issuer` (the connected account that issues a Checkout invoice), `liability` (the account `automatic_tax` reports for); another name stops the engine at startup. Unlisted ones are refused at any nesting level and in any letter case |
+| `accounts.<name>.allowed-redirect-urls` | none | https URL prefixes that `successUrl`, `cancelUrl`, `returnUrl` and a `success_url`, `cancel_url`, `return_url` or `refresh_url` in `parameters` must lie under; with none, every redirect URL is refused |
 | `enabled` | `true` | Switches the auto-configuration off |
+
+**Money routing and redirect URLs.** A process variable must never choose where money goes or where a customer's browser is sent, because whoever can start a process or set a variable (a start form, the REST API) would choose it. The two allow-lists therefore come from the configuration only:
+
+- A field of `parameters` that sends money to another account, takes a fee for one or moves money back from one is refused before any request unless `allowed-routing-parameters` lists it. The fields are those of the endpoints this connector calls: `application_fee_amount`, `on_behalf_of`, `transfer_data` and `transfer_group` on [PaymentIntent create](https://docs.stripe.com/api/payment_intents/create) and under `payment_intent_data` of [Checkout Session create](https://docs.stripe.com/api/checkout/sessions/create); `application_fee_percent`, `on_behalf_of` and `transfer_data` under its `subscription_data`; `refund_application_fee` and `reverse_transfer` on [Refund create](https://docs.stripe.com/api/refunds/create); and the legacy `destination`. A listed field allows the parts inside it (`transfer_data` allows `transfer_data[destination]`). Listing only `destination` does not allow `transfer_data[destination]`. Keys inside `metadata` are your own names and are not checked. Named object parameters (`lineItems`, `address`) are checked the same way, `metadata` excepted.
+- **Listing a field hands its value to the model.** The list names fields, not values: once `transfer_data` is listed, whatever sets `parameters` (a constant, a process variable) chooses the destination account and the amount. List a field only when every process that can reach the account may set it.
+- **A routing account is reachable only as the default account.** The `account` parameter can be a process variable, so a variable could otherwise pick the permissive account. An account with a non-empty `allowed-routing-parameters` therefore refuses a call that names it, even with a constant; leave `account` out and make it the `default-account`. With more than one account, a routing account that is not the default stops the engine at startup. The accounts without routing fields stay selectable by name.
+- A redirect URL must be `https`, without user info, with a plain ASCII host name (no percent-encoding, no IDN, no IP literal), and lie under one listed prefix. The host and port must be equal, and the path must equal the prefix's path or continue below it after a `/`: `https://shop.example.com/checkout` allows `/checkout` and `/checkout/done`, not `/checkout-evil` and not `shop.example.com.evil.example`. The query and fragment are not compared, so Stripe's `{CHECKOUT_SESSION_ID}` can stand in the query. A path with `.` or `..` segments, a `;` (matrix parameter, `..;`), or an encoded dot, slash, backslash or semicolon, is refused. Nothing is matched by substring or pattern.
+- A refusal fails the task with a `StripeException` that names the action, the field and the account, never the value. The job then retries and ends in an incident; fix the model or the configuration.
+
+```yaml
+operaton.extensions.connector.stripe:
+  default-account: platform
+  accounts:
+    shop:
+      api-key: ${STRIPE_API_KEY}
+      allowed-redirect-urls:
+        - https://shop.example.com/checkout
+    platform:   # the default account: tasks that leave out `account` use it
+      api-key: ${STRIPE_PLATFORM_KEY}
+      allowed-routing-parameters: [transfer_data, application_fee_amount]
+      allowed-redirect-urls: [https://shop.example.com/checkout]
+```
+
+**Breaking after 0.2.0 (the connector is incubating):** up to 0.2.0, `parameters` passed money-routing fields through and every redirect URL was sent as it was. Now an account without `allowed-redirect-urls` refuses every `successUrl`, `cancelUrl` and `returnUrl`, and an account without `allowed-routing-parameters` refuses every routing field in `parameters`. List them before upgrading. A job that was already failing keeps failing until the configuration lists them. Messages about `api-version`, `stripe-account` and `base-url` no longer repeat the configured value.
 
 Invalid values stop the application at startup. The engine logs a warning when an account's worst-case call time (`request-timeout` times attempts plus the longest waits, at most `max-call-duration`) is longer than the job lock time: another node could then run the job again while the first still waits. The idempotency key makes that repeat harmless for Stripe.
 

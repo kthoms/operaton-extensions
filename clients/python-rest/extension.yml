@@ -12,7 +12,7 @@ tags:
   - { label: "Python", category: runtime }
   - { label: "Incubating", category: concept }
 coordinates:
-  - { type: pypi, name: operaton-rest-client }
+  - { type: pypi, name: operaton-rest-client, version: "0.1.0" }
 authors:
   - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
 license: "Apache-2.0"
