@@ -42,8 +42,9 @@ public final class Rows {
             String name = string(object, "name");
             String type = string(object, "type");
             if (name == null || type == null) {
-                throw new BigqueryConnectorException(
-                        "The BigQuery schema has a field without a name or a type: " + object);
+                throw new BigqueryConnectorException("The BigQuery schema has a field without a name or a type (name: "
+                        + (name == null ? "missing" : "'" + name + "'") + ", type: "
+                        + (type == null ? "missing" : "'" + type + "'") + ")");
             }
             JsonObject sub = object.has("fields") ? new JsonObject() : null;
             if (sub != null) {
@@ -57,6 +58,19 @@ public final class Rows {
 
     /** One column of the schema. */
     public record Column(String name, String type, boolean repeated, List<Column> fields) {}
+
+    /**
+     * One row of {@code rows[]} as a map in column order; a failure names the row index and the column, never the
+     * value (a result can be personal data, and the message lands in logs and incidents).
+     */
+    public static Map<String, Object> row(List<Column> columns, JsonObject row, long rowIndex) {
+        try {
+            return row(columns, row);
+        } catch (BigqueryConnectorException e) {
+            // the cause of a value failure quotes the value, so it is not carried along
+            throw new BigqueryConnectorException("row " + rowIndex + ": " + e.getMessage());
+        }
+    }
 
     /** One row of {@code rows[]} as a map in column order. */
     public static Map<String, Object> row(List<Column> columns, JsonObject row) {
@@ -132,8 +146,8 @@ public final class Rows {
             }
         } catch (NumberFormatException | IllegalStateException | ClassCastException | ArithmeticException e) {
             throw new BigqueryConnectorException(
-                    "Column '" + column.name() + "' (" + column.type() + ") has a value in an unexpected form: " + v,
-                    e);
+                    "Column '" + column.name() + "' (" + column.type() + ") has a value in an unexpected form ("
+                            + e.getClass().getSimpleName() + "; the value is left out of the message)");
         }
     }
 

@@ -77,6 +77,7 @@ final class RestStubs {
         config.setRetryDelay(java.time.Duration.ofMillis(10));
         config.setJobTimeout(java.time.Duration.ofSeconds(5));
         config.setMaxCallDuration(java.time.Duration.ofSeconds(10));
+        config.setReadTimeout(java.time.Duration.ofSeconds(10));
         return config;
     }
 

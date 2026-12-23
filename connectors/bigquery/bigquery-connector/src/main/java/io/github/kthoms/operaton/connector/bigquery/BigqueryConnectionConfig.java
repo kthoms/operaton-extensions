@@ -73,6 +73,9 @@ public class BigqueryConnectionConfig {
     /** Names of datasets and tables: letters, digits, underscore, dash; at most 1024 characters. */
     static final Pattern IDENTIFIER = Pattern.compile("[A-Za-z0-9_-]{1,1024}");
 
+    /** A Cloud Storage bucket name. */
+    static final Pattern BUCKET = Pattern.compile("[a-z0-9][a-z0-9._-]{1,220}[a-z0-9]");
+
     private static final Pattern PROJECT = Pattern.compile("[a-z][a-z0-9.:-]{4,60}[a-z0-9]");
     private static final Pattern LOCATION = Pattern.compile("[A-Za-z0-9-]{2,40}");
 
@@ -86,6 +89,8 @@ public class BigqueryConnectionConfig {
     private Map<String, String> queries = new LinkedHashMap<>();
     private boolean allowInlineQueries;
     private List<String> allowedDatasets = new ArrayList<>();
+    private List<String> allowedSourceBuckets = new ArrayList<>();
+    private boolean allowWriteTruncate;
     private long maximumBytesBilled = DEFAULT_MAXIMUM_BYTES_BILLED;
     private int defaultRowLimit = DEFAULT_ROW_LIMIT;
     private int maxRowLimit = 100_000;
@@ -193,6 +198,27 @@ public class BigqueryConnectionConfig {
 
     public void setAllowedDatasets(List<String> allowedDatasets) {
         this.allowedDatasets = allowedDatasets == null ? new ArrayList<>() : new ArrayList<>(allowedDatasets);
+    }
+
+    /**
+     * Cloud Storage buckets a load may read from; empty (the default) means any bucket the service account can read.
+     */
+    public List<String> getAllowedSourceBuckets() {
+        return allowedSourceBuckets;
+    }
+
+    public void setAllowedSourceBuckets(List<String> allowedSourceBuckets) {
+        this.allowedSourceBuckets =
+                allowedSourceBuckets == null ? new ArrayList<>() : new ArrayList<>(allowedSourceBuckets);
+    }
+
+    /** Whether a load may use {@code writeDisposition=WRITE_TRUNCATE}, which replaces the table; default false. */
+    public boolean isAllowWriteTruncate() {
+        return allowWriteTruncate;
+    }
+
+    public void setAllowWriteTruncate(boolean allowWriteTruncate) {
+        this.allowWriteTruncate = allowWriteTruncate;
     }
 
     /** The most bytes a query may bill; BigQuery fails a job that would bill more, without running it. A call may only lower it. */
@@ -343,6 +369,8 @@ public class BigqueryConnectionConfig {
         c.queries = new LinkedHashMap<>(queries);
         c.allowInlineQueries = allowInlineQueries;
         c.allowedDatasets = new ArrayList<>(allowedDatasets);
+        c.allowedSourceBuckets = new ArrayList<>(allowedSourceBuckets);
+        c.allowWriteTruncate = allowWriteTruncate;
         c.maximumBytesBilled = maximumBytesBilled;
         c.defaultRowLimit = defaultRowLimit;
         c.maxRowLimit = maxRowLimit;
@@ -401,6 +429,12 @@ public class BigqueryConnectionConfig {
         for (String dataset : allowedDatasets) {
             checkIdentifier(where, "allowed-datasets", dataset);
         }
+        for (String bucket : allowedSourceBuckets) {
+            if (bucket == null || !BUCKET.matcher(bucket).matches()) {
+                throw new BigqueryConnectorException(where + "allowed-source-buckets must hold bucket names (lower-case"
+                        + " letters, digits, '.', '_' and '-', 3 to 222 characters), one was '" + bucket + "'");
+            }
+        }
         if (maximumBytesBilled < 1) {
             throw new BigqueryConnectorException(
                     where + "maximum-bytes-billed must be at least 1, was " + maximumBytesBilled);
@@ -443,6 +477,11 @@ public class BigqueryConnectionConfig {
             throw new BigqueryConnectorException(where + "read-timeout must be at most " + MAX_HTTP_TIMEOUT
                     + " (2147483647 ms), was " + readTimeout);
         }
+        if (readTimeout.compareTo(maxCallDuration) > 0) {
+            throw new BigqueryConnectorException(where + "read-timeout (" + readTimeout
+                    + ") must be at most max-call-duration (" + maxCallDuration
+                    + "), or one request could outlast the call");
+        }
         if (maxCallDuration.compareTo(jobTimeout) < 0) {
             throw new BigqueryConnectorException(where + "max-call-duration (" + maxCallDuration
                     + ") must be at least job-timeout (" + jobTimeout + ")");
@@ -480,8 +519,13 @@ public class BigqueryConnectionConfig {
                 throw new IllegalArgumentException("the scheme must be http or https");
             }
         } catch (IllegalArgumentException e) {
-            throw new BigqueryConnectorException(
-                    where + "endpoint is not a valid URL: " + endpoint + " (" + e.getMessage() + ")", e);
+            // neither the value nor the parser's text (which quotes it) nor the cause: the endpoint may carry a
+            // password
+            String problem = e.getCause() instanceof java.net.URISyntaxException syntax
+                    ? "syntax error at index " + syntax.getIndex() + ": " + syntax.getReason()
+                    : e.getMessage();
+            throw new BigqueryConnectorException(where + "endpoint is not a valid URL (" + problem + "; the value is"
+                    + " left out of this message)");
         }
         if (uri.getRawQuery() != null || uri.getUserInfo() != null) {
             throw new BigqueryConnectorException(where + "endpoint must not contain a query or credentials");

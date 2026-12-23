@@ -42,6 +42,51 @@ class BigqueryConnectionConfigTest {
     }
 
     @Test
+    void allowedSourceBucketsAreBucketNamesAndEmptyByDefault() {
+        assertThat(valid().getAllowedSourceBuckets()).isEmpty();
+        assertThat(valid().isAllowWriteTruncate()).isFalse();
+        accepts(c -> c.setAllowedSourceBuckets(List.of("my-bucket", "a.b_c-d", "abc", "x".repeat(222))));
+        accepts(c -> c.setAllowWriteTruncate(true));
+        for (String bad : List.of("ab", "x".repeat(223), "UPPER", "has space", "-lead", "trail-", "a/b", "gs://b")) {
+            rejects(c -> c.setAllowedSourceBuckets(List.of(bad)), "allowed-source-buckets must hold bucket names");
+        }
+    }
+
+    @Test
+    void theReadTimeoutIsCappedByTheCallDuration() {
+        accepts(c -> {
+            c.setMaxCallDuration(Duration.ofSeconds(60));
+            c.setReadTimeout(Duration.ofSeconds(60));
+        });
+        rejects(
+                c -> {
+                    c.setMaxCallDuration(Duration.ofSeconds(60));
+                    c.setReadTimeout(Duration.ofSeconds(60).plusMillis(1));
+                },
+                "read-timeout (PT1M0.001S) must be at most max-call-duration (PT1M)");
+    }
+
+    @Test
+    void aMalformedEndpointIsReportedWithoutItsUserinfo() {
+        for (String endpoint : List.of(
+                "http://user:SECRETPASS@host name:9050",
+                "http://user:SECRETPASS@ho st",
+                "user:SECRETPASS@host space")) {
+            BigqueryConnectionConfig config = valid();
+            config.setEndpoint(endpoint);
+            assertThatThrownBy(() -> config.validate("c"))
+                    .satisfies(e -> {
+                        for (Throwable t = e; t != null; t = t.getCause()) {
+                            assertThat(t.getMessage())
+                                    .doesNotContain("SECRETPASS")
+                                    .doesNotContain("user:");
+                        }
+                    })
+                    .hasMessageContaining("endpoint is not a valid URL");
+        }
+    }
+
+    @Test
     void theDefaultsAreValid() {
         accepts(c -> {});
         BigqueryConnectionConfig c = valid();
@@ -124,7 +169,11 @@ class BigqueryConnectionConfigTest {
     void theInsertCapStopsAtTheInsertAllRequestLimitAndTheHttpTimeoutsFitAnInt() {
         accepts(c -> c.setMaxInsertBytes(10L << 20));
         rejects(c -> c.setMaxInsertBytes((10L << 20) + 1), "max-insert-bytes must be between 1 and 10485760");
-        accepts(c -> c.setReadTimeout(Duration.ofMillis(Integer.MAX_VALUE)));
+        // the read timeout is also capped by max-call-duration (at most 24 hours), far below an int of milliseconds
+        accepts(c -> {
+            c.setMaxCallDuration(Duration.ofHours(24));
+            c.setReadTimeout(Duration.ofHours(24));
+        });
         accepts(c -> c.setConnectTimeout(Duration.ofMillis(Integer.MAX_VALUE)));
         rejects(c -> c.setReadTimeout(Duration.ofMillis(Integer.MAX_VALUE + 1L)), "read-timeout must be at most");
         rejects(c -> c.setConnectTimeout(Duration.ofDays(30)), "connect-timeout must be at most");
@@ -156,11 +205,13 @@ class BigqueryConnectionConfigTest {
         accepts(c -> {
             c.setJobTimeout(Duration.ofSeconds(30));
             c.setMaxCallDuration(Duration.ofSeconds(30));
+            c.setReadTimeout(Duration.ofSeconds(30));
         });
         rejects(
                 c -> {
                     c.setJobTimeout(Duration.ofSeconds(30));
                     c.setMaxCallDuration(Duration.ofSeconds(29));
+                    c.setReadTimeout(Duration.ofSeconds(29));
                 },
                 "max-call-duration (PT29S) must be at least job-timeout (PT30S)");
     }

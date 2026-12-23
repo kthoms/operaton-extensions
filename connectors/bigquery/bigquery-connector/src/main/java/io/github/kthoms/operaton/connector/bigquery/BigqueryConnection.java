@@ -92,6 +92,9 @@ public final class BigqueryConnection {
     private static final int MAX_MESSAGE = 1000;
     private static final int MAX_SOURCE_URIS = 100;
 
+    /** The most bad rows a load may skip (best guess: enough for a dirty file, too few to hide a broken one). */
+    static final int MAX_BAD_RECORDS = 10_000;
+
     private final String name;
     private final BigqueryConnectionConfig config;
     private final BigQuery bigquery;
@@ -392,6 +395,20 @@ public final class BigqueryConnection {
                         + " gs://bucket/object with at most one '*'");
             }
         }
+        List<String> buckets = config.getAllowedSourceBuckets();
+        if (!buckets.isEmpty()) {
+            for (String uri : sourceUris) {
+                String bucket = uri.substring("gs://".length(), uri.indexOf('/', "gs://".length()));
+                if (!buckets.contains(bucket)) {
+                    throw new BigqueryConnectorException("load: bucket '" + bucket
+                            + "' is not in allowed-source-buckets " + buckets + " of connection '" + name + "'");
+                }
+            }
+        }
+        if (writeDisposition == JobInfo.WriteDisposition.WRITE_TRUNCATE && !config.isAllowWriteTruncate()) {
+            throw new BigqueryConnectorException("load: writeDisposition WRITE_TRUNCATE replaces the table and is not"
+                    + " allowed on connection '" + name + "' (set allow-write-truncate: true)");
+        }
         // the documented default, for callers of this Java API too (the connectors and delegates default it as well)
         String sourceFormat = format == null ? "NEWLINE_DELIMITED_JSON" : format;
         FormatOptions formatOptions;
@@ -415,8 +432,9 @@ public final class BigqueryConnection {
         if (skipLeadingRows != null && skipLeadingRows < 0) {
             throw new BigqueryConnectorException("load: skipLeadingRows must not be negative, was " + skipLeadingRows);
         }
-        if (maxBadRecords != null && maxBadRecords < 0) {
-            throw new BigqueryConnectorException("load: maxBadRecords must not be negative, was " + maxBadRecords);
+        if (maxBadRecords != null && (maxBadRecords < 0 || maxBadRecords > MAX_BAD_RECORDS)) {
+            throw new BigqueryConnectorException(
+                    "load: maxBadRecords must be between 0 and " + MAX_BAD_RECORDS + ", was " + maxBadRecords);
         }
         Duration jobTimeout = effectiveTimeout("load", timeout);
         LoadJobConfiguration.Builder job = LoadJobConfiguration.newBuilder(tableId, sourceUris, formatOptions)
@@ -617,7 +635,7 @@ public final class BigqueryConnection {
                         name,
                         operation,
                         e.getCode(),
-                        e.getReason(),
+                        BigqueryConnectorException.clean(e.getReason()),
                         attempt + 2,
                         config.getMaxRetries() + 1,
                         delay);
@@ -1115,7 +1133,8 @@ public final class BigqueryConnection {
 
     /**
      * Replaces bearer and OAuth tokens (access, refresh and id tokens, bare {@code ya29.} tokens), client secrets and
-     * private keys in {@code text}; {@code null} stays {@code null}.
+     * private keys in {@code text}, and turns control characters into underscores (see
+     * {@link BigqueryConnectorException#clean}); {@code null} stays {@code null}.
      */
     static String redact(String text) {
         if (text == null) {
@@ -1123,7 +1142,8 @@ public final class BigqueryConnection {
         }
         String withoutKeys = PRIVATE_KEY.matcher(text).replaceAll("-----REDACTED PRIVATE KEY-----");
         String withoutSecrets = SECRET.matcher(withoutKeys).replaceAll("$1REDACTED");
-        return BARE_TOKEN.matcher(withoutSecrets).replaceAll("ya29.REDACTED");
+        return BigqueryConnectorException.clean(
+                BARE_TOKEN.matcher(withoutSecrets).replaceAll("ya29.REDACTED"));
     }
 
     /**
@@ -1139,6 +1159,11 @@ public final class BigqueryConnection {
                 new RedactedException(original.getClass().getName(), redact(original.getMessage()), sanitized(cause));
         copy.setStackTrace(original.getStackTrace());
         return copy;
+    }
+
+    /** Whether {@code throwable} is a copy made by {@link #sanitized}. */
+    static boolean isSanitized(Throwable throwable) {
+        return throwable instanceof RedactedException;
     }
 
     /** Stands in for an exception whose message could have carried a secret. */

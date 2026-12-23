@@ -20,8 +20,8 @@ public class BigqueryJobException extends BigqueryConnectorException {
     public BigqueryJobException(String message, String jobId, String reason, String errorLocation) {
         super(message);
         this.jobId = jobId;
-        this.reason = reason;
-        this.errorLocation = errorLocation;
+        this.reason = clean(reason);
+        this.errorLocation = clean(errorLocation);
     }
 
     /** The BigQuery job id, or {@code null} for a failure that has no job (a streaming insert). */

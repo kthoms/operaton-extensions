@@ -107,7 +107,7 @@ final class ResultReader {
                         more = true;
                         break;
                     }
-                    Map<String, Object> converted = Rows.row(columns, row.getAsJsonObject());
+                    Map<String, Object> converted = Rows.row(columns, row.getAsJsonObject(), rows.size());
                     json += Json.byteLength(converted, maxJson, what) + (rows.isEmpty() ? 0 : 1);
                     if (json > maxJson) {
                         throw new BigqueryConnectorException(
@@ -193,7 +193,7 @@ final class ResultReader {
             LOG.warn(
                     "BigQuery: reading the result rows of job {} failed ({}), attempt {} of {} after {} ms",
                     jobId,
-                    failure,
+                    BigqueryConnectorException.clean(failure),
                     attempt + 2,
                     config.getMaxRetries() + 1,
                     delay);
@@ -252,7 +252,8 @@ final class ResultReader {
             return object;
         } catch (JsonParseException | IllegalStateException e) {
             throw new BigqueryConnectorException(
-                    "query: the answer with result rows of job " + jobId + " is not valid JSON: " + e.getMessage(), e);
+                    "query: the answer with result rows of job " + jobId + " is not valid JSON ("
+                            + e.getClass().getSimpleName() + "; the parser's text quotes the answer and is left out)");
         }
     }
 

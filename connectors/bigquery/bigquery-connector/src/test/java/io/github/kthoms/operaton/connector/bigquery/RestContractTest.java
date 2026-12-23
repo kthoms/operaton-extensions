@@ -214,7 +214,7 @@ class RestContractTest {
                         2),
                 0);
         assertThat(csvJob).isNotEqualTo(loadJob(0));
-        try (BigqueryConnectionRegistry registry = registry(null)) {
+        try (BigqueryConnectionRegistry registry = registry(c -> c.setAllowWriteTruncate(true))) {
             Map<String, Object> result = run(registry, BigqueryAction.LOAD, params);
 
             assertThat(result.get("jobId")).isEqualTo(csvJob);
@@ -674,7 +674,7 @@ class RestContractTest {
     @Test
     void theSameKeyWithAnotherLoadRequestStartsItsOwnJob() {
         wm.stubFor(createJob().willReturn(createdJob("DONE", "load", loadStatistics(), null)));
-        try (BigqueryConnectionRegistry registry = registry(null)) {
+        try (BigqueryConnectionRegistry registry = registry(c -> c.setAllowWriteTruncate(true))) {
             Map<String, Object> first = run(registry, BigqueryAction.LOAD, loadParams());
             Map<String, Object> same = run(registry, BigqueryAction.LOAD, loadParams());
             Map<String, Object> otherSource = loadParams();
@@ -966,7 +966,7 @@ class RestContractTest {
         try (BigqueryConnectionRegistry registry = registry(c -> {
             c.setJobTimeout(Duration.ofSeconds(1));
             c.setMaxCallDuration(Duration.ofSeconds(2));
-            c.setReadTimeout(Duration.ofSeconds(30));
+            c.setReadTimeout(Duration.ofSeconds(2));
         })) {
             long start = System.nanoTime();
             assertThatThrownBy(() -> run(registry, BigqueryAction.QUERY, Map.of("query", "SELECT 1 AS n")))
