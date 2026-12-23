@@ -54,7 +54,7 @@ The Java package is `io.github.kthoms.operaton.<kind>.<name without dashes>.exam
   application reachable from elsewhere (a tunnel on another host, a container calling back, a SaaS callback), and
   says that the demo user and the REST API are then open to that network.
 - **Inbound secrets**: an example never ships a value for a secret it verifies on incoming requests (webhook
-  signing keys, bearer tokens, verify tokens). `application.yaml` reads it as `${VAR:}`: empty when unset, so the
+  signing keys, bearer tokens, verify tokens) and for keys that protect the example's stored data. `application.yaml` reads it as `${VAR:}`: empty when unset, so the
   extension refuses to start with an error about the missing secret (a placeholder without a default stays the literal
   text `${VAR}` in Spring Boot binding, which is a published value). The README generates the value once into
   `example/.env` (git-ignored; `umask 077`, `openssl rand -hex 32`, one `export VAR=value` line per variable, so `docker compose` reads the same file) and sources it
