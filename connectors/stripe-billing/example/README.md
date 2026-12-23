@@ -29,7 +29,7 @@ cd connectors/stripe-billing
 docker compose -f example/compose.yaml up -d --wait
 ./mvnw install -Dmaven.test.skip
 ./mvnw -pl example spring-boot:run
-# Cockpit / Tasklist: http://localhost:8080 (demo / demo)
+# Cockpit / Tasklist: http://localhost:8080/operaton/app/ (demo / demo)
 ```
 
 The credentials in this example are throwaway values for stripe-mock and the local compose database, not secrets: the Stripe API key defaults to `sk_test_exampleonly123` (`STRIPE_API_KEY`), and the engine's web login is `demo` / `demo`. Never reuse them, and set a real `STRIPE_API_KEY` from your environment for anything but stripe-mock.
@@ -41,7 +41,7 @@ To use Stripe's test mode instead, skip the `stripe` service and set `STRIPE_API
 1. In Tasklist start "Subscription lifecycle" with the defaults. After a few seconds the instance waits at "Review subscription"; in Cockpit it has `subscriptionId` (`sub_...`), `subscriptionStatus` and `itemId` (`si_...`, read from the answer by the bean `subscriptionItems`).
 2. Complete the task with `changeSeats` and `newQuantity` 8: "Change seats" sends the new quantity with `create_prorations`, and the review task comes back with `quantity` 8.
 3. Complete it with `cancelAtPeriodEnd`: the instance ends as "Cancellation scheduled". With `cancelNow` it ends as "Subscription cancelled" and `cancelledId` / `cancelledStatus` hold the answer; with `keep` it ends as "Subscription active".
-4. Error path: start a subscription with the trial end `tomorrow` (neither `now` nor a Unix timestamp). Stripe answers 400 `invalid_request_error`; the instance ends as "Subscription rejected", and `subscriptionError` holds the message with the `Request-Id` and the idempotency key.
+4. Error path: start a subscription with the trial end `tomorrow` (neither `now` nor a Unix timestamp). Stripe answers 400 `invalid_request_error`; the instance ends as "Subscription rejected", and `subscriptionError` holds the message with the request id (`request req_…`) and the idempotency key.
 5. Start "Order shipment" with the defaults and complete "Pack and ship order" with `shipped` ticked: "Capture payment" ends the instance as "Payment captured". Without the tick, "Release payment" runs and `releasedId` / `releasedStatus` hold the cancelled payment intent.
 
 ## How it works
