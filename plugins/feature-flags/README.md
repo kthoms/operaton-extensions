@@ -4,7 +4,7 @@ Adds a flag() expression function backed by OpenFeature so process models can br
 
 ## When to use
 
-You roll out a change gradually (a new pricing model, a new approval path) and want the process model to follow your flag service instead of a redeployment: `${flag('new-pricing', false)}` in a gateway condition routes by the flag, per process instance. The plugin speaks the vendor-neutral [OpenFeature](https://openfeature.dev) API, so flagd, LaunchDarkly, Unleash, Flagsmith and any other OpenFeature provider work unchanged.
+You roll out a change gradually (a new pricing model, a new approval path) and want the process model to follow your flag service instead of a redeployment: `${flag('new-pricing', false)}` in a gateway condition routes by the flag, per process instance. The plugin speaks the vendor-neutral [OpenFeature](https://openfeature.dev) API, so flagd, LaunchDarkly, Unleash, Flagsmith and any other OpenFeature provider work unchanged (the tests use the SDK's `InMemoryProvider`).
 
 - The type of the default selects the flag type: boolean, string, number, or object (a map or list).
 - Targeting: the business key is the targeting key; process definition key and id, process instance id, tenant id and the process variables you name are attributes of the evaluation context.
@@ -100,7 +100,7 @@ An integer default outside the 32-bit range is refused; write it with a decimal 
 | `businessKey`, `processDefinitionKey`, `processDefinitionId`, `processInstanceId`, `tenantId` | of the current execution, when set |
 | each name in `contextVariables` | the process variable of that name, when it exists; unset variables are left out of the context (the provider's rule decides what a missing attribute means) |
 
-A variable can carry boolean, string, integer, long, decimal (`Double`, `Float`, `BigDecimal`; sent as a double), date (sent as an instant), map or list values; maps and lists must reach the plugin as `java.util.Map` and `java.util.List` objects (for example a transient variable), their entries follow the same rules. A map key must be text: a map with any other key fails the command (`process variable 'v' is a map with a key that is not text: 1`), and so does any other type, with the variable named. Variables are read from the execution the expression runs in, including parent scopes. Outside an execution (no process instance) the context is empty.
+A variable can carry boolean, string, integer, long, decimal (`Double`, `Float`, `BigDecimal`; sent as a double), date (sent as an instant), map or list values; maps and lists must reach the plugin as `java.util.Map` and `java.util.List` objects (for example a transient variable), their entries follow the same rules. A map key must be text: a map with any other key fails the command (`process variable 'v' is a map with a key that is not text: 1`), and so does any other type, with the variable named. Variables are read from the execution the expression runs in, including parent scopes. Outside an execution (no process instance) and in a CMMN case execution the context is empty (no targeting key).
 
 ## Configuration
 
@@ -135,6 +135,8 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 | 2.1 | 2.1.x (latest patch) |
 | 2.2 | 2.2.x (latest patch) |
 
+The tests run with the OpenFeature Java SDK 1.23 and its `InMemoryProvider`.
+
 ## Example
 
 [`example/`](example/): a shop prices orders with a new model for customers in Germany first; the gateway follows the OpenFeature flag `new-pricing`, targeted by the process variable `country`, configured through the Spring Boot starter and run against PostgreSQL. From the extension's root: `cd plugins/feature-flags`, `docker compose -f example/compose.yaml up -d --wait`, `./mvnw install -Dmaven.test.skip`, `./mvnw -pl example spring-boot:run`, `./mvnw verify`.
@@ -164,6 +166,7 @@ The engine tests run embedded engines on H2 with OpenFeature's `InMemoryProvider
 - **One static function, one engine each.** A JUEL function is a static method, so it cannot hold per-engine state. It takes the engine configuration that the engine puts on the thread while a command runs (`Context`), scans its plugin list for the `FeatureFlagsPlugin` (unwrapping `CompositeProcessEnginePlugin`, in which the Spring Boot starter's registration arrives) and uses the evaluator that plugin instance holds. There is no static state and nothing is cached; the scan of a short list is cheap. A plugin instance serves one engine, and registering it twice in one configuration fails the engine start.
 - **Domain, not the global provider.** The client comes from `OpenFeatureAPI.getClient(domain)`; the plugin never sets the global default provider. If nobody bound a provider to the domain, a global default provider the application set is used by OpenFeature's own rules, so the engine starts when some provider is reachable for the domain and refuses to start when none is.
 - **Fallback.** The OpenFeature SDK returns the default on every failure. An error hook logs one `WARN` per failed evaluation with the cause; `ERROR` is not used because the engine continues by design.
+- **The fallback also covers an unknown flag and a type mismatch.** The issue names provider errors; OpenFeature's own semantics return the default with an error code (`FLAG_NOT_FOUND`, `TYPE_MISMATCH`) for these too, and the plugin follows them (best guess beyond the issue). The `WARN` with the cause is the signal that a flag silently fell back.
 - **Number flags** use OpenFeature's 32-bit integer and double evaluations; the type of the default picks one.
 - **Unset context variables** are omitted, not sent as null.
 - **Opt-in starter**, see Installation.

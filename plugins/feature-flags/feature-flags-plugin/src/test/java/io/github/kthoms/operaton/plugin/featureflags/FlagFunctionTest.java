@@ -19,7 +19,7 @@ import org.operaton.bpm.engine.ProcessEngineException;
 import org.operaton.bpm.engine.variable.VariableMap;
 import org.operaton.bpm.engine.variable.Variables;
 
-/** Round 1: the happy path. flag() routes a gateway on a real embedded engine, for every flag type. */
+/** The happy path: flag() routes a gateway on a real embedded engine, for every flag type. */
 class FlagFunctionTest {
 
     private final Engines engines = new Engines();
@@ -157,6 +157,17 @@ class FlagFunctionTest {
 
         assertThatThrownBy(() -> engine.getRuntimeService().startProcessInstanceByKey("big"))
                 .hasStackTraceContaining("32-bit");
+    }
+
+    /** Both ends of the 32-bit range are legal defaults, one past either end is refused. */
+    @Test
+    void the32BitBoundariesOfAnIntegerDefaultAreExact() {
+        ProcessEngine engine = engines.start(Engines.plugin(Engines.provider(Map.of())));
+
+        assertThat(route(engine, "${flag('k', 2147483647) == 2147483647}")).isEqualTo("yes");
+        assertThat(route(engine, "${flag('k', -2147483648) == -2147483648}")).isEqualTo("yes");
+        assertThatThrownBy(() -> route(engine, "${flag('k', 2147483648) > 1}")).hasStackTraceContaining("32-bit");
+        assertThatThrownBy(() -> route(engine, "${flag('k', -2147483649) < 1}")).hasStackTraceContaining("32-bit");
     }
 
     @Test

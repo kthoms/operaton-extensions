@@ -8,6 +8,8 @@ compatibility: [2.0, 2.1, 2.2]
 since: 2.2
 status: incubating
 operatonVersion: "2.2"
+technologies:
+  - { name: "OpenFeature Java SDK", version: "1.23", property: openfeature-sdk.version }
 tags:
   - { label: "Java", category: runtime }
   - { label: "OpenFeature", category: protocol }

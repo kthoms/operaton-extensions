@@ -5,10 +5,12 @@
 package io.github.kthoms.operaton.plugin.featureflags.example;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
 import org.junit.jupiter.api.Test;
 import org.operaton.bpm.engine.HistoryService;
+import org.operaton.bpm.engine.ProcessEngineException;
 import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.TaskService;
 import org.operaton.bpm.engine.task.Task;
@@ -78,12 +80,27 @@ class ExampleApplicationIT {
         String id = runtimeService
                 .startProcessInstanceByKey("order-pricing", "order-3")
                 .getId();
+        Task task = taskService.createTaskQuery().processInstanceId(id).singleResult();
 
-        assertThat(taskService
-                        .createTaskQuery()
-                        .processInstanceId(id)
-                        .singleResult()
-                        .getTaskDefinitionKey())
-                .isEqualTo("priceWithLegacyModel");
+        assertThat(task.getTaskDefinitionKey()).isEqualTo("priceWithLegacyModel");
+        finish(task);
+    }
+
+    /** A country the plugin cannot pass to the provider fails the start loudly and leaves no instance behind. */
+    @Test
+    void aCountryOfAnUnsupportedTypeFailsTheStartAndLeavesNoInstance() {
+        assertThatThrownBy(() -> runtimeService.startProcessInstanceByKey(
+                        "order-pricing",
+                        "order-4",
+                        Variables.createVariables()
+                                .putValueTyped("country", Variables.untypedValue(new StringBuilder("DE"), true))))
+                .isInstanceOf(ProcessEngineException.class)
+                .hasStackTraceContaining("process variable 'country'");
+
+        assertThat(runtimeService
+                        .createProcessInstanceQuery()
+                        .processInstanceBusinessKey("order-4")
+                        .count())
+                .isZero();
     }
 }

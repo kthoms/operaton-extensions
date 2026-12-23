@@ -27,7 +27,7 @@ import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.ProcessEngineException;
 import org.slf4j.LoggerFactory;
 
-/** Rounds 2 and 3: bad configuration, provider errors, a missing plugin, engines side by side. */
+/** Bad configuration, provider errors, a missing plugin, engines side by side. */
 class FlagFailureTest {
 
     private final Engines engines = new Engines();
@@ -83,9 +83,13 @@ class FlagFailureTest {
         Engines.deploy(engine, "unknown", Engines.gateway("unknown", "${flag('absent', true)}"));
         Engines.deploy(engine, "mismatch", Engines.gateway("mismatch", "${flag('s', true)}"));
 
-        engine.getRuntimeService().startProcessInstanceByKey("unknown");
-        engine.getRuntimeService().startProcessInstanceByKey("mismatch");
+        String unknown =
+                engine.getRuntimeService().startProcessInstanceByKey("unknown").getId();
+        String mismatch =
+                engine.getRuntimeService().startProcessInstanceByKey("mismatch").getId();
 
+        assertThat(Engines.activeTask(engine, unknown)).isEqualTo("yes");
+        assertThat(Engines.activeTask(engine, mismatch)).isEqualTo("yes");
         assertThat(log.list).hasSize(2);
         assertThat(log.list.get(0).getFormattedMessage()).contains("'absent'");
         assertThat(log.list.get(1).getFormattedMessage()).contains("'s'");
@@ -231,7 +235,8 @@ class FlagFailureTest {
      * new provider in the same domain fails and the message names the remedies; after OpenFeature's shutdown it
      * starts and evaluates through the new provider.
      */
-    // calls the global OpenFeatureAPI.shutdown(): safe only while test classes run sequentially (surefire's default here)
+    // calls the global OpenFeatureAPI.shutdown(): safe only while test classes run sequentially (surefire's default
+    // here)
     @Test
     void aProviderOfAClosedEngineStaysBoundAndTheMessageNamesTheRemedy() {
         FeatureFlagsPlugin first = Engines.plugin(Engines.provider(Map.of("tier", text("silver"))));
@@ -254,6 +259,53 @@ class FlagFailureTest {
         String id =
                 engine.getRuntimeService().startProcessInstanceByKey("route").getId();
         assertThat(Engines.activeTask(engine, id)).isEqualTo("yes");
+    }
+
+    /** The remedy "reuse the bound provider instance" of the refusal message: the same instance binds again. */
+    @Test
+    void theSameProviderInstanceCanBeBoundAgainByANewEngineOfTheSameDomain() {
+        InMemoryProvider shared = Engines.provider(Map.of("tier", text("gold")));
+        FeatureFlagsPlugin first = Engines.plugin(shared);
+        engines.start(first);
+        engines.close();
+
+        FeatureFlagsPlugin second = Engines.plugin(shared);
+        second.setDomain(first.getDomain());
+        ProcessEngine engine = engines.start(second);
+        Engines.deploy(engine, "route", Engines.gateway("route", "${flag('tier', 'x') == 'gold'}"));
+        String id =
+                engine.getRuntimeService().startProcessInstanceByKey("route").getId();
+
+        assertThat(Engines.activeTask(engine, id)).isEqualTo("yes");
+        assertThat(log.list).isEmpty();
+    }
+
+    /** bpm-platform.xml passes text only: the engine applies the properties with PropertyHelper. */
+    @Test
+    void thePropertiesOfABpmPlatformXmlConfigureAWorkingPlugin() {
+        FeatureFlagsPlugin plugin = new FeatureFlagsPlugin();
+        Map<String, String> properties = new java.util.LinkedHashMap<>();
+        properties.put("domain", "xml-" + java.util.UUID.randomUUID());
+        properties.put("providerClass", GoldProvider.class.getName());
+        properties.put("contextVariablesText", "country, tier");
+        org.operaton.bpm.container.impl.metadata.PropertyHelper.applyProperties(plugin, properties);
+
+        assertThat(plugin.getContextVariables()).containsExactly("country", "tier");
+        ProcessEngine engine = engines.start(plugin);
+        Engines.deploy(engine, "route", Engines.gateway("route", "${flag('tier', 'x') == 'gold'}"));
+        String id =
+                engine.getRuntimeService().startProcessInstanceByKey("route").getId();
+
+        assertThat(Engines.activeTask(engine, id)).isEqualTo("yes");
+        assertThat(log.list).isEmpty();
+    }
+
+    /** The function is only usable inside an engine command; 2.0/2.1 return null, 2.2 throws: one message. */
+    @Test
+    void flagOutsideAnEngineCommandFailsWithThePluginsOwnMessage() {
+        assertThatThrownBy(() -> EngineBinding.flag("k", true))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("feature-flags: flag('k', ...) was evaluated outside of an engine command");
     }
 
     @Test

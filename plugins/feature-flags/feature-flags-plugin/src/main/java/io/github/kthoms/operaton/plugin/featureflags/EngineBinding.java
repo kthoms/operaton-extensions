@@ -69,10 +69,15 @@ public final class EngineBinding {
      * @throws IllegalStateException outside an engine command, or in an engine without the plugin
      */
     public static Object flag(String key, Object defaultValue) {
-        ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
+        ProcessEngineConfigurationImpl configuration;
+        try {
+            configuration = Context.getProcessEngineConfiguration();
+        } catch (IllegalStateException noActiveCommand) {
+            // Operaton 2.2+ throws outside a command where 2.0 and 2.1 return null: one message for all minors
+            throw outsideCommand(key, noActiveCommand);
+        }
         if (configuration == null) {
-            throw new IllegalStateException(
-                    PREFIX + "flag('" + key + "', ...) was evaluated outside of an engine command");
+            throw outsideCommand(key, null);
         }
         List<FeatureFlagsPlugin> found = new ArrayList<>();
         collect(configuration.getProcessEnginePlugins(), found);
@@ -82,6 +87,11 @@ public final class EngineBinding {
         }
         ExecutionEntity execution = currentExecution();
         return found.get(0).evaluator().evaluate(key, defaultValue, execution, processDefinitionKey(execution));
+    }
+
+    private static IllegalStateException outsideCommand(String key, Throwable cause) {
+        return new IllegalStateException(
+                PREFIX + "flag('" + key + "', ...) was evaluated outside of an engine command", cause);
     }
 
     private static void collect(List<ProcessEnginePlugin> plugins, List<FeatureFlagsPlugin> into) {

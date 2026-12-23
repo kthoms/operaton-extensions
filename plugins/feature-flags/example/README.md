@@ -33,7 +33,8 @@ docker compose -f example/compose.yaml up -d --wait   # PostgreSQL :5432 (operat
 ## Walkthrough
 
 Happy path: start `order-pricing` with the variable `country` = `DE` (and any business key): the instance waits in "Price order with new pricing", assigned to alice. Start it with `country` = `US`: it waits in "Price order with legacy pricing", assigned to bob.
-Fallback path: start it without `country`: the provider's rule sees no country, the flag is off and the legacy task is created. The same happens, with a `WARN` in the log, if the flag service fails or the flag does not exist: the default `false` of the expression decides.
+Fallback path: start it without `country`: the provider's rule sees no country, the flag is off and the legacy task is created (the integration test finishes that instance). The same happens, with a `WARN` in the log, if the flag service fails or the flag does not exist: the default `false` of the expression decides (proven by the plugin's own tests with a failing provider; the example's in-memory provider cannot fail).
+Error path: a `country` value the plugin cannot pass to the provider (a transient variable holding an arbitrary Java object) fails the start with a `ProcessEngineException` that names `process variable 'country'`; the command rolls back and no instance exists.
 
 ## How it works
 
@@ -42,7 +43,7 @@ Fallback path: start it without `country`: the provider's rule sees no country, 
 | `order-pricing.bpmn`, flow `newFlow` | `${flag('new-pricing', false)}` |
 | `application.yaml` | `operaton.extensions.plugin.feature-flags.*`: enabled, domain, `context-variables: country` |
 | `FlagsConfiguration` | the `FeatureProvider` bean with the rule "country is DE" |
-| `ExampleApplicationIT` | the three scenarios above against PostgreSQL |
+| `ExampleApplicationIT` | the happy, fallback and error scenarios above against PostgreSQL |
 
 ## Run the tests
 

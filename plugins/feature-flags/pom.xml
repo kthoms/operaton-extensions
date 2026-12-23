@@ -24,6 +24,10 @@
     <module>example</module>
   </modules>
 
+  <properties>
+    <openfeature-sdk.version>1.23.0</openfeature-sdk.version>
+  </properties>
+
   <build>
     <plugins>
       <plugin>

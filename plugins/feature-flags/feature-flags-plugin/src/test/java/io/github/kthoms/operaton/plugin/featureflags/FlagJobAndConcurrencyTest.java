@@ -23,7 +23,7 @@ import org.operaton.bpm.engine.runtime.Job;
 import org.operaton.bpm.engine.variable.Variables;
 import org.operaton.bpm.model.bpmn.Bpmn;
 
-/** Round 3: flag() inside a job command, with a Long default and a Date context variable, and from several threads. */
+/** flag() inside a job command, with a Long default and a Date context variable, and from several threads. */
 class FlagJobAndConcurrencyTest {
 
     private final Engines engines = new Engines();
