@@ -32,7 +32,8 @@ class NotYetMappedTest {
     /** A type that got its real mapping while still listed fails registration, naming the stale entry. */
     @Test
     void aMappedTypeStillListedFailsNamingTheEntry() {
-        Bridge.toForeign(null, Permissions.class); // loads the registrations: Permissions is mapped
+        // loads the registrations (a null conversion returns before loading them): Permissions is mapped
+        Bridge.ensureRegistered();
         assertThatThrownBy(() -> HandwrittenRegistrations.registerPlaceholder(Permissions.class))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("stale NOT_YET_MAPPED entry " + Permissions.class.getName()

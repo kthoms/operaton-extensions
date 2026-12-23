@@ -133,9 +133,10 @@ class GeneratedFacadesTest {
         org.operaton.bpm.engine.ProcessEngine engine = TestEngines.inMemory("not-yet-mapped");
         try {
             org.cibseven.bpm.engine.ProcessEngine foreign = TestEngines.facade(engine);
-            org.assertj.core.api.Assertions.assertThatThrownBy(foreign::getProcessEngineConfiguration)
+            org.assertj.core.api.Assertions.assertThatThrownBy(
+                            () -> foreign.getManagementService().getTableMetaData("ACT_RE_PROCDEF"))
                     .isInstanceOf(UnsupportedOperationException.class)
-                    .hasMessageStartingWith(NOT_IMPLEMENTED + "ProcessEngineConfigurationImpl#<conversion from ");
+                    .hasMessageStartingWith(NOT_IMPLEMENTED + "TableMetaData#<conversion from ");
         } finally {
             engine.close();
         }
@@ -340,7 +341,11 @@ class GeneratedFacadesTest {
         try (Stream<Path> files = Files.walk(classes.resolve("org/cibseven"))) {
             for (Path file : files.filter(
                             f -> f.getParent().getFileName().toString().equals("bridge")
-                                    && f.getFileName().toString().endsWith("Facade.class"))
+                                    && f.getFileName().toString().endsWith("Facade.class")
+                                    // generated facades only: the hand-written ones (engine configuration and
+                                    // engine, abstract foreign classes) are covered by EngineFacadesTest
+                                    && Files.exists(GENERATED.resolve(
+                                            classes.relativize(f).toString().replace(".class", ".java"))))
                     .sorted()
                     .toList()) {
                 String name =

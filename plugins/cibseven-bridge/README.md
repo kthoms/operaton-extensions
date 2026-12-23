@@ -32,7 +32,9 @@ The Spring Boot starter is `cibseven-bridge-plugin-spring-boot-starter`, with th
 
 ## Usage
 
-Under construction.
+Under construction. Known limit so far: a CIB seven delegate or listener class named in `camunda:class` must be
+loadable when the process is deployed; a class that cannot be loaded then is left to Operaton, which fails at run
+time as it does for any class it cannot load.
 
 ## Configuration
 
@@ -93,22 +95,42 @@ The Operaton `impl` types production code uses (hand-written and generated, in `
 package. Almost all appear because the CIB seven API itself declares them (callbacks such as `ProcessEnginePlugin`,
 `BpmnParseListener`, `CommandContext`, the parse model): the bridge pairs each with Operaton's. The hand-written
 code adds `BuiltinExceptionCode` (the default error code), `EnsureUtil` (the `BpmnError` setters) and the typed value
-implementations (file and object values keep their state).
+implementations (file and object values keep their state). The engine wiring (`CibsevenBridgePlugin` and
+`cibsevenbridge.internal`) adds what swapping CIB seven delegates needs: the class-delegate and delegate-expression
+behaviours and listeners it subclasses or rebuilds (`ClassDelegate*`, `DelegateExpression*`,
+`ServiceTask*ActivityBehavior`, `CallActivityBehavior`), the parse model it reads (`BpmnParse` constants,
+`FieldDeclaration`, `FixedValue`, `TaskDefinition`, `CoreModelElement`, `UserTaskActivityBehavior`,
+`HumanTaskActivityBehavior`), `ClassDelegateUtil` and `ReflectUtil` (instantiating and loading delegate classes as the
+engine does), and `JuelExpressionManager` (its expression factory is wrapped so method expressions pass CIB seven
+arguments; the current factory is read from its protected `expressionFactory` field, which has no getter, by
+reflection; the engine fails to start, naming the field, where that read is refused).
 
-- `org.operaton.bpm.engine.impl.bpmn.parser`: `BpmnParseListener`
-- `org.operaton.bpm.engine.impl.cfg`: `ProcessEngineConfigurationImpl`, `ProcessEnginePlugin`
+- `org.operaton.bpm.engine.impl`: `ProcessEngineImpl`
+- `org.operaton.bpm.engine.impl.bpmn.behavior`: `CallActivityBehavior`, `ClassDelegateActivityBehavior`, `ServiceTaskDelegateExpressionActivityBehavior`, `ServiceTaskJavaDelegateActivityBehavior`, `UserTaskActivityBehavior`
+- `org.operaton.bpm.engine.impl.bpmn.listener`: `ClassDelegateExecutionListener`, `DelegateExpressionExecutionListener`
+- `org.operaton.bpm.engine.impl.bpmn.parser`: `BpmnParse`, `BpmnParseListener`, `FieldDeclaration`
+- `org.operaton.bpm.engine.impl.cfg`: `AbstractProcessEnginePlugin`, `ProcessEngineConfigurationImpl`, `ProcessEnginePlugin`
+- `org.operaton.bpm.engine.impl.cmmn.behavior`: `HumanTaskActivityBehavior`
+- `org.operaton.bpm.engine.impl.cmmn.listener`: `ClassDelegateCaseExecutionListener`, `DelegateExpressionCaseExecutionListener`
 - `org.operaton.bpm.engine.impl.cmmn.model`: `CmmnActivity`, `CmmnCaseDefinition`, `CmmnSentryDeclaration`
 - `org.operaton.bpm.engine.impl.cmmn.transformer`: `CmmnTransformListener`
+- `org.operaton.bpm.engine.impl.context`: `Context`
+- `org.operaton.bpm.engine.impl.core.model`: `CoreModelElement`
 - `org.operaton.bpm.engine.impl.core.variable.mapping`: `IoMapping`
+- `org.operaton.bpm.engine.impl.el`: `Expression`, `ExpressionManager`, `FixedValue`, `JuelExpressionManager`
 - `org.operaton.bpm.engine.impl.errorcode`: `BuiltinExceptionCode`
 - `org.operaton.bpm.engine.impl.event`: `EventHandler`
 - `org.operaton.bpm.engine.impl.identity`: `Authentication`, `ReadOnlyIdentityProvider`
-- `org.operaton.bpm.engine.impl.interceptor`: `Command`, `CommandContext`, `Session`, `SessionFactory`
+- `org.operaton.bpm.engine.impl.interceptor`: `Command`, `CommandContext`, `CommandExecutor`, `Session`, `SessionFactory`
 - `org.operaton.bpm.engine.impl.persistence.entity`: `EventSubscriptionEntity`, `ProcessDefinitionEntity`
+- `org.operaton.bpm.engine.impl.pvm.delegate`: `ActivityBehavior`, `ActivityExecution`
 - `org.operaton.bpm.engine.impl.pvm.process`: `ActivityImpl`, `ScopeImpl`, `TransitionImpl`
-- `org.operaton.bpm.engine.impl.util`: `EnsureUtil`
+- `org.operaton.bpm.engine.impl.task`: `TaskDefinition`
+- `org.operaton.bpm.engine.impl.task.listener`: `ClassDelegateTaskListener`, `DelegateExpressionTaskListener`
+- `org.operaton.bpm.engine.impl.util`: `ClassDelegateUtil`, `EnsureUtil`, `ReflectUtil`
 - `org.operaton.bpm.engine.impl.util.xml`: `Element`
 - `org.operaton.bpm.engine.impl.variable`: `VariableDeclaration`
+- `org.operaton.bpm.engine.impl.variable.listener`: `ClassDelegateCaseVariableListener`, `DelegateExpressionCaseVariableListener`
 - `org.operaton.bpm.engine.variable.impl.value`: `FileValueImpl`, `ObjectValueImpl`
 - `org.operaton.bpm.model.cmmn.impl.instance`: `CasePlanModel`
 

@@ -175,8 +175,11 @@ public final class Bridge {
         }
     }
 
-    /** Whether a mapping is registered for this foreign type (registration-time checks). */
-    static boolean isRegistered(Class<?> foreignType) {
+    /**
+     * Whether a mapping is registered for exactly this foreign type (registration-time checks, and the engine wiring's
+     * check whether a parameter of a foreign type can be converted). Does not load the registrations.
+     */
+    public static boolean isRegistered(Class<?> foreignType) {
         return BY_FOREIGN.containsKey(foreignType);
     }
 
@@ -319,12 +322,14 @@ public final class Bridge {
     }
 
     /**
-     * Loads the generated registrations once, thread-safe and idempotent. Also called by {@link Exceptions}.
+     * Loads the generated registrations once, thread-safe and idempotent. Also called by {@link Exceptions}, and by the
+     * engine plugin at {@code preInit}, so a broken registration fails the engine startup instead of the first
+     * conversion.
      *
      * @throws IllegalStateException if the generated class is present and its {@code registerAll()} failed (now or on
      *     an earlier call)
      */
-    static void ensureRegistered() {
+    public static void ensureRegistered() {
         if (registrationsLoaded) {
             return;
         }

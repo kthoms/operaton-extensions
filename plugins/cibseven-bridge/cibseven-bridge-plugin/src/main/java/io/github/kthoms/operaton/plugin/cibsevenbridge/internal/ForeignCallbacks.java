@@ -1,0 +1,147 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.plugin.cibsevenbridge.internal;
+
+import io.github.kthoms.operaton.plugin.cibsevenbridge.core.Bridge;
+import java.util.ArrayList;
+import java.util.List;
+import org.operaton.bpm.engine.ClassLoadingException;
+import org.operaton.bpm.engine.impl.bpmn.parser.FieldDeclaration;
+import org.operaton.bpm.engine.impl.util.ClassDelegateUtil;
+import org.operaton.bpm.engine.impl.util.ReflectUtil;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/** Recognizes CIB seven callbacks (delegates, listeners, variable mappings) and converts them to Operaton's. */
+final class ForeignCallbacks {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ForeignCallbacks.class);
+
+    /** Where a callback is used, with the CIB seven types Operaton accepts there, in Operaton's order. */
+    enum Kind {
+        ACTIVITY_BEHAVIOR(org.cibseven.bpm.engine.delegate.JavaDelegate.class),
+        EXECUTION_LISTENER(
+                org.cibseven.bpm.engine.delegate.ExecutionListener.class,
+                org.cibseven.bpm.engine.delegate.JavaDelegate.class),
+        TASK_LISTENER(org.cibseven.bpm.engine.delegate.TaskListener.class),
+        CASE_EXECUTION_LISTENER(org.cibseven.bpm.engine.delegate.CaseExecutionListener.class),
+        CASE_VARIABLE_LISTENER(org.cibseven.bpm.engine.delegate.CaseVariableListener.class),
+        VARIABLE_MAPPING(org.cibseven.bpm.engine.delegate.DelegateVariableMapping.class);
+
+        private final List<Class<?>> foreignTypes;
+
+        Kind(Class<?>... foreignTypes) {
+            this.foreignTypes = List.of(foreignTypes);
+        }
+
+        /** Whether the class implements one of this kind's CIB seven types. */
+        boolean matches(Class<?> type) {
+            for (Class<?> foreignType : foreignTypes) {
+                if (foreignType.isAssignableFrom(type)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    private ForeignCallbacks() {}
+
+    /**
+     * Whether {@code className}, loaded as the engine loads delegate classes ({@link ReflectUtil#loadClass}), implements
+     * a CIB seven type of {@code kind}. A class that cannot be loaded at deployment is left to Operaton (it fails or
+     * succeeds there exactly as without the bridge), logged at INFO naming the element.
+     */
+    static boolean isForeignClass(String className, Kind kind, String elementId) {
+        Class<?> type;
+        try {
+            type = ReflectUtil.loadClass(className);
+        } catch (ClassLoadingException notLoadable) {
+            LOG.info(
+                    "CIB seven bridge: class {} of element {} cannot be loaded at deployment, left to Operaton: {}",
+                    className,
+                    elementId,
+                    notLoadable.getMessage());
+            return false;
+        }
+        return kind.matches(type);
+    }
+
+    /** Whether the object implements any CIB seven interface or class (an {@code org.cibseven.} type). */
+    static boolean isForeign(Object value) {
+        if (value == null) {
+            return false;
+        }
+        for (Class<?> type = value.getClass(); type != null; type = type.getSuperclass()) {
+            if (type.getName().startsWith("org.cibseven.") || implementsForeign(type.getInterfaces())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean implementsForeign(Class<?>[] interfaces) {
+        for (Class<?> type : interfaces) {
+            if (type.getName().startsWith("org.cibseven.") || implementsForeign(type.getInterfaces())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The field declarations as a CIB seven object takes them: an Operaton {@code Expression} value becomes its CIB seven
+     * facade (the field or setter is typed with CIB seven's {@code Expression}); other values stay.
+     */
+    static List<FieldDeclaration> foreignFields(List<FieldDeclaration> fields) {
+        if (fields == null) {
+            return null;
+        }
+        List<FieldDeclaration> out = new ArrayList<>(fields.size());
+        for (FieldDeclaration field : fields) {
+            if (field.getValue() instanceof org.operaton.bpm.engine.delegate.Expression expression) {
+                out.add(new FieldDeclaration(
+                        field.getName(),
+                        org.cibseven.bpm.engine.delegate.Expression.class.getName(),
+                        Bridge.toForeign(expression, org.cibseven.bpm.engine.delegate.Expression.class)));
+            } else {
+                out.add(field);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Applies the field declarations to a delegate the way Operaton does ({@link ClassDelegateUtil}), converted to CIB
+     * seven expressions when the delegate is a CIB seven object.
+     */
+    static void applyFields(List<FieldDeclaration> fields, Object target) {
+        ClassDelegateUtil.applyFieldDeclaration(isForeign(target) ? foreignFields(fields) : fields, target);
+    }
+
+    /**
+     * Converts a CIB seven callback of {@code kind} to the Operaton callback it stands for; any other value (an Operaton
+     * delegate, {@code null}, an object of the wrong type) is returned as it is, for Operaton's own rules to handle.
+     */
+    static Object toOperaton(Object value, Kind kind) {
+        if (value == null || !kind.matches(value.getClass())) {
+            return value;
+        }
+        return switch (kind) {
+            case ACTIVITY_BEHAVIOR -> Bridge.toOperaton(value, org.operaton.bpm.engine.delegate.JavaDelegate.class);
+            case EXECUTION_LISTENER ->
+                value instanceof org.cibseven.bpm.engine.delegate.ExecutionListener
+                        ? Bridge.toOperaton(value, org.operaton.bpm.engine.delegate.ExecutionListener.class)
+                        : Bridge.toOperaton(value, org.operaton.bpm.engine.delegate.JavaDelegate.class);
+            case TASK_LISTENER -> Bridge.toOperaton(value, org.operaton.bpm.engine.delegate.TaskListener.class);
+            case CASE_EXECUTION_LISTENER ->
+                Bridge.toOperaton(value, org.operaton.bpm.engine.delegate.CaseExecutionListener.class);
+            case CASE_VARIABLE_LISTENER ->
+                new CaseVariableListenerAdapter((org.cibseven.bpm.engine.delegate.CaseVariableListener) value);
+            case VARIABLE_MAPPING ->
+                new DelegateVariableMappingAdapter((org.cibseven.bpm.engine.delegate.DelegateVariableMapping) value);
+        };
+    }
+}

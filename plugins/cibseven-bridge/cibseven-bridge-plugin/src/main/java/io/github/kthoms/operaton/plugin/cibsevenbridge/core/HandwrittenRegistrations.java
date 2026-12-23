@@ -57,8 +57,40 @@ public final class HandwrittenRegistrations {
                 org.operaton.bpm.engine.authorization.Resources.class,
                 o -> Resources.valueOf(((Enum<?>) o).name()),
                 f -> org.operaton.bpm.engine.authorization.Resources.valueOf(((Enum<?>) f).name()));
+        registerEngineFacades();
         // last: a type mapped above (or by the generated registrations) and still listed fails here, naming the entry
         registerNotYetMapped();
+    }
+
+    /**
+     * The hand-written engine classes with a bridge facade: the configuration ({@code ProcessEngineConfigurationImpl},
+     * which also serves a {@code ProcessEngineConfiguration} slot holding an Operaton {@code ProcessEngineConfigurationImpl},
+     * being the more specific mapping) and the engine ({@code ProcessEngineImpl}, likewise for a {@code ProcessEngine}
+     * slot). A CIB seven object of these classes that is not a facade cannot be built (their constructors throw
+     * {@link NotImplemented}), so the reverse direction only unwraps facades, which {@link Bridge} does before the
+     * function is reached.
+     */
+    private static void registerEngineFacades() {
+        Bridge.register(
+                org.cibseven.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl.class,
+                org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl.class,
+                o -> new org.cibseven.bpm.engine.impl.cfg.bridge.ProcessEngineConfigurationImplFacade(
+                        (org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl) o),
+                f -> {
+                    throw new IllegalStateException(
+                            "no bridge mapping from " + f.getClass().getName()
+                                    + " to an Operaton ProcessEngineConfigurationImpl: only the bridge facade converts");
+                });
+        Bridge.register(
+                org.cibseven.bpm.engine.impl.ProcessEngineImpl.class,
+                org.operaton.bpm.engine.impl.ProcessEngineImpl.class,
+                o -> new org.cibseven.bpm.engine.impl.bridge.ProcessEngineImplFacade(
+                        (org.operaton.bpm.engine.impl.ProcessEngineImpl) o),
+                f -> {
+                    throw new IllegalStateException(
+                            "no bridge mapping from " + f.getClass().getName()
+                                    + " to an Operaton ProcessEngineImpl: only the bridge facade converts");
+                });
     }
 
     /**
@@ -198,7 +230,6 @@ public final class HandwrittenRegistrations {
             org.cibseven.bpm.engine.management.TableMetaData.class,
             org.cibseven.bpm.engine.management.TablePage.class,
             org.cibseven.bpm.engine.repository.DiagramLayout.class,
-            org.cibseven.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl.class,
             org.cibseven.bpm.engine.impl.cmmn.model.CmmnActivity.class,
             org.cibseven.bpm.engine.impl.pvm.process.ActivityImpl.class,
             org.cibseven.bpm.engine.impl.pvm.process.ScopeImpl.class,
