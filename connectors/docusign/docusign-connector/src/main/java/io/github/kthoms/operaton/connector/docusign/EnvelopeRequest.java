@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.docusign;
 
 import io.github.kthoms.operaton.connector.docusign.internal.Json;
+import io.github.kthoms.operaton.connector.docusign.internal.Text;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -63,8 +64,8 @@ public record EnvelopeRequest(
             signer.tabs().forEach((label, value) -> {
                 requireText(label, "a tab label");
                 if (value == null) {
-                    throw new DocusignException("docusign: the value of tab '" + DocusignConnectHandler.sanitise(label)
-                            + "' must not be null");
+                    throw new DocusignException(
+                            "docusign: the value of tab '" + Text.clean(label, 100) + "' must not be null");
                 }
             });
         }
@@ -97,9 +98,8 @@ public record EnvelopeRequest(
             }
             for (Object key : map.keySet()) {
                 if (!List.of("roleName", "name", "email", "tabs").contains(String.valueOf(key))) {
-                    throw new DocusignException(
-                            "docusign: unknown signer field '" + DocusignConnectHandler.sanitise(String.valueOf(key))
-                                    + "'" + " (roleName, name, email, tabs)");
+                    throw new DocusignException("docusign: unknown signer field '"
+                            + Text.clean(String.valueOf(key), 100) + "'" + " (roleName, name, email, tabs)");
                 }
             }
             Map<String, String> tabs = new LinkedHashMap<>();

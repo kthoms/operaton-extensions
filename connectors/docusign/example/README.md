@@ -30,10 +30,12 @@ export DOCUSIGN_AUTH_HOST=localhost:8089 DOCUSIGN_ALLOWED_HOSTS=localhost DOCUSI
 # the Connect key has no default (the endpoint would accept a published key): the walkthrough below signs with this one
 export DOCUSIGN_CONNECT_HMAC_KEY=example-connect-key
 ./mvnw -pl example spring-boot:run
-# Cockpit / Tasklist: http://localhost:8080 (demo / demo)
+# Cockpit / Tasklist: http://localhost:8080/operaton/app/ (demo / demo)
 ```
 
 `allow-insecure-http` defaults to `false` in `application.yaml` (`DOCUSIGN_ALLOW_INSECURE_HTTP`), and so do the allowed hosts to DocuSign's own (`*.docusign.net,*.docusign.com`): only the local stand-in run above, and `ContractSigningIT` (which sets `allow-insecure-http=true` and `allowed-hosts=localhost` as test properties), switch to plain HTTP on localhost. With the flag on, the connector logs a warning at startup.
+
+If port 8080 (the application) or 5432 (PostgreSQL) is taken on your machine, set `SERVER_PORT` (for example `SERVER_PORT=8083`) and `SPRING_DATASOURCE_URL` (for example `jdbc:postgresql://localhost:55433/operaton`, with the compose file's port mapping changed to match) before `spring-boot:run`, and use that port in the URLs below.
 
 To use the DocuSign developer sandbox instead, skip the `docusign` service and the three stand-in variables, and set `DOCUSIGN_ACCOUNT_ID`, `DOCUSIGN_INTEGRATION_KEY`, `DOCUSIGN_USER_ID`, `DOCUSIGN_PRIVATE_KEY` and `DOCUSIGN_CONNECT_HMAC_KEY` (the defaults already point at `account-d.docusign.com` with TLS); Connect needs a public URL for `/operaton-docusign/connect` (a tunnel). Set `DOCUSIGN_CONNECT_HMAC_KEY` to a fresh secret first (the application does not start without it), and let the tunnel forward only `POST /operaton-docusign/connect`, never the web apps, `/engine-rest` or any other path: the example's `/engine-rest` is unauthenticated and Cockpit uses `demo`/`demo`, and the loopback binding does not protect what a tunnel publishes.
 
@@ -48,7 +50,7 @@ To use the DocuSign developer sandbox instead, skip the `docusign` service and t
        "signerName":{"value":"Jane Doe"},"signerEmail":{"value":"jane@example.test"},"amount":{"value":"1200.00"}}}'
    ```
 
-   After a moment the instance waits at the gateway with `docusignEnvelopeId` set (with the stand-in: `99999999-8888-7777-6666-555555555555`).
+   After a moment the instance waits at the gateway with `docusignEnvelopeId` set (with the stand-in: `99999999-8888-7777-6666-555555555555`). The stand-in always answers with this same envelope id, so every instance you start waits for the same one: keep **one** waiting instance when you post a valid event in step 2 (an event is correlated to every instance that waits for the id), and start a new one for each outcome you want to try.
 2. Play DocuSign Connect: sign an event with the HMAC key and post it.
 
    ```bash
@@ -59,7 +61,7 @@ To use the DocuSign developer sandbox instead, skip the `docusign` service and t
    ```
 
    The process downloads the document and ends as "Contract signed"; `docusignDocument` holds the PDF. With `envelope-declined` it ends as "Contract declined".
-3. Error path: change one character of the signature and post again: the endpoint answers 403 and the instance keeps waiting.
+3. Error path: start a second instance first (step 1; the one of step 2 has ended), then change one character of the signature and post again: the endpoint answers 403 (`invalid_signature`) and the instance keeps waiting.
 
 ## How it works
 

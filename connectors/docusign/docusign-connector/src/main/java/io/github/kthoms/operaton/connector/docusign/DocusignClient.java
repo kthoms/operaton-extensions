@@ -8,6 +8,7 @@ import io.github.kthoms.operaton.connector.docusign.internal.CallPasses;
 import io.github.kthoms.operaton.connector.docusign.internal.DocusignHttp;
 import io.github.kthoms.operaton.connector.docusign.internal.Json;
 import io.github.kthoms.operaton.connector.docusign.internal.Rsa;
+import io.github.kthoms.operaton.connector.docusign.internal.Text;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpRequest;
@@ -323,8 +324,7 @@ public final class DocusignClient {
     }
 
     private static String clean(String text) {
-        String c = text.replaceAll("\\p{Cntrl}", " ");
-        return c.length() > MESSAGE_LENGTH ? c.substring(0, MESSAGE_LENGTH) : c;
+        return Text.clean(text, MESSAGE_LENGTH);
     }
 
     private static String utf8(byte[] bytes) {

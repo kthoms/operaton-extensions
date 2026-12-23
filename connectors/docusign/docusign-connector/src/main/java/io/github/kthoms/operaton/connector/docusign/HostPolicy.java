@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.docusign;
 
+import io.github.kthoms.operaton.connector.docusign.internal.Text;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.List;
@@ -74,8 +75,8 @@ public final class HostPolicy {
         }
         String host = uri.getHost();
         if (host == null || !isAllowed(host)) {
-            throw new DocusignException("docusign: the host of " + what + " ('" + sanitise(host)
-                    + "') is not in allowed-hosts " + patterns);
+            throw new DocusignException("docusign: the host of " + what + " ('"
+                    + (host == null ? "none" : Text.clean(host, 100)) + "') is not in allowed-hosts " + patterns);
         }
         return uri;
     }
@@ -94,13 +95,5 @@ public final class HostPolicy {
             }
         }
         return false;
-    }
-
-    static String sanitise(String value) {
-        if (value == null) {
-            return "none";
-        }
-        String clean = value.replaceAll("\\p{Cntrl}", "_");
-        return clean.length() > 100 ? clean.substring(0, 100) : clean;
     }
 }

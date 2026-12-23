@@ -247,7 +247,11 @@ public class DocusignConfig {
         return retryDelay;
     }
 
-    /** The largest document the download operation accepts, in bytes, default 25 MiB. */
+    /**
+     * The largest document the download operation accepts, in bytes. Default 25 MiB (26214400); 1 to {@link
+     * #MAX_MAX_DOCUMENT_BYTES} (100 MiB), any other value stops the engine. The download is held in memory two to three
+     * times and stored in the engine's database: keep it small.
+     */
     public void setMaxDocumentBytes(long maxDocumentBytes) {
         this.maxDocumentBytes = maxDocumentBytes;
     }
@@ -275,8 +279,8 @@ public class DocusignConfig {
 
     /**
      * Replay window: a Connect delivery whose {@code generatedDateTime} is further from the clock is refused (403).
-     * Default 24 h, long enough for DocuSign's own redelivery after an outage; positive and at most {@link
-     * #MAX_CONNECT_TOLERANCE}. {@link Duration#ZERO} turns the check off, and is accepted only together with {@link
+     * A delivery dated more than 5 minutes in the future (clock skew) is refused as well. Default 24 h, long enough for
+     * DocuSign's own redelivery after an outage; positive and at most {@link #MAX_CONNECT_TOLERANCE} ({@code PT72H}). {@link Duration#ZERO} turns the check off, and is accepted only together with {@link
      * #setConnectAllowReplay connect.allow-replay=true}.
      */
     public void setConnectTolerance(Duration connectTolerance) {

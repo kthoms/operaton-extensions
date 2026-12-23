@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.docusign;
 
 import io.github.kthoms.operaton.connector.docusign.internal.Json;
+import io.github.kthoms.operaton.connector.docusign.internal.Text;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
@@ -195,7 +196,7 @@ public final class DocusignConnectHandler {
         }
         String status = EVENTS.get(name.toLowerCase(Locale.ROOT));
         if (status == null) {
-            return reply(200, "ignored", "event '" + sanitise(name) + "' is not correlated");
+            return reply(200, "ignored", "event '" + Text.clean(name, 100) + "' is not correlated");
         }
         if (envelopeId == null || !GUID.matcher(envelopeId).matches()) {
             return reply(400, "invalid_body", "data.envelopeId is missing or not a GUID");
@@ -213,7 +214,7 @@ public final class DocusignConnectHandler {
         if (!results.isEmpty()) {
             LOG.info(
                     "DocuSign {} of envelope {} correlated to {} execution(s)",
-                    sanitise(event),
+                    Text.clean(event, 100),
                     envelopeId,
                     results.size());
             return reply(200, "correlated", results.size() + " execution(s)");
@@ -239,7 +240,7 @@ public final class DocusignConnectHandler {
         if (holders.isEmpty()) {
             LOG.warn(
                     "DocuSign {} of envelope {}: no process instance holds this envelope id; DocuSign redelivers it",
-                    sanitise(event),
+                    Text.clean(event, 100),
                     envelopeId);
             return reply(404, "unknown_envelope", "no process instance waits for this envelope");
         }
@@ -254,14 +255,14 @@ public final class DocusignConnectHandler {
             LOG.warn(
                     "DocuSign {} of envelope {}: {} running process instance(s) hold this envelope id below the process"
                             + " instance scope and none waits for it; answered 404 so that DocuSign redelivers it",
-                    sanitise(event),
+                    Text.clean(event, 100),
                     envelopeId,
                     unfinished);
             return reply(404, "not_waiting", "a running process instance holds this envelope but does not wait yet");
         }
         LOG.info(
                 "DocuSign {} of envelope {}: the process instance(s) holding it have ended (late or duplicate event)",
-                sanitise(event),
+                Text.clean(event, 100),
                 envelopeId);
         return reply(200, "duplicate", "the process instances of this envelope have ended");
     }
@@ -285,7 +286,7 @@ public final class DocusignConnectHandler {
         if (correlated.containsAll(running)) {
             LOG.info(
                     "DocuSign {} of envelope {}: already correlated to the running process instance(s) {} (duplicate)",
-                    sanitise(event),
+                    Text.clean(event, 100),
                     envelopeId,
                     running);
             return reply(200, "duplicate", "already correlated");
@@ -300,7 +301,7 @@ public final class DocusignConnectHandler {
             LOG.warn(
                     "DocuSign {} of envelope {}: the running process instance(s) {} wait for other DocuSign events of"
                             + " this envelope, not for '{}{}'; acknowledged without correlation",
-                    sanitise(event),
+                    Text.clean(event, 100),
                     envelopeId,
                     pending,
                     messagePrefix,
@@ -310,7 +311,7 @@ public final class DocusignConnectHandler {
         LOG.warn(
                 "DocuSign {} of envelope {}: the running process instance(s) {} hold this envelope id but none waits at"
                         + " the catch event yet; answered 404 so that DocuSign redelivers it",
-                sanitise(event),
+                Text.clean(event, 100),
                 envelopeId,
                 pending);
         return reply(404, "not_waiting", "a running process instance holds this envelope but does not wait yet");
@@ -393,12 +394,6 @@ public final class DocusignConnectHandler {
         } catch (DateTimeParseException e) {
             return null;
         }
-    }
-
-    /** Control characters replaced and cut to 100 characters: for text from outside in a message or a log line. */
-    static String sanitise(String value) {
-        String clean = value.replaceAll("\\p{Cntrl}", "_");
-        return clean.length() > 100 ? clean.substring(0, 100) : clean;
     }
 
     private static Response reply(int status, String result, String detail) {

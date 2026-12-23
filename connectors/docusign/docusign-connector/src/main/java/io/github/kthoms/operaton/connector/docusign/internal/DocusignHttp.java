@@ -111,8 +111,7 @@ public final class DocusignHttp {
 
     /** The first line of the message, cut: a message from the network stack must not flood or forge a log line. */
     private static String oneLine(Throwable t) {
-        String m = t.getMessage() == null ? "" : t.getMessage().replaceAll("\\p{Cntrl}", " ");
-        return m.length() > 200 ? m.substring(0, 200) : m;
+        return t.getMessage() == null ? "" : Text.clean(t.getMessage(), 200);
     }
 
     /**
