@@ -29,7 +29,7 @@
     <postgresql.version>42.7.15</postgresql.version>
     <!-- One Jackson for the tests: Testcontainers brings an older jackson-annotations than the engine's FEEL
          implementation needs; the plugin itself does not use Jackson -->
-    <jackson.version>2.23.0</jackson.version>
+    <jackson.version>2.23.1</jackson.version>
   </properties>
 
   <build>
