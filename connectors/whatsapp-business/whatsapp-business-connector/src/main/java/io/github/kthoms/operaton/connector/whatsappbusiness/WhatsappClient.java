@@ -15,6 +15,9 @@ import java.net.http.HttpTimeoutException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -79,8 +82,9 @@ public final class WhatsappClient {
     private static void warnOnInsecureHttp(WhatsappBusinessConfig config) {
         URI uri = URI.create(config.getBaseUrl().strip());
         String host = uri.getHost();
-        boolean loopback = host.equalsIgnoreCase("localhost") || host.equals("127.0.0.1") || host.equals("[::1]");
-        if (config.isAllowInsecureHttp() && "http".equalsIgnoreCase(uri.getScheme()) && !loopback) {
+        if (config.isAllowInsecureHttp()
+                && "http".equalsIgnoreCase(uri.getScheme())
+                && !WhatsappBusinessConfig.isLoopback(host)) {
             LOG.warn(
                     "WhatsApp Business: allow-insecure-http is set and base-url {} is plain http to a host that is not"
                             + " a loopback address; the access token and the messages travel unencrypted",
@@ -248,17 +252,34 @@ public final class WhatsappClient {
         }
     }
 
+    /**
+     * The wait the API asked for ({@code Retry-After}: integer seconds or an HTTP date, RFC 9110 section 10.2.3), or
+     * {@code null} when absent or unusable. A negative or unparseable value is logged at WARN and ignored (the
+     * configured retry delay applies); an HTTP date in the past is zero.
+     */
     private static Duration retryAfter(HttpResponse<?> response) {
         String value = response.headers().firstValue("Retry-After").orElse(null);
         if (value == null) {
             return null;
         }
+        String text = value.strip();
         try {
-            long seconds = Long.parseLong(value.strip());
-            return seconds < 0 ? null : Duration.ofSeconds(seconds);
-        } catch (NumberFormatException e) {
-            LOG.debug("WhatsApp Business: Retry-After is not a number of seconds and is ignored");
-            return null;
+            long seconds = Long.parseLong(text);
+            if (seconds < 0) {
+                LOG.warn("WhatsApp Business: Retry-After is negative and is ignored; using retry-delay");
+                return null;
+            }
+            return Duration.ofSeconds(seconds);
+        } catch (NumberFormatException notSeconds) {
+            try {
+                Duration until = Duration.between(
+                        ZonedDateTime.now(), ZonedDateTime.parse(text, DateTimeFormatter.RFC_1123_DATE_TIME));
+                return until.isNegative() ? Duration.ZERO : until;
+            } catch (DateTimeParseException notDate) {
+                LOG.warn("WhatsApp Business: Retry-After is neither a number of seconds nor an HTTP date and is"
+                        + " ignored; using retry-delay");
+                return null;
+            }
         }
     }
 

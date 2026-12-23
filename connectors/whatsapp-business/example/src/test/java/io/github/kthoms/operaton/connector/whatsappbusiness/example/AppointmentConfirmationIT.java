@@ -4,9 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.whatsappbusiness.example;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
-import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -96,14 +94,8 @@ class AppointmentConfirmationIT {
 
     @BeforeEach
     void graphAcceptsMessages() {
-        GRAPH.resetAll();
-        GRAPH.stubFor(post(urlEqualTo(SEND))
-                .willReturn(aResponse()
-                        .withStatus(200)
-                        .withHeader("Content-Type", "application/json")
-                        .withBody("{\"messaging_product\":\"whatsapp\",\"contacts\":[{\"input\":\"" + MOBILE
-                                + "\",\"wa_id\":\"" + MOBILE + "\"}],\"messages\":[{\"id\":\"wamid.IT0001\","
-                                + "\"message_status\":\"accepted\"}]}")));
+        // the answers come from the mappings under wiremock/mappings, the same files the compose file mounts
+        GRAPH.resetRequests();
     }
 
     @Test
@@ -118,8 +110,8 @@ class AppointmentConfirmationIT {
                            {"type":"button","sub_type":"quick_reply","index":"0","parameters":[{"type":"payload","payload":"confirm"}]},
                            {"type":"button","sub_type":"quick_reply","index":"1","parameters":[{"type":"payload","payload":"cancel"}]}]}}
                         """, true, true)));
-        assertThat(runtimeService.getVariable(instance.getId(), "whatsappMessageId"))
-                .isEqualTo("wamid.IT0001");
+        assertThat((String) runtimeService.getVariable(instance.getId(), "whatsappMessageId"))
+                .startsWith("wamid.");
         assertThat(runtimeService.getVariable(instance.getId(), "whatsappContact"))
                 .isEqualTo(MOBILE);
 
@@ -203,13 +195,6 @@ class AppointmentConfirmationIT {
 
     @Test
     void aRecipientTheApiRefusesFailsTheStartWithTheErrorKind() {
-        GRAPH.stubFor(post(urlEqualTo(SEND))
-                .willReturn(aResponse()
-                        .withStatus(400)
-                        .withHeader("Content-Type", "application/json")
-                        .withBody("{\"error\":{\"message\":\"Recipient phone number not in allowed list\","
-                                + "\"type\":\"OAuthException\",\"code\":131030,\"fbtrace_id\":\"AbC123\"}}")));
-
         assertThatThrownBy(() -> confirmations.ask("A-1004", "Lee", "+4915100000000", "Fri 12 Dec, 08:00"))
                 .hasStackTraceContaining("RECIPIENT")
                 .hasStackTraceContaining("Recipient phone number not in allowed list");

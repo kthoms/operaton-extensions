@@ -355,6 +355,147 @@ class SendEngineTest extends AbstractWhatsappTest {
         wiremock.verify(1, postRequestedFor(urlEqualTo(SEND_PATH)));
     }
 
+    // ---- Retry-After as an HTTP date, and unusable values (CFG-11) ------------------------------------------------
+
+    private static String httpDateIn(Duration ahead) {
+        return java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME.format(
+                java.time.ZonedDateTime.now(java.time.ZoneOffset.UTC).plus(ahead));
+    }
+
+    private WhatsappApiException sendWith(WhatsappBusinessConfig config, List<Duration> slept) {
+        WhatsappClient client = new WhatsappClient(config, slept::add);
+        Throwable t = catchThrowable(() -> client.send(Map.of(
+                "messaging_product", "whatsapp", "to", Fixtures.PHONE, "type", "text", "text", Map.of("body", "x"))));
+        assertThat(t).isInstanceOf(WhatsappApiException.class);
+        return (WhatsappApiException) t;
+    }
+
+    @Test
+    void retryAfterAsAnHttpDateOverMaxRetryWaitFailsAtOnce() {
+        WhatsappBusinessConfig config = fast();
+        config.setMaxRetryWait(Duration.ofSeconds(1));
+        wiremock.stubFor(sendRequest()
+                .willReturn(graphError(429, 130429, "slow down")
+                        .withHeader("Retry-After", httpDateIn(Duration.ofSeconds(30)))));
+        List<Duration> slept = new java.util.ArrayList<>();
+
+        WhatsappApiException e = sendWith(config, slept);
+
+        assertThat(e.kind()).isEqualTo(WhatsappErrorKind.RATE_LIMITED);
+        assertThat(e.getMessage()).contains("more than max-retry-wait PT1S");
+        assertThat(slept).isEmpty();
+        wiremock.verify(1, postRequestedFor(urlEqualTo(SEND_PATH)));
+    }
+
+    @Test
+    void retryAfterAsAnHttpDateWithinMaxRetryWaitIsWaitedFor() {
+        WhatsappBusinessConfig config = fast();
+        config.setMaxRetryWait(Duration.ofSeconds(60));
+        config.setMaxCallDuration(Duration.ofMinutes(5));
+        wiremock.stubFor(sendRequest()
+                .inScenario("date")
+                .whenScenarioStateIs(Scenario.STARTED)
+                .willReturn(graphError(429, 130429, "slow down")
+                        .withHeader("Retry-After", httpDateIn(Duration.ofSeconds(20))))
+                .willSetStateTo("second"));
+        wiremock.stubFor(sendRequest()
+                .inScenario("date")
+                .whenScenarioStateIs("second")
+                .willReturn(accepted("wamid.DATE", Fixtures.PHONE)));
+        List<Duration> slept = new java.util.ArrayList<>();
+
+        SendResult result = new WhatsappClient(config, slept::add)
+                .send(Map.of(
+                        "messaging_product",
+                        "whatsapp",
+                        "to",
+                        Fixtures.PHONE,
+                        "type",
+                        "text",
+                        "text",
+                        Map.of("body", "x")));
+
+        assertThat(result.messageId()).isEqualTo("wamid.DATE");
+        assertThat(slept).hasSize(1);
+        assertThat(slept.get(0)).isBetween(Duration.ofSeconds(15), Duration.ofSeconds(20));
+        wiremock.verify(2, postRequestedFor(urlEqualTo(SEND_PATH)));
+    }
+
+    @Test
+    void retryAfterInThePastOrUnusableIsWarnedAndUsesRetryDelay() {
+        WhatsappBusinessConfig config = fast();
+        config.setRetryDelay(Duration.ofMillis(7));
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(WhatsappClient.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            for (String garbage : new String[] {"soon", "-5"}) {
+                appender.list.clear();
+                wiremock.resetAll();
+                wiremock.stubFor(sendRequest()
+                        .inScenario("garbage-" + garbage)
+                        .whenScenarioStateIs(Scenario.STARTED)
+                        .willReturn(graphError(429, 130429, "slow down").withHeader("Retry-After", garbage))
+                        .willSetStateTo("second"));
+                wiremock.stubFor(sendRequest()
+                        .inScenario("garbage-" + garbage)
+                        .whenScenarioStateIs("second")
+                        .willReturn(accepted("wamid.G", Fixtures.PHONE)));
+                List<Duration> slept = new java.util.ArrayList<>();
+
+                SendResult result = new WhatsappClient(config, slept::add)
+                        .send(Map.of(
+                                "messaging_product",
+                                "whatsapp",
+                                "to",
+                                Fixtures.PHONE,
+                                "type",
+                                "text",
+                                "text",
+                                Map.of("body", "x")));
+
+                assertThat(result.messageId()).isEqualTo("wamid.G");
+                assertThat(slept).as(garbage).containsExactly(Duration.ofMillis(7));
+                assertThat(appender.list)
+                        .filteredOn(e -> e.getLevel() == ch.qos.logback.classic.Level.WARN
+                                && e.getFormattedMessage().contains("Retry-After"))
+                        .as(garbage)
+                        .hasSize(1);
+            }
+
+            // a date in the past is zero, not an error and not retry-delay
+            appender.list.clear();
+            wiremock.resetAll();
+            wiremock.stubFor(sendRequest()
+                    .inScenario("past")
+                    .whenScenarioStateIs(Scenario.STARTED)
+                    .willReturn(graphError(429, 130429, "slow down")
+                            .withHeader("Retry-After", httpDateIn(Duration.ofSeconds(-60))))
+                    .willSetStateTo("second"));
+            wiremock.stubFor(sendRequest()
+                    .inScenario("past")
+                    .whenScenarioStateIs("second")
+                    .willReturn(accepted("wamid.P", Fixtures.PHONE)));
+            List<Duration> slept = new java.util.ArrayList<>();
+            new WhatsappClient(config, slept::add)
+                    .send(Map.of(
+                            "messaging_product",
+                            "whatsapp",
+                            "to",
+                            Fixtures.PHONE,
+                            "type",
+                            "text",
+                            "text",
+                            Map.of("body", "x")));
+            assertThat(slept).containsExactly(Duration.ZERO);
+        } finally {
+            logger.detachAppender(appender);
+        }
+    }
+
     @Test
     void persistentRateLimitFailsAfterMaxRetries() {
         WhatsappBusinessConfig config = fast();
