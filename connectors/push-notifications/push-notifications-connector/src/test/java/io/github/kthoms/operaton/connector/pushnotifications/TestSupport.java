@@ -104,7 +104,7 @@ public final class TestSupport {
         return config;
     }
 
-    /** A WireMock server on a random port that also speaks cleartext HTTP/2 (APNs needs it). */
+    /** A WireMock server on a random port; it speaks HTTP/1.1 over cleartext here, not HTTP/2 (see ApnsProvider#requireHttp2). */
     public static WireMockServer wireMock() {
         return startServer();
     }
@@ -125,6 +125,14 @@ public final class TestSupport {
                 server.start();
                 return server;
             } catch (RuntimeException e) {
+                try {
+                    server.stop();
+                } catch (RuntimeException stopFailure) {
+                    e.addSuppressed(stopFailure);
+                }
+                if (last != null) {
+                    e.addSuppressed(last);
+                }
                 last = e;
             }
         }

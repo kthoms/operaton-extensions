@@ -36,8 +36,13 @@ class PushNotificationsAutoConfigurationTest {
 
     private static final String PREFIX = PushNotificationsProperties.PREFIX + ".";
 
-    private final ApplicationContextRunner runner = new ApplicationContextRunner()
+    /** No properties at all: the tests that name their own providers start from it. */
+    private final ApplicationContextRunner bareRunner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(PushNotificationsAutoConfiguration.class));
+
+    /** One valid provider, which the registry now requires. */
+    private final ApplicationContextRunner runner = bareRunner.withPropertyValues(
+            PREFIX + "providers.base.provider=fcm", PREFIX + "providers.base.service-account-json=" + serviceAccount());
 
     @Test
     void registersThePluginByDefault() {
@@ -47,6 +52,19 @@ class PushNotificationsAutoConfigurationTest {
             assertThat(context.getBean(PushNotificationsProperties.class).isEnabled())
                     .isTrue();
         });
+    }
+
+    @Test
+    void noProviderAtAllStopsTheStartup() {
+        bareRunner.run(context ->
+                assertThat(context).hasFailed().getFailure().hasStackTraceContaining("No push provider is configured"));
+    }
+
+    @Test
+    void noProviderIsNeededWhenTheStarterIsSwitchedOff() {
+        bareRunner
+                .withPropertyValues(PREFIX + "enabled=false")
+                .run(context -> assertThat(context).hasNotFailed());
     }
 
     @Test
@@ -136,7 +154,8 @@ class PushNotificationsAutoConfigurationTest {
     void bindsEveryProviderProperty() {
         String apns = PREFIX + "providers.ios.";
         String fcm = PREFIX + "providers.android.";
-        runner.withPropertyValues(
+        bareRunner
+                .withPropertyValues(
                         PREFIX + "default-config=ios",
                         apns + "provider=apns",
                         apns + "private-key=" + pem(ecKey()),
@@ -193,7 +212,8 @@ class PushNotificationsAutoConfigurationTest {
 
     @Test
     void anInvalidProviderStopsTheStartupNamingThePropertyAndNotTheSecret() {
-        runner.withPropertyValues(
+        bareRunner
+                .withPropertyValues(
                         PREFIX + "providers.ios.provider=apns",
                         PREFIX + "providers.ios.private-key=super-secret-value",
                         PREFIX + "providers.ios.key-id=bad")
@@ -207,13 +227,15 @@ class PushNotificationsAutoConfigurationTest {
 
     @Test
     void aTimeoutThatIsNoDurationFailsTheStartup() {
-        runner.withPropertyValues(PREFIX + "providers.ios.request-timeout=soon")
+        bareRunner
+                .withPropertyValues(PREFIX + "providers.ios.request-timeout=soon")
                 .run(context -> assertThat(context).hasFailed());
     }
 
     @Test
     void theAutoConfiguredPluginHandsTheConfiguredProviderToAnEngine() {
-        runner.withPropertyValues(
+        bareRunner
+                .withPropertyValues(
                         PREFIX + "providers.ios.provider=apns",
                         PREFIX + "providers.ios.private-key=" + pem(ecKey()),
                         PREFIX + "providers.ios.key-id=ABC123DEFG",

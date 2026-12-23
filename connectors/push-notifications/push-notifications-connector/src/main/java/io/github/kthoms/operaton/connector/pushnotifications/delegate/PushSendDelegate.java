@@ -25,7 +25,8 @@ import org.operaton.bpm.engine.delegate.JavaDelegate;
  *
  * <p>Only the parameters of the operation are read from the local variables; other local variables belong to the
  * modeller and are left alone, except those whose name is a credential or an endpoint ({@code token}, {@code
- * password}, {@code secret}, {@code url}, and the names of the provider settings): those are refused, because such
+ * password}, {@code secret}, {@code url}, and the names of the provider settings, compared case-insensitively and
+ * without {@code -} and {@code _}): those are refused, because such
  * values are configuration, never call input.
  *
  * <p>Stateless, so safe as a singleton bean or when instantiated per class name.
@@ -66,7 +67,8 @@ public class PushSendDelegate implements JavaDelegate {
     public void execute(DelegateExecution execution) {
         Map<String, Object> locals = execution.getVariablesLocal();
         for (String name : locals.keySet()) {
-            if (REFUSED.contains(name.toLowerCase(Locale.ROOT))) {
+            // private_key, private-key, PrivateKey and privatekey are the same name
+            if (REFUSED.contains(name.replaceAll("[-_]", "").toLowerCase(Locale.ROOT))) {
                 throw new PushNotificationsException("The local variable '" + name
                         + "' of the push task is a credential or endpoint name; these are configuration"
                         + " (operaton.extensions.connector.push-notifications), never call input: rename the variable");

@@ -42,6 +42,8 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** FCM HTTP v1 against a protocol-level stub (WireMock): the OAuth2 grant, the send and every documented answer. */
 class FcmProviderTest {
@@ -409,6 +411,29 @@ class FcmProviderTest {
         assertThat(result.messageId()).isNull();
     }
 
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "{\"access_token\":\"ya29.secret-token\"}",
+                "{\"access_token\":\"ya29.secret-token\",\"expires_in\":0}",
+                "{\"access_token\":\"ya29.secret-token\",\"expires_in\":-5}",
+                "{\"access_token\":\"ya29.secret-token\",\"expires_in\":\"3600\"}"
+            })
+    void anOAuthAnswerWithoutAPositiveExpiresInFailsWithoutTheToken(String answer) {
+        wireMock.stubFor(post(urlEqualTo("/token"))
+                .willReturn(aResponse().withStatus(200).withBody(answer)));
+
+        assertThatThrownBy(() -> provider().send(message(TOKEN), TOKEN, budget()))
+                .isInstanceOfSatisfying(PushSendException.class, e -> {
+                    assertThat(e.isRetryable()).isFalse();
+                    assertThat(e.getMessage())
+                            .isEqualTo("The OAuth2 token answer for push provider configuration 'fcm'"
+                                    + " has no positive expires_in")
+                            .doesNotContain("ya29");
+                });
+        assertThat(wireMock.findAll(postRequestedFor(urlEqualTo(SEND)))).isEmpty();
+    }
+
     @Test
     void aRejectedOAuthRequestFailsWithoutKeyMaterial() {
         wireMock.stubFor(post(urlEqualTo("/token"))
@@ -611,14 +636,12 @@ class FcmProviderTest {
     }
 
     /** Waits until the stub has the OAuth2 request in hand (it answers it only after its fixed delay). */
-    private static void awaitTokenRequest() throws InterruptedException {
-        long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
-        while (wireMock.getAllServeEvents().isEmpty()) {
-            if (System.nanoTime() > deadline) {
-                throw new AssertionError("the token request never reached the stub");
-            }
-            Thread.sleep(20);
-        }
+    private static void awaitTokenRequest() {
+        org.awaitility.Awaitility.await()
+                .atMost(Duration.ofSeconds(5))
+                .pollInterval(Duration.ofMillis(20))
+                .alias("the token request reaches the stub")
+                .until(() -> !wireMock.getAllServeEvents().isEmpty());
     }
 
     private void stubSendError(int status, String body) {

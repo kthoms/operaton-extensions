@@ -4,9 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.pushnotifications.example;
 
-import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
-import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -36,7 +34,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * The shipment notification end to end against PostgreSQL: WireMock plays FCM and Google's OAuth2 endpoint (there is no
- * FCM emulator), the job executor runs the notification after the engine transaction commits.
+ * FCM emulator) with the mappings of {@code example/wiremock/mappings}: {@code stale-*} devices are unregistered,
+ * {@code rate-*} devices are rate limited, every other device is accepted. The job executor runs the notification after
+ * the engine transaction commits.
  */
 @SpringBootTest
 @Testcontainers
@@ -46,7 +46,6 @@ class OrderShippedIT {
     static final WireMockServer FCM = TestSupport.startServer();
 
     static {
-        FCM.start();
         Runtime.getRuntime().addShutdownHook(new Thread(FCM::stop));
     }
 
@@ -77,18 +76,10 @@ class OrderShippedIT {
     ManagementService managementService;
 
     @BeforeEach
-    void fcmAcceptsNotifications() {
-        FCM.resetAll();
-        FCM.stubFor(post(urlEqualTo("/token"))
-                .willReturn(aResponse()
-                        .withStatus(200)
-                        .withHeader("Content-Type", "application/json")
-                        .withBody("{\"access_token\":\"ya29.it\",\"expires_in\":3600}")));
-        FCM.stubFor(post(urlEqualTo(SEND))
-                .willReturn(aResponse()
-                        .withStatus(200)
-                        .withHeader("Content-Type", "application/json")
-                        .withBody("{\"name\":\"projects/demo-project/messages/0:1\"}")));
+    void fcmAnswersLikeTheMappingsOfTheExample() {
+        // the stubs are the files of example/wiremock/mappings, the same ones the offline demo mounts into WireMock
+        FCM.resetRequests();
+        FCM.resetToDefaultMappings();
     }
 
     @Test
@@ -96,13 +87,6 @@ class OrderShippedIT {
         deviceTokens.register("carla", "phone-carla");
         deviceTokens.register("carla", "stale-tablet-carla");
         deviceTokens.register("carla", "watch-carla");
-        FCM.stubFor(post(urlEqualTo(SEND))
-                .withRequestBody(matchingJsonPath("$.message[?(@.token == 'stale-tablet-carla')]"))
-                .willReturn(aResponse()
-                        .withStatus(404)
-                        .withBody("{\"error\":{\"status\":\"NOT_FOUND\",\"details\":[{\"@type\":\"type.googleapis.com/"
-                                + "google.firebase.fcm.v1.FcmError\",\"errorCode\":\"UNREGISTERED\"}]}}")));
-
         ProcessInstance instance = shipments.shipped("A-1001", "carla");
 
         await().atMost(Duration.ofSeconds(30))
@@ -151,12 +135,7 @@ class OrderShippedIT {
 
     @Test
     void aRateLimitedProviderFailsTheJobAndTheRetryCycleWaitsBeforeTheNextAttempt() {
-        deviceTokens.register("erik", "phone-erik");
-        FCM.stubFor(post(urlEqualTo(SEND))
-                .willReturn(aResponse()
-                        .withStatus(429)
-                        .withHeader("Retry-After", "120")
-                        .withBody("{}")));
+        deviceTokens.register("erik", "rate-limited-erik");
 
         ProcessInstance instance = shipments.shipped("A-1003", "erik");
 
@@ -182,8 +161,8 @@ class OrderShippedIT {
                         .count())
                 .as("no incident while retries are left")
                 .isZero();
-        assertThat(deviceTokens.of("erik")).containsExactly("phone-erik");
-        FCM.verify(1, requestsTo("phone-erik"));
+        assertThat(deviceTokens.of("erik")).containsExactly("rate-limited-erik");
+        FCM.verify(1, requestsTo("rate-limited-erik"));
     }
 
     private Object variable(ProcessInstance instance, String name) {

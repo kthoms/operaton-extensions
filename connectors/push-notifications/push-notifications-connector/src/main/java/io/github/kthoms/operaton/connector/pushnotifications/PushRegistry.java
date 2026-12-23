@@ -33,21 +33,25 @@ public final class PushRegistry {
     private final String defaultConfig;
 
     /** A registry that waits with {@link Sleeper#real()} and reads the system clock. */
-    public PushRegistry(Map<String, PushProviderConfig> configs, String defaultConfig) {
-        this(configs, defaultConfig, Clock.systemUTC(), Sleeper.real());
+    public PushRegistry(Map<String, PushProviderConfig> providers, String defaultConfig) {
+        this(providers, defaultConfig, Clock.systemUTC(), Sleeper.real());
     }
 
     /**
      * Validates every configuration and reads its credentials.
      *
      * @param defaultConfig the configuration used when a call names none and more than one exists, or {@code null}
-     * @throws PushNotificationsException for an invalid configuration
+     * @throws PushNotificationsException for an invalid configuration or when none is configured
      */
-    public PushRegistry(Map<String, PushProviderConfig> configs, String defaultConfig, Clock clock, Sleeper sleeper) {
-        Objects.requireNonNull(configs, "configs");
+    public PushRegistry(Map<String, PushProviderConfig> providers, String defaultConfig, Clock clock, Sleeper sleeper) {
+        Objects.requireNonNull(providers, "providers");
         Objects.requireNonNull(clock, "clock");
         Objects.requireNonNull(sleeper, "sleeper");
-        configs.forEach((name, config) -> {
+        if (providers.isEmpty()) {
+            throw new PushNotificationsException("No push provider is configured: add at least one under"
+                    + " operaton.extensions.connector.push-notifications.providers or to the plugin's providers");
+        }
+        providers.forEach((name, config) -> {
             if (name == null || !NAME.matcher(name).matches()) {
                 throw new PushNotificationsException(
                         "Push provider configuration name '" + name + "' must match " + NAME.pattern());
@@ -55,8 +59,10 @@ public final class PushRegistry {
             if (config == null) {
                 throw new PushNotificationsException("Push provider configuration '" + name + "' is empty");
             }
-            config.validate(name);
-            entries.put(name, new Entry(name, config, PushProviders.create(name, config, clock, sleeper)));
+            // validate and keep a snapshot: a later change of the caller's bean must not bypass validation
+            PushProviderConfig snapshot = config.copy();
+            snapshot.validate(name);
+            entries.put(name, new Entry(name, snapshot, PushProviders.create(name, snapshot, clock, sleeper)));
         });
         if (defaultConfig != null && !entries.containsKey(defaultConfig)) {
             throw new PushNotificationsException("default-config '" + defaultConfig
@@ -77,10 +83,6 @@ public final class PushRegistry {
      * @throws PushNotificationsException when none or several qualify
      */
     public Entry entry(String config, String provider) {
-        if (entries.isEmpty()) {
-            throw new PushNotificationsException("No push provider is configured: add one under"
-                    + " operaton.extensions.connector.push-notifications.providers or to the plugin's configs");
-        }
         String wanted = provider == null ? null : provider.trim().toLowerCase(java.util.Locale.ROOT);
         if (wanted != null && !PushProviderConfig.FCM.equals(wanted) && !PushProviderConfig.APNS.equals(wanted)) {
             throw new PushNotificationsException(

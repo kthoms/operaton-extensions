@@ -15,7 +15,7 @@
         <bean class="io.github.kthoms.operaton.connector.pushnotifications.PushNotificationsPlugin">
           <property name="defaultConfig" value="fcm"/>
           <property name="sleeper"><bean class="io.github.kthoms.operaton.connector.pushnotifications.EngineConfigs" factory-method="sleeper"/></property>
-          <property name="configs">
+          <property name="providers">
             <map>
               <entry key="fcm"><bean class="io.github.kthoms.operaton.connector.pushnotifications.EngineConfigs" factory-method="fcm"/></entry>
               <entry key="fcm-slow"><bean class="io.github.kthoms.operaton.connector.pushnotifications.EngineConfigs" factory-method="fcmSlow"/></entry>

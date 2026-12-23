@@ -60,11 +60,48 @@ class PushRegistryTest {
                 .hasMessageContaining("'ios' is apns, not fcm")
                 .isInstanceOf(PushNotificationsException.class);
         assertThatThrownBy(() -> registry.entry(null, "sms")).hasMessageContaining("fcm or apns");
-        assertThatThrownBy(() -> registry(null, Map.of()).entry(null, null))
-                .hasMessageContaining("No push provider is configured");
         assertThatThrownBy(() ->
                         registry(null, Map.of("fcm", TestSupport.fcm(BASE))).entry(null, "apns"))
                 .hasMessageContaining("No push provider configuration of the provider apns");
+    }
+
+    @Test
+    void anEmptyProviderMapStopsTheStartup() {
+        assertThatThrownBy(() -> registry(null, Map.of()))
+                .isInstanceOf(PushNotificationsException.class)
+                .hasMessageContaining("No push provider is configured")
+                .hasMessageContaining("providers");
+    }
+
+    @Test
+    void theRegistryKeepsTheValidatedSnapshotNotTheCallersBean() {
+        PushProviderConfig config = TestSupport.fcm(BASE);
+        PushRegistry registry = registry(null, Map.of("fcm", config));
+
+        config.setProvider("nonsense");
+        config.setMaxAttempts(99);
+
+        PushRegistry.Entry entry = registry.entry(null, null);
+        assertThat(entry.config()).isNotSameAs(config);
+        assertThat(entry.config().getProvider()).isEqualTo("fcm");
+        assertThat(entry.config().getMaxAttempts()).isEqualTo(3);
+        assertThat(registry.entry(null, "fcm").name()).isEqualTo("fcm");
+    }
+
+    @Test
+    void copyCarriesEveryProperty() {
+        PushProviderConfig apns = TestSupport.apns(BASE);
+        apns.setEnvironment("sandbox");
+        apns.setConnectTimeout(Duration.ofSeconds(3));
+        apns.setRequestTimeout(Duration.ofSeconds(7));
+        apns.setMaxCallDuration(Duration.ofSeconds(50));
+        apns.setMaxRetryWait(Duration.ofSeconds(4));
+        apns.setMaxAttempts(5);
+        PushProviderConfig fcm = TestSupport.fcm(BASE);
+
+        for (PushProviderConfig original : new PushProviderConfig[] {apns, fcm}) {
+            assertThat(original.copy()).usingRecursiveComparison().isEqualTo(original);
+        }
     }
 
     @Test

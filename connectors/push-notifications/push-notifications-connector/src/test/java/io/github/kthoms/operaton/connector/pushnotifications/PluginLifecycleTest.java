@@ -35,7 +35,7 @@ class PluginLifecycleTest {
         PushProviderConfig bad = new PushProviderConfig();
         bad.setProvider("fcm");
         PushNotificationsPlugin plugin = new PushNotificationsPlugin();
-        plugin.setConfigs(Map.of("fcm", bad));
+        plugin.setProviders(Map.of("fcm", bad));
         configuration.getProcessEnginePlugins().add(plugin);
 
         assertThatThrownBy(configuration::buildProcessEngine)

@@ -157,10 +157,22 @@ public final class ApnsProvider implements PushProvider {
     /**
      * APNs speaks HTTP/2 only; an answer over another version means something else answered. The check is skipped for
      * {@code test-base-url}, because WireMock cannot be reached over HTTP/2 by {@code java.net.http.HttpClient}
-     * without TLS (the JDK client upgrades from HTTP/1.1 only for requests without a body).
+     * without TLS (the JDK client upgrades from HTTP/1.1 only for requests without a body). A 2xx answer over
+     * another version is logged at WARN and still counts as accepted: failing the call would make a retry notify the
+     * device again.
      */
     void requireHttp2(Http.Response response) {
-        if (!testEndpoint && response.version() != HttpClient.Version.HTTP_2) {
+        if (testEndpoint || response.version() == HttpClient.Version.HTTP_2) {
+            return;
+        }
+        if (response.status() / 100 == 2) {
+            // the notification was accepted: failing the call would make a retry notify the device again
+            LOG.warn(
+                    "APNs answered {} with {} (status {}); HTTP/2 is expected, the accepted notification is counted as sent",
+                    http.describe(),
+                    response.version(),
+                    response.status());
+        } else {
             throw new PushSendException(
                     "APNs answered " + http.describe() + " with " + response.version() + "; HTTP/2 is required",
                     ID,

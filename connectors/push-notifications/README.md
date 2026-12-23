@@ -1,13 +1,15 @@
 # Push notifications connector
 
-Sends mobile push notifications through Firebase Cloud Messaging (FCM) and the Apple Push Notification service (APNs) from BPMN and returns the tokens a provider reports as invalid to the process.
+Sends mobile push notifications through Firebase Cloud Messaging and the Apple Push Notification service from BPMN and returns the tokens a provider reports as invalid to the process.
 
-One provider-neutral operation, `push-send` (an Operaton Connect connector, and a `JavaDelegate` with the same parameters), takes a title, a body, custom data and a list of device tokens, sends one notification per token and returns a result per token. A token that FCM or APNs says is no longer registered is a **result** (`INVALID_TOKEN`), not a failure, so the process can remove it from its device register.
+This connector talks to Firebase Cloud Messaging (FCM) and the Apple Push Notification service (APNs). One provider-neutral operation, `push-send` (an Operaton Connect connector, and a `JavaDelegate` with the same parameters), takes a title, a body, custom data and a list of device tokens, sends one notification per token and returns a result per token. A token that FCM or APNs says is no longer registered is a **result** (`INVALID_TOKEN`), not a failure, so the process can remove it from its device register.
 
 ## When to use
 
 - A process has to tell a customer, driver or employee on their phone that something happened (an order shipped, a task is due) and should keep its register of device tokens clean.
 - You want one BPMN task for both Android (FCM) and iOS (APNs, directly or through FCM) without a vendor SDK in the engine.
+
+**At-least-once.** The send is not part of the engine transaction: a job retry, or a rollback of the transaction after the call, sends again to every token of the call. Mitigations: keep the send task `asyncBefore` and last in its transaction (so nothing after it can roll it back), and set `collapseKey` where a newer message may replace an older one (see [Retries and duplicates](#retries-and-duplicates)).
 
 Not for: topic or condition messages, silent/background pushes, rich media, scheduled or bulk campaigns with delivery analytics (use the provider's console or a campaign tool), or web push. Delivery to a device is never confirmed: the provider accepting a notification (`SENT`) means it will try to deliver it.
 
@@ -38,7 +40,7 @@ ios.setTeamId("TEAM123456");
 ios.setTopic("com.example.shop");
 
 PushNotificationsPlugin plugin = new PushNotificationsPlugin();
-plugin.setConfigs(Map.of("android", fcm, "ios", ios));
+plugin.setProviders(Map.of("android", fcm, "ios", ios));
 processEngineConfiguration.getProcessEnginePlugins().add(plugin);
 ```
 
@@ -52,7 +54,24 @@ processEngineConfiguration.getProcessEnginePlugins().add(plugin);
 </dependency>
 ```
 
-**Shared engine / distribution**: put `push-notifications-connector-VERSION.jar` in the container's `lib/` folder and add `io.github.kthoms.operaton.connector.pushnotifications.PushNotificationsPlugin` with its `configs` to the `processEnginePlugins` of `bpm-platform.xml`. Operaton Connect must be on the engine's class path. The jar has no other runtime dependency.
+**Shared engine / distribution**: put `push-notifications-connector-VERSION.jar` in the container's `lib/` folder and register the plugin in `bpm-platform.xml`. Plugin `<properties>` there are plain values and cannot describe the provider map, so register `EnvPushNotificationsPlugin`, whose no-arg constructor builds **one** provider configuration from environment variables:
+
+```xml
+<plugin>
+  <class>io.github.kthoms.operaton.connector.pushnotifications.EnvPushNotificationsPlugin</class>
+</plugin>
+```
+
+| Variable | Required | Meaning |
+|---|---|---|
+| `PUSH_PROVIDER` | yes | `fcm` or `apns`. |
+| `PUSH_PROVIDER_NAME` | no | The configuration's name, default `default`. |
+| `FCM_SERVICE_ACCOUNT_JSON` | fcm | The content of the service account key file. |
+| `APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_TOPIC` | apns | The `.p8` key content (a literal `\n` counts as a line break), the key id, the team id and the topic. |
+| `APNS_ENVIRONMENT` | no | `production` (default) or `sandbox`. |
+| `PUSH_TEST_BASE_URL` | no | Tests only, same rule as `test-base-url`. |
+
+A missing or blank required variable stops the engine from starting; the message names the variable and never its value. For several providers or other settings, write your own subclass of `PushNotificationsPlugin` whose constructor calls `setProviders` (the pattern of `EnvPushNotificationsPlugin`). Operaton Connect must be on the engine's class path. The jar has no other runtime dependency.
 
 ## Usage
 
@@ -135,9 +154,9 @@ A failure that is not a per-token result throws, so the job fails, is retried by
 
 ### Retries and duplicates
 
-A push notification cannot be undone, so a retried job must not notify a device twice:
+A push notification cannot be undone, so the connector avoids notifying a device twice wherever it can (the delivery is still at-least-once, see [When to use](#when-to-use)):
 
-- The call **fails the job only while no token has been accepted**. Then nothing was sent, and the retry sends to every token once. After a token was accepted, any failure (a provider failure, an exhausted `max-call-duration`, or an unexpected runtime exception, logged at `ERROR` with its cause) is recorded for its token (`FAILED`), the remaining tokens are `NOT_ATTEMPTED`, and the call returns normally: failing the job would notify the accepted tokens again. The process decides what to do with `failedTokens` (for example a second call with just those).
+- The call **fails the job only while no token has been accepted**. Then no token was confirmed, and the retry sends to every token once. A timeout or a 5xx on the first token may still have been delivered, and the retry can then notify that device twice. After a token was accepted, any failure (a provider failure, an exhausted `max-call-duration`, or an unexpected runtime exception, logged at `ERROR` with its cause) is recorded for its token (`FAILED`), the remaining tokens are `NOT_ATTEMPTED`, and the call returns normally: failing the job would notify the accepted tokens again. The process decides what to do with `failedTokens` (for example a second call with just those).
 - **No collapse key is set by default.** A device that is offline keeps at most 4 pending collapse keys at FCM (and only the latest notification per key); an implicit per-call key would therefore make FCM drop the notifications of a device that stays offline. Duplicate protection comes from the rule above: a call is never retried after a token was accepted. Set `collapseKey` only when a newer notification should replace an older undelivered one (an order status, a counter): it goes to FCM as `android.collapse_key` and `apns-collapse-id` (for iOS devices behind FCM) and to APNs as `apns-collapse-id`. Mind the provider limits: [FCM collapsible messages](https://firebase.google.com/docs/cloud-messaging/concept-options#collapsible_and_non-collapsible_messages) (4 different collapse keys per device) and APNs (`apns-collapse-id` of at most 64 bytes).
 
 ### What a process author can reach
@@ -146,7 +165,7 @@ Hosts are fixed: FCM goes to `https://fcm.googleapis.com` and `https://oauth2.go
 
 ## Configuration
 
-Properties of one provider configuration (`PushProviderConfig`, plugin setter `configs`; Spring Boot: `operaton.extensions.connector.push-notifications.providers.<name>.*`). The name matches `[A-Za-z0-9][A-Za-z0-9._-]{0,63}`. An invalid configuration stops the engine (or application) from starting; the message names the property and the expected form, never a secret.
+Properties of one provider configuration (`PushProviderConfig`, plugin setter `providers`; Spring Boot: `operaton.extensions.connector.push-notifications.providers.<name>.*`). The name matches `[A-Za-z0-9][A-Za-z0-9._-]{0,63}`. An invalid configuration stops the engine (or application) from starting; the message names the property and the expected form, never a secret.
 
 | Property | Type | Default | Applies to | Meaning |
 |---|---|---|---|---|
@@ -170,7 +189,7 @@ Plugin and starter level:
 |---|---|---|---|
 | `operaton.extensions.connector.push-notifications.enabled` | boolean | `true` | Whether the Spring Boot auto-configuration is active. |
 | `operaton.extensions.connector.push-notifications.default-config` | string | unset | The configuration used when a call names none and more than one exists (plugin: `setDefaultConfig`). |
-| `operaton.extensions.connector.push-notifications.providers.<name>.*` | map | empty | The provider configurations above (plugin: `setConfigs`). With none configured, the plugin starts and a send fails with "No push provider is configured". |
+| `operaton.extensions.connector.push-notifications.providers.<name>.*` | map | empty | The provider configurations above (plugin: `setProviders`). At least one is required: with none, the engine (or application) does not start and the message says "No push provider is configured". |
 
 Secrets are never defaulted and never read from process variables. Keep them in environment variables or a secret store and refer to them with `${...}` placeholders. The plugin's `setClock` and `setSleeper` are test seams.
 
@@ -184,32 +203,49 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 | 2.1 | 2.1.x (latest patch) |
 | 2.2 | 2.2.x (latest patch) |
 
+The tests run against protocol-level WireMock stubs of FCM HTTP v1, Google's OAuth2 token endpoint and APNs (no emulator exists); no Firebase or Apple account is needed.
+
 ## Example
 
-[`example/`](example/): a web shop that notifies the devices of a customer when an order ships and removes the device tokens FCM reports as unregistered; WireMock plays FCM offline.
+[`example/`](example/): a web shop that notifies the devices of a customer when an order ships and removes the device tokens FCM reports as unregistered; WireMock plays FCM offline (the `stale-*` devices are unregistered, the `rate-*` devices are rate limited).
+
+Run it from the extension's root (Docker and JDK 21 needed):
+
+```bash
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL on 5432, WireMock playing FCM on 8091
+./mvnw install -Dmaven.test.skip                      # the artifacts the example uses
+FCM_TEST_BASE_URL=http://localhost:8091 ./mvnw -pl example spring-boot:run
+```
+
+`FCM_TEST_BASE_URL` (the `test-base-url` of the example's provider `fcm`) switches the example to the offline WireMock. Leave it unset and set `FCM_SERVICE_ACCOUNT_JSON` to your Firebase service account key to talk to the real FCM. Never set both.
 
 ## Development
 
 ```bash
 cd connectors/push-notifications   # the extension's root, with its own Maven Wrapper
-./mvnw -B verify
-./mvnw -B verify -Doperaton.version=2.0.0   # another Operaton version
+./mvnw -B -pl push-notifications-connector -am verify -Doperaton.version=2.0.0   # one Operaton version (2.0.0, 2.1.0 or 2.2.2)
+./mvnw -B verify                                                                  # everything, the example included (Docker needed)
 ```
 
 **Design decisions** (best guesses recorded for review):
 
 - Provider-neutral send with the provider chosen by the *named configuration* (`config`), so one deployment can hold several FCM projects or APNs teams; `provider` selects a configuration by kind for the common one-each case.
 - One request per token (FCM HTTP v1 has no batch send; APNs has none). The result list has one entry per token in call order.
-- Invalid tokens are results; every other failure throws, except after a token was accepted (see [Retries and duplicates](#retries-and-duplicates)). That is the one deliberate exception to "failures fail the job", made so that a retry never notifies a device twice.
+- Invalid tokens are results; every other failure throws, except after a token was accepted (see [Retries and duplicates](#retries-and-duplicates)). That is the one deliberate exception to "failures fail the job", made so that a retry does not notify the tokens that were already accepted again.
 - `Retry-After` is honoured only in seconds and only up to `max-retry-wait`; there is no failed-job command factory that moves the job's due date, because the engine's retry cycle of the task already spaces retries and the longer provider wait is only logged in the failure message.
 - FCM's `INVALID_ARGUMENT` is an invalid token only when its details name a field containing `token`; any other `INVALID_ARGUMENT` is a rejected payload and fails the call. `SENDER_ID_MISMATCH` (403) fails the call.
 - APNs `DeviceTokenNotForTopic` counts as an invalid token (the token belongs to another app).
 - No JSON or JWT library: the connector copies the small JSON reader/writer of `connectors/sms` (Apache-2.0, same repository; `internal/Json.java` says so) and signs the JWTs with the JDK (`SHA256withRSA` for FCM, `SHA256withECDSAinP1363Format` for APNs). There is no runtime dependency besides Operaton, Operaton Connect and SLF4J (all `provided`). Result texts that come from a provider (`errorMessage`) are cut to 300 characters and held in list/map values, never in String variables, so the `string-variable-limit` of other connectors does not apply and `LongText` is not needed.
 - The FCM access token is cached until a minute before it expires, the APNs JWT is renewed after 45 minutes (Apple accepts tokens up to 60 minutes and refuses renewals more often than every 20). A 401 (FCM) or `ExpiredProviderToken` (APNs) renews the token once.
-- APNs requires HTTP/2: the client asks for it, and an answer over another version fails the call. WireMock cannot be reached over HTTP/2 from `java.net.http.HttpClient` without TLS (the JDK upgrades from HTTP/1.1 only for requests without a body), and `test-base-url` only allows cleartext loopback, so the APNs tests speak HTTP/1.1 to the stub and skip the version check for `test-base-url`; the check itself is unit-tested (`ApnsProviderTest#anAnswerOverAnotherHttpVersionThanHttp2IsRefusedUnlessTheTestEndpointIsSet`).
+- APNs requires HTTP/2: the client asks for it, and a failure answer over another version fails the call (an accepted 2xx answer over another version is logged at WARN and still counts as sent, because failing it would make a retry notify the device again). WireMock cannot be reached over HTTP/2 from `java.net.http.HttpClient` without TLS (the JDK upgrades from HTTP/1.1 only for requests without a body), and `test-base-url` only allows cleartext loopback, so the APNs tests speak HTTP/1.1 to the stub and skip the version check for `test-base-url`; the check itself is unit-tested (`ApnsProviderTest#anAnswerOverAnotherHttpVersionThanHttp2IsRefusedUnlessTheTestEndpointIsSet`).
 - No emulator or image of FCM or APNs exists, so the tests use protocol-level stubs (WireMock, `TEST-6` exception) with the answer shapes of the vendor documentation: FCM [HTTP v1 error codes](https://firebase.google.com/docs/reference/fcm/rest/v1/ErrorCode), the Google [OAuth2 service-account flow](https://developers.google.com/identity/protocols/oauth2/service-account), and APNs [token-based connection](https://developer.apple.com/documentation/usernotifications/establishing-a-token-based-connection-to-apns) and [response codes](https://developer.apple.com/documentation/usernotifications/handling-notification-responses-from-apns). The tests generate throwaway RSA and EC keys; no key is stored in the repository.
 - The artifact never depends on Spring Boot; the starter only binds properties and registers beans.
 
-**Known limits**: delivery is not confirmed; topic/condition messages, silent pushes and per-platform overrides (Android channels, APNs priority, badge, sound other than `default`) are not exposed; a connector call is sequential, so 500 tokens take 500 requests (bounded by `max-call-duration`); a token that FCM reports with a status this connector does not know fails the call.
+**Known limits and what to do about them**:
+
+- Delivery is not confirmed (`SENT` means the provider accepted the notification); a process that needs proof has to ask its app.
+- Topic/condition messages, silent pushes and per-platform overrides (Android channels, APNs priority, badge, sound other than `default`) are not exposed: call the provider's REST API with the HTTP connector for those.
+- A connector call is sequential, so 500 tokens take 500 requests, bounded by `max-call-duration`: split a larger audience over several calls (a multi-instance task).
+- A token that FCM reports with a status this connector does not know fails the call: the job fails, is retried by the task's `failedJobRetryTimeCycle` and ends in an incident that names the status.
 
 **Sources and licenses**: written from scratch from the public FCM HTTP v1 and APNs documentation; nothing is copied from n8n or Camunda 8. `internal/Json.java` is copied from `connectors/sms` (same repository and license).

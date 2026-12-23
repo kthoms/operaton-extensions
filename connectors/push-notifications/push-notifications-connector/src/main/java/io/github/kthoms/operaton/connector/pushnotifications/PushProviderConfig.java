@@ -136,6 +136,25 @@ public class PushProviderConfig {
         return value == null || value.isBlank();
     }
 
+    /** A copy of every property, so the registry keeps what it validated even when the caller's bean changes later. */
+    public PushProviderConfig copy() {
+        PushProviderConfig copy = new PushProviderConfig();
+        copy.provider = provider;
+        copy.serviceAccountJson = serviceAccountJson;
+        copy.privateKey = privateKey;
+        copy.keyId = keyId;
+        copy.teamId = teamId;
+        copy.topic = topic;
+        copy.environment = environment;
+        copy.connectTimeout = connectTimeout;
+        copy.requestTimeout = requestTimeout;
+        copy.maxCallDuration = maxCallDuration;
+        copy.maxRetryWait = maxRetryWait;
+        copy.maxAttempts = maxAttempts;
+        copy.testBaseUrl = testBaseUrl;
+        return copy;
+    }
+
     /** The normalised provider id, or {@code null}. */
     public String providerId() {
         return provider == null ? null : provider.trim().toLowerCase(Locale.ROOT);
@@ -150,6 +169,14 @@ public class PushProviderConfig {
         }
         if (!isBlank(privateKey)) {
             secrets.add(privateKey);
+            // the key as the provider reads it: a literal \n is a line break (as Keys.privateKey does)
+            String normalised = privateKey.replace("\\n", "\n");
+            if (!normalised.equals(privateKey)) {
+                secrets.add(normalised);
+                if (!normalised.strip().equals(normalised)) {
+                    secrets.add(normalised.strip());
+                }
+            }
         }
         return secrets;
     }

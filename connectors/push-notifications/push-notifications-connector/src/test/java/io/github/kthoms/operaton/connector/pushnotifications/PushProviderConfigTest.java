@@ -38,4 +38,17 @@ class PushProviderConfigTest {
 
         assertThat(config.secrets()).containsExactly(config.getPrivateKey());
     }
+
+    @Test
+    void theApnsKeyIsAlsoASecretAsTheProviderReadsItWithLiteralBackslashNLineBreaks() {
+        PushProviderConfig config = TestSupport.apns(null);
+        String pem = config.getPrivateKey();
+        String oneLine = pem.strip().replace("\n", "\\n");
+        config.setPrivateKey(oneLine);
+
+        assertThat(oneLine).doesNotContain("\n");
+        assertThat(config.secrets()).contains(oneLine, oneLine.replace("\\n", "\n"));
+        // an error text that quotes the key after the line breaks were restored is cleaned as well
+        assertThat(config.secrets()).anySatisfy(secret -> assertThat(secret).contains("\n-----END PRIVATE KEY-----"));
+    }
 }

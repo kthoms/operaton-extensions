@@ -11,14 +11,19 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.kthoms.operaton.connector.pushnotifications.delegate.PushSendDelegate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.operaton.bpm.engine.runtime.Incident;
 import org.operaton.bpm.engine.runtime.Job;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
+import org.operaton.bpm.model.bpmn.Bpmn;
+import org.operaton.bpm.model.bpmn.BpmnModelInstance;
 
 /**
  * The connector and the delegate in a real embedded engine against FCM and APNs stubs: round 1 (the happy paths), round 2
@@ -174,6 +179,30 @@ class PushEngineTest extends AbstractPushEngineTest {
                         "tok",
                         "s3cret-value-do-not-leak"))
                 .hasStackTraceContaining("local variable 'token'")
+                .satisfies(e -> assertThat(e.toString()).doesNotContain("s3cret-value-do-not-leak"));
+        assertThat(requests()).isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"private_key", "service-account-json", "test-base-url", "Key_Id", "TEAM-ID", "api_key"})
+    void theDelegateRefusesCredentialNamesInEverySpelling(String name) {
+        BpmnModelInstance model = Bpmn.createExecutableProcess("push-spelling")
+                .operatonHistoryTimeToLive(1)
+                .startEvent()
+                .serviceTask("send")
+                .operatonClass(PushSendDelegate.class)
+                .operatonInputParameter("body", "b")
+                .operatonInputParameter("tokens", "t1")
+                .operatonInputParameter(name, "s3cret-value-do-not-leak")
+                .endEvent()
+                .done();
+        engine.manageDeployment(engine.getRepositoryService()
+                .createDeployment()
+                .addModelInstance("push-spelling.bpmn", model)
+                .deploy());
+
+        assertThatThrownBy(() -> engine.getRuntimeService().startProcessInstanceByKey("push-spelling"))
+                .hasStackTraceContaining("local variable '" + name + "'")
                 .satisfies(e -> assertThat(e.toString()).doesNotContain("s3cret-value-do-not-leak"));
         assertThat(requests()).isZero();
     }

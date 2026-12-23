@@ -409,10 +409,10 @@ class ApnsProviderTest {
     }
 
     @Test
-    void anAnswerOverAnotherHttpVersionThanHttp2IsRefusedUnlessTheTestEndpointIsSet() {
+    void aFailureAnswerOverAnotherHttpVersionThanHttp2IsRefusedUnlessTheTestEndpointIsSet() {
         java.net.http.HttpHeaders none = java.net.http.HttpHeaders.of(Map.of(), (a, b) -> true);
-        Http.Response http1 = new Http.Response(200, "", none, java.net.http.HttpClient.Version.HTTP_1_1);
-        Http.Response http2 = new Http.Response(200, "", none, java.net.http.HttpClient.Version.HTTP_2);
+        Http.Response http1 = new Http.Response(503, "", none, java.net.http.HttpClient.Version.HTTP_1_1);
+        Http.Response http2 = new Http.Response(503, "", none, java.net.http.HttpClient.Version.HTTP_2);
         ApnsProvider production = new ApnsProvider("apns", TestSupport.apns(null), clock, sleeper);
 
         production.requireHttp2(http2);
@@ -420,6 +420,31 @@ class ApnsProviderTest {
                 .isInstanceOfSatisfying(
                         PushSendException.class, e -> assertThat(e.getMessage()).contains("HTTP/2 is required"));
         new ApnsProvider("apns", TestSupport.apns(TestSupport.base(wireMock)), clock, sleeper).requireHttp2(http1);
+    }
+
+    @Test
+    void anAcceptedAnswerOverAnotherHttpVersionIsNotFailedButLoggedAtWarn() {
+        java.net.http.HttpHeaders none = java.net.http.HttpHeaders.of(Map.of(), (a, b) -> true);
+        Http.Response accepted = new Http.Response(200, "", none, java.net.http.HttpClient.Version.HTTP_1_1);
+        ApnsProvider production = new ApnsProvider("apns", TestSupport.apns(null), clock, sleeper);
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(ApnsProvider.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            production.requireHttp2(accepted);
+        } finally {
+            logger.detachAppender(appender);
+        }
+
+        assertThat(appender.list).hasSize(1).allSatisfy(event -> {
+            assertThat(event.getLevel()).isEqualTo(ch.qos.logback.classic.Level.WARN);
+            assertThat(event.getFormattedMessage())
+                    .contains("HTTP/2 is expected")
+                    .contains("HTTP_1_1");
+        });
     }
 
     @Test

@@ -21,14 +21,14 @@ import java.util.Map;
  */
 public final class Json {
 
-    private static final int MAX_DEPTH = 64;
+    static final int MAX_DEPTH = 64;
 
     private Json() {}
 
     /** Writes maps, collections, strings, numbers, booleans and {@code null} as compact JSON. */
     public static String write(Object value) {
         StringBuilder out = new StringBuilder();
-        append(out, value);
+        append(out, value, 0);
         return out.toString();
     }
 
@@ -68,7 +68,10 @@ public final class Json {
         return value instanceof List ? "an array" : value.getClass().getSimpleName();
     }
 
-    private static void append(StringBuilder out, Object value) {
+    private static void append(StringBuilder out, Object value, int depth) {
+        if (depth >= MAX_DEPTH && (value instanceof Map || value instanceof Collection)) {
+            throw new PushNotificationsException("Cannot write JSON with nesting deeper than " + MAX_DEPTH);
+        }
         if (value == null) {
             out.append("null");
         } else if (value instanceof CharSequence text) {
@@ -85,7 +88,7 @@ public final class Json {
                 first = false;
                 quote(out, String.valueOf(entry.getKey()));
                 out.append(':');
-                append(out, entry.getValue());
+                append(out, entry.getValue(), depth + 1);
             }
             out.append('}');
         } else if (value instanceof Collection<?> collection) {
@@ -96,7 +99,7 @@ public final class Json {
                     out.append(',');
                 }
                 first = false;
-                append(out, element);
+                append(out, element, depth + 1);
             }
             out.append(']');
         } else {
@@ -153,13 +156,13 @@ public final class Json {
         }
 
         Object value(int depth) {
-            if (depth > MAX_DEPTH) {
-                throw error("nesting deeper than " + MAX_DEPTH);
-            }
             if (atEnd()) {
                 throw error("unexpected end of input");
             }
             char c = text.charAt(pos);
+            if (depth >= MAX_DEPTH && (c == '{' || c == '[')) {
+                throw error("nesting deeper than " + MAX_DEPTH);
+            }
             return switch (c) {
                 case '{' -> object(depth);
                 case '[' -> array(depth);

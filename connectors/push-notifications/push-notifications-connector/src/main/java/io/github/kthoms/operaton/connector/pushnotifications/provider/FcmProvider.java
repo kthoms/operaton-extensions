@@ -45,7 +45,6 @@ public final class FcmProvider implements PushProvider {
     private static final Pattern PROJECT_ID = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._:-]{0,63}");
     private static final int MAX_PAYLOAD_BYTES = 4096;
     private static final Duration REFRESH_MARGIN = Duration.ofSeconds(60);
-    private static final Duration DEFAULT_LIFETIME = Duration.ofMinutes(55);
 
     private final String name;
     private final Http http;
@@ -336,9 +335,14 @@ public final class FcmProvider implements PushProvider {
                     response.status(),
                     false);
         }
-        Duration lifetime = answer.get("expires_in") instanceof Number seconds && seconds.longValue() > 0
-                ? Duration.ofSeconds(Math.min(seconds.longValue(), 86_400))
-                : DEFAULT_LIFETIME;
+        if (!(answer.get("expires_in") instanceof Number seconds) || seconds.longValue() <= 0) {
+            throw new PushSendException(
+                    "The OAuth2 token answer for push provider configuration '" + name + "' has no positive expires_in",
+                    ID,
+                    response.status(),
+                    false);
+        }
+        Duration lifetime = Duration.ofSeconds(Math.min(seconds.longValue(), 86_400));
         return new TokenCache.Value(token, now.plus(lifetime).minus(REFRESH_MARGIN));
     }
 }

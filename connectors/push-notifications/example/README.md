@@ -34,7 +34,7 @@ The throwaway credentials are `operaton/operaton` (PostgreSQL). `test-base-url` 
 
 Happy path: register devices for a customer (`DeviceTokens.register("carla", "phone-carla")`, and one named `stale-tablet-carla`, which the WireMock mapping answers with `UNREGISTERED`) and call `OrderShipments.shipped("A-1001", "carla")`. The job executor sends one request per device (see `http://localhost:8091/__admin/requests`), the stale tablet is reported as `INVALID_TOKEN`, `Remove invalid device tokens` forgets it, and the process ends at `Customer notified`.
 
-Error path: when the provider answers 429 with a `Retry-After` longer than `max-retry-wait` (30 s), the send job fails and shows `HTTP 429` and the limit. The task's retry cycle (`R3/PT1M`) retries it a minute later, three times at most (without an explicit cycle the engine would retry at once, inside the provider's limit); when the retries are used up a `failedJob` incident appears. The devices stay registered; retry the job in Cockpit once the limit is over.
+Error path: register a device named `rate-limited-erik` and call `OrderShipments.shipped("A-1003", "erik")`; the WireMock mapping `fcm-send-rate-limited.json` answers every `rate-*` device with 429 and `Retry-After: 120`. When the provider answers 429 with a `Retry-After` longer than `max-retry-wait` (30 s), the send job fails and shows `HTTP 429` and the limit. The task's retry cycle (`R3/PT1M`) retries it a minute later, three times at most (without an explicit cycle the engine would retry at once, inside the provider's limit); when the retries are used up a `failedJob` incident appears. The devices stay registered; retry the job in Cockpit once the limit is over.
 
 ## How it works
 
@@ -48,4 +48,4 @@ Error path: when the provider answers 429 with a `Retry-After` longer than `max-
 ./mvnw verify          # from the extension's root: extension tests and the example's Testcontainers PostgreSQL tests; Docker required
 ```
 
-[`OrderShippedIT`](src/test/java/io/github/kthoms/operaton/connector/pushnotifications/example/OrderShippedIT.java) runs the unregistered-device path, the all-valid path and the rate-limited path (the failed job waits a minute for its next attempt) end to end; WireMock plays FCM and Google's OAuth2 endpoint because no emulator exists.
+[`OrderShippedIT`](src/test/java/io/github/kthoms/operaton/connector/pushnotifications/example/OrderShippedIT.java) runs the unregistered-device path, the all-valid path and the rate-limited path (the failed job waits a minute for its next attempt) end to end; WireMock plays FCM and Google's OAuth2 endpoint because no emulator exists, with the same mappings (`example/wiremock/mappings`) that `compose.yaml` mounts for the offline demo.
