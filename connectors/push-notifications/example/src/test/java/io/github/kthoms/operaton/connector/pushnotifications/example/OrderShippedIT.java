@@ -9,7 +9,6 @@ import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
-import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
@@ -44,7 +43,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 class OrderShippedIT {
 
     static final String SEND = "/v1/projects/demo-project/messages:send";
-    static final WireMockServer FCM = new WireMockServer(wireMockConfig().dynamicPort());
+    static final WireMockServer FCM = TestSupport.startServer();
 
     static {
         FCM.start();
@@ -59,7 +58,7 @@ class OrderShippedIT {
     static void fcmProperties(DynamicPropertyRegistry registry) {
         registry.add(
                 "operaton.extensions.connector.push-notifications.providers.fcm.test-base-url",
-                () -> "http://localhost:" + FCM.port());
+                () -> "http://127.0.0.1:" + FCM.port());
     }
 
     @Autowired

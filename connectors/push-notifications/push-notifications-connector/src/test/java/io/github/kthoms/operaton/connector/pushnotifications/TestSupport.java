@@ -4,9 +4,8 @@
  */
 package io.github.kthoms.operaton.connector.pushnotifications;
 
-import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
-
 import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 import io.github.kthoms.operaton.connector.pushnotifications.internal.Json;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
@@ -107,13 +106,33 @@ public final class TestSupport {
 
     /** A WireMock server on a random port that also speaks cleartext HTTP/2 (APNs needs it). */
     public static WireMockServer wireMock() {
-        WireMockServer server = new WireMockServer(wireMockConfig().dynamicPort());
-        server.start();
-        return server;
+        return startServer();
+    }
+
+    /**
+     * A started WireMock server on a free port, bound to the IPv4 loopback address only. A server bound to the wildcard
+     * address can be handed a port on which another process on the machine (a container's forwarded port, another
+     * build's server) already listens on 127.0.0.1 or ::1: the OS allows both, a connection to localhost then reaches
+     * the other listener and the test sees its 404. Bound to 127.0.0.1 itself, a taken port fails the start loudly, and
+     * the next free port is tried.
+     */
+    static WireMockServer startServer() {
+        RuntimeException last = null;
+        for (int attempt = 1; attempt <= 5; attempt++) {
+            WireMockServer server = new WireMockServer(
+                    WireMockConfiguration.options().dynamicPort().bindAddress("127.0.0.1"));
+            try {
+                server.start();
+                return server;
+            } catch (RuntimeException e) {
+                last = e;
+            }
+        }
+        throw new IllegalStateException("could not start a WireMock server on 127.0.0.1 in 5 attempts", last);
     }
 
     public static String base(WireMockServer server) {
-        return "http://localhost:" + server.port();
+        return "http://127.0.0.1:" + server.port();
     }
 
     /** The claims and header of a JWT whose signature was verified with {@code key}. */
