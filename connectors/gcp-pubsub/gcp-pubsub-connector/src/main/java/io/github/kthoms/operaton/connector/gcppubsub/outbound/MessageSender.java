@@ -60,12 +60,14 @@ import org.slf4j.LoggerFactory;
  * has completed (a publish with a key therefore costs one round trip per key at a time). The messages waiting for
  * their turn are held here, at most {@code max-queued-messages-per-key} per key; a message that finds the queue full
  * fails at once. When a publish with an ordering key fails, the client library pauses that key; this class resumes it
- * right away, so the next message with that key is published normally. The failed message is not retried by this class
- * and is reported with its own failure. That is a gap, not a guarantee: a failed {@link #sendNow} fails the engine job,
+ * right away, so the next message with that key is published normally; its batch is sent at once rather than after the
+ * client's batching delay, because the client may still count the key as in flight right after reporting the failure
+ * and would then never send a batch left for later. The failed message is not retried by this class and is reported
+ * with its own failure. That is a gap, not a guarantee: a failed {@link #sendNow} fails the engine job,
  * and the engine's retry publishes the message again after the messages that went out behind it, so after a failure
  * the order of that key may be broken and a message may arrive twice. The client's own queueing of messages behind a
  * failed one is not used; a cancellation that still reaches this class (the client pausing the key just after the
- * previous message completed) is resent once.
+ * previous message completed) is resent, at most {@link #MAX_RESENDS} times.
  *
  * <p><b>The failure handler delays its key.</b> The outcome of a message is reported (the handler runs) before the next
  * message of the same key is handed to the client, on the thread that completed the publish. A slow handler therefore
@@ -73,8 +75,9 @@ import org.slf4j.LoggerFactory;
  * waits for its own timeout. Hand slow work (an outbox write) to another thread. Draining a closed connection reports
  * the waiting messages without stack traces and logs one summary line with one.
  *
- * <p>Not covered by a test: the resend of a cancellation that still reaches this class (the {@code Publisher} is final
- * and the cancellation cannot be produced against the emulator); the branch is small and follows the code above.
+ * <p>The resend of a cancellation that still reaches this class is covered by {@code OrderedPublishFailureTest} and
+ * {@code OrderedPublishResumeRaceTest}: right after a failure the client usually still cancels the next message of the
+ * key (see {@link #publishAtOnce}), before sending it, so the resend is the normal path after a failed keyed publish.
  *
  * <p><b>A publish that never completes.</b> The client library bounds a publish by {@code publish-timeout}, but a
  * future that stays incomplete beyond that (a library defect) would keep its ordering key busy for ever. Every publish
@@ -125,8 +128,16 @@ public final class MessageSender {
     /** An ordering key of a publisher. */
     private record KeyOnPublisher(Publisher publisher, String orderingKey) {}
 
-    /** A message of a key waiting for its turn or in flight; {@code retried} marks the single resend. */
-    private record Pending(OutboundMessage message, CompletableFuture<String> result, boolean retried) {}
+    /**
+     * How often a message that the client cancelled before sending it is published again. Each cancellation comes from
+     * the client's bookkeeping of one earlier failure of the key; that bookkeeping can reach a resend once more when the
+     * resend lands while the client still holds the failed task (it marks the key as failed before it takes the key's
+     * lock), so a single resend is not enough. The bound keeps a defect in the client from looping.
+     */
+    static final int MAX_RESENDS = 2;
+
+    /** A message of a key waiting for its turn or in flight; {@code resends} counts its resends after a cancellation. */
+    private record Pending(OutboundMessage message, CompletableFuture<String> result, int resends) {}
 
     /**
      * The messages of one ordering key on one publisher: at most one is handed to the client library at a time, the
@@ -181,7 +192,40 @@ public final class MessageSender {
     private record Submission(CompletableFuture<String> result, Runnable withdraw) {}
 
     public MessageSender(DeliveryFailureHandler failureHandler) {
-        this(failureHandler, Publisher::publish, Duration.ofSeconds(IN_FLIGHT_GRACE_SECONDS));
+        this(failureHandler, MessageSender::publishAtOnce, Duration.ofSeconds(IN_FLIGHT_GRACE_SECONDS));
+    }
+
+    /**
+     * Hands the message to the client and, for a message with an ordering key, sends its batch right away instead of
+     * leaving it to the client's batching alarm.
+     *
+     * <p>Why (google-cloud-pubsub 1.161.0, {@code SequentialExecutorService.CallbackExecutor}): the client reports the
+     * failure of a keyed publish to its caller before it has finished its own bookkeeping of that failure (it pauses
+     * the key and forgets the key's in-flight task only afterwards, on the thread that completed the call). The next
+     * message of the key, which this class publishes from that report, can therefore be batched while the key still
+     * counts as in flight; the batching alarm skips such a key and nothing ever sends the batch again, so the message
+     * would never complete. Sending the batch at once hands it to the client's per-key queue instead, where the late
+     * bookkeeping cancels it (it is then resent, see {@link #failed}) or it is sent normally. A keyed message
+     * travels alone anyway (one per key at a time), so its batching delay buys nothing.
+     */
+    static ApiFuture<String> publishAtOnce(Publisher publisher, PubsubMessage message) {
+        ApiFuture<String> future = publisher.publish(message);
+        if (!message.getOrderingKey().isEmpty()) {
+            try {
+                publisher.publishAllOutstanding();
+            } catch (RuntimeException e) {
+                // the client accepted the message, so its future reports what becomes of it (a publisher that is
+                // shutting down flushes or fails it); losing the future here would report it failed while it may
+                // still be delivered, and would publish the next message of the key ahead of it
+                LOG.error(
+                        "Sending the batch of a message with ordering key '{}' to '{}' at once failed; its outcome is"
+                                + " reported when the client completes it",
+                        message.getOrderingKey(),
+                        publisher.getTopicNameString(),
+                        e);
+            }
+        }
+        return future;
     }
 
     MessageSender(DeliveryFailureHandler failureHandler, PublishCall publishCall, Duration inFlightGrace) {
@@ -300,7 +344,7 @@ public final class MessageSender {
     private Submission submit(GcpConnection connection, Publisher publisher, OutboundMessage message) {
         CompletableFuture<String> result = new CompletableFuture<>();
         if (message.orderingKey() == null) {
-            run(connection, publisher, null, null, new Pending(message, result, false));
+            run(connection, publisher, null, null, new Pending(message, result, 0));
             return new Submission(result, () -> {});
         }
         KeyOnPublisher key = new KeyOnPublisher(publisher, message.orderingKey());
@@ -322,7 +366,7 @@ public final class MessageSender {
                                 + queue.maxWaiting + " messages waiting, see max-queued-messages-per-key)"));
                         return new Submission(result, () -> {});
                     }
-                    queue.waiting.add(new Pending(message, result, false));
+                    queue.waiting.add(new Pending(message, result, 0));
                     start = false;
                 } else {
                     queue.busy = true;
@@ -330,7 +374,7 @@ public final class MessageSender {
                 }
             }
             if (start) {
-                run(connection, publisher, key, queue, new Pending(message, result, false));
+                run(connection, publisher, key, queue, new Pending(message, result, 0));
             }
             return new Submission(result, () -> {
                 synchronized (queue) {
@@ -550,10 +594,11 @@ public final class MessageSender {
         }
         Throwable reported = t;
         if (t instanceof CancellationException) {
-            if (!pending.retried() && !closed) {
-                // never sent: the failure of the previous message paused the key just after that message completed;
-                // the key is resumed now, so send it once more
-                return new Pending(pending.message(), pending.result(), true);
+            if (pending.resends() < MAX_RESENDS && !closed) {
+                // never sent: the client cancelled it while finishing the failure of the previous message of the key
+                // (it pauses the key and cancels what is queued on it only after reporting that failure); the key is
+                // resumed now, so send it again (at most MAX_RESENDS times)
+                return new Pending(pending.message(), pending.result(), pending.resends() + 1);
             }
             Throwable known;
             synchronized (queue) {
