@@ -23,6 +23,7 @@ import org.operaton.bpm.engine.delegate.BpmnError;
 import org.operaton.bpm.engine.delegate.VariableScope;
 import org.operaton.bpm.engine.variable.Variables;
 import org.operaton.bpm.engine.variable.value.FileValue;
+import org.operaton.bpm.engine.variable.value.TypedValue;
 
 /** The parameter rules of an operation, without an engine. */
 class Iso20022ActionTest {
@@ -36,6 +37,18 @@ class Iso20022ActionTest {
                     if (method.getName().equals("setVariable")) {
                         variables.put((String) args[0], args[1]);
                         return null;
+                    }
+                    throw new UnsupportedOperationException(method.getName());
+                });
+    }
+
+    /** A variable scope that holds one variable and records whether it was asked to deserialize it. */
+    private static VariableScope scopeWith(String name, TypedValue value, java.util.List<Boolean> deserializeFlags) {
+        return (VariableScope) java.lang.reflect.Proxy.newProxyInstance(
+                VariableScope.class.getClassLoader(), new Class<?>[] {VariableScope.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("getVariableTyped") && args[0].equals(name)) {
+                        deserializeFlags.add(args.length == 1 ? Boolean.TRUE : (Boolean) args[1]);
+                        return value;
                     }
                     throw new UnsupportedOperationException(method.getName());
                 });
@@ -114,6 +127,41 @@ class Iso20022ActionTest {
                         Iso20022Action.execute(service, parse("operation", "PARSE_CAMT053", "document", 42), null))
                 .isInstanceOf(Iso20022OperationException.class)
                 .hasMessageContaining("has the unsupported type java.lang.Integer");
+    }
+
+    @Test
+    void anObjectVariableIsRefusedWithoutBeingDeserialized() {
+        java.util.List<Boolean> flags = new java.util.ArrayList<>();
+        TypedValue serialized = Variables.serializedObjectValue("rO0ABXA=")
+                .serializationDataFormat(Variables.SerializationDataFormats.JAVA)
+                .objectTypeName("java.util.ArrayList")
+                .create();
+
+        assertThatThrownBy(() -> Iso20022Action.execute(
+                        service,
+                        parse("operation", "PARSE_CAMT053", "documentVariable", "doc"),
+                        scopeWith("doc", serialized, flags)))
+                .isInstanceOf(Iso20022OperationException.class)
+                .hasMessage("'doc' has the unsupported type java.util.ArrayList: pass a file variable or a byte array");
+        assertThat(flags).containsExactly(false);
+    }
+
+    @Test
+    void aFileVariableAndABytesVariableAreReadWithoutDeserialization() {
+        byte[] message = fixture("camt053-month-end.xml");
+        for (TypedValue value :
+                new TypedValue[] {Variables.fileValue("s.xml").file(message).create(), Variables.byteArrayValue(message)
+                }) {
+            java.util.List<Boolean> flags = new java.util.ArrayList<>();
+
+            Map<String, Object> outputs = Iso20022Action.execute(
+                    service,
+                    parse("operation", "PARSE_CAMT053", "documentVariable", "doc"),
+                    scopeWith("doc", value, flags));
+
+            assertThat(outputs).containsEntry("entryCount", 6);
+            assertThat(flags).containsExactly(false);
+        }
     }
 
     @Test

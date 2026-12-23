@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.iso20022.message;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -114,5 +115,26 @@ class ValidationTest {
         org.assertj.core.api.Assertions.assertThatThrownBy(() ->
                         PaymentFiles.creditorId(java.util.Map.of("c", "DE98ZZZ0999999999\u00e4"), "c", "creditor"))
                 .hasMessage("creditor.c is not a SEPA creditor identifier");
+    }
+
+    @Test
+    void anAmountStringOfExactlyTheLengthBoundIsReadAndOneLongerIsRefused() {
+        String atBound = "0".repeat(Fields.MAX_AMOUNT_TEXT_LENGTH - 4) + "1.50";
+        assertThat(atBound).hasSize(Fields.MAX_AMOUNT_TEXT_LENGTH);
+        assertThat(Fields.amount(java.util.Map.of("a", atBound), "a", "p")).isEqualByComparingTo("1.50");
+
+        assertThatThrownBy(() -> Fields.amount(java.util.Map.of("a", "0" + atBound), "a", "p"))
+                .isInstanceOf(Iso20022DataException.class)
+                .hasMessage("p.a is longer than 24 characters");
+    }
+
+    @Test
+    void theRangeIsCheckedBeforeTheTrailingZerosAreStripped() {
+        assertThatThrownBy(
+                        () -> Fields.amount(java.util.Map.of("a", new java.math.BigDecimal("1E+500000000")), "a", "p"))
+                .isInstanceOf(Iso20022DataException.class)
+                .hasMessage("p.a is larger than 999999999.99");
+        assertThat(Fields.amount(java.util.Map.of("a", new java.math.BigDecimal("999999999.990")), "a", "p"))
+                .isEqualByComparingTo("999999999.99");
     }
 }

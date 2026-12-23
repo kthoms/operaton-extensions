@@ -82,7 +82,7 @@ class PerEngineLimitsTest {
     void everyEngineAppliesTheLimitsOfItsOwnPlugin() {
         assertThatThrownBy(() -> start(strict))
                 .isInstanceOf(ConnectorRequestException.class)
-                .hasMessageContaining("more entries than the limit of 2 (maxEntries)");
+                .hasMessageContaining("more Ntry elements than the limit of 2 (maxEntries)");
         start(lenient);
         // and again, in the other order
         assertThatThrownBy(() -> start(strict)).isInstanceOf(ConnectorRequestException.class);

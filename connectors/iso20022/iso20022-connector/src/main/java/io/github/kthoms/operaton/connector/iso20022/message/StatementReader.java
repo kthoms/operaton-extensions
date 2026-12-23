@@ -150,6 +150,8 @@ final class StatementReader {
             transactions.add(null);
         }
         for (EntryTransaction10 transaction : transactions) {
+            // the pre-scan bounds Ntry and TxDtls each by maxEntries; their sum (rows = transactions, or one per entry
+            // without any) can still exceed it, which only this count sees
             if (out.size() >= settings.maxEntries()) {
                 throw new Iso20022DataException("The message has more entries than the limit of %d (maxEntries)"
                         .formatted(settings.maxEntries()));

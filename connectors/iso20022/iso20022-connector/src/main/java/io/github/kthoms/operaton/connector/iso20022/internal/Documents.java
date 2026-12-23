@@ -8,6 +8,7 @@ import io.github.kthoms.operaton.connector.iso20022.message.Iso20022DataExceptio
 import io.github.kthoms.operaton.connector.iso20022.message.Iso20022OperationException;
 import java.io.IOException;
 import java.io.InputStream;
+import org.operaton.bpm.engine.variable.value.ObjectValue;
 import org.operaton.bpm.engine.variable.value.TypedValue;
 
 /**
@@ -30,6 +31,16 @@ public final class Documents {
     public static byte[] bytes(String name, Object value, long limit) {
         if (value == null) {
             throw new Iso20022OperationException("'%s' is null: pass a file variable or a byte array".formatted(name));
+        }
+        if (value instanceof ObjectValue objectValue) {
+            // read without deserialization (getVariableTyped(name, false)): never turn it into an object
+            throw new Iso20022OperationException(
+                    "'%s' has the unsupported type %s: pass a file variable or a byte array"
+                            .formatted(
+                                    name,
+                                    objectValue.getObjectTypeName() == null
+                                            ? "object"
+                                            : objectValue.getObjectTypeName()));
         }
         if (value instanceof TypedValue typed) {
             return bytes(name, typed.getValue(), limit);

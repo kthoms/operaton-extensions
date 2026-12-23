@@ -248,7 +248,7 @@ public final class Iso20022Action {
                 throw new Iso20022OperationException(
                         "'documentVariable' needs a process activity to read the variable from");
             }
-            input = scope.getVariableTyped(variable);
+            input = scope.getVariableTyped(variable, false);
             if (input == null) {
                 throw new Iso20022OperationException("The process variable '%s' does not exist".formatted(variable));
             }

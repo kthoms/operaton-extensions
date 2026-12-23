@@ -49,7 +49,7 @@ class PluginConfigurationTest {
                                                 .file(fixture("camt053-month-end.xml"))
                                                 .create())))
                 .isInstanceOf(ConnectorRequestException.class)
-                .hasMessageContaining("The message has more entries than the limit of 2 (maxEntries)");
+                .hasMessageContaining("The message has more Ntry elements than the limit of 2 (maxEntries)");
     }
 
     @Test

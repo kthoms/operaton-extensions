@@ -25,6 +25,12 @@ final class Fields {
 
     static final BigDecimal MAX_AMOUNT = new BigDecimal("999999999.99");
 
+    /**
+     * The longest amount string: 9 integer digits, the point and two decimals take 12 characters; the rest leaves room
+     * for padding zeros (0000001.50, 1.500000) that the scale rules still accept.
+     */
+    static final int MAX_AMOUNT_TEXT_LENGTH = 24;
+
     private static final Pattern PLAIN_NUMBER = Pattern.compile("[0-9]+(\\.[0-9]+)?");
 
     private final boolean transliterate;
@@ -160,6 +166,10 @@ final class Fields {
             amount = new BigDecimal(integer);
         } else if (value instanceof CharSequence text) {
             String plain = text.toString().strip();
+            if (plain.length() > MAX_AMOUNT_TEXT_LENGTH) {
+                throw new Iso20022DataException(
+                        "%s is longer than %d characters".formatted(fieldPath, MAX_AMOUNT_TEXT_LENGTH));
+            }
             if (!PLAIN_NUMBER.matcher(plain).matches()) {
                 throw new Iso20022DataException(
                         "%s must be a plain decimal number such as 1234.50".formatted(fieldPath));
@@ -173,12 +183,14 @@ final class Fields {
         if (amount.signum() <= 0) {
             throw new Iso20022DataException("%s must be greater than zero".formatted(fieldPath));
         }
-        if (amount.stripTrailingZeros().scale() > 2) {
-            throw new Iso20022DataException("%s has more than two decimals".formatted(fieldPath));
-        }
-        // the range check comes before the rescale: setScale(2) of 1E+500000000 would compute 10^500000000
+        // the range check comes before stripTrailingZeros and setScale: both compute with the exponent, and
+        // 1E+500000000
+        // would make them build 10^500000000
         if (amount.compareTo(MAX_AMOUNT) > 0) {
             throw new Iso20022DataException("%s is larger than 999999999.99".formatted(fieldPath));
+        }
+        if (amount.stripTrailingZeros().scale() > 2) {
+            throw new Iso20022DataException("%s has more than two decimals".formatted(fieldPath));
         }
         return amount.setScale(2);
     }

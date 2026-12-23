@@ -303,6 +303,10 @@ class CreditTransferFileTest {
                         "too large",
                         p -> at(p, 0).put("amount", "1000000000.00"),
                         "payments[0].amount is larger than 999999999.99"),
+                new Case(
+                        "amount text over the length bound",
+                        p -> at(p, 0).put("amount", "1".repeat(Fields.MAX_AMOUNT_TEXT_LENGTH + 1)),
+                        "payments[0].amount is longer than 24 characters"),
                 new Case("no amount", p -> at(p, 3).remove("amount"), "payments[3].amount is required"),
                 new Case("other currency", p -> at(p, 1).put("currency", "USD"), "payments[1].currency must be EUR"),
                 new Case(

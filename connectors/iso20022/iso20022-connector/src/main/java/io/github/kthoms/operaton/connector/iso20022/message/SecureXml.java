@@ -21,7 +21,8 @@ import org.slf4j.LoggerFactory;
  * Hardened pre-parse of an incoming XML message, run on every statement before the message model sees it: the JDK's own
  * StAX parser (never one found on the class path), no DTD at all (a {@code DOCTYPE} is rejected, which closes external
  * entities and every entity expansion attack), no external access, and caps on the size, the nesting depth and the
- * number of elements. Only a message that passed is decoded to text and handed to the message model, so the model's
+ * number of elements, and on the number of {@code Ntry} and {@code TxDtls} elements (each is at least one entry of the
+ * result, so a count over {@code maxEntries} is refused before the model allocates anything for it). Only a message that passed is decoded to text and handed to the message model, so the model's
  * own XML handling never meets a hostile document.
  */
 final class SecureXml {
@@ -66,6 +67,8 @@ final class SecureXml {
         Charset charset = StandardCharsets.UTF_8;
         int depth = 0;
         int elements = 0;
+        int entryElements = 0;
+        int transactionElements = 0;
         XMLStreamReader reader = null;
         try {
             reader = factory.createXMLStreamReader(new ByteArrayInputStream(bytes));
@@ -95,7 +98,14 @@ final class SecureXml {
                                     "The message has more elements than the limit of %d (maxXmlElements)"
                                             .formatted(settings.maxXmlElements()));
                         }
-                        if (namespace == null && "Document".equals(reader.getLocalName())) {
+                        String name = reader.getLocalName();
+                        if ("Ntry".equals(name) && ++entryElements > settings.maxEntries()) {
+                            throw tooManyEntries("Ntry", settings);
+                        }
+                        if ("TxDtls".equals(name) && ++transactionElements > settings.maxEntries()) {
+                            throw tooManyEntries("TxDtls", settings);
+                        }
+                        if (namespace == null && "Document".equals(name)) {
                             String uri = reader.getNamespaceURI();
                             namespace = uri == null ? "" : uri;
                         }
@@ -128,6 +138,11 @@ final class SecureXml {
         // the text is decoded already: a declared encoding would only mislead the message model
         text = XML_DECLARATION.matcher(text).replaceFirst("");
         return new Scan(text, namespace);
+    }
+
+    private static Iso20022DataException tooManyEntries(String element, Settings settings) {
+        return new Iso20022DataException("The message has more %s elements than the limit of %d (maxEntries)"
+                .formatted(element, settings.maxEntries()));
     }
 
     private static Charset charset(String name) {

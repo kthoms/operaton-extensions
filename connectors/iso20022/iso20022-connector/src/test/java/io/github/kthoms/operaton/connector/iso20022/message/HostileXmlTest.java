@@ -230,4 +230,43 @@ class HostileXmlTest {
                 .isInstanceOf(Iso20022DataException.class)
                 .hasMessage("The message has no 'Document' element");
     }
+
+    private static String statementWithEntries(String entries) {
+        return "<Document xmlns=\"" + NS + "\"><BkToCstmrStmt><GrpHdr><MsgId>M1</MsgId></GrpHdr><Stmt><Id>S1</Id>"
+                + entries + "</Stmt></BkToCstmrStmt></Document>";
+    }
+
+    @Test
+    void moreEmptyEntryElementsThanTheLimitAreRefusedByThePreScanBeforeUnmarshalling() {
+        Settings settings = new Settings(1_000_000, 8, 1_000_000, 1_000, 100);
+        String over = statementWithEntries("<Ntry/>".repeat(1_001));
+
+        // the scan itself throws, so the model (which would be handed the text next) is never reached
+        assertThatThrownBy(() -> SecureXml.scan(utf8(over), settings))
+                .isInstanceOf(Iso20022DataException.class)
+                .hasMessage("The message has more Ntry elements than the limit of 1000 (maxEntries)");
+        // through the service the same message comes out: the post-unmarshalling check words its message differently
+        assertThatThrownBy(() -> new Iso20022Service(settings).readStatement(utf8(over)))
+                .isInstanceOf(Iso20022DataException.class)
+                .hasMessage("The message has more Ntry elements than the limit of 1000 (maxEntries)");
+        assertThat(SecureXml.scan(utf8(statementWithEntries("<Ntry/>".repeat(1_000))), settings)
+                        .documentNamespace())
+                .isEqualTo(NS);
+    }
+
+    @Test
+    void moreTransactionElementsThanTheLimitAreRefusedByThePreScanAndExactlyTheLimitPasses() {
+        Settings settings = new Settings(1_000_000, 8, 1_000_000, 50, 100);
+        String over = statementWithEntries("<Ntry><NtryDtls>" + "<TxDtls/>".repeat(51) + "</NtryDtls></Ntry>");
+
+        assertThatThrownBy(() -> SecureXml.scan(utf8(over), settings))
+                .isInstanceOf(Iso20022DataException.class)
+                .hasMessage("The message has more TxDtls elements than the limit of 50 (maxEntries)");
+        assertThat(SecureXml.scan(
+                                utf8(statementWithEntries(
+                                        "<Ntry><NtryDtls>" + "<TxDtls/>".repeat(50) + "</NtryDtls></Ntry>")),
+                                settings)
+                        .documentNamespace())
+                .isEqualTo(NS);
+    }
 }
