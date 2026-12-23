@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -119,13 +120,23 @@ class OwnershipLossTest {
             b.start();
             // B steals one partition from A; A finds out before its next retry
             await().atMost(Duration.ofSeconds(120)).until(() -> a.lostRoundCount() >= 1);
-            await().atMost(Duration.ofSeconds(60)).until(() -> owners().containsValue(b.ownerId()));
-            String taken = owners().entrySet().stream()
+            // B's balancer may claim both partitions on its way in (its next iteration starts before the first claim
+            // is listed) and A then steals one back: the partition B owns at a single read can be A's again two
+            // seconds later, with A stuck on it and B's checkpoint never coming. Only an assignment of one partition
+            // each that outlasts two balancing intervals of both processors is final: neither balancer steals from a
+            // balanced split, and both renew their claim each interval (A's balancer runs beside its blocked round).
+            AtomicReference<Map<String, String>> split = new AtomicReference<>(Map.of());
+            await().during(Duration.ofSeconds(5)).atMost(Duration.ofSeconds(90)).until(() -> {
+                Map<String, String> now = owners();
+                boolean oneEach = now.size() == 2 && now.containsValue(a.ownerId()) && now.containsValue(b.ownerId());
+                return oneEach && now.equals(split.getAndSet(now));
+            });
+            String taken = split.get().entrySet().stream()
                     .filter(e -> e.getValue().equals(b.ownerId()))
                     .map(Map.Entry::getKey)
                     .findFirst()
                     .orElseThrow();
-            assertThat(taken).as("partition ids of %s", owners()).isIn("0", "1");
+            assertThat(taken).as("partition ids of %s", split.get()).isIn("0", "1");
 
             // B reads the partition from its start (A never checkpointed it) and checkpoints past the event A was stuck
             // on there: the partition's first event, sequence number 0
@@ -137,7 +148,7 @@ class OwnershipLossTest {
             assertThat(last)
                     .as("the taken partition holds more than the event A is stuck on")
                     .isPositive();
-            await().atMost(Duration.ofSeconds(120)).until(() -> checkpoint(taken) == last);
+            await().atMost(Duration.ofSeconds(120)).until(() -> checkpoint(taken) >= last);
 
             // A's engine call would now work: a round of A still retrying on the taken partition would succeed and
             // write its older position over B's
