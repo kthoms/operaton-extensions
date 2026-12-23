@@ -65,8 +65,10 @@ public final class ForeignFixtureConnectors {
 
         @Override
         public Connector<?> createConnectorInstance() {
-            return new Fixture("fixture-checked", params -> ForeignFixtureConnectors.<RuntimeException>sneaky(
-                    new java.io.IOException("fixture io " + params.get("value"))));
+            return new Fixture(
+                    "fixture-checked",
+                    params -> ForeignFixtureConnectors.<RuntimeException>sneaky(
+                            new java.io.IOException("fixture io " + params.get("value"))));
         }
     }
 
