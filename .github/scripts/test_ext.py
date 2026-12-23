@@ -1103,6 +1103,37 @@ class BuildSelectionTest(unittest.TestCase):
                              check=True, capture_output=True, text=True).stdout
         self.assertEqual(json.loads(out), ["connectors/s3"])
 
+    def test_the_skip_build_marker(self):
+        """--skip-build-marker ([skip-build] in build.yml): no build only for leading comment blocks."""
+        def run(*args):
+            return subprocess.run(["bash", ".github/scripts/changed-extensions.sh", *args, self.base, "HEAD"],
+                                  cwd=self.dir, check=True, capture_output=True, text=True)
+        every = sorted(str(m.parent.relative_to(self.dir)) for m in self.dir.glob("*/*/extension.yml"))
+        pom = "connectors/s3/s3-connector/pom.xml"
+        def header(text):  # a comment after the XML declaration (first, when there is none)
+            return text.replace("?>\n", "?>\n<!-- Copyright x -->\n", 1) if "?>\n" in text else "<!-- Copyright x -->\n" + text
+        cases = [
+            # name, edits, selection without the marker, selection with it
+            ("a header in a pom", {pom: header}, ["connectors/s3"], []),
+            ("a header in the parent POM (selects all)", {"parent/pom.xml": header}, every, []),
+            ("a header next to a code change", {pom: header,
+                                                "connectors/s3/s3-connector/src/main/java/X.java": lambda t: "class X {}\n"},
+             ["connectors/s3"], ["connectors/s3"]),
+            ("a header next to a shared code change", {pom: header, "parent/pom.xml": lambda t: t + "\n<x/>\n"},
+             every, every),
+        ]
+        for name, edits, without, with_marker in cases:
+            with self.subTest(name):
+                self.change(edits)
+                self.assertEqual(sorted(json.loads(run().stdout)), sorted(without))
+                out = run("--skip-build-marker")
+                self.assertEqual(sorted(json.loads(out.stdout)), sorted(with_marker), out.stderr)
+                if with_marker:
+                    self.assertIn("[skip-build] ignored", out.stderr)
+                else:
+                    self.assertIn("[skip-build] honoured", out.stderr)
+                self.tearDown()
+
     def test_unknown_base_builds_every_minor(self):
         self.assertEqual(self.compat("--newest-only", "--since", "0" * 40), ["2.0", "2.1", "2.2"])
 

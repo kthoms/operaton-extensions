@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Local services for running the example: docker compose up -d --wait
 # PostgreSQL on 5432 (operaton / operaton / operaton); WireMock as the notifications service on
 # http://localhost:8089 (the CloudEvents it received: http://localhost:8089/__admin/requests).

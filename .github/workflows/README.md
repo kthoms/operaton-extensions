@@ -25,7 +25,11 @@ into `run:` blocks through `env:`.
     build script changed; none for a change of documentation or metadata only: Markdown, `docs/`,
     `extension.yml` keys other than `id`, `kind`, `buildSystem`, `compatibility`, the release and
     catalog tooling); `compat-matrix.sh` and `extension-matrix.sh` turn the list into the two
-    matrices below. The step summary shows both.
+    matrices below. The step summary shows both. `[skip-build]` in the pull request title (or in
+    the pushed head commit's message) passes `--skip-build-marker`: no extension is built when
+    every changed build input changes only its leading comment block (`comment_only.py`, tested by
+    `test_comment_only.py`; what qualifies: `docs/conventions/repository-design.md#ci-buildyml`);
+    otherwise it is ignored with a warning per offending file (one error line when the check fails).
   - `compat` (one job per extension and Operaton minor of its `extension.yml` `compatibility`;
     on pull requests into `main` the newest minor plus the minors the change adds or whose pin
     it moves, `compat-matrix.sh --newest-only --since <base>`; every minor on pull requests into

@@ -253,6 +253,36 @@ below.
   the default version: the full extension including `example/` (Testcontainers ITs, Docker
   available on the runner).
 - A final `build-result` job is the single required check.
+- **`[skip-build]`** in a pull request's title (or in a pushed head commit's message, so the squash
+  commit of such a pull request skips too) asks to skip the extension builds (`compat`, `full`) of a
+  license-header change. It is honoured only when every changed file that would select a build
+  qualifies under `.github/scripts/comment_only.py`, an allowlist: the file is modified (not added,
+  deleted, renamed, a mode change, binary, non-UTF-8, a symlink or generated REST client code), of
+  an allowlisted type (Java, Kotlin, Groovy, C#, Go, Rust, JS/TS: `//` and `/* */`; XML, BPMN, DMN,
+  POMs, `.csproj`, XSL, SVG: `<!-- -->`; YAML, TOML, GraphQL, properties,
+  shell, Python, ServiceLoader and Spring `.imports` files: `#`; any other type does not qualify),
+  its prologue (byte order mark, shebang or XML declaration line) is unchanged, every line of its
+  leading comment block holds only printable ASCII and tabs (no hidden line terminator, no Unicode
+  whitespace), and everything from
+  its first line that is neither blank nor a whole-line comment to the end of the file is
+  byte-identical, so only the leading comment block changed. Comment-like code ends that block and
+  so cannot change: doc comments (`/**`; Rust `///` `//!` `/*!`; C# `///`), Go `//go:` and
+  `// +build`, TypeScript `/// <reference>` and `// @ts-`, MySQL `/*!` and Oracle `/*+`. The block
+  itself must have no line ending in a backslash, no nested block comment or XML comment holding
+  `--`, no `\u` escape (Java, Kotlin, Groovy), the same tool directives (`eslint`, `noqa`,
+  `shellcheck`, `Code generated`, an encoding cookie, …: a denylist) in the same order, a Python
+  encoding declaration on the same line, in Go a blank line before the package clause, and no added
+  line with trailing whitespace. Any other file, or a failure of the check itself, makes the marker
+  be ignored (a `::warning::[skip-build] ignored: <file> <reason>` per file, or one error line when
+  the check fails) and the run builds as without it. What the check does not guarantee: that no
+  tool reads the header text. An HTML template copies a leading comment into its rendered output, a
+  test that compares a resource byte for byte sees the new header, and the linters and formatters
+  the skipped build would run (Spotless, gofmt, ruff, clippy, a header-format or line-length check)
+  are not run, so a header one of them rejects surfaces in the next build of that extension, after
+  the merge. Manual runs build everything regardless. The `changes` job (catalog, script tests,
+  structure check) always runs and `build-result` stays the required check: it is green with the
+  builds skipped and red when detecting the changes fails. Set the marker before the run starts:
+  editing the title does not start a run, and a re-run sees the title it started with.
 
 ## Release
 

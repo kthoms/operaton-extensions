@@ -1,3 +1,7 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
 package io.github.kthoms.operaton.connector.tika.document;
 
 import java.io.ByteArrayOutputStream;

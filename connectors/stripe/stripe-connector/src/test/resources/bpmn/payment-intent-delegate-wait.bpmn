@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_payment-intent-delegate-wait" targetNamespace="http://operaton.org/extensions/stripe/test">
   <!-- Like payment-intent-delegate, then waits so that the stored variables can be read as typed values -->
   <bpmn:process id="payment-intent-delegate-wait" isExecutable="true" operaton:historyTimeToLive="P1D">
