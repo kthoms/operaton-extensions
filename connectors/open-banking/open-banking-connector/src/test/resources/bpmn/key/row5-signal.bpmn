@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_row5" targetNamespace="http://operaton.org/extensions/open-banking/test/key">
+  <!-- row 5: an intermediate signal throw that continues pre-existing instances, which send synchronously -->
+  <bpmn:signal id="Signal_go" name="key-go"/>
+  <bpmn:process id="key-signal-thrower" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:task id="begin" operaton:asyncBefore="true"/>
+    <bpmn:intermediateThrowEvent id="throw"><bpmn:signalEventDefinition signalRef="Signal_go"/></bpmn:intermediateThrowEvent>
+    <bpmn:serviceTask id="fail" operaton:class="io.github.kthoms.operaton.connector.openbanking.KeyRecorder$Failer"/>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="begin"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="begin" targetRef="throw"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="throw" targetRef="fail"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="fail" targetRef="end"/>
+  </bpmn:process>
+  <bpmn:process id="key-signal-receiver" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="receiverStart"/>
+    <bpmn:intermediateCatchEvent id="wait"><bpmn:signalEventDefinition signalRef="Signal_go"/></bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="record" operaton:class="io.github.kthoms.operaton.connector.openbanking.KeyRecorder"/>
+    <bpmn:endEvent id="receiverEnd"/>
+    <bpmn:sequenceFlow id="r1" sourceRef="receiverStart" targetRef="wait"/>
+    <bpmn:sequenceFlow id="r2" sourceRef="wait" targetRef="record"/>
+    <bpmn:sequenceFlow id="r3" sourceRef="record" targetRef="receiverEnd"/>
+  </bpmn:process>
+</bpmn:definitions>

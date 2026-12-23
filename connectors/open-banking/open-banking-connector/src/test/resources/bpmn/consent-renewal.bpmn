@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_consent-renewal" targetNamespace="http://operaton.org/extensions/open-banking/test">
+  <!-- The renewal the README shows: the expiry drives a timer, the timer the renewal -->
+  <bpmn:process id="consent-renewal" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="checkExpiry" name="Check consent expiry" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="consentId">${consentId}</operaton:inputParameter>
+            <operaton:inputParameter name="renewBeforeDays">7</operaton:inputParameter>
+            <operaton:outputParameter name="expiresAt">${expiresAt}</operaton:outputParameter>
+            <operaton:outputParameter name="renewalDueAt">${renewalDueAt}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>open-banking-consent-expiry</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:intermediateCatchEvent id="renewalDue" name="Renewal due">
+      <bpmn:timerEventDefinition>
+        <bpmn:timeDate>${renewalDueAt}</bpmn:timeDate>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="renewConsent" name="Renew consent" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="consentId">${consentId}</operaton:inputParameter>
+            <operaton:outputParameter name="consentId">${consentId}</operaton:outputParameter>
+            <operaton:outputParameter name="previousConsentId">${previousConsentId}</operaton:outputParameter>
+            <operaton:outputParameter name="renewedLink">
+              <operaton:script scriptFormat="groovy">org.operaton.bpm.engine.variable.Variables.stringValue(link, true)</operaton:script>
+            </operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>open-banking-consent-renew</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="sendLink" name="Send the renewal link" operaton:class="io.github.kthoms.operaton.connector.openbanking.LinkCapture"/>
+    <bpmn:userTask id="grantAgain" name="Wait for the applicant"/>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="checkExpiry"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="checkExpiry" targetRef="renewalDue"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="renewalDue" targetRef="renewConsent"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="renewConsent" targetRef="sendLink"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="sendLink" targetRef="grantAgain"/>
+    <bpmn:sequenceFlow id="f6" sourceRef="grantAgain" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>
