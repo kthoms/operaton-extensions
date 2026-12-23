@@ -1,0 +1,322 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.plugin.cibsevenbridge.core;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.lang.ref.WeakReference;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+class BridgeTest {
+
+    /** Operaton-side fixture object. */
+    static final class OpThing {
+        final String name;
+
+        OpThing(String name) {
+            this.name = name;
+        }
+    }
+
+    /** Foreign-side fixture type; the facade over an {@link OpThing}. */
+    interface ForeignThing {
+        String name();
+    }
+
+    static final class ThingFacade implements ForeignThing, Adapter<OpThing> {
+        private final OpThing target;
+
+        ThingFacade(OpThing target) {
+            this.target = target;
+        }
+
+        @Override
+        public OpThing unwrap() {
+            return target;
+        }
+
+        @Override
+        public String name() {
+            return target.name;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Adapter<?> a && unwrap().equals(a.unwrap());
+        }
+
+        @Override
+        public int hashCode() {
+            return unwrap().hashCode();
+        }
+
+        @Override
+        public String toString() {
+            return "ForeignThing[" + unwrap() + "]";
+        }
+    }
+
+    /** A second pair, wrapping in the reverse direction (Operaton interface over a foreign object). */
+    interface OpCallback {
+        String call();
+    }
+
+    static final class ForeignCallback {
+        final String value;
+
+        ForeignCallback(String value) {
+            this.value = value;
+        }
+    }
+
+    static final class CallbackAdapter implements OpCallback, Adapter<ForeignCallback> {
+        private final ForeignCallback target;
+
+        CallbackAdapter(ForeignCallback target) {
+            this.target = target;
+        }
+
+        @Override
+        public ForeignCallback unwrap() {
+            return target;
+        }
+
+        @Override
+        public String call() {
+            return target.value;
+        }
+    }
+
+    /** Pair with value-equal targets: equals/hashCode follow the target, identity does not. */
+    static final class EqualOp {
+        final int id;
+
+        EqualOp(int id) {
+            this.id = id;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof EqualOp e && e.id == id;
+        }
+
+        @Override
+        public int hashCode() {
+            return Integer.hashCode(id);
+        }
+    }
+
+    interface EqualForeign {}
+
+    static final class EqualFacade implements EqualForeign, Adapter<EqualOp> {
+        private final EqualOp target;
+
+        EqualFacade(EqualOp target) {
+            this.target = target;
+        }
+
+        @Override
+        public EqualOp unwrap() {
+            return target;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Adapter<?> a && unwrap().equals(a.unwrap());
+        }
+
+        @Override
+        public int hashCode() {
+            return unwrap().hashCode();
+        }
+
+        @Override
+        public String toString() {
+            return "EqualForeign[" + unwrap() + "]";
+        }
+    }
+
+    interface UnregisteredForeign {}
+
+    /** Not a JDK class and not registered: an element that must not pass through. */
+    static final class Unmapped {}
+
+    @BeforeAll
+    static void registerFixtures() {
+        Bridge.register(
+                ForeignThing.class, OpThing.class, o -> new ThingFacade((OpThing) o), f -> ((ThingFacade) f).unwrap());
+        Bridge.register(ForeignCallback.class, OpCallback.class, f -> f, f -> new CallbackAdapter((ForeignCallback) f));
+        Bridge.register(
+                EqualForeign.class, EqualOp.class, o -> new EqualFacade((EqualOp) o), f -> ((EqualFacade) f).unwrap());
+    }
+
+    @Test
+    void sameObjectYieldsSameFacadeWhileHeld() {
+        OpThing thing = new OpThing("a");
+
+        ForeignThing first = Bridge.toForeign(thing, ForeignThing.class);
+        ForeignThing second = Bridge.toForeign(thing, ForeignThing.class);
+
+        assertThat(first).isSameAs(second);
+        assertThat(first.name()).isEqualTo("a");
+        assertThat(Bridge.toForeign(new OpThing("a"), ForeignThing.class)).isNotSameAs(first);
+    }
+
+    @Test
+    void facadeEqualsHashCodeFollowTarget() {
+        EqualOp one = new EqualOp(7);
+        EqualOp twin = new EqualOp(7);
+
+        EqualForeign f1 = Bridge.toForeign(one, EqualForeign.class);
+        EqualForeign f2 = Bridge.toForeign(twin, EqualForeign.class);
+
+        assertThat(f1).isNotSameAs(f2); // two engine objects, two facades ...
+        assertThat(f1).isEqualTo(f2); // ... equal because their targets are
+        assertThat(f1.hashCode()).isEqualTo(f2.hashCode()).isEqualTo(one.hashCode());
+        assertThat(f1).isNotEqualTo(Bridge.toForeign(new EqualOp(8), EqualForeign.class));
+        assertThat(f1.toString()).isEqualTo("EqualForeign[" + one + "]");
+    }
+
+    @Test
+    void unwrapsInsteadOfDoubleWrapping() {
+        OpThing thing = new OpThing("b");
+        ForeignThing facade = Bridge.toForeign(thing, ForeignThing.class);
+
+        assertThat(Bridge.toForeign(facade, ForeignThing.class)).isSameAs(facade);
+        assertThat(Bridge.toOperaton(facade, OpThing.class)).isSameAs(thing);
+
+        ForeignCallback callback = new ForeignCallback("c");
+        OpCallback adapter = Bridge.toOperaton(callback, OpCallback.class);
+        assertThat(adapter.call()).isEqualTo("c");
+        assertThat(Bridge.toOperaton(adapter, OpCallback.class)).isSameAs(adapter);
+        assertThat(Bridge.toForeign(adapter, ForeignCallback.class)).isSameAs(callback);
+    }
+
+    @Test
+    void nullMapsToNull() {
+        assertThat(Bridge.toForeign(null, ForeignThing.class)).isNull();
+        assertThat(Bridge.toOperaton(null, OpThing.class)).isNull();
+        assertThat(Bridge.toForeign(null, UnregisteredForeign.class)).isNull();
+    }
+
+    @Test
+    void collectionsConvertElementWise() {
+        OpThing a = new OpThing("a");
+        OpThing b = new OpThing("b");
+
+        @SuppressWarnings("unchecked")
+        List<Object> list = Bridge.toForeign(List.of(a, b), List.class);
+        @SuppressWarnings("unchecked")
+        Set<Object> set = Bridge.toForeign(Set.of(a), Set.class);
+        @SuppressWarnings("unchecked")
+        Map<Object, Object> map = Bridge.toForeign(Map.of("k", a), Map.class);
+
+        assertThat(list)
+                .containsExactly(Bridge.toForeign(a, ForeignThing.class), Bridge.toForeign(b, ForeignThing.class));
+        assertThat(set).containsExactly(Bridge.toForeign(a, ForeignThing.class));
+        assertThat(map).containsEntry("k", Bridge.toForeign(a, ForeignThing.class));
+
+        @SuppressWarnings("unchecked")
+        List<Object> back = Bridge.toOperaton(list, List.class);
+        assertThat(back).containsExactly(a, b);
+        // null elements and plain JDK values pass through
+        List<Object> mixed = new ArrayList<>();
+        mixed.add(a);
+        mixed.add(null);
+        mixed.add("text");
+        @SuppressWarnings("unchecked")
+        List<Object> convertedMixed = Bridge.toForeign(mixed, List.class);
+        assertThat(convertedMixed).containsExactly(Bridge.toForeign(a, ForeignThing.class), null, "text");
+    }
+
+    @Test
+    void unknownPairFails() {
+        assertThatThrownBy(() -> Bridge.toForeign(new Object(), UnregisteredForeign.class))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("no bridge mapping for " + UnregisteredForeign.class.getName());
+        assertThatThrownBy(() -> Bridge.toOperaton(new Object(), UnregisteredForeign.class))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("no bridge mapping for " + UnregisteredForeign.class.getName());
+        assertThatThrownBy(() -> Bridge.toForeign(List.of(new Unmapped()), List.class))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageStartingWith("no bridge mapping for ");
+    }
+
+    @Test
+    void registerTwiceFails() {
+        assertThatThrownBy(() -> Bridge.register(ForeignThing.class, OpThing.class, o -> o, f -> f))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("bridge mapping registered twice for " + ForeignThing.class.getName());
+    }
+
+    @Test
+    void bridgeIsThreadSafeUnderConcurrentWrapping() throws Exception {
+        int threads = 32;
+        OpThing shared = new OpThing("shared");
+        CountDownLatch start = new CountDownLatch(1);
+        CountDownLatch done = new CountDownLatch(threads);
+        Object[] results = new Object[threads];
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        try {
+            for (int i = 0; i < threads; i++) {
+                int index = i;
+                pool.execute(() -> {
+                    try {
+                        start.await();
+                        results[index] = Bridge.toForeign(shared, ForeignThing.class);
+                    } catch (Throwable t) {
+                        failure.compareAndSet(null, t);
+                    } finally {
+                        done.countDown();
+                    }
+                });
+            }
+            start.countDown();
+            assertThat(done.await(10, TimeUnit.SECONDS))
+                    .as("all threads finished within 10 s")
+                    .isTrue();
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(failure.get()).isNull();
+        assertThat(results).doesNotContainNull();
+        for (Object result : results) {
+            assertThat(result).isSameAs(results[0]);
+        }
+    }
+
+    @Test
+    void targetCollectableWhenNothingHoldsIt() throws Exception {
+        WeakReference<OpThing> target = createWrappedTarget();
+
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (target.get() != null && System.nanoTime() < deadline) {
+            System.gc();
+            Thread.sleep(20);
+        }
+
+        assertThat(target.get()).as("target collected within 5 s").isNull();
+    }
+
+    private static WeakReference<OpThing> createWrappedTarget() {
+        OpThing thing = new OpThing("gc");
+        ForeignThing facade = Bridge.toForeign(thing, ForeignThing.class);
+        assertThat(facade.name()).isEqualTo("gc");
+        return new WeakReference<>(thing);
+    }
+}
