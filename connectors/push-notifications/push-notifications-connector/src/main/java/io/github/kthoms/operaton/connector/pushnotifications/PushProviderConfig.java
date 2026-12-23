@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.pushnotifications;
 
+import io.github.kthoms.operaton.connector.pushnotifications.internal.Json;
 import java.net.URI;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -145,11 +146,31 @@ public class PushProviderConfig {
         List<String> secrets = new ArrayList<>();
         if (!isBlank(serviceAccountJson)) {
             secrets.add(serviceAccountJson);
+            addBarePrivateKey(secrets, serviceAccountJson);
         }
         if (!isBlank(privateKey)) {
             secrets.add(privateKey);
         }
         return secrets;
+    }
+
+    /**
+     * The {@code private_key} value of the key file, bare (PEM text) and as it is escaped inside the JSON, so an error
+     * text that quotes only the key is cleaned as well. A key file that is not a JSON object has none: the provider
+     * refuses it at startup, quoting nothing of it.
+     */
+    private static void addBarePrivateKey(List<String> secrets, String json) {
+        Object key;
+        try {
+            key = Json.readObject(json).get("private_key");
+        } catch (PushNotificationsException e) {
+            return;
+        }
+        if (key instanceof String pem && !pem.isBlank()) {
+            String escaped = Json.write(pem);
+            secrets.add(pem);
+            secrets.add(escaped.substring(1, escaped.length() - 1));
+        }
     }
 
     /** {@code fcm} or {@code apns}. */

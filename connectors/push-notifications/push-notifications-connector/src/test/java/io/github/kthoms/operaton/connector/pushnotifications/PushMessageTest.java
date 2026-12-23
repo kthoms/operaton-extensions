@@ -78,6 +78,21 @@ class PushMessageTest {
     }
 
     @Test
+    void theCollapseKeyIsOptionalAndBoundedToAPNsLimits() {
+        assertThat(new PushMessage(null, null, null, "b", null, List.of("a"), null).collapseKey())
+                .isNull();
+        assertThat(new PushMessage(null, null, null, "b", null, List.of("a"), "order-4711").collapseKey())
+                .isEqualTo("order-4711");
+        assertThat(new PushMessage(null, null, null, "b", null, List.of("a"), "k".repeat(64)).collapseKey())
+                .hasSize(64);
+        for (String bad : List.of("", " ", "has space", "k".repeat(65), "tab\there", "caf\u00e9", "line\nbreak")) {
+            assertThatThrownBy(() -> new PushMessage(null, null, null, "b", null, List.of("a"), bad))
+                    .as(bad)
+                    .hasMessageContaining("'collapseKey' must be 1 to 64");
+        }
+    }
+
+    @Test
     void theMessageIsImmutable() {
         List<String> tokens = new ArrayList<>(List.of("a"));
         Map<String, String> data = new HashMap<>(Map.of("k", "v"));

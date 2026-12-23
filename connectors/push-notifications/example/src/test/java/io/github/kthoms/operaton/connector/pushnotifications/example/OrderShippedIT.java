@@ -16,12 +16,15 @@ import static org.awaitility.Awaitility.await;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.matching.RequestPatternBuilder;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.Date;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.operaton.bpm.engine.HistoryService;
+import org.operaton.bpm.engine.ManagementService;
 import org.operaton.bpm.engine.RuntimeService;
-import org.operaton.bpm.engine.runtime.Incident;
+import org.operaton.bpm.engine.runtime.Job;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -70,6 +73,9 @@ class OrderShippedIT {
 
     @Autowired
     HistoryService historyService;
+
+    @Autowired
+    ManagementService managementService;
 
     @BeforeEach
     void fcmAcceptsNotifications() {
@@ -145,7 +151,7 @@ class OrderShippedIT {
     }
 
     @Test
-    void aRateLimitedProviderEndsInAnIncidentAndKeepsTheDevices() {
+    void aRateLimitedProviderFailsTheJobAndTheRetryCycleWaitsBeforeTheNextAttempt() {
         deviceTokens.register("erik", "phone-erik");
         FCM.stubFor(post(urlEqualTo(SEND))
                 .willReturn(aResponse()
@@ -155,22 +161,30 @@ class OrderShippedIT {
 
         ProcessInstance instance = shipments.shipped("A-1003", "erik");
 
-        Incident incident = await().atMost(Duration.ofSeconds(30))
+        Job job = await().atMost(Duration.ofSeconds(30))
                 .until(
-                        () -> runtimeService
-                                .createIncidentQuery()
+                        () -> managementService
+                                .createJobQuery()
                                 .processInstanceId(instance.getId())
-                                .incidentType(Incident.FAILED_JOB_HANDLER_TYPE)
+                                .withException()
                                 .singleResult(),
                         found -> found != null);
-        assertThat(incident.getActivityId()).isEqualTo("SendShipmentNotification");
-        assertThat(incident.getIncidentMessage()).contains("HTTP 429").contains("max-retry-wait");
-        assertThat(deviceTokens.of("erik")).containsExactly("phone-erik");
+        assertThat(job.getFailedActivityId()).isEqualTo("SendShipmentNotification");
+        assertThat(job.getExceptionMessage()).contains("HTTP 429").contains("max-retry-wait");
+        assertThat(job.getRetries())
+                .as("the retry cycle R3/PT1M leaves retries")
+                .isPositive();
+        assertThat(job.getDuedate())
+                .as("a Retry-After above max-retry-wait must not retry at once: the cycle waits a minute")
+                .isAfter(Date.from(Instant.now().plusSeconds(30)));
         assertThat(runtimeService
-                        .createProcessInstanceQuery()
+                        .createIncidentQuery()
                         .processInstanceId(instance.getId())
                         .count())
-                .isEqualTo(1);
+                .as("no incident while retries are left")
+                .isZero();
+        assertThat(deviceTokens.of("erik")).containsExactly("phone-erik");
+        FCM.verify(1, requestsTo("phone-erik"));
     }
 
     private Object variable(ProcessInstance instance, String name) {

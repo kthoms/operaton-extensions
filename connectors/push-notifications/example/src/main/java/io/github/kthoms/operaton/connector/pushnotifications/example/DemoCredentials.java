@@ -16,9 +16,11 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Lets the example run offline: WireMock plays FCM and does not check the key, so when no service account is configured
- * ({@code FCM_SERVICE_ACCOUNT_JSON}) a throwaway one is generated at startup and never stored. A real deployment sets
- * the variable, drops {@code test-base-url} and needs none of this class.
+ * Lets the example run offline: WireMock plays FCM and does not check the key, so when a test endpoint is configured
+ * ({@code FCM_TEST_BASE_URL}) and no service account is ({@code FCM_SERVICE_ACCOUNT_JSON}), a throwaway one is
+ * generated at startup and never stored. Without a test endpoint nothing is generated: the missing service account
+ * stops the startup. A real deployment sets the variable, leaves {@code test-base-url} empty and needs none of this
+ * class.
  */
 @Configuration(proxyBeanMethods = false)
 public class DemoCredentials {
@@ -29,6 +31,7 @@ public class DemoCredentials {
     public PushRegistry pushRegistry(PushNotificationsProperties properties) {
         properties.getProviders().forEach((name, config) -> {
             if (PushProviderConfig.FCM.equals(config.getProvider())
+                    && config.getTestBaseUrl() != null
                     && (config.getServiceAccountJson() == null
                             || config.getServiceAccountJson().isBlank())) {
                 LOG.warn(

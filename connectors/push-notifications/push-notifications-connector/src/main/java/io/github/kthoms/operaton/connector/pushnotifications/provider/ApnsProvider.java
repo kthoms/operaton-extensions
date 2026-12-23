@@ -59,12 +59,12 @@ public final class ApnsProvider implements PushProvider {
     private final String baseUri;
     private final boolean testEndpoint;
 
-    private String providerToken;
-    private Instant providerTokenIssued = Instant.MIN;
+    private final TokenCache providerTokens;
 
     ApnsProvider(String name, PushProviderConfig config, Clock clock, Sleeper sleeper) {
         this.name = name;
         this.clock = clock;
+        this.providerTokens = new TokenCache(ID, "provider token of push provider '" + name + "' (apns)", clock);
         this.keyId = config.getKeyId();
         this.teamId = config.getTeamId();
         this.topic = config.getTopic();
@@ -124,27 +124,30 @@ public final class ApnsProvider implements PushProvider {
     }
 
     @Override
-    public TokenResult send(PushMessage message, String token, String collapseKey, CallBudget budget) {
+    public TokenResult send(PushMessage message, String token, CallBudget budget) {
         if (!DEVICE_TOKEN.matcher(token).matches()) {
             return TokenResult.invalid(token, "BadDeviceToken", "not a hexadecimal APNs device token");
         }
         String body = Json.write(payload(message));
-        // the same id for a retried call, so APNs can tell it is the same notification
-        String apnsId = UUID.nameUUIDFromBytes((collapseKey + ":" + token).getBytes(StandardCharsets.UTF_8))
-                .toString();
+        String apnsId = UUID.randomUUID().toString();
         URI uri = URI.create(baseUri + "/3/device/" + token);
+        String rejected = null;
         for (boolean refreshed = false; ; refreshed = true) {
+            String bearer = providerToken(rejected, budget);
             Map<String, String> headers = new LinkedHashMap<>();
-            headers.put("authorization", "bearer " + providerToken(refreshed));
+            headers.put("authorization", "bearer " + bearer);
             headers.put("apns-topic", topic);
             headers.put("apns-push-type", "alert");
             headers.put("apns-priority", "10");
             headers.put("apns-id", apnsId);
-            headers.put("apns-collapse-id", collapseKey);
+            if (message.collapseKey() != null) {
+                headers.put("apns-collapse-id", message.collapseKey());
+            }
             Http.Response response = http.postWithRetry(uri, headers, "application/json", body, budget);
             requireHttp2(response);
             String reason = reason(response);
             if (response.status() == 403 && "ExpiredProviderToken".equals(reason) && !refreshed) {
+                rejected = bearer;
                 continue;
             }
             return interpret(response, reason, token, apnsId);
@@ -193,19 +196,16 @@ public final class ApnsProvider implements PushProvider {
                 false);
     }
 
-    private synchronized String providerToken(boolean forceRefresh) {
-        Instant now = clock.instant();
-        if (!forceRefresh && providerToken != null && now.isBefore(providerTokenIssued.plus(TOKEN_LIFETIME))) {
-            return providerToken;
-        }
-        Map<String, Object> header = new LinkedHashMap<>();
-        header.put("alg", "ES256");
-        header.put("kid", keyId);
-        Map<String, Object> claims = new LinkedHashMap<>();
-        claims.put("iss", teamId);
-        claims.put("iat", now.getEpochSecond());
-        providerToken = Keys.jwt("ES256", privateKey, header, claims);
-        providerTokenIssued = now;
-        return providerToken;
+    private String providerToken(String rejected, CallBudget budget) {
+        return providerTokens.get(rejected, budget, () -> {
+            Instant now = clock.instant();
+            Map<String, Object> header = new LinkedHashMap<>();
+            header.put("alg", "ES256");
+            header.put("kid", keyId);
+            Map<String, Object> claims = new LinkedHashMap<>();
+            claims.put("iss", teamId);
+            claims.put("iat", now.getEpochSecond());
+            return new TokenCache.Value(Keys.jwt("ES256", privateKey, header, claims), now.plus(TOKEN_LIFETIME));
+        });
     }
 }

@@ -1,6 +1,7 @@
 # Local services for running the example: docker compose up -d --wait
 # PostgreSQL on 5432; WireMock plays FCM and Google's OAuth2 endpoint on http://localhost:8091
-# (received notifications: http://localhost:8091/__admin/requests).
+# (received notifications: http://localhost:8091/__admin/requests). The example talks to it only when started with
+# FCM_TEST_BASE_URL=http://localhost:8091: its test-base-url is empty by default.
 services:
   postgres:
     image: postgres:17-alpine

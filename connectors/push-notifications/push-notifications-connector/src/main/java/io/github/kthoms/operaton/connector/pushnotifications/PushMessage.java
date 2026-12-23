@@ -21,8 +21,9 @@ import java.util.Map;
  * @param body the notification text, required
  * @param data custom string data delivered with the notification
  * @param tokens the device tokens, 1 to {@value #MAX_TOKENS}, duplicates removed
- * @param idempotencyKey a key that makes a retried call collapse into the first one at the provider, or {@code null}
- *     to derive one from the process instance, the activity and the content
+ * @param collapseKey an optional key under which the provider keeps only the latest undelivered notification of a
+ *     device (FCM {@code collapse_key} and {@code apns-collapse-id}, APNs {@code apns-collapse-id}), or {@code null}
+ *     for none; 1 to {@value #MAX_COLLAPSE_KEY_LENGTH} visible ASCII characters
  */
 public record PushMessage(
         String config,
@@ -31,7 +32,7 @@ public record PushMessage(
         String body,
         Map<String, String> data,
         List<String> tokens,
-        String idempotencyKey) {
+        String collapseKey) {
 
     /** The most device tokens of one call; every token is one provider request. */
     public static final int MAX_TOKENS = 500;
@@ -46,6 +47,9 @@ public record PushMessage(
     private static final int MAX_BODY_LENGTH = 4096;
     private static final int MAX_KEY_LENGTH = 128;
 
+    /** The longest collapse key: the limit of APNs' {@code apns-collapse-id} (64 bytes). */
+    public static final int MAX_COLLAPSE_KEY_LENGTH = 64;
+
     public PushMessage {
         if (body == null || body.isBlank()) {
             throw new PushNotificationsException("The push notification parameter 'body' is missing or blank");
@@ -58,9 +62,12 @@ public record PushMessage(
             throw new PushNotificationsException("The push notification 'title' has " + title.length()
                     + " characters, more than the limit of " + MAX_TITLE_LENGTH);
         }
-        if (idempotencyKey != null && (idempotencyKey.isBlank() || idempotencyKey.length() > MAX_KEY_LENGTH)) {
-            throw new PushNotificationsException(
-                    "The push notification 'idempotencyKey' must be 1 to " + MAX_KEY_LENGTH + " characters");
+        if (collapseKey != null
+                && (collapseKey.isEmpty()
+                        || collapseKey.length() > MAX_COLLAPSE_KEY_LENGTH
+                        || collapseKey.chars().anyMatch(c -> c <= ' ' || c >= 0x7f))) {
+            throw new PushNotificationsException("The push notification 'collapseKey' must be 1 to "
+                    + MAX_COLLAPSE_KEY_LENGTH + " visible ASCII characters without whitespace");
         }
         if (tokens == null || tokens.isEmpty()) {
             throw new PushNotificationsException("The push notification parameter 'tokens' is missing or empty");

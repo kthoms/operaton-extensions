@@ -59,8 +59,9 @@ processEngineConfiguration.getProcessEnginePlugins().add(plugin);
 ### As a connector
 
 ```xml
-<bpmn:serviceTask id="SendShipmentNotification" name="Send shipment notification">
+<bpmn:serviceTask id="SendShipmentNotification" name="Send shipment notification" operaton:asyncBefore="true">
   <bpmn:extensionElements>
+    <operaton:failedJobRetryTimeCycle>R3/PT1M</operaton:failedJobRetryTimeCycle>
     <operaton:connector>
       <operaton:connectorId>push-send</operaton:connectorId>
       <operaton:inputOutput>
@@ -81,6 +82,8 @@ processEngineConfiguration.getProcessEnginePlugins().add(plugin);
 
 The connector stores nothing itself; the output mapping chooses the variables.
 
+**Set `asyncBefore` and an explicit `failedJobRetryTimeCycle` on the send task** (as above, or the same two attributes on a delegate task). A `Retry-After` longer than `max-retry-wait` fails the job at once instead of sleeping on the job thread, and without a cycle the engine retries a failed job immediately, three times, which lands inside the provider's rate limit. `R3/PT1M` retries three times, a minute apart; choose an interval at least as long as the longest `Retry-After` you expect.
+
 ### As a delegate
 
 `operaton:delegateExpression="${pushSendDelegate}"` (Spring Boot) or `operaton:class="io.github.kthoms.operaton.connector.pushnotifications.delegate.PushSendDelegate"` reads the same parameters from the task's input parameters and writes the results as process variables `<resultPrefix><Name>`, default prefix `push`: `pushConfig`, `pushProvider`, `pushSentCount`, `pushInvalidCount`, `pushFailedCount`, `pushResults`, `pushInvalidTokens`, `pushFailedTokens`. See [`example/`](example/) for a process that removes the invalid tokens.
@@ -97,7 +100,7 @@ Unknown connector parameters are rejected. The delegate reads only these names f
 | `data` | map | no | Custom data delivered with the notification: string, number or boolean values (sent as strings), at most 100 entries. The key `aps` (APNs) and FCM's reserved keys (`from`, `notification`, `message_type`, keys starting with `google` or `gcm`) are refused. |
 | `config` | string | no | The name of the provider configuration. |
 | `provider` | `fcm` or `apns` | no | Selects the only configuration of that provider; with `config` it must agree. Without both: the `default-config`, else the only configuration. |
-| `idempotencyKey` | string | no | See [Retries and duplicates](#retries-and-duplicates). 1 to 128 characters. |
+| `collapseKey` | string | no | Makes the provider keep only the latest undelivered notification with this key per device; none is set by default. 1 to 64 visible ASCII characters (the APNs limit). See [Retries and duplicates](#retries-and-duplicates). |
 | `resultPrefix` | string | no | Delegate only: the prefix of the result variables, default `push`. |
 
 The whole notification must fit the provider's payload limit (4096 bytes for FCM and APNs); a larger one fails before anything is sent.
@@ -134,8 +137,8 @@ A failure that is not a per-token result throws, so the job fails, is retried by
 
 A push notification cannot be undone, so a retried job must not notify a device twice:
 
-- The call **fails the job only while no token has been accepted**. Then nothing was sent, and the retry sends to every token once. After a token was accepted, a failure is recorded for its token (`FAILED`), the remaining tokens are `NOT_ATTEMPTED`, and the call returns normally: failing the job would notify the accepted tokens again. The process decides what to do with `failedTokens` (for example a second call with just those).
-- Every call carries a **collapse key**: a hash of the process instance, the activity and the content (or of `idempotencyKey`, with the same process instance and activity). It goes to FCM as `android.collapse_key` and `apns-collapse-id` and to APNs as `apns-collapse-id`, and APNs also gets a deterministic `apns-id`. A retried call has the same key, so a provider that accepted the first request but whose answer was lost replaces a notification that has not been delivered yet instead of showing two. This is the provider's collapse behaviour, not a guarantee: a notification that was already delivered is shown again. The same activity sending identical content again in a loop, while the first is still undelivered, collapses too; vary the content or pass an `idempotencyKey` per iteration.
+- The call **fails the job only while no token has been accepted**. Then nothing was sent, and the retry sends to every token once. After a token was accepted, any failure (a provider failure, an exhausted `max-call-duration`, or an unexpected runtime exception, logged at `ERROR` with its cause) is recorded for its token (`FAILED`), the remaining tokens are `NOT_ATTEMPTED`, and the call returns normally: failing the job would notify the accepted tokens again. The process decides what to do with `failedTokens` (for example a second call with just those).
+- **No collapse key is set by default.** A device that is offline keeps at most 4 pending collapse keys at FCM (and only the latest notification per key); an implicit per-call key would therefore make FCM drop the notifications of a device that stays offline. Duplicate protection comes from the rule above: a call is never retried after a token was accepted. Set `collapseKey` only when a newer notification should replace an older undelivered one (an order status, a counter): it goes to FCM as `android.collapse_key` and `apns-collapse-id` (for iOS devices behind FCM) and to APNs as `apns-collapse-id`. Mind the provider limits: [FCM collapsible messages](https://firebase.google.com/docs/cloud-messaging/concept-options#collapsible_and_non-collapsible_messages) (4 different collapse keys per device) and APNs (`apns-collapse-id` of at most 64 bytes).
 
 ### What a process author can reach
 

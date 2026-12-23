@@ -11,7 +11,7 @@
   <operaton:inputParameter name="body">${body}</operaton:inputParameter>
   <operaton:inputParameter name="data">${data}</operaton:inputParameter>
   <operaton:inputParameter name="tokens">${tokens}</operaton:inputParameter>
-  <operaton:inputParameter name="idempotencyKey">${key}</operaton:inputParameter>
+  <operaton:inputParameter name="collapseKey">${key}</operaton:inputParameter>
           <operaton:inputParameter name="resultPrefix">${prefix}</operaton:inputParameter>
         </operaton:inputOutput>
       </bpmn:extensionElements>

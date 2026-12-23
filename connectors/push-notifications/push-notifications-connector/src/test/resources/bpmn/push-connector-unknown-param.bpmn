@@ -12,7 +12,7 @@
             <operaton:inputParameter name="body">${body}</operaton:inputParameter>
             <operaton:inputParameter name="data">${data}</operaton:inputParameter>
             <operaton:inputParameter name="tokens">${tokens}</operaton:inputParameter>
-            <operaton:inputParameter name="idempotencyKey">${key}</operaton:inputParameter>
+            <operaton:inputParameter name="collapseKey">${key}</operaton:inputParameter>
             <operaton:inputParameter name="priority">high</operaton:inputParameter>
           </operaton:inputOutput>
           <operaton:connectorId>push-send</operaton:connectorId>

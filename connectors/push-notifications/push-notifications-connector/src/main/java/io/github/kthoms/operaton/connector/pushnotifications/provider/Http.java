@@ -204,10 +204,12 @@ final class Http {
         if (text == null || text.isBlank()) {
             return "";
         }
-        String cleaned = text.strip().replaceAll("\\s+", " ");
+        // secrets first: a PEM key holds line breaks, which the whitespace collapse would turn into spaces
+        String cleaned = text;
         for (String secret : config.secrets()) {
             cleaned = cleaned.replace(secret, "***");
         }
+        cleaned = cleaned.strip().replaceAll("\\s+", " ");
         if (cleaned.length() > MAX_QUOTED) {
             cleaned = cleaned.substring(0, MAX_QUOTED) + "...";
         }

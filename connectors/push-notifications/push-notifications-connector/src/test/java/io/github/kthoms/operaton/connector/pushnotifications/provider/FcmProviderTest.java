@@ -5,6 +5,8 @@
 package io.github.kthoms.operaton.connector.pushnotifications.provider;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.any;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
@@ -27,8 +29,14 @@ import io.github.kthoms.operaton.connector.pushnotifications.internal.Json;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -96,13 +104,18 @@ class FcmProviderTest {
                 null);
     }
 
+    static PushMessage messageWithCollapseKey(String collapseKey, String... tokens) {
+        return new PushMessage(
+                null, null, "Shipped", "Your order 4711 is on its way", Map.of(), List.of(tokens), collapseKey);
+    }
+
     static CallBudget budget() {
         return CallBudget.starting(Duration.ofSeconds(120));
     }
 
     @Test
     void sendsTheNotificationWithABearerTokenFromTheJwtGrant() {
-        TokenResult result = provider().send(message(TOKEN), TOKEN, "collapse-1", budget());
+        TokenResult result = provider().send(message(TOKEN), TOKEN, budget());
 
         assertThat(result.status()).isEqualTo(TokenResult.Status.SENT);
         assertThat(result.messageId()).isEqualTo("projects/test-project/messages/0:1");
@@ -116,10 +129,10 @@ class FcmProviderTest {
                 .containsEntry("title", "Shipped")
                 .containsEntry("body", "Your order 4711 is on its way");
         assertThat((Map<String, Object>) message.get("data")).containsEntry("orderId", "4711");
-        assertThat((Map<String, Object>) message.get("android")).containsEntry("collapse_key", "collapse-1");
+        assertThat(message).doesNotContainKeys("android", "apns");
 
-        // the grant: an RS256 JWT of the service account for the firebase.messaging scope, aud = the key file's
-        // token_uri
+        // the grant: an RS256 JWT of the service account for the firebase.messaging scope, aud = the endpoint the
+        // assertion is posted to
         LoggedRequest grant =
                 wireMock.findAll(postRequestedFor(urlEqualTo("/token"))).get(0);
         Map<String, String> form = form(grant.getBodyAsString());
@@ -130,23 +143,38 @@ class FcmProviderTest {
         assertThat(jwt.get("claims"))
                 .containsEntry("iss", "push@test-project.iam.gserviceaccount.com")
                 .containsEntry("scope", "https://www.googleapis.com/auth/firebase.messaging")
-                .containsEntry("aud", "https://oauth2.googleapis.com/token")
+                .containsEntry("aud", TestSupport.base(wireMock) + "/token")
+                .doesNotContainValue("https://oauth2.googleapis.com/token")
                 .containsEntry("iat", clock.instant().getEpochSecond());
         assertThat(((Number) jwt.get("claims").get("exp")).longValue())
                 .isEqualTo(clock.instant().getEpochSecond() + 3600);
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void anExplicitCollapseKeyGoesToFcmForAndroidAndForApns() {
+        provider().send(messageWithCollapseKey("order-4711", TOKEN), TOKEN, budget());
+
+        LoggedRequest send =
+                wireMock.findAll(postRequestedFor(urlEqualTo(SEND))).get(0);
+        Map<String, Object> message =
+                (Map<String, Object>) Json.readObject(send.getBodyAsString()).get("message");
+        assertThat((Map<String, Object>) message.get("android")).containsOnly(Map.entry("collapse_key", "order-4711"));
+        assertThat((Map<String, Object>) message.get("apns"))
+                .isEqualTo(Map.of("headers", Map.of("apns-collapse-id", "order-4711")));
+    }
+
+    @Test
     void reusesTheAccessTokenUntilAMinuteBeforeItExpires() {
         PushProvider provider = provider();
-        provider.send(message(TOKEN), TOKEN, "k", budget());
+        provider.send(message(TOKEN), TOKEN, budget());
         clock.advance(Duration.ofSeconds(3600 - 61));
-        provider.send(message(TOKEN), TOKEN, "k", budget());
+        provider.send(message(TOKEN), TOKEN, budget());
         assertThat(wireMock.findAll(postRequestedFor(urlEqualTo("/token")))).hasSize(1);
 
         tokenEndpointAnswers("ya29.second", 3600);
         clock.advance(Duration.ofSeconds(2));
-        provider.send(message(TOKEN), TOKEN, "k", budget());
+        provider.send(message(TOKEN), TOKEN, budget());
 
         assertThat(wireMock.findAll(postRequestedFor(urlEqualTo("/token")))).hasSize(2);
         assertThat(wireMock.findAll(postRequestedFor(urlEqualTo(SEND))).get(2).getHeader("Authorization"))
@@ -161,7 +189,7 @@ class FcmProviderTest {
                         + "\"status\":\"NOT_FOUND\",\"details\":[{\"@type\":\"type.googleapis.com/google.firebase.fcm.v1.FcmError\","
                         + "\"errorCode\":\"UNREGISTERED\"}]}}");
 
-        TokenResult result = provider().send(message(TOKEN), TOKEN, "k", budget());
+        TokenResult result = provider().send(message(TOKEN), TOKEN, budget());
 
         assertThat(result.status()).isEqualTo(TokenResult.Status.INVALID_TOKEN);
         assertThat(result.errorCode()).isEqualTo("UNREGISTERED");
@@ -177,7 +205,7 @@ class FcmProviderTest {
                         + "\"fieldViolations\":[{\"field\":\"message.token\",\"description\":\"Invalid registration token\"}]},"
                         + "{\"@type\":\"type.googleapis.com/google.firebase.fcm.v1.FcmError\",\"errorCode\":\"INVALID_ARGUMENT\"}]}}");
 
-        TokenResult result = provider().send(message(TOKEN), TOKEN, "k", budget());
+        TokenResult result = provider().send(message(TOKEN), TOKEN, budget());
 
         assertThat(result.status()).isEqualTo(TokenResult.Status.INVALID_TOKEN);
         assertThat(result.errorCode()).isEqualTo("INVALID_ARGUMENT");
@@ -191,7 +219,7 @@ class FcmProviderTest {
                         + "\"status\":\"INVALID_ARGUMENT\",\"details\":[{\"@type\":\"type.googleapis.com/google.rpc.BadRequest\","
                         + "\"fieldViolations\":[{\"field\":\"message.data[0].value\",\"description\":\"bad\"}]}]}}");
 
-        assertThatThrownBy(() -> provider().send(message(TOKEN), TOKEN, "k", budget()))
+        assertThatThrownBy(() -> provider().send(message(TOKEN), TOKEN, budget()))
                 .isInstanceOfSatisfying(PushSendException.class, e -> {
                     assertThat(e.isRetryable()).isFalse();
                     assertThat(e.getHttpStatus()).isEqualTo(400);
@@ -223,7 +251,7 @@ class FcmProviderTest {
                 .withHeader("Authorization", equalTo("Bearer ya29.renewed"))
                 .willReturn(aResponse().withStatus(200).withBody("{\"name\":\"projects/p/messages/9\"}")));
 
-        TokenResult result = provider.send(message(TOKEN), TOKEN, "k", budget());
+        TokenResult result = provider.send(message(TOKEN), TOKEN, budget());
 
         assertThat(result.status()).isEqualTo(TokenResult.Status.SENT);
         assertThat(wireMock.findAll(postRequestedFor(urlEqualTo("/token")))).hasSize(2);
@@ -233,7 +261,7 @@ class FcmProviderTest {
     void a401AfterTheRenewalFailsWithoutRetryingForever() {
         stubSendError(401, "{\"error\":{\"status\":\"UNAUTHENTICATED\",\"message\":\"expired\"}}");
 
-        assertThatThrownBy(() -> provider().send(message(TOKEN), TOKEN, "k", budget()))
+        assertThatThrownBy(() -> provider().send(message(TOKEN), TOKEN, budget()))
                 .isInstanceOfSatisfying(PushSendException.class, e -> {
                     assertThat(e.getHttpStatus()).isEqualTo(401);
                     assertThat(e.isRetryable()).isFalse();
@@ -256,7 +284,7 @@ class FcmProviderTest {
                 .whenScenarioStateIs("open")
                 .willReturn(aResponse().withStatus(200).withBody("{\"name\":\"projects/p/messages/1\"}")));
 
-        TokenResult result = provider().send(message(TOKEN), TOKEN, "k", budget());
+        TokenResult result = provider().send(message(TOKEN), TOKEN, budget());
 
         assertThat(result.status()).isEqualTo(TokenResult.Status.SENT);
         assertThat(sleeper.waits()).containsExactly(Duration.ofSeconds(30));
@@ -270,7 +298,7 @@ class FcmProviderTest {
                         .withHeader("Retry-After", "31")
                         .withBody("{}")));
 
-        assertThatThrownBy(() -> provider().send(message(TOKEN), TOKEN, "k", budget()))
+        assertThatThrownBy(() -> provider().send(message(TOKEN), TOKEN, budget()))
                 .isInstanceOfSatisfying(PushSendException.class, e -> {
                     assertThat(e.isRetryable()).isTrue();
                     assertThat(e.getHttpStatus()).isEqualTo(429);
@@ -288,7 +316,7 @@ class FcmProviderTest {
                         .withHeader("Retry-After", "99999999999")
                         .withBody("{}")));
 
-        assertThatThrownBy(() -> provider().send(message(TOKEN), TOKEN, "k", budget()))
+        assertThatThrownBy(() -> provider().send(message(TOKEN), TOKEN, budget()))
                 .isInstanceOfSatisfying(
                         PushSendException.class, e -> assertThat(e.getMessage()).contains("86400 s"));
     }
@@ -298,7 +326,7 @@ class FcmProviderTest {
         wireMock.stubFor(
                 post(urlEqualTo(SEND)).willReturn(aResponse().withStatus(503).withBody("{}")));
 
-        assertThatThrownBy(() -> provider().send(message(TOKEN), TOKEN, "k", budget()))
+        assertThatThrownBy(() -> provider().send(message(TOKEN), TOKEN, budget()))
                 .isInstanceOfSatisfying(PushSendException.class, e -> {
                     assertThat(e.isRetryable()).isTrue();
                     assertThat(e.getHttpStatus()).isEqualTo(503);
@@ -320,7 +348,7 @@ class FcmProviderTest {
             config.setMaxCallDuration(Duration.ofSeconds(2));
         });
 
-        assertThatThrownBy(() -> provider.send(message(TOKEN), TOKEN, "k", CallBudget.starting(Duration.ofSeconds(2))))
+        assertThatThrownBy(() -> provider.send(message(TOKEN), TOKEN, CallBudget.starting(Duration.ofSeconds(2))))
                 .isInstanceOfSatisfying(
                         PushSendException.class, e -> assertThat(e.getMessage()).contains("max-call-duration"));
     }
@@ -332,7 +360,7 @@ class FcmProviderTest {
         PushProvider provider = provider(config -> config.setRequestTimeout(Duration.ofMillis(500)));
 
         long start = System.nanoTime();
-        assertThatThrownBy(() -> provider.send(message(TOKEN), TOKEN, "k", budget()))
+        assertThatThrownBy(() -> provider.send(message(TOKEN), TOKEN, budget()))
                 .isInstanceOfSatisfying(
                         PushSendException.class,
                         e -> assertThat(e.isRetryable()).isTrue());
@@ -349,8 +377,7 @@ class FcmProviderTest {
         PushProvider provider = provider(config -> config.setRequestTimeout(Duration.ofMillis(500)));
 
         long start = System.nanoTime();
-        assertThatThrownBy(() -> provider.send(message(TOKEN), TOKEN, "k", budget()))
-                .isInstanceOf(PushSendException.class);
+        assertThatThrownBy(() -> provider.send(message(TOKEN), TOKEN, budget())).isInstanceOf(PushSendException.class);
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(5));
     }
 
@@ -360,12 +387,11 @@ class FcmProviderTest {
         String atCap = padded + " ".repeat(Http.MAX_BODY_BYTES - padded.length());
         wireMock.stubFor(
                 post(urlEqualTo(SEND)).willReturn(aResponse().withStatus(200).withBody(atCap)));
-        assertThat(provider().send(message(TOKEN), TOKEN, "k", budget()).messageId())
-                .isEqualTo("projects/p/messages/1");
+        assertThat(provider().send(message(TOKEN), TOKEN, budget()).messageId()).isEqualTo("projects/p/messages/1");
 
         wireMock.stubFor(
                 post(urlEqualTo(SEND)).willReturn(aResponse().withStatus(200).withBody(atCap + " ")));
-        assertThatThrownBy(() -> provider().send(message(TOKEN), TOKEN, "k", budget()))
+        assertThatThrownBy(() -> provider().send(message(TOKEN), TOKEN, budget()))
                 .isInstanceOfSatisfying(PushSendException.class, e -> {
                     assertThat(e.isRetryable()).isFalse();
                     assertThat(e.getMessage()).contains("larger than " + Http.MAX_BODY_BYTES);
@@ -377,7 +403,7 @@ class FcmProviderTest {
         wireMock.stubFor(
                 post(urlEqualTo(SEND)).willReturn(aResponse().withStatus(200).withBody("accepted")));
 
-        TokenResult result = provider().send(message(TOKEN), TOKEN, "k", budget());
+        TokenResult result = provider().send(message(TOKEN), TOKEN, budget());
 
         assertThat(result.status()).isEqualTo(TokenResult.Status.SENT);
         assertThat(result.messageId()).isNull();
@@ -390,7 +416,7 @@ class FcmProviderTest {
                         .withStatus(400)
                         .withBody("{\"error\":\"invalid_grant\",\"error_description\":\"Invalid JWT Signature.\"}")));
 
-        assertThatThrownBy(() -> provider().send(message(TOKEN), TOKEN, "k", budget()))
+        assertThatThrownBy(() -> provider().send(message(TOKEN), TOKEN, budget()))
                 .isInstanceOfSatisfying(PushSendException.class, e -> {
                     assertThat(e.isRetryable()).isFalse();
                     assertThat(e.getMessage())
@@ -465,6 +491,134 @@ class FcmProviderTest {
         PushMessage big = new PushMessage(null, null, null, "b", Map.of("k", "x".repeat(4100)), List.of(TOKEN), null);
         assertThatThrownBy(() -> provider.validate(big)).hasMessageContaining("FCM limit of 4096");
         assertThat(wireMock.getAllServeEvents()).isEmpty();
+    }
+
+    @Test
+    void aRedirectFromTheSendEndpointIsNeverFollowed() {
+        WireMockServer elsewhere = TestSupport.wireMock();
+        try {
+            elsewhere.stubFor(
+                    any(anyUrl()).willReturn(aResponse().withStatus(200).withBody("{\"name\":\"x\"}")));
+            wireMock.stubFor(post(urlEqualTo(SEND))
+                    .willReturn(
+                            aResponse().withStatus(302).withHeader("Location", TestSupport.base(elsewhere) + SEND)));
+
+            assertThatThrownBy(() -> provider().send(message(TOKEN), TOKEN, budget()))
+                    .isInstanceOfSatisfying(PushSendException.class, e -> {
+                        assertThat(e.getHttpStatus()).isEqualTo(302);
+                        assertThat(e.isRetryable()).isFalse();
+                    });
+            assertThat(elsewhere.getAllServeEvents())
+                    .as("the Location host is never contacted")
+                    .isEmpty();
+        } finally {
+            elsewhere.stop();
+        }
+    }
+
+    @Test
+    void aRedirectFromTheTokenEndpointIsNeverFollowedSoTheAssertionStaysWhereItWasSent() {
+        WireMockServer elsewhere = TestSupport.wireMock();
+        try {
+            elsewhere.stubFor(
+                    any(anyUrl()).willReturn(aResponse().withStatus(200).withBody("{}")));
+            wireMock.stubFor(post(urlEqualTo("/token"))
+                    .willReturn(aResponse()
+                            .withStatus(307)
+                            .withHeader("Location", TestSupport.base(elsewhere) + "/token")));
+
+            assertThatThrownBy(() -> provider().send(message(TOKEN), TOKEN, budget()))
+                    .isInstanceOfSatisfying(PushSendException.class, e -> {
+                        assertThat(e.getHttpStatus()).isEqualTo(307);
+                        assertThat(e.getMessage()).doesNotContain("assertion");
+                    });
+            assertThat(elsewhere.getAllServeEvents()).isEmpty();
+            assertThat(wireMock.findAll(postRequestedFor(urlEqualTo(SEND)))).isEmpty();
+        } finally {
+            elsewhere.stop();
+        }
+    }
+
+    @Test
+    void severalThreadsSendingThroughOneProviderFetchTheAccessTokenOnce() throws Exception {
+        wireMock.stubFor(post(urlEqualTo("/token"))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withFixedDelay(300)
+                        .withBody("{\"access_token\":\"ya29.shared\",\"expires_in\":3600}")));
+        PushProvider provider = provider();
+        int threads = 8;
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        CountDownLatch go = new CountDownLatch(1);
+        try {
+            List<Future<TokenResult>> results = new ArrayList<>();
+            for (int i = 0; i < threads; i++) {
+                results.add(pool.submit(() -> {
+                    go.await();
+                    return provider.send(message(TOKEN), TOKEN, budget());
+                }));
+            }
+            go.countDown();
+            for (Future<TokenResult> result : results) {
+                assertThat(result.get(30, TimeUnit.SECONDS).status()).isEqualTo(TokenResult.Status.SENT);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(wireMock.findAll(postRequestedFor(urlEqualTo("/token")))).hasSize(1);
+        assertThat(wireMock.findAll(postRequestedFor(urlEqualTo(SEND)))).hasSize(threads);
+    }
+
+    @Test
+    void aCallWaitingForAStalledTokenRefreshFailsWithinItsOwnBudget() throws Exception {
+        wireMock.stubFor(post(urlEqualTo("/token"))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withFixedDelay(3000)
+                        .withBody("{\"access_token\":\"ya29.slow\",\"expires_in\":3600}")));
+        PushProvider provider = provider();
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<TokenResult> refreshing = pool.submit(() -> provider.send(message(TOKEN), TOKEN, budget()));
+            awaitTokenRequest();
+
+            long start = System.nanoTime();
+            assertThatThrownBy(() -> provider.send(message(TOKEN), TOKEN, CallBudget.starting(Duration.ofMillis(600))))
+                    .isInstanceOfSatisfying(PushSendException.class, e -> {
+                        assertThat(e.isRetryable()).isTrue();
+                        assertThat(e.getMessage()).contains("Timed out waiting").contains("OAuth2 access token");
+                    });
+            assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(2));
+
+            assertThat(refreshing.get(30, TimeUnit.SECONDS).status()).isEqualTo(TokenResult.Status.SENT);
+            assertThat(wireMock.findAll(postRequestedFor(urlEqualTo("/token")))).hasSize(1);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void secretsAreCleanedFromQuotedTextEvenWhenTheyHoldLineBreaks() {
+        PushProviderConfig config = TestSupport.fcm(null);
+        Http http = new Http("fcm", "fcm", config, sleeper, java.net.http.HttpClient.Version.HTTP_1_1);
+        String pem = TestSupport.pem(TestSupport.RSA.getPrivate());
+
+        assertThat(http.quote("bad key " + pem + " given"))
+                .isEqualTo("bad key *** given")
+                .doesNotContain("MII");
+        assertThat(http.quote("quoted " + Json.write(pem))).doesNotContain("MII");
+    }
+
+    /** Waits until the stub has the OAuth2 request in hand (it answers it only after its fixed delay). */
+    private static void awaitTokenRequest() throws InterruptedException {
+        long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+        while (wireMock.getAllServeEvents().isEmpty()) {
+            if (System.nanoTime() > deadline) {
+                throw new AssertionError("the token request never reached the stub");
+            }
+            Thread.sleep(20);
+        }
     }
 
     private void stubSendError(int status, String body) {

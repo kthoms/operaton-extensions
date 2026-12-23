@@ -84,8 +84,7 @@ public class PushSendDelegate implements JavaDelegate {
                 ? "push"
                 : configured.toString().trim();
         PushRegistry providers = registry != null ? registry : PushRegistry.current();
-        String seed = execution.getProcessInstanceId() + "|" + execution.getCurrentActivityId();
-        PushSender.Dispatch dispatch = new PushSender(providers).send(message, seed);
+        PushSender.Dispatch dispatch = new PushSender(providers).send(message);
         dispatch.toMap()
                 .forEach((key, value) -> execution.setVariable(
                         prefix + key.substring(0, 1).toUpperCase(Locale.ROOT) + key.substring(1), value));

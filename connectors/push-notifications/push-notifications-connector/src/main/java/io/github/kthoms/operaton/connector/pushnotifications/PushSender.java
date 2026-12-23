@@ -4,11 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.pushnotifications;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,11 +17,12 @@ import org.slf4j.LoggerFactory;
  * TokenResult} each.
  *
  * <p>Invalid tokens are results. Any other failure fails the call (and so the job) only while no token has been
- * accepted: a retry then sends nothing twice. After a token was accepted the failure is recorded for its token, the
+ * accepted: a retry then sends nothing twice. After a token was accepted, any failure (a provider failure or any other
+ * runtime exception, such as a signing failure) is recorded for its token as {@link TokenResult.Status#FAILED}, the
  * remaining tokens are marked {@link TokenResult.Status#NOT_ATTEMPTED}, and the call returns, because failing the job
- * would send the notification again to the tokens that already got it. A retried call uses the same collapse key (a
- * hash of the process instance, the activity and the content, or of the {@code idempotencyKey}), which makes the
- * provider replace a notification that was accepted but not yet delivered instead of showing it twice.
+ * would send the notification again to the tokens that already got it. No collapse key is set unless the message
+ * carries one: providers keep only a few pending collapse keys per device, so an implicit one could drop
+ * notifications of an offline device.
  *
  * <p>Stateless apart from the registry, so safe under the job executor.
  */
@@ -89,15 +86,13 @@ public final class PushSender {
     /**
      * Sends {@code message}.
      *
-     * @param seed identifies the call site for the collapse key: the process instance and activity ids
      * @throws PushNotificationsException for invalid input; {@link PushSendException} for a provider failure before
      *     any token was accepted
      */
-    public Dispatch send(PushMessage message, String seed) {
+    public Dispatch send(PushMessage message) {
         Objects.requireNonNull(message, "message");
         PushRegistry.Entry entry = registry.entry(message.config(), message.provider());
         entry.provider().validate(message);
-        String collapseKey = collapseKey(seed, message);
         CallBudget budget = CallBudget.starting(entry.config().getMaxCallDuration());
         List<TokenResult> results = new ArrayList<>();
         int accepted = 0;
@@ -107,7 +102,7 @@ public final class PushSender {
                 continue;
             }
             try {
-                TokenResult result = entry.provider().send(message, token, collapseKey, budget);
+                TokenResult result = entry.provider().send(message, token, budget);
                 if (result.status() == TokenResult.Status.SENT) {
                     accepted++;
                 }
@@ -116,18 +111,31 @@ public final class PushSender {
                 if (accepted == 0) {
                     throw e;
                 }
-                LOG.warn(
-                        "Push provider '{}' failed after {} token(s) were accepted: {}; the remaining tokens are"
+                LOG.error(
+                        "Push provider '{}' failed after {} token(s) were accepted; the remaining tokens are"
                                 + " reported as failed or not attempted instead of failing the job, whose retry"
                                 + " would notify the accepted tokens again",
                         entry.name(),
                         accepted,
-                        e.getMessage());
+                        e);
                 results.add(TokenResult.failed(
                         token,
                         e.getHttpStatus() > 0 ? "HTTP_" + e.getHttpStatus() : "ERROR",
                         e.getMessage(),
                         e.isRetryable()));
+            } catch (RuntimeException e) {
+                if (accepted == 0) {
+                    throw e;
+                }
+                LOG.error(
+                        "Push provider '{}' failed unexpectedly after {} token(s) were accepted; the remaining"
+                                + " tokens are reported as failed or not attempted instead of failing the job, whose"
+                                + " retry would notify the accepted tokens again",
+                        entry.name(),
+                        accepted,
+                        e);
+                results.add(TokenResult.failed(
+                        token, "ERROR", "unexpected failure: " + e.getClass().getSimpleName(), false));
             }
         }
         LOG.debug(
@@ -136,20 +144,5 @@ public final class PushSender {
                 accepted,
                 message.tokens().size());
         return new Dispatch(entry.name(), entry.provider().id(), results);
-    }
-
-    static String collapseKey(String seed, PushMessage message) {
-        MessageDigest digest;
-        try {
-            digest = MessageDigest.getInstance("SHA-256");
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is required by the Java platform", e);
-        }
-        String identity = message.idempotencyKey() != null
-                ? "key:" + message.idempotencyKey()
-                : "content:" + message.title() + "\u0000" + message.body() + "\u0000" + message.data();
-        digest.update((seed + "\u0000" + identity).getBytes(StandardCharsets.UTF_8));
-        // 43 characters: within the 64 bytes APNs allows for a collapse id
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(digest.digest());
     }
 }

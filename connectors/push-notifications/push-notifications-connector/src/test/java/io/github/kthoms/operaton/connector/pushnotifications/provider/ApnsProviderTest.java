@@ -5,6 +5,9 @@
 package io.github.kthoms.operaton.connector.pushnotifications.provider;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.any;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
@@ -24,8 +27,16 @@ import io.github.kthoms.operaton.connector.pushnotifications.TestSupport.Recordi
 import io.github.kthoms.operaton.connector.pushnotifications.TokenResult;
 import io.github.kthoms.operaton.connector.pushnotifications.internal.Json;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -91,7 +102,7 @@ class ApnsProviderTest {
 
     @Test
     void sendsTheNotificationWithAnEs256Token() {
-        TokenResult result = provider().send(message(TOKEN), TOKEN, "collapse-1", budget());
+        TokenResult result = provider().send(message(TOKEN), TOKEN, budget());
 
         assertThat(result.status()).isEqualTo(TokenResult.Status.SENT);
         assertThat(result.messageId()).isEqualTo("apns-assigned-id");
@@ -99,7 +110,9 @@ class ApnsProviderTest {
                 wireMock.findAll(postRequestedFor(urlEqualTo(PATH))).get(0);
         assertThat(request.getHeader("apns-topic")).isEqualTo(TestSupport.APNS_TOPIC);
         assertThat(request.getHeader("apns-push-type")).isEqualTo("alert");
-        assertThat(request.getHeader("apns-collapse-id")).isEqualTo("collapse-1");
+        assertThat(request.getHeader("apns-collapse-id"))
+                .as("no collapse key unless given")
+                .isNull();
         assertThat(request.getHeader("apns-id")).matches("[0-9a-f-]{36}");
         String authorization = request.getHeader("authorization");
         assertThat(authorization).startsWith("bearer ");
@@ -117,27 +130,122 @@ class ApnsProviderTest {
     }
 
     @Test
-    void theApnsIdIsTheSameForARetriedCall() {
+    void anExplicitCollapseKeyGoesToApnsAsTheCollapseId() {
+        PushMessage keyed =
+                new PushMessage(null, null, "Shipped", "On its way", Map.of(), List.of(TOKEN), "order-4711");
+
+        provider().send(keyed, TOKEN, budget());
+
+        assertThat(wireMock.findAll(postRequestedFor(urlEqualTo(PATH))).get(0).getHeader("apns-collapse-id"))
+                .isEqualTo("order-4711");
+    }
+
+    @Test
+    void everyRequestGetsItsOwnApnsId() {
         PushProvider provider = provider();
-        provider.send(message(TOKEN), TOKEN, "collapse-1", budget());
-        provider.send(message(TOKEN), TOKEN, "collapse-1", budget());
-        provider.send(message(TOKEN), TOKEN, "collapse-2", budget());
+        provider.send(message(TOKEN), TOKEN, budget());
+        provider.send(message(TOKEN), TOKEN, budget());
 
         List<LoggedRequest> requests = wireMock.findAll(postRequestedFor(urlEqualTo(PATH)));
         assertThat(requests.get(0).getHeader("apns-id"))
-                .isEqualTo(requests.get(1).getHeader("apns-id"));
-        assertThat(requests.get(2).getHeader("apns-id"))
-                .isNotEqualTo(requests.get(0).getHeader("apns-id"));
+                .isNotEqualTo(requests.get(1).getHeader("apns-id"));
+    }
+
+    @Test
+    void aRedirectIsNeverFollowed() {
+        WireMockServer elsewhere = TestSupport.wireMock();
+        try {
+            elsewhere.stubFor(any(anyUrl()).willReturn(aResponse().withStatus(200)));
+            wireMock.stubFor(post(urlEqualTo(PATH))
+                    .willReturn(
+                            aResponse().withStatus(302).withHeader("Location", TestSupport.base(elsewhere) + PATH)));
+
+            assertThatThrownBy(() -> provider().send(message(TOKEN), TOKEN, budget()))
+                    .isInstanceOfSatisfying(
+                            PushSendException.class,
+                            e -> assertThat(e.getHttpStatus()).isEqualTo(302));
+            assertThat(elsewhere.getAllServeEvents())
+                    .as("the Location host is never contacted")
+                    .isEmpty();
+        } finally {
+            elsewhere.stop();
+        }
+    }
+
+    @Test
+    void severalExpiredProviderTokensAreRenewedOnceNotOnceEach() throws Exception {
+        PushProvider provider = provider();
+        provider.send(message(TOKEN), TOKEN, budget());
+        String expired =
+                wireMock.findAll(postRequestedFor(urlEqualTo(PATH))).get(0).getHeader("authorization");
+        wireMock.stubFor(post(urlEqualTo(PATH))
+                .atPriority(1)
+                .withHeader("authorization", equalTo(expired))
+                .willReturn(aResponse().withStatus(403).withBody("{\"reason\":\"ExpiredProviderToken\"}")));
+        int threads = 8;
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        CountDownLatch go = new CountDownLatch(1);
+        try {
+            List<Future<TokenResult>> results = new ArrayList<>();
+            for (int i = 0; i < threads; i++) {
+                results.add(pool.submit(() -> {
+                    go.await();
+                    return provider.send(message(TOKEN), TOKEN, budget());
+                }));
+            }
+            go.countDown();
+            for (Future<TokenResult> result : results) {
+                assertThat(result.get(30, TimeUnit.SECONDS).status()).isEqualTo(TokenResult.Status.SENT);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        Set<String> providerTokens = new HashSet<>();
+        wireMock.findAll(postRequestedFor(urlEqualTo(PATH)))
+                .forEach(request -> providerTokens.add(request.getHeader("authorization")));
+        assertThat(providerTokens)
+                .as("the expired token and exactly one renewal (ES256 signatures differ per signing)")
+                .hasSize(2)
+                .contains(expired);
+    }
+
+    @Test
+    void severalThreadsSendingThroughOneProviderShareOneProviderToken() throws Exception {
+        PushProvider provider = provider();
+        int threads = 8;
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        CountDownLatch go = new CountDownLatch(1);
+        try {
+            List<Future<TokenResult>> results = new ArrayList<>();
+            for (int i = 0; i < threads; i++) {
+                results.add(pool.submit(() -> {
+                    go.await();
+                    return provider.send(message(TOKEN), TOKEN, budget());
+                }));
+            }
+            go.countDown();
+            for (Future<TokenResult> result : results) {
+                assertThat(result.get(30, TimeUnit.SECONDS).status()).isEqualTo(TokenResult.Status.SENT);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        Set<String> providerTokens = new HashSet<>();
+        wireMock.findAll(postRequestedFor(urlEqualTo(PATH)))
+                .forEach(request -> providerTokens.add(request.getHeader("authorization")));
+        assertThat(providerTokens).hasSize(1);
     }
 
     @Test
     void theProviderTokenIsReusedForFortyFourMinutesAndRenewedAfterFortyFive() {
         PushProvider provider = provider();
-        provider.send(message(TOKEN), TOKEN, "k", budget());
+        provider.send(message(TOKEN), TOKEN, budget());
         clock.advance(Duration.ofMinutes(44));
-        provider.send(message(TOKEN), TOKEN, "k", budget());
+        provider.send(message(TOKEN), TOKEN, budget());
         clock.advance(Duration.ofMinutes(2));
-        provider.send(message(TOKEN), TOKEN, "k", budget());
+        provider.send(message(TOKEN), TOKEN, budget());
 
         List<LoggedRequest> requests = wireMock.findAll(postRequestedFor(urlEqualTo(PATH)));
         assertThat(requests.get(1).getHeader("authorization"))
@@ -159,7 +267,7 @@ class ApnsProviderTest {
                         .withStatus(410)
                         .withBody("{\"reason\":\"Unregistered\",\"timestamp\":1700000000000}")));
 
-        TokenResult result = provider().send(message(TOKEN), TOKEN, "k", budget());
+        TokenResult result = provider().send(message(TOKEN), TOKEN, budget());
 
         assertThat(result.status()).isEqualTo(TokenResult.Status.INVALID_TOKEN);
         assertThat(result.errorCode()).isEqualTo("Unregistered");
@@ -171,7 +279,7 @@ class ApnsProviderTest {
             wireMock.stubFor(post(urlEqualTo(PATH))
                     .willReturn(aResponse().withStatus(400).withBody("{\"reason\":\"" + reason + "\"}")));
 
-            TokenResult result = provider().send(message(TOKEN), TOKEN, "k", budget());
+            TokenResult result = provider().send(message(TOKEN), TOKEN, budget());
 
             assertThat(result.status()).as(reason).isEqualTo(TokenResult.Status.INVALID_TOKEN);
             assertThat(result.errorCode()).isEqualTo(reason);
@@ -181,7 +289,7 @@ class ApnsProviderTest {
     @Test
     void aTokenThatIsNoHexStringIsInvalidWithoutARequest() {
         for (String bad : List.of("../../v1/evil", "zz".repeat(32), "ab", TOKEN + "?x=1")) {
-            TokenResult result = provider().send(message(bad), bad, "k", budget());
+            TokenResult result = provider().send(message(bad), bad, budget());
             assertThat(result.status()).as(bad).isEqualTo(TokenResult.Status.INVALID_TOKEN);
             assertThat(result.errorCode()).isEqualTo("BadDeviceToken");
         }
@@ -200,8 +308,7 @@ class ApnsProviderTest {
                 .whenScenarioStateIs("renewed")
                 .willReturn(aResponse().withStatus(200).withHeader("apns-id", "x")));
 
-        assertThat(provider().send(message(TOKEN), TOKEN, "k", budget()).status())
-                .isEqualTo(TokenResult.Status.SENT);
+        assertThat(provider().send(message(TOKEN), TOKEN, budget()).status()).isEqualTo(TokenResult.Status.SENT);
         assertThat(wireMock.findAll(postRequestedFor(urlEqualTo(PATH)))).hasSize(2);
     }
 
@@ -210,7 +317,7 @@ class ApnsProviderTest {
         wireMock.stubFor(post(urlEqualTo(PATH))
                 .willReturn(aResponse().withStatus(403).withBody("{\"reason\":\"InvalidProviderToken\"}")));
 
-        assertThatThrownBy(() -> provider().send(message(TOKEN), TOKEN, "k", budget()))
+        assertThatThrownBy(() -> provider().send(message(TOKEN), TOKEN, budget()))
                 .isInstanceOfSatisfying(PushSendException.class, e -> {
                     assertThat(e.isRetryable()).isFalse();
                     assertThat(e.getHttpStatus()).isEqualTo(403);
@@ -235,8 +342,7 @@ class ApnsProviderTest {
                 .inScenario("limit")
                 .whenScenarioStateIs("open")
                 .willReturn(aResponse().withStatus(200)));
-        assertThat(provider().send(message(TOKEN), TOKEN, "k", budget()).status())
-                .isEqualTo(TokenResult.Status.SENT);
+        assertThat(provider().send(message(TOKEN), TOKEN, budget()).status()).isEqualTo(TokenResult.Status.SENT);
         assertThat(sleeper.waits()).containsExactly(Duration.ofSeconds(30));
 
         wireMock.stubFor(post(urlEqualTo(PATH))
@@ -245,7 +351,7 @@ class ApnsProviderTest {
                         .withHeader("Retry-After", "31")
                         .withBody("{\"reason\":\"ServiceUnavailable\"}")));
         wireMock.resetScenarios();
-        assertThatThrownBy(() -> provider().send(message(TOKEN), TOKEN, "k", budget()))
+        assertThatThrownBy(() -> provider().send(message(TOKEN), TOKEN, budget()))
                 .isInstanceOfSatisfying(PushSendException.class, e -> {
                     assertThat(e.isRetryable()).isTrue();
                     assertThat(e.getMessage()).contains("max-retry-wait of 30 s");
@@ -257,7 +363,7 @@ class ApnsProviderTest {
         wireMock.stubFor(post(urlEqualTo(PATH))
                 .willReturn(aResponse().withStatus(500).withBody("{\"reason\":\"InternalServerError\"}")));
 
-        assertThatThrownBy(() -> provider().send(message(TOKEN), TOKEN, "k", budget()))
+        assertThatThrownBy(() -> provider().send(message(TOKEN), TOKEN, budget()))
                 .isInstanceOfSatisfying(PushSendException.class, e -> {
                     assertThat(e.isRetryable()).isTrue();
                     assertThat(e.getHttpStatus()).isEqualTo(500);
@@ -272,8 +378,7 @@ class ApnsProviderTest {
         PushProvider provider = provider(config -> config.setRequestTimeout(Duration.ofMillis(500)));
 
         long start = System.nanoTime();
-        assertThatThrownBy(() -> provider.send(message(TOKEN), TOKEN, "k", budget()))
-                .isInstanceOf(PushSendException.class);
+        assertThatThrownBy(() -> provider.send(message(TOKEN), TOKEN, budget())).isInstanceOf(PushSendException.class);
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(4));
     }
 
@@ -282,7 +387,7 @@ class ApnsProviderTest {
         wireMock.stubFor(post(urlEqualTo(PATH))
                 .willReturn(aResponse().withStatus(400).withBody("x".repeat(Http.MAX_BODY_BYTES + 1))));
 
-        assertThatThrownBy(() -> provider().send(message(TOKEN), TOKEN, "k", budget()))
+        assertThatThrownBy(() -> provider().send(message(TOKEN), TOKEN, budget()))
                 .isInstanceOfSatisfying(
                         PushSendException.class, e -> assertThat(e.getMessage()).contains("larger than"));
     }
@@ -337,7 +442,7 @@ class ApnsProviderTest {
         config.setPrivateKey(TestSupport.pem(TestSupport.EC.getPrivate()).replace("\n", "\\n"));
 
         assertThat(PushProviders.create("apns", config, clock, sleeper)
-                        .send(message(TOKEN), TOKEN, "k", budget())
+                        .send(message(TOKEN), TOKEN, budget())
                         .status())
                 .isEqualTo(TokenResult.Status.SENT);
     }
@@ -354,7 +459,7 @@ class ApnsProviderTest {
 
     @Test
     void headersCarryNoSecretsOtherThanTheBearerToken() {
-        provider().send(message(TOKEN), TOKEN, "k", budget());
+        provider().send(message(TOKEN), TOKEN, budget());
 
         LoggedRequest request =
                 wireMock.findAll(postRequestedFor(urlEqualTo(PATH))).get(0);

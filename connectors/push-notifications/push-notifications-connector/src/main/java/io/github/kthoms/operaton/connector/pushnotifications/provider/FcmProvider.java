@@ -52,16 +52,15 @@ public final class FcmProvider implements PushProvider {
     private final Clock clock;
     private final String clientEmail;
     private final PrivateKey privateKey;
-    private final String audience;
     private final URI tokenUri;
     private final URI sendUri;
 
-    private String accessToken;
-    private Instant accessTokenExpiry = Instant.MIN;
+    private final TokenCache accessTokens;
 
     FcmProvider(String name, PushProviderConfig config, Clock clock, Sleeper sleeper) {
         this.name = name;
         this.clock = clock;
+        this.accessTokens = new TokenCache(ID, "OAuth2 access token of push provider '" + name + "' (fcm)", clock);
         Map<String, Object> account = serviceAccount(name, config.getServiceAccountJson());
         this.clientEmail = text(account, "client_email", name);
         String projectId = text(account, "project_id", name);
@@ -74,9 +73,11 @@ public final class FcmProvider implements PushProvider {
                 "RSA",
                 "private_key of service-account-json of push provider configuration '" + name + "'");
         Object configuredTokenUri = account.get("token_uri");
-        this.audience = configuredTokenUri == null ? "https://" + TOKEN_HOST + "/token" : configuredTokenUri.toString();
-        URI keyFileTokenUri = requireGoogleTokenUri(audience, name);
+        URI keyFileTokenUri = requireGoogleTokenUri(
+                configuredTokenUri == null ? "https://" + TOKEN_HOST + "/token" : configuredTokenUri.toString(), name);
         String testBase = config.getTestBaseUrl();
+        // the JWT's aud is always the endpoint the assertion is posted to (tokenUri): with test-base-url that is the
+        // loopback test endpoint, so an assertion that Google would accept never leaves for it
         if (testBase == null) {
             this.tokenUri = keyFileTokenUri;
             this.sendUri = URI.create(SEND_HOST + "/v1/projects/" + projectId + "/messages:send");
@@ -182,15 +183,18 @@ public final class FcmProvider implements PushProvider {
     }
 
     @Override
-    public TokenResult send(PushMessage message, String token, String collapseKey, CallBudget budget) {
+    public TokenResult send(PushMessage message, String token, CallBudget budget) {
         Map<String, Object> fcm = new LinkedHashMap<>();
         fcm.put("token", token);
         fcm.putAll(content(message));
-        fcm.put("android", Map.of("collapse_key", collapseKey));
-        fcm.put("apns", Map.of("headers", Map.of("apns-collapse-id", collapseKey)));
+        if (message.collapseKey() != null) {
+            fcm.put("android", Map.of("collapse_key", message.collapseKey()));
+            fcm.put("apns", Map.of("headers", Map.of("apns-collapse-id", message.collapseKey())));
+        }
         String payload = Json.write(Map.of("message", fcm));
+        String rejected = null;
         for (boolean refreshed = false; ; refreshed = true) {
-            String bearer = accessToken(budget, refreshed);
+            String bearer = accessToken(rejected, budget);
             Http.Response response = http.postWithRetry(
                     sendUri,
                     Map.of("Authorization", "Bearer " + bearer),
@@ -199,6 +203,7 @@ public final class FcmProvider implements PushProvider {
                     budget);
             if (response.status() == 401 && !refreshed) {
                 // the access token may have been revoked or expired early: one request with a new one
+                rejected = bearer;
                 continue;
             }
             return interpret(response, token);
@@ -277,18 +282,19 @@ public final class FcmProvider implements PushProvider {
                 false);
     }
 
-    private synchronized String accessToken(CallBudget budget, boolean forceRefresh) {
+    private String accessToken(String rejected, CallBudget budget) {
+        return accessTokens.get(rejected, budget, () -> requestAccessToken(budget));
+    }
+
+    private TokenCache.Value requestAccessToken(CallBudget budget) {
         Instant now = clock.instant();
-        if (!forceRefresh && accessToken != null && now.isBefore(accessTokenExpiry.minus(REFRESH_MARGIN))) {
-            return accessToken;
-        }
         Map<String, Object> header = new LinkedHashMap<>();
         header.put("alg", "RS256");
         header.put("typ", "JWT");
         Map<String, Object> claims = new LinkedHashMap<>();
         claims.put("iss", clientEmail);
         claims.put("scope", SCOPE);
-        claims.put("aud", audience);
+        claims.put("aud", tokenUri.toString());
         claims.put("iat", now.getEpochSecond());
         claims.put("exp", now.plus(Duration.ofHours(1)).getEpochSecond());
         String assertion = Keys.jwt("RS256", privateKey, header, claims);
@@ -333,8 +339,6 @@ public final class FcmProvider implements PushProvider {
         Duration lifetime = answer.get("expires_in") instanceof Number seconds && seconds.longValue() > 0
                 ? Duration.ofSeconds(Math.min(seconds.longValue(), 86_400))
                 : DEFAULT_LIFETIME;
-        accessToken = token;
-        accessTokenExpiry = now.plus(lifetime);
-        return token;
+        return new TokenCache.Value(token, now.plus(lifetime).minus(REFRESH_MARGIN));
     }
 }

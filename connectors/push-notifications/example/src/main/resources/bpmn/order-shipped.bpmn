@@ -6,7 +6,7 @@
     </bpmn:startEvent>
     <bpmn:serviceTask id="SendShipmentNotification" name="Send shipment notification" operaton:asyncBefore="true" operaton:delegateExpression="${pushSendDelegate}">
       <bpmn:extensionElements>
-        <operaton:failedJobRetryTimeCycle>R1/PT1S</operaton:failedJobRetryTimeCycle>
+        <operaton:failedJobRetryTimeCycle>R3/PT1M</operaton:failedJobRetryTimeCycle>
         <operaton:inputOutput>
           <operaton:inputParameter name="title">Your order ${orderId} has shipped</operaton:inputParameter>
           <operaton:inputParameter name="body">It is on its way and arrives in two to three days.</operaton:inputParameter>

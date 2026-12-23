@@ -22,10 +22,10 @@ public final class PushParams {
     public static final String BODY = "body";
     public static final String DATA = "data";
     public static final String TOKENS = "tokens";
-    public static final String IDEMPOTENCY_KEY = "idempotencyKey";
+    public static final String COLLAPSE_KEY = "collapseKey";
 
     /** The parameters of the operation. */
-    public static final Set<String> PARAMETERS = Set.of(CONFIG, PROVIDER, TITLE, BODY, DATA, TOKENS, IDEMPOTENCY_KEY);
+    public static final Set<String> PARAMETERS = Set.of(CONFIG, PROVIDER, TITLE, BODY, DATA, TOKENS, COLLAPSE_KEY);
 
     private PushParams() {}
 
@@ -49,7 +49,7 @@ public final class PushParams {
                 text(values, BODY),
                 data(values.get(DATA)),
                 tokens(values.get(TOKENS)),
-                text(values, IDEMPOTENCY_KEY));
+                text(values, COLLAPSE_KEY));
     }
 
     private static String text(Map<String, Object> values, String name) {

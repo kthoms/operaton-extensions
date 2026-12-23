@@ -24,10 +24,10 @@ public interface PushProvider {
     /**
      * Sends the message to one device token.
      *
-     * @param collapseKey the key that makes a retried call replace the first one at the provider
+     * @param message the message; its {@link PushMessage#collapseKey()}, when set, goes to the provider as is
      * @return {@link TokenResult.Status#SENT} or {@link TokenResult.Status#INVALID_TOKEN}
      * @throws io.github.kthoms.operaton.connector.pushnotifications.PushSendException for every other failure: an
      *     authentication or payload error, a rate limit or server error that outlasted the retries, a timeout
      */
-    TokenResult send(PushMessage message, String token, String collapseKey, CallBudget budget);
+    TokenResult send(PushMessage message, String token, CallBudget budget);
 }
