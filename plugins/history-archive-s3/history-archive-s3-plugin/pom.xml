@@ -16,7 +16,7 @@
   <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/plugins/history-archive-s3</url>
 
   <properties>
-    <jackson.version>2.23.0</jackson.version>
+    <jackson.version>2.23.1</jackson.version>
     <aws-sdk.version>2.60.2</aws-sdk.version>
   </properties>
 
