@@ -152,7 +152,8 @@ class Iso20022ActionTest {
         parameters.put("resultVariable", "f");
         assertThatThrownBy(() -> Iso20022Action.execute(service, parameters, null))
                 .hasMessage("'resultVariable' needs a process activity to store the variable in");
-        for (String name : new String[] {"../x.xml", "a/b.xml", "a\\b.xml", "..", "a\u0001b.xml", "x".repeat(256)}) {
+        for (String name :
+                new String[] {"../x.xml", "a/b.xml", "a\\b.xml", "..", ".", "a\u0001b.xml", "x".repeat(256)}) {
             Map<String, Object> other = Samples.creditTransfer();
             other.put("operation", "GENERATE_PAIN001");
             other.put("fileName", name);
@@ -160,6 +161,11 @@ class Iso20022ActionTest {
                     .as(name)
                     .isInstanceOf(Iso20022OperationException.class);
         }
+        Map<String, Object> longest = Samples.creditTransfer();
+        longest.put("operation", "GENERATE_PAIN001");
+        longest.put("fileName", "x".repeat(255));
+        assertThat(((FileValue) Iso20022Action.execute(service, longest, null).get("document")).getFilename())
+                .hasSize(255);
     }
 
     @Test
@@ -174,6 +180,7 @@ class Iso20022ActionTest {
         assertThatThrownBy(() -> Iso20022Action.execute(service, hostile, null))
                 .isInstanceOf(BpmnError.class)
                 .hasMessageContaining("DOCTYPE")
+                .hasCauseInstanceOf(Iso20022DataException.class)
                 .extracting(e -> ((BpmnError) e).getErrorCode())
                 .isEqualTo("BAD_STATEMENT");
 
@@ -183,7 +190,8 @@ class Iso20022ActionTest {
         ((Map<String, Object>) payments.get("debtor")).put("iban", "DE00000000000000000000");
         assertThatThrownBy(() -> Iso20022Action.execute(service, payments, null))
                 .isInstanceOf(BpmnError.class)
-                .hasMessage("debtor.iban has an invalid checksum");
+                .hasMessage("debtor.iban has an invalid checksum")
+                .hasCauseInstanceOf(Iso20022DataException.class);
 
         // a wrong call is a bug of the process model, not a business error: it still fails the job
         Map<String, Object> wrongCall = parse("operation", "PARSE_CAMT053", "bpmnErrorCode", "BAD_STATEMENT");

@@ -14,6 +14,8 @@ import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Hardened pre-parse of an incoming XML message, run on every statement before the message model sees it: the JDK's own
@@ -23,6 +25,8 @@ import javax.xml.stream.XMLStreamReader;
  * own XML handling never meets a hostile document.
  */
 final class SecureXml {
+
+    private static final Logger LOG = LoggerFactory.getLogger(SecureXml.class);
 
     /**
      * The outcome of a scan.
@@ -110,7 +114,7 @@ final class SecureXml {
                     reader.close();
                 } catch (XMLStreamException e) {
                     // closing a reader over a byte array cannot lose data; the scan result is already decided
-                    org.slf4j.LoggerFactory.getLogger(SecureXml.class).debug("closing the XML reader failed", e);
+                    LOG.debug("closing the XML reader failed", e);
                 }
             }
         }
@@ -130,8 +134,7 @@ final class SecureXml {
         try {
             return Charset.forName(name);
         } catch (IllegalCharsetNameException | UnsupportedCharsetException e) {
-            org.slf4j.LoggerFactory.getLogger(SecureXml.class)
-                    .debug("unsupported encoding declared ({})", e.getClass().getName());
+            LOG.debug("unsupported encoding declared ({})", e.getClass().getName());
             throw new Iso20022DataException("The message declares an unsupported encoding");
         }
     }

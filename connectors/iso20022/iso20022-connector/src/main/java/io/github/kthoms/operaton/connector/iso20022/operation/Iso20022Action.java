@@ -175,7 +175,7 @@ public final class Iso20022Action {
             if (errorCode == null) {
                 throw e;
             }
-            throw new BpmnError(errorCode, e.getMessage());
+            throw new BpmnError(errorCode, e.getMessage(), e);
         }
         return outputs;
     }

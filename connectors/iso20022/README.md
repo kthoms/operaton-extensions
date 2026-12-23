@@ -106,8 +106,9 @@ An entry is a map with `amount`, `currency`, `creditDebit` (`CREDIT` or `DEBIT`)
 | `debtor` / `creditor` | pain.001 / pain.008 | The account holder, see above. Required. |
 | `requestedExecutionDate` / `requestedCollectionDate` | pain.001 / pain.008 | A `LocalDate` or `yyyy-MM-dd`. Required. |
 | `payments` / `collections` | pain.001 / pain.008 | The transactions (at most `max-payments`). Required. |
-| `sequenceType`, `localInstrument` | pain.008 | See above. |
-| `creationDateTime` | `GENERATE_*` | Pins the creation time (default: now, UTC). |
+| `sequenceType` | pain.008 | `OOFF`, `FRST`, `RCUR` or `FNAL`. Required. |
+| `localInstrument` | pain.008 | `CORE` or `B2B`. Default `CORE`. |
+| `creationDateTime` | `GENERATE_*` | A `LocalDateTime` or an ISO-8601 string without zone, such as `2026-12-31T08:00:00`. Pins the creation time (default: now, UTC). |
 | `initiatingPartyName` | `GENERATE_*` | Default: the debtor's or creditor's name. |
 | `paymentInformationId` | `GENERATE_*` | Default: the message id. |
 | `batchBooking` | `GENERATE_*` | Default `true`. |
@@ -140,6 +141,8 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 | 2.1 | 2.1.x (latest patch) |
 | 2.2 | 2.2.x (latest patch) |
 
+There is no external system: the tests run Prowide ISO 20022 SRU2025-10.4.2 (generating pain.001.001.09 and pain.008.001.08, reading camt.053.001.08 and camt.054.001.08) on the embedded engine (H2) of each version, and the example runs against PostgreSQL 17. The connector uses the public connector SPI and engine-internal accessors (`Context.getProcessEngineConfiguration()` and `CompositeProcessEnginePlugin`, to find the plugin of the running engine; `Context.getBpmnExecutionContext()`, for `documentVariable` and `resultVariable`), which the tests exercise on every verified minor.
+
 ## Example
 
 [`example/`](example/): a month-end payment run that generates a pain.001 file for the open invoices and reconciles the bank's camt.053 statement by end-to-end id.
@@ -167,3 +170,12 @@ Best-guess decisions (recorded for review):
 - **Duplicate end-to-end ids are rejected** (except `NOTPROVIDED`): they make reconciliation ambiguous.
 - **Dates are ISO strings** in the entries; `java.util.Date` and `double` amounts are rejected as ambiguous.
 - Statements: only the versions `camt.053.001.08` and `camt.054.001.08` are accepted; another namespace fails naming it.
+
+### Internal API
+
+The connector uses these engine-internal (non-public) accessors, all in `Iso20022Connector`:
+
+- `Context.getProcessEngineConfiguration()` and `CompositeProcessEnginePlugin`: find the `Iso20022ConnectorPlugin` of the running engine, to read its limits.
+- `Context.getBpmnExecutionContext()`: reach the running activity for `documentVariable` and `resultVariable`.
+
+The tests exercise them on Operaton 2.0, 2.1 and 2.2.
