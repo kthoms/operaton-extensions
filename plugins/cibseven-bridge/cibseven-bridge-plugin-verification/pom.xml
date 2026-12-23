@@ -29,6 +29,16 @@
   </properties>
 
   <dependencies>
+    <dependency>
+      <groupId>io.github.kthoms.operaton.plugin.cibseven-bridge</groupId>
+      <artifactId>cibseven-bridge-plugin</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.operaton.bpm</groupId>
+      <artifactId>operaton-engine</artifactId>
+      <scope>provided</scope>
+    </dependency>
     <!-- the shared generator (deploy skipped, never in a published POM): -pl ... -am builds and tests it with the
          bridge, and the drift test here regenerates the bridge sources with it -->
     <dependency>
