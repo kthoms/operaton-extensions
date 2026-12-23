@@ -20,6 +20,7 @@ import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.impl.core.variable.mapping.InputParameter;
 import org.operaton.bpm.engine.impl.core.variable.mapping.IoMapping;
 import org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity;
+import org.operaton.bpm.engine.variable.Variables;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -31,12 +32,16 @@ import org.slf4j.LoggerFactory;
  * (default prefix {@code openBanking}, so {@code openBankingLink}, {@code openBankingStatus}, ...).
  *
  * <p>One parameter exists only for delegates: {@code resultPrefix}. Only text, number and boolean results become
- * variables. A text longer than the registry's string-variable-limit (default 2000 characters, for example the
- * list of transactions) is stored as an object value in the JSON data format that reads back as the same string;
- * that needs Spin JSON in the engine. A consent creation whose link could need it is refused before the call when
- * the engine has no JSON serializer, because a failure to store the result after the provider created the consent
- * would make the job retry look for it again; after the call a result that cannot be stored is left unset and
- * logged (ERR-9).
+ * variables. The consent {@code link} of a consent creation or renewal is a <em>transient</em> variable ({@code
+ * <prefix>Link}): it is a credential for a short time (Tink's carries an authorization code), so it is readable in
+ * the same transaction (the next, non-asynchronous step sends it to the applicant) and never written to the
+ * runtime or history tables. A text longer than the registry's string-variable-limit (default 2000 characters, for
+ * example the list of transactions) is stored as an object value in the JSON data format that reads back as the
+ * same string; that needs Spin JSON in the engine. A consent creation whose stored results (at most {@value
+ * #CONSENT_TEXT} characters, the longest reference) could need it is refused before the call when the engine has no
+ * JSON serializer, because a failure to store the result after the provider created the consent would make the job
+ * retry look for it again; after the call a result that still cannot be stored (a provider id longer than
+ * expected) is left unset and logged (ERR-9).
  *
  * <p>Stateless and therefore safe as a singleton bean or when instantiated per class name. The no-argument
  * constructor finds the connections through the engine that runs the task.
@@ -46,8 +51,14 @@ public abstract class AbstractOpenBankingDelegate implements JavaDelegate {
     private static final Logger LOG = LoggerFactory.getLogger(AbstractOpenBankingDelegate.class);
     private static final Set<String> DELEGATE_ONLY = Set.of("resultPrefix");
 
-    /** A link: the provider's fixed part and the code; the redirect comes on top, URL-encoded (at most 3 times). */
-    private static final int LINK_OVERHEAD = 800;
+    /** The result key of the consent link, which is never stored. */
+    private static final String LINK = "link";
+
+    /**
+     * The longest text a consent creation stores: the reference (at most 256 characters, the GoCardless check); the
+     * ids and statuses are shorter, and the link is transient.
+     */
+    static final int CONSENT_TEXT = 256;
 
     private final OpenBankingAction action;
     private final OpenBankingRegistry registry;
@@ -65,18 +76,14 @@ public abstract class AbstractOpenBankingDelegate implements JavaDelegate {
         ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
         boolean createsConsent =
                 action == OpenBankingAction.CONSENT_CREATE || action == OpenBankingAction.CONSENT_RENEW;
-        if (createsConsent) {
-            Object redirect = parameters.get("redirect");
-            int bound = LINK_OVERHEAD
-                    + (redirect == null ? 3072 : 3 * redirect.toString().length());
-            if (bound > limit) {
-                // find out that the engine cannot store the link now, not after the provider created the consent
-                LongText.requireStorable(
-                        configuration,
-                        action.id(),
-                        "the link may hold " + bound + " characters and the string-variable-limit is only " + limit,
-                        bound);
-            }
+        if (createsConsent && CONSENT_TEXT > limit) {
+            // find out that the engine cannot store the result now, not after the provider created the consent
+            LongText.requireStorable(
+                    configuration,
+                    action.id(),
+                    "the reference may hold " + CONSENT_TEXT + " characters and the string-variable-limit is only "
+                            + limit,
+                    CONSENT_TEXT);
         }
         Map<String, Object> result = action.execute(connections, parameters, DELEGATE_ONLY, CallContext.of(execution));
         writeResults(execution, parameters, result, limit, configuration, createsConsent);
@@ -121,6 +128,11 @@ public abstract class AbstractOpenBankingDelegate implements JavaDelegate {
         for (Map.Entry<String, Object> entry : result.entrySet()) {
             String key = entry.getKey();
             String name = prefix + key.substring(0, 1).toUpperCase(Locale.ROOT) + key.substring(1);
+            if (LINK.equals(key) && entry.getValue() instanceof String link) {
+                // a credential for a short time: usable in this transaction, never persisted (no length limit)
+                variables.put(name, Variables.stringValue(link, true));
+                continue;
+            }
             try {
                 variables.put(name, LongText.value(entry.getValue(), limit, configuration));
             } catch (LongText.MissingSerializerException e) {

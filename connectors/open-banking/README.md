@@ -51,7 +51,23 @@ configuration.getProcessEnginePlugins().add(new ConnectProcessEnginePlugin());
 configuration.getProcessEnginePlugins().add(openBanking);
 ```
 
-**Shared engine / distribution**: put `open-banking-connector-VERSION.jar` into the engine's `lib/`. The plugin's `connections` are objects, which the `bpm-platform.xml` property mapping (text, int, long, float, boolean only) cannot set, so a shared engine needs a small subclass of `OpenBankingPlugin` that builds its connections in the constructor from environment variables and is registered in `bpm-platform.xml` by its class name, with no `<properties>`.
+**Long results need Spin JSON (optional)**: a delegate stores a text longer than the `string-variable-limit` (default 2000 characters; a transaction list easily is) as a JSON object value, which needs `operaton-engine-plugin-spin` and `org.operaton.spin:operaton-spin-dataformat-json-jackson` in the engine. Without them such a read fails the task with an explanation (nothing is stored, a retry is harmless), and a consent creation is refused before the call when the limit is below 256 characters. Connector tasks map their results themselves and do not need it.
+
+**Shared engine / distribution**: put `open-banking-connector-VERSION.jar` into the engine's `lib/`. The plugin's `connections` are objects, which the `bpm-platform.xml` property mapping (text, int, long, float, boolean only) cannot set, so a shared engine needs a small subclass of `OpenBankingPlugin` that builds its connections in the constructor from environment variables and is registered in `bpm-platform.xml` by its class name, with no `<properties>` (the tests build an engine with exactly this class, `SharedEnginePluginTest`):
+
+```java
+public class EnvOpenBankingPlugin extends OpenBankingPlugin {
+    public EnvOpenBankingPlugin() {
+        OpenBankingConfig bank = new OpenBankingConfig();
+        bank.setProvider(OpenBankingConfig.Provider.GOCARDLESS);
+        bank.setSecretId(System.getenv("GOCARDLESS_SECRET_ID"));
+        bank.setSecretKey(System.getenv("GOCARDLESS_SECRET_KEY"));
+        setConnections(Map.of("bank", bank));
+    }
+}
+```
+
+A missing variable stops the engine at startup with the name of the setting (`connection 'bank': secret-id is required`), never its value.
 
 **Provider side**: for GoCardless create a *secret id* and *secret key* in the Bank Account Data portal (User secrets); for Tink create an app in the Tink Console with the scopes `user:create`, `authorization:grant`, `accounts:read`, `balances:read`, `transactions:read` and `provider-consents:read`, and use its client id and secret.
 
@@ -80,12 +96,17 @@ Every result also has `provider` (`gocardless` or `tink`). A connector task that
         <operaton:inputParameter name="institution">${institution}</operaton:inputParameter>
         <operaton:inputParameter name="redirect">${redirectUrl}</operaton:inputParameter>
         <operaton:outputParameter name="consentId">${consentId}</operaton:outputParameter>
-        <operaton:outputParameter name="consentLink">${link}</operaton:outputParameter>
+        <!-- the link is a credential for a short time: a transient variable, never stored -->
+        <operaton:outputParameter name="consentLink">
+          <operaton:script scriptFormat="groovy">org.operaton.bpm.engine.variable.Variables.stringValue(link, true)</operaton:script>
+        </operaton:outputParameter>
       </operaton:inputOutput>
       <operaton:connectorId>open-banking-consent-create</operaton:connectorId>
     </operaton:connector>
   </bpmn:extensionElements>
 </bpmn:serviceTask>
+<!-- not asynchronous: runs in the same transaction and sends ${consentLink} to the applicant -->
+<bpmn:serviceTask id="sendLink" name="Send consent link" operaton:delegateExpression="${consentLinkMailer}"/>
 <bpmn:userTask id="grantAccess" name="Grant bank access"/>
 <bpmn:serviceTask id="readBalances" name="Read balances" operaton:asyncBefore="true">
   <bpmn:extensionElements>
@@ -105,23 +126,69 @@ The same as a delegate: `operaton:class="io.github.kthoms.operaton.connector.ope
 
 ### The consent flow
 
-1. *Create consent link* returns the `link` to send the applicant to (show it in the user task, send it by mail, render it as a button) and the `consentId`. The bank redirects the applicant back to `redirect` when done. For GoCardless the link is valid for a limited time and the consent is an agreement plus a requisition; for Tink the link carries a short-lived authorization code, so create it right before the user task and not days earlier.
+1. *Create consent link* returns the `link` to send the applicant to and the `consentId`. The bank redirects the applicant back to `redirect` when done. For GoCardless the link is valid for a limited time and the consent is an agreement plus a requisition; for Tink the link carries a short-lived authorization code, so create it right before the user task and not days earlier. **The link is a credential for a short time and must not be stored in a process variable or the history:** the delegates set it as a *transient* variable (`<resultPrefix>Link`); with a connector, map it to a transient variable (the script output parameter above, a groovy or other JSR-223 engine is needed) or pass it straight on. Either way, the step that sends it (mail, message, a page of your application) follows in the same transaction, that is without `asyncBefore`, and the user task then waits without the link.
 2. The user task is completed when the applicant is back. The connector does not wait: the process decides how, for example a message from your redirect page, a timer boundary that reminds the applicant, or a clerk who completes the task.
 3. *Read consent status* returns `status`: `PENDING` (not granted yet), `LINKED` (granted), `REJECTED`, `EXPIRED` or `ERROR`. `providerStatus` is the provider's own code. A provider status the connector does not know fails the task instead of being mapped to a guess.
 4. The data operations check the consent first: an account that does not belong to the consent is never read, a consent that is not granted fails with `CONSENT_NOT_GRANTED`, an expired one with `CONSENT_EXPIRED`.
-5. *Consent expiry* tells when the consent ends (`expiresAt`), whether it has (`expired`), how many days remain and from when a renewal is due; *renew consent* then creates a new consent for the same bank with a new link and `previousConsentId` set to the old consent, which stays valid until it expires.
+5. *Consent expiry* tells when the consent ends (`expiresAt`), whether it has (`expired`), how many days remain and from when a renewal is due (`renewalDueAt`, ISO-8601, `renewBeforeDays` before the expiry); *renew consent* then creates a new consent for the same bank with a new link and `previousConsentId` set to the old consent, which stays valid until it expires.
+
+Renewal before expiry: the expiry result drives a timer, the timer the renewal (as tested in `OpenBankingEngineTest`, which asserts the timer's due date, `previousConsentId` and the new link):
+
+```xml
+<bpmn:serviceTask id="checkExpiry" name="Check consent expiry" operaton:asyncBefore="true">
+  <bpmn:extensionElements>
+    <operaton:connector>
+      <operaton:inputOutput>
+        <operaton:inputParameter name="consentId">${consentId}</operaton:inputParameter>
+        <operaton:inputParameter name="renewBeforeDays">7</operaton:inputParameter>
+        <operaton:outputParameter name="renewalDueAt">${renewalDueAt}</operaton:outputParameter>
+      </operaton:inputOutput>
+      <operaton:connectorId>open-banking-consent-expiry</operaton:connectorId>
+    </operaton:connector>
+  </bpmn:extensionElements>
+</bpmn:serviceTask>
+<bpmn:intermediateCatchEvent id="renewalDue" name="Renewal due">
+  <bpmn:timerEventDefinition>
+    <bpmn:timeDate>${renewalDueAt}</bpmn:timeDate>
+  </bpmn:timerEventDefinition>
+</bpmn:intermediateCatchEvent>
+<bpmn:serviceTask id="renewConsent" name="Renew consent" operaton:asyncBefore="true">
+  <bpmn:extensionElements>
+    <operaton:connector>
+      <operaton:inputOutput>
+        <operaton:inputParameter name="consentId">${consentId}</operaton:inputParameter>
+        <operaton:outputParameter name="consentId">${consentId}</operaton:outputParameter>
+        <operaton:outputParameter name="previousConsentId">${previousConsentId}</operaton:outputParameter>
+        <operaton:outputParameter name="renewedLink">
+          <operaton:script scriptFormat="groovy">org.operaton.bpm.engine.variable.Variables.stringValue(link, true)</operaton:script>
+        </operaton:outputParameter>
+      </operaton:inputOutput>
+      <operaton:connectorId>open-banking-consent-renew</operaton:connectorId>
+    </operaton:connector>
+  </bpmn:extensionElements>
+</bpmn:serviceTask>
+<!-- then, without asyncBefore, the step that sends ${renewedLink}, and a user task that waits for the applicant -->
+```
 
 ### Results
 
 Numbers that are money are strings with the scale the provider sent (`"1305.50"`, never a double); counts are integers; lists are JSON text. A text longer than the `string-variable-limit` (default 2000 characters, the engine's limit on Oracle) is stored by the delegates as a JSON object value that reads back as the same string; that needs Spin JSON in the engine, and a consent creation is refused before the call when the link could need it and the engine cannot store it. Connector output mapping is yours: map what you need with `outputParameter` and keep lists out of process variables when they are long (read the transactions in a task and aggregate there).
 
-Transactions have the fields `id`, `status` (`BOOKED` or `PENDING`), `bookingDate`, `valueDate`, `amount`, `currency`, `counterpartyName`, `description` and `reference` where the provider sends them. More than `maxTransactions` (default and upper bound: the connection's `max-transactions`, at most 10000) fails the call unless `allowTruncation` is `true`, in which case `truncated` is `true` and the first `maxTransactions` in the order the provider returned them are kept.
+Transactions have the fields `id`, `status` (`BOOKED` or `PENDING`), `bookingDate`, `valueDate`, `amount`, `currency`, `counterpartyName`, `description` and `reference` where the provider sends them. More than `maxTransactions` (default and upper bound: the connection's `max-transactions`, at most 10000) fails the call unless `allowTruncation` is `true`, in which case `truncated` is `true` and the first `maxTransactions` in the order the provider returned them are kept. Tink returns transactions in pages; when 100 pages were read and the provider still has more, the call fails the same way (narrow `dateFrom`/`dateTo`) unless `allowTruncation` is `true`, and then reports `truncated=true`. A list is never reported as complete while the provider has more.
 
 ### Errors, retries and idempotency
 
 - `bpmnErrorOn` takes a comma separated list of `CONSENT_EXPIRED` and `CONSENT_NOT_GRANTED`; the selected kinds become the BPMN errors `OPEN_BANKING_CONSENT_EXPIRED` and `OPEN_BANKING_CONSENT_NOT_GRANTED` with the message in the error message variable. Without it they are incidents like every other failure. Provider errors (HTTP 4xx/5xx), timeouts and invalid input are always failures of the task; the message names the operation, connection, HTTP status and the provider's error type, never a secret or a response body.
 - `429` is retried after the provider's `Retry-After` as long as it is at most `max-retry-wait`, otherwise the call fails at once with the wait in the message. Reads are also retried on `500/502/503/504` and on I/O failures, with an exponential delay from `retry-delay`, at most `max-retries` times. A request that creates something (agreement, requisition) is retried only on `429`, because after a lost answer it is not known whether it was created.
-- **A retried job does not create a second consent.** The GoCardless requisition carries a `reference`: the one you pass, or one derived from the process instance, the job and the activity (`operaton-<instance>-<job>-<activity>-1`; make the task `asyncBefore` so the job exists, otherwise a `reference` is required). Before creating, the connector looks for a live requisition with that reference and institution and returns it with `idempotentReplayed=true`. If more requisitions exist than `max-list-pages` x 100 can show, it fails instead of risking a duplicate. For Tink the `reference` is the external user id and is required (`a-z`, `0-9`, `-`, up to 64 characters): creating a user and a link repeatedly for the same id is harmless.
+- **A retried job does not create a second consent.** The GoCardless requisition carries a `reference`: the one you pass, or one derived from the job (the idempotency key below; make the task `asyncBefore` so the job exists, otherwise a `reference` is required). Before creating, the connector looks for a live requisition with that reference and institution and returns it with `idempotentReplayed=true`. If more requisitions exist than `max-list-pages` x 100 can show, it fails instead of risking a duplicate. For Tink the `reference` is the external user id and is required (`a-z`, `0-9`, `-`, up to 64 characters): creating a user and a link repeatedly for the same id is harmless, and a `409` on user creation (the user exists from an earlier attempt) is reported as `idempotentReplayed=true`.
+- **One side effect can repeat: the GoCardless end user agreement.** The agreement is created before the requisition and has no reference the connector could look it up by (the API's `EndUserAgreement` has no such field, see the OpenAPI document below). A job whose requisition request fails before the provider created the requisition leaves that agreement unused, and its retry creates a new one (when only the answer was lost, the retry finds the requisition and its agreement is in use). The connector logs the unused agreement's id at WARN. An unused agreement grants nothing (it is accepted only through a requisition's link); to tidy up, delete it with `DELETE /api/v2/agreements/enduser/{id}/` or list the agreements (`GET /api/v2/agreements/enduser/`) and delete those with `accepted: null` that no requisition references.
+- **The derived idempotency key.** For a task in the process instance that owns the job, with no call activity and no multi-instance on the way, the key is `operaton-<instance>-<job>-<activity>-<n>`, where `n` counts the calls of that activity within one run of the job (1 for the first). In every other case it is `operaton:<job>:<anchor>:<path>:<n>`: `anchor` is the root process instance (or `+<definition key>` of a root the job itself started, for example a timer start event, whose id is new on every run), `path` lists for every process level the definition key, the `#<loopCounter>` of each multi-instance on the way and the call activity that leads down, and ends with the calling activity; `n` counts calls with the same anchor and path. A key over 255 characters, or with a character outside printable ASCII, becomes `operaton-sha256-<hex>` of it (GoCardless accepts a reference of up to 256 characters). The retry of a failed job keeps the job id and repeats the same steps, so it derives the same keys; parallel multi-instance tasks, loops, called processes and the receivers of one signal each get their own key. Limits, where a retry can still get a new key or two calls the same one:
+  - The collection of a multi-instance changes between runs: `loopCounter` *i* names the position, not the element, so key *i* can be reused for a different item.
+  - The model changes between runs (a redeploy with `binding="latest"` that renames activities, or a migration): new keys, a second consent.
+  - Several tokens of one pre-existing instance with the identical path triggered by one throw fall back to `n` in the engine's order of their subscriptions; that order holds unless the set of subscriptions changes between runs.
+  - Delegate code whose number of calls depends on time, randomness or external reads shifts `n`.
+  - A retry under a new job id (a manual restart, a process instance modification, a new timer cycle) is new work and gets new keys.
+  - With the engine's default `DbIdGenerator` (a plain engine), job and instance ids repeat across separate databases and after a restore from backup, so two engines that share one provider account can derive the same key. Use the UUID id generator (`StrongUuidGenerator`, the Spring Boot starter's default) for such engines, or pass an explicit `reference`.
 - Every call is bounded: `request-timeout` per attempt (headers and body), `max-call-duration` for all attempts of one call, `max-operation-duration` for the whole operation including token calls, `max-response-bytes` for an answer. Tokens are cached in memory per connection and never logged; a `401` replaces the token once and repeats the call.
 
 ## Configuration
@@ -193,7 +260,7 @@ cd connectors/open-banking   # the extension's root, with its own Maven Wrapper
 ./mvnw -B verify
 ```
 
-**Tests.** Three rounds, all against WireMock in the response shapes of the providers' public API references, on a real embedded engine (H2) for the connectors and delegates: the happy paths of every operation for both providers (`GoCardlessApiTest`, `TinkApiTest`, `OpenBankingEngineTest`, the starter's `OpenBankingAutoConfigurationTest`), bad input and configuration (`InputValidationTest`, `ConfigurationTest`, `JsonTest`), and provider failures: `429` with and without a usable `Retry-After`, `5xx`, timeouts including a stalled body, oversized answers, a lost answer to a creating request followed by the job retry (`ProviderFailureTest`). The example's `LoanApplicationIT` runs the whole process on PostgreSQL and WireMock in Testcontainers.
+**Tests.** Three rounds, all against WireMock in the response shapes of the providers' public API references, on a real embedded engine (H2) for the connectors and delegates: the happy paths of every operation for both providers (`GoCardlessApiTest`, `TinkApiTest`, `OpenBankingEngineTest`, the starter's `OpenBankingAutoConfigurationTest`), bad input and configuration (`InputValidationTest`, `ConfigurationTest`, `JsonTest`), and provider failures: `429` with and without a usable `Retry-After`, `5xx`, timeouts including a stalled body, oversized answers, a lost answer to a creating request followed by the job retry (`ProviderFailureTest`, and on the engine with a real failed and retried job in `OpenBankingEngineTest`). `EveryOperationEngineTest` runs every operation from BPMN, as connector and as delegate; `IdempotencyKeyTableTest` checks the derived keys for parallel multi-instance tasks, loops, called processes, the receivers of a signal and a timer start, including a failed and retried job; `OpenBankingEngineWithoutJsonSerializerTest` and `SharedEnginePluginTest` cover an engine without Spin and the shared-engine plugin subclass. The example's `LoanApplicationIT` runs the whole process on PostgreSQL and WireMock in Testcontainers.
 
 **API references** the response shapes come from:
 
@@ -206,10 +273,27 @@ cd connectors/open-banking   # the extension's root, with its own Maven Wrapper
 - The consent is always a user task of the process; the connector does not wait for it and does not receive provider callbacks.
 - One normalised consent status (`PENDING`, `LINKED`, `REJECTED`, `EXPIRED`, `ERROR`) for both providers, mapped from the GoCardless requisition status codes and the Tink credentials status; an unknown code fails loudly.
 - For Tink the consent is the external user id (`consentId` = `reference`): data is read with a user token from an authorization grant for that user, and expiry comes from the provider consent's session expiry. The Tink-side items that are not in the public reference pages this was built from, and so were written from the documented behaviour and should be checked against a Tink account before production use: the provider list path `/api/v1/providers/{market}`, the mapping of credentials statuses, and the `409` answer of user creation meaning "exists".
-- A consent link is not stored: it is returned once. Tink's link holds a short-lived authorization code (create it right before the user task).
+- A consent link is a credential for a short time (Tink's holds a delegated authorization code; create it right before the user task): the delegates set it as a transient variable that the next step in the same transaction passes on, and nothing writes it to the runtime or history tables. A connector's output mapping is yours; map it to a transient variable as shown above and never to a persisted one.
 - Amounts are `BigDecimal` strings; Tink's `unscaledValue` and `scale` are combined without rounding.
 - The provider hosts are fixed; the only override is a loopback `test-base-url`, so a secret can never be sent to another host.
 
-**Ported code.** `delegate/LongText.java` is copied from `connectors/stripe` (originally CIB seven `connect/ai-agent`, Apache-2.0); the original header is kept and the origin is recorded in `NOTICE` and `origin.yml`.
+**Ported code.** `delegate/LongText.java` is copied from `connectors/stripe` (originally CIB seven `connect/ai-agent`, Apache-2.0); the original header is kept and the origin is recorded in `NOTICE` and `origin.yml`. Copied from `connectors/stripe` of this repository (same license; extensions share no code, so each keeps its own copy): `internal/Http.java` (the transport, adapted), `internal/Json.java`, `internal/Codes.java` and `internal/CallContext.java` (the idempotency key, kept identical to the other connectors' copies). A fix to one of these belongs in every copy: grep `connectors/*/` for the class name.
 
-**Limitations.** No payment initiation, no consent revocation, no webhooks, no pagination beyond what the transaction cap allows. Only GoCardless and Tink; further aggregators would be further `BankingApi` implementations.
+**Limitations.** No payment initiation, no consent revocation, no webhooks; Tink transactions are read up to 100 pages (more fails unless truncation is allowed). Only GoCardless and Tink; further aggregators would be further `BankingApi` implementations.
+
+## Internal API
+
+These engine implementation classes (not public API) are used; each exists with the same signature in every declared minor, which the build verifies:
+
+| Class | Used for | Where |
+|---|---|---|
+| `org.operaton.bpm.engine.impl.context.Context`, `BpmnExecutionContext` | the command context and the executing activity of a connector call | `internal/CallContext.java` |
+| `org.operaton.bpm.engine.impl.interceptor.CommandContext#getCurrentJob`, `#getDbEntityManager` | the job a call runs in | `internal/CallContext.java` |
+| `org.operaton.bpm.engine.impl.db.entitymanager.cache.DbEntityCache#isTransient` | whether the root instance was created in this job (the key's anchor) | `internal/CallContext.java` |
+| `org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity`, `JobEntity` | the process levels, loop counters and super executions of the path | `internal/CallContext.java`, `delegate/AbstractOpenBankingDelegate.java` |
+| `org.operaton.bpm.engine.impl.core.variable.mapping.IoMapping` | the delegate's input parameters | `delegate/AbstractOpenBankingDelegate.java` |
+| `org.operaton.bpm.engine.impl.core.variable.mapping.InputParameter` | the names of those input parameters | `delegate/AbstractOpenBankingDelegate.java` |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl` | the variable serializers (is Spin JSON there?), the engine's plugins | `delegate/LongText.java`, `delegate/AbstractOpenBankingDelegate.java`, `OpenBankingPlugin.java`, `OpenBankingRegistry.java` |
+| `org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin`, `ProcessEnginePlugin`, `CompositeProcessEnginePlugin` | the plugin itself, and finding it in the running engine | `OpenBankingPlugin.java`, `OpenBankingRegistry.java` |
+| `org.operaton.bpm.engine.impl.jobexecutor.JobExecutor` | the job lock time the call times are compared with | `OpenBankingPlugin.java` |
+| `org.operaton.bpm.engine.impl.context.Context` | the running engine's configuration | `OpenBankingRegistry.java`, `delegate/AbstractOpenBankingDelegate.java` |

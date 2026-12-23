@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.operaton.bpm.engine.HistoryService;
 import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.TaskService;
+import org.operaton.bpm.engine.history.HistoricVariableUpdate;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
 import org.operaton.bpm.engine.task.Task;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -71,6 +72,9 @@ class LoanApplicationIT {
 
     @Autowired
     HistoryService historyService;
+
+    @Autowired
+    ConsentLinkOutbox outbox;
 
     private ProcessInstance apply() {
         return runtimeService.startProcessInstanceByKey(
@@ -151,9 +155,25 @@ class LoanApplicationIT {
         ProcessInstance instance = apply();
 
         Task grant = awaitTask(instance, "grantAccess");
-        assertThat(variable(instance, "consentLink"))
-                .isEqualTo("https://ob.gocardless.com/psd2/start/8126e9fb-93c9-4228-937c-68f0383c2df7/"
-                        + "SANDBOXFINANCE_SFIN0000");
+        String link = "https://ob.gocardless.com/psd2/start/8126e9fb-93c9-4228-937c-68f0383c2df7/"
+                + "SANDBOXFINANCE_SFIN0000";
+        assertThat(outbox.sentTo(instance.getId())).isEqualTo(link);
+        // the link is a credential for a short time: transient, so neither a variable nor its history holds it
+        assertThat(runtimeService.getVariables(instance.getId())).doesNotContainKey("consentLink");
+        assertThat(historyService
+                        .createHistoricVariableInstanceQuery()
+                        .processInstanceId(instance.getId())
+                        .list())
+                .isNotEmpty()
+                .noneSatisfy(v -> assertThat(v.getValue()).isEqualTo(link));
+        assertThat(historyService
+                        .createHistoricDetailQuery()
+                        .processInstanceId(instance.getId())
+                        .variableUpdates()
+                        .list())
+                .isNotEmpty()
+                .noneSatisfy(
+                        d -> assertThat(((HistoricVariableUpdate) d).getValue()).isEqualTo(link));
         taskService.complete(grant.getId());
 
         Task review = awaitTask(instance, "reviewApplication");

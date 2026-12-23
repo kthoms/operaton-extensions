@@ -471,6 +471,40 @@ class GoCardlessApiTest {
                 .containsEntry("secret_key", Stubs.SECRET_KEY);
     }
 
+    /** Concurrent jobs of one connection share one token call (single flight), and none waits longer than it. */
+    @Test
+    void concurrentCallsWithoutATokenMakeExactlyOneTokenCall() throws Exception {
+        WIREMOCK.stubFor(Stubs.gcTokenMapping()
+                .willReturn(json(
+                                200,
+                                "{\"access\":\"" + Stubs.GC_ACCESS + "\",\"access_expires\":86400,"
+                                        + "\"refresh\":\"gc-refresh-token-dddd\",\"refresh_expires\":2592000}")
+                        .withFixedDelay(500)));
+        Stubs.gcRequisition(REQ, "LN", "applicant-4711", List.of(ACC));
+        int threads = 4;
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(threads);
+        try {
+            java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+            List<java.util.concurrent.Future<Map<String, Object>>> results = new java.util.ArrayList<>();
+            for (int i = 0; i < threads; i++) {
+                results.add(pool.submit(() -> {
+                    go.await();
+                    return run(registry, OpenBankingAction.CONSENT_STATUS, "consentId", REQ);
+                }));
+            }
+            go.countDown();
+            for (java.util.concurrent.Future<Map<String, Object>> result : results) {
+                assertThat(result.get(10, java.util.concurrent.TimeUnit.SECONDS))
+                        .containsEntry("status", "LINKED");
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        WIREMOCK.verify(1, postRequestedFor(urlPathEqualTo("/api/v2/token/new/")));
+        WIREMOCK.verify(threads, getRequestedFor(urlEqualTo("/api/v2/requisitions/" + REQ + "/")));
+    }
+
     @Test
     void aRejectedAccessTokenIsReplacedOnceAndTheCallRepeated() {
         WIREMOCK.stubFor(get(urlPathEqualTo("/api/v2/requisitions/" + REQ + "/"))
@@ -491,6 +525,80 @@ class GoCardlessApiTest {
         assertThat(result).containsEntry("status", "LINKED");
         WIREMOCK.verify(1, postRequestedFor(urlPathEqualTo("/api/v2/token/new/")));
         WIREMOCK.verify(1, postRequestedFor(urlPathEqualTo("/api/v2/token/refresh/")));
+    }
+
+    @Test
+    void aRejectedRefreshTokenFallsBackToANewTokenPairWithTheSecret() {
+        WIREMOCK.stubFor(com.github.tomakehurst.wiremock.client.WireMock.post(urlPathEqualTo("/api/v2/token/refresh/"))
+                .willReturn(json(401, "{\"summary\":\"Invalid token\",\"detail\":\"x\",\"status_code\":401}")));
+        WIREMOCK.stubFor(get(urlPathEqualTo("/api/v2/requisitions/" + REQ + "/"))
+                .inScenario("refresh")
+                .whenScenarioStateIs(com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED)
+                .willReturn(json(401, "{\"summary\":\"Invalid token\",\"detail\":\"x\",\"status_code\":401}"))
+                .willSetStateTo("fresh"));
+        WIREMOCK.stubFor(get(urlPathEqualTo("/api/v2/requisitions/" + REQ + "/"))
+                .inScenario("refresh")
+                .whenScenarioStateIs("fresh")
+                .willReturn(json(200, Stubs.requisition(REQ, "LN", "r", List.of(ACC)))));
+
+        Map<String, Object> result = run(registry, OpenBankingAction.CONSENT_STATUS, "consentId", REQ);
+
+        assertThat(result).containsEntry("status", "LINKED");
+        WIREMOCK.verify(1, postRequestedFor(urlPathEqualTo("/api/v2/token/refresh/")));
+        WIREMOCK.verify(2, postRequestedFor(urlPathEqualTo("/api/v2/token/new/")));
+    }
+
+    private static void requisitionPage(int offset, boolean more, String results) {
+        WIREMOCK.stubFor(get(urlPathEqualTo("/api/v2/requisitions/"))
+                .withQueryParam("offset", equalTo(String.valueOf(offset)))
+                .willReturn(json(
+                        200,
+                        "{\"count\":300,\"next\":"
+                                + (more ? "\"http://elsewhere.invalid/next\"" : "null")
+                                + ",\"previous\":null,\"results\":[" + results + "]}")));
+    }
+
+    @Test
+    void exactlyMaxListPagesOfRequisitionsAreScannedCompletely() {
+        OpenBankingConfig config = Stubs.gocardless();
+        config.setMaxListPages(2);
+        requisitionPage(0, true, "");
+        requisitionPage(100, false, Stubs.requisition(REQ, "CR", "applicant-1", List.of()));
+
+        Map<String, Object> result = run(
+                Stubs.registry(config),
+                OpenBankingAction.CONSENT_CREATE,
+                "institution",
+                INST,
+                "redirect",
+                "https://app.example.com/consent/done",
+                "reference",
+                "applicant-1");
+
+        assertThat(result).containsEntry("consentId", REQ).containsEntry("idempotentReplayed", true);
+        WIREMOCK.verify(0, postRequestedFor(urlPathEqualTo("/api/v2/agreements/enduser/")));
+        WIREMOCK.verify(0, postRequestedFor(urlPathEqualTo("/api/v2/requisitions/")));
+    }
+
+    @Test
+    void onePageMoreThanMaxListPagesFailsInsteadOfCreatingAPossibleDuplicate() {
+        OpenBankingConfig config = Stubs.gocardless();
+        config.setMaxListPages(2);
+        requisitionPage(0, true, "");
+        requisitionPage(100, true, "");
+
+        assertThatThrownBy(() -> run(
+                        Stubs.registry(config),
+                        OpenBankingAction.CONSENT_CREATE,
+                        "institution",
+                        INST,
+                        "redirect",
+                        "https://app.example.com/consent/done",
+                        "reference",
+                        "applicant-1"))
+                .isInstanceOf(OpenBankingException.class)
+                .hasMessageContaining("more than 200 requisitions");
+        WIREMOCK.verify(0, postRequestedFor(urlPathEqualTo("/api/v2/agreements/enduser/")));
     }
 
     @Test

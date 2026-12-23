@@ -159,6 +159,22 @@ class OpenBankingAutoConfigurationTest {
                 .run(context -> assertThat(context).hasFailed().getFailure().hasStackTraceContaining("loopback"));
     }
 
+    /** The example's {@code ${GOCARDLESS_BASE_URL:...}} set to an empty value means the real provider host. */
+    @Test
+    void anEmptyTestBaseUrlFromAPlaceholderMeansTheProvidersOwnHost() {
+        runner.withPropertyValues(GC)
+                .withPropertyValues(
+                        "GOCARDLESS_BASE_URL=",
+                        PREFIX + "connections.bank.test-base-url=${GOCARDLESS_BASE_URL:http://localhost:8089}")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    OpenBankingConfig bank = context.getBean(OpenBankingRegistry.class)
+                            .connection("bank")
+                            .config();
+                    assertThat(bank.baseUri("connection 'bank': ")).hasToString(OpenBankingConfig.GOCARDLESS_HOST);
+                });
+    }
+
     @ParameterizedTest
     @ValueSource(ints = {0, 4001})
     void refusesToStartWithAStringVariableLimitOutsideOneTo4000(int limit) {

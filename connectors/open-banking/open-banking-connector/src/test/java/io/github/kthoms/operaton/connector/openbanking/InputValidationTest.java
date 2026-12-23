@@ -61,6 +61,27 @@ class InputValidationTest {
         nothingSent();
     }
 
+    /** URL encoding keeps dots, so "." and ".." would be path segments that change the request's path. */
+    @ParameterizedTest
+    @ValueSource(strings = {".", "..", "...", "...."})
+    void anIdOfOnlyDotsIsRefusedBeforeAnyRequest(String id) {
+        assertThatThrownBy(() -> run(gc, OpenBankingAction.CONSENT_STATUS, "consentId", id))
+                .isInstanceOf(OpenBankingException.class)
+                .hasMessageContaining("must not consist of dots only");
+        assertThatThrownBy(() -> run(gc, OpenBankingAction.BALANCES_READ, "consentId", REQ, "accountId", id))
+                .isInstanceOf(OpenBankingException.class)
+                .hasMessageContaining("must not consist of dots only");
+        nothingSent();
+    }
+
+    @Test
+    void anIdWithDotsAndOtherCharactersIsStillAccepted() {
+        Stubs.gcRequisition("a.b", "LN", "r", java.util.List.of());
+
+        assertThat(run(gc, OpenBankingAction.CONSENT_STATUS, "consentId", "a.b"))
+                .containsEntry("consentId", "a.b");
+    }
+
     @Test
     void theIdParametersAreRequired() {
         assertThatThrownBy(() -> run(gc, OpenBankingAction.CONSENT_STATUS)).hasMessageContaining("'consentId'");

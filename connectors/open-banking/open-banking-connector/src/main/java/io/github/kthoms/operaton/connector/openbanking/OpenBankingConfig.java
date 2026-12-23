@@ -408,7 +408,27 @@ public class OpenBankingConfig {
 
     @Override
     public String toString() {
-        return "OpenBankingConfig[provider=" + provider + ", market=" + market + ", testBaseUrl=" + testBaseUrl
-                + ", secrets=***]";
+        return "OpenBankingConfig[provider=" + provider + ", market=" + market + ", testBaseUrl="
+                + printableBaseUrl(testBaseUrl) + ", secrets=***]";
+    }
+
+    /**
+     * The test base URL as scheme, host, port and path only: {@code toString()} may run before {@link #validate}
+     * refuses a URL with credentials, so user info, query and fragment are never printed, and an unparsable value
+     * (whose authority could hold a credential) is not printed at all.
+     */
+    private static String printableBaseUrl(String url) {
+        if (url == null || url.isBlank()) {
+            return null;
+        }
+        try {
+            URI uri = new URI(url.strip());
+            if (uri.getScheme() == null || uri.getHost() == null) {
+                return "(not an absolute URL)";
+            }
+            return new URI(uri.getScheme(), null, uri.getHost(), uri.getPort(), uri.getPath(), null, null).toString();
+        } catch (URISyntaxException e) {
+            return "(not a valid URL)";
+        }
     }
 }

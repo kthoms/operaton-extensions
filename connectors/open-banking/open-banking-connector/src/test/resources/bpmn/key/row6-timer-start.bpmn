@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_row6" targetNamespace="http://operaton.org/extensions/open-banking/test/key">
+  <!-- row 6: a timer start event whose instance, created inside the job, sends twice -->
+  <bpmn:process id="key-timer-start" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"><bpmn:timerEventDefinition><bpmn:timeDate>2020-01-01T00:00:00Z</bpmn:timeDate></bpmn:timerEventDefinition></bpmn:startEvent>
+    <bpmn:serviceTask id="init" operaton:expression="${execution.setVariable('passes', 0)}"/>
+    <bpmn:serviceTask id="record" operaton:class="io.github.kthoms.operaton.connector.openbanking.KeyRecorder"/>
+    <bpmn:exclusiveGateway id="again" default="f5"/>
+    <bpmn:serviceTask id="fail" operaton:class="io.github.kthoms.operaton.connector.openbanking.KeyRecorder$Failer"/>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="init"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="init" targetRef="record"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="record" targetRef="again"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="again" targetRef="record"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${passes &lt; 2}</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f5" sourceRef="again" targetRef="fail"/>
+    <bpmn:sequenceFlow id="f6" sourceRef="fail" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

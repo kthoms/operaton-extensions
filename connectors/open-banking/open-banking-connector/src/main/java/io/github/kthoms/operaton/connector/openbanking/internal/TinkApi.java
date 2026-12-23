@@ -18,7 +18,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Tink (https://docs.tink.com/): client credentials token, a Tink user per applicant (the {@code consentId} is its
@@ -28,7 +31,11 @@ import java.util.regex.Pattern;
  * <p>Every call is idempotent at Tink (a user is identified by its external id, an authorization code is only a
  * code), so a job that runs again repeats them harmlessly.
  *
- * <p>Thread-safe: the tokens are guarded by a lock, nothing else changes.
+ * <p>A {@code 401} drops the token the call used and repeats the call once with a new one (a revoked or rotated
+ * token would otherwise stay cached until it runs out).
+ *
+ * <p>Thread-safe: the tokens are in {@link TokenCache}s (one token call per key at a time, outside the lock), nothing
+ * else changes.
  */
 public final class TinkApi implements BankingApi {
 
@@ -47,20 +54,23 @@ public final class TinkApi implements BankingApi {
     private static final int MAX_PAGES = 100;
     private static final int MAX_CACHED_USERS = 256;
 
-    private record Token(String value, Instant expiry) {}
+    private static final Logger LOG = LoggerFactory.getLogger(TinkApi.class);
+
+    /** Who a call authenticates as: the client with a scope, or a user (external user id). */
+    private record Auth(String clientScope, String user) {
+        static Auth client(String scope) {
+            return new Auth(scope, null);
+        }
+
+        static Auth user(String externalUserId) {
+            return new Auth(null, externalUserId);
+        }
+    }
 
     private final OpenBankingConfig config;
     private final URI base;
-    private final Object tokenLock = new Object();
-    private final Map<String, Token> clientTokens = new LinkedHashMap<>();
-    private final Map<String, Token> userTokens = new LinkedHashMap<>() {
-        private static final long serialVersionUID = 1L;
-
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<String, Token> eldest) {
-            return size() > MAX_CACHED_USERS;
-        }
-    };
+    private final TokenCache<String> clientTokens = new TokenCache<>(16, SKEW_SECONDS);
+    private final TokenCache<String> userTokens = new TokenCache<>(MAX_CACHED_USERS, SKEW_SECONDS);
 
     public TinkApi(OpenBankingConfig config, URI base) {
         this.config = config;
@@ -82,12 +92,11 @@ public final class TinkApi implements BankingApi {
             throw new OpenBankingException(op.id() + ": parameter 'country' must be a two-letter country code");
         }
         boolean test = p.bool("includeTestProviders", false);
-        String token = clientToken(op, "providers:read");
         Map<String, Object> body = get(
                         op,
-                        token,
-                        "/api/v1/providers/" + Http.encode(country.toUpperCase(Locale.ROOT)) + "?includeTestProviders="
-                                + test)
+                        Auth.client("providers:read"),
+                        "/api/v1/providers/" + Http.segment(op.id(), country.toUpperCase(Locale.ROOT))
+                                + "?includeTestProviders=" + test)
                 .body();
         List<Map<String, Object>> institutions = new ArrayList<>();
         for (Map<String, Object> item : Doc.objects(op.id(), body, "providers")) {
@@ -114,25 +123,26 @@ public final class TinkApi implements BankingApi {
         String reference = externalUser(op, p.requiredString("reference"), "reference");
         String redirect = p.redirect("redirect");
         String institution = p.optionalId("institution");
-        String token = clientToken(op, "user:create,authorization:grant");
+        Auth client = Auth.client("user:create,authorization:grant");
         Map<String, Object> user = new LinkedHashMap<>();
         user.put("external_user_id", reference);
         user.put("market", config.getMarket());
         user.put("locale", config.getLocale());
+        String userJson = Json.write(user);
         // 409: the user of this reference exists already, which is the repeat of an earlier attempt
-        op.http()
-                .send(
-                        op.id(),
-                        new Http.Request(
-                                "POST",
-                                URI.create(base + "/api/v1/user/create"),
-                                bearer(token),
-                                Json.write(user),
-                                "application/json",
-                                true,
-                                Set.of(409)),
-                        op.deadline());
-        String code = delegatedCode(op, token, reference);
+        Http.Reply created = authorized(
+                op,
+                client,
+                token -> new Http.Request(
+                        "POST",
+                        URI.create(base + "/api/v1/user/create"),
+                        bearer(token),
+                        userJson,
+                        "application/json",
+                        true,
+                        Set.of(409)));
+        boolean replayed = created.status() == 409;
+        String code = delegatedCode(op, client, reference);
         List<Map.Entry<String, String>> query = new ArrayList<>();
         query.add(entry("client_id", config.getClientId()));
         query.add(entry("redirect_uri", redirect));
@@ -149,7 +159,7 @@ public final class TinkApi implements BankingApi {
         result.put("link", LINK_HOST + "/1.0/transactions/connect-accounts?" + Http.form(query));
         result.put("reference", reference);
         Results.putIfPresent(result, "institution", institution);
-        result.put("idempotentReplayed", false);
+        result.put("idempotentReplayed", replayed);
         return result;
     }
 
@@ -214,7 +224,7 @@ public final class TinkApi implements BankingApi {
         String redirect = p.redirect("redirect");
         Map<String, Object> consent = pickConsent(op, consents(op, consentId), p.optionalId("credentialsId"));
         String credentialsId = (String) consent.get("credentialsId");
-        String code = delegatedCode(op, clientToken(op, "authorization:grant"), consentId);
+        String code = delegatedCode(op, Auth.client("authorization:grant"), consentId);
         List<Map.Entry<String, String>> query = new ArrayList<>();
         query.add(entry("client_id", config.getClientId()));
         query.add(entry("redirect_uri", redirect));
@@ -241,7 +251,7 @@ public final class TinkApi implements BankingApi {
         p.rejectForProvider(name(), "includeDetails");
         String consentId = externalUser(op, p.requiredString("consentId"), "consentId");
         requireLinkedConsent(op, consents(op, consentId), null);
-        String token = userToken(op, consentId);
+        Auth token = Auth.user(consentId);
         List<Map<String, Object>> accounts = new ArrayList<>();
         String pageToken = null;
         for (int page = 0; page < MAX_PAGES; page++) {
@@ -301,7 +311,7 @@ public final class TinkApi implements BankingApi {
         String accountId = p.id("accountId");
         requireLinkedConsent(op, consents(op, consentId), accountId);
         Map<String, Object> body = get(
-                        op, userToken(op, consentId), "/data/v2/accounts/" + Http.encode(accountId) + "/balances")
+                        op, Auth.user(consentId), "/data/v2/accounts/" + Http.segment(op.id(), accountId) + "/balances")
                 .body();
         Map<String, Object> balances = Doc.requiredObject(op.id(), body, "balances");
         List<Map<String, Object>> list = new ArrayList<>();
@@ -353,7 +363,7 @@ public final class TinkApi implements BankingApi {
         String consentId = externalUser(op, p.requiredString("consentId"), "consentId");
         String accountId = p.id("accountId");
         requireLinkedConsent(op, consents(op, consentId), accountId);
-        String token = userToken(op, consentId);
+        Auth token = Auth.user(consentId);
         List<Map<String, Object>> all = new ArrayList<>();
         String pageToken = null;
         for (int page = 0; page < MAX_PAGES && all.size() <= limit; page++) {
@@ -379,12 +389,19 @@ public final class TinkApi implements BankingApi {
                 break;
             }
         }
+        // the page limit was reached with a next page pending and the cap not exceeded: the list is incomplete
+        boolean pagesLeft = pageToken != null && all.size() <= limit;
+        if (pagesLeft && !allowTruncation) {
+            throw new OpenBankingException(op.id() + ": the provider has more than " + MAX_PAGES + " pages of"
+                    + " transactions; narrow dateFrom/dateTo or set allowTruncation=true to accept the first "
+                    + all.size());
+        }
         List<Map<String, Object>> kept = Results.cap(op.id(), all, limit, allowTruncation);
         Map<String, Object> result = result();
         result.put("accountId", accountId);
         result.put("transactions", Results.json(kept));
         result.put("transactionCount", kept.size());
-        result.put("truncated", kept.size() < all.size());
+        result.put("truncated", pagesLeft || kept.size() < all.size());
         return result;
     }
 
@@ -432,8 +449,8 @@ public final class TinkApi implements BankingApi {
      * {@code status}, {@code accountIds} (a list) and, when the provider reports one, {@code expiresAt}.
      */
     private List<Map<String, Object>> consents(Op op, String externalUserId) {
-        Map<String, Object> body = get(op, userToken(op, externalUserId), "/api/v1/provider-consents")
-                .body();
+        Map<String, Object> body =
+                get(op, Auth.user(externalUserId), "/api/v1/provider-consents").body();
         List<Map<String, Object>> consents = new ArrayList<>();
         for (Map<String, Object> item : Doc.objects(op.id(), body, "providerConsents")) {
             Map<String, Object> out = Results.map();
@@ -560,37 +577,58 @@ public final class TinkApi implements BankingApi {
 
     // ---- tokens
 
-    private String clientToken(Op op, String scope) {
-        synchronized (tokenLock) {
-            Token cached = clientTokens.get(scope);
-            Instant now = op.clock().instant();
-            if (cached != null && cached.expiry().minusSeconds(SKEW_SECONDS).isAfter(now)) {
-                return cached.value();
-            }
-            List<Map.Entry<String, String>> form = new ArrayList<>();
-            form.add(entry("client_id", config.getClientId()));
-            form.add(entry("client_secret", config.getClientSecret()));
-            form.add(entry("grant_type", "client_credentials"));
-            form.add(entry("scope", scope));
-            Token token = tokenCall(op, form, now);
-            clientTokens.put(scope, token);
-            return token.value();
+    private String token(Op op, Auth auth) {
+        if (auth.user() == null) {
+            return clientTokens.get(op, auth.clientScope(), () -> fetchClientToken(op, auth.clientScope()));
+        }
+        return userTokens.get(op, auth.user(), () -> fetchUserToken(op, auth.user()));
+    }
+
+    private void forget(Auth auth, String token) {
+        if (auth.user() == null) {
+            clientTokens.forget(auth.clientScope(), token);
+        } else {
+            userTokens.forget(auth.user(), token);
         }
     }
 
-    private String userToken(Op op, String externalUserId) {
-        synchronized (tokenLock) {
-            Token cached = userTokens.get(externalUserId);
-            Instant now = op.clock().instant();
-            if (cached != null && cached.expiry().minusSeconds(SKEW_SECONDS).isAfter(now)) {
-                return cached.value();
+    /**
+     * Sends a request with the token of {@code auth}; a {@code 401} drops that token and repeats the request once with
+     * a new one, a second {@code 401} fails.
+     */
+    private Http.Reply authorized(Op op, Auth auth, Function<String, Http.Request> request) {
+        for (int attempt = 0; ; attempt++) {
+            String token = token(op, auth);
+            try {
+                return op.http().send(op.id(), request.apply(token), op.deadline());
+            } catch (OpenBankingApiException e) {
+                if (e.httpStatus() != 401 || attempt > 0) {
+                    throw e;
+                }
+                LOG.info(
+                        "{}: the provider rejected the {} token; requesting a new one once",
+                        op.id(),
+                        auth.user() == null ? "client" : "user");
+                forget(auth, token);
             }
         }
+    }
+
+    private TokenCache.Token fetchClientToken(Op op, String scope) {
+        List<Map.Entry<String, String>> form = new ArrayList<>();
+        form.add(entry("client_id", config.getClientId()));
+        form.add(entry("client_secret", config.getClientSecret()));
+        form.add(entry("grant_type", "client_credentials"));
+        form.add(entry("scope", scope));
+        return tokenCall(op, form, op.clock().instant());
+    }
+
+    private TokenCache.Token fetchUserToken(Op op, String externalUserId) {
         String code;
         try {
             code = grantCode(
                     op,
-                    clientToken(op, "authorization:grant"),
+                    Auth.client("authorization:grant"),
                     externalUserId,
                     DATA_SCOPE,
                     "/api/v1/oauth/authorization-grant");
@@ -602,23 +640,19 @@ public final class TinkApi implements BankingApi {
             }
             throw e;
         }
-        synchronized (tokenLock) {
-            List<Map.Entry<String, String>> form = new ArrayList<>();
-            form.add(entry("code", code));
-            form.add(entry("client_id", config.getClientId()));
-            form.add(entry("client_secret", config.getClientSecret()));
-            form.add(entry("grant_type", "authorization_code"));
-            Token token = tokenCall(op, form, op.clock().instant());
-            userTokens.put(externalUserId, token);
-            return token.value();
-        }
+        List<Map.Entry<String, String>> form = new ArrayList<>();
+        form.add(entry("code", code));
+        form.add(entry("client_id", config.getClientId()));
+        form.add(entry("client_secret", config.getClientSecret()));
+        form.add(entry("grant_type", "authorization_code"));
+        return tokenCall(op, form, op.clock().instant());
     }
 
-    private String delegatedCode(Op op, String clientToken, String externalUserId) {
-        return grantCode(op, clientToken, externalUserId, LINK_SCOPE, "/api/v1/oauth/authorization-grant/delegate");
+    private String delegatedCode(Op op, Auth client, String externalUserId) {
+        return grantCode(op, client, externalUserId, LINK_SCOPE, "/api/v1/oauth/authorization-grant/delegate");
     }
 
-    private String grantCode(Op op, String clientToken, String externalUserId, String scope, String path) {
+    private String grantCode(Op op, Auth client, String externalUserId, String scope, String path) {
         List<Map.Entry<String, String>> form = new ArrayList<>();
         form.add(entry("external_user_id", externalUserId));
         form.add(entry("scope", scope));
@@ -626,23 +660,23 @@ public final class TinkApi implements BankingApi {
             form.add(entry("response_type", "code"));
             form.add(entry("actor_client_id", ACTOR_CLIENT_ID));
         }
-        Map<String, Object> body = op.http()
-                .send(
-                        op.id(),
-                        new Http.Request(
+        String body = Http.form(form);
+        Map<String, Object> answer = authorized(
+                        op,
+                        client,
+                        token -> new Http.Request(
                                 "POST",
                                 URI.create(base + path),
-                                bearer(clientToken),
-                                Http.form(form),
+                                bearer(token),
+                                body,
                                 "application/x-www-form-urlencoded",
                                 true,
-                                Set.of()),
-                        op.deadline())
+                                Set.of()))
                 .body();
-        return Doc.requiredText(op.id(), body, "code");
+        return Doc.requiredText(op.id(), answer, "code");
     }
 
-    private Token tokenCall(Op op, List<Map.Entry<String, String>> form, Instant now) {
+    private TokenCache.Token tokenCall(Op op, List<Map.Entry<String, String>> form, Instant now) {
         Map<String, Object> body = op.http()
                 .send(
                         op.id(),
@@ -659,7 +693,7 @@ public final class TinkApi implements BankingApi {
         String value = Doc.requiredText(op.id(), body, "access_token");
         String seconds = Doc.requiredText(op.id(), body, "expires_in");
         try {
-            return new Token(value, now.plusSeconds(Long.parseLong(seconds)));
+            return new TokenCache.Token(value, now.plusSeconds(Long.parseLong(seconds)));
         } catch (NumberFormatException e) {
             throw new OpenBankingException(op.id() + ": the provider reported an expires_in that is no whole number");
         }
@@ -667,12 +701,11 @@ public final class TinkApi implements BankingApi {
 
     // ---- helpers
 
-    private Http.Reply get(Op op, String token, String path) {
-        return op.http()
-                .send(
-                        op.id(),
-                        new Http.Request("GET", URI.create(base + path), bearer(token), null, null, true, Set.of()),
-                        op.deadline());
+    private Http.Reply get(Op op, Auth auth, String path) {
+        return authorized(
+                op,
+                auth,
+                token -> new Http.Request("GET", URI.create(base + path), bearer(token), null, null, true, Set.of()));
     }
 
     private static Map<String, String> bearer(String token) {

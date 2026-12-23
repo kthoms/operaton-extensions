@@ -12,7 +12,10 @@
             <operaton:inputParameter name="reference">${reference}</operaton:inputParameter>
             <operaton:inputParameter name="redirect">https://app.example.com/consent/done</operaton:inputParameter>
             <operaton:outputParameter name="consentId">${consentId}</operaton:outputParameter>
-            <operaton:outputParameter name="consentLink">${link}</operaton:outputParameter>
+            <!-- the link is a credential for a short time: a transient variable, passed on in this transaction -->
+            <operaton:outputParameter name="consentLink">
+              <operaton:script scriptFormat="groovy">org.operaton.bpm.engine.variable.Variables.stringValue(link, true)</operaton:script>
+            </operaton:outputParameter>
             <operaton:outputParameter name="consentReference">${reference}</operaton:outputParameter>
             <operaton:outputParameter name="replayed">${idempotentReplayed}</operaton:outputParameter>
           </operaton:inputOutput>
@@ -20,8 +23,10 @@
         </operaton:connector>
       </bpmn:extensionElements>
     </bpmn:serviceTask>
+    <bpmn:serviceTask id="sendLink" name="Send the link to the applicant" operaton:class="io.github.kthoms.operaton.connector.openbanking.LinkCapture"/>
     <bpmn:endEvent id="end"/>
     <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="askConsent"/>
-    <bpmn:sequenceFlow id="f2" sourceRef="askConsent" targetRef="end"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="askConsent" targetRef="sendLink"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="sendLink" targetRef="end"/>
   </bpmn:process>
 </bpmn:definitions>

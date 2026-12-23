@@ -76,7 +76,10 @@ public final class Params {
         return value;
     }
 
-    /** An identifier that goes into a URL path or query: letters, digits, {@code _ . -}, 1 to 128 characters. */
+    /**
+     * An identifier that goes into a URL path or query: letters, digits, {@code _ . -}, 1 to 128 characters, not only
+     * dots (no {@code .} or {@code ..} path segment).
+     */
     public String id(String name) {
         String value = requiredString(name);
         return checkId(name, value);
@@ -92,6 +95,10 @@ public final class Params {
         if (!ID.matcher(value).matches()) {
             throw new OpenBankingException(
                     operation + ": parameter '" + name + "' must be 1 to 128 letters, digits, '_', '.' or '-'");
+        }
+        if (value.chars().allMatch(c -> c == '.')) {
+            // '.' and '..' are path segments: URL encoding keeps dots, so they would change the path of the request
+            throw new OpenBankingException(operation + ": parameter '" + name + "' must not consist of dots only");
         }
         return value;
     }

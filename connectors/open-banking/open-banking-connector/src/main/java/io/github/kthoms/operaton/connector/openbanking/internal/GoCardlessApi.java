@@ -31,9 +31,12 @@ import org.slf4j.LoggerFactory;
  *
  * <p>A consent is a requisition ({@code consentId} is its id) with an end user agreement. Creating one is not
  * idempotent at the provider, so the requisition carries a {@code reference} (the explicit one, or one derived from
- * the job) and a job that runs again looks for a requisition of that reference first.
+ * the job) and a job that runs again looks for a requisition of that reference first. The end user agreement created
+ * before the requisition has no reference, so a job that failed between the two leaves that agreement unused (logged
+ * with its id) and its retry creates a new one.
  *
- * <p>Thread-safe: the tokens are guarded by a lock, nothing else changes.
+ * <p>Thread-safe: the access token is in a {@link TokenCache} (one token call at a time, outside the lock), the
+ * refresh token is guarded by a lock; nothing else changes.
  */
 public final class GoCardlessApi implements BankingApi {
 
@@ -42,11 +45,13 @@ public final class GoCardlessApi implements BankingApi {
     private static final long SKEW_SECONDS = 60;
     private static final List<String> ACCESS_SCOPE = List.of("balances", "details", "transactions");
 
+    /** The one key of the access token cache: a connection has one token pair. */
+    private static final String ACCESS = "access";
+
     private final OpenBankingConfig config;
     private final URI base;
-    private final Object tokenLock = new Object();
-    private String accessToken;
-    private Instant accessExpiry = Instant.EPOCH;
+    private final TokenCache<String> accessTokens = new TokenCache<>(1, SKEW_SECONDS);
+    private final Object refreshLock = new Object();
     private String refreshToken;
     private Instant refreshExpiry = Instant.EPOCH;
 
@@ -139,7 +144,8 @@ public final class GoCardlessApi implements BankingApi {
         if (agreementId == null) {
             throw new OpenBankingConsentException(Kind.CONSENT_NOT_GRANTED, op.id() + ": the consent has no agreement");
         }
-        Map<String, Object> agreement = get(op, "/api/v2/agreements/enduser/" + Http.encode(agreementId) + "/")
+        Map<String, Object> agreement = get(
+                        op, "/api/v2/agreements/enduser/" + Http.segment(op.id(), agreementId) + "/")
                 .body();
         String accepted = Doc.text(op.id(), agreement, "accepted");
         if (accepted == null) {
@@ -183,7 +189,8 @@ public final class GoCardlessApi implements BankingApi {
         boolean replayed = existing != null;
         if (renewed == null) {
             String oldAgreementId = Doc.requiredText(op.id(), old, "agreement");
-            Map<String, Object> agreement = get(op, "/api/v2/agreements/enduser/" + Http.encode(oldAgreementId) + "/")
+            Map<String, Object> agreement = get(
+                            op, "/api/v2/agreements/enduser/" + Http.segment(op.id(), oldAgreementId) + "/")
                     .body();
             List<String> scope = Doc.strings(op.id(), agreement, "access_scope");
             String agreementId = createAgreement(
@@ -217,7 +224,7 @@ public final class GoCardlessApi implements BankingApi {
         List<Map<String, Object>> accounts = new ArrayList<>();
         List<String> ids = new ArrayList<>();
         for (String id : Doc.strings(op.id(), requisition, "accounts")) {
-            String path = "/api/v2/accounts/" + Http.encode(id) + "/";
+            String path = "/api/v2/accounts/" + Http.segment(op.id(), id) + "/";
             Map<String, Object> meta = get(op, path).body();
             Map<String, Object> account = Results.map();
             account.put("id", id);
@@ -251,7 +258,7 @@ public final class GoCardlessApi implements BankingApi {
         Map<String, Object> requisition = requisition(op, consentId);
         requireLinked(op, requisition);
         String accountId = member(op, requisition, requestedAccount);
-        Map<String, Object> body = get(op, "/api/v2/accounts/" + Http.encode(accountId) + "/balances/")
+        Map<String, Object> body = get(op, "/api/v2/accounts/" + Http.segment(op.id(), accountId) + "/balances/")
                 .body();
         List<Map<String, Object>> balances = new ArrayList<>();
         String booked = null;
@@ -305,7 +312,7 @@ public final class GoCardlessApi implements BankingApi {
         requireLinked(op, requisition);
         String accountId = member(op, requisition, requestedAccount);
         StringBuilder path = new StringBuilder("/api/v2/accounts/")
-                .append(Http.encode(accountId))
+                .append(Http.segment(op.id(), accountId))
                 .append("/transactions/");
         String separator = "?";
         if (from != null) {
@@ -364,7 +371,8 @@ public final class GoCardlessApi implements BankingApi {
     // ---- requisitions and agreements
 
     private Map<String, Object> requisition(Op op, String id) {
-        return get(op, "/api/v2/requisitions/" + Http.encode(id) + "/").body();
+        return get(op, "/api/v2/requisitions/" + Http.segment(op.id(), id) + "/")
+                .body();
     }
 
     /** The requisition of an earlier attempt of the same job, or {@code null}. */
@@ -423,7 +431,22 @@ public final class GoCardlessApi implements BankingApi {
             body.put("user_language", language);
         }
         body.put("account_selection", accountSelection);
-        return post(op, "/api/v2/requisitions/", body).body();
+        try {
+            return post(op, "/api/v2/requisitions/", body).body();
+        } catch (RuntimeException e) {
+            // the agreement exists at the provider. If the requisition was created and only the answer was lost, the
+            // retry finds the requisition by its reference and the agreement is in use; otherwise the retry creates a
+            // new agreement (an agreement has no reference to be found by) and this one stays unused. It grants
+            // nothing until accepted through a requisition; its id names it for a clean-up.
+            LOG.warn(
+                    "{}: the end user agreement {} was created, but creating the requisition failed; unless the"
+                            + " provider created the requisition, a retry creates a new agreement and this one stays"
+                            + " unused (delete it with DELETE /api/v2/agreements/enduser/{}/)",
+                    op.id(),
+                    agreement,
+                    agreement);
+            throw e;
+        }
     }
 
     /** The reference of a new requisition: the explicit one, else derived from the job. */
@@ -569,45 +592,56 @@ public final class GoCardlessApi implements BankingApi {
     }
 
     private void forget(String token) {
-        synchronized (tokenLock) {
-            if (token.equals(accessToken)) {
-                accessToken = null;
-                accessExpiry = Instant.EPOCH;
-            }
-        }
+        accessTokens.forget(ACCESS, token);
     }
 
-    /** The access token: cached, refreshed with the refresh token, or newly obtained with the user secret. */
+    /**
+     * The access token: cached, else refreshed with the refresh token, else newly obtained with the user secret. One
+     * token call at a time per connection, outside any lock that a thread with a valid token would wait for.
+     */
     private String token(Op op) {
-        synchronized (tokenLock) {
-            Instant now = op.clock().instant();
-            if (accessToken != null && accessExpiry.minusSeconds(SKEW_SECONDS).isAfter(now)) {
-                return accessToken;
-            }
-            if (refreshToken != null && refreshExpiry.minusSeconds(SKEW_SECONDS).isAfter(now)) {
-                try {
-                    Map<String, Object> body = tokenCall(op, "/api/v2/token/refresh/", Map.of("refresh", refreshToken));
-                    accessToken = Doc.requiredText(op.id(), body, "access");
-                    accessExpiry = now.plusSeconds(number(op, body, "access_expires"));
-                    return accessToken;
-                } catch (OpenBankingApiException e) {
-                    if (e.httpStatus() != 401 && e.httpStatus() != 400) {
-                        throw e;
+        return accessTokens.get(op, ACCESS, () -> fetchToken(op));
+    }
+
+    private TokenCache.Token fetchToken(Op op) {
+        Instant now = op.clock().instant();
+        String refresh;
+        synchronized (refreshLock) {
+            refresh = refreshToken != null
+                            && refreshExpiry.minusSeconds(SKEW_SECONDS).isAfter(now)
+                    ? refreshToken
+                    : null;
+        }
+        if (refresh != null) {
+            try {
+                Map<String, Object> body = tokenCall(op, "/api/v2/token/refresh/", Map.of("refresh", refresh));
+                return new TokenCache.Token(
+                        Doc.requiredText(op.id(), body, "access"), now.plusSeconds(number(op, body, "access_expires")));
+            } catch (OpenBankingApiException e) {
+                if (e.httpStatus() != 401 && e.httpStatus() != 400) {
+                    throw e;
+                }
+                LOG.warn("{}: the provider rejected the refresh token; requesting a new token pair", op.id());
+                synchronized (refreshLock) {
+                    if (refresh.equals(refreshToken)) {
+                        refreshToken = null;
                     }
-                    LOG.warn("{}: the provider rejected the refresh token; requesting a new token pair", op.id());
-                    refreshToken = null;
                 }
             }
-            Map<String, Object> credentials = new LinkedHashMap<>();
-            credentials.put("secret_id", config.getSecretId());
-            credentials.put("secret_key", config.getSecretKey());
-            Map<String, Object> body = tokenCall(op, "/api/v2/token/new/", credentials);
-            accessToken = Doc.requiredText(op.id(), body, "access");
-            accessExpiry = now.plusSeconds(number(op, body, "access_expires"));
-            refreshToken = Doc.requiredText(op.id(), body, "refresh");
-            refreshExpiry = now.plusSeconds(number(op, body, "refresh_expires"));
-            return accessToken;
         }
+        Map<String, Object> credentials = new LinkedHashMap<>();
+        credentials.put("secret_id", config.getSecretId());
+        credentials.put("secret_key", config.getSecretKey());
+        Map<String, Object> body = tokenCall(op, "/api/v2/token/new/", credentials);
+        TokenCache.Token access = new TokenCache.Token(
+                Doc.requiredText(op.id(), body, "access"), now.plusSeconds(number(op, body, "access_expires")));
+        String newRefresh = Doc.requiredText(op.id(), body, "refresh");
+        Instant newRefreshExpiry = now.plusSeconds(number(op, body, "refresh_expires"));
+        synchronized (refreshLock) {
+            refreshToken = newRefresh;
+            refreshExpiry = newRefreshExpiry;
+        }
+        return access;
     }
 
     private Map<String, Object> tokenCall(Op op, String path, Map<String, Object> body) {

@@ -121,6 +121,20 @@ public final class Http {
     }
 
     /**
+     * A URL-encoded path segment. A value of dots only ({@code .}, {@code ..}) is refused: URL encoding keeps dots,
+     * so it would move the request to another path with the same token. This covers ids that come from the provider
+     * (an agreement or account id in an answer) as well as the parameters.
+     *
+     * @param operation names the operation in the message
+     */
+    public static String segment(String operation, String value) {
+        if (value.isEmpty() || value.chars().allMatch(c -> c == '.')) {
+            throw new OpenBankingException(operation + ": an id of a request path is empty or consists of dots only");
+        }
+        return encode(value);
+    }
+
+    /**
      * Sends a request.
      *
      * @param operation names the operation in messages, for example {@code open-banking-accounts-list}

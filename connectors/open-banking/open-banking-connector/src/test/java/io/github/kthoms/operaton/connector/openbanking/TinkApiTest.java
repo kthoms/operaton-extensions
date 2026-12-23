@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.openbanking;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.absent;
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
@@ -18,6 +19,7 @@ import static io.github.kthoms.operaton.connector.openbanking.Stubs.run;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.github.tomakehurst.wiremock.stubbing.Scenario;
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import io.github.kthoms.operaton.connector.openbanking.internal.Json;
 import io.github.kthoms.operaton.connector.openbanking.internal.OpenBankingAction;
@@ -27,6 +29,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -149,7 +155,7 @@ class TinkApiTest {
                 "redirect",
                 "https://app.example.com/consent/done");
 
-        assertThat(result).containsEntry("consentId", USER);
+        assertThat(result).containsEntry("consentId", USER).containsEntry("idempotentReplayed", true);
         assertThat((String) result.get("link")).contains("authorization_code=link-code-1");
     }
 
@@ -444,5 +450,157 @@ class TinkApiTest {
         assertThatThrownBy(
                         () -> run(registry, OpenBankingAction.ACCOUNTS_LIST, "consentId", USER, "includeDetails", true))
                 .hasMessageContaining("includeDetails");
+    }
+
+    /** Stubs {@code pages} pages of one transaction each, linked by next page tokens; the last has none. */
+    private static void transactionPages(int pages) {
+        for (int page = 1; page <= pages; page++) {
+            String next = page == pages ? null : "p" + (page + 1);
+            var mapping = get(urlPathEqualTo("/data/v2/transactions"));
+            mapping = page == 1
+                    ? mapping.withQueryParam("pageToken", absent())
+                    : mapping.withQueryParam("pageToken", equalTo("p" + page));
+            WIREMOCK.stubFor(mapping.willReturn(json(200, Stubs.tinkTransactions(next, "t" + page))));
+        }
+    }
+
+    private Map<String, Object> readTransactions(Object... extra) {
+        Object[] base = {"consentId", USER, "accountId", TINK_ACCOUNT};
+        Object[] all = java.util.Arrays.copyOf(base, base.length + extra.length);
+        System.arraycopy(extra, 0, all, base.length, extra.length);
+        return run(registry, OpenBankingAction.TRANSACTIONS_READ, all);
+    }
+
+    @Test
+    void exactlyTheMostPagesAreReadCompletely() {
+        Stubs.tinkConsents("cred1", "UPDATED", EXPIRY_MILLIS, TINK_ACCOUNT);
+        transactionPages(100);
+
+        Map<String, Object> result = readTransactions();
+
+        assertThat(result).containsEntry("transactionCount", 100).containsEntry("truncated", false);
+        WIREMOCK.verify(100, getRequestedFor(urlPathEqualTo("/data/v2/transactions")));
+    }
+
+    @Test
+    void onePageMoreThanTheMostFailsInsteadOfReportingAnIncompleteListAsComplete() {
+        Stubs.tinkConsents("cred1", "UPDATED", EXPIRY_MILLIS, TINK_ACCOUNT);
+        transactionPages(101);
+
+        assertThatThrownBy(this::readTransactions)
+                .isInstanceOf(OpenBankingException.class)
+                .hasMessageContaining("more than 100 pages of transactions");
+        WIREMOCK.verify(100, getRequestedFor(urlPathEqualTo("/data/v2/transactions")));
+
+        Map<String, Object> cut = readTransactions("allowTruncation", true);
+        assertThat(cut).containsEntry("transactionCount", 100).containsEntry("truncated", true);
+    }
+
+    @Test
+    void aRejectedUserTokenIsDroppedAndTheCallRepeatedOnceWithANewOne() {
+        WIREMOCK.stubFor(get(urlPathEqualTo("/api/v1/provider-consents"))
+                .inScenario("revoked")
+                .whenScenarioStateIs(Scenario.STARTED)
+                .willReturn(json(401, "{\"errorMessage\":\"token revoked\",\"errorCode\":\"UNAUTHORIZED\"}"))
+                .willSetStateTo("fresh"));
+        WIREMOCK.stubFor(get(urlPathEqualTo("/api/v1/provider-consents"))
+                .inScenario("revoked")
+                .whenScenarioStateIs("fresh")
+                .willReturn(json(
+                        200,
+                        "{\"providerConsents\":[{\"accountIds\":[\"" + TINK_ACCOUNT + "\"],\"credentialsId\":"
+                                + "\"cred1\",\"providerName\":\"p\",\"sessionExpiryDate\":" + EXPIRY_MILLIS
+                                + ",\"status\":\"UPDATED\"}]}")));
+
+        Map<String, Object> result = run(registry, OpenBankingAction.CONSENT_STATUS, "consentId", USER);
+
+        assertThat(result).containsEntry("status", "LINKED");
+        // the user token twice (the first one dropped after the 401), the client token once (cached)
+        WIREMOCK.verify(2, postRequestedFor(urlPathEqualTo("/api/v1/oauth/authorization-grant")));
+        WIREMOCK.verify(
+                2,
+                postRequestedFor(urlPathEqualTo("/api/v1/oauth/token"))
+                        .withRequestBody(containing("grant_type=authorization_code")));
+        WIREMOCK.verify(2, getRequestedFor(urlPathEqualTo("/api/v1/provider-consents")));
+    }
+
+    @Test
+    void aRejectedClientTokenIsReplacedOnceAndASecondRejectionFails() {
+        WIREMOCK.stubFor(post(urlPathEqualTo("/api/v1/user/create"))
+                .willReturn(json(401, "{\"errorMessage\":\"invalid token\",\"errorCode\":\"UNAUTHORIZED\"}")));
+
+        assertThatThrownBy(() -> run(
+                        registry,
+                        OpenBankingAction.CONSENT_CREATE,
+                        "reference",
+                        USER,
+                        "redirect",
+                        "https://app.example.com/consent/done"))
+                .isInstanceOfSatisfying(
+                        OpenBankingApiException.class,
+                        e -> assertThat(e.httpStatus()).isEqualTo(401));
+        WIREMOCK.verify(2, postRequestedFor(urlPathEqualTo("/api/v1/user/create")));
+        WIREMOCK.verify(
+                2,
+                postRequestedFor(urlPathEqualTo("/api/v1/oauth/token"))
+                        .withRequestBody(containing("grant_type=client_credentials")));
+    }
+
+    @Test
+    void aFailedTokenCallNeverCarriesTheClientSecretInItsMessage() {
+        WIREMOCK.resetAll();
+        WIREMOCK.stubFor(post(urlPathEqualTo("/api/v1/oauth/token"))
+                .willReturn(json(
+                        401,
+                        "{\"errorMessage\":\"invalid client " + Stubs.CLIENT_ID + " / " + Stubs.CLIENT_SECRET
+                                + "\",\"errorCode\":\"UNAUTHORIZED\"}")));
+
+        assertThatThrownBy(() -> run(registry, OpenBankingAction.INSTITUTIONS_LIST, "country", "DE"))
+                .isInstanceOf(OpenBankingApiException.class)
+                .hasMessageContaining("HTTP 401")
+                .hasMessageNotContaining(Stubs.CLIENT_SECRET)
+                .hasMessageNotContaining(Stubs.CLIENT_ID)
+                .satisfies(e -> assertThat(String.valueOf(e.getCause())).doesNotContain(Stubs.CLIENT_SECRET));
+    }
+
+    /**
+     * A slow token call for one user never holds up another job thread on the same connection whose token is cached:
+     * the token call runs outside the lock.
+     */
+    @Test
+    void aSlowTokenCallForOneUserDoesNotBlockACallWithACachedToken() throws Exception {
+        Stubs.tinkConsents("cred1", "UPDATED", EXPIRY_MILLIS, TINK_ACCOUNT);
+        WIREMOCK.stubFor(post(urlPathEqualTo("/api/v1/oauth/authorization-grant"))
+                .withRequestBody(containing("external_user_id=slow-user"))
+                .atPriority(1)
+                .willReturn(json(200, "{\"code\":\"data-code-slow\"}")));
+        WIREMOCK.stubFor(post(urlPathEqualTo("/api/v1/oauth/token"))
+                .withRequestBody(containing("code=data-code-slow"))
+                .atPriority(1)
+                .willReturn(json(
+                                200,
+                                "{\"access_token\":\"slow-user-token\",\"token_type\":\"bearer\","
+                                        + "\"expires_in\":1800}")
+                        .withFixedDelay(1500)));
+        // the client token and the first user's token are cached
+        run(registry, OpenBankingAction.CONSENT_STATUS, "consentId", USER);
+
+        ExecutorService pool = Executors.newFixedThreadPool(1);
+        try {
+            Future<Map<String, Object>> slow =
+                    pool.submit(() -> run(registry, OpenBankingAction.CONSENT_STATUS, "consentId", "slow-user"));
+            Thread.sleep(300); // the slow token call is in flight
+            long start = System.nanoTime();
+            run(registry, OpenBankingAction.CONSENT_STATUS, "consentId", USER);
+            long millis = (System.nanoTime() - start) / 1_000_000;
+
+            assertThat(millis)
+                    .as("the call with a cached token did not wait for the slow token call")
+                    .isLessThan(1000);
+            assertThat(slow.isDone()).as("the slow call was still running").isFalse();
+            assertThat(slow.get(10, TimeUnit.SECONDS)).containsEntry("status", "LINKED");
+        } finally {
+            pool.shutdownNow();
+        }
     }
 }

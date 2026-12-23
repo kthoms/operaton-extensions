@@ -6,7 +6,7 @@ A loan application: the applicant is asked for access to their bank account, the
 
 ![Loan application](src/main/resources/bpmn/loan-application.png)
 
-The start form takes the applicant, the bank (a GoCardless institution id) and the page the bank sends the applicant back to. "Create consent link", "Check consent", "List accounts", "Read balances" and "Read transactions" are connector tasks (`open-banking-consent-create`, `-consent-status`, `-accounts-list`, `-balances-read`, `-transactions-read`), all `asyncBefore` so that a retried job finds the consent of the first attempt instead of creating a second one. "Grant bank access" is the user task that shows the consent link; "Review application" shows the balances for the clerk's decision. A consent that is not granted ends the process as "No bank access"; an expired consent is caught on "List accounts" as the BPMN error `OPEN_BANKING_CONSENT_EXPIRED`.
+The start form takes the applicant, the bank (a GoCardless institution id) and the page the bank sends the applicant back to. "Create consent link", "Check consent", "List accounts", "Read balances" and "Read transactions" are connector tasks (`open-banking-consent-create`, `-consent-status`, `-accounts-list`, `-balances-read`, `-transactions-read`), all `asyncBefore` so that a retried job finds the consent of the first attempt instead of creating a second one. "Send consent link to applicant" (bean `consentLinkOutbox`) runs in the same transaction as "Create consent link" and sends the link on: the link is a credential for a short time, so the connector task maps it to a *transient* variable (a groovy script output parameter, `groovy-jsr223` is a runtime dependency of the example) and it is never stored as a process variable or in the history. "Grant bank access" is the user task that waits for the applicant; "Review application" shows the balances for the clerk's decision. A consent that is not granted ends the process as "No bank access"; an expired consent is caught on "List accounts" as the BPMN error `OPEN_BANKING_CONSENT_EXPIRED`.
 
 ## Prerequisites
 
@@ -28,8 +28,8 @@ To use the GoCardless sandbox instead, skip the `gocardless` service and set `GO
 
 ## Walkthrough
 
-1. In Tasklist start "Loan application" with the defaults. After a few seconds the instance waits at "Grant bank access"; the variable `consentLink` holds the link, and the task's description shows it.
-2. Open the link (with the WireMock stand-in it is a placeholder; with the sandbox the bank's consent screen opens), then complete "Grant bank access".
+1. In Tasklist start "Loan application" with the defaults. After a few seconds the instance waits at "Grant bank access". The link went to `ConsentLinkOutbox`, the stand-in for the mail to the applicant: it keeps the link in memory (the test reads it there) and logs only that it was sent, with the consent id. No variable holds the link; Cockpit shows `consentId`.
+2. The applicant would open the link now (with the WireMock stand-in it is a placeholder; to see the bank's consent screen with the sandbox, replace `ConsentLinkOutbox` with a sender of your own), then complete "Grant bank access".
 3. The instance checks the consent and reads the data. At "Review application" the variables `bookedBalance` (`1305.50`), `availableBalance`, `currency` and `transactionCount` are set. Complete the task with or without the approval box: the process ends as "Loan approved" or "Loan declined".
 
 ## How it works
@@ -37,6 +37,7 @@ To use the GoCardless sandbox instead, skip the `gocardless` service and set `GO
 - `src/main/resources/bpmn/loan-application.bpmn`: connector tasks, the user tasks, the error boundary.
 - `src/main/resources/application.yaml`: the connection `bank` under `operaton.extensions.connector.open-banking`; the demo secrets only work against WireMock.
 - `wiremock/mappings/`: the stubbed API, one file per endpoint.
+- `ConsentLinkOutbox`: "Send consent link to applicant"; replace it with your mail or message sender. A retried job sends the link again (the same consent, found by its reference).
 - `LoanApplication`: the Spring Boot application; the connections, the plugin and the delegates come from the starter, the connectors from `operaton-engine-plugin-connect`.
 
 ## Run the tests

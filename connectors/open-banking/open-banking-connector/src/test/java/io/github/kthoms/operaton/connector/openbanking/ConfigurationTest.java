@@ -68,6 +68,23 @@ class ConfigurationTest {
                 .isNotNull();
     }
 
+    /** toString may run before validation refuses the URL: the credentials of a test-base-url are never printed. */
+    @Test
+    void toStringNeverPrintsTheUserInfoQueryOrFragmentOfATestBaseUrl() {
+        OpenBankingConfig config = Stubs.gocardless();
+        config.setTestBaseUrl("http://admin:s3cr3t-pw@localhost:8089/base?token=t0k3n#frag");
+
+        assertThat(config.toString())
+                .contains("testBaseUrl=http://localhost:8089/base")
+                .doesNotContain("admin")
+                .doesNotContain("s3cr3t-pw")
+                .doesNotContain("t0k3n")
+                .doesNotContain("frag");
+
+        config.setTestBaseUrl("http://admin:s3cr3t pw@local host");
+        assertThat(config.toString()).doesNotContain("s3cr3t").doesNotContain("admin");
+    }
+
     @Test
     void numericLimitsAreBounded() {
         gcInvalid(c -> c.setMaxRetries(11), "max-retries");

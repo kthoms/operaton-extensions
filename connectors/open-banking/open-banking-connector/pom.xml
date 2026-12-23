@@ -17,6 +17,8 @@
 
   <properties>
     <wiremock.version>3.13.2</wiremock.version>
+    <!-- tests only: the documented script output mapping that keeps the consent link transient -->
+    <groovy.version>5.1.4</groovy.version>
   </properties>
 
   <dependencies>
@@ -83,6 +85,12 @@
     <dependency>
       <groupId>ch.qos.logback</groupId>
       <artifactId>logback-classic</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.groovy</groupId>
+      <artifactId>groovy-jsr223</artifactId>
+      <version>${groovy.version}</version>
       <scope>test</scope>
     </dependency>
   </dependencies>
