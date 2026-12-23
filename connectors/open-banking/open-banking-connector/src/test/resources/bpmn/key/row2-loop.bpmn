@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_row2" targetNamespace="http://operaton.org/extensions/open-banking/test/key">
   <!-- row 2: a loop back through a gateway, 3 passes, in one job -->
   <bpmn:process id="key-loop" isExecutable="true" operaton:historyTimeToLive="P1D">

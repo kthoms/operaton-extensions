@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Local services for running the example: docker compose -f example/compose.yaml up -d --wait
 # PostgreSQL 5432 and stripe-mock, Stripe's own mock server built from its OpenAPI spec, on http://localhost:12111.
 # It accepts any test key (sk_test_...), validates every request against the real API and answers with fixtures.
