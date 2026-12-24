@@ -127,6 +127,12 @@ public final class Json {
     }
 
     /** Recursive-descent parser over a string. */
+    /**
+     * The longest number token read: BigInteger and BigDecimal parse in time that grows faster than the length, so a
+     * number as long as the whole answer could tie up the job thread.
+     */
+    static final int MAX_NUMBER_LENGTH = 1000;
+
     private static final class Reader {
         private final String text;
         private int pos;
@@ -303,12 +309,16 @@ public final class Json {
                     break;
                 }
             }
+            if (pos - start > MAX_NUMBER_LENGTH) {
+                pos = start;
+                throw error("a number longer than " + MAX_NUMBER_LENGTH + " characters");
+            }
             String number = text.substring(start, pos);
             try {
                 return fraction ? decimal(number) : integer(number);
             } catch (NumberFormatException e) {
                 pos = start;
-                throw error("invalid number '" + number + "'");
+                throw error("an invalid number");
             }
         }
 

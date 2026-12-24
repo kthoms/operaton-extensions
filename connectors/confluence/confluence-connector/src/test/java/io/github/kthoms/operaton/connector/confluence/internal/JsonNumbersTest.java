@@ -5,7 +5,9 @@
 package io.github.kthoms.operaton.connector.confluence.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.kthoms.operaton.connector.confluence.ConfluenceException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.Map;
@@ -23,5 +25,24 @@ class JsonNumbersTest {
         assertThat(read.get("d")).isEqualTo(1.5);
         assertThat(Json.write(read)).doesNotContain("Infinity").doesNotContain("NaN");
         assertThat(Json.readObject(Json.write(read))).isEqualTo(read);
+    }
+
+    @Test
+    void aNumberAtTheLengthLimitIsReadAndOneCharacterLongerIsRefusedWithoutEchoingIt() {
+        String atLimit = "9".repeat(Json.MAX_NUMBER_LENGTH);
+        String overLimit = "7".repeat(Json.MAX_NUMBER_LENGTH + 1);
+
+        assertThat(Json.readObject("{\"n\":" + atLimit + "}").get("n")).isEqualTo(new BigInteger(atLimit));
+        assertThatThrownBy(() -> Json.readObject("{\"n\":" + overLimit + "}"))
+                .isInstanceOf(ConfluenceException.class)
+                .hasMessageContaining("longer than " + Json.MAX_NUMBER_LENGTH)
+                .hasMessageNotContaining("7777777777");
+    }
+
+    @Test
+    void anInvalidNumberIsRefusedWithoutEchoingIt() {
+        assertThatThrownBy(() -> Json.readObject("{\"n\":12e+-secret}"))
+                .isInstanceOf(ConfluenceException.class)
+                .hasMessageNotContaining("12e");
     }
 }
