@@ -186,8 +186,9 @@ class ServerTest {
                 .isInstanceOfSatisfying(BpmnError.class, e -> {
                     assertThat(e.getErrorCode()).isEqualTo("GRAPHQL_ERRORS");
                     assertThat(e.getMessage())
+                            .startsWith("1 GraphQL error(s); first: ")
                             .contains("mail service unavailable")
-                            .contains("\"path\":[\"customers\",1,\"email\"]");
+                            .doesNotContain("\"path\"");
                 });
     }
 
@@ -229,7 +230,7 @@ class ServerTest {
 
         assertThatThrownBy(() -> client.execute(parameters, true)).isInstanceOfSatisfying(BpmnError.class, e -> {
             assertThat(e.getErrorCode()).isEqualTo("GRAPHQL_ERRORS");
-            assertThat(e.getMessage()).contains("unknown customer C-404").contains("\"path\":[\"createAccount\"]");
+            assertThat(e.getMessage()).contains("unknown customer C-404").doesNotContain("\"path\"");
         });
         assertThat(server.accountsCreated()).isZero();
 

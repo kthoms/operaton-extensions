@@ -42,21 +42,27 @@ public final class GraphqlRegistry implements AutoCloseable {
             throw new GraphqlException("No GraphQL endpoint configured: define at least one under"
                     + " operaton.extensions.connector.graphql.endpoints");
         }
-        configs.forEach((name, config) -> {
-            if (name == null || name.isBlank()) {
-                throw new GraphqlException("A GraphQL endpoint needs a non-blank name");
+        try {
+            configs.forEach((name, config) -> {
+                if (name == null || name.isBlank()) {
+                    throw new GraphqlException("A GraphQL endpoint needs a non-blank name");
+                }
+                if (config == null) {
+                    throw new GraphqlException("GraphQL endpoint '" + name + "' has no configuration");
+                }
+                // validate and keep one snapshot: a later change of the caller's bean must not bypass validation
+                GraphqlEndpointConfig snapshot = config.copy();
+                snapshot.validate(name);
+                clients.put(name, new GraphqlClient(name, snapshot, sleeper, clock));
+            });
+            if (defaultEndpoint != null && !defaultEndpoint.isBlank() && !clients.containsKey(defaultEndpoint)) {
+                throw new GraphqlException("The default GraphQL endpoint '" + defaultEndpoint
+                        + "' is not configured; configured: " + clients.keySet());
             }
-            if (config == null) {
-                throw new GraphqlException("GraphQL endpoint '" + name + "' has no configuration");
-            }
-            // validate and keep one snapshot: a later change of the caller's bean must not bypass validation
-            GraphqlEndpointConfig snapshot = config.copy();
-            snapshot.validate(name);
-            clients.put(name, new GraphqlClient(name, snapshot, sleeper, clock));
-        });
-        if (defaultEndpoint != null && !defaultEndpoint.isBlank() && !clients.containsKey(defaultEndpoint)) {
-            throw new GraphqlException("The default GraphQL endpoint '" + defaultEndpoint
-                    + "' is not configured; configured: " + clients.keySet());
+        } catch (RuntimeException e) {
+            // a client owns a thread pool: release the ones built before the failing endpoint
+            clients.values().forEach(GraphqlClient::close);
+            throw e;
         }
         this.defaultEndpoint = defaultEndpoint == null || defaultEndpoint.isBlank() ? null : defaultEndpoint;
     }

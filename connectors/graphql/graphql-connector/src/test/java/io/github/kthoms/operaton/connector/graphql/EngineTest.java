@@ -83,7 +83,7 @@ class EngineTest extends AbstractEngineTest {
         assertThat(endedActivities(instance)).contains("end-rejected").doesNotContain("end-created");
         assertThat(historic(instance, "errorCode")).isEqualTo("GRAPHQL_ERRORS");
         String errorList = historic(instance, "errorList").toString();
-        assertThat(errorList).startsWith("[{\"message\":").contains("unknown customer C-404");
+        assertThat(errorList).startsWith("1 GraphQL error(s); first: ").contains("unknown customer C-404");
         assertThat(historic(instance, "accountId")).isNull();
         assertThat(SERVER.accountsCreated()).isZero();
     }

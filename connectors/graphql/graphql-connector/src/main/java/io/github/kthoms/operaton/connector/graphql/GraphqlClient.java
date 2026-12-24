@@ -260,21 +260,17 @@ public final class GraphqlClient implements AutoCloseable {
     }
 
     /**
-     * The message of the BPMN error: the error list as JSON when it fits the {@code
-     * string-variable-limit} (a boundary event stores the message in a string variable), else a
-     * summary that names the count and cuts the first message.
+     * The message of the BPMN error: a summary, {@code "<N> GraphQL error(s); first: <first message>"}, cut to
+     * the {@code string-variable-limit} (a boundary event stores the message in a string variable). The error
+     * list itself is never part of it: servers echo variable values and put arbitrary data in {@code
+     * extensions}, and the message ends up in runtime and history tables. Whoever needs the list sets {@code
+     * bpmnErrorOn} without {@code ERRORS} and reads {@code errors} / {@code errorsJson}.
      */
     private String errorMessage(List<Object> errors) {
-        String json = Json.write(errors);
-        int limit = config.getStringVariableLimit();
-        if (json.length() <= limit) {
-            return json;
-        }
         Object first = ((Map<?, ?>) errors.get(0)).get("message");
-        String prefix = errors.size() + " GraphQL error(s), the list is longer than the string-variable-limit " + limit
-                + " (use bpmnErrorOn without ERRORS and read 'errors'); first message: ";
         String text = first instanceof CharSequence message ? message.toString() : "(none)";
-        String summary = prefix + text;
+        String summary = errors.size() + " GraphQL error(s); first: " + text;
+        int limit = config.getStringVariableLimit();
         return summary.length() <= limit ? summary : summary.substring(0, limit);
     }
 

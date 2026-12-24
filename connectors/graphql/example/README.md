@@ -27,11 +27,11 @@ From the extension's root, which has its own Maven Wrapper:
 cd connectors/graphql
 docker compose -f example/compose.yaml up -d --wait   # PostgreSQL 5432 and the fake GraphQL back end on 8089 (throwaway credentials operaton/operaton)
 ./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
-./mvnw -pl example spring-boot:run
+GRAPHQL_TOKEN=demo-token ./mvnw -pl example spring-boot:run   # the token has no default: a missing one fails startup
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo); seed users alice / alice and bob / bob
 ```
 
-The example listens on `127.0.0.1` only (`server.address: ${SERVER_ADDRESS:127.0.0.1}` in `application.yaml`): Cockpit uses the demo user and any REST API is unauthenticated. No step of this example needs the application reachable from elsewhere. The bearer token `demo-token` is only sent to the WireMock stand-in; for a real endpoint set `GRAPHQL_URL` and `GRAPHQL_TOKEN` in the environment.
+The example listens on `127.0.0.1` only (`server.address: ${SERVER_ADDRESS:127.0.0.1}` in `application.yaml`): Cockpit uses the demo user and any REST API is unauthenticated. No step of this example needs the application reachable from elsewhere. The bearer token `demo-token` is only sent to the WireMock stand-in; `GRAPHQL_TOKEN` has no default, so for a real endpoint set `GRAPHQL_URL` and `GRAPHQL_TOKEN` in the environment.
 
 ## Walkthrough
 

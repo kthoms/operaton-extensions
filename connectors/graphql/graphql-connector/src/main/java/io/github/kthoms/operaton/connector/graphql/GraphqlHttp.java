@@ -99,8 +99,10 @@ final class GraphqlHttp {
     }
 
     /**
-     * Releases the connections and threads of the client; later calls fail with a {@link
-     * GraphqlException}. Calls in flight are cancelled. Idempotent.
+     * Releases the client; later calls fail with a {@link GraphqlException}. On JDK 21 and later
+     * the connections end at once ({@code HttpClient.shutdownNow()}) and calls in flight are cancelled;
+     * before that the client's executor is shut down, which interrupts its threads and leaves the idle
+     * connections to the client's own cleanup. Idempotent.
      */
     void close() {
         if (closed) {
@@ -113,6 +115,10 @@ final class GraphqlHttp {
             HttpClient.class.getMethod("shutdownNow").invoke(client);
         } catch (NoSuchMethodException e) {
             // JDK 17 to 20: no such method; the executor below is what can be released
+            LOG.debug(
+                    "GraphQL endpoint '{}': HttpClient.shutdownNow() is not available (JDK before 21); the"
+                            + " client ends with its executor",
+                    name);
         } catch (ReflectiveOperationException | RuntimeException e) {
             throw new GraphqlException("GraphQL endpoint '" + name + "': closing the HTTP client failed", e);
         } finally {

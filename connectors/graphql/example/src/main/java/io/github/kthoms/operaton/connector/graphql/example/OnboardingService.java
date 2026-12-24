@@ -29,6 +29,10 @@ public class OnboardingService {
      * @return the process instance id
      */
     public String onboard(String email, String plan) {
+        if (email == null || plan == null) {
+            throw new IllegalArgumentException("onboard needs an email and a plan, got email="
+                    + (email == null ? "null" : "set") + ", plan=" + (plan == null ? "null" : "set"));
+        }
         return runtimeService
                 .startProcessInstanceByKey(PROCESS_KEY, Map.of("email", email, "plan", plan))
                 .getId();

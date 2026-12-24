@@ -57,6 +57,7 @@ class CustomerOnboardingIT {
         registry.add(
                 "operaton.extensions.connector.graphql.endpoints.backend.url",
                 () -> "http://localhost:" + BACKEND.port() + "/graphql");
+        registry.add("operaton.extensions.connector.graphql.endpoints.backend.token", () -> "demo-token");
     }
 
     @Autowired
@@ -145,8 +146,8 @@ class CustomerOnboardingIT {
         assertThat(ended(id)).contains("account-rejected").doesNotContain("account-created");
         assertThat(variable(id, "errorCode")).isEqualTo("GRAPHQL_ERRORS");
         assertThat(variable(id, "errorList").toString())
-                .contains("Customer is blocked")
-                .contains("CUSTOMER_BLOCKED");
+                .startsWith("1 GraphQL error(s); first: ")
+                .contains("Customer is blocked");
         assertThat(variable(id, "accountId")).isNull();
     }
 

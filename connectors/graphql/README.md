@@ -92,7 +92,7 @@ Output (connector response):
 | `status` | The HTTP status. |
 | `hasErrors` | `true` when the answer has a non-empty `errors` list. |
 | `data`, `dataJson` | The `data` member (maps, lists, scalars) and its JSON text; `null` when absent. |
-| `errors`, `errorsJson` | The `errors` list and its JSON text; `null` when absent. |
+| `errors`, `errorsJson` | The `errors` list and its JSON text; an empty list and `[]` when the answer has no `errors`. |
 | `result`, `resultJson` | The value at `resultPointer` (all of `data` without a pointer). |
 | `mapped`, `mappedJson` | Map of the `mappings` values by name. |
 
@@ -100,7 +100,7 @@ A pointer that does not resolve in a non-null `data` fails loudly (it is a mista
 
 ### As a Java delegate
 
-`io.github.kthoms.operaton.connector.graphql.delegate.GraphqlDelegate` (a bean `graphqlDelegate` with the Spring Boot starter) takes the same parameters as input mappings / local variables and writes variables with the prefix `resultPrefix` (default `graphql`): `graphqlStatus`, `graphqlHasErrors`, `graphqlDataJson`, `graphqlErrorsJson`, `graphqlResult`, `graphqlResultJson` and one `graphql<MappingName>` per mapping. Objects are stored as JSON text. A call whose query contains the word `mutation` needs a JSON serializer for results over the string limit, and fails **before** the call without one (a mutation must not be repeated).
+`io.github.kthoms.operaton.connector.graphql.delegate.GraphqlDelegate` (a bean `graphqlDelegate` with the Spring Boot starter) takes the same parameters as input mappings / local variables and writes variables with the prefix `resultPrefix` (default `graphql`): `graphqlStatus`, `graphqlHasErrors`, `graphqlDataJson`, `graphqlErrorsJson`, `graphqlResultJson` and one `graphql<MappingName>` per mapping. `graphqlResult` is written only when the result is a scalar (text, number, boolean, null); an object or list result is available as `graphqlResultJson` only, and objects in mappings are stored as JSON text. A local variable named like a credential or an endpoint (`token`, `password`, `url`, `headers`, ...) fails the task, as in the n8n and Notion connectors; other local variables the connector does not know are ignored. A call whose query contains the word `mutation` needs a JSON serializer for results over the string limit, and fails **before** the call without one: failing before the call avoids sending a mutation that a job retry would then repeat (see [Retries and mutations](#retries-and-mutations); a failure after the call is still retried, at-least-once). A syntax error in `resultPointer` or a mapping pointer also fails before the call.
 
 ```xml
 <bpmn:serviceTask id="create-account" operaton:delegateExpression="${graphqlDelegate}"/>
@@ -110,8 +110,8 @@ A pointer that does not resolve in a non-null `data` fails loudly (it is a mista
 
 | Situation | Result |
 |---|---|
-| HTTP 2xx, 400 or 422 with `errors` | Answer with `hasErrors=true`. With `ERRORS` in `bpmnErrorOn` (the default) a BPMN error `GRAPHQL_ERRORS` is thrown; its message is the error list as JSON (or "N GraphQL error(s), first: ..." when it is longer than the string-variable limit). The BPMN error carries the error list only: to use partial `data` together with `errors`, set `bpmnErrorOn` to an empty list and decide in a gateway on `hasErrors`. |
-| HTTP 400, 403, 404, 422 | With `BAD_REQUEST`, `FORBIDDEN`, `NOT_FOUND`, `UNPROCESSABLE` in `bpmnErrorOn`: BPMN error `GRAPHQL_<KIND>`; otherwise an exception. |
+| HTTP 2xx, 400 or 422 with `errors` | Answer with `hasErrors=true`. With `ERRORS` in `bpmnErrorOn` (the default) a BPMN error `GRAPHQL_ERRORS` is thrown; its message is a summary, "N GraphQL error(s); first: <first message>", cut to the string-variable limit, never the error list (servers echo variable values in errors, and the message is stored in runtime and history). The BPMN error carries no result: to read the full `errors` (and partial `data`), set `bpmnErrorOn` to an empty list (without `ERRORS`) and decide in a gateway on `hasErrors`. |
+| HTTP 400, 403, 404, 422 | `BAD_REQUEST` and `UNPROCESSABLE` apply only to answers without a GraphQL `errors` list (with one, the row above decides). With `BAD_REQUEST`, `FORBIDDEN`, `NOT_FOUND`, `UNPROCESSABLE` in `bpmnErrorOn`: BPMN error `GRAPHQL_<KIND>`; otherwise an exception. |
 | HTTP 401, 5xx, other 4xx, redirects, a body that is not JSON, a body over 16 MiB | Exception (job retries, incident). Never a BPMN error, even if the body contains `errors`: they are not the answer to the operation. |
 | Timeout, connection failure | Exception. |
 
@@ -191,7 +191,7 @@ cd connectors/graphql   # the extension's root, with its own Maven Wrapper
 
 **Tested against.** No real GraphQL vendor was used. The tests run against (a) WireMock for the transport (status handling, retries, timeouts, limits, headers, authentication) and (b) a real GraphQL server in the test: graphql-java (MIT, test scope only) behind the JDK `HttpServer`, which executes the documents, validates variables and produces real error shapes, plus engine tests on an embedded engine (H2, Connect and Spin plugins) that run BPMN with the connector and the delegate, and the example on PostgreSQL (Testcontainers). Server-specific behaviour (error `extensions` codes, status codes for validation errors, rate limit headers) of GitHub, Shopify, Hasura and others was not replayed; the status policy below follows the GraphQL over HTTP specification.
 
-**Sources and attribution.** Written from scratch against the GraphQL over HTTP draft specification and RFC 6901. `delegate/LongText.java` is ported from CIB seven (Apache-2.0, via the odata connector); see `NOTICE` and `origin.yml`.
+**Sources and attribution.** Written from scratch against the GraphQL over HTTP draft specification and RFC 6901. `delegate/LongText.java` is ported from CIB seven (Apache-2.0, via connectors/ai-llm); see `NOTICE` and `origin.yml`.
 
 **Design decisions** (best guesses made while building; change them in a PR if they do not fit):
 

@@ -17,10 +17,11 @@ import org.operaton.bpm.engine.impl.context.Context;
 /**
  * The {@link JavaDelegate} alternative to the {@code graphql} connector. It takes the same
  * parameters, read from the service task's <em>input parameters</em> ({@code operaton:inputOutput})
- * and the local variables (only the names the connector knows are read; other local variables
- * are left alone), and writes the results as process variables named {@code <resultPrefix><Name>} (default
+ * and the local variables. A local variable named like a credential or an endpoint ({@code token},
+ * {@code password}, {@code url}, {@code headers}, ...) fails the task, as in the other connectors of this
+ * repository; any other local variable the connector does not know is ignored. It writes the results as process variables named {@code <resultPrefix><Name>} (default
  * prefix {@code graphql}): {@code graphqlStatus}, {@code graphqlHasErrors}, {@code graphqlDataJson},
- * {@code graphqlErrorsJson}, {@code graphqlResult}, {@code graphqlResultJson}, and one {@code
+ * {@code graphqlErrorsJson}, {@code graphqlResult} (only when the result is a scalar), {@code graphqlResultJson}, and one {@code
  * graphql<Name>} per entry of {@code mappings} (a text, number or boolean as such, an object or
  * array as its JSON text).
  *

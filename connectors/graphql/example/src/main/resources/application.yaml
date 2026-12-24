@@ -23,7 +23,7 @@ operaton:
             # endpoint (the token comes from the environment, never from the model or the repository)
             url: ${GRAPHQL_URL:http://localhost:8089/graphql}
             authentication: bearer
-            token: ${GRAPHQL_TOKEN:demo-token}
+            token: ${GRAPHQL_TOKEN}
 
 # The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
 # Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.

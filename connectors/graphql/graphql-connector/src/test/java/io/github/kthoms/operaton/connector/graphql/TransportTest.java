@@ -279,6 +279,38 @@ class TransportTest {
     }
 
     @Test
+    void theBpmnErrorMessageIsCutToTheStringVariableLimitAndNeverCarriesTheErrorList() {
+        stubAnswer(
+                200,
+                "{\"errors\":[{\"message\":\"" + "m".repeat(5000) + "\",\"extensions\":{\"echo\":\"TOP-SECRET\"}},"
+                        + "{\"message\":\"second\"}]}");
+
+        assertThatThrownBy(() -> client().execute(call("{ a }"), true)).isInstanceOfSatisfying(BpmnError.class, e -> {
+            assertThat(e.getMessage())
+                    .startsWith("2 GraphQL error(s); first: mmm")
+                    .hasSize(2000);
+            assertThat(e.getMessage()).doesNotContain("TOP-SECRET");
+        });
+    }
+
+    @Test
+    void aSyntaxErrorInAPointerFailsBeforeAnythingIsSent() {
+        Map<String, Object> pointer = call("mutation { a }");
+        pointer.put("resultPointer", "customer");
+        assertThatThrownBy(() -> client().execute(pointer, true))
+                .isInstanceOf(GraphqlException.class)
+                .hasMessageContaining("'resultPointer'");
+
+        Map<String, Object> mapping = call("mutation { a }");
+        mapping.put("mappings", Map.of("first", "no-slash"));
+        assertThatThrownBy(() -> client().execute(mapping, true))
+                .isInstanceOf(GraphqlException.class)
+                .hasMessageContaining("mapping 'first'");
+
+        SERVER.verify(0, postRequestedFor(urlEqualTo("/graphql")));
+    }
+
+    @Test
     void aPointerThatDoesNotResolveFailsTheCallInsteadOfYieldingNull() {
         stubAnswer(200, "{\"data\":{\"customer\":{\"name\":\"TOP-SECRET-NAME\"}}}");
         Map<String, Object> parameters = call("{ customer { name } }");
@@ -333,16 +365,13 @@ class TransportTest {
                     + " unavailable\",\"path\":[\"customers\",0,\"email\"],\"extensions\":{\"code\":\"UNAVAILABLE\"}}]}";
 
     @Test
-    void errorsWithPartialDataBecomeABpmnErrorByDefaultAndTheMessageIsTheErrorList() {
+    void errorsWithPartialDataBecomeABpmnErrorByDefaultAndTheMessageIsASummaryNotTheErrorList() {
         stubAnswer(200, PARTIAL);
 
         assertThatThrownBy(() -> client().execute(call("{ customers { name email } }"), true))
                 .isInstanceOfSatisfying(BpmnError.class, e -> {
                     assertThat(e.getErrorCode()).isEqualTo("GRAPHQL_ERRORS");
-                    assertThat(e.getMessage())
-                            .isEqualTo(
-                                    "[{\"message\":\"mail service unavailable\",\"path\":[\"customers\",0,\"email\"],"
-                                            + "\"extensions\":{\"code\":\"UNAVAILABLE\"}}]");
+                    assertThat(e.getMessage()).isEqualTo("1 GraphQL error(s); first: mail service unavailable");
                 });
     }
 
@@ -425,7 +454,7 @@ class TransportTest {
     }
 
     @Test
-    void aTooLongErrorListIsSummarisedWithinTheStringVariableLimit() {
+    void aLongErrorListIsSummarisedByCountAndFirstMessage() {
         StringBuilder errors = new StringBuilder();
         for (int i = 0; i < 40; i++) {
             errors.append(i > 0 ? "," : "")
@@ -439,28 +468,8 @@ class TransportTest {
                 .isInstanceOfSatisfying(BpmnError.class, e -> {
                     assertThat(e.getErrorCode()).isEqualTo("GRAPHQL_ERRORS");
                     assertThat(e.getMessage()).hasSizeLessThanOrEqualTo(300);
-                    assertThat(e.getMessage())
-                            .startsWith("40 GraphQL error(s)")
-                            .contains("string-variable-limit 300")
-                            .contains("failure number 0");
+                    assertThat(e.getMessage()).isEqualTo("40 GraphQL error(s); first: failure number 0");
                 });
-    }
-
-    @Test
-    void anErrorListThatJustFitsTheLimitIsKeptWhole() {
-        String errors = "[{\"message\":\"abc\"}]";
-        stubAnswer(200, "{\"data\":null,\"errors\":" + errors + "}");
-
-        for (int limit : new int[] {errors.length(), errors.length() + 1}) {
-            assertThatThrownBy(
-                            () -> client(c -> c.setStringVariableLimit(limit)).execute(call("{ x }"), true))
-                    .isInstanceOfSatisfying(
-                            BpmnError.class, e -> assertThat(e.getMessage()).isEqualTo(errors));
-        }
-        assertThatThrownBy(() -> client(c -> c.setStringVariableLimit(errors.length() - 1))
-                        .execute(call("{ x }"), true))
-                .isInstanceOfSatisfying(
-                        BpmnError.class, e -> assertThat(e.getMessage()).startsWith("1 GraphQL error(s)"));
     }
 
     // --- HTTP failures -----------------------------------------------------------------------------
