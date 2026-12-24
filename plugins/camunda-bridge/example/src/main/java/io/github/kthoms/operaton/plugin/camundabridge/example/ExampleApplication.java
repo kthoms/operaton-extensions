@@ -7,6 +7,7 @@ package io.github.kthoms.operaton.plugin.camundabridge.example;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
+/** An order process on Operaton that confirms every order with the released Camunda 7 mail extension. */
 @SpringBootApplication
 public class ExampleApplication {
 

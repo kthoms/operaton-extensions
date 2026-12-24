@@ -53,14 +53,22 @@ class ReadmeClaimMatchesVerificationTest {
 
     private static final Pattern EXCEPT_LINE = Pattern.compile("^except (?<ga>[^:\\s]+:[^:\\s]+) (?<reason>\\S.*)$");
 
+    /** An artifact whose README item points at the limits section carries this suffix (the test class is the same). */
+    private static final String LIMITS_SUFFIX = " (limits: see Limits of verified extensions)";
+
     private static final Pattern README_ITEM =
-            Pattern.compile("^- `(?<gav>[^`]+)` \\(`(?<test>\\w+VerificationTest)`\\)$");
+            Pattern.compile("^- `(?<gav>[^`]+)` \\(`(?<test>\\w+VerificationTest)`\\)(?<limits>"
+                    + Pattern.quote(LIMITS_SUFFIX) + ")?$");
 
     private static final Pattern CHECK_DATE =
             Pattern.compile("checked on (\\d{4}-\\d{2}-\\d{2}) on Operaton 2\\.0, 2\\.1 and\\s+2\\.2");
 
-    /** The groupIds of the Hub's released extensions: these exactly, and every group below {@code org.camunda.community}. */
-    private static final Set<String> HUB_GROUPS = Set.of("org.camunda.bpm.extension", "io.holunda.data");
+    /**
+     * The groupId prefixes of the Hub's released extensions (the groups the scout-extensions step names): each group
+     * itself and every group below it, so a sub-group such as {@code io.holunda.c7} is forced into the list too.
+     */
+    private static final List<String> HUB_PREFIXES =
+            List.of("org.camunda.bpm.extension", "io.holunda", "org.camunda.community");
 
     /** The one artifact of {@code org.camunda.bpm} that is a Hub extension (the released Camunda test library). */
     private static final String ASSERT_GROUP = "org.camunda.bpm";
@@ -72,7 +80,7 @@ class ReadmeClaimMatchesVerificationTest {
     private static final List<String> OUTSIDE_BLOCKS = List.of("camunda-8", "no-engine-tooling", "pom-only");
 
     private static final Pattern HUB_COORDINATE = Pattern.compile(
-            "(org\\.camunda\\.bpm\\.extension|org\\.camunda\\.community[A-Za-z0-9_.-]*|io\\.holunda\\.data"
+            "((?:org\\.camunda\\.bpm\\.extension|io\\.holunda|org\\.camunda\\.community)(?:\\.[A-Za-z0-9_.-]*)?"
                     + "|org\\.camunda\\.bpm(?=:camunda-bpm-assert)):([A-Za-z0-9_.-]+)");
 
     /** One verified artifact and the test class that exercises it. */
@@ -277,6 +285,40 @@ class ReadmeClaimMatchesVerificationTest {
                         "org.camunda.bpm.extension:camunda-bpm-mail-new",
                         "org.camunda.bpm:camunda-bpm-assert",
                         "org.camunda.community.x:y");
+    }
+
+    @Test
+    void aSubGroupOfAHubPrefixIsForcedIntoTheList() throws Exception {
+        Document pom = parse(new ByteArrayInputStream(("""
+                <project>
+                  <dependencies>
+                    <dependency><groupId>io.holunda.c7</groupId><artifactId>c7-sub</artifactId>
+                      <version>2025.12.2</version></dependency>
+                    <dependency><groupId>org.camunda.bpm.extension.sub</groupId><artifactId>deep</artifactId>
+                      <version>1</version></dependency>
+                    <dependency><groupId>io.holundax</groupId><artifactId>no-hub</artifactId>
+                      <version>1</version></dependency>
+                  </dependencies>
+                </project>
+                """).getBytes(StandardCharsets.UTF_8)));
+
+        assertThat(hubDependencies(pom, Map.of()))
+                .containsExactly("io.holunda.c7:c7-sub:2025.12.2", "org.camunda.bpm.extension.sub:deep:1");
+        assertThat(unlistedHubCoordinates(
+                        "io.holunda.c7:c7-sub and org.camunda.bpm.extension.sub:deep and io.holundax:no-hub", Set.of()))
+                .containsExactly("io.holunda.c7:c7-sub", "org.camunda.bpm.extension.sub:deep");
+    }
+
+    @Test
+    void aLimitsSuffixOnAReadmeItemIsParsedAndAnyOtherSuffixIsNot() {
+        assertThat(README_ITEM
+                        .matcher("- `g:a:1.0.0` (`AVerificationTest`)" + LIMITS_SUFFIX)
+                        .matches())
+                .isTrue();
+        assertThat(README_ITEM
+                        .matcher("- `g:a:1.0.0` (`AVerificationTest`) (limits: elsewhere)")
+                        .matches())
+                .isFalse();
     }
 
     @Test
@@ -527,9 +569,7 @@ class ReadmeClaimMatchesVerificationTest {
         if (group == null) {
             return false;
         }
-        return HUB_GROUPS.contains(group)
-                || group.equals("org.camunda.community")
-                || group.startsWith("org.camunda.community.")
+        return HUB_PREFIXES.stream().anyMatch(prefix -> group.equals(prefix) || group.startsWith(prefix + "."))
                 || (group.equals(ASSERT_GROUP) && ASSERT_ARTIFACT.equals(artifact));
     }
 

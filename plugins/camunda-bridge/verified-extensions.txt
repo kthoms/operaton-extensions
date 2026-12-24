@@ -15,7 +15,7 @@
 #    counted by the literal 3.0.1 jars on Camunda 7.24 either (an extension limit, not a bridge gap).
 #  - bpmn-driven-testing-impl 1.6.0: verified for the user task, service task, external task and error boundary paths;
 #    a test case through a call activity fails at deployment and the generated ExternalTaskClientHandler needs Spin
-#    (README, Limits of verified extensions).
+#    (limits: see Limits of verified extensions, in the README).
 #  - camunda-bpm-data 2026.12.1 declares Camunda 7.24.0 (the newest release not above the mirrored version).
 org.camunda.bpm.extension:camunda-bpm-mail-core:7.23.0 MailVerificationTest
 org.camunda.bpm.extension:camunda-bpm-mail-spring-boot-starter:7.23.0 MailStarterVerificationTest
