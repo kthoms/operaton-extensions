@@ -37,6 +37,7 @@ extensions:
   - include: connectors/data-transform/extension.yml
   - include: connectors/docusign/extension.yml
   - include: connectors/elasticsearch/extension.yml
+  - include: connectors/ftp/extension.yml
   - include: connectors/gcp-pubsub/extension.yml
   - include: connectors/gcs/extension.yml
   - include: connectors/github/extension.yml
