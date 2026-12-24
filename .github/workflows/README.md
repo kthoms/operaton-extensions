@@ -30,6 +30,10 @@ into `run:` blocks through `env:`.
     every changed build input changes only its leading comment block (`comment_only.py`, tested by
     `test_comment_only.py`; what qualifies: `docs/conventions/repository-design.md#ci-buildyml`);
     otherwise it is ignored with a warning per offending file (one error line when the check fails).
+    More than 10 selected extensions are capped to 3 (`--cap 10 3`, spread over the sorted list from
+    an offset of the head commit id; the others are named in a warning and not built, nor later unless
+    a change selects them again), to stay below
+    GitHub's 256 jobs per matrix: an accepted gap, see `docs/conventions/repository-design.md#ci-buildyml`.
   - `compat` (one job per extension and Operaton minor of its `extension.yml` `compatibility`;
     on pull requests into `main` the newest minor plus the minors the change adds or whose pin
     it moves, `compat-matrix.sh --newest-only --since <base>`; every minor on pull requests into
@@ -345,7 +349,7 @@ Repository settings the workflows rely on:
 
 | Script | Purpose |
 |---|---|
-| `changed-extensions.sh <base> <head>` | JSON array of changed extension paths |
+| `changed-extensions.sh [--skip-build-marker] [--cap <threshold> <sample>] <base> <head>` | JSON array of changed extension paths (at most `<sample>` of them when more than `<threshold>` are selected) |
 | `compat-matrix.sh '<json>'` | compatibility matrix (`extension`, `build`, `minor`, `operaton_version`, `modules`) |
 | `extension-matrix.sh '<json>'` | full-build matrix (`extension`, `build`, `operaton_version`) |
 | `check-structure.sh <ext>` | layout, manifest, README headings, example, NOTICE, tests |
