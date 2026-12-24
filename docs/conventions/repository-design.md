@@ -229,7 +229,18 @@ below.
 - `.github/scripts/changed-extensions.sh <base> <head>` lists the extensions whose tree changed.
   A change to `parent/`, `compatibility/`, the root `pom.xml`, the Maven wrapper, the build
   workflow or a script the build runs (`lib.sh`, `mvn-retry.sh`, `client-build.sh`,
-  `operaton-engine.sh` and the three matrix scripts) selects **all** extensions. A change of
+  `operaton-engine.sh` and the three matrix scripts) selects **all** extensions. A change to an
+  aggregator (`plugins/pom.xml`, `connectors/pom.xml`, `clients/pom.xml`) that only adds or removes
+  `<module>` lines, as registering a new extension does, selects just those extensions; any other
+  change to one selects every extension it builds. A change to the root `pom.xml` that only adds or
+  removes `<module>tools/<name></module>` lines (a shared tool joining the reactor) selects nothing by
+  itself (a tool that no extension depends on is then built by no job). A registered module whose folder
+  (or, for an extension, its `extension.yml`) does not exist fails the selection. A change to
+  `tools/bridge-generator/` selects the bridge plugins (`plugins/*-bridge`), a
+  change to `tools/rest-client/` the REST API clients it generates (Markdown there selects nothing,
+  except under `src/`). The bridges' shared generator is registered once in the root `pom.xml`; a
+  bridge's build job builds, tests and installs it first (`-pl tools/bridge-generator -am install`), then
+  builds the bridge alone, so no job builds another bridge. A change of
   documentation or metadata only selects none: Markdown files and an extension's `docs/` folder
   (outside `src/`), `extension.yml` when `id`, `kind`, `buildSystem` and `compatibility` are
   unchanged, and the release, manifest and catalog tooling.
