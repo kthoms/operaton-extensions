@@ -25,7 +25,7 @@ Source: https://github.com/cibseven/cibseven/blob/v3.0.0/NOTICE
 
 Ported files (original header kept, "Ported from" line added):
 - ical-connector/src/main/java/io/github/kthoms/operaton/connector/ical/internal/LongText.java
-  (from AgentResponseImpl via connectors/ai-llm internal/LongText.java: texts over the string-variable-limit
+  (from AgentResponseImpl via connectors/pdf (which copied it from connectors/ai-llm) internal/LongText.java: texts over the string-variable-limit
   stored as JSON object values)
 
 Libraries this extension depends on (none of them is copied into this repository; the artifact declares them as

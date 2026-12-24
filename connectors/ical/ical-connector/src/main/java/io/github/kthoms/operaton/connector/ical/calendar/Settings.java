@@ -120,7 +120,13 @@ public record Settings(
                         "The calendar source '%s' is configured twice".formatted(source.name()));
             }
             try {
-                policy.require(source.url());
+                java.net.URI uri = policy.require(source.url());
+                if (source.auth() != CalendarSource.Auth.NONE
+                        && uri.getScheme().equalsIgnoreCase("http")
+                        && !HostPolicy.isLoopback(uri.getHost())) {
+                    throw new IcalOperationException(
+                            "its credentials would be sent unencrypted: a source with basic or bearer auth needs an https URL (allowInsecureHttp does not lift this; only a loopback host such as localhost or 127.0.0.1 may use http)");
+                }
             } catch (IcalOperationException e) {
                 throw new IcalOperationException(
                         "The calendar source '%s' is not usable: %s".formatted(source.name(), e.getMessage()));
@@ -140,7 +146,8 @@ public record Settings(
         }
         throw new IcalOperationException("Unknown calendar source '%s'; configured: %s"
                 .formatted(
-                        name, calendarSources.stream().map(CalendarSource::name).toList()));
+                        HostPolicy.clean(String.valueOf(name)),
+                        calendarSources.stream().map(CalendarSource::name).toList()));
     }
 
     /** The default settings: no downloads, the documented limits. */

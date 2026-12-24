@@ -167,6 +167,77 @@ class CalendarSourceTest {
     }
 
     @Test
+    void anUnknownSourceNameFromTheProcessIsCleanedAndCutInTheMessage() {
+        IcalService service =
+                service(new CalendarSource("team", base() + "/t.ics", CalendarSource.Auth.BEARER, null, TOKEN));
+        String hostile = "evil\nINJECTED" + "x".repeat(500);
+
+        assertThatThrownBy(() -> service.fetchSource(hostile))
+                .isInstanceOf(IcalOperationException.class)
+                .satisfies(e -> {
+                    assertThat(e.getMessage()).doesNotContain("\n").hasSizeLessThan(200);
+                    assertThat(e.getMessage()).startsWith("Unknown calendar source 'evil?INJECTED");
+                });
+    }
+
+    private static Settings insecureSettings(CalendarSource source) {
+        Settings d = Settings.defaults();
+        return new Settings(
+                d.maxDocumentBytes(),
+                d.maxEvents(),
+                d.maxOccurrences(),
+                d.maxWindowDays(),
+                d.connectTimeout(),
+                d.requestTimeout(),
+                List.of("calendar.example.com", "localhost", "127.0.0.2"),
+                true,
+                d.stringVariableLimit(),
+                d.prodId(),
+                List.of(source));
+    }
+
+    @Test
+    void credentialsAreNeverSentOverPlainHttpEvenWhenInsecureHttpIsAllowedExceptToALoopbackHost() {
+        CalendarSource bearer = new CalendarSource(
+                "team", "http://calendar.example.com/t.ics", CalendarSource.Auth.BEARER, null, TOKEN);
+        CalendarSource basic = new CalendarSource(
+                "work", "http://calendar.example.com/dav/", CalendarSource.Auth.BASIC, "alice", PASSWORD);
+
+        for (CalendarSource source : List.of(bearer, basic)) {
+            assertThatThrownBy(() -> insecureSettings(source))
+                    .isInstanceOf(IcalOperationException.class)
+                    .hasMessageContaining("The calendar source '%s' is not usable".formatted(source.name()))
+                    .hasMessageContaining("sent unencrypted")
+                    .hasMessageNotContaining(TOKEN)
+                    .hasMessageNotContaining(PASSWORD);
+        }
+        // https with credentials, a source without credentials over http, and loopback hosts over http are accepted
+        assertThat(insecureSettings(new CalendarSource(
+                        "a", "https://calendar.example.com/t.ics", CalendarSource.Auth.BEARER, null, TOKEN)))
+                .isNotNull();
+        assertThat(insecureSettings(new CalendarSource("b", "http://calendar.example.com/t.ics", null, null, null)))
+                .isNotNull();
+        for (String loopback : List.of("http://localhost:80/t.ics", "http://127.0.0.2/t.ics")) {
+            assertThat(insecureSettings(new CalendarSource("c", loopback, CalendarSource.Auth.BEARER, null, TOKEN)))
+                    .isNotNull();
+        }
+    }
+
+    @Test
+    void onlyRealLoopbackNamesCountAsLoopback() {
+        assertThat(HostPolicy.isLoopback("localhost")).isTrue();
+        assertThat(HostPolicy.isLoopback("LOCALHOST")).isTrue();
+        assertThat(HostPolicy.isLoopback("127.0.0.1")).isTrue();
+        assertThat(HostPolicy.isLoopback("127.255.255.255")).isTrue();
+        assertThat(HostPolicy.isLoopback("[::1]")).isTrue();
+        assertThat(HostPolicy.isLoopback("127.0.0.256")).isFalse();
+        assertThat(HostPolicy.isLoopback("127.0.0.1.example.com")).isFalse();
+        assertThat(HostPolicy.isLoopback("localhost.example.com")).isFalse();
+        assertThat(HostPolicy.isLoopback("128.0.0.1")).isFalse();
+        assertThat(HostPolicy.isLoopback(null)).isFalse();
+    }
+
+    @Test
     void aSourceOnAHostOrPortThatIsNotAllowedStopsTheSettings() {
         Settings d = Settings.defaults();
         CalendarSource elsewhere = new CalendarSource(

@@ -20,7 +20,7 @@
   <packaging>pom</packaging>
 
   <name>Operaton iCalendar connector</name>
-  <description>Create and parse iCalendar (RFC 5545) events and invitations, expand recurrences, compute free and busy times and fetch calendars from URLs in BPMN processes.</description>
+  <description>Create and parse iCalendar (RFC 5545) events and invitations, expand recurrences, compute free and busy times and fetch calendars from URLs or CalDAV servers in BPMN processes.</description>
 
   <modules>
     <module>ical-connector</module>

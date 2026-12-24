@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 import net.fortuna.ical4j.data.CalendarBuilder;
 import net.fortuna.ical4j.data.ParserException;
 import net.fortuna.ical4j.model.Calendar;
@@ -120,7 +122,7 @@ final class CalendarReader {
         if (dtStart.isEmpty()) {
             throw new IcalOperationException("The event '%s' has no DTSTART".formatted(label(uid)));
         }
-        Temporal start = dtStart.get().getDate();
+        Temporal start = dateOf(dtStart.get()::getDate, "DTSTART", uid);
         boolean allDay = start instanceof LocalDate;
         String timeZone = dtStart.get().isUtc()
                 ? "UTC"
@@ -182,14 +184,31 @@ final class CalendarReader {
                 organizerName,
                 List.copyOf(attendees),
                 text(component, Property.RRULE),
-                recurrenceId.map(RecurrenceId::getDate).orElse(null),
+                recurrenceId.isPresent() ? dateOf(recurrenceId.get()::getDate, "RECURRENCE-ID", uid) : null,
                 component);
+    }
+
+    /**
+     * The date of a DTSTART, DTEND or RECURRENCE-ID. A TZID that no VTIMEZONE of the calendar defines and that is not a
+     * region of the JDK makes iCal4j throw a {@link DateTimeException}; that fails the call here, naming the event and
+     * the property but not the TZID value (it comes from the file).
+     */
+    private static Temporal dateOf(Supplier<Temporal> date, String property, String uid) {
+        try {
+            return date.get();
+        } catch (DateTimeException e) {
+            // libraryFailure keeps the class and frames only: the original message quotes the TZID
+            throw IcalOperationException.libraryFailure(
+                    "The %s of the event '%s' names a time zone (TZID) that no VTIMEZONE of the calendar defines and that is not a known region"
+                            .formatted(property, label(uid)),
+                    e);
+        }
     }
 
     private static Temporal end(VEvent component, String uid, Temporal start, boolean allDay) {
         Optional<DtEnd<Temporal>> dtEnd = component.getProperty(Property.DTEND);
         if (dtEnd.isPresent()) {
-            return dtEnd.get().getDate();
+            return dateOf(dtEnd.get()::getDate, "DTEND", uid);
         }
         Optional<Duration> duration = component.getProperty(Property.DURATION);
         try {

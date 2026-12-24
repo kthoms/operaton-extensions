@@ -166,6 +166,21 @@ final class HostPolicy {
         return lowerHost.equals(pattern.host());
     }
 
+    /**
+     * Whether {@code host} is a loopback name or address ({@code localhost}, {@code 127.x.y.z}, {@code [::1]}): the
+     * only hosts to which credentials may go over http, because the traffic does not leave the machine.
+     */
+    static boolean isLoopback(String host) {
+        if (host == null) {
+            return false;
+        }
+        String h = host.toLowerCase(Locale.ROOT);
+        return h.equals("localhost")
+                || h.equals("[::1]")
+                || h.matches(
+                        "127\\.(25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.(25[0-5]|2[0-4]\\d|1?\\d?\\d)\\.(25[0-5]|2[0-4]\\d|1?\\d?\\d)");
+    }
+
     /** A host for a message: cut and without control characters. */
     static String clean(String host) {
         String text = host.replaceAll("\\p{Cntrl}", "?");

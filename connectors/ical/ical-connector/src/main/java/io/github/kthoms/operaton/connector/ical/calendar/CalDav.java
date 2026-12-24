@@ -26,11 +26,15 @@ import org.xml.sax.SAXParseException;
 /**
  * The XML of a CalDAV calendar-query REPORT (RFC 4791, section 7.8): the request body with a time-range filter on
  * VEVENT, and the reading of the multistatus answer (RFC 4918, section 13) into the calendar data it carries. The XML
- * parser accepts no DTD, so no external entity and no entity expansion exists. Stateless and thread-safe.
+ * parser accepts no DTD, so no external entity and no entity expansion exists, and no more than {@link #MAX_DEPTH}
+ * element levels. Stateless and thread-safe.
  */
 final class CalDav {
 
     static final String DAV = "DAV:";
+    /** The deepest element nesting accepted in a multistatus; a real answer is 6 levels deep. */
+    static final int MAX_DEPTH = 64;
+
     static final String CALDAV = "urn:ietf:params:xml:ns:caldav";
     private static final DateTimeFormatter UTC_BASIC =
             DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC);
@@ -91,7 +95,7 @@ final class CalDav {
                     }
                     for (Node data = prop.getFirstChild(); data != null; data = data.getNextSibling()) {
                         if (is(data, CALDAV, "calendar-data")) {
-                            String text = data.getTextContent();
+                            String text = textOf((Element) data);
                             if (text != null && !text.isBlank()) {
                                 result.add(text.getBytes(StandardCharsets.UTF_8));
                             }
@@ -106,7 +110,7 @@ final class CalDav {
     private static boolean successful(Element propstat) {
         for (Node child = propstat.getFirstChild(); child != null; child = child.getNextSibling()) {
             if (is(child, DAV, "status")) {
-                String status = child.getTextContent().trim();
+                String status = textOf((Element) child).trim();
                 // "HTTP/1.1 200 OK"
                 String[] parts = status.split("\\s+");
                 return parts.length >= 2 && parts[1].equals("200");
@@ -114,6 +118,25 @@ final class CalDav {
         }
         // a propstat without a status is malformed (RFC 4918, 14.22 requires it)
         throw new IcalOperationException("The answer of the CalDAV server has a propstat without a status");
+    }
+
+    /**
+     * The text of an element that holds only text (a {@code calendar-data} or a {@code status}, RFC 4791 and RFC 4918);
+     * an element child is refused, so no recursive text collection over hostile nesting can happen.
+     */
+    private static String textOf(Element element) {
+        StringBuilder text = new StringBuilder();
+        for (Node child = element.getFirstChild(); child != null; child = child.getNextSibling()) {
+            if (child.getNodeType() == Node.ELEMENT_NODE) {
+                throw new IcalOperationException(
+                        "The answer of the CalDAV server has an element inside a %s element, which holds text only"
+                                .formatted(element.getLocalName()));
+            }
+            if (child.getNodeType() == Node.TEXT_NODE || child.getNodeType() == Node.CDATA_SECTION_NODE) {
+                text.append(child.getNodeValue());
+            }
+        }
+        return text.toString();
     }
 
     private static boolean is(Node node, String namespace, String localName) {
@@ -136,6 +159,9 @@ final class CalDav {
             factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
             factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
             factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
+            // a multistatus is shallow (multistatus, response, propstat, prop, calendar-data); no recursion over
+            // hostile nesting, in the parser or in the code that reads the tree
+            factory.setAttribute("jdk.xml.maxElementDepth", MAX_DEPTH);
             builder = factory.newDocumentBuilder();
         } catch (ParserConfigurationException | IllegalArgumentException e) {
             throw new IllegalStateException("The XML parser of the JDK cannot be configured securely", e);

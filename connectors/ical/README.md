@@ -1,6 +1,6 @@
 # iCalendar connector
 
-Create and parse iCalendar (RFC 5545) events and invitations, expand recurrences, compute free and busy times, fetch calendars from URLs (with Basic or Bearer credentials from configuration) and query CalDAV collections with a calendar-query `REPORT` in BPMN processes.
+Create and parse iCalendar (RFC 5545) events and invitations, expand recurrences, compute free and busy times and fetch calendars from URLs or CalDAV servers in BPMN processes.
 
 ## When to use
 
@@ -62,26 +62,38 @@ Spring Boot: the starter configures everything from properties.
 </dependency>
 ```
 
-Shared engine or distribution: put `ical-connector` and its dependencies (`ical4j`, `commons-lang3`, `commons-codec`, `threeten-extra`, `slf4j-api`) into the engine's `lib` folder, make sure `operaton-engine-plugin-connect` is active, and add the plugin to `bpm-platform.xml` (a `ProcessEnginePlugin` entry with class `io.github.kthoms.operaton.connector.ical.IcalConnectorPlugin`). Every plugin property is a text, `int`, `long` or `boolean` setter (the host list is one comma-separated text, the calendar sources one text in the properties format), so `bpm-platform.xml` can express all of them and no plugin subclass is needed:
+Shared engine or distribution: put `ical-connector` and its dependencies (`ical4j`, `commons-lang3`, `commons-codec`, `threeten-extra`, `slf4j-api`) into the engine's `lib` folder, make sure `operaton-engine-plugin-connect` is active, and register a plugin in `bpm-platform.xml`. The plugin's settings are plain setters, but the calendar sources carry secrets, which must not be written into `bpm-platform.xml` (a file that is checked in, backed up and readable by every operator): register a small subclass of `IcalConnectorPlugin` whose constructor reads the host list and the credentials from environment variables (or from your secret store) and adds the sources, and name that class in `bpm-platform.xml`:
+
+```java
+public class EnvIcalConnectorPlugin extends IcalConnectorPlugin {
+    public EnvIcalConnectorPlugin() {
+        setAllowedHosts(System.getenv("ICAL_ALLOWED_HOSTS"));         // calendar.example.com,*.cal.example.org
+        addCalendarSource(new CalendarSource(
+                "team",
+                System.getenv("ICAL_TEAM_URL"),                       // https://calendar.example.com/team.ics
+                CalendarSource.Auth.BEARER,
+                null,
+                System.getenv("ICAL_TEAM_TOKEN")));
+        addCalendarSource(new CalendarSource(
+                "work",
+                System.getenv("ICAL_WORK_URL"),                       // https://calendar.example.com/dav/alice/work/
+                CalendarSource.Auth.BASIC,
+                System.getenv("ICAL_WORK_USER"),
+                System.getenv("ICAL_WORK_PASSWORD")));
+    }
+}
+```
 
 ```xml
 <plugin>
-  <class>io.github.kthoms.operaton.connector.ical.IcalConnectorPlugin</class>
+  <class>com.example.EnvIcalConnectorPlugin</class>
   <properties>
-    <property name="allowedHosts">calendar.example.com,*.cal.example.org</property>
-    <property name="calendarSources">
-      team.url=https://calendar.example.com/team.ics
-      team.auth=bearer
-      team.token=<token from your secret store>
-      work.url=https://calendar.example.com/dav/alice/work/
-      work.auth=basic
-      work.username=alice
-      work.password=<password from your secret store>
-    </property>
     <property name="requestTimeoutMillis">20000</property>
   </properties>
 </plugin>
 ```
+
+A variable that is not set stops the engine from starting (`CalendarSource` refuses a missing URL, user, password or token) instead of leaving the source out. Other settings can stay plugin properties. `CalendarSource` is in `io.github.kthoms.operaton.connector.ical.calendar`. Without a subclass, `setCalendarSources` takes the same sources as one text in the properties format (`team.url=...`, `team.auth=bearer`, `team.token=...`); use it only where the text comes from a secret store, never as a literal in a file. `EnvPluginEngineTest` registers such a subclass on an embedded engine with no property and runs a process through it.
 
 ## Usage
 
@@ -113,7 +125,7 @@ One connector id `ical` with an `operation` parameter (see [Development](#develo
 ```
 
 - **Time.** A date `start` makes an all-day event; its `end` is the day *after* the last day (RFC 5545), default one day; `duration` must then be whole days (`P2D`). A timed event needs `end` or `duration`, not both. A `start` without offset needs `timeZone`; an instant or offset time without `timeZone` is written in UTC (`Z`). A `timeZone` must be a region (`Europe/Berlin`), not a fixed offset, because the file carries the region's time zone definition (VTIMEZONE, from the iCal4j registry, without a download URL) and its daylight-saving rules.
-- **Methods.** `PUBLISH` (default) is an event without attendees. `REQUEST` and `CANCEL` need `organizer` (an e-mail address) and `attendees`. A list of addresses, a comma-separated string, or a list of maps with the keys `email`, `name`, `role` (`CHAIR`, `REQ-PARTICIPANT` (default), `OPT-PARTICIPANT`, `NON-PARTICIPANT`) and `rsvp`. A `REQUEST` asks every attendee for an answer (`PARTSTAT=NEEDS-ACTION`, `RSVP` as given, default `TRUE`). `CANCEL` needs the `uid` of the event to cancel and a `sequence` higher than the last one sent for it (RFC 5546), and writes `STATUS:CANCELLED`. To **update** an event send a `REQUEST` with the same `uid` and a higher `sequence`.
+- **Methods.** `PUBLISH` (default) is an event without attendees. **Every method needs `organizer`** (an e-mail address; RFC 5546, section 3.2.1), and `REQUEST` and `CANCEL` also need `attendees`. A list of addresses, a comma-separated string, or a list of maps with the keys `email`, `name`, `role` (`CHAIR`, `REQ-PARTICIPANT` (default), `OPT-PARTICIPANT`, `NON-PARTICIPANT`) and `rsvp`. A `REQUEST` asks every attendee for an answer (`PARTSTAT=NEEDS-ACTION`, `RSVP` as given, default `TRUE`). `CANCEL` needs the `uid` of the event to cancel and a `sequence` higher than the last one sent for it (RFC 5546), and writes `STATUS:CANCELLED`. To **update** an event send a `REQUEST` with the same `uid` and a higher `sequence`.
 - **Recurrence.** `recurrence` is an RRULE value (`FREQ=WEEKLY;BYDAY=MO;COUNT=10`), `exceptionDates` the occurrences that do not take place (dates or date-times of the same kind as `start`).
 - **Text.** Line breaks in `description` and `location` are content and are escaped; a control character, or any line break in `summary`, `uid` or a name, fails the call, so a value from outside the process cannot add properties or attendees to the file.
 
@@ -183,7 +195,7 @@ operaton:
 <operaton:inputParameter name="source">team</operaton:inputParameter>
 ```
 
-`source` replaces `document`, `documentVariable` and `url` in `PARSE`, `EXPAND`, `FREE_BUSY` and `FETCH` (exactly one of them). `auth` is `none` (default), `basic` (needs `username` and `password`) or `bearer` (needs `token`). Rules: the URL must be on `allowed-hosts` (a source on another host, or port, stops the start); the `Authorization` header goes only to that source's own host and port, and a redirect is followed only to the same host and port (so the credentials never leave); a `url` given by a process gets **no** credentials, even for the host of a source; the secret is never logged, never part of a message and is hidden in `toString()` of the source, of the settings and of the starter's properties (Spring's `configprops` endpoint sanitises the `password` and `token` keys too). Keep the secrets in the environment or a secret store, not in a committed file. The plugin takes the sources by `addCalendarSource(new CalendarSource(...))` or, for XML configuration, as `calendarSources` text in the properties format (`<name>.url`, `<name>.auth`, `<name>.username`, `<name>.password`, `<name>.token`).
+`source` replaces `document`, `documentVariable` and `url` in `PARSE`, `EXPAND`, `FREE_BUSY` and `FETCH` (exactly one of them). `auth` is `none` (default), `basic` (needs `username` and `password`) or `bearer` (needs `token`). Rules: the URL must be on `allowed-hosts` (a source on another host, or port, stops the start); the `Authorization` header goes only to that source's own host and port, and a redirect is followed only to the same host and port (so the credentials never leave); a `url` given by a process gets **no** credentials, even for the host of a source; a source with credentials needs an `https` URL even when `allow-insecure-http` is on (a loopback host excepted); the secret is never logged, never part of a message and is hidden in `toString()` of the source, of the settings and of the starter's properties (Spring's `configprops` endpoint sanitises the `password` and `token` keys too). Keep the secrets in the environment or a secret store, not in a committed file. The plugin takes the sources by `addCalendarSource(new CalendarSource(...))` or, for XML configuration, as `calendarSources` text in the properties format (`<name>.url`, `<name>.auth`, `<name>.username`, `<name>.password`, `<name>.token`).
 
 ### CalDAV query (`CALDAV_REPORT`)
 
@@ -228,7 +240,7 @@ Sends a `calendar-query` `REPORT` (RFC 4791, section 7.8) with `Depth: 1` and a 
 
 Outputs, each also with `operation`: `CREATE_EVENT`: `document` (a file value, `text/calendar`, UTF-8), `uid`, `method`, `size` (bytes) and, with `includeText`, `text`. `PARSE`: `events`, `eventCount` and `method` when the calendar has one. `EXPAND`: `occurrences`, `occurrenceCount`. `FREE_BUSY`: `busy`, `free`, `busyMinutes`, `freeMinutes`. `FETCH`: `document`, `size`. `CALDAV_REPORT`: `events`, `eventCount`. With `resultVariable` the document is also stored as a file variable of that name (filename and mime type kept); an output mapping `${document}` alone stores only the content, as a byte array, because expressions resolve a file value to its content.
 
-A parameter that is unknown, or does not apply to the operation (`from` in a `PARSE`), fails the task. The `${ical}` delegate reads only the parameter names listed above, and only from the input parameters the service task declares: a local variable that has such a name (for example `from`, `status`) but is **not** a declared input parameter of the task (left over from an earlier step in the same scope) fails the task instead of silently changing the result, and a local variable named like a credential (`password`, `token`, `secret`, `apiKey`, `authorization`, `username`, compared case-insensitively) fails it too: credentials are configured in the calendar sources, never call input, as for the connector (which rejects them as unknown parameters). Any other local variable is ignored; a misspelled input parameter is not reported there, it is missing (a required one then fails the task). A service task without an `inputOutput` element reads the parameter-named local variables of its scope.
+A parameter that is unknown, or does not apply to the operation (`from` in a `PARSE`), fails the task. The `${ical}` delegate reads only the parameter names listed above, and, when the service task has an `inputOutput` element, only the ones it declares as input parameters: every other local variable is ignored, whatever its name. An **input parameter** named like a credential (`password`, `token`, `secret`, `apiKey`, `authorization`, `username`, compared case-insensitively) fails the task, as the connector rejects such a name as an unknown parameter: credentials are configured in the calendar sources, never call input. A misspelled input parameter is not reported by the delegate, it is missing (a required one then fails the task). A service task **without** an `inputOutput` element reads the parameter-named local variables of its scope, and the credential-name check then looks at all of them (as the n8n connector's delegate does): always declare the inputs.
 
 The `text` output exists for the delegate and for small calendars: **the connector's response cannot store a text longer than the string-variable limit as a JSON value**, so on the connector `text` is a plain string and the engine fails to store one longer than the database column holds (4000 characters, 2000 on Oracle). The delegate stores a `text` longer than `string-variable-limit` as a JSON object value that reads back as the same `String`. An output mapping of the **typed** value keeps it a JSON object value (`${execution.getVariableLocalTyped('icalText')}`); mapping `${icalText}` unwraps it into a plain string that the database cannot hold. Use the file variable for anything that is passed around.
 
@@ -249,11 +261,11 @@ Spring Boot properties under `operaton.extensions.connector.ical`; the plugin ha
 | `calendar-sources.<name>.url` | text | none | The address of a calendar or CalDAV collection (see [Calendar sources](#calendar-sources-with-credentials-source)). Must be on `allowed-hosts`. The name is 1 to 64 letters, digits, `-` or `_`. |
 | `calendar-sources.<name>.auth` | text | `none` | `none`, `basic` or `bearer`. |
 | `calendar-sources.<name>.username` / `.password` / `.token` | text | none | Basic user and password, or the bearer token. Never logged, hidden in `toString()`. |
-| `allow-insecure-http` | boolean | `false` | Whether `http` URLs are accepted next to `https`. The connector logs a warning at startup when it is on. |
+| `allow-insecure-http` | boolean | `false` | Whether `http` URLs are accepted next to `https`, for calendars without credentials. **A calendar source with `basic` or `bearer` auth never uses `http`, whatever this says**: the engine refuses to start with such a source unless its URL is `https` (an exception: a loopback host, `localhost`, `127.x.y.z` or `[::1]`, where the traffic does not leave the machine, which is how the tests reach a container). The connector logs a warning at startup when the setting is on. |
 | `string-variable-limit` | integer | `2000` | Longest text the delegate stores as a string variable, 1 to 4000; longer text becomes a JSON object value. The default is the width of the text column of a string variable on Oracle (2000 characters); other databases hold 4000, so raise it only there. |
 | `prod-id` | text | `-//Operaton Extensions//iCalendar connector//EN` | The `PRODID` of the calendars the connector creates. |
 
-Plugin only: `registerDelegateBean` (default `true`) exposes the delegate as the expression bean `ical` through the engine's beans map; the starter sets it to `false` and registers the bean in the Spring context instead. The only secrets are the credentials of the calendar sources: they are kept in memory only, never stored in the process, never logged and hidden in `toString()`.
+Plugin only: `registerDelegateBean` (default `true`) exposes the delegate as the expression bean `ical` through the engine's beans map; the starter sets it to `false` and registers the bean in the Spring context instead. The only secrets are the credentials of the calendar sources: they are kept in memory only, never stored in the process, never logged and hidden in `toString()`, and they are sent only over `https` (or to a loopback host).
 
 ### Memory
 
@@ -279,20 +291,22 @@ The tests run on an embedded engine (H2) on each minor and against iCal4j 4.5.2;
 
 ```bash
 cd connectors/ical          # the extension's root, with its own Maven Wrapper
-./mvnw -B verify                                         # needs Docker for the example
+./mvnw -B verify                                         # needs Docker for the CalDAV and example integration tests
 ./mvnw -B -pl ical-connector -am verify -Doperaton.version=2.1.6
 ```
 
-On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. The artifact's tests need no container: they build calendars line by line, run the operations, the connector and the delegate on an embedded engine (H2) and download from a WireMock server. The example's integration test runs the process against PostgreSQL (Testcontainers) with the team calendar played by WireMock.
+On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. The unit tests (`mvn test`) need no container: they build calendars line by line, run the operations, the connector and the delegate on an embedded engine (H2) and download from a WireMock server. `ical-connector` also has an integration test (`CalDavRadicaleIT`, run by the failsafe plugin in `verify`) against a real CalDAV server in a container, and the starter has an engine-backed test (`StarterEngineTest`, a Spring Boot application with the Operaton engine). The example's integration test runs the process against PostgreSQL (Testcontainers) with the team calendar played by WireMock.
 
-**Tested against:** no external system is involved except an HTTP server for downloads and CalDAV queries, which WireMock plays as a real HTTP server (status codes, redirects, slow and oversized bodies, authentication headers, a CalDAV multistatus); there is no hosted vendor API and no calendar server in a container. The example's engine runs on PostgreSQL (Testcontainers, `postgres:17-alpine`).
+**Tested against:** a real CalDAV server, Radicale 3.9.4 (`tomsquest/docker-radicale:3.9.4.0`, HTTP Basic authentication with an htpasswd file, in Testcontainers): `CalDavRadicaleIT` creates a calendar collection with `MKCALENDAR`, stores a recurring event, an all-day event and an event outside the window with `PUT`, and asserts that `CALDAV_REPORT` through a configured source returns exactly the two events of the window with their fields, that an empty window is an empty result and that a wrong password fails with the status and without the password or the URL. Other servers (Nextcloud, Google Calendar, iCloud) are not tested; their answers are covered by hand-written multistatus fixtures only. The error shapes that a real server does not produce on demand (status codes, redirects, slow and oversized bodies, a DTD, deeply nested XML, an element inside `calendar-data`) and the plain downloads are tested against WireMock as a real HTTP server. There is no hosted vendor API. The example's engine runs on PostgreSQL (Testcontainers, `postgres:17-alpine`).
+
+**Why `url` is a call input.** The `url` parameter of `PARSE`, `EXPAND`, `FREE_BUSY` and `FETCH` stays a parameter of the call, while everything with credentials is a configured source: a `url` carries no credentials (a URL with user info is refused and the `Authorization` header is never sent for it), it must be on `allowed-hosts` (host and port) and be `https` (`http` only with `allow-insecure-http`), so a process can only call hosts the operator named, and the address of a public feed (a holiday calendar) is legitimately process data. A secret address (a "subscribe" URL with a token in it) or any authentication needs a calendar source. Empty `allowed-hosts` switches downloads off, sources included.
 
 Design notes and best-guess decisions:
 
 - **Library.** iCal4j 4.5.2 (BSD-3-Clause, "iCal4j - License") parses and writes. Its transitive dependencies are `commons-lang3`, `commons-codec`, `threeten-extra` and `slf4j-api`; the optional ones (`caffeine`, `jparsec`, `groovy`) are not needed. iCal4j's time zone updater, which downloads definitions from a `TZURL`, is **off by default and is switched off explicitly**: the service sets `net.fortuna.ical4j.timezone.update.enabled=false` when it is created and **refuses to start** when an `ical4j.properties` or a system property switches it on (a calendar from outside could otherwise make the engine call any host named in a `TZURL`, past the allow-list); a test proves that a calendar with a `TZURL` causes no request. Fresh implementation; no code was ported from another calendar project.
-- **Test fixtures.** The `Ics` test helper writes calendars by hand in the shapes RFC 5545 and RFC 5546 describe (including the kind of `VTIMEZONE` Outlook writes), because no calendar server is needed to read or write a file. The network features, the download and the CalDAV `REPORT`, are tested against WireMock; there is no hosted vendor API behind them and no CalDAV server in a container.
+- **Test fixtures.** The `Ics` test helper writes calendars by hand in the shapes RFC 5545 and RFC 5546 describe (including the kind of `VTIMEZONE` Outlook writes), because no calendar server is needed to read or write a file. The CalDAV `REPORT` is tested against Radicale in a container and, for error shapes, against WireMock; the plain download against WireMock; there is no hosted vendor API behind them.
 - **One connector id `ical` with an `operation` parameter**, like the spreadsheet, PDF and Redis connectors, plus a delegate with the same parameters, and a starter. The convention `CODE-7` suggests an id per operation; one id keeps the parameter validation (unknown and inapplicable parameters fail) in one place, and the operations share the calendar source, time zone and window parameters.
-- **CalDAV is read-only and by `REPORT`.** `CALDAV_REPORT` is a calendar-query `REPORT` against a configured collection, with Basic or Bearer authentication. Discovery (`PROPFIND`, `.well-known`), paging, `ETag` and `sync-token` handling, free-busy-query reports and writing (`PUT`, `DELETE`) are not implemented. The multistatus is parsed with the JDK's XML parser with DTDs disabled (no new dependency); the answer is bounded by `max-document-size`. It is tested with WireMock answering like a CalDAV server (a realistic multistatus with ETag, escaped and CDATA calendar data, a 404 propstat), not against a CalDAV server in a container.
+- **CalDAV is read-only and by `REPORT`.** `CALDAV_REPORT` is a calendar-query `REPORT` against a configured collection, with Basic or Bearer authentication. Discovery (`PROPFIND`, `.well-known`), paging, `ETag` and `sync-token` handling, free-busy-query reports and writing (`PUT`, `DELETE`) are not implemented. The multistatus is parsed with the JDK's XML parser with DTDs disabled (no new dependency); the answer is bounded by `max-document-size`. The multistatus is read with a depth limit of 64 elements and `calendar-data` and `status` must hold text only (an element inside is refused), so hostile nesting cannot overflow the stack. It is tested against Radicale in a container (`CalDavRadicaleIT`) and with WireMock answering like a CalDAV server (a realistic multistatus with ETag, escaped and CDATA calendar data, a 404 propstat, deep nesting).
 - **Downloads are off by default and bound to named hosts** (`allowed-hosts`), https only, credentials only from named calendar sources: the allow-list (host and port) is the control, because a URL taken from process data is attacker-influenced input. The same checks as the DocuSign connector's host policy, adapted (the connector shares no code with it). **Known limitation: DNS rebinding.** The host name is checked, the connection resolves it again; a name on the list whose DNS answer is switched to an internal address would be called. Mitigation: list only hosts you control or trust, and restrict the engine's network egress; the connector does not resolve and pin addresses.
 - **Messages hide URLs.** Only the host appears in a message, never the path or query, because "secret address" calendar URLs carry their token there. An address of a download is never logged.
 - **Times.** The default time zone of the JVM is never used: no `timeZone` means UTC. An all-day value is a date, never midnight. A local time without a zone is *floating* in RFC 5545; the connector reads it in `timeZone` (best guess; there is no other zone to choose). Results carry the offset of `timeZone`.
@@ -300,7 +314,7 @@ Design notes and best-guess decisions:
 - **`RRULE` with `RANGE=THISANDFUTURE`** (a "this and all future" override) is rejected rather than approximated, because a wrong expansion would send people to the wrong meeting.
 - **Limits fail, nothing is truncated.** Bytes, events, occurrences and window length are bounded; exceeding one fails the task. The occurrence bound is passed to iCal4j's recurrence generation (`RecurrenceSet.Builder.maxPeriods`), which stops with an error as soon as a rule would produce more, and the connector counts what it keeps in the window, so the cost of a hostile rule is bounded, not just its result.
 - **Text output.** The connector cannot store a long `text` as JSON (a connector response is not a process variable), so `includeText` is an opt-in that defaults to `false`; the file variable is the intended carrier. The delegate applies `string-variable-limit`. The code that does it is a copy of the `LongText` class of the PDF connector, ported originally from CIB seven (Apache-2.0); see `NOTICE` and `origin.yml`.
-- **WireMock instead of a CalDAV or calendar server.** The only network features are a plain HTTPS download and a CalDAV `REPORT`; WireMock reproduces status codes, redirects, slow and oversized bodies, headers and a multistatus deterministically. The example's `compose.yaml` serves the same mappings with `wiremock/wiremock:3.13.2`.
+- **WireMock next to the CalDAV container.** A plain HTTPS download and the error shapes of a CalDAV `REPORT` (status codes, redirects, slow and oversized bodies, headers, deep nesting) are reproduced deterministically by WireMock; the happy path of the `REPORT` runs against Radicale. The example's `compose.yaml` serves the team calendar with `wiremock/wiremock:3.13.2`.
 - **Engine-internal API.** The connector uses `Context.getProcessEngineConfiguration()` and `Context.getBpmnExecutionContext()` (to find the plugin of the running engine, and the process variables for `documentVariable` and `resultVariable`), `CompositeProcessEnginePlugin` (to find the plugin inside the plugin list Spring Boot builds), `ProcessEngineConfigurationImpl` (`getBeans`, `setBeans`, `getProcessEnginePlugins`) and `AbstractProcessEnginePlugin`. The tests exercise all of them on every verified minor.
 - **`PUBLISH` needs an organizer.** RFC 5546 section 3.2.1 requires an `ORGANIZER` in a `PUBLISH`, so `CREATE_EVENT` fails without `organizer` for every method. Names (`organizerName`, an attendee's `name`) with `;`, `,` or `:` are written as quoted parameter values and read back unchanged (tested).
-- **Known limitations.** No CalDAV discovery, sync or writing; credentials only Basic or a configured Bearer token; to-do items, journals, alarms and free/busy components are ignored; one event per created calendar; no `RANGE=THISANDFUTURE`; the DNS rebinding case above; times with a time zone that iCal4j cannot resolve (a non-standard `TZID` without a `VTIMEZONE`) are read as written, in the zone of the reader.
+- **Known limitations.** No CalDAV discovery, sync or writing; credentials only Basic or a configured Bearer token; to-do items, journals, alarms and free/busy components are ignored; one event per created calendar; no `RANGE=THISANDFUTURE`; the DNS rebinding case above; a `DTSTART`, `DTEND` or `RECURRENCE-ID` with a `TZID` that no `VTIMEZONE` of the calendar defines and that is not a known region fails the task, naming the event (by `UID`) and the property but not the `TZID` value; a `TZID` that has a `VTIMEZONE` (even a non-standard one) is read with that definition.

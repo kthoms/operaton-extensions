@@ -234,9 +234,21 @@ class ProcessTest {
 
     @Test
     @Deployment(resources = "bpmn/delegate-undeclared.bpmn")
-    void theDelegateFailsForAParameterNamedLocalVariableThatIsNotAnInputParameter() {
-        assertThatThrownBy(() -> engine.getRuntimeService().startProcessInstanceByKey("delegate-undeclared"))
-                .hasStackTraceContaining("the service task does not declare it as an input parameter");
+    void theDelegateIgnoresLocalVariablesThatTheTaskDoesNotDeclareEvenWhenTheyAreNamedLikeAParameterOrACredential() {
+        // 'status' (not applicable to PARSE) and 'password' are locals of the scope that the task does not declare
+        server.stubFor(WireMock.get(WireMock.urlEqualTo("/dav/team.ics"))
+                .withHeader("Authorization", WireMock.equalTo("Bearer s3cr3t-bearer"))
+                .willReturn(WireMock.aResponse()
+                        .withBody(calendar(
+                                lines(event("remote", "DTSTART:20260302T090000Z", "DTEND:20260302T100000Z"))))));
+
+        ProcessInstance instance = engine.getRuntimeService().startProcessInstanceByKey("delegate-undeclared");
+
+        assertThat(engine.getRuntimeService()
+                        .getActivityInstance(instance.getId())
+                        .getChildActivityInstances())
+                .extracting(a -> a.getActivityId())
+                .containsExactly("wait");
     }
 
     @Test
@@ -263,5 +275,22 @@ class ProcessTest {
                 .isInstanceOf(ConnectorRequestException.class)
                 .satisfies(e -> assertThat(org.apache.commons.lang3.exception.ExceptionUtils.getStackTrace(e))
                         .doesNotContain("hunter2"));
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/parse-connector.bpmn")
+    void aTimeZoneWithoutADefinitionFailsTheTaskNamingTheEventButNotTheZone() {
+        FileValue undefined = Variables.fileValue("x.ics")
+                .file(Ics.calendar(
+                                lines(event("nozone@example.com", "DTSTART;TZID=Mars/Secret-Olympus:20260302T090000")))
+                        .getBytes(StandardCharsets.UTF_8))
+                .create();
+
+        assertThatThrownBy(() -> engine.getRuntimeService()
+                        .startProcessInstanceByKey("parse-connector", Variables.putValueTyped("invite", undefined)))
+                .isInstanceOf(ConnectorRequestException.class)
+                .hasStackTraceContaining("The DTSTART of the event 'nozone@example.com' names a time zone")
+                .satisfies(e -> assertThat(org.apache.commons.lang3.exception.ExceptionUtils.getStackTrace(e))
+                        .doesNotContain("Secret-Olympus"));
     }
 }

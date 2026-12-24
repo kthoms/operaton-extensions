@@ -10,6 +10,7 @@
     <serviceTask id="task" name="Parse" operaton:delegateExpression="${ical}">
       <extensionElements>
         <operaton:executionListener event="start" expression="${execution.setVariableLocal('status', 'left over')}"/>
+        <operaton:executionListener event="start" expression="${execution.setVariableLocal('password', 'hunter2')}"/>
         <operaton:inputOutput>
           <operaton:inputParameter name="operation">PARSE</operaton:inputParameter>
           <operaton:inputParameter name="source">team</operaton:inputParameter>

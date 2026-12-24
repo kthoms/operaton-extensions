@@ -229,6 +229,39 @@ class ParseTest {
                 .hasMessageContaining("larger than the limit of " + (size - 1) + " bytes (maxDocumentBytes)");
     }
 
+    @Test
+    void aTimeZoneWithoutADefinitionFailsNamingTheEventButNotTheZoneValue() {
+        String ics = calendar(lines(event("nozone@example.com", "DTSTART;TZID=Mars/Secret-Olympus:20260302T090000")));
+
+        assertThatThrownBy(() -> parse(ics))
+                .isInstanceOf(IcalOperationException.class)
+                .hasMessageContaining("nozone@example.com")
+                .hasMessageContaining("DTSTART")
+                .hasMessageContaining("VTIMEZONE")
+                .satisfies(e -> assertThat(e.toString()).doesNotContain("Secret-Olympus"));
+    }
+
+    @Test
+    void aTimeZoneWithoutADefinitionInDtEndOrRecurrenceIdFailsNamingTheEvent() {
+        String zone = "Mars/Secret-Olympus";
+        String known = "DTSTART;TZID=Europe/Berlin:20260302T090000";
+        String dtEnd = Ics.calendar(
+                lines(Ics.BERLIN, event("endzone@example.com", known, "DTEND;TZID=" + zone + ":20260302T100000")));
+        String recurrenceId = Ics.calendar(lines(
+                Ics.BERLIN, event("recurzone@example.com", known, "RECURRENCE-ID;TZID=" + zone + ":20260302T090000")));
+
+        assertThatThrownBy(() -> parse(dtEnd))
+                .isInstanceOf(IcalOperationException.class)
+                .hasMessageContaining("endzone@example.com")
+                .hasMessageContaining("DTEND")
+                .satisfies(e -> assertThat(e.toString()).doesNotContain("Secret-Olympus"));
+        assertThatThrownBy(() -> parse(recurrenceId))
+                .isInstanceOf(IcalOperationException.class)
+                .hasMessageContaining("recurzone@example.com")
+                .hasMessageContaining("RECURRENCE-ID")
+                .satisfies(e -> assertThat(e.toString()).doesNotContain("Secret-Olympus"));
+    }
+
     private static Settings withMaxEvents(int maxEvents) {
         Settings d = Settings.defaults();
         return new Settings(

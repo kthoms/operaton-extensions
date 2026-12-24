@@ -16,7 +16,7 @@
   <packaging>jar</packaging>
 
   <name>Operaton iCalendar connector</name>
-  <description>Create and parse iCalendar (RFC 5545) events and invitations, expand recurrences, compute free and busy times and fetch calendars from URLs in BPMN processes.</description>
+  <description>Create and parse iCalendar (RFC 5545) events and invitations, expand recurrences, compute free and busy times and fetch calendars from URLs or CalDAV servers in BPMN processes.</description>
   <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/ical</url>
 
   <dependencies>
@@ -71,6 +71,12 @@
       <artifactId>junit-jupiter</artifactId>
       <scope>test</scope>
     </dependency>
+    <!-- a real CalDAV server (Radicale) in a container for the CalDavRadicaleIT -->
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>org.assertj</groupId>
       <artifactId>assertj-core</artifactId>
@@ -87,4 +93,14 @@
       <scope>test</scope>
     </dependency>
   </dependencies>
+
+  <build>
+    <plugins>
+      <!-- runs the *IT classes (CalDavRadicaleIT needs Docker) in the integration-test phase -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+      </plugin>
+    </plugins>
+  </build>
 </project>

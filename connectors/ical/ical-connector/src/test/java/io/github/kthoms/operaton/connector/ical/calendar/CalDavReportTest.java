@@ -263,6 +263,61 @@ class CalDavReportTest {
                         .hasMessageContaining("not valid XML"));
     }
 
+    /** A multistatus whose {@code D:response} holds a chain of unknown elements, so the whole document is {@code depth} deep. */
+    private static String nested(int depth) {
+        // multistatus (1) + response (2) + (depth - 2) wrapper elements
+        int wrappers = depth - 2;
+        return "<D:multistatus xmlns:D=\"DAV:\"><D:response>" + "<x>".repeat(wrappers) + "</x>".repeat(wrappers)
+                + "</D:response></D:multistatus>";
+    }
+
+    @Test
+    void aMultistatusNestedUpTo64LevelsIsReadAndDeeperOnesAreRefusedWithoutAStackOverflow() {
+        answer(207, nested(64));
+        assertThat(service().report("work", FROM, TO, ZoneOffset.UTC).events()).isEmpty();
+
+        for (int depth : new int[] {65, 20_000}) {
+            answer(207, nested(depth));
+            org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(
+                    Duration.ofSeconds(10),
+                    () -> assertThatThrownBy(() -> service().report("work", FROM, TO, ZoneOffset.UTC))
+                            .isInstanceOf(IcalOperationException.class)
+                            .hasMessageContaining("not valid XML"));
+        }
+    }
+
+    @Test
+    void calendarDataAndStatusHoldTextOnlyAndAnElementInsideIsRefusedAtAnyDepth() {
+        for (int depth : new int[] {1, 65, 20_000}) {
+            String inside = "<x>".repeat(depth) + "BEGIN:VCALENDAR" + "</x>".repeat(depth);
+            answer(
+                    207,
+                    "<D:multistatus xmlns:D=\"DAV:\" xmlns:C=\"urn:ietf:params:xml:ns:caldav\"><D:response><D:propstat><D:prop>"
+                            + "<C:calendar-data>" + inside + "</C:calendar-data></D:prop>"
+                            + "<D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response></D:multistatus>");
+            assertThatThrownBy(() -> service().report("work", FROM, TO, ZoneOffset.UTC))
+                    .isInstanceOf(IcalOperationException.class)
+                    .satisfies(e -> assertThat(e.getMessage())
+                            .containsAnyOf("holds text only", "not valid XML")
+                            .doesNotContain("BEGIN:VCALENDAR"));
+        }
+        answer(
+                207,
+                "<D:multistatus xmlns:D=\"DAV:\"><D:response><D:propstat><D:prop/>"
+                        + "<D:status>HTTP/1.1 <x>200</x> OK</D:status></D:propstat></D:response></D:multistatus>");
+        assertThatThrownBy(() -> service().report("work", FROM, TO, ZoneOffset.UTC))
+                .isInstanceOf(IcalOperationException.class)
+                .hasMessageContaining("inside a status element, which holds text only");
+        answer(
+                207,
+                "<D:multistatus xmlns:D=\"DAV:\" xmlns:C=\"urn:ietf:params:xml:ns:caldav\"><D:response><D:propstat><D:prop>"
+                        + "<C:calendar-data>BEGIN:VCALENDAR<x/></C:calendar-data></D:prop>"
+                        + "<D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response></D:multistatus>");
+        assertThatThrownBy(() -> service().report("work", FROM, TO, ZoneOffset.UTC))
+                .isInstanceOf(IcalOperationException.class)
+                .hasMessageContaining("inside a calendar-data element, which holds text only");
+    }
+
     @Test
     void anAnswerThatIsNotAMultistatusIsRefused() {
         answer(207, "<html><body>hunter2</body></html>");

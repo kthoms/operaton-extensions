@@ -48,14 +48,15 @@ import org.operaton.bpm.model.bpmn.instance.operaton.OperatonInputParameter;
  * as the same {@code String} (needs Spin JSON in the engine; without it the call fails with an explanation instead of
  * a database error at flush time). See {@link IcalAction} for the parameters.
  *
- * <p>Only the parameter names of {@link IcalAction#PARAMETERS} are read, and only from the local variables the
- * service task declares as input parameters: a local variable that has such a name but is not declared (left over from
- * an earlier step in the same scope, for example {@code from} or {@code status}) fails the task, because it would
- * silently change the result. A local variable named like a credential ({@code password}, {@code token},
- * {@code secret}, {@code apiKey}, {@code authorization}, {@code username}, compared case-insensitively) fails the task
- * with the message the connector gives for an unknown parameter: credentials come from the configured calendar
- * sources, never from process data. Any other local variable is ignored. Thread-safe: immutable apart from the
- * thread-safe service.
+ * <p>Only the parameter names of {@link IcalAction#PARAMETERS} are read, and, when the service task has an
+ * {@code inputOutput} element, only the ones it declares as input parameters: every other local variable is ignored,
+ * whatever its name (a variable left over in the scope, or a process variable named {@code status}, changes nothing).
+ * An input parameter named like a credential ({@code password}, {@code token}, {@code secret}, {@code apiKey},
+ * {@code authorization}, {@code username}, compared case-insensitively) fails the task with the message the connector
+ * gives for an unknown parameter: credentials come from the configured calendar sources, never from process data. A
+ * service task without an {@code inputOutput} element reads the parameter-named local variables of its scope (the
+ * scope can be the process instance, so the credential-name check then looks at all of them, as the n8n delegate
+ * does). Thread-safe: immutable apart from the thread-safe service.
  */
 public class IcalDelegate implements JavaDelegate {
 
@@ -83,25 +84,22 @@ public class IcalDelegate implements JavaDelegate {
     @Override
     public void execute(DelegateExecution execution) {
         Map<String, Object> locals = execution.getVariablesLocal();
-        for (String name : locals.keySet()) {
+        Set<String> declared = declaredInputs(execution);
+        // the names the task passes as call input: its declared input parameters, or, when it declares none (no
+        // inputOutput element), the local variables of its scope, as the n8n delegate reads them
+        Set<String> passed = declared != null ? declared : locals.keySet();
+        for (String name : passed) {
             if (CREDENTIAL_NAMES.contains(name.toLowerCase(Locale.ROOT))) {
                 throw new IcalOperationException(
                         "Unknown parameter '%s' for the ical delegate: credentials are configured in the calendar sources (calendarSources), never passed as call input"
                                 .formatted(name));
             }
         }
-        Set<String> declared = declaredInputs(execution);
         Map<String, Object> parameters = new HashMap<>();
         for (String name : IcalAction.PARAMETERS) {
-            if (!locals.containsKey(name)) {
-                continue;
+            if (locals.containsKey(name) && (declared == null || declared.contains(name))) {
+                parameters.put(name, locals.get(name));
             }
-            if (declared != null && !declared.contains(name)) {
-                throw new IcalOperationException(
-                        "The local variable '%s' has the name of a parameter of the ical delegate but the service task does not declare it as an input parameter: remove the variable or declare the input"
-                                .formatted(name));
-            }
-            parameters.put(name, locals.get(name));
         }
         Map<String, Object> outputs = IcalAction.execute(service, parameters, execution);
         ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
