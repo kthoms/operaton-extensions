@@ -257,17 +257,20 @@ public final class GraphqlClient implements AutoCloseable {
     private Object attempt(boolean confirmed, int status, String member, Supplier<Object> step) {
         try {
             return step.get();
-        } catch (GraphqlException e) {
+        } catch (RuntimeException e) {
+            // ERR-9: any failure after a confirmed mutation, not only a GraphqlException, must not fail the task
             if (!confirmed) {
                 throw e;
             }
             LOG.warn(
                     "GraphQL endpoint '{}' answered HTTP {} to a call that may contain a mutation; the result of {}"
-                            + " is left unset and the task completes (a retry would repeat the change): {}",
+                            + " is left unset and the task completes (a retry would repeat the change): {}{}",
                     name,
                     status,
                     member,
-                    e.getMessage());
+                    e.getClass().getName(),
+                    e instanceof GraphqlException ? ": " + e.getMessage() : " (details at DEBUG)");
+            LOG.debug("cause of the unset result of {}", member, e);
             return UNSET;
         }
     }

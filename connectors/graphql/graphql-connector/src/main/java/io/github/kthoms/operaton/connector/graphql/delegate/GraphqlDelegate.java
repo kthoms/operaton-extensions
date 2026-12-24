@@ -78,11 +78,12 @@ public class GraphqlDelegate implements JavaDelegate {
                             + " (checked before the call, because a mutation changes the remote system and a retry"
                             + " would repeat the change)");
         }
-        Map<String, Object> result = endpoints.execute(parameters, false);
+        // read before the call: after a confirmed mutation nothing may fail on a registry lookup
         Object endpoint = parameters.get("endpoint");
         int limit = endpoints
                 .endpoint(endpoint == null ? null : endpoint.toString())
                 .stringVariableLimit();
+        Map<String, Object> result = endpoints.execute(parameters, false);
 
         Object configured = parameters.get(RESULT_PREFIX);
         String prefix = configured == null || configured.toString().isBlank()
@@ -137,12 +138,14 @@ public class GraphqlDelegate implements JavaDelegate {
             }
             LOG.warn(
                     "GraphQL endpoint '{}' answered HTTP {} to a call that may contain a mutation; variable '{}' could"
-                            + " not be stored ({}) and is left unset, the task completes (a retry would repeat the"
+                            + " not be stored (exception {}, details at DEBUG) and is left unset, the task completes (a retry would repeat the"
                             + " change)",
                     endpoint == null ? "(default)" : endpoint,
                     result.get("status"),
                     variable,
-                    e.getClass().getSimpleName());
+                    e.getClass().getName());
+            // the cause may quote a value: DEBUG only
+            LOG.debug("cause of the unset variable '{}'", variable, e);
         }
     }
 
