@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_cassandra_delegate" targetNamespace="http://operaton.org/extensions/cassandra/test">
+  <bpmn:process id="delegates" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="batch"/>
+    <bpmn:serviceTask id="batch" operaton:class="io.github.kthoms.operaton.connector.cassandra.delegate.CassandraBatchDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="statements"><operaton:expression>${entries}</operaton:expression></operaton:field>
+        <operaton:field name="appliedVariable"><operaton:string>batchApplied</operaton:string></operaton:field>
+        <operaton:field name="statementCountVariable"><operaton:string>batchSize</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f2" sourceRef="batch" targetRef="claim"/>
+    <bpmn:serviceTask id="claim" operaton:class="io.github.kthoms.operaton.connector.cassandra.delegate.CassandraLwtDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="statement"><operaton:string>INSERT INTO delegate_claims (id, owner) VALUES (:id, :owner) IF NOT EXISTS</operaton:string></operaton:field>
+        <operaton:field name="parameters"><operaton:expression>${claimParameters}</operaton:expression></operaton:field>
+        <operaton:field name="appliedVariable"><operaton:string>claimed</operaton:string></operaton:field>
+        <operaton:field name="existingVariable"><operaton:string>claimedBy</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f3" sourceRef="claim" targetRef="update"/>
+    <bpmn:serviceTask id="update" operaton:class="io.github.kthoms.operaton.connector.cassandra.delegate.CassandraExecuteDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="statement"><operaton:string>UPDATE delegate_rows SET label = :label WHERE id = :id</operaton:string></operaton:field>
+        <operaton:field name="parameters"><operaton:expression>${updateParameters}</operaton:expression></operaton:field>
+        <operaton:field name="consistencyLevel"><operaton:string>LOCAL_ONE</operaton:string></operaton:field>
+        <operaton:field name="appliedVariable"><operaton:string>updated</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f4" sourceRef="update" targetRef="select"/>
+    <bpmn:serviceTask id="select" operaton:class="io.github.kthoms.operaton.connector.cassandra.delegate.CassandraSelectDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="statement"><operaton:string>SELECT id, label FROM delegate_rows WHERE id = :id</operaton:string></operaton:field>
+        <operaton:field name="resultFormat"><operaton:string>SINGLE_ROW</operaton:string></operaton:field>
+        <operaton:field name="resultVariable"><operaton:string>row</operaton:string></operaton:field>
+        <operaton:field name="countVariable"><operaton:string>rowCount</operaton:string></operaton:field>
+        <operaton:field name="hasMoreVariable"><operaton:string>rowHasMore</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f5" sourceRef="select" targetRef="end"/>
+    <bpmn:endEvent id="end"/>
+  </bpmn:process>
+
+  <bpmn:process id="delegate-computed-statement" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="computedStart"/>
+    <bpmn:sequenceFlow id="c1" sourceRef="computedStart" targetRef="computed"/>
+    <bpmn:serviceTask id="computed" operaton:class="io.github.kthoms.operaton.connector.cassandra.delegate.CassandraSelectDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="statement"><operaton:expression>SELECT * FROM delegate_rows WHERE id = '${userInput}'</operaton:expression></operaton:field>
+        <operaton:field name="resultVariable"><operaton:string>row</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="c2" sourceRef="computed" targetRef="computedEnd"/>
+    <bpmn:endEvent id="computedEnd"/>
+  </bpmn:process>
+
+  <bpmn:process id="delegate-bad-output" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="badStart"/>
+    <bpmn:sequenceFlow id="o1" sourceRef="badStart" targetRef="badOutput"/>
+    <bpmn:serviceTask id="badOutput" operaton:class="io.github.kthoms.operaton.connector.cassandra.delegate.CassandraExecuteDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="statement"><operaton:string>INSERT INTO delegate_claims (id, owner) VALUES ('x', 'y')</operaton:string></operaton:field>
+        <operaton:field name="resultVariable"><operaton:string>nothing</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="o2" sourceRef="badOutput" targetRef="badEnd"/>
+    <bpmn:endEvent id="badEnd"/>
+  </bpmn:process>
+
+  <bpmn:process id="delegate-missing-parameter" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="missingStart"/>
+    <bpmn:sequenceFlow id="m1" sourceRef="missingStart" targetRef="missing"/>
+    <bpmn:serviceTask id="missing" operaton:class="io.github.kthoms.operaton.connector.cassandra.delegate.CassandraSelectDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="statement"><operaton:string>SELECT * FROM delegate_rows WHERE id = :id</operaton:string></operaton:field>
+        <operaton:field name="resultVariable"><operaton:string>row</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="m2" sourceRef="missing" targetRef="missingEnd"/>
+    <bpmn:endEvent id="missingEnd"/>
+  </bpmn:process>
+</bpmn:definitions>

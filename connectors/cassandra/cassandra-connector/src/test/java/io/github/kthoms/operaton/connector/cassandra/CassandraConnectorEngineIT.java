@@ -1,0 +1,283 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.kthoms.operaton.connector.cassandra;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.datastax.oss.driver.api.core.CqlSession;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.operaton.bpm.engine.runtime.Incident;
+import org.operaton.bpm.engine.runtime.Job;
+import org.operaton.bpm.engine.runtime.ProcessInstance;
+import org.operaton.bpm.engine.test.Deployment;
+import org.operaton.bpm.engine.test.junit5.ProcessEngineExtension;
+import org.operaton.connect.Connectors;
+import org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin;
+
+/** The connectors and delegates run from BPMN in an embedded engine against a real Cassandra. */
+class CassandraConnectorEngineIT {
+
+    static final CqlSession ADMIN = TestCluster.admin();
+    static final String KEYSPACE = TestCluster.newKeyspace(ADMIN, 1);
+
+    static CassandraConnectorPlugin plugin;
+
+    @RegisterExtension
+    static ProcessEngineExtension engine = ProcessEngineExtension.builder()
+            .randomEngineName()
+            .closeEngineAfterAllTests()
+            .configurator(configuration -> {
+                CassandraConnectionProperties properties = TestCluster.properties();
+                properties.setKeyspace(KEYSPACE);
+                plugin = new CassandraConnectorPlugin();
+                plugin.setConnections(Map.of("default", properties));
+                configuration.getProcessEnginePlugins().add(new ConnectProcessEnginePlugin());
+                configuration.getProcessEnginePlugins().add(plugin);
+            })
+            .build();
+
+    @BeforeAll
+    static void tables() {
+        for (String cql : List.of(
+                "CREATE TABLE events_seen (event_id text PRIMARY KEY, device_id text)",
+                "CREATE TABLE readings (device_id text, ts timestamp, reading double, PRIMARY KEY (device_id, ts))"
+                        + " WITH CLUSTERING ORDER BY (ts DESC)",
+                "CREATE TABLE bookings (id uuid PRIMARY KEY, guest text)",
+                "CREATE TABLE bookings_by_guest (guest text, id uuid, PRIMARY KEY (guest, id))",
+                "CREATE TABLE paged_bookings (bucket text, id int, PRIMARY KEY (bucket, id))",
+                "CREATE TABLE delegate_claims (id text PRIMARY KEY, owner text)",
+                "CREATE TABLE delegate_rows (id int PRIMARY KEY, label text)")) {
+            ADMIN.execute(cql.replaceFirst("CREATE TABLE ", "CREATE TABLE " + KEYSPACE + "."));
+        }
+    }
+
+    @AfterAll
+    static void close() {
+        plugin.close();
+        ADMIN.execute("DROP KEYSPACE " + KEYSPACE);
+        ADMIN.close();
+    }
+
+    private ProcessInstance start(String key, Map<String, Object> variables) {
+        return engine.getRuntimeService().startProcessInstanceByKey(key, variables);
+    }
+
+    private Object variable(ProcessInstance instance, String name) {
+        var found = engine.getHistoryService()
+                .createHistoricVariableInstanceQuery()
+                .processInstanceId(instance.getId())
+                .variableName(name)
+                .singleResult();
+        return found == null ? null : found.getValue();
+    }
+
+    private String taskOf(ProcessInstance instance) {
+        return engine.getTaskService()
+                .createTaskQuery()
+                .processInstanceId(instance.getId())
+                .singleResult()
+                .getTaskDefinitionKey();
+    }
+
+    @Test
+    void connectorsAreRegisteredThroughTheServiceLoader() {
+        for (CassandraOperation operation : CassandraOperation.values()) {
+            assertThat(Connectors.getConnector(operation.connectorId()).getId()).isEqualTo(operation.connectorId());
+        }
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/cassandra-connector.bpmn")
+    @SuppressWarnings("unchecked")
+    void aLightweightTransactionGuardsAnEventAgainstBeingStoredTwice() {
+        Map<String, Object> event = Map.of(
+                "eventId", "e-1",
+                "deviceId", "d-7",
+                "ts", "2026-12-24T10:15:30Z",
+                "reading", 21.5);
+
+        ProcessInstance first = start("device-events", event);
+        ProcessInstance redelivered = start("device-events", event);
+
+        assertThat(variable(first, "firstDelivery")).isEqualTo(true);
+        assertThat(variable(first, "seenBefore")).isNull();
+        Map<String, Object> latest = (Map<String, Object>) variable(first, "latestReading");
+        assertThat(latest)
+                .containsEntry("device_id", "d-7")
+                .containsEntry("ts", Instant.parse("2026-12-24T10:15:30Z"))
+                .containsEntry("reading", 21.5);
+        assertThat(variable(redelivered, "firstDelivery")).isEqualTo(false);
+        assertThat((Map<String, Object>) variable(redelivered, "seenBefore"))
+                .containsOnly(Map.entry("event_id", "e-1"), Map.entry("device_id", "d-7"));
+        assertThat(ADMIN.execute("SELECT count(*) FROM " + KEYSPACE + ".readings WHERE device_id = 'd-7'")
+                        .one()
+                        .getLong(0))
+                .isEqualTo(1L);
+        assertThat(engine.getHistoryService()
+                        .createHistoricProcessInstanceQuery()
+                        .processInstanceId(redelivered.getId())
+                        .singleResult()
+                        .getEndActivityId())
+                .isEqualTo("duplicateEnd");
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/cassandra-connector.bpmn")
+    void aBatchWritesBothTablesOfABookingFromListsAndMapsOfTheModel() {
+        java.util.UUID id = java.util.UUID.randomUUID();
+
+        ProcessInstance instance = start("batch-booking", Map.of("bookingId", id, "guest", "ann"));
+
+        assertThat(variable(instance, "batchApplied")).isEqualTo(true);
+        assertThat(variable(instance, "batchSize")).isEqualTo(2);
+        assertThat(ADMIN.execute("SELECT guest FROM " + KEYSPACE + ".bookings WHERE id = " + id)
+                        .one()
+                        .getString(0))
+                .isEqualTo("ann");
+        assertThat(ADMIN.execute("SELECT id FROM " + KEYSPACE + ".bookings_by_guest WHERE guest = 'ann'")
+                        .one()
+                        .getUuid(0))
+                .isEqualTo(id);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/cassandra-connector.bpmn")
+    @SuppressWarnings("unchecked")
+    void anEmptyResultRaisesABusinessErrorThatABoundaryEventCatches() {
+        java.util.UUID id = java.util.UUID.randomUUID();
+
+        ProcessInstance missing = start("guest-lookup", Map.of("bookingId", id));
+        assertThat(taskOf(missing)).isEqualTo("notFound");
+
+        ADMIN.execute("INSERT INTO " + KEYSPACE + ".bookings (id, guest) VALUES (" + id + ", 'bo')");
+        ProcessInstance found = start("guest-lookup", Map.of("bookingId", id));
+        assertThat(taskOf(found)).isEqualTo("found");
+        assertThat((Map<String, Object>) variable(found, "booking")).containsEntry("guest", "bo");
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/cassandra-connector.bpmn")
+    void theCursorOfOnePageIsTheInputOfTheNextAndSurvivesAsAProcessVariable() {
+        for (int id = 1; id <= 5; id++) {
+            ADMIN.execute("INSERT INTO " + KEYSPACE + ".paged_bookings (bucket, id) VALUES ('b', " + id + ")");
+        }
+        java.util.HashMap<String, Object> variables = new java.util.HashMap<>();
+        variables.put("cursor", null);
+        List<Integer> pageCounts = new java.util.ArrayList<>();
+        boolean more = true;
+        while (more) {
+            ProcessInstance page = start("paged-bookings", variables);
+            pageCounts.add((Integer) variable(page, "pageCount"));
+            more = (Boolean) variable(page, "more");
+            variables.put("cursor", variable(page, "cursor"));
+            assertThat(variables.get("cursor") != null).isEqualTo(more);
+        }
+
+        assertThat(pageCounts).containsExactly(2, 2, 1);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/cassandra-connector.bpmn")
+    void aFailedStatementFailsTheJobKeepsTheDriverExceptionAndEndsInAnIncident() {
+        ProcessInstance instance = start("cql-failure", Map.of());
+        String jobId = engine.getManagementService()
+                .createJobQuery()
+                .processInstanceId(instance.getId())
+                .singleResult()
+                .getId();
+
+        for (int attempt = 0; attempt < 3; attempt++) {
+            assertThatThrownBy(() -> engine.getManagementService().executeJob(jobId))
+                    .hasStackTraceContaining("cassandra-execute on connection 'default' failed (InvalidQueryException)")
+                    .hasStackTraceContaining("failed (InvalidQueryException)");
+        }
+
+        Job job = engine.getManagementService().createJobQuery().jobId(jobId).singleResult();
+        assertThat(job.getRetries()).isZero();
+        Incident incident = engine.getRuntimeService()
+                .createIncidentQuery()
+                .processInstanceId(instance.getId())
+                .singleResult();
+        assertThat(incident.getIncidentType()).isEqualTo("failedJob");
+        assertThat(incident.getIncidentMessage()).contains("cassandra-execute on connection 'default' failed");
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/cassandra-delegate.bpmn")
+    @SuppressWarnings("unchecked")
+    void everyDelegateRunsInAProcess() {
+        ProcessInstance instance = start(
+                "delegates",
+                Map.of(
+                        "entries",
+                        List.of(
+                                Map.of(
+                                        "statement",
+                                        "INSERT INTO delegate_rows (id, label) VALUES (:id, :label)",
+                                        "parameters",
+                                        Map.of("id", 1, "label", "first")),
+                                Map.of("statement", "DELETE FROM delegate_rows WHERE id = 99")),
+                        "claimParameters",
+                        Map.of("id", "c-1", "owner", "ann"),
+                        "updateParameters",
+                        Map.of("label", "second"),
+                        // read as the process variable of the same name by the select delegate
+                        "id",
+                        1));
+
+        assertThat(variable(instance, "batchApplied")).isEqualTo(true);
+        assertThat(variable(instance, "batchSize")).isEqualTo(2);
+        assertThat(variable(instance, "claimed")).isEqualTo(true);
+        assertThat(variable(instance, "claimedBy")).isNull();
+        assertThat(variable(instance, "updated")).isEqualTo(true);
+        assertThat((Map<String, Object>) variable(instance, "row"))
+                .containsEntry("id", 1)
+                .containsEntry("label", "second");
+        assertThat(variable(instance, "rowCount")).isEqualTo(1);
+        assertThat(variable(instance, "rowHasMore")).isEqualTo(false);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/cassandra-delegate.bpmn")
+    void aDelegateRefusesCqlTextBuiltFromProcessData() {
+        assertThatThrownBy(() -> start("delegate-computed-statement", Map.of("userInput", "x' OR id > 0 --")))
+                .isInstanceOf(CassandraConnectorException.class)
+                .hasMessageContaining("Field 'statement' must be literal CQL text, not an expression");
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/cassandra-delegate.bpmn")
+    void aDelegateWithAnOutputTheOperationDoesNotHaveFails() {
+        assertThatThrownBy(() -> start("delegate-bad-output", Map.of()))
+                .isInstanceOf(CassandraConnectorException.class)
+                .hasMessageContaining("cassandra-execute has no output 'result'; remove the field 'resultVariable'");
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/cassandra-delegate.bpmn")
+    void aDelegateMarkerWithoutAValueFailsAndNamesTheMarker() {
+        assertThatThrownBy(() -> start("delegate-missing-parameter", Map.of()))
+                .isInstanceOf(CassandraConnectorException.class)
+                .hasMessageContaining("Parameter 'id' (marker :id) has no value");
+    }
+}

@@ -1,0 +1,77 @@
+# Apache Cassandra connector - example
+
+A temperature sensor in a cold room sends a reading: the process looks the device up, claims the event so that a
+redelivered message is ignored, stores the reading in two query tables with one logged batch and raises an alert when
+the reading is above the device's limit, using `cassandra-select`, `cassandra-lwt` and `cassandra-batch`. The engine's
+own data lives in PostgreSQL, the sensor data in Cassandra.
+
+## What it shows
+
+- `cassandra-select` with `SINGLE_ROW` and `emptyResultErrorCode` (an unknown device is a business outcome caught by an
+  error boundary event, not an incident)
+- `cassandra-lwt` with `INSERT ... IF NOT EXISTS` as an idempotency guard: the event id is claimed once, and a
+  redelivery branches to "Duplicate ignored" without writing again
+- `cassandra-batch` writing the reading to a time series table and to a latest-value table together, with named
+  parameters taken from process variables
+- the connection configured with `operaton.extensions.connector.cassandra.connections.default.*`
+- bound parameters: values are typed bind values, never part of the CQL text
+
+## Process model
+
+![Sensor reading intake](src/main/resources/bpmn/sensor-reading-intake.png)
+
+Source: [`src/main/resources/bpmn/sensor-reading-intake.bpmn`](src/main/resources/bpmn/sensor-reading-intake.bpmn) (open
+it in bpmn.io or the Operaton Modeler). The model has full diagram information, so Cockpit also shows it. Reading
+received, *Look up device* (unknown device: Device rejected), *Claim event (once only)*, gateway *First delivery?* (no:
+Duplicate ignored), *Store reading*, gateway *Over limit?* (yes: Alert raised, no: Reading stored).
+
+## Prerequisites
+
+JDK 21, Docker.
+
+## Run it
+
+```bash
+cd connectors/cassandra                               # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL (engine) and Cassandra (sensors, schema from initdb/schema.cql)
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
+# Cockpit / Tasklist: http://localhost:8080 (demo / demo)
+```
+
+Cassandra needs about a minute to be ready; `--wait` waits for it and for the schema job. Credentials (throwaway):
+PostgreSQL `operaton` / `operaton` on port 5432. The local Cassandra has no authentication and listens on `127.0.0.1`
+port 9042 only; a shared cluster needs `username`, `password` and `tls: true` in `application.yaml`.
+
+## Walkthrough
+
+Start the process `sensor-reading-intake` in Tasklist ("Start process") with the variables `eventId` (string),
+`deviceId` (string), `ts` (string, ISO-8601 with an offset, for example `2026-12-24T10:15:30Z`) and `reading` (double).
+
+- `d-100` (cold room, limit 8.0) with `reading` 4.5: ends in "Reading stored"; `SELECT * FROM sensors.readings` and
+  `sensors.latest_readings` (`docker compose -f example/compose.yaml exec cassandra cqlsh`) show the reading.
+- `d-100` with `reading` 11.25: ends in "Alert raised" (the reading is stored as well).
+- `d-200` (boiler, limit 90.0) with `reading` 11.25: ends in "Reading stored".
+- The same `eventId` a second time: ends in "Duplicate ignored" and `readings` still has one row for it.
+- `d-999`: ends in "Device rejected"; the event is not claimed.
+
+## Retry safety
+
+The batch writes by primary key (`device_id`, `ts`), so running it again with the same inputs overwrites the same rows.
+The LWT claim is the guard for effects that are not idempotent: it runs before the writes, so a retry of the whole
+process for the same event ends in "Duplicate ignored". A claim whose process then fails before the batch leaves the
+event claimed without a stored reading; a design that must not lose the reading claims after the write instead, or
+claims with a status and updates it (`IF status = 'RECEIVED'`).
+
+## Test it
+
+```bash
+./mvnw verify                 # from connectors/cassandra: the extension's tests and the example's Testcontainers integration tests, Docker required
+```
+
+## What to look at
+
+[`sensor-reading-intake.bpmn`](src/main/resources/bpmn/sensor-reading-intake.bpmn) for the connector calls,
+[`application.yaml`](src/main/resources/application.yaml) for the connection, [`initdb/schema.cql`](initdb/schema.cql)
+for the schema and [`ExampleApplicationIT`](src/test/java/io/github/kthoms/operaton/connector/cassandra/example/ExampleApplicationIT.java)
+for the cases above.
