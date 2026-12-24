@@ -68,6 +68,21 @@ class InfluxdbAutoConfigurationTest {
     }
 
     @Test
+    void closingTheContextClosesThePlugin() {
+        InfluxdbPlugin[] plugin = new InfluxdbPlugin[1];
+        runner.withPropertyValues(CONNECTION).run(context -> {
+            assertThat(context).hasNotFailed();
+            plugin[0] = context.getBean(InfluxdbPlugin.class);
+            plugin[0].preInit(null);
+            assertThat(plugin[0].getRegistry()).isNotNull();
+        });
+        // the runner closed the context after the callback: Spring called close() on the plugin bean
+        assertThatThrownBy(plugin[0]::getRegistry)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("closed");
+    }
+
+    @Test
     void aUserBeanReplacesTheDefault() {
         runner.withUserConfiguration(UserPluginConfiguration.class).run(context -> {
             assertThat(context).hasNotFailed();

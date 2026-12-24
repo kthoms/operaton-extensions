@@ -41,9 +41,9 @@ plugin.setConnections(Map.of("default", plant));
 processEngineConfiguration.getProcessEnginePlugins().add(plugin);
 ```
 
-Call `plugin.close()` after closing the engine: it closes the HTTP clients and is idempotent. Spring Boot closes it with the context (also for the shared-engine subclass below, whose container closes it when the engine stops, or call it yourself).
+Call `plugin.close()` after closing the engine: it closes the HTTP clients and is idempotent. The engine never closes its plugins (`ProcessEnginePlugin` has only the `preInit`, `postInit` and `postProcessEngineBuild` hooks), so in a plain engine this call is yours to make.
 
-**Spring Boot**: the starter registers the plugin from the properties under [Configuration](#configuration). A missing or invalid connection stops the application at startup, naming the property.
+**Spring Boot**: the starter registers the plugin from the properties under [Configuration](#configuration). A missing or invalid connection stops the application at startup, naming the property. The plugin is a Spring bean, so Spring closes it, and with it the HTTP clients, when the application context closes.
 
 ```xml
 <dependency>
@@ -87,7 +87,7 @@ public class EnvInfluxdbPlugin extends InfluxdbPlugin {
 </plugin>
 ```
 
-This is covered by `InfluxdbSharedEnginePluginTest`.
+This is covered by `InfluxdbSharedEnginePluginTest`. A shared engine has no hook that closes the plugin when the engine stops: the HTTP clients stay open until the JVM exits (the JDK client holds no non-daemon thread), unless your own code calls `close()` on the plugin, which is the same instance the engine holds.
 
 ## Usage
 
@@ -288,7 +288,7 @@ Docker is needed for the integration tests and the example (InfluxDB and Postgre
 - **Plain JDK `HttpClient`, not `influxdb-client-java`:** the connector needs three endpoints. The official client is MIT licensed but pulls OkHttp, Okio, RxJava and Gson; the plain client keeps the dependency set to the engine's own, and gives exact control over body limits, one overall deadline, redirects and which text ends up in an error message.
 - **`params` via `extern`:** see "Flux injection" above; verified against a real 2.7 with a hostile value.
 - **`string-variable-limit` is engine-wide:** it describes one database column width (the engine's string variable column), which belongs to the engine and not to a connection, so it is one setting of the plugin for all connections.
-- **Plugin lifecycle:** the plugin owns its registry (created in `preInit`) and closes its HTTP clients in `close()`; Spring closes the plugin bean with the context. The delegates are instantiated by class name (`operaton:class`) and find the registry through the engine that runs the task, so no bean wiring is needed.
+- **Plugin lifecycle:** the plugin owns its registry (created in `preInit`) and closes its HTTP clients in `close()`; Spring closes the plugin bean with the context, a plain or shared engine does not close it (see Installation). The delegates are instantiated by class name (`operaton:class`) and find the registry through the engine that runs the task, so no bean wiring is needed.
 - **Named connections** (`connections.<name>.*`, default `default`) as the other multi-system connectors of this repository.
 - **No internal retries:** the engine's job retry is the retry; 429 and 5xx are marked retryable on the exception. A write is idempotent per series and timestamp, so a retry is safe when the points carry timestamps.
 - **Error messages carry only the status and a whitelisted InfluxDB error code** (`unauthorized`, `not found`, `request too large`, ...), never body text, token, URL or process values. Documented parameter names are part of the messages.

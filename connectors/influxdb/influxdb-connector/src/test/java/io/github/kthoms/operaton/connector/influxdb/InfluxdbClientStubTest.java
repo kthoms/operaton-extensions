@@ -37,6 +37,7 @@ class InfluxdbClientStubTest {
     private final CountDownLatch headersSent = new CountDownLatch(1);
     private ListAppender<ILoggingEvent> logs;
     private StubServer stub;
+    private final List<InfluxdbRegistry> registries = new java.util.ArrayList<>();
 
     @BeforeEach
     void captureLogs() {
@@ -49,8 +50,12 @@ class InfluxdbClientStubTest {
     void cleanUp() {
         release.countDown();
         ((Logger) LoggerFactory.getLogger(InfluxdbClient.class)).detachAppender(logs);
-        if (stub != null) {
-            stub.close();
+        try {
+            registries.forEach(InfluxdbRegistry::close);
+        } finally {
+            if (stub != null) {
+                stub.close();
+            }
         }
     }
 
@@ -62,7 +67,9 @@ class InfluxdbClientStubTest {
         instance.setOrg("my org");
         instance.setBucket("b/1");
         settings.accept(instance);
-        return new InfluxdbRegistry(Map.of("default", instance), 2000);
+        InfluxdbRegistry created = new InfluxdbRegistry(Map.of("default", instance), 2000);
+        registries.add(created);
+        return created;
     }
 
     private InfluxdbRegistry registry(StubServer server) {
@@ -437,13 +444,16 @@ class InfluxdbClientStubTest {
                     new StubServer(
                             exchange -> StubServer.reply(exchange, 200, "text/csv", c.csv() == null ? "" : c.csv())),
                     instance -> instance.setMaxResponseBytes(cap));
-            assertThatThrownBy(() -> registry.execute(c.operation(), c.input()))
-                    .isInstanceOf(InfluxdbException.class)
-                    .isNotInstanceOf(InfluxdbApiException.class)
-                    .satisfies(e -> assertThat(e.getMessage())
-                            .startsWith(c.id() + " on connection 'default': ")
-                            .hasSizeGreaterThan((c.id() + " on connection 'default': ").length()));
-            stub.close();
+            try {
+                assertThatThrownBy(() -> registry.execute(c.operation(), c.input()))
+                        .isInstanceOf(InfluxdbException.class)
+                        .isNotInstanceOf(InfluxdbApiException.class)
+                        .satisfies(e -> assertThat(e.getMessage())
+                                .startsWith(c.id() + " on connection 'default': ")
+                                .hasSizeGreaterThan((c.id() + " on connection 'default': ").length()));
+            } finally {
+                stub.close();
+            }
         }
     }
 

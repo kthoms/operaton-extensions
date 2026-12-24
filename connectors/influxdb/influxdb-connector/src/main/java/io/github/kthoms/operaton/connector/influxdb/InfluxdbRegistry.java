@@ -32,6 +32,13 @@ public final class InfluxdbRegistry {
     /** The name of the connection a call uses when it names none. */
     public static final String DEFAULT_CONNECTION = "default";
 
+    /** Test hook: how many clients were built and how many were closed by registries of this JVM. */
+    static final java.util.concurrent.atomic.AtomicInteger CLIENTS_BUILT =
+            new java.util.concurrent.atomic.AtomicInteger();
+
+    static final java.util.concurrent.atomic.AtomicInteger CLIENTS_CLOSED =
+            new java.util.concurrent.atomic.AtomicInteger();
+
     private final Map<String, InfluxdbClient> clients = new LinkedHashMap<>();
     private final int stringVariableLimit;
 
@@ -65,7 +72,10 @@ public final class InfluxdbRegistry {
             snapshots.put(name, snapshot);
         });
         try {
-            snapshots.forEach((name, snapshot) -> clients.put(name, new InfluxdbClient(name, snapshot)));
+            snapshots.forEach((name, snapshot) -> {
+                clients.put(name, new InfluxdbClient(name, snapshot));
+                CLIENTS_BUILT.incrementAndGet();
+            });
         } catch (RuntimeException e) {
             // a client that cannot be built (an unreadable CA file): close the ones built so far, then fail
             close();
@@ -113,7 +123,10 @@ public final class InfluxdbRegistry {
 
     /** Closes the HTTP client of every connection; a failure is logged and does not stop the others. */
     void close() {
-        clients.values().forEach(InfluxdbClient::close);
+        clients.values().forEach(client -> {
+            client.close();
+            CLIENTS_CLOSED.incrementAndGet();
+        });
     }
 
     /** The {@code string-variable-limit} of the configuration. */
