@@ -4,6 +4,10 @@
  */
 package io.github.kthoms.operaton.connector.azurestoragequeue;
 
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
+
 /** Reads what the connection needs to know from a storage account connection string. */
 final class ConnectionStrings {
 
@@ -16,11 +20,11 @@ final class ConnectionStrings {
      * @throws IllegalArgumentException when a setting occurs twice; the message names no key or value
      */
     static void requireUniqueSettings(String connectionString) {
-        java.util.Set<String> seen = new java.util.HashSet<>();
+        Set<String> seen = new HashSet<>();
         for (String raw : connectionString.split(";")) {
             String part = raw.trim();
             int equals = part.indexOf('=');
-            if (equals > 0 && !seen.add(part.substring(0, equals).trim().toLowerCase(java.util.Locale.ROOT))) {
+            if (equals > 0 && !seen.add(part.substring(0, equals).trim().toLowerCase(Locale.ROOT))) {
                 throw new IllegalArgumentException("a setting occurs more than once");
             }
         }

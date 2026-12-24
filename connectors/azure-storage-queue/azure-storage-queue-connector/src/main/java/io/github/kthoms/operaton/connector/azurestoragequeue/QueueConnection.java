@@ -24,6 +24,7 @@ import com.azure.storage.queue.models.SendMessageResult;
 import io.github.kthoms.operaton.connector.azurestoragequeue.internal.Failures;
 import io.github.kthoms.operaton.connector.azurestoragequeue.internal.QueueNames;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -36,6 +37,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -76,8 +78,7 @@ public final class QueueConnection implements AutoCloseable {
     /** The most distinct queue names one connection serves; names are a fixed set, not process data. */
     public static final int MAX_QUEUES = 256;
 
-    private final java.util.concurrent.atomic.AtomicInteger queueCount =
-            new java.util.concurrent.atomic.AtomicInteger();
+    private final AtomicInteger queueCount = new AtomicInteger();
     private volatile boolean closed;
     private final AtomicBoolean closeStarted = new AtomicBoolean();
     /** After-commit sends in flight, with the failure each is completed with when closing cuts it off. */
@@ -502,7 +503,7 @@ public final class QueueConnection implements AutoCloseable {
         }
     }
 
-    private static java.time.Instant instant(OffsetDateTime time) {
+    private static Instant instant(OffsetDateTime time) {
         return time == null ? null : time.toInstant();
     }
 

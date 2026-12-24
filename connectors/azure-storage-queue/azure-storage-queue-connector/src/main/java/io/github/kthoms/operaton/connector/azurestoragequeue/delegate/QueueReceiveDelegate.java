@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.azurestoragequeue.delegate;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import io.github.kthoms.operaton.connector.azurestoragequeue.AzureStorageQueueException;
 import io.github.kthoms.operaton.connector.azurestoragequeue.QueueConnectionRegistry;
 import io.github.kthoms.operaton.connector.azurestoragequeue.action.QueueMessage;
@@ -111,7 +112,7 @@ public class QueueReceiveDelegate extends AbstractQueueDelegate {
         } catch (AzureStorageQueueException e) {
             release(result);
             throw e;
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+        } catch (JsonProcessingException e) {
             release(result);
             // not chained: the message of the parser may quote the message text
             throw new AzureStorageQueueException(

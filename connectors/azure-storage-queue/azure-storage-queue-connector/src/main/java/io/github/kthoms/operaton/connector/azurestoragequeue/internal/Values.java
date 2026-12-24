@@ -8,6 +8,7 @@ import com.fasterxml.jackson.core.JsonLocation;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 
 /** Conversions between process values and text. Not API. */
 public final class Values {
@@ -54,7 +55,7 @@ public final class Values {
             return value.toString();
         }
         if (value instanceof byte[] bytes) {
-            return new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
+            return new String(bytes, StandardCharsets.UTF_8);
         }
         if (value.getClass().getName().startsWith("org.operaton.spin.")) {
             return value.toString();

@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.azurestoragequeue.delegate;
 
 import io.github.kthoms.operaton.connector.azurestoragequeue.QueueConnectionRegistry;
+import io.github.kthoms.operaton.connector.azurestoragequeue.internal.EngineContext;
 import io.github.kthoms.operaton.connector.azurestoragequeue.internal.Params;
 import java.util.HashMap;
 import java.util.List;
@@ -13,7 +14,6 @@ import java.util.Objects;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
-import org.operaton.bpm.engine.impl.context.Context;
 
 /**
  * Base of the delegates: reads the parameters of the operation from the <em>input parameters</em> of the service task
@@ -60,7 +60,13 @@ abstract class AbstractQueueDelegate implements JavaDelegate {
         QueueConnectionRegistry connections = registry != null ? registry : QueueConnectionRegistry.current();
         Object custom = execution.getVariableLocal(RESULT_PREFIX);
         String prefix = custom == null || custom.toString().isBlank() ? DEFAULT_PREFIX : custom.toString();
-        run(execution, connections, parameters, prefix, Context.getProcessEngineConfiguration());
+        run(
+                execution,
+                connections,
+                parameters,
+                prefix,
+                EngineContext.configuration(
+                        "No process engine configuration: the delegate must run inside a process engine command"));
     }
 
     static QueueConnectionRegistry require(QueueConnectionRegistry registry) {

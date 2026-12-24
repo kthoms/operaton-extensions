@@ -78,9 +78,8 @@ enum Operation {
         response.put("queue", result.queue());
         response.put("count", (long) maps.size());
         response.put("messages", maps);
-        // the first message's fields are always present, null for an empty queue (and for the pop receipt of a peek),
-        // so
-        // an output mapping never reads an unknown name
+        // the first message's fields are always present (null for an empty queue, and the pop receipt of a peek),
+        // so an output mapping never reads an unknown name
         QueueMessage first =
                 result.messages().isEmpty() ? null : result.messages().get(0);
         response.put("messageId", first == null ? null : first.messageId());
