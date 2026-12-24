@@ -55,10 +55,9 @@ class ScheduleEngineTest {
         return EngineSupport.variables(EngineSupport.scheduleInputs(), variables);
     }
 
-    private static ProcessInstance run(boolean connector, Map<String, Object> variables, Map<String, String> outputs) {
-        String key = !connector
-                ? "schedule-delegate"
-                : outputs.isEmpty() ? "schedule-connector" : "schedule-connector-outputs";
+    private static ProcessInstance run(boolean connector, Map<String, Object> variables, boolean withOutputs) {
+        String key =
+                !connector ? "schedule-delegate" : !withOutputs ? "schedule-connector" : "schedule-connector-outputs";
         return ProcessSupport.start(
                 engine.getProcessEngine(), ProcessSupport.deploy(engine.getProcessEngine(), key), variables);
     }
@@ -68,7 +67,7 @@ class ScheduleEngineTest {
         String name = LocalStackSupport.uniqueName("check");
         Map<String, Object> variables = variables(name, "IMMEDIATE");
 
-        ProcessInstance instance = run(false, variables, Map.of());
+        ProcessInstance instance = run(false, variables, false);
 
         GetScheduleResponse schedule = LocalStackSupport.scheduler().getSchedule(b -> b.name(name));
         Instant at = Instant.parse((String) variables.get("at"));
@@ -92,7 +91,7 @@ class ScheduleEngineTest {
         variables.put("group", group);
         variables.put("actionAfterCompletion", "NONE");
 
-        run(false, variables, Map.of());
+        run(false, variables, false);
 
         GetScheduleResponse schedule =
                 LocalStackSupport.scheduler().getSchedule(b -> b.name(name).groupName(group));
@@ -119,7 +118,7 @@ class ScheduleEngineTest {
     void immediateConnectorReturnsTheArn() {
         String name = LocalStackSupport.uniqueName("check-connector");
 
-        ProcessInstance instance = run(true, variables(name, "IMMEDIATE"), Map.of("arn", "${scheduleArn}"));
+        ProcessInstance instance = run(true, variables(name, "IMMEDIATE"), true);
 
         assertThat((String) ProcessSupport.variable(engine.getProcessEngine(), instance, "arn"))
                 .isEqualTo(LocalStackSupport.scheduler()
@@ -131,7 +130,7 @@ class ScheduleEngineTest {
     void afterCommitConnectorCreatesTheScheduleOnceTheTransactionCommitted() {
         String name = LocalStackSupport.uniqueName("check-after");
 
-        run(true, variables(name, "AFTER_COMMIT"), Map.of());
+        run(true, variables(name, "AFTER_COMMIT"), false);
 
         Awaitility.await().atMost(Duration.ofSeconds(30)).until(() -> exists(name));
     }
@@ -167,9 +166,9 @@ class ScheduleEngineTest {
     @Test
     void aScheduleThatExistsAlreadyFailsTheImmediateStepAndNamesTheCode() {
         String name = LocalStackSupport.uniqueName("check-twice");
-        run(false, variables(name, "IMMEDIATE"), Map.of());
+        run(false, variables(name, "IMMEDIATE"), false);
 
-        assertThatThrownBy(() -> run(false, variables(name, "IMMEDIATE"), Map.of()))
+        assertThatThrownBy(() -> run(false, variables(name, "IMMEDIATE"), false))
                 .hasMessageContaining("CreateSchedule failed")
                 .hasMessageContaining("exists already")
                 .hasMessageContaining("ConflictException");
@@ -177,7 +176,7 @@ class ScheduleEngineTest {
 
     @Test
     void aBadNameFailsBeforeTheCallWithoutQuotingIt() {
-        assertThatThrownBy(() -> run(false, variables("bad name with spaces secret-value-9", "IMMEDIATE"), Map.of()))
+        assertThatThrownBy(() -> run(false, variables("bad name with spaces secret-value-9", "IMMEDIATE"), false))
                 .hasMessageContaining("the schedule name must be 1 to 64 characters")
                 .hasMessageNotContaining("secret-value-9");
     }

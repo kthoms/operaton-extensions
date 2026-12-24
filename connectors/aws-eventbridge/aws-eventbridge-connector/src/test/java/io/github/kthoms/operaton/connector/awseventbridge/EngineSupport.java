@@ -14,7 +14,7 @@ import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguratio
 import org.operaton.bpm.engine.test.junit5.ProcessEngineExtension;
 import org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin;
 
-/** An embedded engine (H2) with the connect plugin and the given EventBridge plugin; process models as text. */
+/** An embedded engine (H2) with the connect plugin and the given EventBridge plugin; process models from src/test/resources/bpmn (see ProcessSupport). */
 public final class EngineSupport {
 
     private EngineSupport() {}

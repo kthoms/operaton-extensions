@@ -86,7 +86,7 @@ class RedactedCauseTest {
                 new Path("params instant", v -> execute(putEvents("time", HOSTILE))),
                 new Path("values detail as JSON", v -> execute(putEvents("detail", Map.of(HOSTILE, new Object())))),
                 new Path("json not an object", v -> Json.requireObject("{\"" + HOSTILE + "\": ", 4, "detail")),
-                new Path("event batch", v -> execute(Map.of("source", "s", "detailType", "t", "detail", ""))),
+                new Path("event batch", v -> execute(Map.of("source", HOSTILE, "detailType", HOSTILE, "detail", ""))),
                 new Path("putEvents answer", v -> hostileAnswer(new Reply(400, "HOSTILE-<script>", hostileBody()))),
                 new Path("putEvents answer without JSON", v -> hostileAnswer(new Reply(200, null, HOSTILE))),
                 new Path(
@@ -152,5 +152,48 @@ class RedactedCauseTest {
         assertThat(redacted.getCause().getMessage()).isEqualTo("java.lang.IllegalArgumentException");
         assertThat(redacted.getStackTrace()).isEqualTo(original.getStackTrace());
         assertThat(List.of(trace(redacted))).noneMatch(t -> t.contains("HOSTILE"));
+    }
+
+    @Test
+    void aSuppressedExceptionIsNotCopied() {
+        Exception original = new IllegalStateException("outer");
+        original.addSuppressed(new IllegalArgumentException(HOSTILE));
+
+        var redacted = io.github.kthoms.operaton.connector.awseventbridge.internal.RedactedCause.of(original);
+
+        assertThat(redacted.getSuppressed()).isEmpty();
+        assertThat(trace(redacted)).doesNotContain("HOSTILE");
+    }
+
+    @Test
+    void aCycleInTheCauseChainEndsCleanly() {
+        Exception a = new IllegalStateException(HOSTILE);
+        Exception b = new IllegalArgumentException(HOSTILE);
+        a.initCause(b);
+        b.initCause(a);
+
+        var redacted = io.github.kthoms.operaton.connector.awseventbridge.internal.RedactedCause.of(a);
+
+        assertThat(redacted.getMessage()).isEqualTo("java.lang.IllegalStateException");
+        assertThat(redacted.getCause().getMessage()).isEqualTo("java.lang.IllegalArgumentException");
+        assertThat(redacted.getCause().getCause()).isNull();
+        assertThat(trace(redacted)).doesNotContain("HOSTILE");
+    }
+
+    @Test
+    void aVeryDeepCauseChainIsCutWithoutAStackOverflow() {
+        Throwable deepest = new IllegalStateException(HOSTILE);
+        for (int i = 0; i < 10_000; i++) {
+            deepest = new IllegalStateException(HOSTILE, deepest);
+        }
+
+        var redacted = io.github.kthoms.operaton.connector.awseventbridge.internal.RedactedCause.of(deepest);
+
+        int links = 0;
+        for (Throwable t = redacted; t != null; t = t.getCause()) {
+            links++;
+        }
+        assertThat(links).isEqualTo(16);
+        assertThat(trace(redacted)).doesNotContain("HOSTILE");
     }
 }

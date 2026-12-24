@@ -26,6 +26,8 @@ import org.operaton.bpm.engine.ProcessEngineException;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.variable.Variables;
 import org.operaton.bpm.engine.variable.value.ObjectValue;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Turns text into variable values the engine can store: the one place every String variable the
@@ -43,6 +45,8 @@ import org.operaton.bpm.engine.variable.value.ObjectValue;
  * ported it from CIB seven's {@code AgentResponseImpl}.
  */
 public final class LongText {
+
+    private static final Logger LOG = LoggerFactory.getLogger(LongText.class);
 
     /** Default longest string stored as a string variable: the width of the text column on Oracle. */
     public static final int DEFAULT_STRING_VARIABLE_LIMIT = 2000;
@@ -131,7 +135,7 @@ public final class LongText {
                 throw new AwsEventbridgeException(refusal);
             }
         } catch (ProcessEngineException e) {
-            throw new AwsEventbridgeException(refusal, e);
+            throw new AwsEventbridgeException(refusal, RedactedCause.of(e));
         }
     }
 
@@ -149,6 +153,9 @@ public final class LongText {
         try {
             return configuration.getVariableSerializers().findSerializerForValue(probe) != null;
         } catch (ProcessEngineException e) {
+            // the engine answers "no serializer for this data format" with an exception: that is the answer false, not
+            // an error
+            LOG.debug("no serializer for the JSON data format: {}", e.getClass().getName());
             return false;
         }
     }
@@ -163,7 +170,7 @@ public final class LongText {
                 throw new AwsEventbridgeException(missingSerializer(what));
             }
         } catch (ProcessEngineException e) {
-            throw new AwsEventbridgeException(missingSerializer(what), e);
+            throw new AwsEventbridgeException(missingSerializer(what), RedactedCause.of(e));
         }
     }
 

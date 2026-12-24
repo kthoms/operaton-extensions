@@ -155,7 +155,7 @@ public final class EventSender implements AutoCloseable {
                 report(new AwsDeliveryException(
                         work.description() + " failed with an unexpected "
                                 + e.getClass().getSimpleName(),
-                        e));
+                        Remote.redacted(e)));
             }
         }
 

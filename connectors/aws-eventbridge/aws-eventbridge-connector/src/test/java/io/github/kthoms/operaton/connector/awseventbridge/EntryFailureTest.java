@@ -17,7 +17,9 @@ import io.github.kthoms.operaton.connector.awseventbridge.outbound.PutEventsActi
 import io.github.kthoms.operaton.connector.awseventbridge.outbound.PutEventsResult;
 import io.github.kthoms.operaton.connector.awseventbridge.outbound.Sleeper;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
@@ -294,6 +296,36 @@ class EntryFailureTest {
                     .isInstanceOf(AwsDeliveryException.class)
                     .hasMessageContaining("interrupted");
             assertThat(Thread.interrupted()).isTrue();
+        }
+    }
+
+    @Test
+    void timeAndTraceHeaderReachTheRequestOfTheService() {
+        try (StubEventbridge stub = new StubEventbridge();
+                AwsEventbridgeRegistry registry = new AwsEventbridgeRegistry(stub.config())) {
+            stub.entries("id-0");
+            Instant time = Instant.parse("2026-03-01T10:15:30Z");
+
+            io.github.kthoms.operaton.connector.awseventbridge.outbound.PutEventsAction.execute(
+                    registry,
+                    new LinkedHashMap<>(Map.of(
+                            "source",
+                            "s",
+                            "detailType",
+                            "t",
+                            "detail",
+                            "{}",
+                            "time",
+                            time.toString(),
+                            "traceHeader",
+                            "Root=1-67891233-abcdef012345678912345678",
+                            "deliveryMode",
+                            "IMMEDIATE")),
+                    true);
+
+            JsonNode entry = stub.requests().get(0).get("Entries").get(0);
+            assertThat(entry.get("TraceHeader").asText()).isEqualTo("Root=1-67891233-abcdef012345678912345678");
+            assertThat(entry.get("Time").asDouble()).isEqualTo((double) time.getEpochSecond());
         }
     }
 }

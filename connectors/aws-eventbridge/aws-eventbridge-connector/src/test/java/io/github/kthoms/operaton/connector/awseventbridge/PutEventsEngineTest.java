@@ -10,7 +10,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,10 +45,10 @@ class PutEventsEngineTest {
         return EngineSupport.variables(EngineSupport.putEventsInputs(), variables);
     }
 
-    private static ProcessInstance run(boolean connector, Map<String, Object> variables, Map<String, String> outputs) {
+    private static ProcessInstance run(boolean connector, Map<String, Object> variables, boolean withOutputs) {
         String key = !connector
                 ? "put-events-delegate"
-                : outputs.isEmpty() ? "put-events-connector" : "put-events-connector-outputs";
+                : !withOutputs ? "put-events-connector" : "put-events-connector-outputs";
         return ProcessSupport.start(
                 engine.getProcessEngine(), ProcessSupport.deploy(engine.getProcessEngine(), key), variables);
     }
@@ -59,7 +58,7 @@ class PutEventsEngineTest {
         String bus = LocalStackSupport.createBus("orders");
         String sink = LocalStackSupport.routeToQueue(bus);
 
-        run(true, order(bus, "AFTER_COMMIT"), Map.of());
+        run(true, order(bus, "AFTER_COMMIT"), false);
 
         JsonNode event = JSON.readTree(LocalStackSupport.drain(sink, 1).get(0));
         assertThat(event.get("source").asText()).isEqualTo("com.example.orders");
@@ -74,7 +73,7 @@ class PutEventsEngineTest {
         String bus = LocalStackSupport.createBus("orders-delegate");
         String sink = LocalStackSupport.routeToQueue(bus);
 
-        run(false, order(bus, null), Map.of());
+        run(false, order(bus, null), false);
 
         JsonNode event = JSON.readTree(LocalStackSupport.drain(sink, 1).get(0));
         assertThat(event.get("detail-type").asText()).isEqualTo("OrderShipped");
@@ -114,7 +113,7 @@ class PutEventsEngineTest {
                         Map.of("eventBus", bus, "source", "s1", "detailType", "first", "detail", Map.of("n", 1)),
                         Map.of("eventBus", bus, "source", "s2", "detailType", "second", "detail", "{\"n\":2}")));
 
-        ProcessInstance instance = run(true, variables, Map.of("ids", "${eventIds}", "failed", "${failedEntryCount}"));
+        ProcessInstance instance = run(true, variables, true);
 
         assertThat((List<?>) ProcessSupport.variable(engine.getProcessEngine(), instance, "ids"))
                 .hasSize(2)
@@ -131,7 +130,7 @@ class PutEventsEngineTest {
         LocalStackSupport.routeToQueue(bus);
         Map<String, Object> variables = order(bus, "IMMEDIATE");
 
-        ProcessInstance instance = run(false, variables, Map.of());
+        ProcessInstance instance = run(false, variables, false);
 
         String ids = (String) ProcessSupport.variable(engine.getProcessEngine(), instance, "eventbridgeEventIds");
         assertThat(JSON.readTree(ids)).hasSize(1);
@@ -149,40 +148,10 @@ class PutEventsEngineTest {
         Map<String, Object> variables = order(bus, "IMMEDIATE");
         variables.put("time", "2026-03-01T10:15:30Z");
 
-        run(true, variables, Map.of());
+        run(true, variables, false);
 
         JsonNode event = JSON.readTree(LocalStackSupport.drain(sink, 1).get(0));
         assertThat(event.get("time").asText()).startsWith("2026-03-01T10:15:30");
-    }
-
-    @Test
-    void timeAndTraceHeaderReachTheRequestOfTheService() {
-        try (StubEventbridge stub = new StubEventbridge();
-                AwsEventbridgeRegistry registry = new AwsEventbridgeRegistry(stub.config())) {
-            stub.entries("id-0");
-            Instant time = Instant.parse("2026-03-01T10:15:30Z");
-
-            io.github.kthoms.operaton.connector.awseventbridge.outbound.PutEventsAction.execute(
-                    registry,
-                    new LinkedHashMap<>(Map.of(
-                            "source",
-                            "s",
-                            "detailType",
-                            "t",
-                            "detail",
-                            "{}",
-                            "time",
-                            time.toString(),
-                            "traceHeader",
-                            "Root=1-67891233-abcdef012345678912345678",
-                            "deliveryMode",
-                            "IMMEDIATE")),
-                    true);
-
-            JsonNode entry = stub.requests().get(0).get("Entries").get(0);
-            assertThat(entry.get("TraceHeader").asText()).isEqualTo("Root=1-67891233-abcdef012345678912345678");
-            assertThat(entry.get("Time").asDouble()).isEqualTo((double) time.getEpochSecond());
-        }
     }
 
     @Test
@@ -229,7 +198,7 @@ class PutEventsEngineTest {
         Map<String, Object> variables = order(bus, "AFTER_COMMIT");
         variables.put("detail", "{not json secret-value-123");
 
-        assertThatThrownBy(() -> run(true, variables, Map.of()))
+        assertThatThrownBy(() -> run(true, variables, false))
                 .hasMessageContaining("the detail of event 0 is not valid JSON")
                 .hasMessageNotContaining("secret-value-123");
     }
