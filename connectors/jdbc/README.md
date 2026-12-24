@@ -207,7 +207,7 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 |---|---|
 | 2.0 | 2.0.0 |
 | 2.1 | 2.1.6 |
-| 2.2 | 2.2.2 |
+| 2.2 | 2.2.3 |
 
 ## Example
 
