@@ -1,4 +1,4 @@
-org.camunda.bpm.engine.impl.event.CompensationEventHandler 3
+org.camunda.bpm.engine.impl.event.CompensationEventHandler 1
 org.camunda.bpm.engine.rest.security.auth.AuthenticationProvider 3
 org.camunda.bpm.engine.rest.security.auth.AuthenticationResult 8
 org.camunda.bpm.engine.rest.security.auth.impl.ContainerBasedAuthenticationProvider 2

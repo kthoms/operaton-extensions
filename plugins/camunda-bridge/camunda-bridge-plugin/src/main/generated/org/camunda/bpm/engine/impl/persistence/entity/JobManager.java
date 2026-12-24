@@ -68,6 +68,14 @@ public class JobManager extends AbstractManager {
         throw NotImplemented.of(JobManager.class, "findNextJobsToExecute");
     }
 
+    public List<TimerEntity> findTimersByExecutionId(String executionId) {
+        throw NotImplemented.of(JobManager.class, "findTimersByExecutionId");
+    }
+
+    public List<TimerEntity> findUnlockedTimersByDuedate(Date duedate, Page page) {
+        throw NotImplemented.of(JobManager.class, "findUnlockedTimersByDuedate");
+    }
+
     protected void hintJobExecutor(JobEntity job) {
         throw NotImplemented.of(JobManager.class, "hintJobExecutor");
     }
@@ -94,6 +102,10 @@ public class JobManager extends AbstractManager {
 
     public void reschedule(JobEntity jobEntity, Date newDuedate) {
         throw NotImplemented.of(JobManager.class, "reschedule");
+    }
+
+    public void schedule(TimerEntity timer) {
+        throw NotImplemented.of(JobManager.class, "schedule");
     }
 
     public void send(MessageEntity message) {

@@ -142,6 +142,34 @@ class MainTest {
     }
 
     @Test
+    void ignoreReferencesTakesOneMemberAndKeepsTheTypeAndItsOtherMembers() throws Exception {
+        Path work = TestSupport.workDir("main-ignored-member");
+        List<String> args = TestSupport.apiArgs(work);
+        // one member the foreign jar lacks is skipped, the type TaskService stays referenced (and generated)
+        TestSupport.write(
+                work.resolve("references.txt"), TestSupport.REFERENCES + "fixture.foreign.api.TaskService#nope()V\n");
+        args.addAll(List.of("--ignore-references", "fixture.foreign.api.TaskService#nope()V"));
+        TestSupport.Result result = TestSupport.run(work, args);
+        assertThat(result.exitCode()).as(result.stderr()).isZero();
+        assertThat(Files.readString(work.resolve("gen/bridge-ignored-references.txt")))
+                .isEqualTo("fixture.foreign.api.TaskService 1\n");
+        assertThat(result.outDir().resolve("fixture/foreign/api/TaskService.java"))
+                .exists();
+
+        // another missing member of the same type still fails
+        Path other = TestSupport.workDir("main-ignored-member-other");
+        List<String> otherArgs = TestSupport.apiArgs(other);
+        TestSupport.write(
+                other.resolve("references.txt"),
+                TestSupport.REFERENCES
+                        + "fixture.foreign.api.TaskService#nope()V\nfixture.foreign.api.TaskService#nope2()V\n");
+        otherArgs.addAll(List.of("--ignore-references", "fixture.foreign.api.TaskService#nope()V"));
+        TestSupport.Result failing = TestSupport.run(other, otherArgs);
+        assertThat(failing.exitCode()).isEqualTo(1);
+        assertThat(failing.stderr()).contains("TaskService#nope2()V").doesNotContain("#nope()V");
+    }
+
+    @Test
     void skeletonOutReceivesTheSkeletonsAndKeepsEditedOnes() throws Exception {
         Path work = TestSupport.workDir("main-skeleton-out");
         List<String> args = TestSupport.apiArgs(work);

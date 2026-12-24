@@ -13,9 +13,20 @@
 # The drift test generatedSourcesAreUpToDate runs this script with GEN_CLASSPATH, GEN_JAVA, GEN_INPUT, GEN_OUT,
 # GEN_SKELETON_OUT and GEN_META_OUT set (no Maven call), so both use the same generator arguments.
 #
-# --ignore-references skips what other modules cover: engine-spring and the Spring Boot starter (Tasks 10, 11) and the
-# test support (Task 8); the skipped owners are listed in bridge-ignored-references.txt. camunda-connect-core (the
-# connect module's library, Task 6) is a --library: the engine API's references to it are checked, not skipped.
+# --ignore-references skips what other modules cover or what the bridge cannot back; the skipped owners are listed in
+# bridge-ignored-references.txt:
+#   engine.spring.**, bpm.spring.boot.**   engine-spring and the Spring Boot starter (Tasks 3 and 4)
+#   engine.test.**                         the test support (Tasks 3 and 8)
+#   engine.rest.**, bpm.webapp.**          Camunda REST and webapp classes, used only by camunda-platform-7-keycloak-jwt; the
+#                                          bridge cannot provide them, Task 10 decides (expected-failure test or exception)
+#   spin.plugin.**                         camunda-engine-plugin-spin (SpinValues, JsonValue), used only by
+#                                          bpmn-driven-testing-impl; Task 8 decides
+#   CompensationEventHandler#handleEvent   the 5-argument form process-test-coverage 3.0.1 (built on Camunda 7.20) uses;
+#                                          Camunda 7.24 has six arguments, so on real Camunda 7.24 that override is dead too.
+#                                          Only this member is skipped: the type exists in the bridge (the coverage jar
+#                                          subclasses it); Task 9 states the consequence for compensation coverage.
+# camunda-connect-core, the external task client and the spin core/jackson jars are --library: standalone libraries on the
+# class path as released; the engine API's references to them are checked, not skipped.
 set -euo pipefail
 
 BRIDGE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -59,7 +70,8 @@ done
     --references "$BRIDGE/foreign-references.txt" \
     --ignore-references 'org.camunda.bpm.engine.spring.**' 'org.camunda.bpm.engine.test.**' \
         'org.camunda.bpm.spring.boot.**' 'org.camunda.bpm.engine.rest.**' 'org.camunda.bpm.webapp.**' \
-        'org.camunda.spin.plugin.**' 'org.camunda.bpm.engine.impl.event.CompensationEventHandler' \
+        'org.camunda.spin.plugin.**' \
+        'org.camunda.bpm.engine.impl.event.CompensationEventHandler#handleEvent(Lorg/camunda/bpm/engine/impl/persistence/entity/EventSubscriptionEntity;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/String;Lorg/camunda/bpm/engine/impl/interceptor/CommandContext;)V' \
     --header "$BRIDGE/bridge-header.txt" \
     --core-package io.github.kthoms.operaton.plugin.camundabridge.core \
     --out "$OUT" \
