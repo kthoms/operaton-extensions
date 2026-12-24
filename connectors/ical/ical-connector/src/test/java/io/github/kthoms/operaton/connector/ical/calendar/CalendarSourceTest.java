@@ -246,6 +246,21 @@ class CalendarSourceTest {
     }
 
     @Test
+    void anInvalidUrlFailsWhenTheSourceIsCreatedNamingTheSourceButNotTheUrl() {
+        assertThatThrownBy(() -> new CalendarSource("team", "http://[bad-urlsecret", null, null, null))
+                .isInstanceOf(IcalOperationException.class)
+                .hasMessageContaining("'team'")
+                .hasMessageNotContaining("urlsecret")
+                .satisfies(e -> assertThat(e.getCause()).isInstanceOf(IcalOperationException.LibraryFailure.class))
+                .satisfies(e -> assertThat(org.apache.commons.lang3.exception.ExceptionUtils.getStackTrace(e))
+                        .doesNotContain("urlsecret"));
+        assertThat(new CalendarSource("ok", "https://calendar.example.com/t.ics?key=urlsecret", null, null, null)
+                        .toString())
+                .contains("host=calendar.example.com")
+                .doesNotContain("urlsecret");
+    }
+
+    @Test
     void onlyRealLoopbackNamesCountAsLoopback() {
         assertThat(HostPolicy.isLoopback("localhost")).isTrue();
         assertThat(HostPolicy.isLoopback("LOCALHOST")).isTrue();

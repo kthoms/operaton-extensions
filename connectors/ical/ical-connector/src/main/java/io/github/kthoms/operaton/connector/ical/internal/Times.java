@@ -35,7 +35,8 @@ public final class Times {
             return ZoneId.of(value.trim());
         } catch (DateTimeException e) {
             throw new IcalOperationException(
-                    "Parameter '%s' is not a time zone id such as Europe/Berlin or UTC".formatted(name), e);
+                    "Parameter '%s' is not a time zone id such as Europe/Berlin or UTC".formatted(name),
+                    new IcalOperationException.LibraryFailure(e));
         }
     }
 
@@ -92,7 +93,7 @@ public final class Times {
                     "Parameter '%s' is not an ISO-8601 date (2026-03-05) or date-time (2026-03-05T09:00:00,"
                                     .formatted(name)
                             + " 2026-03-05T09:00:00Z or 2026-03-05T09:00:00+01:00)",
-                    e);
+                    new IcalOperationException.LibraryFailure(e));
         }
     }
 

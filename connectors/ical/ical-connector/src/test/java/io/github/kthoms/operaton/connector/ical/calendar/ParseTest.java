@@ -309,6 +309,26 @@ class ParseTest {
                 .satisfies(e -> assertThat(e.toString()).doesNotContain("Secret-Olympus"));
     }
 
+    @Test
+    void aSequenceThatIsNoIntegerFailsWithoutTheValueInTheStackTrace() {
+        String ics = calendar(lines(event("seq@example.com", "DTSTART:20260306T100000Z", "SEQUENCE:marker-hunter2")));
+
+        assertThatThrownBy(() -> parse(ics))
+                .isInstanceOf(IcalOperationException.class)
+                .satisfies(e -> assertThat(e.getCause()).isInstanceOf(IcalOperationException.LibraryFailure.class))
+                .satisfies(e -> assertThat(org.apache.commons.lang3.exception.ExceptionUtils.getStackTrace(e))
+                        .doesNotContain("hunter2"));
+    }
+
+    @Test
+    void aDurationThatOverflowsTheStartFailsWithoutAnythingButTheClassOfTheCause() {
+        String ics = calendar(lines(event("dur@example.com", "DTSTART:99991231T000000Z", "DURATION:P999999999W")));
+
+        assertThatThrownBy(() -> parse(ics))
+                .isInstanceOf(IcalOperationException.class)
+                .satisfies(e -> assertThat(e.getCause()).isInstanceOf(IcalOperationException.LibraryFailure.class));
+    }
+
     private static Settings withMaxEvents(int maxEvents) {
         Settings d = Settings.defaults();
         return new Settings(

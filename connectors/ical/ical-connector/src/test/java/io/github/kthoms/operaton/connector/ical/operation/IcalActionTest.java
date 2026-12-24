@@ -212,6 +212,80 @@ class IcalActionTest {
     }
 
     @Test
+    void aRecurrenceWithALineBreakIsRefusedLikeASummary() {
+        Map<String, Object> base = params(
+                "operation",
+                "CREATE_EVENT",
+                "summary",
+                "Hi",
+                "start",
+                "2026-03-02T09:00:00Z",
+                "duration",
+                "PT1H",
+                "organizer",
+                "bob@example.com");
+
+        for (String rule : List.of("FREQ=DAILY\r\nATTENDEE:mailto:evil@example.com", "FREQ=DAILY\nX-A:b")) {
+            assertThatThrownBy(() -> run(withEntry(base, "recurrence", rule)))
+                    .isInstanceOf(IcalOperationException.class)
+                    .hasMessageContaining("'recurrence'")
+                    .hasMessageContaining("no control characters");
+        }
+    }
+
+    @Test
+    void anAttendeeKeyFromProcessDataIsCutAndCleanedBeforeItIsEchoed() {
+        Map<String, Object> base = params(
+                "operation",
+                "CREATE_EVENT",
+                "summary",
+                "Hi",
+                "start",
+                "2026-03-02T09:00:00Z",
+                "duration",
+                "PT1H",
+                "method",
+                "REQUEST",
+                "organizer",
+                "bob@example.com");
+        String key = "bad\nkey" + "k".repeat(500);
+
+        assertThatThrownBy(() -> run(withEntry(base, "attendees", List.of(Map.of(key, "x@example.com")))))
+                .isInstanceOf(IcalOperationException.class)
+                .hasMessageContaining("unknown key 'bad?key")
+                .satisfies(e -> assertThat(e.getMessage()).hasSizeLessThan(200).doesNotContain("\n"));
+    }
+
+    @Test
+    void parameterValuesNeverReachTheStackTraceThroughACause() {
+        Map<String, Object> base =
+                params("operation", "CREATE_EVENT", "summary", "Hi", "start", "2026-03-02T09:00:00Z");
+        List<Map<String, Object>> hostile = List.of(
+                withEntry(base, "duration", "PT-marker-hunter2"),
+                withEntry(base, "sequence", "marker-hunter2"),
+                withEntry(withEntry(base, "duration", "PT1H"), "timeZone", "marker/hunter2"),
+                withEntry(withEntry(base, "duration", "PT1H"), "start", "marker-hunter2"),
+                params(
+                        "operation",
+                        "FREE_BUSY",
+                        "document",
+                        ICS,
+                        "from",
+                        "2026-03-02T00:00:00Z",
+                        "to",
+                        "2026-03-03T00:00:00Z",
+                        "workdayStart",
+                        "marker-hunter2"));
+
+        for (Map<String, Object> parameters : hostile) {
+            assertThatThrownBy(() -> run(parameters))
+                    .isInstanceOf(IcalOperationException.class)
+                    .satisfies(e -> assertThat(org.apache.commons.lang3.exception.ExceptionUtils.getStackTrace(e))
+                            .doesNotContain("hunter2"));
+        }
+    }
+
+    @Test
     void attendeesCanBeAListOfAddressesMapsOrACommaSeparatedString() {
         Map<String, Object> base = params(
                 "operation",

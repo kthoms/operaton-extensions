@@ -141,6 +141,25 @@ class MeetingSchedulingIT {
                 .contains("mailto:bob@example.test")
                 .contains("mailto:carol@example.test")
                 .contains("UID:" + runtimeService.getVariable(instance.getId(), "invitationUid"));
+
+        // the person sends the invitation and completes the task: the process ends in "Invitation sent"
+        taskService.complete(taskService
+                .createTaskQuery()
+                .processInstanceId(instance.getId())
+                .singleResult()
+                .getId());
+        assertThat(historyService
+                        .createHistoricActivityInstanceQuery()
+                        .processInstanceId(instance.getId())
+                        .activityId("endSent")
+                        .finished()
+                        .count())
+                .isEqualTo(1);
+        assertThat(runtimeService
+                        .createProcessInstanceQuery()
+                        .processInstanceId(instance.getId())
+                        .count())
+                .isZero();
     }
 
     @Test

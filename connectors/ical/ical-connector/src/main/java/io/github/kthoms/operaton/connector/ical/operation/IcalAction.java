@@ -46,8 +46,9 @@ import org.operaton.bpm.engine.variable.value.FileValue;
  *       that zone with its VTIMEZONE; default UTC); {@value #LOCATION}; {@value #DESCRIPTION}; {@value #UID} (default
  *       a random UID; required for {@code CANCEL}); {@value #SEQUENCE} (default 0; required for {@code CANCEL});
  *       {@value #STATUS} ({@code CONFIRMED}, {@code TENTATIVE} or {@code CANCELLED}); {@value #METHOD}
- *       ({@code PUBLISH}, the default, {@code REQUEST} or {@code CANCEL}; the last two need {@value #ORGANIZER} and
- *       {@value #ATTENDEES}, which {@code PUBLISH} does not allow); {@value #ORGANIZER} (an e-mail address) and
+ *       ({@code PUBLISH}, the default, {@code REQUEST} or {@code CANCEL}; every method needs {@value #ORGANIZER},
+ *       {@code REQUEST} and {@code CANCEL} also need {@value #ATTENDEES}, which {@code PUBLISH} does not allow);
+ *       {@value #ORGANIZER} (an e-mail address) and
  *       {@value #ORGANIZER_NAME}; {@value #ATTENDEES} (a list of e-mail addresses or maps with the keys {@code email},
  *       {@code name}, {@code role} and {@code rsvp}, or a comma-separated string of addresses); {@value #RECURRENCE}
  *       (an RRULE value such as {@code FREQ=WEEKLY;COUNT=10}); {@value #EXCEPTION_DATES} (dates or date-times of the
@@ -426,7 +427,8 @@ public final class IcalAction {
                 return Duration.parse(text.toString().trim());
             } catch (DateTimeParseException e) {
                 throw new IcalOperationException(
-                        "Parameter '%s' is not an ISO-8601 duration such as PT1H or P2D".formatted(name), e);
+                        "Parameter '%s' is not an ISO-8601 duration such as PT1H or P2D".formatted(name),
+                        new IcalOperationException.LibraryFailure(e));
             }
         }
         throw new IcalOperationException("Parameter '%s' must be an ISO-8601 duration string, got %s"
@@ -461,7 +463,9 @@ public final class IcalAction {
         try {
             return LocalTime.parse(text.trim());
         } catch (DateTimeParseException e) {
-            throw new IcalOperationException("Parameter '%s' is not a local time such as 09:00".formatted(name), e);
+            throw new IcalOperationException(
+                    "Parameter '%s' is not a local time such as 09:00".formatted(name),
+                    new IcalOperationException.LibraryFailure(e));
         }
     }
 
@@ -515,7 +519,9 @@ public final class IcalAction {
                 for (Object key : map.keySet()) {
                     if (!Set.of("email", "name", "role", "rsvp").contains(String.valueOf(key))) {
                         throw new IcalOperationException(
-                                "An attendee has the unknown key '%s'; known: email, name, role, rsvp".formatted(key));
+                                "An attendee has the unknown key '%s'; known: email, name, role, rsvp"
+                                        .formatted(io.github.kthoms.operaton.connector.ical.internal.Values.printable(
+                                                key)));
                     }
                 }
                 Object email = map.get("email");

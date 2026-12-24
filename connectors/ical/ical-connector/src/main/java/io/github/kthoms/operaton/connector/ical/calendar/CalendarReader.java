@@ -8,7 +8,6 @@ import io.github.kthoms.operaton.connector.ical.internal.Times;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.DateTimeException;
 import java.time.LocalDate;
@@ -264,7 +263,8 @@ final class CalendarReader {
                 sequence = Integer.valueOf(sequenceText.trim());
             } catch (NumberFormatException e) {
                 throw new IcalOperationException(
-                        "The event '%s' has a SEQUENCE that is not an integer".formatted(label(uid)), e);
+                        "The event '%s' has a SEQUENCE that is not an integer".formatted(label(uid)),
+                        new IcalOperationException.LibraryFailure(e));
             }
         }
         return new Event(
@@ -320,7 +320,7 @@ final class CalendarReader {
             throw new IcalOperationException(
                     "The end of the event '%s' cannot be calculated from its DTSTART and DURATION"
                             .formatted(label(uid)),
-                    e);
+                    new IcalOperationException.LibraryFailure(e));
         }
     }
 
@@ -353,12 +353,7 @@ final class CalendarReader {
         if (value != null && value.regionMatches(true, 0, "mailto:", 0, 7)) {
             return value.substring(7);
         }
-        try {
-            URI uri = new URI(value);
-            return uri.getScheme() == null ? value : uri.toString();
-        } catch (java.net.URISyntaxException e) {
-            return value;
-        }
+        return value;
     }
 
     /** A UID for messages: cut, so that a hostile calendar cannot flood a log line or an incident message. */

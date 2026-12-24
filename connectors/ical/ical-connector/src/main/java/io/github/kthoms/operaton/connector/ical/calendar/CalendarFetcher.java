@@ -62,6 +62,7 @@ final class CalendarFetcher {
         String host = uri.getHost().toLowerCase(Locale.ROOT);
         Instant deadline = Instant.now().plus(requestTimeout);
         for (int redirects = 0; ; redirects++) {
+            policy.requireRoutable(uri);
             Duration remaining = Duration.between(Instant.now(), deadline);
             if (remaining.isNegative() || remaining.isZero()) {
                 throw new IcalOperationException(
@@ -107,6 +108,7 @@ final class CalendarFetcher {
      */
     byte[] report(CalendarSource source, Instant from, Instant to) {
         URI uri = policy.require(source.url());
+        policy.requireRoutable(uri);
         String host = uri.getHost().toLowerCase(Locale.ROOT);
         java.net.http.HttpRequest.Builder builder = java.net.http.HttpRequest.newBuilder(uri)
                 .method("REPORT", java.net.http.HttpRequest.BodyPublishers.ofString(CalDav.query(from, to)))

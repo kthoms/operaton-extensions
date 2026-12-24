@@ -131,10 +131,24 @@ public final class IcalService {
         checkWindow(from, to);
         List<Occurrence> occurrences = occurrences(calendar, from, to, zone);
         List<Map<String, Object>> result = new ArrayList<>(occurrences.size());
+        // the summary and location of a recurring event are copied into every occurrence: bound the total text, so
+        // that one huge SUMMARY times maxOccurrences cannot become a huge result
+        long text = 0;
         for (Occurrence occurrence : occurrences) {
-            result.add(occurrence.toMap(zone));
+            Map<String, Object> map = occurrence.toMap(zone);
+            text += length(map.get("summary")) + length(map.get("location"));
+            if (text > settings.maxDocumentBytes()) {
+                throw new IcalOperationException(
+                        "The occurrences carry more than %d characters of summary and location text (maxDocumentBytes): narrow the window"
+                                .formatted(settings.maxDocumentBytes()));
+            }
+            result.add(map);
         }
         return result;
+    }
+
+    private static int length(Object text) {
+        return text instanceof String string ? string.length() : 0;
     }
 
     /**

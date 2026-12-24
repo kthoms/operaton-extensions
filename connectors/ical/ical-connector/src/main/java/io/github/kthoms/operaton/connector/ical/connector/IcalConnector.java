@@ -40,7 +40,8 @@ public class IcalConnector extends AbstractConnector<IcalRequest, IcalResponse> 
 
     private static final Logger LOG = LoggerFactory.getLogger(IcalConnector.class);
 
-    private static final IcalService DEFAULTS = IcalService.withDefaults();
+    /** Created on first use, not when the class loads: a configuration that the service refuses fails the call with an {@link IcalOperationException}, not the class initialisation. */
+    private static volatile IcalService defaults;
 
     private final AtomicBoolean warnedAboutDefaults = new AtomicBoolean();
 
@@ -49,7 +50,7 @@ public class IcalConnector extends AbstractConnector<IcalRequest, IcalResponse> 
     }
 
     /** The service of the plugin of the engine that executes the current command; the defaults without a plugin. */
-    private IcalService service() {
+    IcalService service() {
         ProcessEngineConfigurationImpl configuration = null;
         try {
             configuration = Context.getProcessEngineConfiguration();
@@ -67,7 +68,21 @@ public class IcalConnector extends AbstractConnector<IcalRequest, IcalResponse> 
                     "No IcalConnectorPlugin is registered with the process engine: the '{}' connector uses the default settings",
                     ID);
         }
-        return DEFAULTS;
+        return defaults();
+    }
+
+    private static IcalService defaults() {
+        IcalService service = defaults;
+        if (service == null) {
+            synchronized (IcalConnector.class) {
+                service = defaults;
+                if (service == null) {
+                    service = IcalService.withDefaults();
+                    defaults = service;
+                }
+            }
+        }
+        return service;
     }
 
     /** Finds the plugin, also inside the composite plugin that Spring Boot wraps plugins in. */

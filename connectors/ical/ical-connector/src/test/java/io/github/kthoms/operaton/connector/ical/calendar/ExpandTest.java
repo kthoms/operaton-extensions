@@ -221,6 +221,38 @@ class ExpandTest {
     }
 
     @Test
+    void aHugeSummaryRepeatedInEveryOccurrenceIsBoundedByTheDocumentLimit() {
+        String summary = "S".repeat(100_000);
+        String ics = calendar(lines(event(
+                "big",
+                "DTSTART:20260302T090000Z",
+                "DTEND:20260302T093000Z",
+                "RRULE:FREQ=DAILY;COUNT=60",
+                "SUMMARY:" + summary)));
+        Settings d = Settings.defaults();
+        IcalService limited = new IcalService(new Settings(
+                2_000_000L,
+                d.maxEvents(),
+                d.maxOccurrences(),
+                d.maxWindowDays(),
+                d.connectTimeout(),
+                d.requestTimeout(),
+                d.allowedHosts(),
+                d.allowInsecureHttp(),
+                d.stringVariableLimit(),
+                d.prodId()));
+
+        // 19 occurrences carry 1.9 million characters: inside the limit; 60 carry 6 million: outside
+        assertThat(limited.expand(
+                        bytes(ics), Instant.parse("2026-03-02T00:00:00Z"), Instant.parse("2026-03-20T00:00:00Z"), UTC))
+                .hasSize(18);
+        assertThatThrownBy(() -> limited.expand(
+                        bytes(ics), Instant.parse("2026-03-02T00:00:00Z"), Instant.parse("2026-05-01T00:00:00Z"), UTC))
+                .isInstanceOf(IcalOperationException.class)
+                .hasMessageContaining("characters of summary and location text (maxDocumentBytes)");
+    }
+
+    @Test
     void theOccurrenceLimitHoldsAtTheBoundary() {
         Settings d = Settings.defaults();
         IcalService three = new IcalService(new Settings(

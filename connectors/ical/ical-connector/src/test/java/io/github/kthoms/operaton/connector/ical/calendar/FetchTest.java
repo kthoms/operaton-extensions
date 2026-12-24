@@ -279,6 +279,65 @@ class FetchTest {
         assertThat(policy.isAllowed("xcalendar.example.com")).isFalse();
     }
 
+    private static java.net.InetAddress[] addresses(String... literals) throws java.net.UnknownHostException {
+        java.net.InetAddress[] result = new java.net.InetAddress[literals.length];
+        for (int i = 0; i < literals.length; i++) {
+            result[i] = java.net.InetAddress.getByName(literals[i]);
+        }
+        return result;
+    }
+
+    @Test
+    void aNameThatResolvesToAnInternalAddressIsRefusedUnlessTheListNamesTheAddress() throws Exception {
+        for (String internal : List.of(
+                "127.0.0.1",
+                "10.1.2.3",
+                "172.16.0.9",
+                "192.168.1.1",
+                "169.254.169.254",
+                "0.0.0.0",
+                "100.100.100.200",
+                "::1",
+                "fe80::1",
+                "fd00::1")) {
+            HostPolicy policy = new HostPolicy(List.of("*.cal.example.org"), false, host -> addresses(internal));
+            java.net.URI uri = policy.require("https://a.cal.example.org/t.ics?key=urlsecret");
+
+            assertThatThrownBy(() -> policy.requireRoutable(uri))
+                    .isInstanceOf(IcalOperationException.class)
+                    .hasMessageContaining("resolves to an internal address")
+                    .hasMessageNotContaining("urlsecret")
+                    .hasMessageNotContaining(internal);
+        }
+        // one internal address among public ones is enough
+        HostPolicy mixed = new HostPolicy(
+                List.of("calendar.example.com"), false, host -> addresses("93.184.216.34", "169.254.169.254"));
+        assertThatThrownBy(() -> mixed.requireRoutable(mixed.require("https://calendar.example.com/t.ics")))
+                .hasMessageContaining("internal address");
+        // public addresses pass
+        HostPolicy fine = new HostPolicy(
+                List.of("calendar.example.com"), false, host -> addresses("93.184.216.34", "2606:2800:220:1::1"));
+        fine.requireRoutable(fine.require("https://calendar.example.com/t.ics"));
+        // an IP literal or localhost that the list names is the configured intent
+        HostPolicy explicit =
+                new HostPolicy(List.of("127.0.0.1:8080", "localhost:9090"), true, host -> addresses("127.0.0.1"));
+        explicit.requireRoutable(explicit.require("http://127.0.0.1:8080/t.ics"));
+        explicit.requireRoutable(explicit.require("http://localhost:9090/t.ics"));
+        // a wildcard never exempts
+        HostPolicy wildcard = new HostPolicy(List.of("*.example.com"), true, host -> addresses("127.0.0.1"));
+        assertThatThrownBy(() -> wildcard.requireRoutable(wildcard.require("http://localhost.example.com/t.ics")))
+                .hasMessageContaining("internal address");
+        // an unresolvable name fails the call with the host only
+        HostPolicy unknown = new HostPolicy(List.of("calendar.example.com"), false, host -> {
+            throw new java.net.UnknownHostException(host + " secret detail");
+        });
+        assertThatThrownBy(() -> unknown.requireRoutable(unknown.require("https://calendar.example.com/t.ics")))
+                .hasMessageContaining("cannot be resolved")
+                .satisfies(e -> assertThat(e.getCause()).isNotNull())
+                .satisfies(e -> assertThat(org.apache.commons.lang3.exception.ExceptionUtils.getStackTrace(e))
+                        .doesNotContain("secret detail"));
+    }
+
     @Test
     void aWebcalUrlIsReadAsHttps() {
         HostPolicy policy = new HostPolicy(List.of("calendar.example.com"), false);

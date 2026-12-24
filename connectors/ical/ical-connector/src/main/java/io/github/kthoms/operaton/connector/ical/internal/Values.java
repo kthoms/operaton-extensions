@@ -13,6 +13,15 @@ public final class Values {
     private Values() {}
 
     /** A required, non-blank string. */
+    /**
+     * A value for a message: its text without control characters and cut at 40 characters, so that a value taken from
+     * process data cannot flood a log line or an incident message.
+     */
+    public static String printable(Object value) {
+        String text = String.valueOf(value).replaceAll("\\p{Cntrl}", "?");
+        return text.length() <= 40 ? text : text.substring(0, 37) + "...";
+    }
+
     public static String requireString(Map<String, Object> parameters, String name) {
         String value = string(parameters, name);
         if (value == null) {
@@ -75,7 +84,9 @@ public final class Values {
             try {
                 return Integer.valueOf(text.toString().trim());
             } catch (NumberFormatException e) {
-                throw new IcalOperationException("Parameter '%s' must be an integer".formatted(name), e);
+                throw new IcalOperationException(
+                        "Parameter '%s' must be an integer".formatted(name),
+                        new IcalOperationException.LibraryFailure(e));
             }
         }
         throw new IcalOperationException("Parameter '%s' must be an integer, got %s"

@@ -16,6 +16,8 @@ import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
@@ -30,6 +32,8 @@ import org.xml.sax.SAXParseException;
  * element levels. Stateless and thread-safe.
  */
 final class CalDav {
+
+    private static final Logger LOG = LoggerFactory.getLogger(CalDav.class);
 
     static final String DAV = "DAV:";
     /** The deepest element nesting accepted in a multistatus; a real answer is 6 levels deep. */
@@ -172,7 +176,12 @@ final class CalDav {
         builder.setErrorHandler(new ErrorHandler() {
             @Override
             public void warning(SAXParseException e) {
-                // a warning of a non-validating parser changes nothing in the document
+                // the message can quote the answer: position only
+                LOG.warn(
+                        "The XML parser warned about the CalDAV answer at line {}, column {} ({})",
+                        e.getLineNumber(),
+                        e.getColumnNumber(),
+                        e.getClass().getSimpleName());
             }
 
             @Override

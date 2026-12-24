@@ -252,6 +252,8 @@ final class EventWriter {
     }
 
     private static RRule<Temporal> recurrence(String text) {
+        // a line break in the rule could end the RRULE line and add properties to the file
+        requireText("recurrence", text, 1000, true);
         String rule = text.trim();
         if (rule.regionMatches(true, 0, "RRULE:", 0, 6)) {
             rule = rule.substring(6);

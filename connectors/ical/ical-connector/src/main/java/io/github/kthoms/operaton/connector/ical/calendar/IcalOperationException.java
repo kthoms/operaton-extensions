@@ -34,8 +34,8 @@ public class IcalOperationException extends RuntimeException {
      * chained causes end up in the stored job stack trace.
      */
     public static IcalOperationException libraryFailure(String what, Throwable original) {
-        // the engine log (at DEBUG, not the stored incident) keeps the full original for the operator
-        LOG.debug("{}", what, original);
+        // the class only: the message of the original can quote calendar content (personal data)
+        LOG.debug("{} ({})", what, original.getClass().getName());
         return new IcalOperationException(
                 "%s (%s)".formatted(what, original.getClass().getSimpleName()), new LibraryFailure(original));
     }

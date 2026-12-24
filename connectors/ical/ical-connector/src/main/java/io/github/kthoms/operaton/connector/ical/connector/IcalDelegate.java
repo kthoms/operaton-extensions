@@ -34,6 +34,8 @@ import org.operaton.bpm.model.bpmn.instance.operaton.OperatonInputParameter;
  *     <operaton:inputParameter name="operation">CREATE_EVENT</operaton:inputParameter>
  *     <operaton:inputParameter name="summary">Kick-off</operaton:inputParameter>
  *     <operaton:inputParameter name="start">${kickoffStart}</operaton:inputParameter>
+ *     <operaton:inputParameter name="duration">PT1H</operaton:inputParameter>
+ *     <operaton:inputParameter name="organizer">alice@example.com</operaton:inputParameter>
  *     <operaton:outputParameter name="invitation">${icalDocument}</operaton:outputParameter>
  *   </operaton:inputOutput></extensionElements>
  * </serviceTask>

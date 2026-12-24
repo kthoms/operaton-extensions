@@ -4,8 +4,10 @@
  */
 package io.github.kthoms.operaton.connector.ical.calendar;
 
+import java.net.InetAddress;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.net.UnknownHostException;
 import java.util.List;
 import java.util.Locale;
 
@@ -21,14 +23,86 @@ final class HostPolicy {
 
     private final List<Pattern> patterns;
     private final boolean allowInsecureHttp;
+    private final Resolver resolver;
+
+    /** Resolves a host name to all its addresses; a seam for tests. */
+    @FunctionalInterface
+    interface Resolver {
+        InetAddress[] resolve(String host) throws UnknownHostException;
+    }
 
     /** One validated entry of the allow-list. */
     record Pattern(boolean wildcard, String host, Integer port) {}
 
     /** @param patterns the lower-case patterns of {@link Settings#allowedHosts()}, validated here */
     HostPolicy(List<String> patterns, boolean allowInsecureHttp) {
+        this(patterns, allowInsecureHttp, InetAddress::getAllByName);
+    }
+
+    HostPolicy(List<String> patterns, boolean allowInsecureHttp, Resolver resolver) {
         this.patterns = patterns.stream().map(HostPolicy::parsePattern).toList();
         this.allowInsecureHttp = allowInsecureHttp;
+        this.resolver = resolver;
+    }
+
+    /**
+     * Refuses a host whose addresses are internal: loopback, link-local (which holds the cloud metadata address
+     * 169.254.169.254), site-local, unique-local (fc00::/7), carrier-grade NAT (100.64.0.0/10), "this network",
+     * multicast. A name on the list that a DNS answer points to such an address would otherwise reach services behind
+     * the firewall. Exempt is a host that the list names as an IPv4 address or as {@code localhost}, because then
+     * calling it is the configured intent. The check resolves the name once; the connection resolves it again, so a
+     * DNS answer that changes between the two is not caught (see the README).
+     *
+     * @throws IcalOperationException for an internal address or a name that cannot be resolved
+     */
+    void requireRoutable(URI uri) {
+        String host = uri.getHost();
+        if (host == null || namedAsInternal(host.toLowerCase(Locale.ROOT))) {
+            return;
+        }
+        InetAddress[] addresses;
+        try {
+            addresses = resolver.resolve(host);
+        } catch (UnknownHostException e) {
+            throw new IcalOperationException(
+                    "The host '%s' cannot be resolved".formatted(clean(host)),
+                    new IcalOperationException.LibraryFailure(e));
+        }
+        for (InetAddress address : addresses) {
+            if (internal(address)) {
+                throw new IcalOperationException(
+                        "The host '%s' resolves to an internal address (loopback, link-local, private or metadata range): list it by its IP address or as 'localhost' in allowedHosts if the connector is meant to call it"
+                                .formatted(clean(host)));
+            }
+        }
+    }
+
+    private boolean namedAsInternal(String lowerHost) {
+        for (Pattern pattern : patterns) {
+            if (!pattern.wildcard()
+                    && pattern.host().equals(lowerHost)
+                    && (lowerHost.equals("localhost") || lowerHost.matches("\\d{1,3}(\\.\\d{1,3}){3}"))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean internal(InetAddress address) {
+        if (address.isAnyLocalAddress()
+                || address.isLoopbackAddress()
+                || address.isLinkLocalAddress()
+                || address.isSiteLocalAddress()
+                || address.isMulticastAddress()) {
+            return true;
+        }
+        byte[] bytes = address.getAddress();
+        if (bytes.length == 16) {
+            return (bytes[0] & 0xfe) == 0xfc;
+        }
+        int first = bytes[0] & 0xff;
+        int second = bytes[1] & 0xff;
+        return first == 0 || (first == 100 && second >= 64 && second <= 127);
     }
 
     /**

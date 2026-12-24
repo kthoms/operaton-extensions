@@ -306,4 +306,56 @@ class ProcessTest {
                 .isInstanceOf(ConnectorRequestException.class)
                 .hasStackTraceContaining("nests components deeper than 64 levels");
     }
+
+    /** The cancel snippet of the README's Usage section, taken from the file as written, runs through {@code ${ical}}. */
+    @Test
+    void theCancelSnippetOfTheReadmeRunsThroughTheDelegate() throws IOException {
+        String readme = java.nio.file.Files.readString(java.nio.file.Path.of("..", "README.md"));
+        int from = readme.indexOf("<serviceTask id=\"cancelInvitation\"");
+        int to = readme.indexOf("</serviceTask>", from) + "</serviceTask>".length();
+        assertThat(from).isPositive();
+        String bpmn = """
+                <definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="x">
+                  <process id="readme-cancel" isExecutable="true" operaton:historyTimeToLive="1">
+                    <startEvent id="start"/>
+                    <sequenceFlow id="f1" sourceRef="start" targetRef="cancelInvitation"/>
+                    %s
+                    <sequenceFlow id="f2" sourceRef="cancelInvitation" targetRef="wait"/>
+                    <userTask id="wait"/>
+                    <sequenceFlow id="f3" sourceRef="wait" targetRef="end"/>
+                    <endEvent id="end"/>
+                  </process>
+                </definitions>
+                """.formatted(readme.substring(from, to));
+        String deployment = engine.getRepositoryService()
+                .createDeployment()
+                .addString("readme-cancel.bpmn", bpmn)
+                .deploy()
+                .getId();
+        try {
+            ProcessInstance instance = engine.getRuntimeService()
+                    .startProcessInstanceByKey(
+                            "readme-cancel",
+                            Variables.putValue("meetingTitle", "Kick-off")
+                                    .putValue("slotStart", "2026-03-02T09:00:00")
+                                    .putValue("invitationUid", "kickoff-1@example.com")
+                                    .putValue("invitationSequence", 0)
+                                    .putValue("attendees", List.of("al@example.com")));
+
+            assertThat(variable(instance, "cancelledUid")).isEqualTo("kickoff-1@example.com");
+            assertThat(variable(instance, "cancelMethod")).isEqualTo("CANCEL");
+            FileValue file = engine.getRuntimeService().getVariableTyped(instance.getId(), "cancellation");
+            String text;
+            try (InputStream in = file.getValue()) {
+                text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            }
+            assertThat(text)
+                    .contains("METHOD:CANCEL")
+                    .contains("STATUS:CANCELLED")
+                    .contains("SEQUENCE:1")
+                    .contains("SUMMARY:Kick-off");
+        } finally {
+            engine.getRepositoryService().deleteDeployment(deployment, true);
+        }
+    }
 }
