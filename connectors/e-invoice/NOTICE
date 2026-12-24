@@ -19,9 +19,8 @@ folder, see README.md):
 - Saxon-HE 12.10, net.sf.saxon, Mozilla Public License 2.0, used unmodified as a binary.
   Source: https://github.com/Saxonica/Saxon-HE
 - org.xmlresolver:xmlresolver 5.3.3 and its data jar, Apache License 2.0 (needed by Saxon-HE).
-- org.mustangproject:library 2.27.0, Apache License 2.0. Its own NOTICE states that it is based on the
-  VeraPDF-library (MPL 2.0); like Saxon-HE this is covered by the maintainer's approval of MPL-2.0 as an unmodified
-  binary dependency (docs/conventions/licensing-and-attribution.md).
+- org.mustangproject:library 2.27.0, Apache License 2.0. The library jar contains no veraPDF classes; veraPDF
+  (GPL-3.0 or MPL-2.0) is used only by Mustang's `validator` module, which this connector does not depend on.
 - Apache PDFBox, FontBox, xmpbox, preflight 3.0.8, Apache FOP 2.12, Apache Batik 1.20, Apache XML Graphics
   Commons 2.12, Apache Commons IO and Logging, Apache License 2.0.
 - ph-commons, ph-ubl, ph-cii, ph-xsds and en16931-cii2ubl (Philip Helger), Apache License 2.0.
