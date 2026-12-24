@@ -54,6 +54,23 @@ public final class FtpTestServer implements AutoCloseable {
     private final int port;
     private final List<String> commands = new CopyOnWriteArrayList<>();
     private volatile boolean dropOnQuit;
+    private volatile Interceptor interceptor = (command, argument) -> Reaction.PROCEED;
+
+    /** What the server does with a command that an {@link Interceptor} looked at. */
+    public enum Reaction {
+        /** Handle the command as usual. */
+        PROCEED,
+        /** Answer {@code 550} without handling the command. */
+        REFUSE,
+        /** Close the control connection without answering. */
+        DROP
+    }
+
+    /** Decides per command (upper case name and the argument as the client sent it) what the server does. */
+    @FunctionalInterface
+    public interface Interceptor {
+        Reaction on(String command, String argument);
+    }
 
     /** A plain FTP server. */
     public static FtpTestServer plain(Path root) throws IOException, FtpException {
@@ -105,11 +122,26 @@ public final class FtpTestServer implements AutoCloseable {
         Map<String, org.apache.ftpserver.ftplet.Ftplet> ftplets = new java.util.LinkedHashMap<>();
         ftplets.put("recorder", new DefaultFtplet() {
             @Override
-            public FtpletResult beforeCommand(FtpSession session, FtpRequest request) {
+            public FtpletResult beforeCommand(FtpSession session, FtpRequest request) throws FtpException {
                 String command = request.getCommand().toUpperCase(java.util.Locale.ROOT);
                 commands.add(command);
                 // a server that closes the connection instead of answering QUIT: the work before it is done
-                return dropOnQuit && command.equals("QUIT") ? FtpletResult.DISCONNECT : FtpletResult.DEFAULT;
+                if (dropOnQuit && command.equals("QUIT")) {
+                    return FtpletResult.DISCONNECT;
+                }
+                switch (interceptor.on(command, request.getArgument())) {
+                    case REFUSE -> {
+                        session.write(new org.apache.ftpserver.ftplet.DefaultFtpReply(
+                                FtpReply.REPLY_550_REQUESTED_ACTION_NOT_TAKEN, "refused by the test"));
+                        return FtpletResult.SKIP;
+                    }
+                    case DROP -> {
+                        return FtpletResult.DISCONNECT;
+                    }
+                    default -> {
+                        return FtpletResult.DEFAULT;
+                    }
+                }
             }
 
             @Override
@@ -155,6 +187,11 @@ public final class FtpTestServer implements AutoCloseable {
 
     public void clearCommands() {
         commands.clear();
+    }
+
+    /** From now on {@code interceptor} decides what happens with every command: how a test injects a failure. */
+    public void intercept(Interceptor interceptor) {
+        this.interceptor = interceptor;
     }
 
     /** From now on the server drops the connection when it receives {@code QUIT}, without a reply. */

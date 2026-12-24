@@ -387,6 +387,7 @@ class FtpInboundPollerTest {
                 poller(settings(d).processedDirectory(blockedDirectory(d)).build());
         poller.pollOnce();
         String first = names(d.in()).get(0);
+        // not a wait for a result: the claim time has millisecond resolution, so the two claims need distinct instants
         Thread.sleep(20);
         poller.pollOnce();
         String second = names(d.in()).get(0);
@@ -553,6 +554,85 @@ class FtpInboundPollerTest {
                         .processInstanceBusinessKey("k2")
                         .count())
                 .isEqualTo(1);
+    }
+
+    @Test
+    void aClaimNameWithAHugeNumberNeitherStopsThePollerNorIsDispatchedAsAFile() {
+        assertThat(FtpInboundPoller.claimTime("9".repeat(25)))
+                .as("too long for a time: long expired")
+                .isZero();
+        assertThat(FtpInboundPoller.claimTime("1700000000000")).isEqualTo(1_700_000_000_000L);
+        Dirs d = dirs();
+        // 23 digits cannot be parsed as a long; the name is a claim by its form, and an expired one
+        String huge = "huge.csv.claim-deadbeef-99999999999999999999999";
+        upload(d.in() + "/" + huge, "x");
+        upload(d.in() + "/normal.csv", "x");
+        FtpInboundPoller poller = poller(settings(d).glob("*.csv").build());
+
+        // the poll is not aborted by the name: the normal file is dispatched and the expired claim is taken over
+        assertThat(poller.pollOnce()).isEqualTo(1);
+        assertThat(names(d.archive())).containsExactly("normal.csv");
+        assertThat(names(d.in())).containsExactly("huge.csv");
+        assertThat(poller.pollOnce()).isEqualTo(1);
+        assertThat(names(d.archive())).containsExactlyInAnyOrder("normal.csv", "huge.csv");
+        assertThat(poller.failedCount()).isZero();
+    }
+
+    @Test
+    void aCorrelationWithAProcessDefinitionOnlyReachesInstancesOfThatDefinition() {
+        Dirs d = dirs();
+        // 'order-file' has an active instance with the business key but does not wait for the message; another process
+        // waits for that message under the same key and must not receive it
+        runtime().startProcessInstanceByKey("order-file", "z1");
+        runtime().startProcessInstanceByKey("other-waiting", "z1");
+        upload(d.in() + "/z1", "x");
+        FtpInboundPoller poller = poller(settings(d)
+                .processDefinitionKey("order-file")
+                .messageName("file-update")
+                .build());
+
+        assertThat(poller.pollOnce()).isZero();
+        assertThat(poller.failedCount()).isEqualTo(1);
+        assertThat(instances("other-waiting"))
+                .as("the other process was not reached")
+                .isEqualTo(1);
+        assertThat(names(d.in())).containsExactly("z1");
+    }
+
+    @Test
+    void whenTwoProcessesWaitForTheMessageUnderTheSameKeyOnlyTheConfiguredOneContinues() {
+        Dirs d = dirs();
+        runtime().startProcessInstanceByKey("order-waiting", "w1");
+        runtime().startProcessInstanceByKey("other-waiting", "w1");
+        upload(d.in() + "/w1", "x");
+        FtpInboundPoller poller = poller(settings(d)
+                .processDefinitionKey("order-waiting")
+                .messageName("file-update")
+                .build());
+
+        assertThat(poller.pollOnce()).isEqualTo(1);
+        assertThat(instances("order-waiting")).isZero();
+        assertThat(instances("other-waiting"))
+                .as("the other process keeps waiting")
+                .isEqualTo(1);
+        assertThat(names(d.archive())).containsExactly("w1");
+    }
+
+    @Test
+    void twoRunningInstancesWithTheBusinessKeyOfAFileFailTheFileInsteadOfPickingOne() {
+        Dirs d = dirs();
+        runtime().startProcessInstanceByKey("order-waiting", "dup");
+        runtime().startProcessInstanceByKey("order-waiting", "dup");
+        upload(d.in() + "/dup", "x");
+        FtpInboundPoller poller = poller(settings(d)
+                .processDefinitionKey("order-waiting")
+                .messageName("file-update")
+                .build());
+
+        assertThat(poller.pollOnce()).isZero();
+        assertThat(poller.failedCount()).isEqualTo(1);
+        assertThat(instances("order-waiting")).isEqualTo(2);
+        assertThat(names(d.in())).containsExactly("dup");
     }
 
     @Test

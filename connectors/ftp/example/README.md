@@ -9,7 +9,7 @@ A nightly order file import: a trading partner drops `orders-YYYYMMDD.csv` on an
 - a named server with **explicit TLS and certificate verification against a trust store** (the connector's default security)
 - an incident when the file is not an order file; invalid rows are reported, valid rows imported, rows seen before counted as duplicates (at-least-once delivery)
 
-The partner's FTPS server is a stand-in: `DemoFtpsServer` (Apache MINA FtpServer) starts with the application on `localhost:2121`, user `partner`, folders `/inbox /archive /rejected /reports` under `target/demo-ftps/files`, and generates a throwaway certificate and trust store with the JDK's `keytool` (nothing secret is checked in). Against a real partner you remove that class and its `main` lines and point `application.yaml` at the real host and trust store.
+The partner's FTPS server is a stand-in: a vsftpd container (the image `garethflowers/ftp-server`, pinned in `compose.yaml`) on `localhost:2121` with explicit FTPS required for logins and data connections, user `partner`, folders `/inbox /archive /rejected /reports` under `target/demo-ftps/files`. `DemoSetup` generates its throwaway certificate, private key, trust store and `vsftpd.conf` with the JDK's `keytool` (nothing secret is checked in). Against a real partner you drop the `ftps` service and `DemoSetup` and point `application.yaml` at the real host and trust store.
 
 ## Process model
 
@@ -19,15 +19,16 @@ The partner's FTPS server is a stand-in: `DemoFtpsServer` (Apache MINA FtpServer
 
 ## Prerequisites
 
-JDK 21 (a JDK, not a JRE: `keytool` is used), Docker (PostgreSQL).
+JDK 21 (a JDK, not a JRE: `keytool` is used), Docker (PostgreSQL and the FTPS server).
 
 ## Run it
 
 ```bash
 cd connectors/ftp                                     # the extension's root, with its own Maven Wrapper
-docker compose -f example/compose.yaml up -d --wait   # PostgreSQL on 5432
 ./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
-./mvnw -pl example spring-boot:run                    # also starts the FTPS stand-in on 2121
+java -cp example/target/classes io.github.kthoms.operaton.connector.ftp.example.DemoSetup   # key, trust store, vsftpd.conf in example/target/demo-ftps
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL on 5432, the FTPS stand-in on 2121 (passive data ports 21300-21309)
+./mvnw -pl example spring-boot:run
 # Cockpit: http://localhost:8080 (demo / demo)
 ```
 
@@ -41,11 +42,12 @@ docker compose -f example/compose.yaml up -d --wait   # PostgreSQL on 5432
 - `order-file-import.bpmn`: the service tasks.
 - `application.yaml`: the `partner` server (TLS, trust store) and the `orders` poller.
 - `OrderImporter`: parses the CSV, inserts with `ON CONFLICT DO NOTHING`, writes the report.
-- `DemoFtpsServer`: the partner's FTPS server and its certificate.
+- `compose.yaml` and `DemoSetup`: the partner's FTPS server (vsftpd) and its certificate, key and configuration.
+- `OrderImportApplication`: sets `jdk.tls.client.enableSessionTicketExtension=false`, see the README of the extension ("TLS session reuse"): vsftpd makes data connections resume the control connection's TLS session and the JDK can only do so by session id; `tls-protocols: TLSv1.2` in `application.yaml` for the same reason.
 - `schema.sql`: the `orders` table.
 
 ## Run the tests
 
 ```bash
-./mvnw verify          # from the extension's root: extension tests and OrderImportIT: PostgreSQL via Testcontainers (Docker required) and the embedded FTPS server
+./mvnw verify          # from the extension's root: extension tests and OrderImportIT: PostgreSQL and the vsftpd image of `compose.yaml` via Testcontainers (Docker required)
 ```

@@ -2,8 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 
 # Local services for running the example: docker compose up -d --wait
-# Only PostgreSQL: the partner's FTPS server is an embedded Apache MINA FtpServer that the application starts itself
-# (DemoFtpsServer), on localhost:2121 with the user partner and folders /inbox /archive /rejected /reports.
+# PostgreSQL and the partner's FTPS server (vsftpd, explicit FTPS on localhost:2121, user partner, folders /inbox
+# /archive /rejected /reports). Before the first start run: ./mvnw -q -pl example compile && java -cp target/classes
+# io.github.kthoms.operaton.connector.ftp.example.DemoSetup (from the example folder), which writes the throwaway
+# certificate, the vsftpd configuration and the partner's folders to target/demo-ftps (nothing secret is checked in).
 services:
   postgres:
     image: postgres:17-alpine
@@ -17,3 +19,22 @@ services:
       test: ["CMD-SHELL", "pg_isready -U operaton"]
       interval: 5s
       retries: 10
+
+  ftps:
+    image: garethflowers/ftp-server:0.10.0
+    # vsftpd forks per connection and must not be process 1 of the container
+    init: true
+    environment:
+      FTP_USER: partner
+      FTP_PASS: partner-demo-pw
+    # the image's entrypoint creates the user, then runs this command
+    command: ["/usr/sbin/vsftpd", "/etc/vsftpd-demo.conf"]
+    volumes:
+      - ./target/demo-ftps/vsftpd.conf:/etc/vsftpd-demo.conf:ro
+      - ./target/demo-ftps/cert.pem:/certs/cert.pem:ro
+      - ./target/demo-ftps/key.pem:/certs/key.pem:ro
+      - ./target/demo-ftps/files:/home/partner
+    ports:
+      - "127.0.0.1:2121:21"
+      # passive data connections: the range of vsftpd.conf (DemoSetup), published one to one
+      - "127.0.0.1:21300-21309:21300-21309"

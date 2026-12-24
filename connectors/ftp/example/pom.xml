@@ -50,12 +50,6 @@
       <groupId>org.operaton.bpm.springboot</groupId>
       <artifactId>operaton-bpm-spring-boot-starter-webapp</artifactId>
     </dependency>
-    <!-- Stands in for the partner's FTPS server, so the example runs without a second container -->
-    <dependency>
-      <groupId>org.apache.ftpserver</groupId>
-      <artifactId>ftpserver-core</artifactId>
-      <version>${mina-ftpserver.version}</version>
-    </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-jdbc</artifactId>
@@ -102,6 +96,10 @@
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-failsafe-plugin</artifactId>
+        <configuration>
+          <!-- see OrderImportApplication: vsftpd needs the TLS session of the control connection on data connections -->
+          <argLine>-Djdk.tls.client.enableSessionTicketExtension=false</argLine>
+        </configuration>
       </plugin>
     </plugins>
   </build>

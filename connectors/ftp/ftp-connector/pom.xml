@@ -80,6 +80,12 @@
       <version>${mina-ftpserver.version}</version>
       <scope>test</scope>
     </dependency>
+    <!-- A real FTP and FTPS server (vsftpd) in a container: the *IT tests, run by the Failsafe plugin -->
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>org.awaitility</groupId>
       <artifactId>awaitility</artifactId>
@@ -101,5 +107,19 @@
       <scope>test</scope>
     </dependency>
   </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+        <configuration>
+          <!-- vsftpd 3.0.5 sends session tickets with a lifetime hint the JDK discards, and then issues no session
+               id: without this the JDK cannot resume the control session on the data connections of the FTPS test -->
+          <argLine>-Djdk.tls.client.enableSessionTicketExtension=false</argLine>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
 
 </project>

@@ -31,7 +31,9 @@ import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
  * {@link #setServers(Map)} by its class name instead.
  *
  * <p>Thread-safe once the engine is built. Call {@link #close()} after closing the engine; it
- * makes the servers refuse further calls.
+ * makes the servers refuse further calls. A plugin instance that is registered with another engine after {@code
+ * close()} builds new servers from its configuration; a closed registry that was passed to the constructor stops
+ * that engine at startup.
  */
 public class FtpConnectorPlugin extends AbstractProcessEnginePlugin implements AutoCloseable {
 
@@ -41,6 +43,7 @@ public class FtpConnectorPlugin extends AbstractProcessEnginePlugin implements A
     private boolean stringVariableLimitSet;
     private volatile FtpServerRegistry registry;
     private boolean ownsRegistry;
+    private boolean ownedRegistryClosed;
 
     public FtpConnectorPlugin() {}
 
@@ -77,9 +80,15 @@ public class FtpConnectorPlugin extends AbstractProcessEnginePlugin implements A
 
     @Override
     public synchronized void preInit(ProcessEngineConfigurationImpl configuration) {
-        if (registry == null) {
+        if (registry == null || ownedRegistryClosed) {
+            // also for a plugin instance that is reused for a second engine after close(): the servers it owned were
+            // closed, so it builds new ones from its configuration
             registry = new FtpServerRegistry(servers, defaultServer, stringVariableLimit);
             ownsRegistry = true;
+            ownedRegistryClosed = false;
+        } else if (registry.isClosed()) {
+            throw new FtpConnectorException(
+                    "The registry given to the FTP connector plugin is closed: every call would fail; give the plugin an open registry");
         } else if (stringVariableLimitSet && stringVariableLimit != registry.stringVariableLimit()) {
             throw new FtpConnectorException("The plugin's string-variable-limit " + stringVariableLimit
                     + " differs from the limit " + registry.stringVariableLimit()
@@ -102,6 +111,7 @@ public class FtpConnectorPlugin extends AbstractProcessEnginePlugin implements A
         FtpServerRegistry toClose;
         synchronized (this) {
             toClose = ownsRegistry ? registry : null;
+            ownedRegistryClosed = ownsRegistry;
             ownsRegistry = false;
         }
         // outside the monitor: getRegistry() does not wait for it

@@ -24,8 +24,10 @@ public final class TestCertificates {
     /**
      * @param keyStore the server's PKCS12 key store (private key and certificate)
      * @param trustStore a PKCS12 trust store that trusts exactly this certificate
+     * @param certificatePem the certificate in PEM format, for servers that read PEM files
+     * @param privateKeyPem the private key in PKCS#8 PEM format
      */
-    public record Pki(Path keyStore, Path trustStore) {}
+    public record Pki(Path keyStore, Path trustStore, Path certificatePem, Path privateKeyPem) {}
 
     /** A certificate for {@code CN=commonName} that is valid for the DNS names and IP addresses in {@code san}. */
     public static Pki create(Path directory, String name, String commonName, String san)
@@ -79,7 +81,22 @@ public final class TestCertificates {
                 trustStore.toString(),
                 "-storepass",
                 PASSWORD);
-        return new Pki(keyStore, trustStore);
+        Path privateKey = directory.resolve(name + "-key.pem");
+        try {
+            java.security.KeyStore store = java.security.KeyStore.getInstance("PKCS12");
+            try (var in = java.nio.file.Files.newInputStream(keyStore)) {
+                store.load(in, PASSWORD.toCharArray());
+            }
+            byte[] encoded = store.getKey("ftp", PASSWORD.toCharArray()).getEncoded();
+            String pem = "-----BEGIN PRIVATE KEY-----\n"
+                    + java.util.Base64.getMimeEncoder(64, "\n".getBytes(StandardCharsets.US_ASCII))
+                            .encodeToString(encoded)
+                    + "\n-----END PRIVATE KEY-----\n";
+            java.nio.file.Files.writeString(privateKey, pem);
+        } catch (java.security.GeneralSecurityException e) {
+            throw new IllegalStateException("Cannot export the test key", e);
+        }
+        return new Pki(keyStore, trustStore, certificate, privateKey);
     }
 
     private static void keytool(String... arguments) throws IOException, InterruptedException {

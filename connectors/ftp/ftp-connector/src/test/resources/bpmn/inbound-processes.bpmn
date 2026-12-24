@@ -28,6 +28,13 @@
     <bpmn:sequenceFlow id="f1_order_waiting" sourceRef="start_order_waiting" targetRef="wait_order_waiting"/>
     <bpmn:sequenceFlow id="f2_order_waiting" sourceRef="wait_order_waiting" targetRef="end_order_waiting"/>
   </bpmn:process>
+  <bpmn:process id="other-waiting" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start_other_waiting"/>
+    <bpmn:intermediateCatchEvent id="wait_other_waiting"><bpmn:messageEventDefinition messageRef="msgUpdate"/></bpmn:intermediateCatchEvent>
+    <bpmn:endEvent id="end_other_waiting"/>
+    <bpmn:sequenceFlow id="f1_other_waiting" sourceRef="start_other_waiting" targetRef="wait_other_waiting"/>
+    <bpmn:sequenceFlow id="f2_other_waiting" sourceRef="wait_other_waiting" targetRef="end_other_waiting"/>
+  </bpmn:process>
   <bpmn:process id="both-waiting" isExecutable="true" operaton:historyTimeToLive="P1D">
     <bpmn:startEvent id="start_both_waiting"/>
     <bpmn:intermediateCatchEvent id="wait_both_waiting"><bpmn:messageEventDefinition messageRef="msgBoth"/></bpmn:intermediateCatchEvent>

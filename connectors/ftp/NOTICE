@@ -31,3 +31,5 @@ Ported files (original header kept, "Ported from" line added):
 Third-party libraries (used as dependencies, not copied)
 - Apache Commons Net (FTP and FTPS client): Apache License 2.0, The Apache Software Foundation
 - Apache MINA FtpServer (embedded test server, test scope only, not shipped): Apache License 2.0, The Apache Software Foundation
+- Testcontainers (test scope only, not shipped): MIT License, Testcontainers contributors
+- vsftpd 3.0.5 in the container image garethflowers/ftp-server:0.10.0 (a server for the integration tests and the example, started as a container, not shipped and not linked): GNU General Public License v2 (vsftpd), Alpine Linux base image; the connector does not contain or link any of it

@@ -60,6 +60,7 @@ public class FtpServerConfig {
     private String trustStorePassword;
     private String trustStoreType = "PKCS12";
     private boolean verifyHostname = true;
+    private String tlsProtocols = "TLSv1.3,TLSv1.2";
     private boolean passiveMode = true;
     private boolean mlsd = true;
     private String systemKey;
@@ -169,6 +170,37 @@ public class FtpServerConfig {
 
     public void setVerifyHostname(boolean verifyHostname) {
         this.verifyHostname = verifyHostname;
+    }
+
+    /**
+     * The TLS protocol versions offered, a comma-separated list of {@code TLSv1.3} and {@code TLSv1.2} (default
+     * {@code TLSv1.3,TLSv1.2}). The data connections of a transfer resume the TLS session of the control connection
+     * (some servers insist on it); with TLS 1.3 the JDK uses every session ticket once, so a server that sends few
+     * tickets can refuse later data connections of one session, and {@code TLSv1.2} alone avoids that.
+     */
+    public String getTlsProtocols() {
+        return tlsProtocols;
+    }
+
+    public void setTlsProtocols(String tlsProtocols) {
+        this.tlsProtocols = blankToNull(tlsProtocols);
+    }
+
+    /** The versions of {@link #getTlsProtocols()} as the names the JDK knows. */
+    public String[] tlsProtocolNames() {
+        String value = getTlsProtocols();
+        if (value == null) {
+            throw new FtpConnectorException("tls-protocols must not be blank");
+        }
+        String[] names = value.split("\\s*,\\s*");
+        for (String name : names) {
+            if (!name.equals("TLSv1.3") && !name.equals("TLSv1.2")) {
+                throw new FtpConnectorException(
+                        "tls-protocols must list TLSv1.3 and/or TLSv1.2, separated by commas, but contains '" + name
+                                + "'");
+            }
+        }
+        return names;
     }
 
     /** {@code true} (default): passive mode, the client opens the data connections. {@code false}: active mode. */
@@ -296,6 +328,7 @@ public class FtpServerConfig {
         copy.setTrustStore(getTrustStore());
         copy.setTrustStoreType(getTrustStoreType());
         copy.setVerifyHostname(isVerifyHostname());
+        copy.setTlsProtocols(getTlsProtocols());
         copy.setPassiveMode(isPassiveMode());
         copy.setMlsd(isMlsd());
         copy.setSystemKey(getSystemKey());
@@ -349,6 +382,11 @@ public class FtpServerConfig {
                 throw new FtpConnectorException(where
                         + "allow-plain-ftp is set but security is " + security + ": remove allow-plain-ftp, it only "
                         + "applies to security NONE");
+            }
+            try {
+                tlsProtocolNames();
+            } catch (FtpConnectorException e) {
+                throw new FtpConnectorException(where + e.getMessage(), e);
             }
             if (trustStore == null && (getTrustStorePassword() != null)) {
                 throw new FtpConnectorException(where + "trust-store-password requires trust-store");

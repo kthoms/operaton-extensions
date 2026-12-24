@@ -23,15 +23,17 @@ operaton:
         servers:
           partner:
             # FTPS with explicit TLS (the default) and certificate verification against a trust store. The
-            # stand-in server of this example (DemoFtpsServer) is started by OrderImportApplication and its
-            # trust store is passed in as system properties; a real partner's certificate chain goes into a
-            # trust store of your own (or is signed by a CA the JVM already trusts: leave trust-store out)
+            # stand-in server of this example is the vsftpd container of compose.yaml, its throwaway certificate
+            # is in the trust store that DemoSetup writes; a real partner's certificate chain goes into a trust
+            # store of your own (or is signed by a CA the JVM already trusts: leave trust-store out)
             host: localhost
-            port: ${demo.ftp.port:2121}
+            port: 2121
             username: partner
             password: partner-demo-pw
-            trust-store: ${demo.ftp.trust-store:target/demo-ftps/trust.p12}
-            trust-store-password: ${demo.ftp.trust-store-password:partner-demo-pw}
+            trust-store: target/demo-ftps/trust.p12
+            trust-store-password: partner-demo-pw
+            # vsftpd resumes TLS 1.2 sessions (see OrderImportApplication); TLS 1.3 tickets are single-use in the JDK
+            tls-protocols: TLSv1.2
             max-download-bytes: 5242880
         inbound:
           orders:

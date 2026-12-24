@@ -25,6 +25,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.apache.commons.net.ftp.FTPClient;
 import org.apache.commons.net.ftp.FTPClientConfig;
@@ -50,8 +51,12 @@ import org.slf4j.LoggerFactory;
  * It logs a WARN with the server name instead.
  *
  * <p>FTP has no atomic "create if absent" and no atomic "rename over": an upload without {@code overwrite} and a
- * move without {@code overwrite} check first, and an overwriting move removes the target first, which leaves a
- * short window without the file. FTP also answers 550 both for "does not exist" and "not allowed"; the
+ * move without {@code overwrite} check first. An overwriting upload or move never deletes the target before the
+ * replacement is in place: it renames the target to a unique backup name ({@code <name>.<random>.bak}), renames the
+ * new file onto the target and deletes the backup; when the second rename fails, the backup is renamed back, and
+ * when that fails too the call fails with a {@link ReplaceFailedException} and the backup (and, for an upload, the
+ * temporary file with the new content) stays on the server. For a short moment the target name does not exist. FTP
+ * also answers 550 both for "does not exist" and "not allowed"; the
  * operations that treat a missing path specially ({@code exists}, {@code ignoreMissing}, a listing) read 550 as missing
  * (450 too for a listing, which is what ProFTPD and Apache MINA FtpServer answer for a missing directory), and
  * 501 too for {@code MLST}, which is what Apache MINA FtpServer answers for a path that does not exist.
@@ -68,8 +73,20 @@ public final class FtpSession implements AutoCloseable {
     /** MLSD entries that describe the directory itself or its parent. */
     private static final Pattern MLSX_SELF = Pattern.compile("(?i)(^|;)\\s*type=(cdir|pdir)(;|\\s)");
 
+    /**
+     * The {@code type} fact of an MLSD line with an operating system specific value such as {@code
+     * OS.unix=slink:/target}, which Commons Net cannot parse.
+     */
+    private static final Pattern MLSX_OS_TYPE = Pattern.compile("(?i)(^|;)type=(OS\\.[^;]*)");
+
+    /** The operating system specific types that are symbolic links. */
+    private static final Pattern MLSX_LINK_TYPE = Pattern.compile("(?i)^OS\\.unix=(slink|symlink)\\b");
+
     /** Suffix of the temporary name used by an atomic upload. */
     public static final String TEMP_SUFFIX = ".part";
+
+    /** Suffix of the backup name the previous file carries while an overwriting upload or move is under way. */
+    public static final String BACKUP_SUFFIX = ".bak";
 
     /**
      * Options of {@link #list(String, ListOptions)}.
@@ -163,11 +180,17 @@ public final class FtpSession implements AutoCloseable {
             String temp = tempName(path);
             try {
                 store(temp, content);
-                if (overwrite && lookup(path) != null) {
-                    removeFile(path);
+                FTPFile existing = overwrite ? lookup(path) : null;
+                if (existing != null && existing.isDirectory()) {
+                    throw new FtpConnectorException(
+                            operation("put", path) + ": the target is a directory and is not replaced");
                 }
-                rename(temp, path);
+                renameOver(temp, path, existing != null, "put");
+            } catch (ReplaceFailedException e) {
+                // the new content exists only in the temporary file: it stays
+                throw e;
             } catch (IOException | RuntimeException e) {
+                noteFailure(e);
                 removeTemp(temp, e);
                 throw e;
             }
@@ -306,7 +329,7 @@ public final class FtpSession implements AutoCloseable {
                         children = readDirectory(directory[0]);
                         if (children.isEmpty() && !isDirectory(directory[0])) {
                             // some servers (Apache MINA FtpServer) answer MLSD of a missing path with an empty listing
-                            throw new FtpNotFound();
+                            throw new FtpNotFound(0);
                         }
                     } catch (IOException e) {
                         throw failure("list", directory[0], e);
@@ -344,8 +367,9 @@ public final class FtpSession implements AutoCloseable {
      * Renames or moves a file or directory on the server.
      *
      * @param createParents create the missing parent directories of {@code target}
-     * @param overwrite replace an existing target; when {@code false} an existing target fails the call. FTP cannot
-     *     rename over a file atomically, so the target is removed first
+     * @param overwrite replace an existing target file; when {@code false} an existing target fails the call. FTP
+     *     cannot rename over a file atomically: the target is renamed to a backup name first and the backup is
+     *     deleted once the source is in place (see the class description)
      */
     public void move(String source, String target, boolean createParents, boolean overwrite) {
         requirePath(source);
@@ -365,11 +389,80 @@ public final class FtpSession implements AutoCloseable {
                     throw new FtpConnectorException(
                             operation("move", source) + ": the target is a directory and is not replaced");
                 }
-                removeFile(target);
             }
-            rename(source, target);
+            renameOver(source, target, existing != null, "move");
         } catch (IOException e) {
             throw failure("move", source, e);
+        }
+    }
+
+    /**
+     * Renames {@code source} to {@code target}. When {@code targetExists}, the existing file is renamed to a backup
+     * name first, so that a failure never leaves the target without its previous content.
+     */
+    private void renameOver(String source, String target, boolean targetExists, String operation) throws IOException {
+        if (!targetExists) {
+            rename(source, target);
+            return;
+        }
+        String backup = backupName(target);
+        // nothing changed yet when this fails
+        rename(target, backup);
+        try {
+            rename(source, target);
+        } catch (IOException | RuntimeException e) {
+            noteFailure(e);
+            boolean restored = false;
+            if (!unusable) {
+                try {
+                    rename(backup, target);
+                    restored = true;
+                } catch (IOException | RuntimeException restore) {
+                    noteFailure(restore);
+                    e.addSuppressed(restore);
+                }
+            }
+            if (restored) {
+                // the previous content is back; the caller sees the failure of the replacement
+                throw e;
+            }
+            boolean upload = "put".equals(operation);
+            LOG.error(
+                    "FTP server '{}': the {} could not put the new file in place and could not restore the previous "
+                            + "one; the previous content is kept in a file next to the target whose name ends with '{}'",
+                    server.name(),
+                    operation,
+                    BACKUP_SUFFIX);
+            throw new ReplaceFailedException(
+                    operation(operation, target)
+                            + ": the replacement failed and the previous file could not be restored; the previous "
+                            + "content stays in a file next to the target whose name ends with '" + BACKUP_SUFFIX + "'"
+                            + (upload
+                                    ? " and the new content in one whose name ends with '" + TEMP_SUFFIX + "'"
+                                    : ", the source is unchanged")
+                            + " (see 'Recovery' in the README)",
+                    e);
+        }
+        try {
+            removeFile(backup);
+        } catch (IOException | RuntimeException e) {
+            // the replacement is confirmed: a retry would repeat it, so the call succeeds
+            noteFailure(e);
+            LOG.warn(
+                    "FTP server '{}': the file was replaced but its backup (a file next to the target whose name ends "
+                            + "with '{}') could not be deleted: {}",
+                    server.name(),
+                    BACKUP_SUFFIX,
+                    FtpServer.describe(e));
+        }
+    }
+
+    /** The replacement of a file failed after the target was renamed away, and the target could not be restored. */
+    private static final class ReplaceFailedException extends FtpConnectorException {
+        private static final long serialVersionUID = 1L;
+
+        ReplaceFailedException(String message, Throwable cause) {
+            super(message, cause instanceof FtpReplyException ? cause : FtpServer.causeOf(cause));
         }
     }
 
@@ -405,7 +498,7 @@ public final class FtpSession implements AutoCloseable {
             }
             if (file.isDirectory()) {
                 if (recursive) {
-                    deleteChildren(path);
+                    deleteChildren(path, 1);
                 }
                 removeDirectory(path);
             } else {
@@ -423,11 +516,23 @@ public final class FtpSession implements AutoCloseable {
         }
     }
 
-    private void deleteChildren(String directory) throws IOException {
+    /**
+     * Deletes the content of a directory, at most {@value #MAX_LIST_DEPTH} levels deep (the depth limit of a
+     * listing). Only an entry that the server reports as a directory is entered; anything else, a link included
+     * (LIST {@code l} is a symbolic link, an MLSD type other than {@code file}, {@code dir}, {@code cdir} and
+     * {@code pdir} is of the kind {@code other}), is removed with {@code DELE}, which removes a link and never
+     * its target. A server that reports a link to a directory as a plain directory cannot be told apart from a
+     * directory: the depth limit bounds what it can make the call traverse.
+     */
+    private void deleteChildren(String directory, int depth) throws IOException {
+        if (depth > MAX_LIST_DEPTH) {
+            throw new FtpConnectorException("Cannot delete on FTP server '" + server.name()
+                    + "': the directories are nested deeper than " + MAX_LIST_DEPTH + " levels");
+        }
         for (FTPFile child : readDirectory(directory)) {
             String childPath = join(directory, child.getName());
             if (child.isDirectory()) {
-                deleteChildren(childPath);
+                deleteChildren(childPath, depth + 1);
                 removeDirectory(childPath);
             } else {
                 removeFile(childPath);
@@ -481,8 +586,9 @@ public final class FtpSession implements AutoCloseable {
                 makeDirectory(current);
                 created = true;
             } catch (IOException e) {
+                noteFailure(e);
                 // a concurrent creator may have won the race
-                if (!isDirectory(current)) {
+                if (unusable || !isDirectory(current)) {
                     throw e;
                 }
             }
@@ -564,9 +670,23 @@ public final class FtpSession implements AutoCloseable {
         return null;
     }
 
-    /** A listing that failed because the directory does not exist (reply 550). */
+    /**
+     * A listing or lookup that failed because the path does not exist.
+     * {@code code} is the reply code of the server, or 0 when the server answered a listing of a missing path
+     * with an empty one.
+     */
     private static final class FtpNotFound extends IOException {
         private static final long serialVersionUID = 1L;
+        private final int code;
+
+        FtpNotFound(int code) {
+            super("no such file or directory");
+            this.code = code;
+        }
+
+        int code() {
+            return code;
+        }
     }
 
     /**
@@ -595,7 +715,7 @@ public final class FtpSession implements AutoCloseable {
             // directory
             int code = client.getReplyCode();
             if (code == FTPReply.FILE_UNAVAILABLE || code == FTPReply.FILE_ACTION_NOT_TAKEN) {
-                throw new FtpNotFound();
+                throw new FtpNotFound(code);
             }
             throw replyFailure("the server did not accept the listing");
         }
@@ -613,9 +733,32 @@ public final class FtpSession implements AutoCloseable {
             if (line.isBlank() || (mlsd && MLSX_SELF.matcher(line).find())) {
                 continue;
             }
-            FTPFile file = mlsd ? MLSxEntryParser.parseEntry(line) : parser.parseFTPEntry(line);
+            boolean link = false;
+            String entryLine = line;
+            if (mlsd) {
+                int space = line.indexOf(' ');
+                Matcher osType = space > 0 ? MLSX_OS_TYPE.matcher(line.substring(0, space)) : null;
+                if (osType != null && osType.find()) {
+                    // 'type=OS.unix=slink:/target': a link (type OS.unix=slink or symlink) or another kind of entry
+                    // that
+                    // is neither a file nor a directory; it is never entered, see deleteChildren
+                    link = MLSX_LINK_TYPE.matcher(osType.group(2)).find();
+                    entryLine = osType.replaceFirst("$1type=other") + line.substring(space);
+                }
+            }
+            FTPFile file = mlsd ? MLSxEntryParser.parseEntry(entryLine) : parser.parseFTPEntry(line);
+            if (file != null && link) {
+                file.setType(FTPFile.SYMBOLIC_LINK_TYPE);
+            }
             if (file == null || file.getName() == null) {
-                // 'total 12' headers of LIST output are normal; for MLSD a line that is not an entry is not
+                // 'total 12' headers of LIST output are normal; for MLSD a line that is not an entry is not, and the
+                // file it describes would be missing from the result
+                if (mlsd) {
+                    LOG.warn(
+                            "FTP server '{}': a line of the listing of '{}' is not an entry and is ignored (the line is logged at DEBUG)",
+                            server.name(),
+                            path);
+                }
                 LOG.debug(
                         "FTP server '{}': a line of the listing of '{}' is not an entry: {}",
                         server.name(),
@@ -627,7 +770,7 @@ public final class FtpSession implements AutoCloseable {
             if (".".equals(name) || "..".equals(name)) {
                 continue;
             }
-            if (name.contains("/") || name.indexOf('\0') >= 0 || name.indexOf('\r') >= 0 || name.indexOf('\n') >= 0) {
+            if (name.contains("/") || hasControlCharacter(name)) {
                 LOG.warn(
                         "FTP server '{}': an entry of '{}' has a name with a path separator or control character and is "
                                 + "ignored: a server must not make the engine operate outside the directory it lists",
@@ -675,7 +818,15 @@ public final class FtpSession implements AutoCloseable {
     private FTPFileEntryParser listParser() throws IOException {
         String key = server.settings().getSystemKey();
         if (key == null) {
-            key = client.getSystemType();
+            try {
+                key = client.getSystemType();
+            } catch (IOException e) {
+                // Commons Net throws a plain IOException that holds the text of the reply
+                if (e.getClass() == IOException.class && client.isConnected()) {
+                    throw replyFailure("the server did not tell its system type; set 'system-key' of the server");
+                }
+                throw e;
+            }
         }
         FTPClientConfig parserConfig = new FTPClientConfig(key);
         parserConfig.setServerTimeZoneId(server.settings().getServerTimeZone());
@@ -696,9 +847,17 @@ public final class FtpSession implements AutoCloseable {
     }
 
     private static String tempName(String path) {
+        return path + "." + randomHex() + TEMP_SUFFIX;
+    }
+
+    private static String backupName(String path) {
+        return path + "." + randomHex() + BACKUP_SUFFIX;
+    }
+
+    private static String randomHex() {
         byte[] random = new byte[6];
         RANDOM.nextBytes(random);
-        return path + "." + HexFormat.of().formatHex(random) + TEMP_SUFFIX;
+        return HexFormat.of().formatHex(random);
     }
 
     /** The directory part of a path without the trailing slash; empty for a relative single name. */
@@ -725,23 +884,46 @@ public final class FtpSession implements AutoCloseable {
     }
 
     /**
-     * Refuses a path that is blank or holds a line break or NUL. The path becomes the argument of a command on a line
-     * oriented protocol: a line break would let a process variable inject further commands.
+     * Refuses a path that is blank or holds a control character (C0 controls, DEL and C1 controls, which
+     * includes NUL, carriage return and line feed). The path becomes the argument of a command on a line oriented
+     * protocol: a line break would let a process variable inject further commands, and other control characters
+     * (escape sequences, the Telnet IAC byte in a single-byte encoding) have no place in a name that lands in
+     * variables, business keys and logs.
      */
     static void requirePath(String path) {
         if (path == null || path.isBlank()) {
             throw new FtpConnectorException("A remote path is required but was empty");
         }
-        if (path.indexOf('\0') >= 0 || path.indexOf('\r') >= 0 || path.indexOf('\n') >= 0) {
-            throw new FtpConnectorException(
-                    "A remote path must not contain a NUL, carriage return or line feed character");
+        if (hasControlCharacter(path)) {
+            throw new FtpConnectorException("A remote path must not contain a control character");
         }
+    }
+
+    /**
+     * Whether the connection can run another command. It cannot after a failure that is not a reply of the server (a
+     * timeout, a reset, a closed connection) and after a transfer that was abandoned: the control connection is then
+     * in an unknown state, and a late reply would be read as the answer to the next command. Open a new session.
+     */
+    public boolean isUsable() {
+        return !unusable && client.isConnected();
+    }
+
+    /** Marks the session unusable for a failure that is not a reply of the server; see {@link #isUsable()}. */
+    private void noteFailure(Throwable e) {
+        if (e instanceof IOException && !(e instanceof FtpReplyException) && !(e instanceof FtpNotFound)) {
+            unusable = true;
+        }
+    }
+
+    static boolean hasControlCharacter(String text) {
+        return text.chars().anyMatch(Character::isISOControl);
     }
 
     private void requireUsable() {
         if (unusable) {
-            throw new FtpConnectorException("The connection to FTP server '" + server.name()
-                    + "' cannot be used after an aborted transfer; open a new session");
+            throw new FtpConnectorException(
+                    "The connection to FTP server '" + server.name()
+                            + "' cannot be used after a timeout, a dropped connection or an abandoned transfer; open a new session");
         }
     }
 
@@ -794,9 +976,13 @@ public final class FtpSession implements AutoCloseable {
             // the message is ours and carries the code only
             return new FtpConnectorException(base + ": " + reply.getMessage());
         }
-        if (cause instanceof FtpNotFound) {
-            return new FtpConnectorException(base + ": no such file or directory (reply 550)");
+        if (cause instanceof FtpNotFound notFound) {
+            return new FtpConnectorException(base + ": no such file or directory"
+                    + (notFound.code() == 0 ? "" : " (reply " + notFound.code() + ")"));
         }
+        // a timeout, a reset or a closed connection: the replies still to come would be read as the answers to the
+        // next commands
+        noteFailure(cause);
         return new FtpConnectorException(base + ": " + FtpServer.describe(cause), FtpServer.causeOf(cause));
     }
 }

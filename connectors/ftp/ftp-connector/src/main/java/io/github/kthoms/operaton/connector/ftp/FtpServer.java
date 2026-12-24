@@ -33,6 +33,8 @@ import org.slf4j.LoggerFactory;
  * {@code AUTH TLS}, so it never falls back to clear text. The data connections are encrypted ({@code PROT P}).
  * The data connection of a passive transfer always goes to the host of the control connection: the address
  * in the server's {@code PASV} reply is ignored, so a server cannot make the engine connect somewhere else.
+ * Every data connection resumes the TLS session of the control connection ({@link TlsSessionReuse}), which servers
+ * such as vsftpd with {@code require_ssl_reuse=YES} demand.
  *
  * <p>The configuration is copied when the server is created, so a later change to the object that was passed
  * in has no effect; {@link #config()} returns a copy without the secrets.
@@ -127,7 +129,27 @@ public final class FtpServer implements AutoCloseable {
 
     private FtpSession connectOnce() {
         String target = target();
-        FTPClient client = newClient();
+        FTPClient client;
+        DataChannel channel;
+        try {
+            if (config.getSecurity() == FtpServerConfig.Security.NONE) {
+                PlainFtpClient plain = new PlainFtpClient();
+                client = plain;
+                channel = plain;
+            } else {
+                TlsFtpClient tls = TlsFtpClient.create(
+                        config.getSecurity() == FtpServerConfig.Security.IMPLICIT_TLS, trustManager, config.getHost());
+                tls.setEndpointCheckingEnabled(config.isVerifyHostname());
+                tls.setEnabledProtocols(config.tlsProtocolNames());
+                client = tls;
+                channel = tls;
+            }
+        } catch (GeneralSecurityException e) {
+            throw new FtpConnectorException(
+                    "Cannot create the TLS context for FTP server '" + name + "': "
+                            + e.getClass().getSimpleName(),
+                    e);
+        }
         try {
             configure(client);
             client.connect(config.getHost(), config.effectivePort());
@@ -154,13 +176,10 @@ public final class FtpServer implements AutoCloseable {
                 client.enterLocalActiveMode();
             }
             LOG.debug("Connected to FTP server '{}' ({})", name, target);
-            if (!(client instanceof DataChannel channel)) {
-                throw new IllegalStateException("The FTP client of server '" + name + "' cannot open data connections");
-            }
             return new FtpSession(this, client, channel);
         } catch (IOException | RuntimeException e) {
             disconnectQuietly(client, e);
-            throw connectFailure(target, e);
+            throw connectFailure(target, client.getReplyCode(), e);
         }
     }
 
@@ -176,15 +195,17 @@ public final class FtpServer implements AutoCloseable {
         client.setIpAddressFromPasvResponse(false);
     }
 
-    private RuntimeException connectFailure(String target, Throwable e) {
+    private RuntimeException connectFailure(String target, int replyCode, Throwable e) {
         if (e instanceof FtpConnectorException connector) {
             return connector;
         }
+        // the text of the failure can be what the server wrote: only DEBUG sees it
+        LOG.debug("Connecting to FTP server '{}' failed: {}", name, e.toString());
         if (isTlsFailure(e)) {
             return new FtpTlsException(
-                    "TLS handshake with FTP server '" + name + "' (" + target + ") failed: " + tlsReason(e)
+                    "TLS handshake with FTP server '" + name + "' (" + target + ") failed: " + tlsReason(e, replyCode)
                             + "; the connection was closed before the user name was sent",
-                    e);
+                    causeOf(e));
         }
         return new FtpConnectorException(
                 "Cannot connect to FTP server '" + name + "' (" + target + "): " + describe(e), causeOf(e));
@@ -199,7 +220,7 @@ public final class FtpServer implements AutoCloseable {
         return false;
     }
 
-    private String tlsReason(Throwable e) {
+    private String tlsReason(Throwable e, int replyCode) {
         for (Throwable cause = e; cause != null; cause = cause.getCause() == cause ? null : cause.getCause()) {
             if (cause instanceof java.security.cert.CertificateException) {
                 return "the server certificate was not accepted ("
@@ -211,6 +232,11 @@ public final class FtpServer implements AutoCloseable {
                                 ? "is not valid for the host '" + config.getHost() + "'"
                                 : "is invalid");
             }
+        }
+        if (e.getClass() == SSLException.class && e.getCause() == null && replyCode != 0) {
+            // what Commons Net throws when the server refuses AUTH, PBSZ or PROT: its message is the server's reply
+            return "the server refused one of the TLS setup commands (AUTH TLS, PBSZ 0 or PROT P; reply " + replyCode
+                    + ")";
         }
         return "the server did not complete the TLS negotiation ("
                 + e.getClass().getSimpleName()
@@ -232,9 +258,34 @@ public final class FtpServer implements AutoCloseable {
         return e.getClass().getSimpleName();
     }
 
-    /** The cause worth chaining: nothing for a malformed reply, whose text is the server's. */
+    /**
+     * The cause to chain to a connector exception: never the library exception itself, because the message of a
+     * Commons Net exception can be the text the server wrote (a refused {@code AUTH}, the reply to {@code SYST}),
+     * and the cause chain is stored with the failed job. The returned cause has the class name of the original as its
+     * message and the original's stack trace, and so on down the chain; the original is logged at DEBUG by the caller.
+     * Nothing for a malformed reply.
+     */
     static Throwable causeOf(Throwable e) {
-        return e instanceof MalformedServerReplyException ? null : e;
+        return causeOf(e, 10);
+    }
+
+    private static Throwable causeOf(Throwable e, int depth) {
+        if (e == null || depth == 0 || e instanceof MalformedServerReplyException) {
+            return null;
+        }
+        return new SanitizedCause(e, depth);
+    }
+
+    /** A failure as it is stored: where it happened and what kind it was, without its message. */
+    private static final class SanitizedCause extends IOException {
+        private static final long serialVersionUID = 1L;
+
+        SanitizedCause(Throwable original, int depth) {
+            super(
+                    original.getClass().getName(),
+                    original.getCause() == original ? null : causeOf(original.getCause(), depth - 1));
+            setStackTrace(original.getStackTrace());
+        }
     }
 
     private String target() {
@@ -258,17 +309,6 @@ public final class FtpServer implements AutoCloseable {
     @Override
     public void close() {
         closed = true;
-    }
-
-    private FTPClient newClient() {
-        if (config.getSecurity() == FtpServerConfig.Security.NONE) {
-            return new PlainFtpClient();
-        }
-        TlsFtpClient client = new TlsFtpClient(config.getSecurity() == FtpServerConfig.Security.IMPLICIT_TLS);
-        client.setTrustManager(trustManager);
-        client.setEndpointCheckingEnabled(config.isVerifyHostname());
-        client.setEnabledProtocols(new String[] {"TLSv1.3", "TLSv1.2"});
-        return client;
     }
 
     /**

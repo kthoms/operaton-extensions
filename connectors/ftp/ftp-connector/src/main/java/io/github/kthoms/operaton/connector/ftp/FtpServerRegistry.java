@@ -151,6 +151,11 @@ public final class FtpServerRegistry implements AutoCloseable {
         return server;
     }
 
+    /** Whether {@link #close()} was called: a closed registry refuses every call. */
+    public boolean isClosed() {
+        return closed;
+    }
+
     @Override
     public void close() {
         closed = true;

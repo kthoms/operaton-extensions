@@ -40,6 +40,35 @@ class NameFiltersTest {
     }
 
     @Test
+    void bracketSetsMatchLiterallyAndCannotChangeThePattern() {
+        // '&&' is an intersection in a Java character class and a backslash an escape: in a glob they are characters
+        Predicate<Entry> ampersands = NameFiltersHolder.of("a[x&&y]b");
+        assertThat(ampersands.test(entry("a&b"))).isTrue();
+        assertThat(ampersands.test(entry("axb"))).isTrue();
+        assertThat(ampersands.test(entry("ayb"))).isTrue();
+        assertThat(ampersands.test(entry("azb"))).isFalse();
+        Predicate<Entry> backslash = NameFiltersHolder.of("a[\\d]b");
+        assertThat(backslash.test(entry("a\\b"))).isTrue();
+        assertThat(backslash.test(entry("a5b"))).as("not the class of digits").isFalse();
+        Predicate<Entry> bracket = NameFiltersHolder.of("a[[]b");
+        assertThat(bracket.test(entry("a[b"))).isTrue();
+        Predicate<Entry> caret = NameFiltersHolder.of("a[^b]c");
+        assertThat(caret.test(entry("a^c"))).isTrue();
+        assertThat(caret.test(entry("abc")))
+                .as("a caret is not a negation in a glob")
+                .isTrue();
+        assertThat(caret.test(entry("axc"))).isFalse();
+        Predicate<Entry> dashes = NameFiltersHolder.of("[-a]x[b-]y");
+        assertThat(dashes.test(entry("-x-y"))).isTrue();
+        assertThat(dashes.test(entry("axby"))).isTrue();
+        assertThat(dashes.test(entry("cxcy"))).isFalse();
+        Predicate<Entry> negated = NameFiltersHolder.of("[!a-c]x");
+        assertThat(negated.test(entry("dx"))).isTrue();
+        assertThat(negated.test(entry("bx"))).isFalse();
+        assertThatThrownBy(() -> NameFilters.of("a[]b", null)).hasMessageContaining("empty");
+    }
+
+    @Test
     void regexMustMatchTheWholeNameAndCombinesWithGlob() {
         Predicate<Entry> both = NameFilters.of("*.csv", "order-\\d+\\.csv");
         assertThat(both.test(entry("order-12.csv"))).isTrue();

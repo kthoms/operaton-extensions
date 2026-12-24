@@ -54,6 +54,17 @@ class FtpServerConfigTest {
     }
 
     @Test
+    void tlsProtocolsDefaultToBothCurrentVersionsAndOnlyThoseAreAccepted() {
+        assertThat(valid().tlsProtocolNames()).containsExactly("TLSv1.3", "TLSv1.2");
+        FtpServerConfig config = valid();
+        config.setTlsProtocols(" TLSv1.2 ");
+        assertThat(config.tlsProtocolNames()).containsExactly("TLSv1.2");
+        rejects(c -> c.setTlsProtocols("TLSv1.1"), "tls-protocols must list TLSv1.3 and/or TLSv1.2");
+        rejects(c -> c.setTlsProtocols("TLSv1.2,SSLv3"), "contains 'SSLv3'");
+        rejects(c -> c.setTlsProtocols(""), "tls-protocols must not be blank");
+    }
+
+    @Test
     void thePortDefaultsToTheProtocolsPort() {
         FtpServerConfig config = valid();
         assertThat(config.effectivePort()).isEqualTo(21);

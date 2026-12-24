@@ -47,6 +47,33 @@ public final class NameFilters {
         }
     }
 
+    /**
+     * A glob bracket set as a regular expression character class. Every character is matched literally except the
+     * range dash between two characters and a leading {@code !} (negation): a backslash, {@code &&}, {@code [} or
+     * {@code ^} in the set must not change the meaning of the pattern.
+     */
+    private static String bracketSet(String set) {
+        StringBuilder out = new StringBuilder("[");
+        int start = 0;
+        if (set.startsWith("!")) {
+            out.append('^');
+            start = 1;
+        }
+        for (int i = start; i < set.length(); i++) {
+            char c = set.charAt(i);
+            boolean range = c == '-' && i > start && i < set.length() - 1;
+            if (range) {
+                out.append('-');
+            } else {
+                out.append("\\x{").append(Integer.toHexString(c)).append('}');
+            }
+        }
+        if (out.length() == 1 || (out.length() == 2 && out.charAt(1) == '^')) {
+            throw new FtpConnectorException("'glob' has an empty '[]'");
+        }
+        return out.append(']').toString();
+    }
+
     /** Converts a glob ({@code *}, {@code **}, {@code ?}, {@code [a-z]}, {@code {a,b}}) to a regular expression. */
     static Pattern globToRegex(String glob) {
         StringBuilder regex = new StringBuilder();
@@ -80,10 +107,7 @@ public final class NameFilters {
                     if (end < 0) {
                         throw new FtpConnectorException("'glob' has an unclosed '['");
                     }
-                    String set = glob.substring(i + 1, end);
-                    regex.append('[')
-                            .append(set.startsWith("!") ? "^" + set.substring(1) : set)
-                            .append(']');
+                    regex.append(bracketSet(glob.substring(i + 1, end)));
                     i = end;
                 }
                 case '\\' -> {

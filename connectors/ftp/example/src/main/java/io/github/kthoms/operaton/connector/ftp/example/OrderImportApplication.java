@@ -4,24 +4,19 @@
  */
 package io.github.kthoms.operaton.connector.ftp.example;
 
-import java.nio.file.Path;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
 public class OrderImportApplication {
 
-    /** The port of the stand-in partner server, see {@link DemoFtpsServer}. */
-    static final int DEMO_PORT = 2121;
-
-    public static void main(String[] args) throws Exception {
-        // The partner's FTPS server is started first: the connector reads its trust store when the engine starts.
-        // A real deployment has no such line: the server is the partner's.
-        DemoFtpsServer partner = DemoFtpsServer.start(Path.of("target", "demo-ftps"), DEMO_PORT);
-        Runtime.getRuntime().addShutdownHook(new Thread(partner::close));
-        System.setProperty("demo.ftp.port", String.valueOf(partner.port()));
-        System.setProperty("demo.ftp.trust-store", partner.trustStore().toString());
-        System.setProperty("demo.ftp.trust-store-password", DemoFtpsServer.PASSWORD);
+    public static void main(String[] args) {
+        // The partner's vsftpd (like some other servers) makes every data connection resume the TLS session of the
+        // control connection. vsftpd sends session tickets whose lifetime hint the JDK discards and then issues no
+        // session id, so the JDK cannot resume; without the ticket extension it uses session ids. The property is read
+        // when the JVM first uses TLS, so it is set here: for your own engine pass
+        // -Djdk.tls.client.enableSessionTicketExtension=false.
+        System.setProperty("jdk.tls.client.enableSessionTicketExtension", "false");
         SpringApplication.run(OrderImportApplication.class, args);
     }
 }

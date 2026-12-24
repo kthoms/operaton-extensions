@@ -41,6 +41,7 @@ import org.operaton.bpm.engine.impl.ServiceImpl;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.runtime.MessageCorrelationBuilder;
+import org.operaton.bpm.engine.runtime.ProcessInstance;
 import org.operaton.bpm.engine.variable.Variables;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -77,7 +78,7 @@ import org.slf4j.LoggerFactory;
  * renames it back (when the original name passes its glob and regex) and the file is dispatched again. Delivery
  * stays at-least-once: if a dispatch plus completion takes longer than {@code claimTimeout}, the file is processed
  * twice, and the slow poller then drops its pending completion with a WARN. Choose {@code claimTimeout} above the
- * longest time a download plus the engine call can take. Names of the form {@code <name>.claim-<8 hex>-<digits>} are
+ * longest time a download plus the engine call can take. Names of the form {@code <name>.claim-<8 hex>-<digits>} (a time of more than 18 digits is an expired claim) are
  * reserved for claims. The {@code max-list-entries} cap of the server counts only the files that can be handled
  * (names filtered by glob, regex, suffixes, the processed and failed directories and claims), so a directory full of
  * marked or processed files never starves new ones.
@@ -91,6 +92,9 @@ public final class FtpInboundPoller implements AutoCloseable {
 
     /** Infix of the name a claimed file carries, followed by the id of the claiming poller. */
     private static final String CLAIM_INFIX = ".claim-";
+
+    /** The most digits of a claim time that are parsed; epoch milliseconds have 13 until the year 2286. */
+    private static final int MAX_CLAIM_TIME_DIGITS = 18;
 
     /** A claim name: the original name, {@code .claim-<poller id>-<claim time in epoch milliseconds>}. */
     private static final Pattern CLAIM_NAME = Pattern.compile("(.+)\\.claim-([0-9a-f]{8})-(\\d+)");
@@ -240,14 +244,70 @@ public final class FtpInboundPoller implements AutoCloseable {
      */
     public int pollOnce() {
         pollLock.lock();
-        try (FtpSession session = server.open()) {
-            return poll(session);
+        try (Link link = new Link()) {
+            return poll(link);
         } finally {
             pollLock.unlock();
         }
     }
 
-    private int poll(FtpSession session) {
+    /**
+     * The connection of one poll. A session that a timeout, a reset or an abandoned transfer made unusable is
+     * replaced by a new one on its next use, so that the claim of the file that failed can still be released and the
+     * other files of the poll are still handled.
+     */
+    private final class Link implements AutoCloseable {
+        private FtpSession current;
+
+        private FtpSession session() {
+            if (current != null && !current.isUsable()) {
+                LOG.debug("FTP inbound '{}': the connection cannot be used any more, reconnecting", settings.name());
+                current.close();
+                current = null;
+            }
+            if (current == null) {
+                current = server.open();
+            }
+            return current;
+        }
+
+        ListResult list(String path, ListOptions options) {
+            return session().list(path, options);
+        }
+
+        Entry stat(String path) {
+            return session().stat(path);
+        }
+
+        boolean exists(String path) {
+            return session().exists(path);
+        }
+
+        GetResult get(String path, long maxBytes, boolean deleteAfter) {
+            return session().get(path, maxBytes, deleteAfter);
+        }
+
+        void move(String source, String target, boolean createParents, boolean overwrite) {
+            session().move(source, target, createParents, overwrite);
+        }
+
+        boolean delete(String path, boolean recursive, boolean ignoreMissing) {
+            return session().delete(path, recursive, ignoreMissing);
+        }
+
+        boolean mkdir(String path, boolean parents) {
+            return session().mkdir(path, parents);
+        }
+
+        @Override
+        public void close() {
+            if (current != null) {
+                current.close();
+            }
+        }
+    }
+
+    private int poll(Link session) {
         int routed = completePending(session);
         // the candidate test belongs into the listing filter: the server's max-list-entries counts what passes it,
         // so marked, processed or claimed files cannot crowd new files out of the listing
@@ -307,8 +367,8 @@ public final class FtpInboundPoller implements AutoCloseable {
         if (!matcher.matches()) {
             return false;
         }
-        long claimedAt = Long.parseLong(matcher.group(3));
-        if (System.currentTimeMillis() - claimedAt <= settings.claimTimeout().toMillis()) {
+        if (System.currentTimeMillis() - claimTime(matcher.group(3))
+                <= settings.claimTimeout().toMillis()) {
             return false;
         }
         for (Claimed claimed : pending.values()) {
@@ -318,6 +378,15 @@ public final class FtpInboundPoller implements AutoCloseable {
         }
         Entry original = originalOf(entry, matcher.group(1));
         return nameFilter.test(original) && isCandidate(original);
+    }
+
+    /**
+     * The claim time of a claim name. A claim name is reserved but also whatever a partner or a stray tool uploads, so
+     * the digits are bounded: more than 18 cannot be a time in epoch milliseconds and would overflow a {@code long};
+     * such a name is a claim that expired long ago (time 0), which a poller takes over like any stale claim.
+     */
+    static long claimTime(String digits) {
+        return digits.length() > MAX_CLAIM_TIME_DIGITS ? 0L : Long.parseLong(digits);
     }
 
     private static Entry originalOf(Entry claim, String originalName) {
@@ -339,7 +408,7 @@ public final class FtpInboundPoller implements AutoCloseable {
      * dispatched again: at-least-once delivery, the claimant may have crashed after the engine call. Losing the race
      * to another poller is normal.
      */
-    private void takeOver(FtpSession session, Entry claim) {
+    private void takeOver(Link session, Entry claim) {
         Matcher matcher = CLAIM_NAME.matcher(claim.name());
         if (!matcher.matches()) {
             throw new IllegalStateException("not a claim name: " + claim.name());
@@ -407,7 +476,7 @@ public final class FtpInboundPoller implements AutoCloseable {
     }
 
     /** Handles one stable file; returns whether it was routed and completed. */
-    private boolean handle(FtpSession session, Entry entry) {
+    private boolean handle(Link session, Entry entry) {
         String path = entry.path();
         String signature = signature(entry);
         String claimPath;
@@ -443,7 +512,7 @@ public final class FtpInboundPoller implements AutoCloseable {
     }
 
     /** Retries the completion of the files whose engine call succeeded earlier; returns how many are now done. */
-    private int completePending(FtpSession session) {
+    private int completePending(Link session) {
         int done = 0;
         for (Claimed claimed : List.copyOf(pending.values())) {
             if (completeClaimed(session, claimed)) {
@@ -453,7 +522,7 @@ public final class FtpInboundPoller implements AutoCloseable {
         return done;
     }
 
-    private boolean completeClaimed(FtpSession session, Claimed claimed) {
+    private boolean completeClaimed(Link session, Claimed claimed) {
         String path = claimed.entry.path();
         try {
             if (!refresh(session, claimed)) {
@@ -499,7 +568,7 @@ public final class FtpInboundPoller implements AutoCloseable {
      * @return the claim path, or {@code null} when the file is gone because another poller claimed it
      * @throws FtpConnectorException when the rename failed and the file is still there
      */
-    private String claim(FtpSession session, Entry entry) {
+    private String claim(Link session, Entry entry) {
         String claimPath = claimName(entry.path());
         try {
             session.move(entry.path(), claimPath, false, false);
@@ -523,7 +592,7 @@ public final class FtpInboundPoller implements AutoCloseable {
      *
      * @return {@code false} when the claim no longer exists because another poller took it over
      */
-    private boolean refresh(FtpSession session, Claimed claimed) {
+    private boolean refresh(Link session, Claimed claimed) {
         String renewed = claimName(claimed.entry.path());
         if (renewed.equals(claimed.claimPath)) {
             return true;
@@ -541,7 +610,7 @@ public final class FtpInboundPoller implements AutoCloseable {
     }
 
     /** Gives a claimed file its name back so that the next poll sees it again. */
-    private void release(FtpSession session, Claimed claimed) {
+    private void release(Link session, Claimed claimed) {
         String path = claimed.entry.path();
         try {
             session.move(claimed.claimPath, path, false, false);
@@ -565,7 +634,7 @@ public final class FtpInboundPoller implements AutoCloseable {
         }
     }
 
-    private boolean fileFailed(FtpSession session, Entry entry, RuntimeException e) {
+    private boolean fileFailed(Link session, Entry entry, RuntimeException e) {
         failed.incrementAndGet();
         int count = attempts.merge(entry.path(), 1, Integer::sum);
         LOG.error(
@@ -582,7 +651,7 @@ public final class FtpInboundPoller implements AutoCloseable {
         return false;
     }
 
-    private void quarantine(FtpSession session, Entry entry) {
+    private void quarantine(Link session, Entry entry) {
         try {
             String target;
             if (settings.failedDirectory() != null) {
@@ -610,7 +679,7 @@ public final class FtpInboundPoller implements AutoCloseable {
         }
     }
 
-    private void dispatch(FtpSession session, Claimed claimed) {
+    private void dispatch(Link session, Claimed claimed) {
         Entry entry = claimed.entry;
         String businessKey = businessKey(entry);
         Map<String, Object> variables = variables(session, entry, claimed.claimPath);
@@ -623,28 +692,41 @@ public final class FtpInboundPoller implements AutoCloseable {
         }
         String message = settings.messageName();
         String definition = settings.processDefinitionKey();
-        boolean correlate = message != null;
-        if (message != null && definition != null) {
-            // both: a file with the business key of a running instance continues it, any other starts one
-            correlate = runtimeService
-                            .createProcessInstanceQuery()
-                            .processDefinitionKey(definition)
-                            .processInstanceBusinessKey(businessKey)
-                            .active()
-                            .count()
-                    > 0;
-        }
-        if (correlate) {
-            MessageCorrelationBuilder builder =
-                    runtimeService.createMessageCorrelation(message).processInstanceBusinessKey(businessKey);
-            // A correlation must only ever reach a waiting instance. Without this the engine falls back to a message
-            // START event of the same name when no execution matches, and a file meant for a waiting instance would
-            // start a process.
-            executionsOnly(builder);
-            builder.setVariables(variables).correlateWithResult();
-        } else {
+        if (message == null) {
             runtimeService.startProcessInstanceByKey(definition, businessKey, variables);
+            return;
         }
+        MessageCorrelationBuilder builder = runtimeService.createMessageCorrelation(message);
+        if (definition == null) {
+            // message only: the file name chooses the business key, so whoever can write a file to the directory
+            // chooses which waiting instance of any process receives the message (see the README)
+            builder.processInstanceBusinessKey(businessKey);
+        } else {
+            // both: a file with the business key of a running instance of that process continues it, any other starts
+            // one. The correlation is restricted to that instance, so an instance of another process that waits for
+            // the same message under the same business key is never reached.
+            List<ProcessInstance> running = runtimeService
+                    .createProcessInstanceQuery()
+                    .processDefinitionKey(definition)
+                    .processInstanceBusinessKey(businessKey)
+                    .active()
+                    .list();
+            if (running.isEmpty()) {
+                runtimeService.startProcessInstanceByKey(definition, businessKey, variables);
+                return;
+            }
+            if (running.size() > 1) {
+                throw new FtpConnectorException("More than one running instance of the process '" + definition
+                        + "' has the business key of a file in '" + settings.name()
+                        + "': the message cannot be correlated to one of them");
+            }
+            builder.processInstanceId(running.get(0).getId());
+        }
+        // A correlation must only ever reach a waiting instance. Without this the engine falls back to a message
+        // START event of the same name when no execution matches, and a file meant for a waiting instance would
+        // start a process.
+        executionsOnly(builder);
+        builder.setVariables(variables).correlateWithResult();
     }
 
     /**
@@ -672,7 +754,7 @@ public final class FtpInboundPoller implements AutoCloseable {
         return matcher.group(1);
     }
 
-    private Map<String, Object> variables(FtpSession session, Entry entry, String readPath) {
+    private Map<String, Object> variables(Link session, Entry entry, String readPath) {
         String prefix = settings.variablePrefix();
         Map<String, Object> variables = new HashMap<>();
         variables.put(prefix + "Server", text(server.name()));
@@ -720,7 +802,7 @@ public final class FtpInboundPoller implements AutoCloseable {
     }
 
     /** Completes a file that is stored at {@code from}: its claim path, or its own path when it was not claimed. */
-    private void complete(FtpSession session, Entry entry, String from) {
+    private void complete(Link session, Entry entry, String from) {
         switch (settings.completion()) {
             case DELETE -> session.delete(from, false, false);
             case MARK -> session.move(from, uniqueName(session, entry.path(), settings.markSuffix()), false, false);
@@ -728,7 +810,7 @@ public final class FtpInboundPoller implements AutoCloseable {
         }
     }
 
-    private String moveToDirectory(FtpSession session, Entry entry, String from, String directory) {
+    private String moveToDirectory(Link session, Entry entry, String from, String directory) {
         session.mkdir(directory, true);
         String target = uniqueName(session, FtpSession.join(directory, entry.name()), "");
         session.move(from, target, false, false);
@@ -739,7 +821,7 @@ public final class FtpInboundPoller implements AutoCloseable {
      * {@code path + suffix}, or {@code path + "." + now + suffix} when that is taken, so nothing is
      * overwritten and a marked file still ends with its suffix.
      */
-    private static String uniqueName(FtpSession session, String path, String suffix) {
+    private static String uniqueName(Link session, String path, String suffix) {
         String candidate = path + suffix;
         return session.exists(candidate) ? path + "." + System.currentTimeMillis() + suffix : candidate;
     }
