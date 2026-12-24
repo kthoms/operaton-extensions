@@ -64,6 +64,7 @@ org.camunda.bpm.engine.impl.batch.BatchEntity
 org.camunda.bpm.engine.impl.batch.BatchJobConfiguration
 org.camunda.bpm.engine.impl.batch.BatchJobContext
 org.camunda.bpm.engine.impl.batch.BatchJobDeclaration
+org.camunda.bpm.engine.impl.bpmn.behavior.CallableElementActivityBehavior
 org.camunda.bpm.engine.impl.bpmn.behavior.UserTaskActivityBehavior
 org.camunda.bpm.engine.impl.bpmn.helper.BpmnProperties
 org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener
@@ -95,7 +96,10 @@ org.camunda.bpm.engine.impl.core.variable.scope.SimpleVariableInstance
 org.camunda.bpm.engine.impl.core.variable.scope.VariableStore
 org.camunda.bpm.engine.impl.db.ListQueryParameterObject
 org.camunda.bpm.engine.impl.db.entitymanager.DbEntityManager
+org.camunda.bpm.engine.impl.db.sql.DbSqlSessionFactory
 org.camunda.bpm.engine.impl.event.CompensationEventHandler
+org.camunda.bpm.engine.impl.event.EventType
+org.camunda.bpm.engine.impl.history.HistoryLevel
 org.camunda.bpm.engine.impl.identity.IdentityProviderException
 org.camunda.bpm.engine.impl.interceptor.CommandContext
 org.camunda.bpm.engine.impl.interceptor.CommandInvocationContext

@@ -31,10 +31,14 @@ import org.objectweb.asm.tree.ClassNode;
  */
 class PortedTypesMatchCamundaApiTest {
 
-    /** Pinned: the types and members {@code everyCamundaMemberExists} compares (a fresh count after each change). */
-    private static final int TYPES_COMPARED = 124;
+    /** Pinned: the types and members {@code everyCamundaMemberExists} compares (a fresh count after each change).
+     * Task 8 (bpmn-driven-testing): 124 -> 128 types and 2786 -> 2921 members, because {@code CallableElementActivityBehavior},
+     * {@code DbSqlSessionFactory}, {@code EventType} and {@code HistoryLevel} moved from generated to hand-written and are
+     * now compared in full (with the 42 static fragment maps and {@code SUPPORTED_DATABASES}).
+     */
+    private static final int TYPES_COMPARED = 128;
 
-    private static final int REQUIRED_MEMBERS_CHECKED = 2786;
+    private static final int REQUIRED_MEMBERS_CHECKED = 2921;
 
     private static ApiComparison api;
     private static List<String> types;

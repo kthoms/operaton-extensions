@@ -86,6 +86,35 @@ public final class HandwrittenRegistrations {
                 // with no Operaton configuration behind it fails
                 f -> org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl.operatonOf(
                         (org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl) f));
+        // the history level: a value on both sides (the four built-in levels are Operaton's), converted by facade; a
+        // level an extension implements itself has no Operaton counterpart and fails naming its class
+        Bridge.registerValue(
+                org.camunda.bpm.engine.impl.history.HistoryLevel.class,
+                org.operaton.bpm.engine.impl.history.HistoryLevel.class,
+                o -> new org.camunda.bpm.engine.impl.history.bridge.HistoryLevelFacade(
+                        (org.operaton.bpm.engine.impl.history.HistoryLevel) o),
+                f -> {
+                    if (f instanceof Adapter<?> adapter) {
+                        return adapter.unwrap();
+                    }
+                    throw new IllegalArgumentException(
+                            "a history level implemented by an extension ("
+                                    + f.getClass().getName()
+                                    + ") has no Operaton counterpart: use one of HistoryLevel.HISTORY_LEVEL_NONE, _ACTIVITY, _AUDIT, _FULL");
+                });
+        // the expression manager: an Operaton one converts to a facade; a Camunda 7 one that is an Adapter (the
+        // bridge's
+        // SpringExpressionManager) unwraps; one an extension implements itself has no Operaton counterpart
+        Bridge.register(
+                org.camunda.bpm.engine.impl.el.ExpressionManager.class,
+                org.operaton.bpm.engine.impl.el.ExpressionManager.class,
+                o -> new org.camunda.bpm.engine.impl.el.bridge.ExpressionManagerFacade(
+                        (org.operaton.bpm.engine.impl.el.ExpressionManager) o),
+                f -> {
+                    throw new IllegalArgumentException("an expression manager implemented by an extension ("
+                            + f.getClass().getName() + ") has no Operaton counterpart: only the bridge's"
+                            + " SpringExpressionManager and the engine's own convert");
+                });
         Bridge.register(
                 org.camunda.bpm.engine.impl.ProcessEngineImpl.class,
                 org.operaton.bpm.engine.impl.ProcessEngineImpl.class,

@@ -168,6 +168,27 @@ public final class ProcessDefinitionEntityFacade extends ProcessDefinitionEntity
     }
 
     @Override
+    public java.util.List<org.camunda.bpm.engine.impl.pvm.process.ActivityImpl> getActivities() {
+        try {
+            return io.github.kthoms.operaton.plugin.camundabridge.core.Bridge.toForeign(
+                    delegate.getActivities(),
+                    java.util.List.class,
+                    org.camunda.bpm.engine.impl.pvm.process.ActivityImpl.class);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public boolean isSubProcessScope() {
+        try {
+            return delegate.isSubProcessScope();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
     public boolean equals(Object other) {
         return other instanceof Adapter<?> adapter && delegate.equals(adapter.unwrap());
     }

@@ -153,6 +153,204 @@ class HostedConfigurationTest {
         }
     }
 
+    @Test
+    void historyLevelSetterReachesOperatonsConfigurationAndTheEngine() {
+        StandaloneInMemProcessEngineConfiguration configuration =
+                named(new StandaloneInMemProcessEngineConfiguration(), "cb-hosted-history-setter");
+
+        configuration.setHistoryLevel(org.camunda.bpm.engine.impl.history.HistoryLevel.HISTORY_LEVEL_ACTIVITY);
+
+        org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl operaton =
+                ProcessEngineConfigurationImpl.operatonOf(configuration);
+        assertThat(operaton.getHistoryLevel())
+                .isSameAs(org.operaton.bpm.engine.impl.history.HistoryLevel.HISTORY_LEVEL_ACTIVITY);
+        assertThat(configuration.getHistoryLevel())
+                .isSameAs(org.camunda.bpm.engine.impl.history.HistoryLevel.HISTORY_LEVEL_ACTIVITY);
+        ProcessEngine engine = configuration.buildProcessEngine();
+        try {
+            assertThat(operaton.getHistoryLevel())
+                    .isSameAs(org.operaton.bpm.engine.impl.history.HistoryLevel.HISTORY_LEVEL_ACTIVITY);
+            assertThat(configuration.getHistoryLevel().getName()).isEqualTo("activity");
+        } finally {
+            engine.close();
+        }
+    }
+
+    @Test
+    void historyLevelWrittenInInitReachesTheEngine() {
+        StandaloneInMemProcessEngineConfiguration configuration = named(
+                new StandaloneInMemProcessEngineConfiguration() {
+                    @Override
+                    protected void init() {
+                        historyLevel = org.camunda.bpm.engine.impl.history.HistoryLevel.HISTORY_LEVEL_AUDIT;
+                        super.init();
+                    }
+                },
+                "cb-hosted-history-field");
+
+        ProcessEngine engine = configuration.buildProcessEngine();
+        try {
+            assertThat(ProcessEngineConfigurationImpl.operatonOf(configuration).getHistoryLevel())
+                    .isSameAs(org.operaton.bpm.engine.impl.history.HistoryLevel.HISTORY_LEVEL_AUDIT);
+            assertThat(configuration.getHistoryLevel().getId()).isEqualTo(2);
+        } finally {
+            engine.close();
+        }
+    }
+
+    @Test
+    void theFourBuiltInHistoryLevelsAreOperatonsLevels() {
+        assertThat(org.camunda.bpm.engine.impl.history.HistoryLevel.HISTORY_LEVEL_NONE.getName())
+                .isEqualTo("none");
+        assertThat(org.camunda.bpm.engine.impl.history.HistoryLevel.HISTORY_LEVEL_ACTIVITY.getName())
+                .isEqualTo("activity");
+        assertThat(org.camunda.bpm.engine.impl.history.HistoryLevel.HISTORY_LEVEL_AUDIT.getName())
+                .isEqualTo("audit");
+        assertThat(org.camunda.bpm.engine.impl.history.HistoryLevel.HISTORY_LEVEL_FULL.getName())
+                .isEqualTo("full");
+        assertThat(org.camunda.bpm.engine.impl.history.HistoryLevel.HISTORY_LEVEL_FULL.getId())
+                .isEqualTo(org.operaton.bpm.engine.impl.history.HistoryLevel.HISTORY_LEVEL_FULL.getId());
+    }
+
+    @Test
+    void aHistoryLevelAnExtensionImplementsItselfIsRejectedNamingItsClass() {
+        StandaloneInMemProcessEngineConfiguration configuration = new StandaloneInMemProcessEngineConfiguration();
+        org.camunda.bpm.engine.impl.history.HistoryLevel own = new org.camunda.bpm.engine.impl.history.HistoryLevel() {
+            @Override
+            public int getId() {
+                return 42;
+            }
+
+            @Override
+            public String getName() {
+                return "own";
+            }
+        };
+
+        assertThatThrownBy(() -> configuration.setHistoryLevel(own))
+                .isExactlyInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("a history level implemented by an extension")
+                .hasMessageContaining(own.getClass().getName());
+    }
+
+    @Test
+    void cmmnAndMetricsFlagsReachOperatonsConfiguration() {
+        StandaloneInMemProcessEngineConfiguration configuration = new StandaloneInMemProcessEngineConfiguration();
+        org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl operaton =
+                ProcessEngineConfigurationImpl.operatonOf(configuration);
+
+        configuration.setCmmnEnabled(false);
+        configuration.setMetricsEnabled(false);
+
+        assertThat(operaton.isCmmnEnabled()).isFalse();
+        assertThat(operaton.isMetricsEnabled()).isFalse();
+        assertThat(configuration.isCmmnEnabled()).isFalse();
+        assertThat(configuration.isMetricsEnabled()).isFalse();
+        configuration.setCmmnEnabled(true);
+        configuration.setMetricsEnabled(true);
+        assertThat(operaton.isCmmnEnabled()).isTrue();
+        assertThat(operaton.isMetricsEnabled()).isTrue();
+    }
+
+    @Test
+    void cmmnAndMetricsFlagsWrittenInInitReachTheEngine() {
+        StandaloneInMemProcessEngineConfiguration configuration = named(
+                new StandaloneInMemProcessEngineConfiguration() {
+                    @Override
+                    protected void init() {
+                        cmmnEnabled = false;
+                        isMetricsEnabled = false;
+                        super.init();
+                    }
+                },
+                "cb-hosted-flags-field");
+
+        ProcessEngine engine = configuration.buildProcessEngine();
+        try {
+            org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl operaton =
+                    ProcessEngineConfigurationImpl.operatonOf(configuration);
+            assertThat(operaton.isCmmnEnabled()).isFalse();
+            assertThat(operaton.isMetricsEnabled()).isFalse();
+            assertThat(configuration.isCmmnEnabled()).isFalse();
+        } finally {
+            engine.close();
+        }
+    }
+
+    @Test
+    void dataSourceSetterAndFieldReachOperatonsConfiguration() {
+        javax.sql.DataSource viaSetter = org.mockito.Mockito.mock(javax.sql.DataSource.class);
+        javax.sql.DataSource viaField = org.mockito.Mockito.mock(javax.sql.DataSource.class);
+        StandaloneInMemProcessEngineConfiguration configuration = new StandaloneInMemProcessEngineConfiguration();
+        configuration.setDataSource(viaSetter);
+        assertThat(ProcessEngineConfigurationImpl.operatonOf(configuration).getDataSource())
+                .isSameAs(viaSetter);
+        assertThat(configuration.getDataSource()).isSameAs(viaSetter);
+
+        // a subclass writing the field before init(): copied onto the host by init, which then fails at the
+        // mocked data source's connection (the proof the engine received it)
+        StandaloneInMemProcessEngineConfiguration field = named(
+                new StandaloneInMemProcessEngineConfiguration() {
+                    @Override
+                    protected void init() {
+                        dataSource = viaField;
+                        super.init();
+                    }
+                },
+                "cb-hosted-datasource-field");
+        assertThatThrownBy(field::buildProcessEngine).isInstanceOf(RuntimeException.class);
+        assertThat(ProcessEngineConfigurationImpl.operatonOf(field).getDataSource())
+                .isSameAs(viaField);
+    }
+
+    @Test
+    void expressionManagerSetterReachesOperatonsConfiguration() {
+        org.operaton.bpm.engine.impl.el.JuelExpressionManager operatonManager =
+                new org.operaton.bpm.engine.impl.el.JuelExpressionManager();
+        org.camunda.bpm.engine.impl.el.ExpressionManager facade =
+                new org.camunda.bpm.engine.impl.el.bridge.ExpressionManagerFacade(operatonManager);
+        StandaloneInMemProcessEngineConfiguration configuration = new StandaloneInMemProcessEngineConfiguration();
+
+        configuration.setExpressionManager(facade);
+
+        assertThat(ProcessEngineConfigurationImpl.operatonOf(configuration).getExpressionManager())
+                .isSameAs(operatonManager);
+        assertThat(configuration.getExpressionManager()).isSameAs(facade);
+    }
+
+    @Test
+    void anExpressionManagerAnExtensionImplementsItselfIsRejectedNamingItsClass() {
+        StandaloneInMemProcessEngineConfiguration configuration = new StandaloneInMemProcessEngineConfiguration();
+        org.camunda.bpm.engine.impl.el.ExpressionManager own = (name, function) -> {};
+
+        assertThatThrownBy(() -> configuration.setExpressionManager(own))
+                .isExactlyInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("an expression manager implemented by an extension")
+                .hasMessageContaining(own.getClass().getName());
+    }
+
+    @Test
+    void theExpressionManagerFacadeRegistersFunctionsWithOperatonsManager() throws Exception {
+        org.operaton.bpm.engine.impl.el.JuelExpressionManager operatonManager =
+                new org.operaton.bpm.engine.impl.el.JuelExpressionManager();
+        org.camunda.bpm.engine.impl.el.ExpressionManager facade =
+                new org.camunda.bpm.engine.impl.el.bridge.ExpressionManagerFacade(operatonManager);
+
+        facade.addFunction("twice", Functions.class.getDeclaredMethod("twice", int.class));
+
+        jakarta.el.ValueExpression expression = operatonManager.createValueExpression("${twice(21)}");
+        Object value = expression.getValue(
+                operatonManager.getElContext((org.operaton.bpm.engine.delegate.VariableScope) null));
+        assertThat(value).isEqualTo(42);
+    }
+
+    /** A public holder: the expression language invokes the function reflectively from another package. */
+    public static final class Functions {
+        public static int twice(int value) {
+            return 2 * value;
+        }
+    }
+
     /** Every name the bridge mirrors into Operaton is a field of the configuration, and the batch handlers are one. */
     @Test
     @SuppressWarnings("unchecked")
@@ -161,7 +359,14 @@ class HostedConfigurationTest {
                 ProcessEngineConfigurationImpl.class.getDeclaredField("BRIDGE_MIRRORED_FIELDS");
         mirrored.setAccessible(true);
         java.util.Set<String> names = (java.util.Set<String>) mirrored.get(null);
-        assertThat(names).contains("customBatchJobHandlers");
+        assertThat(names)
+                .contains(
+                        "customBatchJobHandlers",
+                        "historyLevel",
+                        "expressionManager",
+                        "cmmnEnabled",
+                        "isMetricsEnabled",
+                        "dataSource");
         for (String name : names) {
             Class<?> type = ProcessEngineConfigurationImpl.class;
             boolean found = false;

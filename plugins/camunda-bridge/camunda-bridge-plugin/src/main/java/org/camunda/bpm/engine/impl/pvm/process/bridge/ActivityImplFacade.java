@@ -16,7 +16,7 @@ import org.camunda.bpm.engine.impl.pvm.process.ProcessDefinitionImpl;
 
 /**
  * The Camunda 7 view of an Operaton activity, as a parse listener receives it: its id, behaviour, process definition and
- * properties, and adding a listener (a Camunda 7 listener is reverse-adapted onto the Operaton activity). Every other
+ * properties, its children, and making it asynchronous before or after, and adding a listener (a Camunda 7 listener is reverse-adapted onto the Operaton activity). Every other
  * member is inherited and throws {@code NotImplemented}.
  */
 @SuppressWarnings({"unchecked", "rawtypes"})
@@ -76,6 +76,51 @@ public final class ActivityImplFacade extends ActivityImpl
     public Object getProperty(String name) {
         try {
             return Bridge.toForeign(delegate.getProperty(name), Object.class);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public String getId() {
+        try {
+            return delegate.getId();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public java.util.List<ActivityImpl> getActivities() {
+        try {
+            return Bridge.toForeign(delegate.getActivities(), java.util.List.class, ActivityImpl.class);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public boolean isSubProcessScope() {
+        try {
+            return delegate.isSubProcessScope();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public void setAsyncBefore(boolean isAsyncBefore) {
+        try {
+            delegate.setAsyncBefore(isAsyncBefore);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public void setAsyncAfter(boolean isAsyncAfter) {
+        try {
+            delegate.setAsyncAfter(isAsyncAfter);
         } catch (RuntimeException bridgeError) {
             throw Exceptions.toForeign(bridgeError);
         }

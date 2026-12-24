@@ -36,9 +36,77 @@
       <version>${project.version}</version>
     </dependency>
     <dependency>
+      <groupId>io.github.kthoms.operaton.plugin.camunda-bridge</groupId>
+      <artifactId>camunda-bridge-plugin-test</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
       <groupId>org.operaton.bpm</groupId>
       <artifactId>operaton-engine</artifactId>
       <scope>provided</scope>
+    </dependency>
+    <!-- the released bpmn-driven-testing runtime; the foreign engine, its Spring module, the Spin plugin and the
+         org.camunda.bpm.assert 15.0.0 test library it declares are excluded: the engine is the bridge, the assertions
+         are camunda-bpm-assert 7.24.0 below, Spring is not needed by the non-Spring generated tests -->
+    <dependency>
+      <groupId>org.camunda.community</groupId>
+      <artifactId>bpmn-driven-testing-impl</artifactId>
+      <version>${camunda-bpmn-driven-testing.version}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>org.camunda.bpm</groupId>
+          <artifactId>camunda-engine</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.camunda.bpm</groupId>
+          <artifactId>camunda-engine-spring</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.camunda.bpm</groupId>
+          <artifactId>camunda-engine-plugin-spin</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.camunda.bpm</groupId>
+          <artifactId>camunda-external-task-client</artifactId>
+        </exclusion>
+        <!-- only the external task client handler needs Spin, which is excluded with the client (pr-notes
+             "Task 8 Step 0"); its Jackson 2.15.2 would also win over the engine's newer Jackson, which the FEEL engine
+             needs (Scala module 2.22 requires databind 2.22) -->
+        <exclusion>
+          <groupId>org.camunda.spin</groupId>
+          <artifactId>camunda-spin-dataformat-json-jackson</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.camunda.bpm.assert</groupId>
+          <artifactId>camunda-bpm-assert</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.camunda.bpm</groupId>
+      <artifactId>camunda-bpm-assert</artifactId>
+      <version>${camunda-bpm-assert.version}</version>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>org.camunda.bpm</groupId>
+          <artifactId>camunda-engine</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.slf4j</groupId>
+      <artifactId>slf4j-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>ch.qos.logback</groupId>
+      <artifactId>logback-classic</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.h2database</groupId>
+      <artifactId>h2</artifactId>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>
@@ -51,4 +119,29 @@
       <scope>test</scope>
     </dependency>
   </dependencies>
+
+  <build>
+    <plugins>
+      <!-- generates the test cases of every BPMN file under src/test/resources: order.bpmn (a user task path and an
+           error boundary event path). The maven plugin runs in Maven's plugin class loader with its own copy of the
+           foreign engine (a build tool; it never reaches this module's classpath). failOnError is left at its default. -->
+      <plugin>
+        <groupId>org.camunda.community</groupId>
+        <artifactId>bpmn-driven-testing-maven-plugin</artifactId>
+        <version>${camunda-bpmn-driven-testing.version}</version>
+        <executions>
+          <execution>
+            <id>generate-order</id>
+            <goals>
+              <goal>generator</goal>
+            </goals>
+            <phase>generate-test-sources</phase>
+            <configuration>
+              <packageName>io.github.kthoms.operaton.plugin.camundabridge.verification.generated</packageName>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>

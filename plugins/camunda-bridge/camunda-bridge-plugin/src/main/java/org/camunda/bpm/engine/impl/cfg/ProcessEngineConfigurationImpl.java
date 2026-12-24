@@ -439,13 +439,18 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
             "adminGroups",
             "adminUsers",
             "authorizationEnabled",
+            "cmmnEnabled",
             "customBatchJobHandlers",
             "customEventHandlers",
             "customPostCmmnTransformListeners",
             "customPreCmmnTransformListeners",
             "databaseSchemaUpdate",
+            "dataSource",
             "enforceHistoryTimeToLive",
+            "expressionManager",
             "history",
+            "historyLevel",
+            "isMetricsEnabled",
             "jdbcUrl",
             "jobExecutorActivate",
             "postParseListeners",
@@ -468,8 +473,8 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
      * {@code SpringProcessEngineConfiguration()}): {@code host} is the Operaton configuration the engine is built from,
      * bound here to this object. The mirrored members are the admin users and groups, the custom pre and post BPMN
      * parse listeners and CMMN transform listeners, the custom event handlers, the engine name, the JDBC URL, the
-     * schema update, the job executor activation, the history level, the history time to live enforcement and the
-     * authorization flag ({@link #BRIDGE_MIRRORED_FIELDS}); the process engine plugins are backed too: Camunda 7
+     * schema update, the job executor activation, the history (name and level), the history time to live enforcement, the
+     * authorization flag, the CMMN and metrics flags, the data source and the expression manager ({@link #BRIDGE_MIRRORED_FIELDS}); the process engine plugins are backed too: Camunda 7
      * plugins go to the host's {@code CamundaBridgePlugin}, Operaton ones to the host's plugin list. A write to any
      * other protected field fails in {@code init()}. A setter of a mirrored member writes both its protected field and
      * the host. The protected fields start with the
@@ -681,6 +686,18 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
         bridgeTarget.setHistory(history);
         bridgeTarget.setEnforceHistoryTimeToLive(enforceHistoryTimeToLive);
         bridgeTarget.setAuthorizationEnabled(authorizationEnabled);
+        bridgeTarget.setCmmnEnabled(cmmnEnabled);
+        bridgeTarget.setMetricsEnabled(isMetricsEnabled);
+        // the engine's own value stands until an extension sets one: these three have no usable default of their own
+        if (dataSource != null) {
+            bridgeTarget.setDataSource(dataSource);
+        }
+        if (historyLevel != null) {
+            bridgeView().setHistoryLevel(historyLevel);
+        }
+        if (expressionManager != null) {
+            bridgeView().setExpressionManager(expressionManager);
+        }
         bridgeApplyPlugins(processEnginePlugins);
     }
 
@@ -700,6 +717,11 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
         history = bridgeTarget.getHistory();
         enforceHistoryTimeToLive = bridgeTarget.isEnforceHistoryTimeToLive();
         authorizationEnabled = bridgeTarget.isAuthorizationEnabled();
+        cmmnEnabled = bridgeTarget.isCmmnEnabled();
+        isMetricsEnabled = bridgeTarget.isMetricsEnabled();
+        dataSource = bridgeTarget.getDataSource();
+        historyLevel = bridgeView().getHistoryLevel();
+        expressionManager = bridgeView().getExpressionManager();
     }
 
     /**
@@ -1612,7 +1634,10 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
     }
 
     public boolean isCmmnEnabled() {
-        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "isCmmnEnabled");
+        if (bridgeTarget == null) {
+            throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "isCmmnEnabled");
+        }
+        return bridgeLive ? bridgeView().isCmmnEnabled() : cmmnEnabled;
     }
 
     public boolean isCompositeIncidentHandlersEnabled() {
@@ -1767,7 +1792,10 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
     }
 
     public boolean isMetricsEnabled() {
-        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "isMetricsEnabled");
+        if (bridgeTarget == null) {
+            throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "isMetricsEnabled");
+        }
+        return bridgeLive ? bridgeView().isMetricsEnabled() : isMetricsEnabled;
     }
 
     public boolean isReevaluateTimeCycleWhenDue() {
@@ -1863,7 +1891,15 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
     }
 
     public void setCmmnEnabled(boolean cmmnEnabled) {
-        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCmmnEnabled");
+        if (bridgeTarget == null) {
+            throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCmmnEnabled");
+        }
+        try {
+            bridgeTarget.setCmmnEnabled(cmmnEnabled);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+        this.cmmnEnabled = cmmnEnabled;
     }
 
     public void setCommandExecutorSchemaOperations(CommandExecutor commandExecutorSchemaOperations) {
@@ -1937,7 +1973,24 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
     }
 
     public ProcessEngineConfigurationImpl setDataSource(DataSource dataSource) {
-        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setDataSource");
+        if (bridgeTarget == null) {
+            throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setDataSource");
+        }
+        try {
+            bridgeTarget.setDataSource(dataSource);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+        this.dataSource = dataSource;
+        return this;
+    }
+
+    @Override
+    public DataSource getDataSource() {
+        if (bridgeTarget == null) {
+            throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getDataSource");
+        }
+        return bridgeLive ? bridgeTarget.getDataSource() : dataSource;
     }
 
     public void setDatabaseSchema(String databaseSchema) {
@@ -2455,7 +2508,16 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
     }
 
     public ProcessEngineConfigurationImpl setMetricsEnabled(boolean isMetricsEnabled) {
-        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setMetricsEnabled");
+        if (bridgeTarget == null) {
+            throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setMetricsEnabled");
+        }
+        try {
+            bridgeTarget.setMetricsEnabled(isMetricsEnabled);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+        this.isMetricsEnabled = isMetricsEnabled;
+        return this;
     }
 
     public void setMondayHistoryCleanupBatchWindowEndTime(String mondayHistoryCleanupBatchWindowEndTime) {
@@ -2642,11 +2704,18 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
     protected List<HistoryLevel> customHistoryLevels;
 
     public HistoryLevel getHistoryLevel() {
-        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getHistoryLevel");
+        if (bridgeTarget == null) {
+            throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getHistoryLevel");
+        }
+        return bridgeLive ? bridgeView().getHistoryLevel() : historyLevel;
     }
 
     public void setHistoryLevel(HistoryLevel historyLevel) {
-        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setHistoryLevel");
+        if (bridgeTarget == null) {
+            throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setHistoryLevel");
+        }
+        bridgeView().setHistoryLevel(historyLevel);
+        this.historyLevel = historyLevel;
     }
 
     public HistoryLevel getDefaultHistoryLevel() {
@@ -2654,11 +2723,19 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
     }
 
     public ExpressionManager getExpressionManager() {
-        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getExpressionManager");
+        if (bridgeTarget == null) {
+            throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getExpressionManager");
+        }
+        return bridgeLive ? bridgeView().getExpressionManager() : expressionManager;
     }
 
     public ProcessEngineConfigurationImpl setExpressionManager(ExpressionManager expressionManager) {
-        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setExpressionManager");
+        if (bridgeTarget == null) {
+            throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setExpressionManager");
+        }
+        bridgeView().setExpressionManager(expressionManager);
+        this.expressionManager = expressionManager;
+        return this;
     }
 
     public Map<String, JobHandler> getJobHandlers() {

@@ -16,7 +16,9 @@ import org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener;
 import org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.camunda.bpm.engine.impl.cfg.ProcessEnginePlugin;
 import org.camunda.bpm.engine.impl.cmmn.transformer.CmmnTransformListener;
+import org.camunda.bpm.engine.impl.el.ExpressionManager;
 import org.camunda.bpm.engine.impl.event.EventHandler;
+import org.camunda.bpm.engine.impl.history.HistoryLevel;
 import org.camunda.bpm.engine.impl.interceptor.CommandExecutor;
 import org.camunda.bpm.engine.impl.interceptor.SessionFactory;
 
@@ -25,7 +27,8 @@ import org.camunda.bpm.engine.impl.interceptor.SessionFactory;
  *
  * <p>Backed members: admin users and groups, the custom pre/post BPMN parse listeners, the custom pre/post CMMN
  * transform listeners, the custom event handlers and {@code getEventHandler}, the plugins, the engine name,
- * {@code isAuthorizationEnabled}, {@code setIdentityProviderSessionFactory} (the Camunda 7 identity provider becomes
+ * {@code isAuthorizationEnabled}, the CMMN and metrics flags, the data source, the history level and the expression
+ * manager, {@code setIdentityProviderSessionFactory} (the Camunda 7 identity provider becomes
  * Operaton's read-only identity provider: {@link IdentityProviderSessionFactory}) and
  * {@code getCommandExecutorTxRequired} (the bridge's {@code CommandExecutorFacade}).
  * Every other member is inherited and throws {@code NotImplemented}.
@@ -192,6 +195,101 @@ public final class ProcessEngineConfigurationImplFacade extends ProcessEngineCon
         } catch (RuntimeException bridgeError) {
             throw Exceptions.toForeign(bridgeError);
         }
+    }
+
+    @Override
+    public boolean isCmmnEnabled() {
+        try {
+            return delegate.isCmmnEnabled();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public void setCmmnEnabled(boolean cmmnEnabled) {
+        try {
+            delegate.setCmmnEnabled(cmmnEnabled);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public boolean isMetricsEnabled() {
+        try {
+            return delegate.isMetricsEnabled();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public ProcessEngineConfigurationImpl setMetricsEnabled(boolean isMetricsEnabled) {
+        try {
+            delegate.setMetricsEnabled(isMetricsEnabled);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+        return this;
+    }
+
+    @Override
+    public javax.sql.DataSource getDataSource() {
+        try {
+            return delegate.getDataSource();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public ProcessEngineConfigurationImpl setDataSource(javax.sql.DataSource dataSource) {
+        try {
+            delegate.setDataSource(dataSource);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+        return this;
+    }
+
+    @Override
+    public HistoryLevel getHistoryLevel() {
+        try {
+            return Bridge.toForeign(delegate.getHistoryLevel(), HistoryLevel.class);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public void setHistoryLevel(HistoryLevel historyLevel) {
+        try {
+            delegate.setHistoryLevel(
+                    Bridge.toOperaton(historyLevel, org.operaton.bpm.engine.impl.history.HistoryLevel.class));
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public ExpressionManager getExpressionManager() {
+        try {
+            return Bridge.toForeign(delegate.getExpressionManager(), ExpressionManager.class);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public ProcessEngineConfigurationImpl setExpressionManager(ExpressionManager expressionManager) {
+        try {
+            delegate.setExpressionManager(
+                    Bridge.toOperaton(expressionManager, org.operaton.bpm.engine.impl.el.ExpressionManager.class));
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+        return this;
     }
 
     @Override
