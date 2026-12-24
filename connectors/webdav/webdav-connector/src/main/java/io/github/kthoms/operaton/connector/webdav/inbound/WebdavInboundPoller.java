@@ -87,6 +87,7 @@ public final class WebdavInboundPoller implements AutoCloseable {
     private final Map<String, Observation> observed = new HashMap<>();
     private final Map<String, Integer> attempts = new HashMap<>();
     private final Map<String, Entry> pending = new HashMap<>();
+    private final Set<String> waitingReported = new HashSet<>();
 
     private ScheduledExecutorService executor;
 
@@ -213,6 +214,14 @@ public final class WebdavInboundPoller implements AutoCloseable {
                     settings.directory(),
                     server.name());
         }
+        if (listing.skipped() > 0) {
+            LOG.warn(
+                    "WebDAV inbound '{}': {} entries of {} were left out because their names have control characters, "
+                            + "backslashes or an encoded slash; rename them on the server",
+                    settings.name(),
+                    listing.skipped(),
+                    settings.directory());
+        }
         Set<String> present = new HashSet<>();
         List<Entry> candidates = new ArrayList<>();
         for (Entry entry : listing.entries()) {
@@ -226,6 +235,7 @@ public final class WebdavInboundPoller implements AutoCloseable {
         }
         observed.keySet().retainAll(present);
         attempts.keySet().retainAll(present);
+        waitingReported.retainAll(present);
 
         List<Entry> ready = candidates.stream()
                 .filter(entry -> observed.get(entry.path()).polls() >= settings.stablePolls())
@@ -341,6 +351,17 @@ public final class WebdavInboundPoller implements AutoCloseable {
     }
 
     private boolean fileFailed(Entry entry, RuntimeException e) {
+        if (e instanceof NoWaitingInstanceException) {
+            // not the file's fault: it stays, is offered again on every poll and never reaches maxAttempts
+            if (waitingReported.add(entry.path())) {
+                LOG.warn(
+                        "WebDAV inbound '{}': no process instance waits for the message of {} yet; the file stays and "
+                                + "is offered again on every poll (not counted towards max-attempts)",
+                        settings.name(),
+                        entry.path());
+            }
+            return false;
+        }
         failed.incrementAndGet();
         int count = attempts.merge(entry.path(), 1, Integer::sum);
         LOG.error(
@@ -416,10 +437,11 @@ public final class WebdavInboundPoller implements AutoCloseable {
                     .distinct()
                     .toList();
             if (waiting.size() != 1) {
+                if (waiting.isEmpty()) {
+                    throw new NoWaitingInstanceException();
+                }
                 throw new WebdavConnectorException(
-                        waiting.isEmpty()
-                                ? "No process instance with the file's business key waits for the message"
-                                : "More than one process instance with the file's business key waits for the message");
+                        "More than one process instance with the file's business key waits for the message");
             }
             runtimeService
                     .createMessageCorrelation(message)
@@ -450,12 +472,12 @@ public final class WebdavInboundPoller implements AutoCloseable {
         variables.put(prefix + "Path", text(entry.path()));
         variables.put(prefix + "Directory", text(WebdavPaths.parent(entry.path())));
         variables.put(prefix + "Size", entry.size());
-        if (entry.modifiedTime() != null) {
-            variables.put(prefix + "ModifiedTime", text(entry.modifiedTime().toString()));
-        }
-        if (entry.etag() != null && entry.etag().length() <= 128) {
-            variables.put(prefix + "ETag", text(entry.etag()));
-        }
+        // written even without a value: a correlated instance must not keep the variable of an earlier file
+        variables.put(
+                prefix + "ModifiedTime",
+                entry.modifiedTime() == null ? null : text(entry.modifiedTime().toString()));
+        variables.put(
+                prefix + "ETag", entry.etag() != null && entry.etag().length() <= 128 ? text(entry.etag()) : null);
         if (settings.content() == WebdavInboundSettings.Content.FILE) {
             long limit = settings.maxFileSize() == null ? Long.MAX_VALUE : settings.maxFileSize();
             GetResult download = session.get(entry.path(), limit, false);
@@ -479,33 +501,48 @@ public final class WebdavInboundPoller implements AutoCloseable {
         return LongText.textValue(text, limit, registry.engineConfiguration());
     }
 
+    /**
+     * Completes a handled file, but only the file that was handled: a file that was replaced since (another
+     * size, time or entity tag) is a new file, it is left in place and the next poll treats it as such; a file
+     * that vanished is logged, not failed.
+     */
     private void complete(WebdavSession session, Entry entry) {
+        Entry current = session.stat(entry.path());
+        if (current == null) {
+            LOG.warn(
+                    "WebDAV inbound '{}': {} was handled but is gone before it could be completed; nothing left to do",
+                    settings.name(),
+                    entry.path());
+            return;
+        }
+        if (!signature(current).equals(signature(entry))) {
+            leftBecauseChanged(entry);
+            return;
+        }
         switch (settings.completion()) {
-            case DELETE -> session.delete(entry.path(), false, true);
-            case MARK -> {
-                if (stillThere(session, entry)) {
-                    session.move(entry.path(), uniqueName(session, entry.path(), settings.markSuffix()), false, false);
+            case DELETE -> {
+                String etag = entry.etag();
+                try {
+                    session.delete(entry.path(), false, true, etag != null && !etag.startsWith("W/") ? etag : null);
+                } catch (WebdavConnectorException e) {
+                    if (e.getStatusCode() != 412) {
+                        throw e;
+                    }
+                    leftBecauseChanged(entry);
                 }
             }
-            case MOVE -> {
-                if (stillThere(session, entry)) {
-                    moveToDirectory(session, entry, settings.processedDirectory());
-                }
-            }
+            case MARK ->
+                session.move(entry.path(), uniqueName(session, entry.path(), settings.markSuffix()), false, false);
+            case MOVE -> moveToDirectory(session, entry, settings.processedDirectory());
         }
     }
 
-    /** Whether the file can still be completed; a file that vanished after its engine call is logged, not failed. */
-    private boolean stillThere(WebdavSession session, Entry entry) {
-        if (session.exists(entry.path())) {
-            return true;
-        }
+    private void leftBecauseChanged(Entry entry) {
         LOG.warn(
-                "WebDAV inbound '{}': {} was handled but is gone before it could be {}; nothing left to complete",
+                "WebDAV inbound '{}': {} was replaced after it was handled; the new file is left in place and handled "
+                        + "on a later poll",
                 settings.name(),
-                entry.path(),
-                settings.completion() == WebdavInboundSettings.Completion.MOVE ? "moved" : "marked");
-        return false;
+                entry.path());
     }
 
     private String moveToDirectory(WebdavSession session, Entry entry, String directory) {

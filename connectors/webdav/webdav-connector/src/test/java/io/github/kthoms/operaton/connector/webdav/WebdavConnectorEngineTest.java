@@ -50,7 +50,8 @@ class WebdavConnectorEngineTest {
             "webdav-delegate-secret",
             "webdav-delegate-url",
             "webdav-delegates",
-            "webdav-async-failing"
+            "webdav-async-failing",
+            "webdav-rollback"
         }) {
             deployment.addClasspathResource("bpmn/" + name + ".bpmn");
         }
@@ -208,5 +209,46 @@ class WebdavConnectorEngineTest {
         assertThat(historic(instance, "fetched")).isNotNull();
         assertThat(WebdavContainerSupport.exists(dir + "/d/moved.csv")).isFalse();
         assertThat(WebdavContainerSupport.read(dir + "/d/copy.csv")).isEqualTo("x;y\n");
+    }
+
+    @Test
+    void aResultWithoutAValueOverwritesTheVariableOfAnEarlierCall() {
+        String dir = dir();
+
+        // Apache sends no ETag for a MOVE or a COPY: the variables of an earlier call must not survive it
+        ProcessInstance instance = start(
+                "webdav-delegates",
+                Map.of(
+                        "dir", dir,
+                        "name", "a.csv",
+                        "document", csv("a.csv", "x;y\n"),
+                        "mvEtag", "stale-etag-of-an-earlier-move",
+                        "cpEtag", "stale-etag-of-an-earlier-copy"));
+
+        for (String name : new String[] {"mvEtag", "cpEtag"}) {
+            HistoricVariableInstance variable = engine.getHistoryService()
+                    .createHistoricVariableInstanceQuery()
+                    .processInstanceId(instance.getId())
+                    .variableName(name)
+                    .singleResult();
+            assertThat(variable).as(name).isNotNull();
+            assertThat(variable.getValue()).as(name).isNull();
+        }
+        assertThat(historic(instance, "webdavCreated")).isEqualTo(true);
+    }
+
+    @Test
+    void aTaskThatFailsAfterAnUploadRollsTheEngineBackButNotTheServer() {
+        String dir = dir();
+
+        assertThatThrownBy(() -> start("webdav-rollback", Map.of("dir", dir)))
+                .hasStackTraceContaining("variableThatDoesNotExist");
+
+        assertThat(engine.getRuntimeService().createProcessInstanceQuery().count())
+                .as("the engine transaction was rolled back")
+                .isZero();
+        assertThat(WebdavContainerSupport.read(dir + "/rolled-back.txt"))
+                .as("the upload is not part of that transaction and stays: the README says so")
+                .isEqualTo("written");
     }
 }

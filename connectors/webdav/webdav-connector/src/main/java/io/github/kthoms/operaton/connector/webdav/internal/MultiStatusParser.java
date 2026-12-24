@@ -54,7 +54,7 @@ public final class MultiStatusParser {
      *     DOCTYPE, or is nested deeper than {@code maxDepth}
      */
     public static List<DavResponse> parse(byte[] xml, int maxDepth) {
-        XMLInputFactory factory = XMLInputFactory.newFactory();
+        XMLInputFactory factory = XMLInputFactory.newDefaultFactory();
         factory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
         factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
         factory.setProperty(XMLInputFactory.IS_REPLACING_ENTITY_REFERENCES, false);
@@ -73,8 +73,8 @@ public final class MultiStatusParser {
                 reader.close();
             }
         } catch (XMLStreamException e) {
-            // the parser's message can quote the answer: it is not passed on
-            throw new WebdavConnectorException("The server's answer is not well-formed XML");
+            // the parser's message can quote the answer: only its class and stack trace are kept as the cause
+            throw new WebdavConnectorException("The server's answer is not well-formed XML", new RedactedCause(e));
         }
     }
 

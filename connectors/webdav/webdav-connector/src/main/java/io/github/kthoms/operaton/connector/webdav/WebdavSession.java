@@ -13,6 +13,7 @@ import io.github.kthoms.operaton.connector.webdav.WebdavResults.TransferResult;
 import io.github.kthoms.operaton.connector.webdav.internal.BoundedBodyHandler;
 import io.github.kthoms.operaton.connector.webdav.internal.MultiStatusParser;
 import io.github.kthoms.operaton.connector.webdav.internal.MultiStatusParser.DavResponse;
+import io.github.kthoms.operaton.connector.webdav.internal.RedactedCause;
 import io.github.kthoms.operaton.connector.webdav.internal.WebdavPaths;
 import java.net.URI;
 import java.net.http.HttpHeaders;
@@ -81,6 +82,9 @@ public final class WebdavSession {
 
     private final WebdavServer server;
     private final long deadlineNanos;
+
+    /** Entries the current listing left out because of their names; reset by every {@link #list}. */
+    private int skipped;
 
     WebdavSession(WebdavServer server) {
         this.server = server;
@@ -152,6 +156,18 @@ public final class WebdavSession {
             if (etag != null && !etag.startsWith("W/")) {
                 // only delete what was read: a changed file fails the call
                 headers.put("If-Match", etag);
+            } else {
+                // no strong entity tag to hold the server to: compare what the file looks like now with what was read
+                Entry now = stat(op, source);
+                if (now == null
+                        || now.size() != response.body.length
+                        || (modified != null && now.modifiedTime() != null && !modified.equals(now.modifiedTime()))) {
+                    throw new WebdavConnectorException(
+                            op + " on server '" + server.name()
+                                    + "': the file changed after it was read; it was not deleted",
+                            412,
+                            null);
+                }
             }
             Response removal = request(
                     op, "DELETE", source, headers, null, server.settings().getMaxResponseBytes());
@@ -183,6 +199,7 @@ public final class WebdavSession {
         int counted = 0;
         boolean truncated = false;
         boolean first = true;
+        skipped = 0;
         scan:
         while (!queue.isEmpty()) {
             String[] next = queue.poll();
@@ -212,7 +229,15 @@ public final class WebdavSession {
                 }
             }
         }
-        return new ListResult(root, entries, truncated);
+        if (skipped > 0) {
+            LOG.warn(
+                    "{} on server '{}': {} entries were left out because their names have control characters, "
+                            + "backslashes or an encoded slash",
+                    op,
+                    server.name(),
+                    skipped);
+        }
+        return new ListResult(root, entries, truncated, skipped);
     }
 
     /**
@@ -258,6 +283,14 @@ public final class WebdavSession {
      * @return {@code true} if something was deleted, {@code false} if the path was missing
      */
     public boolean delete(String path, boolean recursive, boolean ignoreMissing) {
+        return delete(path, recursive, ignoreMissing, null);
+    }
+
+    /**
+     * Like {@link #delete(String, boolean, boolean)}, and only if the entity tag is still {@code ifMatch} (a
+     * strong tag; {@code null} for no condition). A changed file fails the call with status 412.
+     */
+    public boolean delete(String path, boolean recursive, boolean ignoreMissing, String ifMatch) {
         String op = "webdav-delete";
         String target = WebdavPaths.withoutTrailingSlash(WebdavPaths.normalize(op, "path", path));
         if (target.equals("/")) {
@@ -271,8 +304,12 @@ public final class WebdavSession {
             throw new WebdavConnectorException(op + " on server '" + server.name()
                     + "': the path is a collection; set recursive=true to delete it with everything below");
         }
+        Map<String, String> headers = new LinkedHashMap<>();
+        if (ifMatch != null) {
+            headers.put("If-Match", ifMatch);
+        }
         Response response =
-                request(op, "DELETE", target, Map.of(), null, server.settings().getMaxResponseBytes());
+                request(op, "DELETE", target, headers, null, server.settings().getMaxResponseBytes());
         if (response.status == 404) {
             return missing(op, ignoreMissing);
         }
@@ -281,6 +318,10 @@ public final class WebdavSession {
     }
 
     // ---- building blocks --------------------------------------------------------------------------
+
+    private WebdavConnectorException missingSource(String op) {
+        return new WebdavConnectorException(op + " on server '" + server.name() + "': not found (HTTP 404)", 404, null);
+    }
 
     private boolean missing(String op, boolean ignoreMissing) {
         if (ignoreMissing) {
@@ -396,6 +437,12 @@ public final class WebdavSession {
                         + "': the server's answer lists an entry outside the base URL");
             }
             String relative = path.length() < basePath.length() ? "" : path.substring(basePath.length());
+            if (WebdavPaths.hasUnusableCharacter(relative)
+                    || resolved.getRawPath().toLowerCase(Locale.ROOT).contains("%2f")) {
+                // a name that no operation of this connector can address: left out, counted, never reported
+                skipped++;
+                continue;
+            }
             if (relative.contains("//") || hasDotSegment(relative)) {
                 throw new WebdavConnectorException(op + " on server '" + server.name()
                         + "': the server's answer lists an entry with an unusable path");
@@ -470,12 +517,7 @@ public final class WebdavSession {
         Response response = request(
                 op, "MKCOL", path + "/", Map.of(), null, server.settings().getMaxResponseBytes());
         if (response.status == 409 && parents) {
-            List<String> segments = WebdavPaths.segments(path);
-            String current = "";
-            for (int i = 0; i < segments.size() - 1; i++) {
-                current = current + "/" + segments.get(i);
-                ensureCollection(op, current);
-            }
+            createAncestors(op, path);
             response = request(
                     op, "MKCOL", path + "/", Map.of(), null, server.settings().getMaxResponseBytes());
         }
@@ -512,17 +554,22 @@ public final class WebdavSession {
         Response response = request(
                 op, "MKCOL", parent + "/", Map.of(), null, server.settings().getMaxResponseBytes());
         if (response.status == 409) {
-            List<String> segments = WebdavPaths.segments(parent);
-            String current = "";
-            for (int i = 0; i < segments.size() - 1; i++) {
-                current = current + "/" + segments.get(i);
-                ensureCollection(op, current);
-            }
+            createAncestors(op, parent);
             response = request(
                     op, "MKCOL", parent + "/", Map.of(), null, server.settings().getMaxResponseBytes());
         }
         if (response.status != 405) {
             requireConfirmed(op, response, 201);
+        }
+    }
+
+    /** Creates the ancestors of {@code path} (not {@code path} itself), those that exist are left alone. */
+    private void createAncestors(String op, String path) {
+        List<String> segments = WebdavPaths.segments(path);
+        String current = "";
+        for (int i = 0; i < segments.size() - 1; i++) {
+            current = current + "/" + segments.get(i);
+            ensureCollection(op, current);
         }
     }
 
@@ -542,6 +589,10 @@ public final class WebdavSession {
         headers.put("Destination", urlOf(to, false));
         headers.put("Overwrite", overwrite ? "T" : "F");
         if (createParents) {
+            // a missing source must not leave empty parent collections behind
+            if (stat(op, from) == null) {
+                throw missingSource(op);
+            }
             ensureParents(op, to);
         }
         Response response =
@@ -710,10 +761,11 @@ public final class WebdavSession {
                 throw new WebdavConnectorException(op + " on server '" + server.name()
                         + "': no complete answer within request-timeout or max-call-duration");
             }
-            // the cause's message can carry the URL or text of the answer: it goes to the debug log only
-            LOG.debug("{} on server '{}': request failed", op, server.name(), cause);
-            throw new WebdavConnectorException(op + " on server '" + server.name() + "': the request failed ("
-                    + (cause == null ? "unknown" : cause.getClass().getSimpleName()) + ")");
+            // the cause's message can carry the URL or text of the answer: only its class and stack trace are chained
+            throw new WebdavConnectorException(
+                    op + " on server '" + server.name() + "': the request failed ("
+                            + (cause == null ? "unknown" : cause.getClass().getSimpleName()) + ")",
+                    new RedactedCause(cause));
         }
     }
 

@@ -71,11 +71,6 @@ public final class WebdavParams {
         return value;
     }
 
-    /** A path parameter, validated and normalized by {@link WebdavPaths#normalize}. */
-    public String requiredPath(String name) {
-        return WebdavPaths.normalize(operation, name, string(name));
-    }
-
     public boolean bool(String name, boolean defaultValue) {
         Object value = values.get(name);
         if (value == null) {

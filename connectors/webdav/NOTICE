@@ -24,6 +24,6 @@ reproduced as Apache License 2.0 section 4(d) requires:
 Source: https://github.com/cibseven/cibseven/blob/v3.0.0/NOTICE
 
 Ported files (original header kept, "Ported from" line added):
-- webdav-connector/src/main/java/io/github/kthoms/operaton/connector/webdav/internal/LongText.java
-  (from AgentResponseImpl via connectors/ai-llm internal/LongText.java: texts over the string-variable-limit
-  stored as JSON object values)
+- connectors/webdav/webdav-connector/src/main/java/io/github/kthoms/operaton/connector/webdav/internal/LongText.java
+  (copied from connectors/ai-llm/ai-llm-connector/src/main/java/io/github/kthoms/operaton/connector/aillm/internal/LongText.java, which ported AgentResponseImpl of CIB seven connect/ai-agent: texts over the
+  string-variable-limit stored as JSON object values)

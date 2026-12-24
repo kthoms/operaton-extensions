@@ -30,7 +30,8 @@ import java.util.Set;
 /**
  * The seven operations, shared by the connectors and the delegates: request parameters in,
  * response parameters out. A response parameter without a value (an entity tag the server did not
- * send, say) is left out of the result. Not API; the parameters and results are documented in the
+ * send, say) is in the result with the value {@code null}, so that a consumer overwrites an earlier
+ * value instead of keeping it. Not API; the parameters and results are documented in the
  * README.
  */
 public enum WebdavAction {
@@ -47,8 +48,8 @@ public enum WebdavAction {
             Map<String, Object> out = new HashMap<>();
             out.put("path", r.path());
             out.put("size", r.size());
-            putIfPresent(out, "created", r.created());
-            putIfPresent(out, "etag", r.etag());
+            out.put("created", r.created());
+            out.put("etag", r.etag());
             return out;
         }
     },
@@ -69,8 +70,8 @@ public enum WebdavAction {
             out.put("path", r.path());
             out.put("fileName", fileName);
             out.put("size", (long) r.content().length);
-            putIfPresent(out, "modifiedTime", iso(r.modifiedTime()));
-            putIfPresent(out, "etag", r.etag());
+            out.put("modifiedTime", iso(r.modifiedTime()));
+            out.put("etag", r.etag());
             out.put("deleted", r.deleted());
             return out;
         }
@@ -116,6 +117,7 @@ public enum WebdavAction {
             out.put("pathsJson", Json.array(paths));
             out.put("count", entries.size());
             out.put("truncated", r.truncated());
+            out.put("skipped", r.skipped());
             return out;
         }
     },
@@ -272,15 +274,9 @@ public enum WebdavAction {
         Map<String, Object> out = new HashMap<>();
         out.put("source", r.source());
         out.put("target", r.target());
-        putIfPresent(out, "created", r.created());
-        putIfPresent(out, "etag", r.etag());
+        out.put("created", r.created());
+        out.put("etag", r.etag());
         return out;
-    }
-
-    private static void putIfPresent(Map<String, Object> out, String name, Object value) {
-        if (value != null) {
-            out.put(name, value);
-        }
     }
 
     private static Set<EntryType> types(String id, List<String> names) {

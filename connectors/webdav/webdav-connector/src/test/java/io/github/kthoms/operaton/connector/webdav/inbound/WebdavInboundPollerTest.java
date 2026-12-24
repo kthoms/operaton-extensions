@@ -331,8 +331,13 @@ class WebdavInboundPollerTest {
         poller.pollOnce();
         poller.pollOnce();
 
-        assertThat(poller.failedCount()).isGreaterThanOrEqualTo(failures);
-        assertThat(poller.failedCount()).isLessThanOrEqualTo(failures + 1);
+        assertThat(failures).isEqualTo(1);
+        assertThat(poller.failedCount())
+                .as("no failed completion is counted again")
+                .isEqualTo(1);
+        assertThat(poller.processedCount())
+                .as("the vanished file counts as completed once")
+                .isEqualTo(1);
         assertThat(instances("order-file")).isEqualTo(1);
     }
 
@@ -389,11 +394,17 @@ class WebdavInboundPollerTest {
                 .messageName("file-arrived")
                 .build());
 
-        assertThat(poller.pollOnce()).isZero();
+        // far more polls than max-attempts (3): a file nobody waits for is not quarantined, it waits
+        for (int i = 0; i < 5; i++) {
+            assertThat(poller.pollOnce()).isZero();
+        }
 
-        assertThat(poller.failedCount()).isEqualTo(1);
+        assertThat(poller.failedCount())
+                .as("a missing waiter is not a failure of the file")
+                .isZero();
         assertThat(instances("order-message-start")).isZero();
         assertThat(names(d.in())).containsExactly("new.csv");
+        assertThat(names(d.failed())).isEmpty();
     }
 
     @Test
@@ -489,5 +500,95 @@ class WebdavInboundPollerTest {
 
             assertThatThrownBy(poller::pollOnce).isInstanceOf(WebdavConnectorException.class);
         }
+    }
+
+    @Test
+    void aFileReplacedAfterItWasHandledIsLeftInPlaceAndHandledAsANewFile() {
+        Dirs d = dirs();
+        upload(d.in() + "/doc.csv", "first version");
+        upload(d.root() + "/blocked", "i am a file");
+        // the completion cannot move the file (a file blocks the processed directory), so it stays pending
+        WebdavInboundPoller poller = poller(
+                settings(d).processedDirectory(d.root() + "/blocked/archive").build());
+        assertThat(poller.pollOnce()).isZero();
+        assertThat(instances("order-file")).isEqualTo(1);
+
+        // another writer replaces the file, and the obstacle disappears
+        upload(d.in() + "/doc.csv", "second version, longer");
+        arrange.open().delete(d.root() + "/blocked", false, false);
+        long failures = poller.failedCount();
+
+        // the retried completion finds another file than the one it handled and leaves it alone (it would have
+        // been moved unseen otherwise); the same poll then handles it as the new file it is
+        assertThat(poller.pollOnce()).as("one retried completion, one new file").isEqualTo(2);
+
+        assertThat(poller.failedCount()).isEqualTo(failures);
+        assertThat(instances("order-file")).as("a process per version").isEqualTo(2);
+        assertThat(names(d.in())).isEmpty();
+        String archive = d.root() + "/blocked/archive";
+        assertThat(names(archive)).containsExactly("doc.csv");
+        assertThat(WebdavContainerSupport.read(archive + "/doc.csv")).isEqualTo("second version, longer");
+    }
+
+    @Test
+    void aFileForAWaitingInstanceThatStartsLaterIsCorrelatedWhenTheInstanceWaits() {
+        Dirs d = dirs();
+        upload(d.in() + "/late-1", "payload");
+        WebdavInboundPoller poller = poller(settings(d)
+                .processDefinitionKey(null)
+                .messageName("file-update")
+                .build());
+        for (int i = 0; i < 4; i++) {
+            assertThat(poller.pollOnce()).isZero();
+        }
+        assertThat(names(d.in())).containsExactly("late-1");
+        assertThat(names(d.failed())).isEmpty();
+
+        runtime().startProcessInstanceByKey("order-waiting", "late-1");
+
+        assertThat(poller.pollOnce()).isEqualTo(1);
+        assertThat(instances("order-waiting")).isZero();
+        assertThat(names(d.archive())).containsExactly("late-1");
+    }
+
+    @Test
+    void overlappingPollsOfOnePollerHandleEveryFileExactlyOnce() throws Exception {
+        Dirs d = dirs();
+        int files = 12;
+        for (int i = 0; i < files; i++) {
+            upload(d.in() + "/f" + i + ".csv", "x");
+        }
+        WebdavInboundPoller poller =
+                poller(settings(d).pollInterval(Duration.ofMillis(20)).build());
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(3);
+        poller.start(); // the scheduled poll runs while the manual ones do
+        try {
+            java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+            java.util.List<java.util.concurrent.Future<Integer>> manual = new java.util.ArrayList<>();
+            for (int i = 0; i < 3; i++) {
+                manual.add(pool.submit(() -> {
+                    go.await();
+                    int routed = 0;
+                    for (int j = 0; j < 4; j++) {
+                        routed += poller.pollOnce();
+                    }
+                    return routed;
+                }));
+            }
+            go.countDown();
+            for (java.util.concurrent.Future<Integer> f : manual) {
+                f.get(60, java.util.concurrent.TimeUnit.SECONDS);
+            }
+            await().atMost(Duration.ofSeconds(30))
+                    .untilAsserted(() -> assertThat(names(d.archive())).hasSize(files));
+        } finally {
+            poller.close();
+            pool.shutdownNow();
+        }
+
+        assertThat(instances("order-file")).as("one process per file").isEqualTo(files);
+        assertThat(names(d.in())).isEmpty();
+        assertThat(poller.processedCount()).isEqualTo(files);
+        assertThat(poller.failedCount()).isZero();
     }
 }

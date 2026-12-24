@@ -105,10 +105,17 @@ final class StubWebdavServer implements AutoCloseable {
                 + "</d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>";
     }
 
+    /** A file entry without entity tag and modification time. */
+    static String bareFileEntry(String href, long size) {
+        return "<d:response><d:href>" + href + "</d:href><d:propstat><d:prop><d:resourcetype/>"
+                + "<d:getcontentlength>" + size + "</d:getcontentlength></d:prop>"
+                + "<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>";
+    }
+
     static String fileEntry(String href, long size) {
         return "<d:response><d:href>" + href + "</d:href><d:propstat><d:prop><d:resourcetype/>"
                 + "<d:getcontentlength>" + size + "</d:getcontentlength>"
-                + "<d:getlastmodified>Wed, 24 Dec 2026 10:00:00 GMT</d:getlastmodified>"
+                + "<d:getlastmodified>Thu, 24 Dec 2026 10:00:00 GMT</d:getlastmodified>"
                 + "<d:getetag>\"abc\"</d:getetag></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>"
                 + "</d:response>";
     }

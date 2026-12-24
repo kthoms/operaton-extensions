@@ -38,12 +38,9 @@ public final class WebdavPaths {
             throw new WebdavConnectorException(
                     operation + ": parameter '" + parameter + "' is longer than " + MAX_PATH_LENGTH + " characters");
         }
-        for (int i = 0; i < path.length(); i++) {
-            char c = path.charAt(i);
-            if (c < 0x20 || c == 0x7f || c == '\\') {
-                throw new WebdavConnectorException(operation + ": parameter '" + parameter
-                        + "' must not contain control characters or backslashes");
-            }
+        if (hasUnusableCharacter(path)) {
+            throw new WebdavConnectorException(
+                    operation + ": parameter '" + parameter + "' must not contain control characters or backslashes");
         }
         String text = path.startsWith("/") ? path : "/" + path;
         if (text.equals("/")) {
@@ -62,6 +59,20 @@ public final class WebdavPaths {
             }
         }
         return text;
+    }
+
+    /**
+     * Whether the text has a control character (C0, DEL, C1) or a backslash. The one predicate for the paths a
+     * process supplies and the names a server reports.
+     */
+    public static boolean hasUnusableCharacter(String text) {
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (Character.isISOControl(c) || c == '\\') {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The path without its trailing {@code /} (the root stays {@code /}). */

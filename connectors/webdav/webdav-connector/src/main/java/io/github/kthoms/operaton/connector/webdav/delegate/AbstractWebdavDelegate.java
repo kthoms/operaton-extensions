@@ -84,9 +84,9 @@ public abstract class AbstractWebdavDelegate implements JavaDelegate {
         for (Map.Entry<String, Object> entry : result.entrySet()) {
             Object value = entry.getValue();
             if (value == null) {
-                continue;
-            }
-            if (value instanceof WebdavDownload download) {
+                // a result without a value is written as null: the variable must not keep an earlier call's value
+                execution.setVariable(variableName(prefix, entry.getKey()), null);
+            } else if (value instanceof WebdavDownload download) {
                 String target = text(locals.get("targetVariable")) != null
                         ? text(locals.get("targetVariable"))
                         : prefix + "Content";

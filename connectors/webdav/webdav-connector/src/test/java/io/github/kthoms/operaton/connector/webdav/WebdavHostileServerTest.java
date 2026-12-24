@@ -10,6 +10,7 @@ import static io.github.kthoms.operaton.connector.webdav.StubWebdavServer.multis
 import static io.github.kthoms.operaton.connector.webdav.StubWebdavServer.respond;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -21,6 +22,7 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.EnumSet;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 
@@ -118,18 +120,21 @@ class WebdavHostileServerTest {
 
     @Test
     void aBodyOverTheLimitFailsWhetherItIsDeclaredOrStreamed() {
+        AtomicInteger cancelledByClient = new AtomicInteger();
         try (StubWebdavServer declared =
                         new StubWebdavServer(exchange -> respond(exchange, 200, "text/plain", "x".repeat(11)));
                 StubWebdavServer streamed = new StubWebdavServer(exchange -> {
                     exchange.sendResponseHeaders(200, 0);
                     try (OutputStream out = exchange.getResponseBody()) {
-                        for (int i = 0; i < 20; i++) {
-                            out.write("xxxxx".getBytes(StandardCharsets.UTF_8));
+                        byte[] chunk = "x".repeat(1000).getBytes(StandardCharsets.UTF_8);
+                        for (int i = 0; i < 20_000; i++) {
+                            out.write(chunk);
                             out.flush();
                         }
                     } catch (IOException e) {
-                        // the client cancelled the transfer at the limit, which is what is being tested
-                        assertThat(e).isInstanceOf(IOException.class);
+                        // the client cancelled the transfer at the limit, which is what the test provokes; the
+                        // client side is asserted below (WebdavFileTooLargeException), not here
+                        cancelledByClient.incrementAndGet();
                     }
                 });
                 StubWebdavServer exact =
@@ -140,6 +145,9 @@ class WebdavHostileServerTest {
             assertThatThrownBy(() -> a.open().get("/f", 10, false)).isInstanceOf(WebdavFileTooLargeException.class);
             assertThatThrownBy(() -> b.open().get("/f", 10, false)).isInstanceOf(WebdavFileTooLargeException.class);
             assertThat(c.open().get("/f", 10, false).content()).hasSize(10);
+            // the client stopped reading the streamed body: the server saw the transfer cancelled
+            await().atMost(Duration.ofSeconds(10))
+                    .untilAsserted(() -> assertThat(cancelledByClient.get()).isEqualTo(1));
         }
     }
 
@@ -286,6 +294,7 @@ class WebdavHostileServerTest {
 
     @Test
     void aListingWithADoctypeAndAnExternalEntityIsRefusedAndNothingIsFetched() {
+        StubWebdavServer[] holder = new StubWebdavServer[1];
         try (StubWebdavServer stub = new StubWebdavServer(exchange -> respond(
                         exchange,
                         207,
@@ -298,6 +307,10 @@ class WebdavHostileServerTest {
                     .isInstanceOf(WebdavConnectorException.class)
                     .hasMessageContaining("DOCTYPE")
                     .satisfies(e -> assertThat(e.getMessage()).doesNotContain("root:"));
+            // the parser refused the document before it could resolve anything: the one request was the PROPFIND
+            assertThat(stub.requests())
+                    .extracting(StubWebdavServer.Request::method)
+                    .containsExactly("PROPFIND");
         }
     }
 
@@ -422,6 +435,117 @@ class WebdavHostileServerTest {
             assertThat(server.open().get("/a", 100, false).content()).hasSize(2);
             assertThat(stub.requests().get(0).headers().getFirst("Authorization"))
                     .startsWith("Basic ");
+        }
+    }
+
+    @Test
+    void namesWithControlCharactersBackslashesOrAnEncodedSlashAreLeftOutAndCounted() {
+        try (StubWebdavServer stub = new StubWebdavServer(exchange -> multistatus(
+                        exchange,
+                        collectionEntry("/dav/dir/")
+                                + fileEntry("/dav/dir/good.txt", 1)
+                                + fileEntry("/dav/dir/new%0Aline.txt", 1)
+                                + fileEntry("/dav/dir/back%5Cslash.txt", 1)
+                                + fileEntry("/dav/dir/x%2Fy.txt", 1)
+                                + fileEntry("/dav/dir/x%2fz.txt", 1)
+                                + fileEntry("/dav/dir/bell%07.txt", 1)
+                                + fileEntry("/dav/dir/c1%C2%85.txt", 1)));
+                WebdavServer server = stub.open("stub")) {
+            WebdavResults.ListResult result = server.open().list("/dir", all());
+
+            assertThat(result.entries()).extracting(WebdavResults.Entry::name).containsExactly("good.txt");
+            assertThat(result.skipped()).isEqualTo(6);
+        }
+    }
+
+    @Test
+    void anAmpersandInANameIsReadAndReturnedAsTheCharacter() {
+        try (StubWebdavServer stub = new StubWebdavServer(exchange ->
+                        multistatus(exchange, collectionEntry("/dav/dir/") + fileEntry("/dav/dir/a&amp;b.txt", 1)));
+                WebdavServer server = stub.open("stub")) {
+            assertThat(server.open().list("/dir", all()).entries())
+                    .extracting(WebdavResults.Entry::name)
+                    .containsExactly("a&b.txt");
+        }
+    }
+
+    @Test
+    void aTransportFailureIsChainedAsItsClassAndStackOnlyNeverWithItsMessage() {
+        WebdavServerConfig config = WebdavContainerSupport.demo();
+        config.setBaseUrl("http://127.0.0.1:1/dav/");
+        config.setConnectTimeout(Duration.ofSeconds(2));
+        try (WebdavServer down = new WebdavServer("down", config)) {
+            assertThatThrownBy(() -> down.open().mkcol("/x-" + HOSTILE, false))
+                    .isInstanceOf(WebdavConnectorException.class)
+                    .satisfies(e -> {
+                        assertThat(e.getCause())
+                                .isInstanceOf(io.github.kthoms.operaton.connector.webdav.internal.RedactedCause.class);
+                        for (Throwable t = e; t != null; t = t.getCause()) {
+                            assertThat(String.valueOf(t.getMessage()))
+                                    .doesNotContain(HOSTILE)
+                                    .doesNotContain("127.0.0.1")
+                                    .doesNotContain("/dav/");
+                        }
+                        assertThat(e.getCause().getMessage()).startsWith("java.");
+                        assertThat(e.getCause().getStackTrace()).isNotEmpty();
+                    });
+        }
+    }
+
+    @Test
+    void aGetWithDeleteAfterWithoutAStrongTagDeletesOnlyAFileThatLooksUnchanged() {
+        String lastModified = "Thu, 24 Dec 2026 10:00:00 GMT";
+        try (StubWebdavServer same = new StubWebdavServer(exchange -> {
+                    switch (exchange.getRequestMethod()) {
+                        case "GET" -> {
+                            exchange.getResponseHeaders().add("Last-Modified", lastModified);
+                            respond(exchange, 200, "text/plain", "abc");
+                        }
+                        case "PROPFIND" -> multistatus(exchange, StubWebdavServer.fileEntry("/dav/f.txt", 3));
+                        default -> respond(exchange, 204, null, "");
+                    }
+                });
+                StubWebdavServer changed = new StubWebdavServer(exchange -> {
+                    switch (exchange.getRequestMethod()) {
+                        case "GET" -> {
+                            exchange.getResponseHeaders().add("Last-Modified", lastModified);
+                            respond(exchange, 200, "text/plain", "abc");
+                        }
+                        case "PROPFIND" -> multistatus(exchange, StubWebdavServer.fileEntry("/dav/f.txt", 9));
+                        default -> respond(exchange, 204, null, "");
+                    }
+                });
+                WebdavServer a = same.open("same");
+                WebdavServer b = changed.open("changed")) {
+            assertThat(a.open().get("/f.txt", 100, true).deleted()).isTrue();
+            assertThat(same.requests())
+                    .extracting(StubWebdavServer.Request::method)
+                    .contains("DELETE");
+
+            assertThatThrownBy(() -> b.open().get("/f.txt", 100, true))
+                    .isInstanceOf(WebdavConnectorException.class)
+                    .hasMessageContaining("changed after it was read; it was not deleted");
+            assertThat(changed.requests())
+                    .extracting(StubWebdavServer.Request::method)
+                    .doesNotContain("DELETE");
+        }
+    }
+
+    @Test
+    void aGetWithDeleteAfterAndAStrongTagSendsIfMatch() {
+        try (StubWebdavServer stub = new StubWebdavServer(exchange -> {
+                    if (exchange.getRequestMethod().equals("GET")) {
+                        exchange.getResponseHeaders().add("ETag", "\"strong-1\"");
+                        respond(exchange, 200, "text/plain", "abc");
+                    } else {
+                        respond(exchange, 412, null, "");
+                    }
+                });
+                WebdavServer server = stub.open("stub")) {
+            assertThatThrownBy(() -> server.open().get("/f.txt", 100, true))
+                    .isInstanceOf(WebdavConnectorException.class)
+                    .hasMessageContaining("HTTP 412");
+            assertThat(stub.requests().get(1).headers().getFirst("If-Match")).isEqualTo("\"strong-1\"");
         }
     }
 }

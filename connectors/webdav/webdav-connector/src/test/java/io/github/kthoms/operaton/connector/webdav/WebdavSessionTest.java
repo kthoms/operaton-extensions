@@ -509,4 +509,16 @@ class WebdavSessionTest {
                 .isInstanceOf(WebdavConnectorException.class)
                 .hasMessageContaining("closed");
     }
+
+    @Test
+    void moveWithCreateParentsOfAMissingSourceFailsWithoutLeavingParentCollectionsBehind() {
+        String dir = dir();
+        session().mkcol(dir, false);
+
+        assertThatThrownBy(() -> session().move(dir + "/none", dir + "/new/deep/target", true, false))
+                .isInstanceOf(WebdavConnectorException.class)
+                .hasMessageContaining("HTTP 404");
+
+        assertThat(WebdavContainerSupport.exists(dir + "/new")).isFalse();
+    }
 }

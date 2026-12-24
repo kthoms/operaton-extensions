@@ -15,7 +15,7 @@
  *  limitations under the License.
  *
  * Ported from https://github.com/cibseven/cibseven/blob/main/connect/ai-agent/src/main/java/org/cibseven/connect/ai/agent/impl/AgentResponseImpl.java (Apache-2.0)
- * Copied from connectors/ai-llm (internal/LongText.java) of this repository, which ported it.
+ * Copied from connectors/ai-llm/ai-llm-connector/src/main/java/io/github/kthoms/operaton/connector/aillm/internal/LongText.java of this repository, which ported it.
  * Changes: Operaton packages, the check for a JSON serializer, a configurable limit
  * (string-variable-limit, default 2000), the WebDAV exception and messages.
  */

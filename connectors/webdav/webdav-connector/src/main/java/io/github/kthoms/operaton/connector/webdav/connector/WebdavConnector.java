@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.webdav.connector;
 
 import io.github.kthoms.operaton.connector.webdav.WebdavConnectorException;
+import io.github.kthoms.operaton.connector.webdav.internal.RedactedCause;
 import io.github.kthoms.operaton.connector.webdav.internal.WebdavAction;
 import java.util.Map;
 import org.operaton.connect.impl.AbstractConnector;
@@ -46,7 +47,8 @@ public final class WebdavConnector extends AbstractConnector<WebdavRequest, Webd
         } catch (Exception e) {
             // a checked exception of an interceptor: its message is not repeated, it may carry request data
             throw new WebdavConnectorException(
-                    "Connector '" + connectorId + "' failed (" + e.getClass().getSimpleName() + ")");
+                    "Connector '" + connectorId + "' failed (" + e.getClass().getSimpleName() + ")",
+                    new RedactedCause(e));
         }
     }
 }

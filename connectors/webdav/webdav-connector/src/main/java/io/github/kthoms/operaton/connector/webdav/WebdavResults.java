@@ -71,7 +71,7 @@ public final class WebdavResults {
     public record GetResult(String path, byte[] content, Instant modifiedTime, String etag, boolean deleted) {}
 
     /** Result of a listing; {@code truncated} is set when more entries matched than were returned. */
-    public record ListResult(String path, List<Entry> entries, boolean truncated) {}
+    public record ListResult(String path, List<Entry> entries, boolean truncated, int skipped) {}
 
     /**
      * Result of a move or a copy.
