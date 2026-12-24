@@ -51,7 +51,18 @@ class ErrorMessagesNeverEchoInputIT extends AbstractCassandraIT {
         BigInteger huge = new BigInteger(HOSTILE_NUMBER);
         Map<String, Object> hostileMap = new LinkedHashMap<>();
         hostileMap.put("k", HOSTILE);
+        Map<String, Object> hostileKeyNullValue = new LinkedHashMap<>();
+        hostileKeyNullValue.put(HOSTILE, null);
+        Map<Object, Object> nullKeyHostileValue = new LinkedHashMap<>();
+        nullKeyHostileValue.put(null, HOSTILE);
         return Stream.of(
+                // null elements next to a hostile one: the message names the position, never a neighbour
+                Arguments.of(DataTypes.listOf(DataTypes.TEXT), java.util.Arrays.asList(HOSTILE, null)),
+                Arguments.of(
+                        DataTypes.setOf(DataTypes.TEXT),
+                        new java.util.LinkedHashSet<>(java.util.Arrays.asList(HOSTILE, null))),
+                Arguments.of(DataTypes.mapOf(DataTypes.TEXT, DataTypes.TEXT), hostileKeyNullValue),
+                Arguments.of(DataTypes.mapOf(DataTypes.TEXT, DataTypes.TEXT), nullKeyHostileValue),
                 Arguments.of(DataTypes.BOOLEAN, HOSTILE),
                 Arguments.of(DataTypes.TINYINT, HOSTILE),
                 Arguments.of(DataTypes.TINYINT, huge),

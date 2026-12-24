@@ -434,14 +434,21 @@ class CassandraConnectorEngineIT {
         variables.put("api_Token", "from-a-variable");
         assertThatThrownBy(() -> start("delegate-sensitive-marker", variables))
                 .isInstanceOf(CassandraConnectorException.class)
-                .hasMessage("Marker 'api_Token' is not read from a process variable (its name contains token,"
-                        + " password, secret or url); give its value in the 'parameters' field");
+                .hasMessage(
+                        "Marker 'api_Token' is not read from a process variable (its name contains token,"
+                                + " password, secret, url, username or contactpoints); give its value in the 'parameters' field");
         assertThatThrownBy(() -> start("delegate-sensitive-batch-marker", Map.of("id", 9, "callbackUrl", "x")))
                 .isInstanceOf(CassandraConnectorException.class)
                 .hasMessageStartingWith("Marker 'callbackUrl' is not read from a process variable");
         assertThat(ADMIN.execute("SELECT id FROM " + KEYSPACE + ".delegate_rows WHERE id = 9")
                         .all())
                 .isEmpty();
+        assertThatThrownBy(() -> start("delegate-sensitive-user-marker", Map.of("id", 9, "userName", "x")))
+                .isInstanceOf(CassandraConnectorException.class)
+                .hasMessageStartingWith("Marker 'userName' is not read from a process variable");
+        assertThatThrownBy(() -> start("delegate-sensitive-contact-marker", Map.of("id", 9, "contact_points", "x")))
+                .isInstanceOf(CassandraConnectorException.class)
+                .hasMessageStartingWith("Marker 'contact_points' is not read from a process variable");
 
         // given explicitly in 'parameters' it is used
         ProcessInstance explicit = start(

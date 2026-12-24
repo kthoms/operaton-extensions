@@ -44,6 +44,7 @@ import java.time.OffsetDateTime;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Date;
 import java.util.LinkedHashMap;
@@ -152,7 +153,9 @@ public final class CqlValues {
             List<Object> result = new ArrayList<>();
             int i = 0;
             for (Object element : elements(type, value, what)) {
-                result.add(toCql(list.getElementType(), element, what + "[" + i++ + "]", codecs));
+                result.add(toCql(
+                        list.getElementType(), notNull(element, what + "[" + i + "]"), what + "[" + i + "]", codecs));
+                i++;
             }
             return result;
         }
@@ -160,7 +163,9 @@ public final class CqlValues {
             Set<Object> result = new LinkedHashSet<>();
             int i = 0;
             for (Object element : elements(type, value, what)) {
-                result.add(toCql(set.getElementType(), element, what + "[" + i++ + "]", codecs));
+                result.add(toCql(
+                        set.getElementType(), notNull(element, what + "[" + i + "]"), what + "[" + i + "]", codecs));
+                i++;
             }
             return result;
         }
@@ -174,8 +179,8 @@ public final class CqlValues {
                 // the position, never the key: a key is data and messages end up in the process history
                 String key = what + "{entry " + i++ + "}";
                 result.put(
-                        toCql(map.getKeyType(), entry.getKey(), key, codecs),
-                        toCql(map.getValueType(), entry.getValue(), key, codecs));
+                        toCql(map.getKeyType(), notNull(entry.getKey(), key + " key"), key, codecs),
+                        toCql(map.getValueType(), notNull(entry.getValue(), key + " value"), key, codecs));
             }
             return result;
         }
@@ -223,6 +228,17 @@ public final class CqlValues {
         }
         throw new CassandraConnectorException(
                 "'" + what + "' has the CQL type " + type.asCql(false, false) + ", which the connector cannot bind");
+    }
+
+    /**
+     * {@code element} of a list, set or map; a null fails, because the driver's collection codecs cannot encode it (a
+     * component of a tuple or a user defined type may be null and is not checked here).
+     */
+    private static Object notNull(Object element, String what) {
+        if (element == null) {
+            throw new CassandraConnectorException("'" + what + "' is null; CQL collections cannot hold null");
+        }
+        return element;
     }
 
     /** The codec for binding a value of CQL type {@code type}. */
@@ -310,7 +326,8 @@ public final class CqlValues {
             return collection;
         }
         if (value instanceof Object[] array) {
-            return List.of(array);
+            // Arrays.asList: an element may be null (List.of refuses it)
+            return Arrays.asList(array);
         }
         throw mismatch(what, type, value);
     }

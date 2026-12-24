@@ -1226,4 +1226,72 @@ class CassandraOperationsIT extends AbstractCassandraIT {
                 .isExactlyInstanceOf(CassandraConnectorException.class)
                 .hasMessage("'timeout' must be at most 3600 seconds (one hour)");
     }
+
+    // ------------------------------------------------------------------ review round 2
+
+    @Test
+    void aNullPositionalValueFromAnArrayStoresCqlNull() {
+        ddl("CREATE TABLE IF NOT EXISTS null_positional (k text PRIMARY KEY, v text)");
+
+        call(
+                CassandraOperation.EXECUTE,
+                in("statement", "INSERT INTO null_positional (k, v) VALUES (?, ?)", "values", new Object[] {"k", null
+                }));
+
+        var row = admin.execute("SELECT k, v FROM " + keyspace + ".null_positional WHERE k = 'k'")
+                .one();
+        assertThat(row).isNotNull();
+        assertThat(row.isNull("v")).isTrue();
+    }
+
+    @Test
+    void aNullInACollectionParameterFailsWithItsPositionBeforeAnythingIsWritten() {
+        ddl("CREATE TABLE IF NOT EXISTS null_elements (k text PRIMARY KEY, l list<int>, m map<text, int>)");
+
+        assertThatThrownBy(() -> call(
+                        CassandraOperation.EXECUTE,
+                        in(
+                                "statement",
+                                "INSERT INTO null_elements (k, l) VALUES ('a', :l)",
+                                "l",
+                                java.util.Arrays.asList(1, null))))
+                .isExactlyInstanceOf(CassandraConnectorException.class)
+                .hasMessage("'l[1]' is null; CQL collections cannot hold null");
+        Map<String, Object> nullValue = new java.util.HashMap<>();
+        nullValue.put("x", null);
+        assertThatThrownBy(() -> call(
+                        CassandraOperation.EXECUTE,
+                        in("statement", "INSERT INTO null_elements (k, m) VALUES ('a', :m)", "m", nullValue)))
+                .isExactlyInstanceOf(CassandraConnectorException.class)
+                .hasMessage("'m{entry 0} value' is null; CQL collections cannot hold null");
+        assertThat(admin.execute("SELECT k FROM " + keyspace + ".null_elements").all())
+                .isEmpty();
+    }
+
+    @Test
+    void anLwtUpdateAfterAnLwtInsertOfTheSameRowIsSeenRightAfter() {
+        // both writes are lightweight transactions: their Paxos timestamps are ordered, whatever the clocks of client
+        // and server (a plain UPDATE after the LWT INSERT could lose to it, see "Write semantics")
+        ddl("CREATE TABLE IF NOT EXISTS lwt_status (id text PRIMARY KEY, status text)");
+        String claim = "INSERT INTO lwt_status (id, status) VALUES (:id, 'RECEIVED') IF NOT EXISTS";
+        String mark = "UPDATE lwt_status SET status = 'STORED' WHERE id = :id IF status = 'RECEIVED'";
+
+        assertThat(call(
+                        CassandraOperation.LWT,
+                        in("statement", claim, "id", "e1", "serialConsistencyLevel", "LOCAL_SERIAL")))
+                .containsEntry("applied", true);
+        assertThat(call(
+                        CassandraOperation.LWT,
+                        in("statement", mark, "id", "e1", "serialConsistencyLevel", "LOCAL_SERIAL")))
+                .containsEntry("applied", true);
+        assertThat(admin.execute("SELECT status FROM " + keyspace + ".lwt_status WHERE id = 'e1'")
+                        .one()
+                        .getString(0))
+                .isEqualTo("STORED");
+        // marking again is not applied and reports the current status: the status only moves forward
+        Map<String, Object> again = call(
+                CassandraOperation.LWT, in("statement", mark, "id", "e1", "serialConsistencyLevel", "LOCAL_SERIAL"));
+        assertThat(again).containsEntry("applied", false);
+        assertThat(again.get("existing")).isEqualTo(Map.of("status", "STORED"));
+    }
 }

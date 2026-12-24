@@ -151,6 +151,30 @@ DELETE FROM delegate_rows WHERE id = 99;</operaton:string></operaton:field>
     <bpmn:endEvent id="sensitiveBatchEnd"/>
   </bpmn:process>
 
+  <bpmn:process id="delegate-sensitive-user-marker" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="sensitiveUserStart"/>
+    <bpmn:sequenceFlow id="su1" sourceRef="sensitiveUserStart" targetRef="sensitiveUser"/>
+    <bpmn:serviceTask id="sensitiveUser" operaton:class="io.github.kthoms.operaton.connector.cassandra.delegate.CassandraExecuteDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="statement"><operaton:string>UPDATE delegate_rows SET label = :userName WHERE id = :id</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="su2" sourceRef="sensitiveUser" targetRef="sensitiveUserEnd"/>
+    <bpmn:endEvent id="sensitiveUserEnd"/>
+  </bpmn:process>
+
+  <bpmn:process id="delegate-sensitive-contact-marker" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="sensitiveContactStart"/>
+    <bpmn:sequenceFlow id="sc1" sourceRef="sensitiveContactStart" targetRef="sensitiveContact"/>
+    <bpmn:serviceTask id="sensitiveContact" operaton:class="io.github.kthoms.operaton.connector.cassandra.delegate.CassandraExecuteDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="statement"><operaton:string>UPDATE delegate_rows SET label = :contact_points WHERE id = :id</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="sc2" sourceRef="sensitiveContact" targetRef="sensitiveContactEnd"/>
+    <bpmn:endEvent id="sensitiveContactEnd"/>
+  </bpmn:process>
+
   <bpmn:process id="delegate-quoted-marker" isExecutable="true" operaton:historyTimeToLive="P1D">
     <bpmn:startEvent id="quotedStart"/>
     <bpmn:sequenceFlow id="q1" sourceRef="quotedStart" targetRef="quoted"/>

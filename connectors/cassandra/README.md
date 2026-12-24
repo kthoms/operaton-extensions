@@ -32,6 +32,10 @@ Cassandra writes are **not part of the engine transaction**. Each call writes an
 - A failed call is never reported as an empty success: it throws `CassandraConnectorException` (an incident, unless a
   retry handles it). A timed out write may or may not have been applied; an LWT that times out has an unknown outcome,
   so read the row before assuming either result.
+- **Never mix LWT and non-LWT writes on one row.** A lightweight transaction writes with the timestamp of its Paxos
+  round (the server's clock), a plain `INSERT`/`UPDATE` with the client's timestamp. When the clocks differ, a plain
+  write that follows an LWT can lose to it and silently not apply (the row keeps the LWT's value). Once a row is guarded
+  by an LWT (`IF NOT EXISTS`), change it with LWTs only (`UPDATE ... IF status = 'RECEIVED'`), as the example does.
 - A `null` parameter writes a CQL null, which stores a tombstone. Leave a column out of the statement to leave it
   untouched.
 
@@ -232,8 +236,8 @@ delegate. A `:name` marker that is not in the `parameters` field is read from th
 (`:"Name"` reads the variable `Name`, without the quotes); if there is none the delegate fails.
 
 **Credential-like markers are never read from a process variable.** A marker whose name contains `token`, `password`,
-`secret` or `url` (case-insensitive, ignoring `_`, `-` and `.`; for example `:apiToken`, `:db_password`,
-`:callbackUrl`) must be given in the `parameters` field; when it is not, the delegate fails with "Marker '<name>' is not
+`secret`, `url`, `username` or `contactpoints` (case-insensitive, ignoring `_`, `-` and `.`; for example `:apiToken`,
+`:db_password`, `:callbackUrl`, `:userName`, `:contact_points`) must be given in the `parameters` field; when it is not, the delegate fails with "Marker '<name>' is not
 read from a process variable". So a value of that kind is always named explicitly in the model, never picked up from
 whatever variable happens to carry the name.
 
@@ -498,6 +502,10 @@ event, failed job with incident, one incident per documented error condition wit
 
 Design notes and best-guess decisions:
 
+- ScyllaDB (named in issue #420 as a candidate target) is **not verified**: only Apache Cassandra 5 is tested. The
+  connector uses the Apache Cassandra (DataStax-origin) Java driver 4.19, which ScyllaDB supports through the CQL
+  native protocol, so it may work, but nothing in this build checks it (Scylla-specific behaviour such as its LWT
+  implementation and paging is untested). Verify it against your cluster before relying on it.
 - Fresh implementation on the DataStax-origin `java-driver-core` 4.19 (Apache-2.0, the version Spring Boot manages); nothing
   ported.
 - The Connect SPI creates connectors with `ServiceLoader`, so they cannot receive configuration. `CassandraConnectors`

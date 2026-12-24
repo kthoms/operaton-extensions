@@ -19,6 +19,7 @@ import io.github.kthoms.operaton.connector.cassandra.CassandraConnectorException
 import io.github.kthoms.operaton.connector.cassandra.CassandraOperation;
 import io.github.kthoms.operaton.connector.cassandra.CassandraOperations;
 import io.github.kthoms.operaton.connector.cassandra.CassandraParameters;
+import io.github.kthoms.operaton.connector.cassandra.internal.RedactedCause;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import org.operaton.connect.impl.AbstractConnector;
@@ -50,8 +51,11 @@ public class CassandraConnector extends AbstractConnector<CassandraRequest, Cass
         } catch (RuntimeException e) {
             throw e;
         } catch (Exception e) {
+            // a request interceptor's checked exception: its message may quote a value, so only its kind is shown
             throw new CassandraConnectorException(
-                    "Connector " + operation.connectorId() + " failed: " + e.getMessage(), e);
+                    "Connector " + operation.connectorId() + " failed ("
+                            + e.getClass().getSimpleName() + ")",
+                    RedactedCause.of(e));
         }
     }
 

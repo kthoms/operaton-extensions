@@ -159,6 +159,13 @@ class ExampleApplicationIT {
                 .one();
         assertThat(claim.getString("device_id")).isEqualTo("d-100");
         assertThat(claim.getString("status")).isEqualTo("STORED");
+        assertThat(historyService
+                        .createHistoricVariableInstanceQuery()
+                        .processInstanceId(instance.getId())
+                        .variableName("markedStored")
+                        .singleResult()
+                        .getValue())
+                .isEqualTo(true);
     }
 
     @Test
@@ -191,10 +198,14 @@ class ExampleApplicationIT {
 
     @Test
     void aClaimedButUnfinishedEventIsCompletedByItsRedelivery() {
-        // an earlier attempt claimed the event and then failed before it wrote the reading
+        // an earlier attempt claimed the event and then failed before it wrote the reading; the claim is written as
+        // the process writes it, a lightweight transaction (a plain write mixed with LWTs on one row can lose to the
+        // Paxos timestamp when the clocks of client and server differ)
         String eventId = "evt-" + UUID.randomUUID();
-        admin.execute("INSERT INTO sensors.events_seen (event_id, device_id, status) VALUES ('" + eventId
-                + "', 'd-100', 'RECEIVED')");
+        assertThat(admin.execute("INSERT INTO sensors.events_seen (event_id, device_id, status) VALUES ('" + eventId
+                                + "', 'd-100', 'RECEIVED') IF NOT EXISTS")
+                        .wasApplied())
+                .isTrue();
         assertThat(readings("d-100")).isZero();
 
         ProcessInstance retry = receive(eventId, "d-100", "2026-12-24T10:15:30Z", 4.5);

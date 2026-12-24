@@ -43,7 +43,7 @@ import org.operaton.bpm.engine.delegate.JavaDelegate;
  * variables for the {@code :name} markers of the statement, taken from the {@code parameters} field (an expression
  * returning a map) and otherwise from the process variable of the same name (for {@code :"Name"} the variable
  * {@code Name}); a marker found in neither fails the delegate. A marker whose name contains {@code token},
- * {@code password}, {@code secret} or {@code url} (case-insensitive, ignoring {@code _}, {@code -} and {@code .}) is never
+ * {@code password}, {@code secret}, {@code url}, {@code username} or {@code contactpoints} (case-insensitive, ignoring {@code _}, {@code -} and {@code .}) is never
  * read from a process variable: give it in the {@code parameters} field, so a credential or an address the model does
  * not name explicitly cannot be picked up from whatever variable happens to carry that name.
  *
@@ -83,7 +83,8 @@ abstract class AbstractCassandraDelegate implements JavaDelegate {
     protected Expression statementCountVariable;
 
     /** Words that keep a marker from being read from a process variable, see the class description. */
-    private static final List<String> SENSITIVE_WORDS = List.of("token", "password", "secret", "url");
+    private static final List<String> SENSITIVE_WORDS =
+            List.of("token", "password", "secret", "url", "username", "contactpoints");
 
     private final CassandraOperation operation;
 
@@ -213,8 +214,9 @@ abstract class AbstractCassandraDelegate implements JavaDelegate {
      */
     private static boolean hasVariable(DelegateExecution execution, String name) {
         if (isSensitive(name)) {
-            throw new CassandraConnectorException("Marker '" + name + "' is not read from a process variable (its name"
-                    + " contains token, password, secret or url); give its value in the 'parameters' field");
+            throw new CassandraConnectorException(
+                    "Marker '" + name + "' is not read from a process variable (its name"
+                            + " contains token, password, secret, url, username or contactpoints); give its value in the 'parameters' field");
         }
         return execution.hasVariable(name);
     }

@@ -163,6 +163,35 @@ class CqlValuesTest {
     }
 
     @Test
+    void aNullInACollectionFailsAndNamesItsPositionButANullTupleOrUdtComponentIsANull() {
+        assertThatThrownBy(() -> toCql(DataTypes.listOf(DataTypes.INT), java.util.Arrays.asList(1, null)))
+                .isExactlyInstanceOf(CassandraConnectorException.class)
+                .hasMessage("'p[1]' is null; CQL collections cannot hold null");
+        assertThatThrownBy(() -> toCql(DataTypes.listOf(DataTypes.INT), new Object[] {null}))
+                .hasMessage("'p[0]' is null; CQL collections cannot hold null");
+        assertThatThrownBy(() ->
+                        toCql(DataTypes.setOf(DataTypes.TEXT), new LinkedHashSet<>(java.util.Arrays.asList("a", null))))
+                .isExactlyInstanceOf(CassandraConnectorException.class)
+                .hasMessage("'p[1]' is null; CQL collections cannot hold null");
+        Map<Object, Object> nullKey = new java.util.LinkedHashMap<>();
+        nullKey.put("a", 1);
+        nullKey.put(null, 2);
+        assertThatThrownBy(() -> toCql(DataTypes.mapOf(DataTypes.TEXT, DataTypes.INT), nullKey))
+                .isExactlyInstanceOf(CassandraConnectorException.class)
+                .hasMessage("'p{entry 1} key' is null; CQL collections cannot hold null");
+        Map<Object, Object> nullValue = new java.util.LinkedHashMap<>();
+        nullValue.put("a", null);
+        assertThatThrownBy(() -> toCql(DataTypes.mapOf(DataTypes.TEXT, DataTypes.INT), nullValue))
+                .isExactlyInstanceOf(CassandraConnectorException.class)
+                .hasMessage("'p{entry 0} value' is null; CQL collections cannot hold null");
+        // a list without nulls still converts, and a tuple component may be null
+        assertThat(toCql(DataTypes.listOf(DataTypes.INT), List.of(1, 2))).isEqualTo(List.of(1, 2));
+        com.datastax.oss.driver.api.core.data.TupleValue tuple = (com.datastax.oss.driver.api.core.data.TupleValue)
+                toCql(DataTypes.tupleOf(DataTypes.INT, DataTypes.TEXT), java.util.Arrays.asList(1, null));
+        assertThat(tuple.getString(1)).isNull();
+    }
+
+    @Test
     void decimalsAndFloatingPoint() {
         assertThat(toCql(DataTypes.DECIMAL, new BigDecimal("1.10"))).isEqualTo(new BigDecimal("1.10"));
         assertThat(toCql(DataTypes.DECIMAL, 1.1d)).isEqualTo(new BigDecimal("1.1"));

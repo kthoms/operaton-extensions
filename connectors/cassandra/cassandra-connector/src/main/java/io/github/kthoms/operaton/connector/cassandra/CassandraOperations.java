@@ -43,6 +43,7 @@ import com.datastax.oss.driver.api.core.servererrors.WriteTimeoutException;
 import com.datastax.oss.driver.api.core.type.codec.registry.CodecRegistry;
 import io.github.kthoms.operaton.connector.cassandra.internal.CqlMarkers;
 import io.github.kthoms.operaton.connector.cassandra.internal.CqlValues;
+import io.github.kthoms.operaton.connector.cassandra.internal.RedactedCause;
 import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -166,6 +167,17 @@ public final class CassandraOperations {
             throw new CassandraConnectorException(operation.connectorId() + " on connection '" + connection.name()
                     + "' failed (" + e.getClass().getSimpleName() + "): " + describe(e)
                     + "; the driver's message is in the debug log of " + CassandraOperations.class.getName());
+        } catch (CassandraConnectorException | BpmnError e) {
+            throw e;
+        } catch (RuntimeException e) {
+            // anything else (a NullPointerException or ClassCastException of a codec, a failure of a custom codec):
+            // never a bare exception without the operation and connection, and its message can quote a value
+            LOG.debug("{} on connection '{}' failed", operation.connectorId(), connection.name(), e);
+            throw new CassandraConnectorException(
+                    operation.connectorId() + " on connection '" + connection.name() + "' failed ("
+                            + e.getClass().getSimpleName() + "); the cause is in the debug log of "
+                            + CassandraOperations.class.getName(),
+                    RedactedCause.of(e));
         }
     }
 
@@ -577,7 +589,8 @@ public final class CassandraOperations {
             return list;
         }
         if (value instanceof Object[] array) {
-            return List.of(array);
+            // Arrays.asList: a positional value may be null (List.of refuses it)
+            return Arrays.asList(array);
         }
         throw new CassandraConnectorException(
                 "'values' must be a list, but is " + value.getClass().getName());

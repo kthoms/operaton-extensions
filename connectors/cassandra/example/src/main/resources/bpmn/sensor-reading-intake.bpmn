@@ -93,11 +93,12 @@
     <bpmn:serviceTask id="markStored" name="Mark event stored">
       <bpmn:extensionElements>
         <operaton:connector>
-          <operaton:connectorId>cassandra-execute</operaton:connectorId>
+          <operaton:connectorId>cassandra-lwt</operaton:connectorId>
           <operaton:inputOutput>
-            <operaton:inputParameter name="statement">UPDATE events_seen SET status = 'STORED' WHERE event_id = :eventId</operaton:inputParameter>
+            <operaton:inputParameter name="statement">UPDATE events_seen SET status = 'STORED' WHERE event_id = :eventId IF status = 'RECEIVED'</operaton:inputParameter>
             <operaton:inputParameter name="eventId">${eventId}</operaton:inputParameter>
-            <operaton:inputParameter name="consistencyLevel">LOCAL_QUORUM</operaton:inputParameter>
+            <operaton:inputParameter name="serialConsistencyLevel">LOCAL_SERIAL</operaton:inputParameter>
+            <operaton:outputParameter name="markedStored">${applied}</operaton:outputParameter>
           </operaton:inputOutput>
         </operaton:connector>
       </bpmn:extensionElements>

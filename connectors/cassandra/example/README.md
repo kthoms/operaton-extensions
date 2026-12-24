@@ -2,9 +2,8 @@
 
 A temperature sensor in a cold room sends a reading: the process looks the device up, claims the event so that a
 redelivered message is ignored, stores the reading in two query tables with one logged batch, marks the event as stored
-and raises an alert when the reading is above the device's limit, using `cassandra-select`, `cassandra-lwt`,
-`cassandra-batch` and `cassandra-execute`. The engine's
-own data lives in PostgreSQL, the sensor data in Cassandra.
+and raises an alert when the reading is above the device's limit, using `cassandra-select`, `cassandra-lwt` and
+`cassandra-batch`. The engine's own data lives in PostgreSQL, the sensor data in Cassandra.
 
 ## What it shows
 
@@ -13,6 +12,10 @@ own data lives in PostgreSQL, the sensor data in Cassandra.
 - `cassandra-lwt` with `INSERT ... IF NOT EXISTS` as an idempotency guard: the event id is claimed once with the status
   `RECEIVED` and set to `STORED` after the readings are written; a redelivery of a stored event branches to "Duplicate
   ignored" without writing again, a redelivery of a claimed but unfinished event stores the reading
+- every write to the claim row is a lightweight transaction: *Mark event stored* is
+  `UPDATE ... SET status = 'STORED' ... IF status = 'RECEIVED'`, not a plain `UPDATE`. A plain write after an LWT on the
+  same row carries the client's timestamp, the LWT's write the server's Paxos timestamp; with the server's clock ahead
+  of the client's, the plain write loses and the row stays `RECEIVED`. Never mix LWT and non-LWT writes on one row
 - `cassandra-batch` writing the reading to a time series table and to a latest-value table together, with named
   parameters taken from process variables
 - the connection configured with `operaton.extensions.connector.cassandra.connections.default.*`
@@ -66,14 +69,17 @@ The batch writes by primary key (`device_id`, `ts`), so running it again with th
 the writes are idempotent. The claim carries a status. `INSERT ... IF NOT EXISTS` stores `RECEIVED`; when the claim is
 not applied, the `existing` row says how far the earlier attempt got. `STORED` (set by *Mark event stored* after the
 batch) means the reading is safe: "Duplicate ignored". `RECEIVED` means an earlier attempt claimed the event and failed
-before it finished, so the process stores the reading again (idempotent) and marks the event. No failure between the
+before it finished, so the process stores the reading again (idempotent) and marks the event. Marking is conditional
+(`IF status = 'RECEIVED'`): when it is not applied (`markedStored` is `false`), a concurrent attempt for the same event
+has already set `STORED`, which is the state this step wants, so the process goes on; the status only ever moves from
+`RECEIVED` to `STORED`. No failure between the
 steps loses a reading or stores it twice; a retry of any step is safe. The test `aClaimedButUnfinishedEventIsCompletedByItsRedelivery`
 simulates the failed attempt.
 
 ## How it works
 
 - The four service tasks in [`sensor-reading-intake.bpmn`](src/main/resources/bpmn/sensor-reading-intake.bpmn) are
-  connector calls (`cassandra-select`, `cassandra-lwt`, `cassandra-batch`, `cassandra-execute`); the error boundary
+  connector calls (`cassandra-select`, `cassandra-lwt` twice, `cassandra-batch`); the error boundary
   event catches the `emptyResultErrorCode` of the device lookup.
 - Connection: [`application.yaml`](src/main/resources/application.yaml)
   (`operaton.extensions.connector.cassandra.connections.default.*`); the engine database is `spring.datasource`.
