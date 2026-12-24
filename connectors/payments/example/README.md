@@ -8,7 +8,7 @@ A webshop collects payments through Mollie: an order process creates the payment
 - Handing the checkout link to the customer: `Send checkout link to the customer` runs a delegate bean (`checkoutLinkMail`) that logs the mail it would send with `paymentCheckoutUrl`; a real shop sends a mail or shows the link on its confirmation page there.
 - Waiting for the customer's payment at a message event correlated by the merchant reference (`paymentReference`), with a 30-minute timer that cancels the open payment at Mollie (`payments-cancel`; if Mollie refuses because the payment was paid meanwhile, the process checks the payment and ships), and looping back to the wait while the payment is not paid yet.
 - Verifying a notification: Mollie's webhook carries only the payment id, so the connector fetches the payment with your key; the process then reads the payment again with `payments-status` before it ships anything.
-- A failed payment leaving through a boundary error event that catches `PAYMENT_FAILED` only (`bpmnErrorOn`, with `errorRef`), a canceled or expired one routed by the `Paid?` gateway, and a refund the provider rejects (`PAYMENT_REJECTED`) becoming a task for the finance team.
+- A failed payment leaving through a boundary error event that catches `PAYMENT_FAILED` only (`bpmnErrorOn`, with `errorRef`), a canceled, expired or already refunded one routed by the `Paid?` gateway, and a refund the provider rejects (`PAYMENT_REJECTED`) becoming a task for the finance team.
 
 ## Process model
 

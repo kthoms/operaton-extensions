@@ -108,8 +108,8 @@
     <bpmn:sequenceFlow id="Flow_yes" name="paid" sourceRef="Paid" targetRef="ShipOrder">
       <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${paymentStatus == 'PAID'}</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="Flow_closed" name="canceled or expired" sourceRef="Paid" targetRef="OrderCancelled">
-      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${paymentStatus == 'CANCELED' || paymentStatus == 'EXPIRED'}</bpmn:conditionExpression>
+    <bpmn:sequenceFlow id="Flow_closed" name="canceled, expired or refunded" sourceRef="Paid" targetRef="OrderCancelled">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${paymentStatus == 'CANCELED' || paymentStatus == 'EXPIRED' || paymentStatus == 'REFUNDED'}</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_stillPending" name="not yet" sourceRef="Paid" targetRef="AwaitPayment"/>
     <bpmn:sequenceFlow id="Flow_toShipped" sourceRef="ShipOrder" targetRef="OrderShipped"/>

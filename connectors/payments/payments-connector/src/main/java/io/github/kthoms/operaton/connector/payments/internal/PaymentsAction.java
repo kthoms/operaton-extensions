@@ -116,7 +116,7 @@ public enum PaymentsAction {
         } catch (PaymentsFailureException e) {
             throw map(bpmnErrorOn, e.kind(), e);
         } catch (PaymentsApiException e) {
-            if (rejection(client.api().name(), e)) {
+            if (rejection(client.api().name(), this, e)) {
                 throw map(bpmnErrorOn, Kind.PAYMENT_REJECTED, e);
             }
             throw e;
@@ -146,21 +146,35 @@ public enum PaymentsAction {
             Set.of("INSTRUMENT_DECLINED", "TRANSACTION_REFUSED", "PAYER_CANNOT_PAY");
 
     /**
-     * Whether the answer says that the provider refuses this operation on this payment: 402 and 404 (no such payment
-     * or no payment due), every Mollie 422, and a PayPal 422 only when the provider names a decline (an Adyen 422 is an incident). Every other 4xx (400, 409, other 422) is
-     * a request or a state that an incident reports.
+     * PayPal's documented issues of a 422 on a capture, a cancel (void) or a refund of an existing payment that mean
+     * "this payment cannot take that operation": the payment is already refunded, the amount exceeds what is left, the
+     * refund window is over. Others (for example DUPLICATE_INVOICE_ID or ORDER_NOT_APPROVED) are incidents.
      */
-    private static boolean rejection(String provider, PaymentsApiException e) {
+    private static final Set<String> PAYPAL_BUSINESS =
+            Set.of("REFUND_AMOUNT_EXCEEDED", "CAPTURE_FULLY_REFUNDED", "REFUND_TIME_LIMIT_EXCEEDED");
+
+    /**
+     * Whether the answer says that the provider refuses this operation on this payment. 402 always. 404 and a Mollie
+     * 422 only for an operation on an existing payment (status, capture, cancel, refund), never for create (a 404 or a
+     * 422 on create is a wrong request). A PayPal 422 when PayPal names a decline ({@link #DECLINES}) or, on an
+     * existing payment, one of {@link #PAYPAL_BUSINESS}. An Adyen 422 never. 400 and 409 never.
+     */
+    private static boolean rejection(String provider, PaymentsAction action, PaymentsApiException e) {
         int status = e.httpStatus();
-        if (status == 422 && provider.equals("mollie")) {
-            // Mollie: 422 is a well-formed request that its business rules refuse (a payment that can no longer be
-            // canceled, a refund above the remaining amount); 400 is a malformed request
-            return true;
-        }
-        if (status == 422) {
-            return e.errorType() != null && DECLINES.contains(e.errorType());
-        }
-        return status == 402 || status == 404;
+        boolean existing = action != CREATE;
+        String type = e.errorType();
+        return switch (status) {
+            case 402 -> true;
+            case 404 -> existing;
+            case 422 ->
+                switch (provider) {
+                    case "mollie" -> existing;
+                    case "paypal" ->
+                        type != null && (DECLINES.contains(type) || existing && PAYPAL_BUSINESS.contains(type));
+                    default -> false;
+                };
+            default -> false;
+        };
     }
 
     private static RuntimeException map(Set<Kind> bpmnErrorOn, Kind kind, PaymentsException cause) {

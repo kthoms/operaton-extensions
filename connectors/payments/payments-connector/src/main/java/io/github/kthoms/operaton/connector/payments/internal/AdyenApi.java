@@ -167,6 +167,10 @@ public final class AdyenApi implements PaymentApi {
             // payment's own status reports PAID.
             // https://docs.adyen.com/api-explorer/Checkout/71/get/paymentLinks/(linkId)
             case "completed" -> Status.AUTHORIZED;
+            // "paid" is in the enum of PaymentLinkResponse.status of Adyen's v71 OpenAPI document
+            // (https://github.com/Adyen/adyen-openapi, json/CheckoutService-v71.json): active, completed, expired,
+            // paid, paymentPending
+            case "paid" -> Status.PAID;
             case "expired" -> Status.EXPIRED;
             default ->
                 throw new PaymentsException(context + ": the provider reported a payment link status this"
@@ -407,6 +411,17 @@ public final class AdyenApi implements PaymentApi {
             boolean success = "true".equalsIgnoreCase(Doc.text(context, request, "success"));
             String status = notificationStatus(code, success);
             if (status == null) {
+                if (code.equals("CANCELLATION") && !success) {
+                    // a failed cancellation changes nothing at the payment, but a person should see it: no amount, no
+                    // customer data, only identifiers
+                    LOG.warn(
+                            "Adyen cancellation failed: eventCode CANCELLATION, pspReference {}, originalReference {},"
+                                    + " merchantReference {}",
+                            shown(Doc.text(context, request, "pspReference")),
+                            shown(Doc.text(context, request, "originalReference")),
+                            shown(Doc.text(context, request, "merchantReference")));
+                    return null;
+                }
                 LOG.debug(
                         "Adyen notification of event code {} is not reported",
                         Codes.identifier(code) == null ? "(not a short identifier)" : code);
@@ -440,11 +455,14 @@ public final class AdyenApi implements PaymentApi {
         }
     }
 
+    private static String shown(String value) {
+        return value == null ? "(none)" : Codes.reference(value) == null ? "(not a short identifier)" : value;
+    }
+
     /**
      * The neutral status of an event, or {@code null} for an event this connector does not report. Not reported: a
-     * refused {@code AUTHORISATION}, a failed {@code CAPTURE} or {@code CANCELLATION} and {@code CAPTURE_FAILED}: the
-     * payment is not settled by them (the shopper may retry, the authorisation stays), and a process that needs the
-     * outcome checks with {@code payments-status}. {@code REFUND_FAILED} and a reversed refund ({@code
+     * refused {@code AUTHORISATION} (the shopper may retry) and a failed {@code CANCELLATION} (logged as a WARN). A
+     * failed capture reports {@code CAPTURE_FAILED}. {@code REFUND_FAILED} and a reversed refund ({@code
      * REFUNDED_REVERSED}) report {@code REFUND_FAILED}.
      */
     static String notificationStatus(String code, boolean success) {
@@ -452,12 +470,14 @@ public final class AdyenApi implements PaymentApi {
             // a refused authorisation of a payment link is not reported: the shopper may retry on the same link, and a
             // process that needs the outcome checks with payments-status
             case "AUTHORISATION" -> success ? Status.AUTHORIZED : null;
-            case "CAPTURE" -> success ? Status.PAID : null;
+            // a failed capture leaves the authorisation in place: CAPTURE_FAILED, not FAILED
+            case "CAPTURE" -> success ? Status.PAID : Status.CAPTURE_FAILED;
+            case "CAPTURE_FAILED" -> Status.CAPTURE_FAILED;
+            // a failed cancellation is not reported as a status; the handler logs a WARN
             case "CANCELLATION" -> success ? Status.CANCELED : null;
             case "REFUND" -> success ? Status.REFUNDED : Status.REFUND_FAILED;
             case "REFUND_FAILED", "REFUNDED_REVERSED" -> Status.REFUND_FAILED;
             case "OFFER_CLOSED" -> Status.EXPIRED;
-            // CAPTURE_FAILED and any other code: not reported
             default -> null;
         };
     }

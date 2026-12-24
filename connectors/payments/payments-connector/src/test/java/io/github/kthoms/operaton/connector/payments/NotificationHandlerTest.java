@@ -262,8 +262,8 @@ class NotificationHandlerTest {
         {"AUTHORISATION", true, "AUTHORIZED"},
         {"AUTHORISATION", false, null},
         {"CAPTURE", true, "PAID"},
-        {"CAPTURE", false, null},
-        {"CAPTURE_FAILED", true, null},
+        {"CAPTURE", false, "CAPTURE_FAILED"},
+        {"CAPTURE_FAILED", true, "CAPTURE_FAILED"},
         {"CANCELLATION", true, "CANCELED"},
         {"CANCELLATION", false, null},
         {"REFUND", true, "REFUNDED"},
@@ -1125,6 +1125,39 @@ class NotificationHandlerTest {
                     .extracting(e -> e.getFormattedMessage())
                     .singleElement()
                     .satisfies(m -> assertThat(m).contains("tr_nometa1").doesNotContain("jane.doe"));
+        } finally {
+            logger.detachAppender(appender);
+        }
+    }
+
+    @Test
+    void aFailedAdyenCancellationIsNotReportedButLogsAWarnWithOnlyIdentifiers() throws Exception {
+        ch.qos.logback.classic.Logger logger = (ch.qos.logback.classic.Logger)
+                org.slf4j.LoggerFactory.getLogger(io.github.kthoms.operaton.connector.payments.internal.AdyenApi.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            ProcessInstance instance = waiting("order-4711");
+
+            adyenDelivery(adyen(
+                    "PSPCANCEL00001",
+                    "853584712345678A",
+                    "order-4711",
+                    "9876",
+                    "CANCELLATION",
+                    false,
+                    PaymentsTestSupport.ADYEN_HMAC));
+
+            assertThat(activities(instance)).containsExactly("first");
+            assertThat(appender.list)
+                    .filteredOn(e -> e.getLevel() == ch.qos.logback.classic.Level.WARN)
+                    .extracting(e -> e.getFormattedMessage())
+                    .singleElement()
+                    .satisfies(m -> assertThat(m)
+                            .contains("CANCELLATION", "PSPCANCEL00001", "853584712345678A", "order-4711")
+                            .doesNotContain("9876"));
         } finally {
             logger.detachAppender(appender);
         }

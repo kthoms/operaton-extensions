@@ -31,6 +31,12 @@ public final class Status {
     /** Refunded. */
     public static final String REFUNDED = "REFUNDED";
 
+    /**
+     * A capture failed (Adyen's {@code CAPTURE} with success false, or {@code CAPTURE_FAILED}); the authorisation
+     * still exists, so the payment is not {@code FAILED}.
+     */
+    public static final String CAPTURE_FAILED = "CAPTURE_FAILED";
+
     /** A refund failed. */
     public static final String REFUND_FAILED = "REFUND_FAILED";
 

@@ -120,7 +120,8 @@ class EngineIncidentTest {
         for (String flavor : new String[] {"delegate", "connector"}) {
             // status, provider requests per run of the job (a 5xx is retried once inside the call: max-retries is 1)
             for (int[] failure :
-                    new int[][] {{400, 1}, {402, 1}, {404, 1}, {409, 1}, {401, 1}, {403, 1}, {503, 2}, {0, 1}}) {
+                    new int[][] {{400, 1}, {402, 1}, {404, 1}, {409, 1}, {422, 1}, {401, 1}, {403, 1}, {503, 2}, {0, 1}
+                    }) {
                 all.add(Arguments.of(flavor, failure[0], failure[1]));
             }
         }
@@ -214,7 +215,7 @@ class EngineIncidentTest {
         switch (code) {
             case "PAYMENT_REJECTED" -> {
                 WIREMOCK.stubFor(post(urlEqualTo("/v71/paymentLinks"))
-                        .willReturn(aResponse().withStatus(404).withBody("{\"errorCode\":\"130\"}")));
+                        .willReturn(aResponse().withStatus(402).withBody("{\"errorCode\":\"130\"}")));
                 inputs.putAll(CREATE);
                 inputs.put("bpmnErrorOn", code);
                 task = task(flavor, "CreateDelegate", "payments-create", inputs, "");

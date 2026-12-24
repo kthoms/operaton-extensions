@@ -5,6 +5,8 @@
 package io.github.kthoms.operaton.connector.payments;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.any;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.delete;
 import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
@@ -33,10 +35,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.operaton.bpm.engine.delegate.BpmnError;
 
@@ -1205,6 +1210,7 @@ class ProviderApiTest {
         "active,CREATED",
         "paymentPending,PENDING",
         "completed,AUTHORIZED",
+        "paid,PAID",
         "expired,EXPIRED",
     })
     void everyAdyenPaymentLinkStatusHasItsNeutralStatus(String provider, String neutral) {
@@ -1480,14 +1486,6 @@ class ProviderApiTest {
     }
 
     @Test
-    void anAdyenPaymentLinkStatusPaidDoesNotExistAndFailsLoudly() {
-        json(get(urlEqualTo("/v71/paymentLinks/PL1")), 200, "{\"id\":\"PL1\",\"status\":\"paid\"}");
-
-        assertThatThrownBy(() -> run(PaymentsAction.STATUS, "adyen", "paymentId", "PL1"))
-                .hasMessageContaining("('paid')");
-    }
-
-    @Test
     void aMollieRefundOfEverythingCapturedIsRefundedEvenWhenLessThanThePaymentWasCaptured() {
         json(get(urlEqualTo("/v2/payments/tr_c")), 200, """
                 {"id":"tr_c","status":"paid","amount":{"value":"10.00","currency":"EUR"},
@@ -1531,7 +1529,7 @@ class ProviderApiTest {
     }
 
     @Test
-    void everyMollie422IsAPaymentRejected() {
+    void aMollie422IsAPaymentRejectedForAnExistingPaymentAndAnIncidentOnCreate() {
         String[] refund = {
             "paymentId",
             "tr_9",
@@ -1555,9 +1553,108 @@ class ProviderApiTest {
                 .isInstanceOfSatisfying(
                         BpmnError.class, e -> assertThat(e.getErrorCode()).isEqualTo("PAYMENT_REJECTED"));
 
-        json(post(urlEqualTo("/v2/payments")), 422, "{\"status\":422,\"title\":\"Unprocessable Entity\"}");
+        json(
+                post(urlEqualTo("/v2/payments")),
+                422,
+                "{\"status\":422,\"title\":\"Unprocessable Entity\",\"field\":\"amount\"}");
         assertThatThrownBy(() -> run(PaymentsAction.CREATE, "mollie", create("bpmnErrorOn", "PAYMENT_REJECTED")))
-                .isInstanceOfSatisfying(
-                        BpmnError.class, e -> assertThat(e.getErrorCode()).isEqualTo("PAYMENT_REJECTED"));
+                .isInstanceOf(PaymentsApiException.class);
+    }
+
+    static Stream<Arguments> rejectionTable() {
+        String adyenErr = "{\"status\":422,\"errorCode\":\"167\"}";
+        String mollieErr = "{\"status\":422,\"title\":\"Unprocessable Entity\"}";
+        String decline = "{\"name\":\"UNPROCESSABLE_ENTITY\",\"details\":[{\"issue\":\"INSTRUMENT_DECLINED\"}]}";
+        String notApproved = "{\"name\":\"UNPROCESSABLE_ENTITY\",\"details\":[{\"issue\":\"ORDER_NOT_APPROVED\"}]}";
+        String exceeded = "{\"name\":\"UNPROCESSABLE_ENTITY\",\"details\":[{\"issue\":\"REFUND_AMOUNT_EXCEEDED\"}]}";
+        String fullyRefunded =
+                "{\"name\":\"UNPROCESSABLE_ENTITY\",\"details\":[{\"issue\":\"CAPTURE_FULLY_REFUNDED\"}]}";
+        String duplicate = "{\"name\":\"UNPROCESSABLE_ENTITY\",\"details\":[{\"issue\":\"DUPLICATE_INVOICE_ID\"}]}";
+        String invalid = "{\"name\":\"INVALID_REQUEST\",\"details\":[{\"issue\":\"INSTRUMENT_DECLINED\"}]}";
+        Stream.Builder<Arguments> all = Stream.builder();
+        // provider, action, status, body, rejection
+        for (PaymentsAction action : PaymentsAction.values()) {
+            boolean existing = action != PaymentsAction.CREATE;
+            all.add(Arguments.of("adyen", action, 400, "{}", false));
+            all.add(Arguments.of("adyen", action, 402, "{}", true));
+            all.add(Arguments.of("adyen", action, 404, "{}", existing));
+            all.add(Arguments.of("adyen", action, 409, "{}", false));
+            all.add(Arguments.of("adyen", action, 422, adyenErr, false));
+            all.add(Arguments.of("mollie", action, 400, "{}", false));
+            all.add(Arguments.of("mollie", action, 402, "{}", true));
+            all.add(Arguments.of("mollie", action, 404, "{}", existing));
+            all.add(Arguments.of("mollie", action, 409, "{}", false));
+            all.add(Arguments.of("mollie", action, 422, mollieErr, existing));
+            all.add(Arguments.of("paypal", action, 400, invalid, false));
+            all.add(Arguments.of("paypal", action, 402, "{}", true));
+            all.add(Arguments.of("paypal", action, 404, "{}", existing));
+            all.add(Arguments.of("paypal", action, 409, "{}", false));
+            all.add(Arguments.of("paypal", action, 422, decline, true));
+            all.add(Arguments.of("paypal", action, 422, notApproved, false));
+            all.add(Arguments.of("paypal", action, 422, duplicate, false));
+            all.add(Arguments.of("paypal", action, 422, exceeded, existing));
+            all.add(Arguments.of("paypal", action, 422, fullyRefunded, existing));
+        }
+        return all.build();
+    }
+
+    @ParameterizedTest(name = "{0} {1} HTTP {2} {3}: rejection={4}")
+    @MethodSource("rejectionTable")
+    void theRejectionRuleOfEveryProviderActionAndStatus(
+            String provider, PaymentsAction action, int status, String body, boolean rejection) {
+        // every request of the provider answers with the failure; the more specific stubs below win
+        WIREMOCK.stubFor(any(anyUrl()).willReturn(aResponse().withStatus(status).withBody(body)));
+        paypalToken();
+        if (provider.equals("paypal") && action == PaymentsAction.REFUND) {
+            json(get(urlEqualTo("/v2/checkout/orders/O1")), 200, """
+                    {"id":"O1","status":"COMPLETED","intent":"CAPTURE","purchase_units":[{"payments":{"captures":[{"id":"CAP-1","status":"COMPLETED"}]}}]}""");
+        } else if (provider.equals("paypal") && action == PaymentsAction.CAPTURE) {
+            json(get(urlEqualTo("/v2/checkout/orders/O1")), 200, """
+                    {"id":"O1","status":"APPROVED","intent":"CAPTURE","purchase_units":[{}]}""");
+        }
+        Object[] pairs = pairs(provider, action);
+
+        if (rejection) {
+            assertThatThrownBy(() -> run(action, provider, pairs))
+                    .as("rejection")
+                    .isInstanceOfSatisfying(
+                            BpmnError.class, e -> assertThat(e.getErrorCode()).isEqualTo("PAYMENT_REJECTED"));
+        } else {
+            assertThatThrownBy(() -> run(action, provider, pairs))
+                    .as("incident")
+                    .isInstanceOf(PaymentsApiException.class);
+        }
+    }
+
+    private static Object[] pairs(String provider, PaymentsAction action) {
+        String id = switch (provider) {
+            case "adyen" -> "853584712345678A";
+            case "mollie" -> "tr_9";
+            default -> "O1";
+        };
+        return switch (action) {
+            case CREATE -> create("bpmnErrorOn", "PAYMENT_REJECTED");
+            case STATUS -> new Object[] {"paymentId", id, "bpmnErrorOn", "PAYMENT_REJECTED"};
+            case CAPTURE ->
+                provider.equals("paypal")
+                        ? new Object[] {"paymentId", id, "bpmnErrorOn", "PAYMENT_REJECTED"}
+                        : new Object[] {
+                            "paymentId", id, "amount", "1.00", "currency", "EUR", "bpmnErrorOn", "PAYMENT_REJECTED"
+                        };
+            case CANCEL -> new Object[] {"paymentId", id, "bpmnErrorOn", "PAYMENT_REJECTED"};
+            case REFUND ->
+                new Object[] {
+                    "paymentId",
+                    id,
+                    "reference",
+                    "r-1",
+                    "amount",
+                    "1.00",
+                    "currency",
+                    "EUR",
+                    "bpmnErrorOn",
+                    "PAYMENT_REJECTED"
+                };
+        };
     }
 }
