@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_cassandra_connector" targetNamespace="http://operaton.org/extensions/cassandra/test">
+  <bpmn:process id="device-events" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="claim"/>
+    <bpmn:serviceTask id="claim" name="Claim event">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>cassandra-lwt</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="statement">INSERT INTO events_seen (event_id, device_id) VALUES (:eventId, :deviceId) IF NOT EXISTS</operaton:inputParameter>
+            <operaton:inputParameter name="eventId">${eventId}</operaton:inputParameter>
+            <operaton:inputParameter name="deviceId">${deviceId}</operaton:inputParameter>
+            <operaton:inputParameter name="serialConsistencyLevel">LOCAL_SERIAL</operaton:inputParameter>
+            <operaton:outputParameter name="firstDelivery">${applied}</operaton:outputParameter>
+            <operaton:outputParameter name="seenBefore">${existing}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f2" sourceRef="claim" targetRef="isNew"/>
+    <bpmn:exclusiveGateway id="isNew" name="First delivery?" default="notNew"/>
+    <bpmn:sequenceFlow id="isFirst" name="yes" sourceRef="isNew" targetRef="store">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${firstDelivery}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="notNew" name="no" sourceRef="isNew" targetRef="duplicateEnd"/>
+    <bpmn:serviceTask id="store" name="Store reading">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>cassandra-execute</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="statement">INSERT INTO readings (device_id, ts, reading) VALUES (:deviceId, :ts, :reading)</operaton:inputParameter>
+            <operaton:inputParameter name="consistencyLevel">LOCAL_ONE</operaton:inputParameter>
+            <operaton:inputParameter name="deviceId">${deviceId}</operaton:inputParameter>
+            <operaton:inputParameter name="ts">${ts}</operaton:inputParameter>
+            <operaton:inputParameter name="reading">${reading}</operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f3" sourceRef="store" targetRef="latest"/>
+    <bpmn:serviceTask id="latest" name="Read latest reading">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>cassandra-select</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="statement">SELECT device_id, ts, reading FROM readings WHERE device_id = :deviceId LIMIT 1</operaton:inputParameter>
+            <operaton:inputParameter name="deviceId">${deviceId}</operaton:inputParameter>
+            <operaton:inputParameter name="resultFormat">SINGLE_ROW</operaton:inputParameter>
+            <operaton:outputParameter name="latestReading">${result}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f4" sourceRef="latest" targetRef="end"/>
+    <bpmn:endEvent id="end"/>
+    <bpmn:endEvent id="duplicateEnd"/>
+  </bpmn:process>
+
+  <bpmn:process id="batch-booking" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="batchStart"/>
+    <bpmn:sequenceFlow id="b1" sourceRef="batchStart" targetRef="book"/>
+    <bpmn:serviceTask id="book" name="Write booking">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>cassandra-batch</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="statements">
+              <operaton:list>
+                <operaton:map>
+                  <operaton:entry key="statement">INSERT INTO bookings (id, guest) VALUES (:id, :guest)</operaton:entry>
+                  <operaton:entry key="parameters">
+                    <operaton:map>
+                      <operaton:entry key="id">${bookingId}</operaton:entry>
+                      <operaton:entry key="guest">${guest}</operaton:entry>
+                    </operaton:map>
+                  </operaton:entry>
+                </operaton:map>
+                <operaton:map>
+                  <operaton:entry key="statement">INSERT INTO bookings_by_guest (guest, id) VALUES (?, ?)</operaton:entry>
+                  <operaton:entry key="values">
+                    <operaton:list>
+                      <operaton:value>${guest}</operaton:value>
+                      <operaton:value>${bookingId}</operaton:value>
+                    </operaton:list>
+                  </operaton:entry>
+                </operaton:map>
+              </operaton:list>
+            </operaton:inputParameter>
+            <operaton:outputParameter name="batchApplied">${applied}</operaton:outputParameter>
+            <operaton:outputParameter name="batchSize">${statementCount}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="b2" sourceRef="book" targetRef="batchEnd"/>
+    <bpmn:endEvent id="batchEnd"/>
+  </bpmn:process>
+
+  <bpmn:process id="guest-lookup" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="lookupStart"/>
+    <bpmn:sequenceFlow id="l1" sourceRef="lookupStart" targetRef="lookup"/>
+    <bpmn:serviceTask id="lookup" name="Find booking">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>cassandra-select</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="statement">SELECT id, guest FROM bookings WHERE id = :id</operaton:inputParameter>
+            <operaton:inputParameter name="id">${bookingId}</operaton:inputParameter>
+            <operaton:inputParameter name="resultFormat">SINGLE_ROW</operaton:inputParameter>
+            <operaton:inputParameter name="emptyResultErrorCode">NO_BOOKING</operaton:inputParameter>
+            <operaton:outputParameter name="booking">${result}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="l2" sourceRef="lookup" targetRef="found"/>
+    <bpmn:userTask id="found" name="Booking found"/>
+    <bpmn:sequenceFlow id="l3" sourceRef="found" targetRef="lookupEnd"/>
+    <bpmn:endEvent id="lookupEnd"/>
+    <bpmn:boundaryEvent id="noBooking" attachedToRef="lookup">
+      <bpmn:errorEventDefinition errorRef="noBookingError"/>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="l4" sourceRef="noBooking" targetRef="notFound"/>
+    <bpmn:userTask id="notFound" name="Booking not found"/>
+    <bpmn:sequenceFlow id="l5" sourceRef="notFound" targetRef="notFoundEnd"/>
+    <bpmn:endEvent id="notFoundEnd"/>
+  </bpmn:process>
+  <bpmn:error id="noBookingError" errorCode="NO_BOOKING"/>
+
+  <bpmn:process id="paged-bookings" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="pagedStart"/>
+    <bpmn:sequenceFlow id="p1" sourceRef="pagedStart" targetRef="page"/>
+    <bpmn:serviceTask id="page" name="Read a page of bookings">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>cassandra-select</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="statement">SELECT id FROM paged_bookings WHERE bucket = 'b'</operaton:inputParameter>
+            <operaton:inputParameter name="paged">true</operaton:inputParameter>
+            <operaton:inputParameter name="maxRows">2</operaton:inputParameter>
+            <operaton:inputParameter name="pagingState">${cursor}</operaton:inputParameter>
+            <operaton:outputParameter name="pageCount">${count}</operaton:outputParameter>
+            <operaton:outputParameter name="cursor">${pagingState}</operaton:outputParameter>
+            <operaton:outputParameter name="more">${hasMore}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="p2" sourceRef="page" targetRef="pagedEnd"/>
+    <bpmn:endEvent id="pagedEnd"/>
+  </bpmn:process>
+
+  <bpmn:process id="cql-failure" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="failStart"/>
+    <bpmn:sequenceFlow id="x1" sourceRef="failStart" targetRef="failing"/>
+    <bpmn:serviceTask id="failing" name="Write to a missing table" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>cassandra-execute</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="statement">INSERT INTO table_that_does_not_exist (id) VALUES (1)</operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="x2" sourceRef="failing" targetRef="failEnd"/>
+    <bpmn:endEvent id="failEnd"/>
+  </bpmn:process>
+</bpmn:definitions>

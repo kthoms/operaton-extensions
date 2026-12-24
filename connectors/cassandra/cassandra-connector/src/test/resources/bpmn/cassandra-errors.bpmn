@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<!-- One process per documented error condition: an asynchronous connector call that fails into an incident. -->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_cassandra_errors" targetNamespace="http://operaton.org/extensions/cassandra/test">
+  <bpmn:process id="error-max-rows" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start0"/>
+    <bpmn:sequenceFlow id="in0" sourceRef="start0" targetRef="call0"/>
+    <bpmn:serviceTask id="call0" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>cassandra-select</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="statement">SELECT id FROM paged_bookings WHERE bucket = 'b'</operaton:inputParameter>
+            <operaton:inputParameter name="maxRows">10001</operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="out0" sourceRef="call0" targetRef="end0"/>
+    <bpmn:endEvent id="end0"/>
+  </bpmn:process>
+  <bpmn:process id="error-foreign-paging-state" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start1"/>
+    <bpmn:sequenceFlow id="in1" sourceRef="start1" targetRef="call1"/>
+    <bpmn:serviceTask id="call1" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>cassandra-select</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="statement">SELECT id FROM delegate_rows</operaton:inputParameter>
+            <operaton:inputParameter name="paged">true</operaton:inputParameter>
+            <operaton:inputParameter name="pagingState">${cursor}</operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="out1" sourceRef="call1" targetRef="end1"/>
+    <bpmn:endEvent id="end1"/>
+  </bpmn:process>
+  <bpmn:process id="error-not-conditional" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start2"/>
+    <bpmn:sequenceFlow id="in2" sourceRef="start2" targetRef="call2"/>
+    <bpmn:serviceTask id="call2" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>cassandra-lwt</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="statement">INSERT INTO events_seen (event_id, device_id) VALUES ('e', 'd')</operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="out2" sourceRef="call2" targetRef="end2"/>
+    <bpmn:endEvent id="end2"/>
+  </bpmn:process>
+  <bpmn:process id="error-batch-limit" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start3"/>
+    <bpmn:sequenceFlow id="in3" sourceRef="start3" targetRef="call3"/>
+    <bpmn:serviceTask id="call3" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>cassandra-batch</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="statements">${entries}</operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="out3" sourceRef="call3" targetRef="end3"/>
+    <bpmn:endEvent id="end3"/>
+  </bpmn:process>
+  <bpmn:process id="error-unknown-input" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start4"/>
+    <bpmn:sequenceFlow id="in4" sourceRef="start4" targetRef="call4"/>
+    <bpmn:serviceTask id="call4" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>cassandra-select</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="statement">SELECT id FROM delegate_rows</operaton:inputParameter>
+            <operaton:inputParameter name="batchType">LOGGED</operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="out4" sourceRef="call4" targetRef="end4"/>
+    <bpmn:endEvent id="end4"/>
+  </bpmn:process>
+  <bpmn:process id="error-unknown-connection" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start5"/>
+    <bpmn:sequenceFlow id="in5" sourceRef="start5" targetRef="call5"/>
+    <bpmn:serviceTask id="call5" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>cassandra-select</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="statement">SELECT id FROM delegate_rows</operaton:inputParameter>
+            <operaton:inputParameter name="connection">archive</operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="out5" sourceRef="call5" targetRef="end5"/>
+    <bpmn:endEvent id="end5"/>
+  </bpmn:process>
+  <bpmn:process id="error-empty-connection" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start6"/>
+    <bpmn:sequenceFlow id="in6" sourceRef="start6" targetRef="call6"/>
+    <bpmn:serviceTask id="call6" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>cassandra-select</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="statement">SELECT id FROM delegate_rows</operaton:inputParameter>
+            <operaton:inputParameter name="connection">${noConnection}</operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="out6" sourceRef="call6" targetRef="end6"/>
+    <bpmn:endEvent id="end6"/>
+  </bpmn:process>
+  <bpmn:process id="error-timeout" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start7"/>
+    <bpmn:sequenceFlow id="in7" sourceRef="start7" targetRef="call7"/>
+    <bpmn:serviceTask id="call7" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>cassandra-select</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="statement">SELECT id FROM delegate_rows</operaton:inputParameter>
+            <operaton:inputParameter name="timeout">3601</operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="out7" sourceRef="call7" targetRef="end7"/>
+    <bpmn:endEvent id="end7"/>
+  </bpmn:process>
+</bpmn:definitions>
