@@ -48,6 +48,7 @@ extensions:
   - include: connectors/graphql/extension.yml
   - include: connectors/hubspot/extension.yml
   - include: connectors/ical/extension.yml
+  - include: connectors/influxdb/extension.yml
   - include: connectors/iso20022/extension.yml
   - include: connectors/jdbc/extension.yml
   - include: connectors/jira/extension.yml

@@ -86,6 +86,7 @@
     <module>graphql</module>
     <module>ical</module>
     <module>confluence</module>
+    <module>influxdb</module>
     <module>e-invoice</module>
     <!-- extensions:end -->
   </modules>
