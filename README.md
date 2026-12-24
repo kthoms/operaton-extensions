@@ -125,7 +125,7 @@ yet shows its status, "Incubating".
 | [Correlation Inbox](plugins/correlation-inbox/README.md) | Persistent correlation inbox for Operaton: messages that arrive before the process waits for them are stored in the engine database and delivered by the job executor with retry, backoff, expiry and idempotency. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Custom Batch Plugin](plugins/custom-batch/README.md) | Framework for custom batch operations on the Operaton engine: typed batch job handlers, a builder, progress tracking, failure handling and cleanup. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [DMN from Excel](plugins/dmn-xlsx/README.md) | Converts Excel sheets into DMN decision tables, at deployment time in the engine or standalone. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
-| [Feature flags plugin](plugins/feature-flags/README.md) | Adds a flag() expression function backed by OpenFeature so process models can branch on feature flags. | 2.0, 2.1, 2.2 | Incubating |
+| [Feature flags plugin](plugins/feature-flags/README.md) | Adds a flag() expression function backed by OpenFeature so process models can branch on feature flags. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [GraphQL API](plugins/graphql-api/README.md) | Exposes the Operaton engine as a GraphQL API with queries, mutations and engine authorization. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [gRPC External Tasks Plugin](plugins/grpc-external-tasks/README.md) | Serves Operaton external tasks over gRPC, with long polling, typed variables, TLS and engine authorization. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Health Probes](plugins/health-probes/README.md) | Reports job executor, database, deployment and failed-job health for liveness and readiness probes. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
