@@ -18,7 +18,6 @@
   <name>Operaton Confluence connector - Example</name>
 
   <properties>
-    <wiremock.version>3.13.2</wiremock.version>
     <maven.deploy.skip>true</maven.deploy.skip>
     <maven.install.skip>true</maven.install.skip>
     <maven.javadoc.skip>true</maven.javadoc.skip>

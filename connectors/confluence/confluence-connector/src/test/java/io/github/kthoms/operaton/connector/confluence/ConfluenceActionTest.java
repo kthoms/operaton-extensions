@@ -128,7 +128,8 @@ class ConfluenceActionTest extends WireMockSupport {
 
         assertThatThrownBy(() -> run(ConfluenceAction.CREATE_PAGE, "space", "NOPE", "title", "T"))
                 .isInstanceOf(ConfluenceException.class)
-                .hasMessage("The space key given to the call matches no space of the instance");
+                .hasMessage("confluence-create-page on Confluence instance 'cloud': The space key given to the call"
+                        + " matches no space of the instance");
         WIREMOCK.verify(0, postRequestedFor(urlEqualTo(CLOUD_V2 + "/pages")));
     }
 
@@ -220,7 +221,8 @@ class ConfluenceActionTest extends WireMockSupport {
                 .willReturn(okJson("{\"id\":\"4711\",\"title\":\"T\",\"status\":\"current\",\"spaceId\":\"1\"}")));
 
         assertThatThrownBy(() -> run(ConfluenceAction.GET_PAGE, "pageId", "4711"))
-                .hasMessage("Confluence answered the page without 'version.number'");
+                .hasMessage("confluence-get-page on Confluence instance 'cloud' (page 4711): Confluence answered the"
+                        + " page without 'version.number'");
     }
 
     // --- update ----------------------------------------------------------------------------------
@@ -504,7 +506,8 @@ class ConfluenceActionTest extends WireMockSupport {
         WIREMOCK.stubFor(get(urlPathEqualTo(CLOUD_V1 + "/content/search")).willReturn(okJson("{}")));
 
         assertThatThrownBy(() -> run(ConfluenceAction.SEARCH, "cql", "type = page"))
-                .hasMessage("Confluence answered the search without a 'results' list");
+                .hasMessage("confluence-search on Confluence instance 'cloud': Confluence answered the search without a"
+                        + " 'results' list");
     }
 
     // --- comment ---------------------------------------------------------------------------------
@@ -805,7 +808,8 @@ class ConfluenceActionTest extends WireMockSupport {
                 .willReturn(okJson("{\"results\":[{\"title\":\"x\"}],\"_links\":{}}")));
 
         assertThatThrownBy(() -> run(ConfluenceAction.SEARCH, "cql", "type = page"))
-                .hasMessage("Confluence answered a search result without 'id'");
+                .hasMessage("confluence-search on Confluence instance 'cloud': Confluence answered a search result"
+                        + " without 'id'");
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -880,7 +884,18 @@ class ConfluenceActionTest extends WireMockSupport {
                         registry, params("instance", "dc", "space", "DOC", "title", "T"), true, longest -> {
                             throw new ConfluenceException("refused");
                         }))
-                .hasMessage("refused");
+                .hasMessage("confluence-create-page on Confluence instance 'dc': refused");
+        assertThat(WIREMOCK.getAllServeEvents()).isEmpty();
+    }
+
+    @Test
+    void anUnknownParameterIsNamedButItsValueNeverQuotedAndNothingIsSent() {
+        assertThatThrownBy(() -> ConfluenceAction.GET_PAGE.execute(
+                        registry, Map.of("pageId", "4711", "token", "s3cr3t-value"), false))
+                .isInstanceOf(ConfluenceException.class)
+                .hasMessageContaining("token")
+                .message()
+                .doesNotContain("s3cr3t-value");
         assertThat(WIREMOCK.getAllServeEvents()).isEmpty();
     }
 }

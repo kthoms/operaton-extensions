@@ -14,6 +14,8 @@ Use it when a process has to write to or read from a Confluence space: publish r
 
 Not for everything in Confluence: no deletion of pages, comments or attachments, no replies to comments (only comments on the page), no inline comments, no labels, restrictions or permissions, no space administration, no blog posts, no webhooks (inbound events), no page tree moves, no conversion of other formats (wiki markup, Markdown) to the storage format. If you only need to notify a team, a chat connector is simpler.
 
+**Transaction and retries.** A change in Confluence is not part of the engine transaction. When a job is retried after Confluence confirmed a create, a comment or an upload, the operation is repeated (at-least-once: a second page, comment or attachment, or a refusal for a name already used); an update with `version` is safe to repeat (the second attempt fails with a conflict instead of writing twice). Text results are limited by the `string-variable-limit`. See [Errors, retries and idempotency](#errors-retries-and-idempotency).
+
 ## Installation
 
 The connectors are registered through the Operaton Connect SPI (`META-INF/services/org.operaton.connect.spi.ConnectorProvider`). The host needs the Connect plugin (`operaton-engine-plugin-connect`, which brings `operaton-connect-core`); it is `provided` here, so add it yourself if your application does not have it. The artifact has no other runtime dependencies.
@@ -230,4 +232,7 @@ Design notes and best guesses:
 - **Attachment content is in memory, 25 MiB at most** (a constant, `ConfluenceAction.MAX_ATTACHMENT_BYTES`); Confluence's own upload limit (a site setting) applies on top of it. Larger files are better handled by a storage connector.
 - **No retries of 5xx or I/O errors inside the call**, to keep create, comment and upload from duplicating; the engine's retry is the mechanism.
 - **Bounds on what is parsed.** Answers are limited to 8 MiB, JSON nesting to 64 levels, search results to `maxResults` (at most 1000), attachments to 25 MiB (constants, not configurable in this first version).
-- **Not verified:** behaviour against a live Confluence (Cloud or Data Center); Data Center versions below 7.9 (personal access tokens); the attachment size and name limits of a real site.
+- **Not verified**, with what limits the damage:
+  - Behaviour against a live Confluence (Cloud or Data Center). Mitigation: the test fixtures follow the vendor documentation, and an answer of another shape fails loudly with a `ConfluenceException` naming the operation and the instance instead of producing an empty result.
+  - Data Center versions below 7.9 (personal access tokens). Mitigation: they are unsupported; such a site has no tokens to configure, and a call without valid credentials fails with an HTTP 401 `ConfluenceApiException` (an incident).
+  - The attachment size and name limits of a real site. Mitigation: Confluence enforces them and a refusal is an HTTP 4xx `ConfluenceApiException` (an incident, or a BPMN error where `bpmnErrorOn` selects it); the connector's own 25 MiB bound applies first.

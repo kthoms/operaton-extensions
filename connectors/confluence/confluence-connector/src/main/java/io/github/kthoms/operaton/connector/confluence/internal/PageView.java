@@ -8,6 +8,8 @@ import io.github.kthoms.operaton.connector.confluence.ConfluenceClient;
 import io.github.kthoms.operaton.connector.confluence.ConfluenceException;
 import java.util.HashMap;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Reads the answers of Confluence for pages (Cloud REST API v2, Data Center REST API: the members
@@ -16,7 +18,7 @@ import java.util.Map;
  */
 final class PageView {
 
-    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(PageView.class);
+    private static final Logger LOG = LoggerFactory.getLogger(PageView.class);
 
     private PageView() {}
 

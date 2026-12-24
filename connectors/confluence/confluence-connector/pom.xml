@@ -19,10 +19,6 @@
   <description>Creates, reads, updates and searches Confluence pages, adds comments and attachments from BPMN processes (Confluence Cloud and Data Center).</description>
   <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/confluence</url>
 
-  <properties>
-    <wiremock.version>3.13.2</wiremock.version>
-  </properties>
-
   <dependencies>
     <!-- The host application provides the engine: Operaton is always 'provided' -->
     <dependency>

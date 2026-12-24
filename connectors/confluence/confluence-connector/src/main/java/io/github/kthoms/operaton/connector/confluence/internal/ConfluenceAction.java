@@ -19,7 +19,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.IntConsumer;
+import java.util.regex.Pattern;
 import org.operaton.bpm.engine.delegate.BpmnError;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The operations of the connector, one per connector id. Each reads its parameters with {@link
@@ -299,6 +302,7 @@ public enum ConfluenceAction {
         }
     };
 
+    private static final Logger LOG = LoggerFactory.getLogger(ConfluenceAction.class);
     private static final int DEFAULT_MAX_RESULTS = 50;
     private static final int MAX_RESULTS_LIMIT = 1000;
     private static final int PAGE_SIZE = 50;
@@ -307,8 +311,7 @@ public enum ConfluenceAction {
     /** The largest attachment the connector uploads: the content is held in memory. */
     public static final int MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
 
-    private static final java.util.regex.Pattern MEDIA_TYPE =
-            java.util.regex.Pattern.compile("[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+");
+    private static final Pattern MEDIA_TYPE = Pattern.compile("[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+");
     private static final Set<String> BPMN_ERROR_KINDS = Set.of("BAD_REQUEST", "FORBIDDEN", "NOT_FOUND", "CONFLICT");
 
     /** Holder, because enum constants are constructed before the static fields of the enum itself are set. */
@@ -390,6 +393,17 @@ public enum ConfluenceAction {
                 throw new BpmnError(e.bpmnErrorCode(), e.getMessage(), e);
             }
             throw e;
+        } catch (ConfluenceException e) {
+            if (e.getMessage() == null
+                    || e.getMessage().startsWith(id)
+                    || e.getMessage().startsWith("Confluence instance")
+                    || e.getMessage().contains("Confluence instance '" + client.name() + "'")) {
+                throw e;
+            }
+            Object pageId = parameters.get("pageId");
+            String page = this.parameters.contains("pageId") && pageId != null ? " (page " + pageId + ")" : "";
+            throw new ConfluenceException(
+                    id + " on Confluence instance '" + client.name() + "'" + page + ": " + e.getMessage(), e);
         }
     }
 
@@ -409,8 +423,6 @@ public enum ConfluenceAction {
     }
 
     // --- helpers shared by the operations ---------------------------------------------------------
-
-    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(ConfluenceAction.class);
 
     /**
      * The answer of a call that Confluence accepted. The change is applied once the answer is 2xx, so an answer

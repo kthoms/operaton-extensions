@@ -34,6 +34,8 @@ CONFLUENCE_BASE_URL=http://localhost:8089 CONFLUENCE_EMAIL=bot@example.test CONF
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo; bob/bob approves, alice/alice publishes)
 ```
 
+All credentials of this example are throwaway values for the local stack: PostgreSQL `operaton`/`operaton`, the fake Confluence's `bot@example.test`/`demo-api-token` (WireMock checks neither), and the web app users `demo`/`demo`, `alice`/`alice`, `bob`/`bob`.
+
 The requests land in WireMock: http://localhost:8089/__admin/requests. The stubs are in `wiremock/mappings`: a search finds nothing, except for the version `1.0.0-existing`, which finds the page `4711`, and `1.0.0-conflict`, which finds the page `4712` whose update Confluence answers with 409; the page of the version `1.0.0-rejected` is answered with 400 and the one of `1.0.0-outage` with 503. `CONFLUENCE_BASE_URL`, `CONFLUENCE_EMAIL` and `CONFLUENCE_API_TOKEN` have no defaults (an unset one stops the start). To talk to a real Confluence Cloud set them to your site, account email and API token, and change the space key `DOC` in the model to yours.
 
 ## Walkthrough

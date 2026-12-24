@@ -28,6 +28,10 @@
     <module>example</module>
   </modules>
 
+  <properties>
+    <wiremock.version>3.13.2</wiremock.version>
+  </properties>
+
   <build>
     <plugins>
       <plugin>

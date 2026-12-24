@@ -221,7 +221,9 @@ class ConfluenceFailureTest extends WireMockSupport {
                 .hasMessageContaining("is not a JSON object");
 
         WIREMOCK.stubFor(get(urlEqualTo(PAGE_QUERY)).willReturn(okJson("{\"id\":\"4711\"}")));
-        assertThatThrownBy(() -> getPage()).hasMessage("Confluence answered the page without 'title'");
+        assertThatThrownBy(() -> getPage())
+                .hasMessage("confluence-get-page on Confluence instance 'cloud' (page 4711): Confluence answered the"
+                        + " page without 'title'");
     }
 
     @Test
@@ -258,5 +260,29 @@ class ConfluenceFailureTest extends WireMockSupport {
         assertThatThrownBy(() -> getPage())
                 .isInstanceOf(ConfluenceException.class)
                 .hasMessageContaining("answered with more than 8388608 bytes");
+    }
+
+    @Test
+    void aPageAnswerWithoutAVersionNamesTheOperationAndTheInstance() {
+        WIREMOCK.stubFor(get(urlEqualTo(PAGE_QUERY))
+                .willReturn(okJson("{\"id\":\"4711\",\"status\":\"current\",\"title\":\"S\"}")));
+
+        assertThatThrownBy(() -> getPage())
+                .isInstanceOf(ConfluenceException.class)
+                .hasMessageContaining("confluence-get-page")
+                .hasMessageContaining("'cloud'")
+                .hasMessageContaining("page 4711");
+    }
+
+    @Test
+    void anUnusedCqlParameterNamesTheOperation() {
+        assertThatThrownBy(() -> ConfluenceAction.SEARCH.execute(
+                        registry,
+                        ConfluenceActionTest.params("cql", "type = page", "cqlParameters", Map.of("unused", "x")),
+                        true))
+                .isInstanceOf(ConfluenceException.class)
+                .hasMessageContaining("confluence-search")
+                .hasMessageContaining("'cloud'")
+                .hasMessageContaining("unused");
     }
 }
