@@ -159,14 +159,12 @@ class PutEventsEngineTest {
         AwsEventbridgePlugin plugin = EngineSupport.plugin();
         plugin.setDefaultEventBus(bus);
         try (AwsEventbridgeRegistry registry = plugin.getRegistry()) {
-            Map<String, Object> variables = order(null, "IMMEDIATE");
             var outcome = io.github.kthoms.operaton.connector.awseventbridge.outbound.PutEventsAction.execute(
                     registry,
                     new LinkedHashMap<>(Map.of(
                             "source", "s", "detailType", "t", "detail", Map.of("a", 1), "deliveryMode", "IMMEDIATE")),
                     true);
             assertThat(outcome.result().failures()).isEmpty();
-            assertThat(variables).containsEntry("eventBus", null);
         }
         assertThat(JSON.readTree(LocalStackSupport.drain(sink, 1).get(0))
                         .get("source")

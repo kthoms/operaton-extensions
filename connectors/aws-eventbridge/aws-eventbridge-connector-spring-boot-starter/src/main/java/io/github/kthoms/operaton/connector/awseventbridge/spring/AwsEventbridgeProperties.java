@@ -7,6 +7,8 @@ package io.github.kthoms.operaton.connector.awseventbridge.spring;
 import io.github.kthoms.operaton.connector.awseventbridge.AwsEventbridgePlugin;
 import io.github.kthoms.operaton.connector.awseventbridge.outbound.DeliveryFailureMode;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
@@ -99,6 +101,42 @@ public class AwsEventbridgeProperties {
 
     /** How long closing waits for queued deliveries; positive, at most 5 minutes. */
     private Duration afterCommitShutdownTimeout = Duration.ofSeconds(10);
+
+    /**
+     * ARN patterns a schedule's target ARN must match ({@code *} is the wildcard); empty: any ARN. A call that names
+     * another target is refused, without echoing the value.
+     */
+    private List<String> allowedTargetArnPatterns = new ArrayList<>();
+
+    /** The exact role ARNs a schedule may use; empty: any ARN. */
+    private List<String> allowedRoleArns = new ArrayList<>();
+
+    /** The exact event bus names or ARNs a call may name; empty: any valid bus (the default-event-bus is exempt). */
+    private List<String> allowedEventBuses = new ArrayList<>();
+
+    public List<String> getAllowedTargetArnPatterns() {
+        return allowedTargetArnPatterns;
+    }
+
+    public void setAllowedTargetArnPatterns(List<String> allowedTargetArnPatterns) {
+        this.allowedTargetArnPatterns = allowedTargetArnPatterns;
+    }
+
+    public List<String> getAllowedRoleArns() {
+        return allowedRoleArns;
+    }
+
+    public void setAllowedRoleArns(List<String> allowedRoleArns) {
+        this.allowedRoleArns = allowedRoleArns;
+    }
+
+    public List<String> getAllowedEventBuses() {
+        return allowedEventBuses;
+    }
+
+    public void setAllowedEventBuses(List<String> allowedEventBuses) {
+        this.allowedEventBuses = allowedEventBuses;
+    }
 
     public boolean isEnabled() {
         return enabled;
@@ -363,6 +401,9 @@ public class AwsEventbridgeProperties {
         plugin.setAfterCommitThreads(afterCommitThreads);
         plugin.setAfterCommitQueueCapacity(afterCommitQueueCapacity);
         plugin.setAfterCommitShutdownTimeoutMillis(afterCommitShutdownTimeout.toMillis());
+        plugin.setAllowedTargetArnPatterns(String.join(",", allowedTargetArnPatterns));
+        plugin.setAllowedRoleArns(String.join(",", allowedRoleArns));
+        plugin.setAllowedEventBuses(String.join(",", allowedEventBuses));
         // Spring resolves ${eventbridgePutEvents} and ${eventbridgeSchedule} from the context (declared by the
         // auto-configuration)
         plugin.setRegisterDelegateBeans(false);

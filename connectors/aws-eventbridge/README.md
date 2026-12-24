@@ -7,6 +7,14 @@ Puts events on Amazon EventBridge buses from BPMN after the engine transaction c
 - A process must **announce a fact on an EventBridge event bus** (an order shipped, a claim approved), and the event must only exist if the process state it announces was committed. Rules on the bus fan it out to SQS, SNS, Lambda, API destinations or another account.
 - A process must **schedule one single call in the future** (a delivery check in three days, a reminder at a given instant) with EventBridge Scheduler instead of holding a timer in the engine.
 
+**Read this before you keep the default.** `deliveryMode` defaults to `AFTER_COMMIT` and `delivery-failure-mode` to `LOG`. With that pair a failed send **loses the event**: the process instance has committed and moved on, nothing retries, no incident or BPMN error is raised, and the only trace is one `ERROR` log line (`... was NOT delivered after the engine transaction committed`, with the bus, source and detail type and the AWS error code, never the detail; the event has no id yet because AWS never accepted it). Alert on that log line, or plug in a `DeliveryFailureHandler` (a metric, an outbox table). Choose by what a lost event costs:
+
+| You need | Use |
+|---|---|
+| a fact that may be dropped on an AWS outage, with no load on the engine transaction | the default: `AFTER_COMMIT` and `LOG` |
+| the same, and the committing caller must learn when the delivery could not even be queued (queue full, sender closed) | `delivery-failure-mode: THROW` (throws to the caller of the committed command; a send that fails later on a sender thread is still only logged) |
+| an event that must not be lost: the step fails, is retried as a job and becomes an incident | `deliveryMode: IMMEDIATE` on an `asyncBefore` task (duplicates on a retried job are possible, see below), or an outbox with a `DeliveryFailureHandler` |
+
 Not for: exactly-once end to end (delivery is at-least-once, see below; use a transactional outbox when a lost event is not acceptable), events from AWS to the engine (use the SQS connector with a rule that targets a queue), recurring schedules (`rate` and `cron` expressions are not offered: only `at(...)`), flexible time windows, schedules in the EventBridge Scheduler console style with retry policies or dead-letter queues, and Camunda 8 connectors (this is a fresh implementation for Operaton).
 
 ### Delivery semantics
@@ -35,7 +43,7 @@ Plain engine or any JVM application:
 AwsEventbridgePlugin plugin = new AwsEventbridgePlugin();
 plugin.setRegion("eu-central-1");        // credentials: the AWS default provider chain
 plugin.setDefaultEventBus("orders");     // the bus of a call that names none
-configuration.setProcessEnginePlugins(List.of(new ConnectProcessEnginePlugin(), plugin));
+configuration.setProcessEnginePlugins(new ArrayList<>(List.of(new ConnectProcessEnginePlugin(), plugin)));
 // ... after the engine is closed: plugin.close();
 ```
 
@@ -145,11 +153,11 @@ Output parameters of the connector: `deliveryMode`, `events` (the number of even
 | `actionAfterCompletion` | `DELETE` (default: the schedule removes itself after it ran) or `NONE` |
 | `deliveryMode` | `AFTER_COMMIT` (default) or `IMMEDIATE` |
 
-Output parameters: `deliveryMode` and, for `IMMEDIATE`, `scheduleArn`. A schedule is not cancelled when the process ends or fails; to delete one, call `DeleteSchedule` with the AWS SDK.
+A schedule time in the past is not checked by the connector: the Scheduler refuses it (`ValidationException`), which is a failed call with that code. Where the time comes from a calculation, make sure it is in the future. Output parameters: `deliveryMode` and, for `IMMEDIATE`, `scheduleArn`. A schedule is not cancelled when the process ends or fails; to delete one, call `DeleteSchedule` with the AWS SDK.
 
 ### Delegates
 
-`operaton:delegateExpression="${eventbridgePutEvents}"` and `${eventbridgeSchedule}` (Spring beans from the starter; expression beans the plugin registers on plain engines, `registerDelegateBeans`), or `operaton:class` with `PutEventsDelegate` / `ScheduleDelegate` in `io.github.kthoms.operaton.connector.awseventbridge.delegate`. The parameters are the same, given as input parameters of the service task. For `IMMEDIATE` the delegates set the process variables `<prefix>EventIds` (a JSON array as text), `<prefix>FailedEntryCount` and `<prefix>FailedEntries` (put events) or `<prefix>ScheduleArn` (schedule); the prefix is the parameter `resultPrefix`, default `eventbridge`.
+Make the task asynchronous (`operaton:asyncBefore="true"`) for `IMMEDIATE`: only then is a failed call a job that is retried and ends in an incident; a synchronous task rolls back the caller's transaction instead. `operaton:delegateExpression="${eventbridgePutEvents}"` and `${eventbridgeSchedule}` (Spring beans from the starter; expression beans the plugin registers on plain engines, `registerDelegateBeans`), or `operaton:class` with `PutEventsDelegate` / `ScheduleDelegate` in `io.github.kthoms.operaton.connector.awseventbridge.delegate`. The parameters are the same, given as input parameters of the service task. For `IMMEDIATE` the delegates set the process variables `<prefix>EventIds` (a JSON array as text), `<prefix>FailedEntryCount` and `<prefix>FailedEntries` (put events) or `<prefix>ScheduleArn` (schedule); the prefix is the parameter `resultPrefix`, default `eventbridge`.
 
 ### Failures: incidents, retries, no BPMN errors
 
@@ -164,9 +172,9 @@ The connector throws no `BpmnError` and defines no error code: a failed call is 
 | `CreateSchedule failed: a schedule of this name exists already` (`ConflictException`) | same name, other values (on LocalStack also the same values) | choose a unique name |
 | `no usable answer from AWS` | timeout, connection error, an answer over `max-response-bytes` or one that cannot be read | retried by the job |
 
-**Per-entry failures.** `PutEvents` answers HTTP 200 even when it rejected some entries, so the connector reads `FailedEntryCount` and the entries. Entries with a retryable code (`InternalFailure`, `ThrottlingException`) are sent again, and only those, up to `max-entry-attempts` (3) times with a doubling wait from `entry-retry-backoff` (200 ms), never beyond `max-call-duration`. An entry with any other code (`MalformedDetail`, `AccessDeniedException`, ...) is not retried. With `IMMEDIATE`, what is still rejected after that **fails the call** (`entryFailure: FAIL`), naming the indexes and codes and stating how many events were accepted, because a retry of the job puts those again; or, with `entryFailure: REPORT`, completes the task with `failedEntryCount` and `failedEntries` set so that the process can decide (a gateway on `failedEntryCount`). With `AFTER_COMMIT` the failure goes to the log and the failure handler (`entryFailure` is refused there: nobody is left to read it).
+**Per-entry failures.** `PutEvents` answers HTTP 200 even when it rejected some entries, so the connector reads `FailedEntryCount` and the entries. Entries with a retryable code (`InternalFailure`, `ThrottlingException`) are sent again, and only those, up to `max-entry-attempts` (3) times with a doubling wait from `entry-retry-backoff` (200 ms), never beyond `max-call-duration`: another attempt starts only when its wait plus a full `api-call-timeout` still fit into the time left, so the call, which holds the engine transaction and its database connection with `IMMEDIATE` (the waits happen inside that transaction too), cannot last longer than `max-call-duration`. An entry with any other code (`MalformedDetail`, `AccessDeniedException`, ...) is not retried. With `IMMEDIATE`, what is still rejected after that **fails the call** (`entryFailure: FAIL`), naming the indexes and codes and stating how many events were accepted, because a retry of the job puts those again; or, with `entryFailure: REPORT`, completes the task with `failedEntryCount` and `failedEntries` set so that the process can decide (a gateway on `failedEntryCount`). With `AFTER_COMMIT` the failure goes to the log and the failure handler (`entryFailure` is refused there: nobody is left to read it).
 
-**Unreadable confirmation (ERR-9).** When AWS confirmed the events (`FailedEntryCount` 0) but the answer cannot be read as one id per event, or the ids are not plain identifiers, or the process variable cannot be stored, the step still completes: the events exist, and a failing step would make every retry send them again. A WARN is logged and the result variables (`eventIds`, `<prefix>EventIds`, `scheduleArn`, `<prefix>ScheduleArn`) stay unset. An answer that reports failed entries it does not list fails the call, because it is unknown which events were accepted.
+**Unreadable confirmation (ERR-9).** When AWS confirmed the events (`FailedEntryCount` 0) but the answer cannot be read as one id per event, or the ids are not plain identifiers, or the process variable cannot be stored, the step still completes: the events exist, and a failing step would make every retry send them again. A WARN is logged and the result variables (`eventIds`, `<prefix>EventIds`, `scheduleArn`, `<prefix>ScheduleArn`) stay unset. An answer that does not list one result per event and does not confirm them (`FailedEntryCount` absent or above 0) fails the call, because it is unknown which events were accepted; with `IMMEDIATE` a retry of the job puts all of them again, so events AWS did accept may exist twice (the message says so). Make the receivers idempotent.
 
 ### Long texts and the string variable limit
 
@@ -174,7 +182,10 @@ The engine stores a string variable in the column `ACT_RU_VARIABLE.TEXT_`: 2000 
 
 ### Security
 
-- Credentials and the endpoint come from the plugin or the Spring properties only. A call input named like a credential or an endpoint (`token`, `password`, `secret`, `url`, `endpoint`, `accessKey`, `secretKey`, `sessionToken`, `credentials`, `profile`, `authorization`, ... compared without case and without `_`, `-`, `.`) is refused, naming the parameter and never the value, so an expression cannot smuggle a secret or redirect the call.
+- Credentials and the endpoint come from the plugin or the Spring properties only. These names are refused, compared without case and without `_`, `-`, `.`: `token`, `accessToken`, `password`, `secret`, `url`, `endpoint`, `baseUrl`, `apiKey`, `accessKey`, `accessKeyId`, `secretKey`, `secretAccessKey`, `sessionToken`, `credentials`, `credentialsProvider`, `profile`, `authorization`. The **connector** refuses an input parameter with such a name. The **delegate** reads only its own parameters from the local variables of its task and leaves the others alone, except that it refuses a local variable with one of these names, **even one the model set for another purpose** (convention `CFG-12`: those names are configuration, never call input), so a process variable called `url` or `profile` in the same scope fails the step: map it to another name. The message names the variable and never the value, so an expression cannot smuggle a secret or redirect the call.
+- **Least privilege.** The engine's AWS principal needs `events:PutEvents` on the buses it writes to (a resource ARN, not `*`) and, for schedules, `scheduler:CreateSchedule` on the schedule groups it uses (`arn:aws:scheduler:REGION:ACCOUNT:schedule/GROUP/*`) and `iam:PassRole` on the **named** scheduler role(s) only, with the condition `iam:PassedToService = scheduler.amazonaws.com`. `iam:PassRole` on `*` lets whoever can set `roleArn` (a process author, a start form variable mapped into the parameter) make the schedule run with any role the principal may pass: a confused-deputy hole. The same holds for `targetArn`: the schedule invokes whatever the role may invoke.
+- **Allowlists** make the same limits visible in the engine: `allowed-target-arn-patterns` (the schedule target must match one pattern, `*` is the wildcard), `allowed-role-arns` (exact role ARNs) and `allowed-event-buses` (exact bus names or ARNs a call may name; the `default-event-bus` is exempt). When a list is set, a call outside it fails before anything is sent (and rolls the transaction back) with a message that names the setting and never echoes the value. Empty lists (the default) allow every valid value. They back the IAM policy up, they do not replace it. A call's `eventBus` is checked for the shape of a bus name or ARN like the configured default, with or without a list.
+- A Java object given as `detail` or `input` is serialized to JSON with **all its public getters**, including fields such as a password of a domain object. Map exactly the values to send (an `operaton:map`, a JSON text or a Spin value) instead of passing an object.
 - An endpoint with user info (`https://user:pw@host`) is refused and never echoed; plain `http://` is accepted for loopback hosts only unless `allow-insecure-http` is set (WARN at startup).
 - Every network call has explicit timeouts, the number of connections, retries and answer size are bounded.
 - `toString()` of the configuration and of the Spring properties leaves the secrets out; nothing secret is logged.
@@ -207,22 +218,25 @@ Spring Boot properties `operaton.extensions.connector.aws-eventbridge.*` (the pl
 | `max-entry-attempts` | `3` | attempts for entries that failed with a retryable code, 1 to 10 |
 | `entry-retry-backoff` | `200ms` | first wait before an entry retry, doubling, at most 30 s |
 | `string-variable-limit` | `2000` | longest text stored as a string variable, 1 to 4000, see [Long texts](#long-texts-and-the-string-variable-limit) |
-| `delivery-failure-mode` | `LOG` | `LOG` or `THROW`: for a call that cannot be queued (queue full), `THROW` also throws to the caller of the committed command; a failed send is logged in both |
+| `delivery-failure-mode` | `LOG` | `LOG` or `THROW`: a failed after-commit send **loses the event** and is logged at ERROR in both (see [When to use](#when-to-use)); for a call that cannot be queued (queue full, sender closed) `THROW` also throws to the caller of the committed command |
+| `allowed-target-arn-patterns` | empty | schedule `targetArn` must match one of these ARN patterns (`*` is the wildcard); empty: any ARN. A list, or comma separated on the plugin and in `bpm-platform.xml` |
+| `allowed-role-arns` | empty | schedule `roleArn` must be one of these exact ARNs; empty: any ARN |
+| `allowed-event-buses` | empty | the `eventBus` of a call must be one of these exact names or ARNs; empty: any valid bus. The `default-event-bus` is exempt |
 | `after-commit-threads` | `1` | sender threads, 1 to 256; the default keeps commit order, above 1 the order is not defined |
 | `after-commit-queue-capacity` | `1000` | calls that may wait for a free thread, 1 to 1,000,000 |
 | `after-commit-shutdown-timeout` | `10s` | wait for queued and running sends on close, at most 5 minutes; the rest is reported to the failure handler |
 
-Plugin-only: `setCredentialsProvider`, `setDeliveryFailureHandler(DeliveryFailureHandler)` (a handler that writes an outbox and replays what was not sent), `setRegisterDelegateBeans`.
+On the plugin the three lists are comma separated text (`setAllowedTargetArnPatterns("arn:aws:sqs:eu-central-1:123456789012:delivery-*")`). Plugin-only: `setCredentialsProvider`, `setDeliveryFailureHandler(DeliveryFailureHandler)` (a handler that writes an outbox and replays what was not sent), `setRegisterDelegateBeans`.
 
 ## Compatibility
 
-Verified in CI against these Operaton versions (from `extension.yml`):
+Verified in CI against these Operaton versions (from `extension.yml`): the CI matrix has one entry per declared minor, built with the pin of `compatibility/operaton-<minor>` (the latest patch of that minor). Pull requests into `main` build the newest minor only; pushes to `main` and `release` and pull requests into `release` build every one.
 
-| Operaton | Verified |
+| Operaton | Verified with |
 |---|---|
-| 2.0 | yes |
-| 2.1 | yes |
-| 2.2 | yes |
+| 2.0 | 2.0.x (latest patch) |
+| 2.1 | 2.1.x (latest patch) |
+| 2.2 | 2.2.x (latest patch) |
 
 The starter is built against the Spring Boot version of the parent POM. AWS SDK for Java v2 2.60 (EventBridge and Scheduler), tested against LocalStack 3.8.
 
@@ -254,3 +268,18 @@ Design decisions and best guesses:
 - The connectors are stateless singletons and find the settings through the plugin of the engine that runs the task, not through a JVM-wide registry. The plugin uses `org.operaton.bpm.engine.impl` types (`Context`, `CommandContext`, `TransactionState`, `CommandContextListener`, `ProcessEngineConfigurationImpl`, `CompositeProcessEnginePlugin`) for the after-commit listener and for finding the plugin of the running engine, as the other connectors of this repository do; they exist in 2.0, 2.1 and 2.2 and are exercised by the build of each.
 - JSON handling uses the `jackson-databind` that the engine brings, not declared or pinned: the engine's FEEL module refuses a databind of another minor line than its own, which differs between Operaton 2.0, 2.1 and 2.2.
 - Known limitations and their mitigation: no outbox (an after-commit event can be lost when the JVM dies between the commit and the send; mitigation: `IMMEDIATE` for events that must not be lost, a `DeliveryFailureHandler` that writes an outbox, idempotent receivers); no `rate` or `cron` schedules; no deletion of schedules; no trace context propagation beyond the `traceHeader` parameter; IMMEDIATE puts are not idempotent when a job is retried after the call (see Delivery semantics).
+
+## Internal API
+
+The production code (`src/main`) uses these types of the Operaton engine that are not public API. All of them exist in 2.0, 2.1 and 2.2 and are exercised by the engine tests of each declared minor.
+
+| Type | Used for | Public alternative considered | Whitelisted |
+|---|---|---|---|
+| `org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin` | base class of `AwsEventbridgePlugin` | none: mandated by `CODE-6` | yes (mandated by `CODE-6`) |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin` | the plugin interface, to find the plugin among the engine's plugins | none: an engine plugin is defined by it | yes (mandated by `CODE-6`) |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl` | `preInit` parameter; registers the delegate beans (`getBeans`, `setBeans`); finds the running engine's plugins; reads the variable serializers for long texts (`internal/LongText.java`) | none: the public `ProcessEngineConfiguration` has no plugin list, bean map or serializer registry | yes (mandated by `CODE-6`) |
+| `org.operaton.bpm.engine.impl.cfg.CompositeProcessEnginePlugin` | finding the plugin inside the composite plugin that Spring Boot wraps plugins in (`getPlugins()`) | none | yes (feature-flags, #267) |
+| `org.operaton.bpm.engine.impl.context.Context` | the engine configuration and the current `CommandContext` of the running command, in the connector (`AwsEventbridgeRegistry.current()`), the delegates and the after-commit registration | none: a connector's `execute` receives only the `ConnectorRequest`, a `JavaDelegate` only the `DelegateExecution` | no (whitelisted for expression functions only, #267; not yet asked for this use) |
+| `org.operaton.bpm.engine.impl.interceptor.CommandContext` | `getTransactionContext().addTransactionListener(...)` and `registerCommandContextListener(...)`: the listeners that send after the commit and settle the deliveries of a transaction (`outbound/EventSender`, `outbound/AfterCommitBatch`) | none: the public API has no transaction listener | no (not yet asked) |
+| `org.operaton.bpm.engine.impl.interceptor.CommandContextListener` | the listener that is the last word on a batch of deliveries when the command closes or fails (`outbound/AfterCommitBatch`) | none | no (not yet asked) |
+| `org.operaton.bpm.engine.impl.cfg.TransactionState` | the states `COMMITTING`, `COMMITTED`, `ROLLED_BACK` the listeners are registered for (`outbound/AfterCommitBatch`) | none | no (not yet asked) |

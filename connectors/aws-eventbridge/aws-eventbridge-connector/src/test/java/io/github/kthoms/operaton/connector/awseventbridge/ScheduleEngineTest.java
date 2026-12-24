@@ -102,13 +102,45 @@ class ScheduleEngineTest {
 
         run(true, variables(name, "AFTER_COMMIT"), Map.of());
 
-        Awaitility.await().atMost(Duration.ofSeconds(30)).until(() -> {
-            try {
-                return LocalStackSupport.scheduler().getSchedule(b -> b.name(name)) != null;
-            } catch (ResourceNotFoundException e) {
-                return false;
-            }
-        });
+        Awaitility.await().atMost(Duration.ofSeconds(30)).until(() -> exists(name));
+    }
+
+    @Test
+    void nothingIsScheduledWhenTheTransactionRollsBack() {
+        String name = LocalStackSupport.uniqueName("check-rollback");
+        String id = ProcessSupport.id("schedule-fail");
+        ProcessSupport.deploy(
+                engine.getProcessEngine(),
+                id,
+                EngineSupport.model(
+                        id,
+                        true,
+                        SCHEDULE,
+                        EngineSupport.scheduleInputs(),
+                        Map.of(),
+                        "<serviceTask id=\"next\" operaton:class=\"" + FailingDelegate.class.getName() + "\"/>"));
+
+        assertThatThrownBy(() -> ProcessSupport.start(engine.getProcessEngine(), id, variables(name, "AFTER_COMMIT")))
+                .hasMessageContaining("the process step failed after the put");
+
+        assertThat(engine.getRuntimeService()
+                        .createProcessInstanceQuery()
+                        .processDefinitionKey(id)
+                        .count())
+                .isZero();
+        // the sender thread would have created it within moments of a commit: it must stay absent for longer than that
+        Awaitility.await()
+                .during(Duration.ofSeconds(3))
+                .atMost(Duration.ofSeconds(10))
+                .until(() -> !exists(name));
+    }
+
+    private static boolean exists(String name) {
+        try {
+            return LocalStackSupport.scheduler().getSchedule(b -> b.name(name)) != null;
+        } catch (ResourceNotFoundException e) {
+            return false;
+        }
     }
 
     @Test

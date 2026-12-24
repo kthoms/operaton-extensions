@@ -11,6 +11,7 @@ import io.github.kthoms.operaton.connector.awseventbridge.outbound.Sleeper;
 import java.net.URI;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Function;
 import org.operaton.bpm.engine.impl.cfg.CompositeProcessEnginePlugin;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin;
@@ -71,37 +72,101 @@ public final class AwsEventbridgeRegistry implements AutoCloseable {
             DeliveryFailureHandler failureHandler,
             AfterCommitDispatcher dispatcher,
             Sleeper sleeper) {
+        this(config, failureHandler, dispatcher, sleeper, null, null);
+    }
+
+    /**
+     * The seams of the tests: {@code httpClients} and {@code credentialFactory} replace what the registry builds from
+     * the settings ({@code null}: the real ones), so a failure of a later setup step can be provoked.
+     */
+    AwsEventbridgeRegistry(
+            AwsEventbridgeConfig config,
+            DeliveryFailureHandler failureHandler,
+            AfterCommitDispatcher dispatcher,
+            Sleeper sleeper,
+            Function<AwsEventbridgeConfig, SdkHttpClient> httpClients,
+            Function<AwsEventbridgeConfig, AwsCredentialsProvider> credentialFactory) {
         Objects.requireNonNull(config, "config");
+        AwsEventbridgeConfig copy;
         try {
-            this.config = config.copy();
-            this.config.validate();
+            copy = config.copy();
+            copy.validate();
         } catch (RuntimeException e) {
             if (dispatcher != null) {
                 dispatcher.close();
             }
             throw e;
         }
-        this.credentials = credentialsOf(this.config);
-        this.httpClient = ApacheHttpClient.builder()
-                .connectionTimeout(this.config.getConnectTimeout())
-                .socketTimeout(this.config.getRequestTimeout())
-                .maxConnections(this.config.getMaxConnections())
+        SdkHttpClient http = null;
+        AwsCredentialsProvider provider = null;
+        AfterCommitDispatcher threads = dispatcher;
+        try {
+            http = httpClients != null ? httpClients.apply(copy) : httpClientOf(copy);
+            provider = credentialFactory != null ? credentialFactory.apply(copy) : credentialsOf(copy);
+            if (threads == null) {
+                threads = new AfterCommitDispatcher(
+                        copy.getAfterCommitThreads(),
+                        copy.getAfterCommitQueueCapacity(),
+                        copy.getAfterCommitShutdownTimeout());
+            }
+            this.config = copy;
+            this.httpClient = http;
+            this.credentials = provider;
+            this.sender = new EventSender(
+                    copy,
+                    this::eventBridge,
+                    this::scheduler,
+                    failureHandler != null ? failureHandler : copy.failureMode().handler(),
+                    threads,
+                    sleeper);
+        } catch (RuntimeException | Error e) {
+            // what was created so far must not outlive the failed constructor: the HTTP client holds a connection
+            // pool and the dispatcher holds threads
+            release(e, threads, http, copy.getCredentialsProvider() == null ? provider : null);
+            if (e instanceof AwsEventbridgeException) {
+                throw e;
+            }
+            if (e instanceof RuntimeException runtime) {
+                throw new AwsEventbridgeException(
+                        "Cannot set up the EventBridge connection: "
+                                + e.getClass().getSimpleName(),
+                        runtime);
+            }
+            throw e;
+        }
+    }
+
+    private static void release(
+            Throwable failure, AfterCommitDispatcher threads, SdkHttpClient http, AwsCredentialsProvider owned) {
+        if (threads != null) {
+            try {
+                threads.close();
+            } catch (RuntimeException | Error closing) {
+                failure.addSuppressed(closing);
+            }
+        }
+        if (http != null) {
+            try {
+                http.close();
+            } catch (RuntimeException | Error closing) {
+                failure.addSuppressed(closing);
+            }
+        }
+        if (owned instanceof SdkAutoCloseable closeable) {
+            try {
+                closeable.close();
+            } catch (RuntimeException | Error closing) {
+                failure.addSuppressed(closing);
+            }
+        }
+    }
+
+    private static SdkHttpClient httpClientOf(AwsEventbridgeConfig config) {
+        return ApacheHttpClient.builder()
+                .connectionTimeout(config.getConnectTimeout())
+                .socketTimeout(config.getRequestTimeout())
+                .maxConnections(config.getMaxConnections())
                 .build();
-        AfterCommitDispatcher threads = dispatcher != null
-                ? dispatcher
-                : new AfterCommitDispatcher(
-                        this.config.getAfterCommitThreads(),
-                        this.config.getAfterCommitQueueCapacity(),
-                        this.config.getAfterCommitShutdownTimeout());
-        this.sender = new EventSender(
-                this.config,
-                this::eventBridge,
-                this::scheduler,
-                failureHandler != null
-                        ? failureHandler
-                        : this.config.failureMode().handler(),
-                threads,
-                sleeper);
     }
 
     /** A copy of the validated settings. */
@@ -210,13 +275,17 @@ public final class AwsEventbridgeRegistry implements AutoCloseable {
         }
     }
 
-    /** Closes the sender threads (sending what is queued, bounded by the shutdown timeout), then the clients. */
+    /**
+     * Closes the sender threads, then the clients. The sender refuses new after-commit deliveries from the first
+     * moment and sends what is queued (bounded by the shutdown timeout); the clients stay usable until it is done, so
+     * the queued deliveries reach AWS. Only then is the registry marked closed and the clients closed.
+     */
     @Override
     public void close() {
-        closed = true;
         try {
             sender.close();
         } finally {
+            closed = true;
             closeClients();
         }
     }

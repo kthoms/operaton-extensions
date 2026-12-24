@@ -13,6 +13,7 @@ import software.amazon.awssdk.core.exception.SdkException;
 final class Remote {
 
     private static final Pattern IDENTIFIER = Pattern.compile("[A-Za-z0-9_.:-]{1,64}");
+    private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
 
     private Remote() {}
 
@@ -50,6 +51,6 @@ final class Remote {
             return "-";
         }
         String cut = value.length() > 64 ? value.substring(0, 64) + "..." : value;
-        return cut.replaceAll("\\p{Cntrl}", "?");
+        return CONTROL.matcher(cut).replaceAll("?");
     }
 }

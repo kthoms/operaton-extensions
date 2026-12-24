@@ -108,8 +108,4 @@ public abstract class AbstractOutboundDelegate implements JavaDelegate {
             warnUnset(variable, e);
         }
     }
-
-    final int limitOf(AwsEventbridgeRegistry registry) {
-        return registry.stringVariableLimit();
-    }
 }

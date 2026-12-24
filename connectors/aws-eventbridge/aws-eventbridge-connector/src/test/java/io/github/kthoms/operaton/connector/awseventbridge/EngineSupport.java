@@ -8,7 +8,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin;
+import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
 import org.operaton.bpm.engine.test.junit5.ProcessEngineExtension;
 import org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin;
 
@@ -31,6 +33,25 @@ public final class EngineSupport {
         plugin.setAccessKey(config.getAccessKey());
         plugin.setSecretKey(config.getSecretKey());
         return plugin;
+    }
+
+    /**
+     * A standalone in-memory engine (H2, job executor off) with the connect plugin and the given plugin, for tests that
+     * build and close the engine themselves. The caller closes the engine, then the plugin.
+     */
+    public static ProcessEngine standalone(AwsEventbridgePlugin plugin) {
+        StandaloneInMemProcessEngineConfiguration configuration = new StandaloneInMemProcessEngineConfiguration();
+        String name = ProcessSupport.id("engine");
+        configuration.setProcessEngineName(name);
+        configuration.setJdbcUrl("jdbc:h2:mem:" + name + ";DB_CLOSE_DELAY=1000");
+        configuration.setDatabaseSchemaUpdate("true");
+        configuration.setJobExecutorActivate(false);
+        List<ProcessEnginePlugin> plugins = new ArrayList<>();
+        plugins.add(new ConnectProcessEnginePlugin());
+        plugins.add(plugin);
+        configuration.setProcessEnginePlugins(plugins);
+        configuration.setBeans(new HashMap<>());
+        return configuration.buildProcessEngine();
     }
 
     public static ProcessEngineExtension engine(AwsEventbridgePlugin plugin) {

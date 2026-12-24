@@ -47,8 +47,10 @@ import software.amazon.awssdk.services.scheduler.model.Target;
  *
  * <p><b>Failed entries.</b> {@code PutEvents} answers HTTP 200 although single entries failed. Entries that fail with
  * a retryable error code ({@code InternalFailure}, {@code ThrottlingException}) are sent again, only those, up to
- * {@code max-entry-attempts} times with a doubling wait, and never beyond {@code max-call-duration}. What still failed is
- * reported in the {@link PutEventsResult}.
+ * {@code max-entry-attempts} times with a doubling wait, and never beyond {@code max-call-duration}: another attempt
+ * starts only when the wait plus a full {@code api-call-timeout} still fit into the time left, so the call as a whole
+ * (which holds the engine transaction and its database connection with {@code IMMEDIATE}) stays within the bound. What
+ * still failed is reported in the {@link PutEventsResult}.
  */
 public final class EventSender implements AutoCloseable {
 
@@ -215,8 +217,7 @@ public final class EventSender implements AutoCloseable {
                                 .entries(requestEntries)
                                 .build());
             } catch (SdkException e) {
-                PutEventsResult partial =
-                        attempt > 1 ? result(ids, accepted, failed, pending, readable, attempt - 1) : null;
+                PutEventsResult partial = attempt > 1 ? result(ids, accepted, failed, readable, attempt - 1) : null;
                 throw new AwsDeliveryException(
                         "PutEvents failed: " + Remote.describe(e)
                                 + (partial != null
@@ -242,10 +243,14 @@ public final class EventSender implements AutoCloseable {
                     pending = List.of();
                     break;
                 }
+                // not a confirmation: some or all of the events may exist at AWS although the answer does not say which
                 throw new AwsDeliveryException(
-                        "PutEvents failed: AWS reported failed entries but its answer did not list one entry per event,"
-                                + " so it is unknown which events were accepted",
-                        null);
+                        "PutEvents failed: the answer of AWS did not list one result per event (FailedEntryCount: "
+                                + (failedCount == null ? "absent" : failedCount.toString())
+                                + "), so it is unknown which events were accepted; with IMMEDIATE a retry of the job"
+                                + " puts all of them again, events AWS accepted may exist twice",
+                        null,
+                        attempt > 1 ? result(ids, accepted, failed, readable, attempt - 1) : null);
             }
             for (int k = 0; k < pending.size(); k++) {
                 int index = pending.get(k);
@@ -281,10 +286,12 @@ public final class EventSender implements AutoCloseable {
                 wait = Duration.ofSeconds(30);
             }
             Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
-            if (elapsed.plus(wait).compareTo(config.getMaxCallDuration()) >= 0) {
+            // the next attempt may take up to api-call-timeout: it starts only when wait and that timeout still fit,
+            // so the whole call never lasts longer than max-call-duration
+            if (elapsed.plus(wait).plus(config.getApiCallTimeout()).compareTo(config.getMaxCallDuration()) > 0) {
                 LOG.warn(
-                        "{} entry(ies) failed with a retryable error and are not sent again: the next wait would pass"
-                                + " max-call-duration",
+                        "{} entry(ies) failed with a retryable error and are not sent again: the wait and a further"
+                                + " attempt (api-call-timeout) would pass max-call-duration",
                         retry.size());
                 pending = retry;
                 break;
@@ -297,11 +304,11 @@ public final class EventSender implements AutoCloseable {
                         "PutEvents was interrupted while waiting to send failed entries again; " + accepted(accepted)
                                 + " of " + total + " entries were accepted",
                         null,
-                        result(ids, accepted, failed, retry, readable, attempt));
+                        result(ids, accepted, failed, readable, attempt));
             }
             pending = retry;
         }
-        return result(ids, accepted, failed, pending, readable, attempt);
+        return result(ids, accepted, failed, readable, attempt);
     }
 
     private static int accepted(boolean[] accepted) {
@@ -315,12 +322,7 @@ public final class EventSender implements AutoCloseable {
     }
 
     private static PutEventsResult result(
-            String[] ids,
-            boolean[] accepted,
-            TreeMap<Integer, String> failed,
-            List<Integer> pending,
-            boolean readable,
-            int attempts) {
+            String[] ids, boolean[] accepted, TreeMap<Integer, String> failed, boolean readable, int attempts) {
         List<EntryFailure> failures = new ArrayList<>();
         for (int i = 0; i < ids.length; i++) {
             if (!accepted[i]) {
@@ -419,10 +421,7 @@ public final class EventSender implements AutoCloseable {
             throw new AwsDeliveryException("CreateSchedule failed: " + Remote.describe(e), null);
         }
         String arn = response.scheduleArn();
-        if (arn == null
-                || !arn.startsWith("arn:")
-                || arn.length() > MAX_ARN
-                || arn.chars().anyMatch(Character::isWhitespace)) {
+        if (!Arns.isPlain(arn, MAX_ARN)) {
             LOG.warn(
                     "EventBridge Scheduler confirmed the schedule '{}' but its answer holds no plain ARN: the schedule"
                             + " exists, its ARN is unknown",

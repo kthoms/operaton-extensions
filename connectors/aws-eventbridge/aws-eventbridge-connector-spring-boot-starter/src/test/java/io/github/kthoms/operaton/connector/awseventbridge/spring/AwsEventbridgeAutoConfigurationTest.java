@@ -100,7 +100,12 @@ class AwsEventbridgeAutoConfigurationTest {
                         PREFIX + "delivery-failure-mode=THROW",
                         PREFIX + "after-commit-threads=3",
                         PREFIX + "after-commit-queue-capacity=99",
-                        PREFIX + "after-commit-shutdown-timeout=9s")
+                        PREFIX + "after-commit-shutdown-timeout=9s",
+                        PREFIX
+                                + "allowed-target-arn-patterns=arn:aws:sqs:eu-central-1:123456789012:delivery-*,arn:aws:sns:*:123456789012:*",
+                        PREFIX + "allowed-role-arns=arn:aws:iam::123456789012:role/scheduler-invoke",
+                        PREFIX
+                                + "allowed-event-buses=orders,arn:aws:events:eu-central-1:123456789012:event-bus/partner")
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     AwsEventbridgeConfig config =
@@ -130,6 +135,13 @@ class AwsEventbridgeAutoConfigurationTest {
                     assertThat(config.getAfterCommitThreads()).isEqualTo(3);
                     assertThat(config.getAfterCommitQueueCapacity()).isEqualTo(99);
                     assertThat(config.getAfterCommitShutdownTimeout()).isEqualTo(Duration.ofSeconds(9));
+                    assertThat(config.getAllowedTargetArnPatterns())
+                            .containsExactly(
+                                    "arn:aws:sqs:eu-central-1:123456789012:delivery-*", "arn:aws:sns:*:123456789012:*");
+                    assertThat(config.getAllowedRoleArns())
+                            .containsExactly("arn:aws:iam::123456789012:role/scheduler-invoke");
+                    assertThat(config.getAllowedEventBuses())
+                            .containsExactly("orders", "arn:aws:events:eu-central-1:123456789012:event-bus/partner");
                 });
     }
 

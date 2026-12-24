@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.awseventbridge.outbound;
 
+import io.github.kthoms.operaton.connector.awseventbridge.AwsEventbridgeConfig;
 import io.github.kthoms.operaton.connector.awseventbridge.AwsEventbridgeException;
 import io.github.kthoms.operaton.connector.awseventbridge.AwsEventbridgeRegistry;
 import io.github.kthoms.operaton.connector.awseventbridge.internal.Params;
@@ -112,7 +113,8 @@ public final class PutEventsAction {
     /** Builds the events without sending them. */
     public static EventBatch buildBatch(AwsEventbridgeRegistry registry, Params params) {
         Limits limits = Limits.of(registry.config());
-        String defaultBus = registry.config().getDefaultEventBus();
+        AwsEventbridgeConfig config = registry.config();
+        String defaultBus = config.getDefaultEventBus();
         List<EventEntry> entries = new ArrayList<>();
         List<Object> events = params.list(EVENTS, limits.maxEntries());
         if (events != null) {
@@ -129,10 +131,10 @@ public final class PutEventsAction {
                 }
                 Params entry = new Params(ID + " " + EVENTS + "[" + i + "]", map);
                 entry.requireKnown(KNOWN_EVENT);
-                entries.add(entry(entry, limits, defaultBus));
+                entries.add(entry(entry, limits, defaultBus, config));
             }
         } else {
-            entries.add(entry(params, limits, defaultBus));
+            entries.add(entry(params, limits, defaultBus, config));
         }
         try {
             return EventBatch.of(entries, limits);
@@ -141,8 +143,16 @@ public final class PutEventsAction {
         }
     }
 
-    private static EventEntry entry(Params params, Limits limits, String defaultBus) {
+    private static EventEntry entry(Params params, Limits limits, String defaultBus, AwsEventbridgeConfig config) {
         String bus = params.text(EVENT_BUS);
+        // a per-call bus is input: the same shape as the configured default, and the allowlist when there is one; the
+        // value is never echoed
+        if (bus != null && !AwsEventbridgeConfig.isEventBusName(bus)) {
+            throw new AwsEventbridgeException(ID + ": parameter '" + EVENT_BUS + "' is not an event bus name or ARN");
+        }
+        if (bus != null && !config.isEventBusAllowed(bus)) {
+            throw new AwsEventbridgeException(ID + ": the event bus is not on allowed-event-buses");
+        }
         List<Object> resourceElements = params.list(RESOURCES, limits.maxResources());
         List<String> resources = new ArrayList<>();
         if (resourceElements != null) {

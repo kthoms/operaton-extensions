@@ -241,6 +241,33 @@ public class AwsEventbridgePlugin extends AbstractProcessEnginePlugin implements
         config.setAfterCommitShutdownTimeout(Duration.ofMillis(value));
     }
 
+    /**
+     * Sets the ARN patterns a schedule's target ARN must match, comma separated ({@code *} is the wildcard); unset: any
+     * ARN. A part that is no ARN pattern stops the start, so does a comma inside an ARN.
+     */
+    public void setAllowedTargetArnPatterns(String commaSeparated) {
+        requireNotStarted();
+        config.setAllowedTargetArnPatterns(split(commaSeparated));
+    }
+
+    /** Sets the exact role ARNs a schedule may use, comma separated; unset: any ARN. */
+    public void setAllowedRoleArns(String commaSeparated) {
+        requireNotStarted();
+        config.setAllowedRoleArns(split(commaSeparated));
+    }
+
+    /** Sets the exact event bus names or ARNs a call may name, comma separated; unset: any valid bus. */
+    public void setAllowedEventBuses(String commaSeparated) {
+        requireNotStarted();
+        config.setAllowedEventBuses(split(commaSeparated));
+    }
+
+    private static java.util.List<String> split(String commaSeparated) {
+        return commaSeparated == null || commaSeparated.isBlank()
+                ? java.util.List.of()
+                : java.util.List.of(commaSeparated.split(",", -1));
+    }
+
     /** Sets the most bytes of one answer of AWS that are read, 1 to 16777216; default 1048576. */
     public void setMaxResponseBytes(int value) {
         requireNotStarted();

@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.connector.awseventbridge;
 
 import java.net.URI;
 import java.time.Duration;
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
@@ -63,6 +64,9 @@ public class AwsEventbridgeConfig {
     private int afterCommitThreads = 1;
     private int afterCommitQueueCapacity = 1000;
     private Duration afterCommitShutdownTimeout = Duration.ofSeconds(10);
+    private List<String> allowedTargetArnPatterns = List.of();
+    private List<String> allowedRoleArns = List.of();
+    private List<String> allowedEventBuses = List.of();
 
     /** Endpoint override for EventBridge and Scheduler (LocalStack, a VPC endpoint); unset for AWS. */
     public String getEndpoint() {
@@ -287,7 +291,13 @@ public class AwsEventbridgeConfig {
         this.stringVariableLimit = stringVariableLimit;
     }
 
-    /** What happens when an after-commit delivery fails: {@code LOG} (default) or {@code THROW}. */
+    /**
+     * What happens when an after-commit delivery fails: {@code LOG} (default): the failure is logged at ERROR and passed
+     * to the {@link io.github.kthoms.operaton.connector.awseventbridge.outbound.DeliveryFailureHandler}, the process has
+     * moved on and the event is lost; {@code THROW}: additionally a delivery that cannot be queued (queue full, sender
+     * closed) is thrown to the caller of the committed command. Neither retries or fails the process for a send that
+     * failed on a sender thread: use {@code deliveryMode: IMMEDIATE} for events that must not be lost.
+     */
     public String getDeliveryFailureMode() {
         return deliveryFailureMode;
     }
@@ -321,6 +331,124 @@ public class AwsEventbridgeConfig {
 
     public void setAfterCommitShutdownTimeout(Duration afterCommitShutdownTimeout) {
         this.afterCommitShutdownTimeout = afterCommitShutdownTimeout;
+    }
+
+    /**
+     * ARN patterns a schedule's {@code targetArn} must match; empty (default): any ARN. {@code *} matches any run of
+     * characters, everything else is literal (for example {@code arn:aws:sqs:eu-central-1:123456789012:delivery-*}).
+     * A call whose target matches none is refused before anything is sent, without echoing the value.
+     */
+    public List<String> getAllowedTargetArnPatterns() {
+        return allowedTargetArnPatterns;
+    }
+
+    public void setAllowedTargetArnPatterns(List<String> allowedTargetArnPatterns) {
+        this.allowedTargetArnPatterns = trimmed(allowedTargetArnPatterns);
+    }
+
+    /**
+     * The exact role ARNs a schedule's {@code roleArn} may name; empty (default): any ARN. Together with an IAM policy
+     * that limits {@code iam:PassRole} this stops a process from handing the engine's AWS principal a role it should
+     * not pass.
+     */
+    public List<String> getAllowedRoleArns() {
+        return allowedRoleArns;
+    }
+
+    public void setAllowedRoleArns(List<String> allowedRoleArns) {
+        this.allowedRoleArns = trimmed(allowedRoleArns);
+    }
+
+    /**
+     * The exact event bus names or ARNs a call's {@code eventBus} may name; empty (default): any valid bus. The
+     * {@code default-event-bus} is not checked against it (it is configuration, not call input).
+     */
+    public List<String> getAllowedEventBuses() {
+        return allowedEventBuses;
+    }
+
+    public void setAllowedEventBuses(List<String> allowedEventBuses) {
+        this.allowedEventBuses = trimmed(allowedEventBuses);
+    }
+
+    /** Whether a schedule may target this ARN: no pattern is configured, or one matches. */
+    public boolean isTargetArnAllowed(String arn) {
+        if (allowedTargetArnPatterns.isEmpty()) {
+            return true;
+        }
+        for (String pattern : allowedTargetArnPatterns) {
+            if (globMatches(pattern, arn)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether a schedule may use this role: no list is configured, or it is on it. */
+    public boolean isRoleArnAllowed(String arn) {
+        return allowedRoleArns.isEmpty() || allowedRoleArns.contains(arn);
+    }
+
+    /** Whether a call may name this event bus: no list is configured, or it is on it. */
+    public boolean isEventBusAllowed(String bus) {
+        return allowedEventBuses.isEmpty() || allowedEventBuses.contains(bus);
+    }
+
+    /** Whether the text is an event bus name or ARN of the shape the service accepts. */
+    public static boolean isEventBusName(String value) {
+        return value != null && EVENT_BUS.matcher(value).matches();
+    }
+
+    private static List<String> trimmed(List<String> values) {
+        if (values == null) {
+            return List.of();
+        }
+        List<String> copy = new java.util.ArrayList<>(values.size());
+        for (String value : values) {
+            copy.add(value == null ? "" : value.trim());
+        }
+        return List.copyOf(copy);
+    }
+
+    /** {@code *} matches any run of characters (also none), every other character is literal. */
+    static boolean globMatches(String pattern, String value) {
+        int p = 0;
+        int v = 0;
+        int star = -1;
+        int mark = 0;
+        while (v < value.length()) {
+            if (p < pattern.length() && pattern.charAt(p) == '*') {
+                star = p++;
+                mark = v;
+            } else if (p < pattern.length() && pattern.charAt(p) == value.charAt(v)) {
+                p++;
+                v++;
+            } else if (star >= 0) {
+                p = star + 1;
+                v = ++mark;
+            } else {
+                return false;
+            }
+        }
+        while (p < pattern.length() && pattern.charAt(p) == '*') {
+            p++;
+        }
+        return p == pattern.length();
+    }
+
+    private static void checkList(
+            String property, List<String> values, java.util.function.Predicate<String> valid, String shape) {
+        for (String value : values) {
+            if (value.isEmpty() || value.length() > 2048 || !valid.test(value)) {
+                throw new AwsEventbridgeException(property + " must hold only " + shape);
+            }
+        }
+    }
+
+    private static boolean plainArnText(String value, boolean wildcard) {
+        return value.startsWith("arn:")
+                && (wildcard || value.indexOf('*') < 0)
+                && value.chars().noneMatch(c -> Character.isISOControl(c) || Character.isWhitespace(c));
     }
 
     /** Checks the configuration; throws {@link AwsEventbridgeException} naming the setting, never its value. */
@@ -373,9 +501,24 @@ public class AwsEventbridgeConfig {
             throw new AwsEventbridgeException("string-variable-limit must be between 1 and 4000"
                     + " (the engine's text column holds 2000 characters on Oracle and 4000 elsewhere)");
         }
-        if (defaultEventBus != null && !EVENT_BUS.matcher(defaultEventBus).matches()) {
+        if (defaultEventBus != null && !isEventBusName(defaultEventBus)) {
             throw new AwsEventbridgeException("default-event-bus must be an event bus name or ARN");
         }
+        checkList(
+                "allowed-target-arn-patterns",
+                allowedTargetArnPatterns,
+                v -> plainArnText(v, true),
+                "ARN patterns starting with 'arn:' ('*' is the wildcard)");
+        checkList(
+                "allowed-role-arns",
+                allowedRoleArns,
+                v -> plainArnText(v, false),
+                "exact ARNs starting with 'arn:' (no wildcard)");
+        checkList(
+                "allowed-event-buses",
+                allowedEventBuses,
+                AwsEventbridgeConfig::isEventBusName,
+                "event bus names or ARNs");
         failureMode();
     }
 
@@ -482,6 +625,9 @@ public class AwsEventbridgeConfig {
         copy.afterCommitThreads = afterCommitThreads;
         copy.afterCommitQueueCapacity = afterCommitQueueCapacity;
         copy.afterCommitShutdownTimeout = afterCommitShutdownTimeout;
+        copy.allowedTargetArnPatterns = allowedTargetArnPatterns;
+        copy.allowedRoleArns = allowedRoleArns;
+        copy.allowedEventBuses = allowedEventBuses;
         return copy;
     }
 }

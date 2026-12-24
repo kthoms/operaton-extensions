@@ -113,6 +113,8 @@ class EntryFailureTest {
     @Test
     void theCallDurationBoundsTheRetries() {
         AwsEventbridgeConfig config = stub.config();
+        config.setRequestTimeout(Duration.ofSeconds(1));
+        config.setApiCallTimeout(Duration.ofSeconds(5));
         config.setEntryRetryBackoff(Duration.ofSeconds(20));
         config.setMaxCallDuration(Duration.ofSeconds(30));
         stub.entries("!InternalFailure").entries("!InternalFailure").entries("!InternalFailure");
@@ -120,10 +122,50 @@ class EntryFailureTest {
 
             PutEventsResult result = registry.sender().putEventsNow(batch(1));
 
-            // the first wait (20 s) fits the 30 s bound, the second (40 s) does not
+            // the first wait (20 s) and a full attempt (5 s) fit the 30 s bound, the second wait (40 s) does not
             assertThat(stub.calls()).isEqualTo(2);
             assertThat(waits).containsExactly(Duration.ofSeconds(20));
             assertThat(result.failures()).hasSize(1);
+        }
+    }
+
+    @Test
+    void noAnotherAttemptStartsThatCouldRunPastTheCallDuration() {
+        // wait 200 ms + api-call-timeout 5 s = 5.2 s: with max-call-duration exactly that, the time already spent on
+        // the first attempt makes the second one exceed it, so it is not started (before: only the wait was counted)
+        AwsEventbridgeConfig tight = stub.config();
+        tight.setRequestTimeout(Duration.ofSeconds(1));
+        tight.setApiCallTimeout(Duration.ofSeconds(5));
+        tight.setMaxCallDuration(Duration.ofMillis(5200));
+        stub.entries("!ThrottlingException").entries("id-0");
+        try (AwsEventbridgeRegistry registry = registry(tight);
+                LogCapture log = new LogCapture()) {
+
+            PutEventsResult result = registry.sender().putEventsNow(batch(1));
+
+            assertThat(stub.calls())
+                    .as("the second attempt would have run past the bound")
+                    .isEqualTo(1);
+            assertThat(waits).isEmpty();
+            assertThat(result.failures()).hasSize(1);
+            assertThat(log.text()).contains("max-call-duration");
+        }
+    }
+
+    @Test
+    void anotherAttemptStartsWhenTheWaitAndAFullApiCallTimeoutFit() {
+        AwsEventbridgeConfig roomy = stub.config();
+        roomy.setRequestTimeout(Duration.ofSeconds(1));
+        roomy.setApiCallTimeout(Duration.ofSeconds(5));
+        roomy.setMaxCallDuration(Duration.ofMillis(15_200));
+        stub.entries("!ThrottlingException").entries("id-0");
+        try (AwsEventbridgeRegistry registry = registry(roomy)) {
+
+            PutEventsResult result = registry.sender().putEventsNow(batch(1));
+
+            assertThat(stub.calls()).isEqualTo(2);
+            assertThat(waits).containsExactly(Duration.ofMillis(200));
+            assertThat(result.eventIds()).containsExactly("id-0");
         }
     }
 
@@ -210,6 +252,20 @@ class EntryFailureTest {
             assertThatThrownBy(() -> registry.sender().putEventsNow(batch(2)))
                     .isInstanceOf(AwsDeliveryException.class)
                     .hasMessageContaining("unknown which events were accepted");
+        }
+    }
+
+    @Test
+    void anAnswerWithoutAnyResultSaysWhatIsKnownAndThatARetryPutsTheEventsAgain() {
+        stub.reply(new Reply(200, null, "{}"));
+        try (AwsEventbridgeRegistry registry = registry(stub.config())) {
+
+            assertThatThrownBy(() -> registry.sender().putEventsNow(batch(2)))
+                    .isInstanceOf(AwsDeliveryException.class)
+                    .hasMessageContaining("did not list one result per event (FailedEntryCount: absent)")
+                    .hasMessageContaining("unknown which events were accepted")
+                    .hasMessageContaining("a retry of the job puts all of them again")
+                    .hasMessageNotContaining("reported failed entries");
         }
     }
 

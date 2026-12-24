@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.awseventbridge.outbound;
 
+import io.github.kthoms.operaton.connector.awseventbridge.AwsEventbridgeConfig;
 import io.github.kthoms.operaton.connector.awseventbridge.AwsEventbridgeException;
 import io.github.kthoms.operaton.connector.awseventbridge.AwsEventbridgeRegistry;
 import io.github.kthoms.operaton.connector.awseventbridge.internal.Params;
@@ -81,12 +82,22 @@ public final class ScheduleAction {
     public static ScheduleSpec buildSpec(AwsEventbridgeRegistry registry, Params params) {
         Limits limits = Limits.of(registry.config());
         String input = Values.toText(INPUT, params.raw(INPUT));
+        AwsEventbridgeConfig config = registry.config();
+        String targetArn = params.requiredText(TARGET_ARN);
+        String roleArn = params.requiredText(ROLE_ARN);
+        // the values are never echoed: they are input, and what they are allowed to be is configuration
+        if (!config.isTargetArnAllowed(targetArn)) {
+            throw new AwsEventbridgeException(ID + ": the target ARN is not allowed by allowed-target-arn-patterns");
+        }
+        if (!config.isRoleArnAllowed(roleArn)) {
+            throw new AwsEventbridgeException(ID + ": the role ARN is not on allowed-role-arns");
+        }
         return ScheduleSpec.of(
                 params.requiredText(NAME),
                 params.text(GROUP),
                 params.instant(AT),
-                params.requiredText(TARGET_ARN),
-                params.requiredText(ROLE_ARN),
+                targetArn,
+                roleArn,
                 input == null || input.isBlank() ? null : input,
                 params.text(DESCRIPTION),
                 params.enumValue(

@@ -45,9 +45,7 @@ public final class EventBatch implements Outbound {
                         .formatted(i, entry.resources().size(), limits.maxResources()));
             }
             for (String resource : entry.resources()) {
-                if (!resource.startsWith("arn:")
-                        || resource.length() > 2048
-                        || resource.chars().anyMatch(Character::isWhitespace)) {
+                if (!Arns.isPlain(resource, 2048)) {
                     throw new AwsEventbridgeException("event %d: every resource must be an ARN".formatted(i));
                 }
             }

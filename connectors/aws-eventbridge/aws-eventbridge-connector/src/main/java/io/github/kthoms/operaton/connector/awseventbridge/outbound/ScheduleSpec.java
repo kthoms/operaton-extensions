@@ -116,10 +116,7 @@ public final class ScheduleSpec implements Outbound {
     }
 
     private static void requireArn(String arn, String what) {
-        if (arn == null
-                || !arn.startsWith("arn:")
-                || arn.length() > 1600
-                || arn.chars().anyMatch(Character::isWhitespace)) {
+        if (!Arns.isPlain(arn, 1600)) {
             throw new AwsEventbridgeException("the " + what + " must be an ARN");
         }
     }

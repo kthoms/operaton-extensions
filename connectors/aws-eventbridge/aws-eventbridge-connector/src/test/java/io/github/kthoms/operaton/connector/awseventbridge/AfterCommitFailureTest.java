@@ -8,7 +8,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
-import io.github.kthoms.operaton.connector.awseventbridge.outbound.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.awseventbridge.outbound.AwsDeliveryException;
 import io.github.kthoms.operaton.connector.awseventbridge.outbound.Outbound;
 import java.time.Duration;
@@ -181,8 +180,9 @@ class AfterCommitFailureTest {
             plugin.close();
 
             await().atMost(Duration.ofSeconds(10)).until(() -> !reported.isEmpty());
-            assertThat(log.text()).contains("ERROR");
-            assertThat(AfterCommitDispatcher.DEFAULT_THREADS).isEqualTo(1);
+            // the running send did not finish within the timeout: it was interrupted and reported, and closing said so
+            assertThat(reported).singleElement().asString().contains("PutEvents");
+            assertThat(log.text()).contains("ERROR").contains("did not finish within");
         }
     }
 }
