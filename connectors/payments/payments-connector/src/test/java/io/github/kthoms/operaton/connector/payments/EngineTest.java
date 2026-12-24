@@ -13,8 +13,10 @@ import static io.github.kthoms.operaton.connector.payments.PaymentsTestSupport.W
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.kthoms.operaton.connector.payments.internal.Params;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -162,6 +164,64 @@ class EngineTest {
                 .isNull();
     }
 
+    private static final List<String> DELEGATES =
+            List.of("CreateDelegate", "StatusDelegate", "CaptureDelegate", "CancelDelegate", "RefundDelegate");
+
+    /** A delegate task whose only input is the literal {@code TOPSECRET-VALUE} under {@code name}. */
+    private static String literalInputTask(String delegate, String name) {
+        return "<serviceTask id=\"task\" operaton:class=\"" + DELEGATE + delegate
+                + "\"><extensionElements><operaton:inputOutput><operaton:inputParameter name=\"" + name
+                + "\">TOPSECRET-VALUE</operaton:inputParameter></operaton:inputOutput></extensionElements></serviceTask>";
+    }
+
+    @Test
+    void everyCredentialOrEndpointNameOfTheForbiddenSetFailsEveryDelegateNamingTheVariableAndNeverItsValue() {
+        start(false, 2000);
+        adyenLink();
+        // the set itself drives the test, in the form it is stored (lower case) and in upper case
+        Set<String> forbidden = Params.forbiddenNames();
+        assertThat(forbidden).hasSizeGreaterThanOrEqualTo(18).contains("token", "apikey", "authorization");
+        java.util.List<String> failures = new java.util.ArrayList<>();
+        int run = 0;
+        for (String delegate : DELEGATES) {
+            for (String name : forbidden) {
+                for (String spelling : List.of(name, name.toUpperCase(java.util.Locale.ROOT))) {
+                    String key = "forbidden-" + run++;
+                    deploy(key, literalInputTask(delegate, spelling));
+                    try {
+                        run(key, Map.of());
+                        failures.add(delegate + " accepted '" + spelling + "'");
+                    } catch (RuntimeException e) {
+                        String trace = trace(e);
+                        if (!trace.contains("'" + spelling + "'") || trace.contains("TOPSECRET-VALUE")) {
+                            failures.add(delegate + ": the message for '" + spelling
+                                    + "' does not name the variable or shows its value");
+                        }
+                    }
+                }
+            }
+        }
+        assertThat(failures).isEmpty();
+        assertThat(run).isEqualTo(DELEGATES.size() * forbidden.size() * 2);
+        assertThat(WIREMOCK.getAllServeEvents()).isEmpty();
+    }
+
+    @Test
+    void aConnectorWithATokenInputFailsNamingTheVariableAndNeverItsValue() {
+        start(false, 2000);
+        adyenLink();
+        String task = "<serviceTask id=\"task\"><extensionElements><operaton:connector><operaton:inputOutput>"
+                + "<operaton:inputParameter name=\"token\">TOPSECRET-VALUE</operaton:inputParameter>"
+                + "</operaton:inputOutput><operaton:connectorId>payments-create</operaton:connectorId>"
+                + "</operaton:connector></extensionElements></serviceTask>";
+        deploy("connector-token", task);
+
+        assertThatThrownBy(() -> run("connector-token", Map.of()))
+                .hasStackTraceContaining("unknown parameter(s) [token]")
+                .satisfies(e -> assertThat(trace(e)).doesNotContain("TOPSECRET-VALUE"));
+        assertThat(WIREMOCK.getAllServeEvents()).isEmpty();
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"token", "apiKey", "Password", "clientSecret", "url", "baseUrl", "authorization"})
     void aCredentialOrEndpointNamedLocalVariableFailsTheTaskNamingTheVariableAndNeverItsValue(String name) {
@@ -301,6 +361,37 @@ class EngineTest {
         WIREMOCK.verify(1, postRequestedFor(urlEqualTo("/v71/paymentLinks")));
     }
 
+    @Test
+    void aConnectorWhoseOutputMappingReadsResultsOfAnUnreadableConfirmationCompletesWithBothNull() {
+        start(false, 2000);
+        WIREMOCK.stubFor(post(urlEqualTo("/v71/paymentLinks"))
+                .willReturn(aResponse().withStatus(201).withBody("<html>created</html>")));
+        // a synchronous connector: the process ends in the start call, the output mapping has run
+        deploy(
+                "connector-unreadable",
+                PaymentsTestSupport.connectorTask("payments-create", CREATE_IN, List.of("paymentId", "checkoutUrl")));
+
+        ProcessInstance instance = run("connector-unreadable", ORDER);
+
+        assertThat(engine.getHistoryService()
+                        .createHistoricProcessInstanceQuery()
+                        .processInstanceId(instance.getId())
+                        .finished()
+                        .count())
+                .isEqualTo(1);
+        assertThat(engine.getRuntimeService().createIncidentQuery().count()).isZero();
+        var history = engine.getHistoryService()
+                .createHistoricVariableInstanceQuery()
+                .processInstanceId(instance.getId())
+                .list();
+        assertThat(history)
+                .filteredOn(v -> v.getName().equals("paymentId") || v.getName().equals("checkoutUrl"))
+                .as("the output mapping ran and stored null for both")
+                .hasSize(2)
+                .allSatisfy(v -> assertThat(v.getValue()).isNull());
+        WIREMOCK.verify(1, postRequestedFor(urlEqualTo("/v71/paymentLinks")));
+    }
+
     // ---- string-variable-limit (boundary at and one over, real Spin)
 
     @ParameterizedTest
@@ -373,8 +464,11 @@ class EngineTest {
                 .isEqualTo("PL1");
         assertThat(engine.getRuntimeService().getVariable(instance.getId(), "status"))
                 .isEqualTo("CREATED");
-        assertThatThrownBy(() -> run("connector-over-mapped", ORDER))
-                .hasStackTraceContaining("Unknown property used in expression: ${checkoutUrl}");
+        // the result over the limit is null for the output mapping: the job completes, nothing is repeated
+        ProcessInstance mapped = run("connector-over-mapped", ORDER);
+        assertThat(engine.getRuntimeService().createIncidentQuery().count()).isZero();
+        assertThat(engine.getRuntimeService().getVariable(mapped.getId(), "checkoutUrl"))
+                .isNull();
 
         WIREMOCK.verify(2, postRequestedFor(urlEqualTo("/v71/paymentLinks")));
     }

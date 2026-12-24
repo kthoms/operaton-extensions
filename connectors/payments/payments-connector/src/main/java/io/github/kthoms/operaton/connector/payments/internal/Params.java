@@ -41,6 +41,11 @@ public final class Params {
             "notificationurl",
             "authorization");
 
+    /** The names a delegate refuses as local variables, lower case. */
+    public static Set<String> forbiddenNames() {
+        return FORBIDDEN;
+    }
+
     private static final int MAX_TEXT = 2048;
     private static final Pattern ID = Pattern.compile("[A-Za-z0-9_.\\-]{1,128}");
     private static final Pattern REFERENCE = Pattern.compile("[\\x20-\\x7E]{1,80}");

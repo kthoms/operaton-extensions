@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.connector.payments;
 
 import io.github.kthoms.operaton.connector.payments.inbound.PaymentsNotificationHandler;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.operaton.bpm.engine.ProcessEngine;
@@ -73,6 +74,12 @@ public class PaymentsPlugin extends AbstractProcessEnginePlugin {
 
     @Override
     public synchronized void preInit(ProcessEngineConfigurationImpl configuration) {
+        List<PaymentsPlugin> plugins = PaymentsRegistry.all(configuration.getProcessEnginePlugins());
+        if (plugins.size() > 1) {
+            throw new IllegalStateException("Process engine '" + configuration.getProcessEngineName() + "' has "
+                    + plugins.size() + " PaymentsPlugin instances; the connectors and delegates find the connections"
+                    + " through exactly one, so register one plugin with all connections");
+        }
         if (registry == null) {
             registry = new PaymentsRegistry(connections, defaultConnection, stringVariableLimit);
         }

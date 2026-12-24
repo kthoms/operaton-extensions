@@ -110,7 +110,45 @@ class HttpTransportTest {
     }
 
     @Test
-    void aRetryAfterBeyondMaxRetryWaitIsNotWaitedFor() {
+    void aRetryAfterOfExactlyMaxRetryWaitIsSleptOnceAndRetried() {
+        config.setMaxRetryWait(Duration.ofSeconds(1));
+        http = new Http("c", config, sleeps::add);
+        WIREMOCK.stubFor(get(urlEqualTo("/x"))
+                .inScenario("edge")
+                .whenScenarioStateIs("Started")
+                .willReturn(aResponse().withStatus(429).withHeader("Retry-After", "1"))
+                .willSetStateTo("open"));
+        WIREMOCK.stubFor(get(urlEqualTo("/x"))
+                .inScenario("edge")
+                .whenScenarioStateIs("open")
+                .willReturn(aResponse().withStatus(200).withBody("{\"a\":1}")));
+
+        Http.Reply reply = send(request("GET", "/x"));
+
+        assertThat(reply.status()).isEqualTo(200);
+        assertThat(sleeps).containsExactly(Duration.ofSeconds(1));
+        WIREMOCK.verify(2, getRequestedFor(urlEqualTo("/x")));
+    }
+
+    @Test
+    void aRetryAfterOneSecondBeyondMaxRetryWaitFailsAtOnceWithoutSleepingOrRetryingAndIsNoBpmnError() {
+        config.setMaxRetryWait(Duration.ofSeconds(1));
+        http = new Http("c", config, sleeps::add);
+        WIREMOCK.stubFor(
+                get(urlEqualTo("/x")).willReturn(aResponse().withStatus(429).withHeader("Retry-After", "2")));
+
+        assertThatThrownBy(() -> send(request("GET", "/x")))
+                .isInstanceOfSatisfying(
+                        PaymentsApiException.class,
+                        e -> assertThat(e.httpStatus()).isEqualTo(429))
+                .isNotInstanceOf(org.operaton.bpm.engine.delegate.BpmnError.class);
+
+        assertThat(sleeps).isEmpty();
+        WIREMOCK.verify(1, getRequestedFor(urlEqualTo("/x")));
+    }
+
+    @Test
+    void aRetryAfterOfAnHourIsNotWaitedForAndDoesNotRetry() {
         config.setMaxRetryWait(Duration.ofSeconds(1));
         http = new Http("c", config, sleeps::add);
         WIREMOCK.stubFor(
@@ -118,7 +156,27 @@ class HttpTransportTest {
 
         assertThatThrownBy(() -> send(request("GET", "/x"))).isInstanceOf(PaymentsApiException.class);
 
-        assertThat(sleeps).allSatisfy(d -> assertThat(d).isLessThanOrEqualTo(Duration.ofSeconds(1)));
+        assertThat(sleeps).isEmpty();
+        WIREMOCK.verify(1, getRequestedFor(urlEqualTo("/x")));
+    }
+
+    @Test
+    void aBodyThatDribblesInAfterTheHeadersEndsWithinTheRequestTimeoutPlusOneSecond() {
+        config.setRequestTimeout(Duration.ofMillis(500));
+        config.setMaxRetries(0);
+        http = new Http("c", config, sleeps::add);
+        // the headers arrive at once, the body is spread over 20 s: only a timeout of the whole exchange ends it
+        WIREMOCK.stubFor(get(urlEqualTo("/x"))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withBody("{\"a\":\"" + "y".repeat(200) + "\"}")
+                        .withChunkedDribbleDelay(10, 20_000)));
+        long start = System.nanoTime();
+
+        assertThatThrownBy(() -> send(request("GET", "/x"))).isInstanceOf(PaymentsException.class);
+
+        assertThat(Duration.ofNanos(System.nanoTime() - start))
+                .isLessThan(config.getRequestTimeout().plusSeconds(1));
     }
 
     @Test

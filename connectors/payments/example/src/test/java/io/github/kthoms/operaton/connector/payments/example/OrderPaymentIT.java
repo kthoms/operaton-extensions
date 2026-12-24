@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.connector.payments.example;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -115,6 +116,7 @@ class OrderPaymentIT {
         assertThat(variable(order, "paymentStatus")).isEqualTo("PAID");
         taskService.complete(ship.getId());
         assertThat(isRunning(order)).isFalse();
+        assertThat(endedAt(order, "OrderShipped")).isTrue();
 
         // a repeated delivery of the same notification changes nothing
         assertThat(notify("id=tr_O1001").statusCode()).isEqualTo(200);
@@ -138,6 +140,15 @@ class OrderPaymentIT {
 
         await().atMost(Duration.ofSeconds(10)).until(() -> !isRunning(order));
         assertThat(endedAt(order, "OrderCancelled")).isTrue();
+        MOLLIE.verify(postRequestedFor(urlEqualTo("/v2/payments")));
+        MOLLIE.verify(getRequestedFor(urlEqualTo("/v2/payments/tr_OFAIL1")));
+        assertThat(historyService
+                        .createHistoricVariableInstanceQuery()
+                        .processInstanceId(order.getId())
+                        .variableName("paymentStatus")
+                        .singleResult()
+                        .getValue())
+                .isEqualTo("FAILED");
         assertThat(taskService
                         .createTaskQuery()
                         .processInstanceId(order.getId())
@@ -158,6 +169,9 @@ class OrderPaymentIT {
                                 .singleResult(),
                         t -> t != null);
         assertThat(manual.getName()).isEqualTo("Refund manually");
+        MOLLIE.verify(postRequestedFor(urlEqualTo("/v2/payments/tr_O2002/refunds"))
+                .withRequestBody(matchingJsonPath(
+                        "$.amount.value", com.github.tomakehurst.wiremock.client.WireMock.equalTo("999.00"))));
         taskService.complete(manual.getId());
         assertThat(endedAt(refund, "ManuallyRefunded")).isTrue();
     }

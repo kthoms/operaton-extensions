@@ -12,6 +12,7 @@ import static io.github.kthoms.operaton.connector.payments.PaymentsTestSupport.W
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.kthoms.operaton.connector.payments.inbound.PaymentsNotificationHandler;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -129,5 +130,39 @@ class SharedEnginePluginTest {
         } finally {
             engine.close();
         }
+    }
+
+    @Test
+    void aSecondPaymentsPluginOnOneEngineStopsTheEngineStartNamingBoth() {
+        PaymentsPlugin first = PaymentsTestSupport.plugin();
+        PaymentsPlugin second = PaymentsTestSupport.plugin();
+
+        assertThatThrownBy(() -> PaymentsTestSupport.engine(first, second))
+                .hasStackTraceContaining("2 PaymentsPlugin instances")
+                .hasStackTraceContaining("register one plugin with all connections");
+        // also when the second one is hidden inside a composite plugin
+        assertThatThrownBy(() -> PaymentsTestSupport.engine(
+                        PaymentsTestSupport.plugin(), new CompositeProcessEnginePlugin(PaymentsTestSupport.plugin())))
+                .hasStackTraceContaining("2 PaymentsPlugin instances");
+    }
+
+    @Test
+    void aNotificationAfterTheEngineWasClosedFailsLoudlyWithTheEngineAndTheConnection() {
+        PaymentsPlugin plugin = PaymentsTestSupport.plugin();
+        ProcessEngine engine = PaymentsTestSupport.engine(plugin);
+        PaymentsNotificationHandler handler = plugin.notificationHandler().orElseThrow();
+        String name = engine.getName();
+        byte[] body = "{}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(handler.handle("adyen", Map.of(), body).status())
+                .as("the open engine answers")
+                .isEqualTo(400);
+
+        engine.close();
+
+        assertThatThrownBy(() -> handler.handle("adyen", Map.of(), body))
+                .isInstanceOf(PaymentsException.class)
+                .hasMessageContaining("process engine '" + name + "'")
+                .hasMessageContaining("connection 'adyen'")
+                .hasMessageContaining("closed");
     }
 }

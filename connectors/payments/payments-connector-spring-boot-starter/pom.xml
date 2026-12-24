@@ -20,6 +20,10 @@
   <description>Spring Boot auto-configuration for the Payments connector: registers the connections, the plugin, the delegates and the optional notification endpoint.</description>
   <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/payments</url>
 
+  <properties>
+    <wiremock.version>3.13.2</wiremock.version>
+  </properties>
+
   <dependencyManagement>
     <dependencies>
       <dependency>
@@ -89,6 +93,12 @@
     <dependency>
       <groupId>org.operaton.spin</groupId>
       <artifactId>operaton-spin-dataformat-json-jackson</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.wiremock</groupId>
+      <artifactId>wiremock-standalone</artifactId>
+      <version>${wiremock.version}</version>
       <scope>test</scope>
     </dependency>
     <dependency>

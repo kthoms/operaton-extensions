@@ -4,8 +4,14 @@
  */
 package io.github.kthoms.operaton.connector.payments.spring;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 import io.github.kthoms.operaton.connector.payments.PaymentsConfig;
 import io.github.kthoms.operaton.connector.payments.PaymentsPlugin;
 import io.github.kthoms.operaton.connector.payments.PaymentsRegistry;
@@ -34,10 +40,19 @@ class PaymentsAutoConfigurationTest {
     private static final String PREFIX = PaymentsProperties.PREFIX + ".";
     private static final String MOLLIE = PREFIX + "connections.shop.";
 
+    static final WireMockServer WIREMOCK = new WireMockServer(
+            WireMockConfiguration.wireMockConfig().dynamicPort().bindAddress("127.0.0.1"));
+
+    static {
+        WIREMOCK.start();
+        Runtime.getRuntime().addShutdownHook(new Thread(WIREMOCK::stop));
+    }
+
     // throwaway test values
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(PaymentsAutoConfiguration.class))
             .withPropertyValues(
+                    MOLLIE + "test-base-url=http://127.0.0.1:" + WIREMOCK.port(),
                     MOLLIE + "provider=mollie",
                     MOLLIE + "api-key=test_throwawaykey0123456789",
                     MOLLIE + "allowed-return-urls[0]=https://shop.example.com/checkout");
@@ -203,7 +218,7 @@ class PaymentsAutoConfigurationTest {
     }
 
     @Test
-    void theAutoConfiguredPluginRunsInAnEngine() {
+    void theAutoConfiguredPluginRunsARealCreateCallInAnEngine() {
         runner.run(context -> {
             PaymentsPlugin plugin = context.getBean(PaymentsPlugin.class);
             ProcessEngineConfigurationImpl configuration = new StandaloneInMemProcessEngineConfiguration();
@@ -216,8 +231,26 @@ class PaymentsAutoConfigurationTest {
                                 .getProcessEnginePlugins())
                         .containsExactly(plugin);
                 assertThat(plugin.notificationHandler()).isPresent();
+                WIREMOCK.stubFor(post(urlEqualTo("/v2/payments"))
+                        .willReturn(aResponse()
+                                .withStatus(201)
+                                .withHeader("Content-Type", "application/json")
+                                .withBody("{\"resource\":\"payment\",\"id\":\"tr_SMOKE1\",\"status\":\"open\","
+                                        + "\"amount\":{\"value\":\"12.50\",\"currency\":\"EUR\"},"
+                                        + "\"_links\":{\"checkout\":{\"href\":"
+                                        + "\"https://www.mollie.com/checkout/select-method/SMOKE1\","
+                                        + "\"type\":\"text/html\"}}}")));
                 BpmnModelInstance model = Bpmn.createExecutableProcess("pluginSmoke")
+                        .operatonHistoryTimeToLive(1)
                         .startEvent()
+                        .serviceTask("create")
+                        .operatonClass(CreateDelegate.class.getName())
+                        .operatonInputParameter("connection", "shop")
+                        .operatonInputParameter("reference", "SMOKE1")
+                        .operatonInputParameter("amount", "12.50")
+                        .operatonInputParameter("currency", "EUR")
+                        .operatonInputParameter("returnUrl", "https://shop.example.com/checkout/return")
+                        .operatonInputParameter("description", "Smoke")
                         .endEvent()
                         .done();
                 engine.getRepositoryService()
@@ -233,6 +266,19 @@ class PaymentsAutoConfigurationTest {
                                 .finished()
                                 .count())
                         .isEqualTo(1);
+                WIREMOCK.verify(1, postRequestedFor(urlEqualTo("/v2/payments")));
+                var variables = engine.getHistoryService()
+                        .createHistoricVariableInstanceQuery()
+                        .processInstanceId(instanceId)
+                        .list();
+                assertThat(variables)
+                        .filteredOn(v -> v.getName().equals("paymentId"))
+                        .extracting(v -> v.getValue())
+                        .containsExactly("tr_SMOKE1");
+                assertThat(variables)
+                        .filteredOn(v -> v.getName().equals("paymentStatus"))
+                        .extracting(v -> v.getValue())
+                        .containsExactly("CREATED");
             } finally {
                 engine.close();
             }

@@ -13,6 +13,9 @@ import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,6 +43,7 @@ public final class PayPalApi implements PaymentApi {
     private static final String SCOPE = "paypal";
     private static final long SKEW_SECONDS = 60;
     private static final int MAX_HEADER = 512;
+    private static final Duration TRANSMISSION_TOLERANCE = Duration.ofMinutes(5);
 
     private final PaymentsConfig config;
     private final URI base;
@@ -534,6 +538,7 @@ public final class PayPalApi implements PaymentApi {
         }
         String certUrl = header(headers, "paypal-cert-url");
         checkCertUrl(certUrl);
+        checkTransmissionTime(header(headers, "paypal-transmission-time"));
         Map<String, Object> verify = new LinkedHashMap<>();
         verify.put("auth_algo", header(headers, "paypal-auth-algo"));
         verify.put("cert_url", certUrl);
@@ -569,6 +574,28 @@ public final class PayPalApi implements PaymentApi {
             throw new NotificationRejectedException(401, "The header " + name + " of the notification is unusable");
         }
         return value;
+    }
+
+    /**
+     * A delivery whose {@code paypal-transmission-time} is more than {@link #TRANSMISSION_TOLERANCE} from now (either
+     * direction) is refused with 401 before PayPal is asked: PayPal's signature covers the time, so a recorded delivery
+     * replayed later can only be caught here. PayPal's own retries carry a fresh time.
+     */
+    private void checkTransmissionTime(String value) {
+        Instant sent;
+        try {
+            sent = OffsetDateTime.parse(value).toInstant();
+        } catch (DateTimeParseException e) {
+            throw new NotificationRejectedException(401, "The paypal-transmission-time of the notification is no time");
+        }
+        Duration age = Duration.between(sent, clock.instant()).abs();
+        if (age.compareTo(TRANSMISSION_TOLERANCE) > 0) {
+            throw new NotificationRejectedException(
+                    401,
+                    "The paypal-transmission-time of the notification is more than "
+                            + TRANSMISSION_TOLERANCE.toMinutes()
+                            + " minutes from now");
+        }
     }
 
     /** The certificate URL goes only to PayPal; still it must name a PayPal host over https. */

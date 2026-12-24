@@ -26,6 +26,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.operaton.bpm.engine.MismatchingMessageCorrelationException;
 import org.operaton.bpm.engine.OptimisticLockingException;
 import org.operaton.bpm.engine.ProcessEngine;
+import org.operaton.bpm.engine.ProcessEngines;
 import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.runtime.Execution;
@@ -61,12 +62,19 @@ public final class PaymentsNotificationHandler {
      */
     public record Response(int status, String body) {}
 
+    /**
+     * The answer for an unknown connection and for one without notifications: one body, so a caller cannot probe which
+     * connection names exist or which have a notification secret.
+     */
+    private static final Response NOT_FOUND = new Response(404, "not found");
+
     private static final Logger LOG = LoggerFactory.getLogger(PaymentsNotificationHandler.class);
     private static final int SEEN_CAPACITY = 10_000;
     private static final int LONGEST_VALUE = 128;
     private static final int MAX_CAUSE_DEPTH = 16;
 
     private final PaymentsRegistry registry;
+    private final ProcessEngine engine;
     private final RuntimeService runtime;
     private final ProcessEngineConfigurationImpl engineConfiguration;
     private final SeenEvents seen = new SeenEvents(SEEN_CAPACITY);
@@ -80,6 +88,7 @@ public final class PaymentsNotificationHandler {
      */
     public PaymentsNotificationHandler(PaymentsRegistry registry, ProcessEngine engine) {
         this.registry = registry;
+        this.engine = engine;
         this.runtime = engine.getRuntimeService();
         this.engineConfiguration = (ProcessEngineConfigurationImpl) engine.getProcessEngineConfiguration();
         if (registry.stringVariableLimit() < LONGEST_VALUE) {
@@ -97,8 +106,17 @@ public final class PaymentsNotificationHandler {
      * @param headers the request headers by name (any case); a name may appear once
      * @param body the raw request body
      * @return the answer to send
+     * @throws PaymentsException when the process engine of this handler was closed: nothing can be correlated any more,
+     *     and an answer would tell the provider that a delivery was handled or refused
      */
     public Response handle(String connection, Map<String, List<String>> headers, byte[] body) {
+        String engineName = engine.getName();
+        if (engineName != null && ProcessEngines.getProcessEngines().get(engineName) != engine) {
+            throw new PaymentsException("The notification handler for connection '" + connection
+                    + "' belongs to process engine '" + engineName
+                    + "', which is closed (or was replaced by another engine of the same name); notifications cannot"
+                    + " be correlated any more");
+        }
         if (body.length > MAX_BODY_BYTES) {
             LOG.warn("Payments: notification of {} bytes refused (limit {})", body.length, MAX_BODY_BYTES);
             return new Response(413, "body too large");
@@ -107,11 +125,11 @@ public final class PaymentsNotificationHandler {
         try {
             client = registry.connection(connection);
         } catch (PaymentsException e) {
-            return new Response(404, "unknown connection");
+            return NOT_FOUND;
         }
         PaymentsConfig config = client.config();
         if (!config.notificationsConfigured()) {
-            return new Response(404, "notifications are not configured for this connection");
+            return NOT_FOUND;
         }
         Map<String, List<String>> lower = new LinkedHashMap<>();
         for (Map.Entry<String, List<String>> header : headers.entrySet()) {

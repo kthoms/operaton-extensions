@@ -94,11 +94,10 @@ class NotificationHandlerTest {
 
     // ---- Adyen
 
-    private static String escape(String value) {
-        return value.replace("\\", "\\\\").replace(":", "\\:");
-    }
-
-    /** An Adyen standard webhook delivery signed as the documentation describes. */
+    /**
+     * An Adyen standard webhook delivery signed as Adyen's HMACValidator.getDataToSign does: the raw values joined with
+     * ':', no escaping, a missing originalReference as the empty string.
+     */
     private static String adyen(
             String psp, String original, String reference, String value, String code, boolean success, String hmacKey)
             throws Exception {
@@ -117,10 +116,10 @@ class NotificationHandlerTest {
             throws Exception {
         String data = String.join(
                 ":",
-                escape(psp),
-                escape(original == null ? "" : original),
-                escape(merchant),
-                escape(reference),
+                psp,
+                original == null ? "" : original,
+                merchant,
+                reference,
                 value,
                 "EUR",
                 code,
@@ -176,7 +175,7 @@ class NotificationHandlerTest {
     }
 
     @Test
-    void aSignatureWithColonsAndBackslashesInTheSignedFieldsVerifies() throws Exception {
+    void aSignatureOverRawValuesWithColonsAndBackslashesVerifiesAndAnEscapedSignatureDoesNot() throws Exception {
         ProcessInstance instance = waiting("ord:1\\x");
 
         Response response = adyenDelivery(
@@ -184,6 +183,65 @@ class NotificationHandlerTest {
 
         assertThat(response.status()).isEqualTo(200);
         assertThat(variable(instance, "paymentStatus")).isEqualTo("PAID");
+
+        // the signature an implementation that escapes ':' and '\\' would compute is not Adyen's
+        String escaped = "853584712345678A::ShopECOM:ord\\:2\\\\x:1000:EUR:CAPTURE:true";
+        String body = adyen(
+                        "853584712345678A", null, "ord:2\\x", "1000", "CAPTURE", true, PaymentsTestSupport.ADYEN_HMAC)
+                .replaceFirst(
+                        "\"hmacSignature\":\"[^\"]*\"",
+                        "\"hmacSignature\":\"" + hmac(PaymentsTestSupport.ADYEN_HMAC, escaped) + "\"");
+        assertThat(adyenDelivery(body).status()).isEqualTo(401);
+    }
+
+    private static String hmac(String hexKey, String data) throws Exception {
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(HexFormat.of().parseHex(hexKey), "HmacSHA256"));
+        return Base64.getEncoder().encodeToString(mac.doFinal(data.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    /**
+     * Adyen's published HMAC example (https://docs.adyen.com/development-resources/webhooks/verify-hmac-signatures/ and
+     * the HMACValidator test of adyen-java-api-library): HMAC key 44782DEF...A056, merchant TestMerchant, the signed
+     * string {@code 7914073381342284::TestMerchant:TestPayment-1407325143704:1130:EUR:AUTHORISATION:true} and the
+     * signature {@code coqCmt/IZ4E3CzPvMY8zTjQVL5hYJUiBRg8UU+iCWo0=}. The signature was also recomputed independently
+     * with {@code openssl dgst -sha256 -mac HMAC -macopt hexkey:<key>}, which gives the same value.
+     */
+    @Test
+    void adyensPublishedHmacExampleVerifies() {
+        String key = "44782DEF547AAA06C910C43932B1EB0C71FC68D9D0C057550C48EC2ACF6BA056";
+        PaymentsConfig adyen = PaymentsTestSupport.adyen();
+        adyen.setMerchantAccount("TestMerchant");
+        adyen.setHmacKey(key);
+        PaymentsPlugin plugin = new PaymentsPlugin();
+        plugin.setConnections(Map.of("adyen", adyen));
+        other = PaymentsTestSupport.engine(plugin);
+        String body = "{\"live\":\"false\",\"notificationItems\":[{\"NotificationRequestItem\":{"
+                + "\"additionalData\":{\"hmacSignature\":\"coqCmt/IZ4E3CzPvMY8zTjQVL5hYJUiBRg8UU+iCWo0=\"},"
+                + "\"amount\":{\"currency\":\"EUR\",\"value\":1130},\"eventCode\":\"AUTHORISATION\","
+                + "\"eventDate\":\"2019-06-28T18:03:50+01:00\",\"merchantAccountCode\":\"TestMerchant\","
+                + "\"merchantReference\":\"TestPayment-1407325143704\",\"pspReference\":\"7914073381342284\","
+                + "\"success\":\"true\"}}]}";
+
+        Response genuine = plugin.notificationHandler()
+                .orElseThrow()
+                .handle("adyen", Map.of(), body.getBytes(StandardCharsets.UTF_8));
+        Response tampered = plugin.notificationHandler()
+                .orElseThrow()
+                .handle("adyen", Map.of(), body.replace("1130", "1131").getBytes(StandardCharsets.UTF_8));
+
+        assertThat(genuine).isEqualTo(new Response(200, "[accepted]"));
+        assertThat(tampered.status()).isEqualTo(401);
+    }
+
+    @Test
+    void aDeliveryNestedDeeperThanSixtyFourLevelsIsRefusedAs400WithoutAStackOverflow() {
+        String over = "{\"a\":" + "[".repeat(64) + "]".repeat(64) + "}";
+        String huge = "{\"a\":" + "[".repeat(200_000);
+
+        // that 64 levels still parse is asserted in JsonTest; here the delivery is refused, never a 500
+        assertThat(adyenDelivery(over).status()).isEqualTo(400);
+        assertThat(adyenDelivery(huge).status()).isEqualTo(400);
     }
 
     @Test
@@ -360,12 +418,18 @@ class NotificationHandlerTest {
     }
 
     private static Map<String, List<String>> paypalHeaders(String certUrl) {
+        return paypalHeaders(certUrl, java.time.Instant.now());
+    }
+
+    private static Map<String, List<String>> paypalHeaders(String certUrl, java.time.Instant sent) {
         return Map.of(
                 "PAYPAL-AUTH-ALGO", List.of("SHA256withRSA"),
                 "PAYPAL-CERT-URL", List.of(certUrl),
                 "PAYPAL-TRANSMISSION-ID", List.of("69cd13f0-d67a-11e5-baa3-778b53f4ae55"),
                 "PAYPAL-TRANSMISSION-SIG", List.of("lmI95Jx3Y9nhR5SJWlHVIWpg4AgWTzw="),
-                "PAYPAL-TRANSMISSION-TIME", List.of("2026-12-24T09:00:00Z"));
+                "PAYPAL-TRANSMISSION-TIME",
+                        List.of(java.time.format.DateTimeFormatter.ISO_INSTANT.format(
+                                sent.truncatedTo(java.time.temporal.ChronoUnit.SECONDS))));
     }
 
     private static void paypalVerification(String status) {
@@ -410,6 +474,50 @@ class NotificationHandlerTest {
 
         assertThat(activities(instance)).containsExactly("first");
         WIREMOCK.verify(1, postRequestedFor(urlEqualTo("/v1/notifications/verify-webhook-signature")));
+    }
+
+    @Test
+    void aPayPalDeliveryWhoseTransmissionTimeIsMoreThanFiveMinutesFromNowIsRefusedWithoutAskingPayPal() {
+        ProcessInstance instance = waiting("order-4711");
+        paypalVerification("SUCCESS");
+        String cert = "https://api.sandbox.paypal.com/v1/notifications/certs/CERT-1";
+        java.time.Instant now = java.time.Instant.now();
+
+        assertThat(paypalDelivery(PAYPAL_EVENT, paypalHeaders(cert, now.minusSeconds(6 * 60)))
+                        .status())
+                .as("a recorded delivery replayed later")
+                .isEqualTo(401);
+        assertThat(paypalDelivery(PAYPAL_EVENT, paypalHeaders(cert, now.plusSeconds(6 * 60)))
+                        .status())
+                .as("a time ahead of the clock")
+                .isEqualTo(401);
+        Map<String, List<String>> unparsable = new java.util.LinkedHashMap<>(paypalHeaders(cert));
+        unparsable.put("PAYPAL-TRANSMISSION-TIME", List.of("yesterday"));
+        assertThat(paypalDelivery(PAYPAL_EVENT, unparsable).status()).isEqualTo(401);
+
+        assertThat(activities(instance)).containsExactly("first");
+        WIREMOCK.verify(0, postRequestedFor(urlEqualTo("/v1/notifications/verify-webhook-signature")));
+        assertThat(paypalDelivery(PAYPAL_EVENT, paypalHeaders(cert, now.minusSeconds(4 * 60)))
+                        .status())
+                .as("within the window in the past")
+                .isEqualTo(200);
+        WIREMOCK.verify(1, postRequestedFor(urlEqualTo("/v1/notifications/verify-webhook-signature")));
+    }
+
+    @Test
+    void anUnknownConnectionAndAConnectionWithoutNotificationsAnswerTheSame404() {
+        PaymentsConfig noHmac = PaymentsTestSupport.adyen();
+        noHmac.setHmacKey(null);
+        PaymentsPlugin plugin = new PaymentsPlugin();
+        plugin.setConnections(Map.of("adyen", noHmac));
+        other = PaymentsTestSupport.engine(plugin);
+        byte[] body = "{}".getBytes(StandardCharsets.UTF_8);
+
+        Response unknown = plugin.notificationHandler().orElseThrow().handle("nope", Map.of(), body);
+        Response unconfigured = plugin.notificationHandler().orElseThrow().handle("adyen", Map.of(), body);
+
+        assertThat(unknown.status()).isEqualTo(404);
+        assertThat(unconfigured).isEqualTo(unknown);
     }
 
     @Test
@@ -533,13 +641,11 @@ class NotificationHandlerTest {
                 new java.util.concurrent.atomic.AtomicReference<>();
         Thread running = new Thread(() -> first.set(mollieFrom(limited, "tr_slow1")));
         running.start();
-        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
-        while (WIREMOCK.getAllServeEvents().isEmpty() && System.nanoTime() < deadline) {
-            Thread.sleep(10);
-        }
-        assertThat(WIREMOCK.getAllServeEvents())
-                .as("the first verification is under way")
-                .hasSize(1);
+        org.awaitility.Awaitility.await()
+                .atMost(java.time.Duration.ofSeconds(10))
+                .untilAsserted(() -> assertThat(WIREMOCK.getAllServeEvents())
+                        .as("the first verification is under way")
+                        .hasSize(1));
 
         long start = System.nanoTime();
         Response refused = mollieFrom(limited, "tr_slow1");

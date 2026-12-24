@@ -15,6 +15,8 @@ import org.operaton.bpm.engine.impl.cfg.CompositeProcessEnginePlugin;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin;
 import org.operaton.bpm.engine.impl.context.Context;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The named connections of one process engine. Validated when constructed (a configuration error stops the engine
@@ -29,6 +31,8 @@ public final class PaymentsRegistry {
 
     /** Largest allowed string variable limit: the width of the text column on every other supported database. */
     public static final int MAX_STRING_VARIABLE_LIMIT = LongText.MAX_STRING_VARIABLE_LIMIT;
+
+    private static final Logger LOG = LoggerFactory.getLogger(PaymentsRegistry.class);
 
     private final Map<String, PaymentsClient> clients = new LinkedHashMap<>();
     private final String defaultConnection;
@@ -77,6 +81,12 @@ public final class PaymentsRegistry {
             // validate and use one private snapshot: the caller's bean stays mutable
             PaymentsConfig snapshot = config.copy();
             snapshot.validate(name);
+            if (snapshot.getTestBaseUrl() != null && !snapshot.getTestBaseUrl().isBlank()) {
+                LOG.warn(
+                        "Payments connection '{}': test-base-url is set, so its calls go to that loopback address and not"
+                                + " to the provider; it is for tests and demos and must never be set in production",
+                        name);
+            }
             clients.put(name, new PaymentsClient(name, snapshot, sleeper, clock));
         });
         if (defaultConnection != null && !defaultConnection.isBlank() && !clients.containsKey(defaultConnection)) {
@@ -130,6 +140,19 @@ public final class PaymentsRegistry {
         }
         throw new PaymentsException("PaymentsPlugin is not registered with process engine '"
                 + configuration.getProcessEngineName() + "': add it to the engine's processEnginePlugins");
+    }
+
+    /** Every payments plugin of the list, also inside composite plugins, in registration order. */
+    static List<PaymentsPlugin> all(List<ProcessEnginePlugin> plugins) {
+        List<PaymentsPlugin> found = new ArrayList<>();
+        for (ProcessEnginePlugin plugin : plugins) {
+            if (plugin instanceof PaymentsPlugin own) {
+                found.add(own);
+            } else if (plugin instanceof CompositeProcessEnginePlugin composite) {
+                found.addAll(all(composite.getPlugins()));
+            }
+        }
+        return found;
     }
 
     /** Finds the plugin, also inside the composite plugin that Spring Boot wraps plugins in. */

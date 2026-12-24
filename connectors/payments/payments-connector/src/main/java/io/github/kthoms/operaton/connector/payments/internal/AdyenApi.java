@@ -312,14 +312,14 @@ public final class AdyenApi implements PaymentApi {
             Map<String, Object> amount = Doc.requiredObject(context, request, "amount");
             data = String.join(
                     ":",
-                    escape(Doc.requiredText(context, request, "pspReference")),
-                    escape(orEmpty(Doc.text(context, request, "originalReference"))),
-                    escape(Doc.requiredText(context, request, "merchantAccountCode")),
-                    escape(Doc.requiredText(context, request, "merchantReference")),
-                    escape(Doc.requiredText(context, amount, "value")),
-                    escape(Doc.requiredText(context, amount, "currency")),
-                    escape(Doc.requiredText(context, request, "eventCode")),
-                    escape(Doc.requiredText(context, request, "success")));
+                    Doc.requiredText(context, request, "pspReference"),
+                    orEmpty(Doc.text(context, request, "originalReference")),
+                    Doc.requiredText(context, request, "merchantAccountCode"),
+                    Doc.requiredText(context, request, "merchantReference"),
+                    Doc.requiredText(context, amount, "value"),
+                    Doc.requiredText(context, amount, "currency"),
+                    Doc.requiredText(context, request, "eventCode"),
+                    Doc.requiredText(context, request, "success"));
         } catch (PaymentsException e) {
             throw new NotificationRejectedException(401, "A notification item cannot be verified: " + e.getMessage());
         }
@@ -334,11 +334,6 @@ public final class AdyenApi implements PaymentApi {
         if (!MessageDigest.isEqual(expected, signature.getBytes(StandardCharsets.UTF_8))) {
             throw new NotificationRejectedException(401, "The signature of a notification item does not verify");
         }
-    }
-
-    /** The escaping Adyen applies to every signed field: {@code \} becomes {@code \\} and {@code :} becomes {@code \:}. */
-    private static String escape(String value) {
-        return value.replace("\\", "\\\\").replace(":", "\\:");
     }
 
     private static String orEmpty(String value) {

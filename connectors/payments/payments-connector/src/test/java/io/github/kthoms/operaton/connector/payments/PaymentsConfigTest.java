@@ -246,4 +246,40 @@ class PaymentsConfigTest {
         assertThatThrownBy(() -> adyen.validate("c"))
                 .satisfies(e -> assertThat(e.getMessage()).doesNotContain("SECRETVALUE"));
     }
+
+    @Test
+    void everyConnectionWithATestBaseUrlLogsOneWarnAtStartThatNamesItAndHoldsNoSecret() {
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(PaymentsRegistry.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            PaymentsConfig production = PaymentsTestSupport.mollie();
+            production.setTestBaseUrl(null);
+            Map<String, PaymentsConfig> connections = new java.util.LinkedHashMap<>();
+            connections.put("adyen", PaymentsTestSupport.adyen());
+            connections.put("mollie", production);
+            connections.put("paypal", PaymentsTestSupport.paypal());
+
+            new PaymentsRegistry(connections, null);
+
+            assertThat(appender.list)
+                    .extracting(e -> e.getLevel() + " " + e.getFormattedMessage())
+                    .hasSize(2)
+                    .allSatisfy(line -> assertThat(line)
+                            .startsWith("WARN Payments connection '")
+                            .contains("test-base-url is set")
+                            .doesNotContain(PaymentsTestSupport.base())
+                            .doesNotContain(PaymentsTestSupport.ADYEN_KEY)
+                            .doesNotContain(PaymentsTestSupport.ADYEN_HMAC)
+                            .doesNotContain(PaymentsTestSupport.PAYPAL_SECRET));
+            assertThat(appender.list)
+                    .extracting(e -> e.getFormattedMessage().split("'")[1])
+                    .containsExactly("adyen", "paypal");
+        } finally {
+            logger.detachAppender(appender);
+        }
+    }
 }

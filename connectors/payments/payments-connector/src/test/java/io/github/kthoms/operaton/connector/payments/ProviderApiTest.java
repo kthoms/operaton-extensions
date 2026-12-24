@@ -527,6 +527,44 @@ class ProviderApiTest {
     }
 
     @Test
+    void aCanceledPaymentSelectedByBpmnErrorOnIsABpmnErrorWithTheCodePaymentCanceled() {
+        json(get(urlEqualTo("/v2/payments/tr_6")), 200, "{\"id\":\"tr_6\",\"status\":\"canceled\"}");
+
+        assertThatThrownBy(() ->
+                        run(PaymentsAction.STATUS, "mollie", "paymentId", "tr_6", "bpmnErrorOn", "PAYMENT_CANCELED"))
+                .isInstanceOfSatisfying(
+                        BpmnError.class, e -> assertThat(e.getErrorCode()).isEqualTo("PAYMENT_CANCELED"));
+        // PAYMENT_FAILED alone does not select a canceled payment
+        assertThat(run(PaymentsAction.STATUS, "mollie", "paymentId", "tr_6", "bpmnErrorOn", "PAYMENT_FAILED"))
+                .containsEntry("status", "CANCELED");
+    }
+
+    @Test
+    void aPayPalTokenCallWhoseBodyStallsEndsWithinTheOperationDeadline() {
+        PaymentsConfig paypal = PaymentsTestSupport.paypal();
+        paypal.setRequestTimeout(Duration.ofMillis(400));
+        paypal.setMaxCallDuration(Duration.ofMillis(400));
+        paypal.setMaxOperationDuration(Duration.ofMillis(800));
+        paypal.setMaxRetries(0);
+        PaymentsRegistry slow = new PaymentsRegistry(Map.of("paypal", paypal), null);
+        // the headers arrive at once, the body of the token answer is spread over 20 s
+        WIREMOCK.stubFor(post(urlEqualTo("/v1/oauth2/token"))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withBody("{\"access_token\":\"" + "t".repeat(200) + "\",\"expires_in\":32400}")
+                        .withChunkedDribbleDelay(10, 20_000)));
+        long start = System.nanoTime();
+
+        assertThatThrownBy(() -> PaymentsAction.STATUS.execute(
+                        slow, Map.of("connection", "paypal", "paymentId", "O1"), Set.of()))
+                .isInstanceOf(PaymentsException.class);
+
+        assertThat(Duration.ofNanos(System.nanoTime() - start))
+                .isLessThan(Duration.ofMillis(800).plusSeconds(1));
+        WIREMOCK.verify(0, getRequestedFor(urlEqualTo("/v2/checkout/orders/O1")));
+    }
+
+    @Test
     void anAuthenticationFailureIsNeverABpmnError() {
         json(get(urlEqualTo("/v2/payments/tr_1")), 401, "{\"status\":401,\"title\":\"Unauthorized Request\"}");
 
