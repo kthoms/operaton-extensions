@@ -7,7 +7,6 @@ import java.util.Map;
 
 /** A message correlated to no or to several executions; the messages are Operaton's for the same arguments. */
 public class MismatchingMessageCorrelationException extends ProcessEngineException {
-
     public MismatchingMessageCorrelationException(String message) {
         super(message);
     }

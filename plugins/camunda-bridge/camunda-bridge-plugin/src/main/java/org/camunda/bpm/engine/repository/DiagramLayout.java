@@ -4,5 +4,51 @@
 package org.camunda.bpm.engine.repository;
 
 import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 
-public class DiagramLayout implements Serializable {}
+/** The layout of a diagram: its elements by id (a plain data holder, as in Camunda 7). */
+public class DiagramLayout implements Serializable {
+    private static final long serialVersionUID = 1L;
+
+    private Map<String, DiagramElement> elements;
+
+    public DiagramLayout(Map<String, DiagramElement> elements) {
+        this.elements = elements;
+    }
+
+    public DiagramNode getNode(String id) {
+        DiagramElement element = elements.get(id);
+        if (element instanceof DiagramNode node) {
+            return node;
+        }
+        return null;
+    }
+
+    public DiagramEdge getEdge(String id) {
+        DiagramElement element = elements.get(id);
+        if (element instanceof DiagramEdge edge) {
+            return edge;
+        }
+        return null;
+    }
+
+    public Map<String, DiagramElement> getElements() {
+        return elements;
+    }
+
+    public void setElements(Map<String, DiagramElement> elements) {
+        this.elements = elements;
+    }
+
+    public List<DiagramNode> getNodes() {
+        List<DiagramNode> nodes = new ArrayList<>();
+        for (DiagramElement element : elements.values()) {
+            if (element instanceof DiagramNode node) {
+                nodes.add(node);
+            }
+        }
+        return nodes;
+    }
+}

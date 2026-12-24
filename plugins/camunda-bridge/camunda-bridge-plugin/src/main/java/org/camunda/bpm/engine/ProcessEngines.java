@@ -7,6 +7,8 @@ import io.github.kthoms.operaton.plugin.camundabridge.core.Bridge;
 import io.github.kthoms.operaton.plugin.camundabridge.core.Exceptions;
 import io.github.kthoms.operaton.plugin.camundabridge.core.NotImplemented;
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -16,6 +18,16 @@ import java.util.Map;
  * name Operaton does not know yields {@code null}.
  */
 public abstract class ProcessEngines {
+    protected static boolean isInitialized;
+
+    protected static Map<String, ProcessEngine> processEngines = new HashMap<>();
+
+    protected static Map<String, ProcessEngineInfo> processEngineInfosByName = new HashMap<>();
+
+    protected static Map<String, ProcessEngineInfo> processEngineInfosByResourceUrl = new HashMap<>();
+
+    protected static List<ProcessEngineInfo> processEngineInfos = new ArrayList<>();
+
     public static final String NAME_DEFAULT = "default";
 
     public ProcessEngines() {

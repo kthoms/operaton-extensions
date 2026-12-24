@@ -10,7 +10,6 @@ import org.camunda.bpm.engine.authorization.MissingAuthorization;
 
 /** A user lacks permissions; the messages are Operaton's for the same arguments. */
 public class AuthorizationException extends ProcessEngineException {
-
     protected final String userId;
     protected final List<MissingAuthorization> missingAuthorizations;
     protected String resourceType;

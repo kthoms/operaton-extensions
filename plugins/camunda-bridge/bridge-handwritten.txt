@@ -63,6 +63,7 @@ org.camunda.bpm.engine.impl.UserQueryProperty
 org.camunda.bpm.engine.impl.bpmn.behavior.UserTaskActivityBehavior
 org.camunda.bpm.engine.impl.bpmn.helper.BpmnProperties
 org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener
+org.camunda.bpm.engine.impl.bpmn.parser.ConditionalEventDefinition
 org.camunda.bpm.engine.impl.cfg.AbstractProcessEnginePlugin
 org.camunda.bpm.engine.impl.cfg.CompositeProcessEnginePlugin
 org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl
@@ -92,6 +93,8 @@ org.camunda.bpm.engine.impl.db.ListQueryParameterObject
 org.camunda.bpm.engine.impl.event.CompensationEventHandler
 org.camunda.bpm.engine.impl.identity.IdentityProviderException
 org.camunda.bpm.engine.impl.interceptor.CommandContext
+org.camunda.bpm.engine.impl.interceptor.CommandInvocationContext
+org.camunda.bpm.engine.impl.jobexecutor.JobExecutorContext
 org.camunda.bpm.engine.impl.persistence.entity.AcquirableJobEntity
 org.camunda.bpm.engine.impl.persistence.entity.AuthorizationEntity
 org.camunda.bpm.engine.impl.persistence.entity.AuthorizationManager

@@ -11,7 +11,6 @@ import org.camunda.bpm.engine.query.bridge.QueryPropertyFacade;
  * property, and the bridge converts each one back to Operaton's constant).
  */
 public interface GroupQueryProperty {
-
     QueryProperty GROUP_ID = new QueryPropertyFacade(org.operaton.bpm.engine.impl.GroupQueryProperty.GROUP_ID);
 
     QueryProperty NAME = new QueryPropertyFacade(org.operaton.bpm.engine.impl.GroupQueryProperty.NAME);

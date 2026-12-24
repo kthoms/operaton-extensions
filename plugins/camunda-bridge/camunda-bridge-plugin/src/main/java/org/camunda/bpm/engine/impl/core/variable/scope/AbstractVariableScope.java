@@ -26,7 +26,6 @@ import org.camunda.bpm.engine.variable.value.TypedValue;
  * the engine's variable instances, and the variable instances of a scope in memory serialize nothing.
  */
 public abstract class AbstractVariableScope implements Serializable, VariableScope {
-
     public AbstractVariableScope() {
         super();
     }

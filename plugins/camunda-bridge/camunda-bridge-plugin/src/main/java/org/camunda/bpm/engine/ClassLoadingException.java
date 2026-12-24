@@ -5,7 +5,6 @@ package org.camunda.bpm.engine;
 
 /** A class could not be loaded. */
 public class ClassLoadingException extends ProcessEngineException {
-
     protected String className;
 
     public ClassLoadingException(String className, Throwable cause) {

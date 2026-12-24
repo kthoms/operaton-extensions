@@ -9,7 +9,6 @@ import org.camunda.bpm.engine.variable.value.TypedValue;
 
 /** A variable that lives in memory only: a name and a typed value (the variables of the fakes, which have no engine). */
 public class SimpleVariableInstance implements CoreVariableInstance {
-
     protected String name;
 
     protected TypedValue value;

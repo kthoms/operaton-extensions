@@ -13,12 +13,29 @@ import org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.camunda.bpm.engine.impl.cmmn.entity.runtime.CaseExecutionEntity;
 import org.camunda.bpm.engine.impl.core.instance.CoreExecution;
 import org.camunda.bpm.engine.impl.interceptor.CommandContext;
+import org.camunda.bpm.engine.impl.interceptor.CommandInvocationContext;
+import org.camunda.bpm.engine.impl.jobexecutor.JobExecutorContext;
 import org.camunda.bpm.engine.impl.persistence.entity.ExecutionEntity;
 
 /**
  * Not generated (hand-write them): commandContextThreadLocal (java.lang.ThreadLocal, static, not a compile-time constant), commandInvocationContextThreadLocal (java.lang.ThreadLocal, static, not a compile-time constant), executionContextStackThreadLocal (java.lang.ThreadLocal, static, not a compile-time constant), jobExecutorContextThreadLocal (java.lang.ThreadLocal, static, not a compile-time constant), processApplicationContext (java.lang.ThreadLocal, static, not a compile-time constant), processEngineConfigurationStackThreadLocal (java.lang.ThreadLocal, static, not a compile-time constant).
  */
 public class Context {
+    protected static ThreadLocal<Deque<CommandContext>> commandContextThreadLocal = new ThreadLocal<>();
+
+    protected static ThreadLocal<Deque<CommandInvocationContext>> commandInvocationContextThreadLocal =
+            new ThreadLocal<>();
+
+    protected static ThreadLocal<Deque<ProcessEngineConfigurationImpl>> processEngineConfigurationStackThreadLocal =
+            new ThreadLocal<>();
+
+    protected static ThreadLocal<Deque<CoreExecutionContext<? extends CoreExecution>>>
+            executionContextStackThreadLocal = new ThreadLocal<>();
+
+    protected static ThreadLocal<JobExecutorContext> jobExecutorContextThreadLocal = new ThreadLocal<>();
+
+    protected static ThreadLocal<Deque<ProcessApplicationReference>> processApplicationContext = new ThreadLocal<>();
+
     public Context() {
         throw NotImplemented.of(Context.class, "<init>");
     }
@@ -52,6 +69,22 @@ public class Context {
      * The command context of the running command: the Camunda 7 view of Operaton's (the bridge's
      * {@code CommandContextFacade}); {@code null} outside a command, as in Camunda 7 and Operaton 2.0 and 2.1.
      */
+    public static CommandInvocationContext getCommandInvocationContext() {
+        throw NotImplemented.of(Context.class, "getCommandInvocationContext");
+    }
+
+    public static void setCommandInvocationContext(CommandInvocationContext commandInvocationContext) {
+        throw NotImplemented.of(Context.class, "setCommandInvocationContext");
+    }
+
+    public static JobExecutorContext getJobExecutorContext() {
+        throw NotImplemented.of(Context.class, "getJobExecutorContext");
+    }
+
+    public static void setJobExecutorContext(JobExecutorContext jobExecutorContext) {
+        throw NotImplemented.of(Context.class, "setJobExecutorContext");
+    }
+
     public static CommandContext getCommandContext() {
         org.operaton.bpm.engine.impl.interceptor.CommandContext current;
         try {

@@ -5,7 +5,6 @@ package org.camunda.bpm.engine;
 
 /** A task claimed by someone else; the message is Operaton's for the same arguments. */
 public class TaskAlreadyClaimedException extends ProcessEngineException {
-
     private final String taskId;
     private final String taskAssignee;
 

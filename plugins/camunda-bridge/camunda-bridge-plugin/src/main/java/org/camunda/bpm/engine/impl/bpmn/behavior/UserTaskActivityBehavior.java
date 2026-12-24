@@ -15,7 +15,6 @@ import org.camunda.bpm.engine.impl.task.TaskDefinition;
  * can be cast to it, as extensions do to reach the task definition.
  */
 public class UserTaskActivityBehavior implements ActivityBehavior {
-
     /**
      * The constructor of the bridge facade ({@code UserTaskActivityBehaviorFacade}, the Camunda 7 view of an
      * Operaton user task behaviour): the fields stay unset, the facade overrides every member it backs.

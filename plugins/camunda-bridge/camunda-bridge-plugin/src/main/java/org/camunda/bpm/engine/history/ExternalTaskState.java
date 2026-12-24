@@ -7,7 +7,6 @@ package org.camunda.bpm.engine.history;
  * The states of a ExternalTaskState, with the state codes and names of Operaton's {@code org.operaton.bpm.engine.history.ExternalTaskState} (the same values the engine stores).
  */
 public interface ExternalTaskState {
-
     ExternalTaskState CREATED = new ExternalTaskStateImpl(
             org.operaton.bpm.engine.history.ExternalTaskState.CREATED.getStateCode(),
             org.operaton.bpm.engine.history.ExternalTaskState.CREATED.toString());

@@ -5,7 +5,6 @@ package org.camunda.bpm.engine;
 
 /** The database schema does not match the engine library. */
 public class WrongDbException extends ProcessEngineException {
-
     String libraryVersion;
     String dbVersion;
 

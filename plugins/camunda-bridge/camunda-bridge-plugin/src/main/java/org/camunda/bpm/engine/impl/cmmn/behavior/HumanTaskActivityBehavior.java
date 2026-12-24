@@ -15,7 +15,6 @@ import org.camunda.bpm.engine.impl.task.TaskDefinition;
  * the engine's, never called by an extension: they throw {@code NotImplemented}.
  */
 public class HumanTaskActivityBehavior implements CmmnActivityBehavior {
-
     /**
      * The constructor of the bridge facade ({@code HumanTaskActivityBehaviorFacade}, the Camunda 7 view of an
      * Operaton human task behaviour): the fields stay unset, the facade overrides every member it backs.

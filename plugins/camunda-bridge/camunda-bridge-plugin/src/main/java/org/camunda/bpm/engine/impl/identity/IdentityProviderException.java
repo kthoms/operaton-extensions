@@ -11,7 +11,6 @@ import org.camunda.bpm.engine.ProcessEngineException;
  * and cause.
  */
 public class IdentityProviderException extends ProcessEngineException {
-
     private static final long serialVersionUID = 1L;
 
     public IdentityProviderException(String message) {

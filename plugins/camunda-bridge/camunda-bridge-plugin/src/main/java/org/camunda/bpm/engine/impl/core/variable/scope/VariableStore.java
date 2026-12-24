@@ -20,7 +20,6 @@ import org.camunda.bpm.engine.impl.core.variable.CoreVariableInstance;
  * it has no persistence behind it, so it is always initialized, and its variables keep the order they were added in.
  */
 public class VariableStore<T extends CoreVariableInstance> {
-
     protected Map<String, T> removedVariables = new HashMap<>();
 
     protected Map<String, T> variables = new LinkedHashMap<>();

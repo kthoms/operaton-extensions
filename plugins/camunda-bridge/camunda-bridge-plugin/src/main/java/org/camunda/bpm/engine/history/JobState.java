@@ -7,7 +7,6 @@ package org.camunda.bpm.engine.history;
  * The states of a JobState, with the state codes and names of Operaton's {@code org.operaton.bpm.engine.history.JobState} (the same values the engine stores).
  */
 public interface JobState {
-
     JobState CREATED = new JobStateImpl(
             org.operaton.bpm.engine.history.JobState.CREATED.getStateCode(),
             org.operaton.bpm.engine.history.JobState.CREATED.toString());

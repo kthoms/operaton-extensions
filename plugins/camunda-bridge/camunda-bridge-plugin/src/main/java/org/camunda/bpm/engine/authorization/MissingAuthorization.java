@@ -5,7 +5,6 @@ package org.camunda.bpm.engine.authorization;
 
 /** A permission a user lacks on a resource; its text as Operaton's {@code MissingAuthorization}. */
 public class MissingAuthorization {
-
     private final String permissionName;
     private final String resourceType;
     protected String resourceId;

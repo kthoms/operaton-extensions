@@ -11,7 +11,6 @@ import java.util.Map;
  * are Operaton's (its enum of the same name), so a state means the same on both sides.
  */
 public interface CaseExecutionState {
-
     /** Every state by its code; each constant registers itself on construction. */
     Map<Integer, CaseExecutionState> CASE_EXECUTION_STATES = new HashMap<>();
 

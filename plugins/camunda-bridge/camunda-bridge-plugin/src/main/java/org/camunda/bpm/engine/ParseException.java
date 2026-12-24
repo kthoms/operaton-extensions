@@ -8,7 +8,6 @@ import java.util.List;
 
 /** A deployment resource could not be parsed: its errors and warnings in one resource report. */
 public class ParseException extends ProcessEngineException {
-
     protected List<ResourceReport> resorceReports;
 
     @SuppressWarnings("unchecked")

@@ -4,6 +4,8 @@
 package org.camunda.bpm.engine.impl.bpmn.helper;
 
 import io.github.kthoms.operaton.plugin.camundabridge.core.NotImplemented;
+import java.util.Map;
+import org.camunda.bpm.engine.impl.bpmn.parser.ConditionalEventDefinition;
 import org.camunda.bpm.engine.impl.core.model.PropertyKey;
 import org.camunda.bpm.engine.impl.pvm.process.ActivityImpl;
 
@@ -11,6 +13,20 @@ import org.camunda.bpm.engine.impl.pvm.process.ActivityImpl;
  * Not generated (hand-write them): CAMUNDA_ERROR_EVENT_DEFINITION (org.camunda.bpm.engine.impl.core.model.PropertyListKey, static, not a compile-time constant), CONDITIONAL_EVENT_DEFINITION (org.camunda.bpm.engine.impl.core.model.PropertyKey, static, not a compile-time constant), ERROR_EVENT_DEFINITIONS (org.camunda.bpm.engine.impl.core.model.PropertyListKey, static, not a compile-time constant), ESCALATION_EVENT_DEFINITIONS (org.camunda.bpm.engine.impl.core.model.PropertyListKey, static, not a compile-time constant), EVENT_SUBSCRIPTION_DECLARATIONS (org.camunda.bpm.engine.impl.core.model.PropertyMapKey, static, not a compile-time constant), EXTENSION_PROPERTIES (org.camunda.bpm.engine.impl.core.model.PropertyKey, static, not a compile-time constant), HAS_CONDITIONAL_EVENTS (org.camunda.bpm.engine.impl.core.model.PropertyKey, static, not a compile-time constant), INITIAL_ACTIVITY (org.camunda.bpm.engine.impl.core.model.PropertyKey, static, not a compile-time constant), TIMEOUT_LISTENER_DECLARATIONS (org.camunda.bpm.engine.impl.core.model.PropertyMapKey, static, not a compile-time constant), TIMER_DECLARATIONS (org.camunda.bpm.engine.impl.core.model.PropertyMapKey, static, not a compile-time constant), TRIGGERED_BY_EVENT (org.camunda.bpm.engine.impl.core.model.PropertyKey, static, not a compile-time constant), TYPE (org.camunda.bpm.engine.impl.core.model.PropertyKey, static, not a compile-time constant).
  */
 public class BpmnProperties {
+    public static final PropertyKey<String> TYPE = new PropertyKey<>("type");
+
+    public static final PropertyKey<ActivityImpl> INITIAL_ACTIVITY = new PropertyKey<>("initial");
+
+    public static final PropertyKey<Boolean> TRIGGERED_BY_EVENT = new PropertyKey<>("triggeredByEvent");
+
+    public static final PropertyKey<Boolean> HAS_CONDITIONAL_EVENTS = new PropertyKey<>("hasConditionalEvents");
+
+    public static final PropertyKey<ConditionalEventDefinition> CONDITIONAL_EVENT_DEFINITION =
+            new PropertyKey<>("conditionalEventDefinition");
+
+    public static final PropertyKey<Map<String, String>> EXTENSION_PROPERTIES =
+            new PropertyKey<>("extensionProperties");
+
     /**
      * The compensation boundary event of a compensation handler: the key of Operaton's property of that name, so a
      * Camunda 7 listener reads it from the activity facade's {@code getProperty(name)}.

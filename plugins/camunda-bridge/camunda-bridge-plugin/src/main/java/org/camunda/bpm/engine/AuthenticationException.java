@@ -5,7 +5,6 @@ package org.camunda.bpm.engine;
 
 /** A failed login; the messages are Operaton's for the same arguments. */
 public class AuthenticationException extends ProcessEngineException {
-
     public AuthenticationException(String userId) {
         super(new org.operaton.bpm.engine.AuthenticationException(userId).getMessage());
     }

@@ -7,7 +7,6 @@ import org.camunda.bpm.engine.BadUserRequestException;
 
 /** A migration plan is not valid; the report says why. */
 public class MigrationPlanValidationException extends BadUserRequestException {
-
     protected MigrationPlanValidationReport validationReport;
 
     public MigrationPlanValidationException(String message, MigrationPlanValidationReport validationReport) {

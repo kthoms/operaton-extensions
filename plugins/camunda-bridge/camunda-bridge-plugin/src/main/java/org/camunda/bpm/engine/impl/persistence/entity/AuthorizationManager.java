@@ -5,6 +5,7 @@ package org.camunda.bpm.engine.impl.persistence.entity;
 
 import io.github.kthoms.operaton.plugin.camundabridge.core.FacadeConstruction;
 import io.github.kthoms.operaton.plugin.camundabridge.core.NotImplemented;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -29,6 +30,8 @@ import org.camunda.bpm.engine.impl.persistence.AbstractManager;
  * {@code NotImplemented}.
  */
 public class AuthorizationManager extends AbstractManager {
+    protected static final List<String> EMPTY_LIST = new ArrayList<>();
+
     protected Set<String> availableAuthorizedGroupIds;
 
     protected Boolean isRevokeAuthCheckUsed;

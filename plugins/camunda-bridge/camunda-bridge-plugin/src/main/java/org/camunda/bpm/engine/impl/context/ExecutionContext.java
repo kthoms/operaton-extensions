@@ -15,4 +15,8 @@ public class ExecutionContext extends CoreExecutionContext<ExecutionEntity> {
     protected String getDeploymentId() {
         throw NotImplemented.of(ExecutionContext.class, "getDeploymentId");
     }
+
+    private static <T> T bridgeNotImplemented(String member) {
+        throw NotImplemented.of(ExecutionContext.class, member);
+    }
 }

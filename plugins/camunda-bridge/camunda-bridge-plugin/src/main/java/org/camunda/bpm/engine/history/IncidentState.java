@@ -7,7 +7,6 @@ package org.camunda.bpm.engine.history;
  * The states of a IncidentState, with the state codes and names of Operaton's {@code org.operaton.bpm.engine.history.IncidentState} (the same values the engine stores).
  */
 public interface IncidentState {
-
     IncidentState DEFAULT = new IncidentStateImpl(
             org.operaton.bpm.engine.history.IncidentState.DEFAULT.getStateCode(),
             org.operaton.bpm.engine.history.IncidentState.DEFAULT.toString());

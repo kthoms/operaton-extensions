@@ -11,7 +11,6 @@ import org.camunda.bpm.engine.query.bridge.QueryPropertyFacade;
  * property, and the bridge converts each one back to Operaton's constant).
  */
 public interface UserQueryProperty {
-
     QueryProperty USER_ID = new QueryPropertyFacade(org.operaton.bpm.engine.impl.UserQueryProperty.USER_ID);
 
     QueryProperty FIRST_NAME = new QueryPropertyFacade(org.operaton.bpm.engine.impl.UserQueryProperty.FIRST_NAME);

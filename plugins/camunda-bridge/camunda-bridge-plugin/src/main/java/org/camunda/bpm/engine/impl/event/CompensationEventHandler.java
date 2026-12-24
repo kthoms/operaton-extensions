@@ -15,7 +15,6 @@ import org.camunda.bpm.engine.impl.persistence.entity.EventSubscriptionEntity;
  * Operaton's {@code CompensationEventHandler} with the Operaton subscription and command context behind the facades.
  */
 public class CompensationEventHandler implements EventHandler {
-
     private final org.operaton.bpm.engine.impl.event.CompensationEventHandler operaton =
             new org.operaton.bpm.engine.impl.event.CompensationEventHandler();
 

@@ -89,6 +89,14 @@ public class CommandContext {
         throw NotImplemented.of(CommandContext.class, "executeWithOperationLogPrevented");
     }
 
+    public void close(CommandInvocationContext commandInvocationContext) {
+        throw NotImplemented.of(CommandContext.class, "close");
+    }
+
+    public void closeSessions(CommandInvocationContext commandInvocationContext) {
+        throw NotImplemented.of(CommandContext.class, "closeSessions");
+    }
+
     protected void fireCommandContextClose() {
         throw NotImplemented.of(CommandContext.class, "fireCommandContextClose");
     }

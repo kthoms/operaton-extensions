@@ -22,8 +22,11 @@ import org.camunda.bpm.engine.impl.db.DbEntity;
 import org.camunda.bpm.engine.impl.pvm.PvmProcessDefinition;
 import org.camunda.bpm.engine.impl.pvm.process.ActivityImpl;
 import org.camunda.bpm.engine.impl.pvm.process.ProcessDefinitionImpl;
+import org.camunda.bpm.engine.impl.pvm.process.ScopeImpl;
+import org.camunda.bpm.engine.impl.pvm.process.TransitionImpl;
 import org.camunda.bpm.engine.impl.pvm.runtime.PvmExecutionImpl;
 import org.camunda.bpm.engine.runtime.Execution;
+import org.camunda.bpm.engine.runtime.Incident;
 import org.camunda.bpm.engine.runtime.ProcessInstance;
 import org.camunda.bpm.engine.variable.VariableMap;
 import org.camunda.bpm.model.bpmn.BpmnModelInstance;
@@ -671,5 +674,153 @@ public class ExecutionEntity extends PvmExecutionImpl implements Execution, Proc
 
     public List<ExternalTaskEntity> getExternalTasks() {
         throw NotImplemented.of(ExecutionEntity.class, "getExternalTasks");
+    }
+
+    public PvmExecutionImpl createSubProcessInstance(PvmProcessDefinition processDefinition) {
+        throw NotImplemented.of(ExecutionEntity.class, "createSubProcessInstance");
+    }
+
+    public PvmExecutionImpl createSubProcessInstance(PvmProcessDefinition processDefinition, String businessKey) {
+        throw NotImplemented.of(ExecutionEntity.class, "createSubProcessInstance");
+    }
+
+    public void start() {
+        throw NotImplemented.of(ExecutionEntity.class, "start");
+    }
+
+    public void start(Map<String, Object> variables) {
+        throw NotImplemented.of(ExecutionEntity.class, "start");
+    }
+
+    public void destroy() {
+        throw NotImplemented.of(ExecutionEntity.class, "destroy");
+    }
+
+    public void interrupt(String reason) {
+        throw NotImplemented.of(ExecutionEntity.class, "interrupt");
+    }
+
+    public void end(boolean completeScope) {
+        throw NotImplemented.of(ExecutionEntity.class, "end");
+    }
+
+    public void endCompensation() {
+        throw NotImplemented.of(ExecutionEntity.class, "endCompensation");
+    }
+
+    public boolean tryPruneLastConcurrentChild() {
+        throw NotImplemented.of(ExecutionEntity.class, "tryPruneLastConcurrentChild");
+    }
+
+    public void deleteCascade(String deleteReason) {
+        throw NotImplemented.of(ExecutionEntity.class, "deleteCascade");
+    }
+
+    public void signal(String signalName, Object signalData) {
+        throw NotImplemented.of(ExecutionEntity.class, "signal");
+    }
+
+    public List<? extends PvmExecutionImpl> getNonEventScopeExecutions() {
+        throw NotImplemented.of(ExecutionEntity.class, "getNonEventScopeExecutions");
+    }
+
+    public List<String> findActiveActivityIds() {
+        throw NotImplemented.of(ExecutionEntity.class, "findActiveActivityIds");
+    }
+
+    public void setProcessBusinessKey(String businessKey) {
+        throw NotImplemented.of(ExecutionEntity.class, "setProcessBusinessKey");
+    }
+
+    public void enterActivityInstance() {
+        throw NotImplemented.of(ExecutionEntity.class, "enterActivityInstance");
+    }
+
+    public void leaveActivityInstance() {
+        throw NotImplemented.of(ExecutionEntity.class, "leaveActivityInstance");
+    }
+
+    public String getParentActivityInstanceId() {
+        throw NotImplemented.of(ExecutionEntity.class, "getParentActivityInstanceId");
+    }
+
+    public void setActivityInstanceId(String activityInstanceId) {
+        throw NotImplemented.of(ExecutionEntity.class, "setActivityInstanceId");
+    }
+
+    public String getActivityInstanceId() {
+        throw NotImplemented.of(ExecutionEntity.class, "getActivityInstanceId");
+    }
+
+    public boolean hasChildren() {
+        throw NotImplemented.of(ExecutionEntity.class, "hasChildren");
+    }
+
+    public boolean isScope() {
+        throw NotImplemented.of(ExecutionEntity.class, "isScope");
+    }
+
+    public void setScope(boolean isScope) {
+        throw NotImplemented.of(ExecutionEntity.class, "setScope");
+    }
+
+    public Map<ScopeImpl, PvmExecutionImpl> createActivityExecutionMapping() {
+        throw NotImplemented.of(ExecutionEntity.class, "createActivityExecutionMapping");
+    }
+
+    public void setVariable(String variableName, Object value, String targetActivityId) {
+        throw NotImplemented.of(ExecutionEntity.class, "setVariable");
+    }
+
+    public TransitionImpl getTransition() {
+        throw NotImplemented.of(ExecutionEntity.class, "getTransition");
+    }
+
+    public String getCurrentTransitionId() {
+        throw NotImplemented.of(ExecutionEntity.class, "getCurrentTransitionId");
+    }
+
+    public boolean isConcurrent() {
+        throw NotImplemented.of(ExecutionEntity.class, "isConcurrent");
+    }
+
+    public void setConcurrent(boolean isConcurrent) {
+        throw NotImplemented.of(ExecutionEntity.class, "setConcurrent");
+    }
+
+    public boolean isActive() {
+        throw NotImplemented.of(ExecutionEntity.class, "isActive");
+    }
+
+    public void setActive(boolean isActive) {
+        throw NotImplemented.of(ExecutionEntity.class, "setActive");
+    }
+
+    public void setEnded(boolean isEnded) {
+        throw NotImplemented.of(ExecutionEntity.class, "setEnded");
+    }
+
+    public boolean isCanceled() {
+        throw NotImplemented.of(ExecutionEntity.class, "isCanceled");
+    }
+
+    public boolean isCompleteScope() {
+        throw NotImplemented.of(ExecutionEntity.class, "isCompleteScope");
+    }
+
+    public void setIgnoreAsync(boolean ignoreAsync) {
+        throw NotImplemented.of(ExecutionEntity.class, "setIgnoreAsync");
+    }
+
+    public Incident createIncident(String incidentType, String configuration) {
+        throw NotImplemented.of(ExecutionEntity.class, "createIncident");
+    }
+
+    public Incident createIncident(String incidentType, String configuration, String message) {
+        throw NotImplemented.of(ExecutionEntity.class, "createIncident");
+    }
+
+    public void resolveIncident(String incidentId) {
+        throw NotImplemented.of(ExecutionEntity.class, "resolveIncident");
     }
 }

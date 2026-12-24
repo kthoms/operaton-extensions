@@ -12,7 +12,6 @@ import java.util.concurrent.ConcurrentHashMap;
  * ({@code Direction.findByName(operaton.getName())}), so the two constants keep their identity across the boundary.
  */
 public class Direction {
-
     private static final Map<String, Direction> DIRECTIONS = new ConcurrentHashMap<>();
 
     public static final Direction ASCENDING = new Direction("asc");

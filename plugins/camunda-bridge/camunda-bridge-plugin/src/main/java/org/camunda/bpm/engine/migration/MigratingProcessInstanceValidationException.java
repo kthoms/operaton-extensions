@@ -7,7 +7,6 @@ import org.camunda.bpm.engine.ProcessEngineException;
 
 /** A process instance cannot be migrated; the report says why. */
 public class MigratingProcessInstanceValidationException extends ProcessEngineException {
-
     protected MigratingProcessInstanceValidationReport validationReport;
 
     public MigratingProcessInstanceValidationException(
