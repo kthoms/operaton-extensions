@@ -4,7 +4,7 @@
 id: ftp
 kind: connector
 title: "FTP Connector"
-shortDescription: "Transfer, list, rename and delete files on FTP and FTPS servers from BPMN processes and start processes from files that arrive on a server."
+shortDescription: "Transfers, lists, renames and deletes files on FTP and FTPS servers from BPMN processes and starts or correlates processes from files that arrive on a server."
 icon: "🔌"
 buildSystem: maven
 compatibility: [2.0, 2.1, 2.2]

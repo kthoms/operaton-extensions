@@ -281,4 +281,56 @@ class FtpSessionHostileServerTest {
             }
         }
     }
+
+    private static FtpServerConfig plain(int port) {
+        FtpServerConfig config = new FtpServerConfig();
+        config.setHost("127.0.0.1");
+        config.setPort(port);
+        config.setUsername("u");
+        config.setPassword("p");
+        config.setSecurity(FtpServerConfig.Security.NONE);
+        config.setAllowPlainFtp(true);
+        config.setConnectTimeout(Duration.ofSeconds(5));
+        config.setOperationTimeout(Duration.ofSeconds(5));
+        return config;
+    }
+
+    @Test
+    void aReplyLineWithoutALineEndIsBoundedAndNeverEchoed() throws Exception {
+        String endless = "220 " + "SECRET".repeat(1024 * 1024 / 6);
+        try (ScriptedFtpServer scripted = new ScriptedFtpServer(endless, line -> "500 no\r\n")) {
+            FtpServer server = new FtpServer("scripted", plain(scripted.port()));
+            org.awaitility.Awaitility.await()
+                    .atMost(Duration.ofSeconds(30))
+                    .untilAsserted(() -> assertThatThrownBy(server::open)
+                            .isInstanceOf(FtpConnectorException.class)
+                            .satisfies(e -> {
+                                assertThat(e.getMessage())
+                                        .contains("'scripted'")
+                                        .contains("more than 8192 characters")
+                                        .doesNotContain("SECRET");
+                                assertThat(stackTrace(e)).doesNotContain("SECRET");
+                            }));
+        }
+    }
+
+    @Test
+    void aReplyThatNeverEndsInContinuationLinesIsBoundedAndNeverEchoed() throws Exception {
+        try (ScriptedFtpServer scripted = new ScriptedFtpServer(
+                "220 ready\r\n",
+                line -> line.startsWith("USER") ? "331-SECRET more\r\n".repeat(50_000) : "500 no\r\n")) {
+            FtpServer server = new FtpServer("scripted", plain(scripted.port()));
+            org.awaitility.Awaitility.await()
+                    .atMost(Duration.ofSeconds(30))
+                    .untilAsserted(() -> assertThatThrownBy(server::open)
+                            .isInstanceOf(FtpConnectorException.class)
+                            .satisfies(e -> {
+                                assertThat(e.getMessage())
+                                        .contains("'scripted'")
+                                        .contains("more than 1000 lines")
+                                        .doesNotContain("SECRET");
+                                assertThat(stackTrace(e)).doesNotContain("SECRET");
+                            }));
+        }
+    }
 }

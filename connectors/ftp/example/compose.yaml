@@ -3,9 +3,12 @@
 
 # Local services for running the example: docker compose up -d --wait
 # PostgreSQL and the partner's FTPS server (vsftpd, explicit FTPS on localhost:2121, user partner, folders /inbox
-# /archive /rejected /reports). Before the first start run: ./mvnw -q -pl example compile && java -cp target/classes
-# io.github.kthoms.operaton.connector.ftp.example.DemoSetup (from the example folder), which writes the throwaway
-# certificate, the vsftpd configuration and the partner's folders to target/demo-ftps (nothing secret is checked in).
+# /archive /rejected /reports). From connectors/ftp, before the first start:
+#   ./mvnw install -Dmaven.test.skip
+#   java -cp example/target/classes io.github.kthoms.operaton.connector.ftp.example.DemoSetup
+#   docker compose -f example/compose.yaml up -d --wait
+# DemoSetup writes the throwaway certificate, the vsftpd configuration and the partner's folders to
+# example/target/demo-ftps (nothing secret is checked in).
 services:
   postgres:
     image: postgres:17-alpine
@@ -34,6 +37,10 @@ services:
       - ./target/demo-ftps/cert.pem:/certs/cert.pem:ro
       - ./target/demo-ftps/key.pem:/certs/key.pem:ro
       - ./target/demo-ftps/files:/home/partner
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 21"]
+      interval: 5s
+      retries: 10
     ports:
       - "127.0.0.1:2121:21"
       # passive data connections: the range of vsftpd.conf (DemoSetup), published one to one

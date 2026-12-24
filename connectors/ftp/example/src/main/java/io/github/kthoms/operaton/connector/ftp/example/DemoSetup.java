@@ -23,8 +23,9 @@ import java.util.concurrent.TimeUnit;
  * folders of the partner. Nothing secret is checked in: the key is generated here, with the JDK's own
  * {@code keytool}, into {@code target/demo-ftps}.
  *
- * <p>Run it once before {@code docker compose up}: {@code java -cp target/classes
- * io.github.kthoms.operaton.connector.ftp.example.DemoSetup}.
+ * <p>Run it once before {@code docker compose up}, from {@code connectors/ftp}: {@code java -cp
+ * example/target/classes io.github.kthoms.operaton.connector.ftp.example.DemoSetup} (writes {@code
+ * example/target/demo-ftps}; an argument names another directory).
  */
 public final class DemoSetup {
 
@@ -45,10 +46,14 @@ public final class DemoSetup {
     public record Prepared(Path certificate, Path privateKey, Path trustStore, Path config, Path files) {}
 
     public static void main(String[] args) throws Exception {
-        Path directory = Path.of(args.length > 0 ? args[0] : "target/demo-ftps");
+        // from the extension's root (connectors/ftp) the example's folder is example/, from inside it the current one
+        Path directory = Path.of(
+                args.length > 0
+                        ? args[0]
+                        : Files.isDirectory(Path.of("example")) ? "example/target/demo-ftps" : "target/demo-ftps");
         Prepared written = prepare(directory, 21300, 21309);
         System.out.println("Prepared " + written.certificate().getParent().toAbsolutePath()
-                + ": now run 'docker compose up -d --wait'");
+                + ": now run 'docker compose -f example/compose.yaml up -d --wait' from connectors/ftp");
     }
 
     /**

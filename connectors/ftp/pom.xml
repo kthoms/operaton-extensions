@@ -29,7 +29,7 @@
   </modules>
 
   <properties>
-    <!-- the embedded FTP and FTPS server of the tests and of the example (never shipped with the connector) -->
+    <!-- the embedded FTP and FTPS server of the unit tests (test scope, never shipped) -->
     <mina-ftpserver.version>1.2.1</mina-ftpserver.version>
   </properties>
 

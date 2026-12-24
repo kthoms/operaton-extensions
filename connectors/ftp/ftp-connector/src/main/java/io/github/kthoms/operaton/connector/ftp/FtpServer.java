@@ -71,6 +71,15 @@ public final class FtpServer implements AutoCloseable {
         this.name = name;
         this.config = Objects.requireNonNull(config, "config").copy();
         this.config.validate(name);
+        if (this.config.getSecurity() == FtpServerConfig.Security.NONE) {
+            LOG.warn(
+                    "FTP server '{}': clear-text FTP (allow-plain-ftp): the password and the files travel unencrypted",
+                    name);
+        } else if (!this.config.isVerifyHostname()) {
+            LOG.warn(
+                    "FTP server '{}': verify-hostname is off: any certificate the trust store accepts is accepted for any host",
+                    name);
+        }
         this.trustManager =
                 this.config.getSecurity() == FtpServerConfig.Security.NONE ? null : loadTrustManager(name, this.config);
     }
@@ -254,6 +263,9 @@ public final class FtpServer implements AutoCloseable {
         if (e instanceof SocketTimeoutException) {
             return "timed out";
         }
+        if (e instanceof BoundedControlReader.ControlLimitException) {
+            return e.getMessage();
+        }
         // the class only: the message of a library exception can echo what the server or the caller sent
         return e.getClass().getSimpleName();
     }
@@ -270,7 +282,10 @@ public final class FtpServer implements AutoCloseable {
     }
 
     private static Throwable causeOf(Throwable e, int depth) {
-        if (e == null || depth == 0 || e instanceof MalformedServerReplyException) {
+        if (e == null
+                || depth == 0
+                || e instanceof MalformedServerReplyException
+                || e instanceof BoundedControlReader.ControlLimitException) {
             return null;
         }
         return new SanitizedCause(e, depth);
