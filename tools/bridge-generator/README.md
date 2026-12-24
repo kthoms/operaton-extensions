@@ -46,7 +46,7 @@ generator from the reactor-built jar.
 | `--callbacks <file>` | top-level foreign interfaces the extension implements and the engine calls (`JavaDelegate`, `ExecutionListener`): they get reverse adapters |
 | `--handwritten <file>` | top-level foreign types written by hand: they get a skeleton if their file does not exist yet |
 | `--references <file>` | the foreign members the extensions use (`scan.py` output): the seed of the skeleton closure |
-| `--ignore-references <glob>...` | packages whose references are skipped (a foreign module this run does not cover, such as `org.cibseven.bpm.engine.spring.**`); every skipped owner is listed with its count in `bridge-ignored-references.txt`, with a one-line summary on stderr |
+| `--ignore-references <glob>...` | packages, single classes by binary name, or single members (`owner#name(descriptor)`, exactly as in the references file), whose references are skipped (a foreign module this run does not cover, such as `org.cibseven.bpm.engine.spring.**`; a class whose members the foreign jars no longer have, such as an extension built on an older engine); every skipped owner is listed with its count in `bridge-ignored-references.txt`, with a one-line summary on stderr |
 | `--header <file>` | the file header; it must contain a line starting with `// GENERATED` |
 | `--core-package <pkg>` | the package of the bridge runtime (`Bridge`, `Exceptions`, `NotImplemented`, `Adapter`, `HandwrittenRegistrations`) |
 | `--out <dir>` | the source root written to |

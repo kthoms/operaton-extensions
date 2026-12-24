@@ -42,8 +42,10 @@ extensions:
   - include: connectors/e-invoice/extension.yml
   - include: connectors/edi/extension.yml
   - include: connectors/elasticsearch/extension.yml
+  - include: connectors/ftp/extension.yml
   - include: connectors/gcp-pubsub/extension.yml
   - include: connectors/gcs/extension.yml
+  - include: connectors/git/extension.yml
   - include: connectors/github/extension.yml
   - include: connectors/gitlab/extension.yml
   - include: connectors/google-workspace/extension.yml
@@ -95,6 +97,7 @@ extensions:
   - include: plugins/audit-export/extension.yml
   - include: plugins/bpmn-lint/extension.yml
   - include: plugins/business-calendar/extension.yml
+  - include: plugins/camunda-bridge/extension.yml
   - include: plugins/cibseven-bridge/extension.yml
   - include: plugins/correlation-inbox/extension.yml
   - include: plugins/custom-batch/extension.yml
