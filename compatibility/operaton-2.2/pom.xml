@@ -11,7 +11,7 @@
   <packaging>pom</packaging>
 
   <properties>
-    <operaton.version>2.2.2</operaton.version>
+    <operaton.version>2.2.3</operaton.version>
   </properties>
 
   <dependencyManagement>
