@@ -101,8 +101,8 @@ which declares "The Apache Software License, Version 2.0":
 
 Also used as released, a transitive dependency of camunda-commons-typed-values (not a Camunda artifact):
 
-  org.slf4j:slf4j-api 2.0.20, MIT License, https://www.slf4j.org/license.html (its POM declares no license block; the
-  license is that of the SLF4J project)
+  org.slf4j:slf4j-api 2.0.20, MIT License, Copyright (c) 2004-2022 QOS.ch Sarl,
+  https://github.com/qos-ch/slf4j/blob/v_2.0.20/LICENSE.txt (its POM declares no license block)
 
 Optional third-party dependency (not copied, not pulled in transitively)
 ========================================================================
