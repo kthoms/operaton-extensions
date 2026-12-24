@@ -308,4 +308,44 @@ class QueueConnectionTest {
                     .hasMessageNotContaining("one-too-many");
         }
     }
+
+    @Test
+    void theQueueNameCapHoldsUnderConcurrentFirstUse() throws Exception {
+        try (QueueConnectionRegistry capped = new QueueConnectionRegistry(
+                Map.of("c", AzuriteSupport.config()), null, DeliveryFailureHandler.logging())) {
+            QueueConnection capConnection = capped.connection("c");
+            int threads = 8;
+            int names = QueueConnection.MAX_QUEUES + 64;
+            java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(threads);
+            java.util.concurrent.atomic.AtomicInteger served = new java.util.concurrent.atomic.AtomicInteger();
+            java.util.List<java.util.concurrent.Future<?>> futures = new java.util.ArrayList<>();
+            for (int t = 0; t < threads; t++) {
+                futures.add(pool.submit(() -> {
+                    for (int i = 0; i < names; i++) {
+                        try {
+                            capConnection.asyncClient("race-" + i);
+                            served.incrementAndGet();
+                        } catch (AzureStorageQueueException expected) {
+                            // over the cap
+                        }
+                    }
+                }));
+            }
+            for (java.util.concurrent.Future<?> f : futures) {
+                f.get();
+            }
+            pool.shutdown();
+            // every name is distinct per index, so exactly MAX_QUEUES names are served, however many threads asked
+            java.util.Set<String> ok = new java.util.HashSet<>();
+            for (int i = 0; i < names; i++) {
+                try {
+                    capConnection.asyncClient("race-" + i);
+                    ok.add("race-" + i);
+                } catch (AzureStorageQueueException expected) {
+                    // over the cap
+                }
+            }
+            assertThat(ok).hasSize(QueueConnection.MAX_QUEUES);
+        }
+    }
 }

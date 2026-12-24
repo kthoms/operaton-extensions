@@ -45,8 +45,8 @@ import reactor.core.publisher.Mono;
  * One configured Azure Queue Storage connection: the storage account, the credentials and the client settings from which
  * the clients of the queues are created. Instances are created by {@link QueueConnectionRegistry}.
  *
- * <p>All queue clients of a connection share one HTTP client. Queue clients are cached per queue name and are cheap, but
- * the cache is not bounded: queue names should be a fixed set, not derived from process data. A queue name is checked
+ * <p>All queue clients of a connection share one HTTP client. Queue clients are cached per queue name and are cheap; the
+ * cache is bounded at {@value #MAX_QUEUES} names, because queue names should be a fixed set, not derived from process data. A queue name is checked
  * against the naming rules of the service before a client is created.
  *
  * <p>Every synchronous call has the deadline {@code call-timeout}, the retries of the client included. A failed call is
@@ -76,6 +76,8 @@ public final class QueueConnection implements AutoCloseable {
     /** The most distinct queue names one connection serves; names are a fixed set, not process data. */
     public static final int MAX_QUEUES = 256;
 
+    private final java.util.concurrent.atomic.AtomicInteger queueCount =
+            new java.util.concurrent.atomic.AtomicInteger();
     private volatile boolean closed;
     private final AtomicBoolean closeStarted = new AtomicBoolean();
     /** After-commit sends in flight, with the failure each is completed with when closing cuts it off. */
@@ -205,17 +207,30 @@ public final class QueueConnection implements AutoCloseable {
             throw new AzureStorageQueueException("Azure Queue Storage connection '" + name + "' is closed");
         }
         QueueNames.check(queue);
-        if (queues.size() >= MAX_QUEUES && !queues.containsKey(queue)) {
+        Clients clients = queues.computeIfAbsent(queue, this::createClientsWithinCap);
+        if (closed) {
+            if (queues.remove(queue, clients)) {
+                queueCount.decrementAndGet();
+            }
+            throw new AzureStorageQueueException("Azure Queue Storage connection '" + name + "' is closed");
+        }
+        return clients;
+    }
+
+    /** Runs inside the map's atomic compute, so concurrent first uses cannot pass the cap. */
+    private Clients createClientsWithinCap(String queue) {
+        if (queueCount.incrementAndGet() > MAX_QUEUES) {
+            queueCount.decrementAndGet();
             throw new AzureStorageQueueException(
                     "Azure Queue Storage connection '" + name + "' already serves " + MAX_QUEUES
                             + " distinct queue names: queue names must be a fixed set, not values from process data");
         }
-        Clients clients = queues.computeIfAbsent(queue, this::createClients);
-        if (closed) {
-            queues.remove(queue, clients);
-            throw new AzureStorageQueueException("Azure Queue Storage connection '" + name + "' is closed");
+        try {
+            return createClients(queue);
+        } catch (RuntimeException e) {
+            queueCount.decrementAndGet();
+            throw e;
         }
-        return clients;
     }
 
     private Clients createClients(String queue) {
@@ -433,13 +448,10 @@ public final class QueueConnection implements AutoCloseable {
         }
     }
 
-    private static boolean isGone(Throwable e) {
+    static boolean isGone(Throwable e) {
         // a 404 QueueNotFound is the queue missing, not the message: that stays a failure
-        int status = Failures.status(e);
         String code = Failures.errorCode(e);
-        if (code == null) {
-            return status == 404;
-        }
+        // a 404 without a code (a proxy, a gateway) is a failure, not a gone message
         return "PopReceiptMismatch".equals(code) || "MessageNotFound".equals(code);
     }
 
@@ -472,6 +484,7 @@ public final class QueueConnection implements AutoCloseable {
         closed = true;
         failPending();
         queues.clear();
+        queueCount.set(0);
     }
 
     /** Waits until no after-commit send is in flight, at most {@code bound}. */

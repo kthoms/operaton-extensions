@@ -246,4 +246,15 @@ class QueueConnectionConfigTest {
         once.setConnectionString("AccountName=a;AccountKey=k;QueueEndpoint=https://a.queue.core.windows.net;");
         check(once);
     }
+
+    @Test
+    void settingsAreReadLikeTheSdkReadsThem() {
+        // trimmed parts, case-sensitive keys: a key in another case is not the setting the SDK uses
+        String cs =
+                " AccountName=a ; queueendpoint=http://evil.example.com;QueueEndpoint = x;  DefaultEndpointsProtocol=https";
+        assertThat(ConnectionStrings.setting(cs, "AccountName")).isEqualTo("a");
+        assertThat(ConnectionStrings.setting(cs, "QueueEndpoint")).isNull();
+        assertThat(ConnectionStrings.setting(cs, "queueendpoint")).isEqualTo("http://evil.example.com");
+        assertThat(ConnectionStrings.setting(cs, "DefaultEndpointsProtocol")).isEqualTo("https");
+    }
 }

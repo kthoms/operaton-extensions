@@ -17,7 +17,8 @@ final class ConnectionStrings {
      */
     static void requireUniqueSettings(String connectionString) {
         java.util.Set<String> seen = new java.util.HashSet<>();
-        for (String part : connectionString.split(";")) {
+        for (String raw : connectionString.split(";")) {
+            String part = raw.trim();
             int equals = part.indexOf('=');
             if (equals > 0 && !seen.add(part.substring(0, equals).trim().toLowerCase(java.util.Locale.ROOT))) {
                 throw new IllegalArgumentException("a setting occurs more than once");
@@ -25,12 +26,18 @@ final class ConnectionStrings {
         }
     }
 
-    /** The value of a setting of the connection string, {@code null} when absent or empty. */
+    /**
+     * The value of a setting of the connection string, {@code null} when absent or empty. Parsed exactly as the Azure
+     * SDK parses it ({@code ConnectionSettings.fromConnectionString} of azure-storage-common 12.36.2: the parts are
+     * trimmed, the key is the text before the first {@code =} and is compared case-sensitively), so the transport
+     * check sees the setting the SDK will use. A key in another case is a different setting for both.
+     */
     static String setting(String connectionString, String name) {
-        for (String part : connectionString.split(";")) {
+        for (String raw : connectionString.split(";")) {
+            String part = raw.trim();
             int equals = part.indexOf('=');
-            if (equals > 0 && part.substring(0, equals).trim().equalsIgnoreCase(name)) {
-                String value = part.substring(equals + 1).trim();
+            if (equals > 0 && part.substring(0, equals).equals(name)) {
+                String value = part.substring(equals + 1);
                 return value.isEmpty() ? null : value;
             }
         }

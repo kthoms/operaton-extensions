@@ -14,6 +14,7 @@ import io.github.kthoms.operaton.connector.azurestoragequeue.EngineSupport;
 import io.github.kthoms.operaton.connector.azurestoragequeue.LinkageDelegate;
 import io.github.kthoms.operaton.connector.azurestoragequeue.LogCapture;
 import io.github.kthoms.operaton.connector.azurestoragequeue.SlowDelegate;
+import io.github.kthoms.operaton.connector.azurestoragequeue.StackOverflowDelegate;
 import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.AfterAll;
@@ -28,6 +29,7 @@ class ConsumerFailureTest {
 
     static final String SLOW = AzuriteSupport.newQueueWithPoison();
     static final String LINKAGE = AzuriteSupport.newQueueWithPoison();
+    static final String OVERFLOW = AzuriteSupport.newQueueWithPoison();
     static final String ROLLBACK = AzuriteSupport.newQueueWithPoison();
     static final String CONCURRENT = AzuriteSupport.newQueueWithPoison();
 
@@ -54,6 +56,14 @@ class ConsumerFailureTest {
                 InboundSubscription.builder("linkage")
                         .queue(LINKAGE)
                         .startProcess("linkage-start")
+                        .businessKey("$.k")
+                        .variable("delivery", "dequeueCount")
+                        .retryBackoff(Duration.ofMillis(300))
+                        .pollInterval(fast)
+                        .build(),
+                InboundSubscription.builder("overflow")
+                        .queue(OVERFLOW)
+                        .startProcess("stack-overflow-start")
                         .businessKey("$.k")
                         .variable("delivery", "dequeueCount")
                         .retryBackoff(Duration.ofMillis(300))
@@ -153,6 +163,26 @@ class ConsumerFailureTest {
                     .singleResult()
                     .getId();
             assertThat(engine.getRuntimeService().getVariable(id, "delivery")).isEqualTo(2L);
+        }
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/stack-overflow-start.bpmn")
+    void aStackOverflowOfADelegateIsLoggedAndThePollerKeepsPolling() {
+        StackOverflowDelegate.CALLS.set(0);
+        try (LogCapture log = LogCapture.ofConnector()) {
+            AzuriteSupport.admin(OVERFLOW).sendMessage("{\"k\":\"overflow-1\"}");
+            await().atMost(Duration.ofSeconds(30)).until(() -> instances("overflow-1") == 1);
+            assertThat(log.has(Level.ERROR, "StackOverflowError")).isTrue();
+            String id = engine.getRuntimeService()
+                    .createProcessInstanceQuery()
+                    .processInstanceBusinessKey("overflow-1")
+                    .singleResult()
+                    .getId();
+            assertThat(engine.getRuntimeService().getVariable(id, "delivery")).isEqualTo(2L);
+            // the polling thread survived: a later message is handled too
+            AzuriteSupport.admin(OVERFLOW).sendMessage("{\"k\":\"overflow-2\"}");
+            await().atMost(Duration.ofSeconds(30)).until(() -> instances("overflow-2") == 1);
         }
     }
 

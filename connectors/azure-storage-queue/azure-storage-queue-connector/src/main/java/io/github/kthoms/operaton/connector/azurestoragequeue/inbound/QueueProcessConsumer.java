@@ -189,10 +189,11 @@ public final class QueueProcessConsumer implements AutoCloseable {
                     process(batch.get(i), receivedAt);
                 } catch (Throwable t) {
                     // the poller must survive anything but a dying JVM; the message comes back by itself
+                    logUnexpected(batch.get(i), t);
                     if (t instanceof VirtualMachineError error) {
+                        // logged first: the polling thread ends, so nothing else would say why
                         throw error;
                     }
-                    logUnexpected(batch.get(i), t);
                 }
             }
         }
@@ -266,7 +267,9 @@ public final class QueueProcessConsumer implements AutoCloseable {
             poison(
                     message,
                     "it was received " + message.dequeueCount() + " times, more than max-dequeue-count ("
-                            + subscription.maxDequeueCount() + ")");
+                            + subscription.maxDequeueCount()
+                            + "); receives that were released unhandled because a batch"
+                            + " was too slow count as well (see the earlier warnings)");
             return;
         }
         String text = message.text() == null ? "" : message.text();
@@ -297,11 +300,12 @@ public final class QueueProcessConsumer implements AutoCloseable {
         } catch (RuntimeException e) {
             engineFailure(message, e);
             return;
-        } catch (LinkageError e) {
-            // a NoSuchMethodError or NoClassDefFoundError of a delegate or of an engine minor mismatch: not the
-            // message's fault, so it is retried like an engine failure, and loud (with its stack) because it repeats
+        } catch (LinkageError | StackOverflowError e) {
+            // a NoSuchMethodError or NoClassDefFoundError of a delegate or of an engine minor mismatch, or a runaway
+            // recursion of a delegate: not the message's fault, so it is retried like an engine failure, and loud (with
+            // its stack) because it repeats. The poller survives; other VirtualMachineErrors (out of memory) end it
             LOG.error(
-                    "The engine call for message {} of queue {} (subscription '{}') failed with the linkage error {}",
+                    "The engine call for message {} of queue {} (subscription '{}') failed with the error {}",
                     message.messageId(),
                     subscription.queue(),
                     subscription.name(),
