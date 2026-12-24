@@ -415,8 +415,8 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
     }
 
     /**
-     * The Operaton configuration this Camunda 7 configuration configures: the host of a hosted configuration (a Camunda
-     *  7 configuration class an extension instantiates, {@link ConfigurationHost}) or the configuration a view
+     * The Operaton configuration this Camunda 7 configuration configures: the host of a hosted configuration (a
+     * Camunda 7 configuration class an extension instantiates, {@link ConfigurationHost}) or the configuration a view
      * stands for; {@code null} for the bridge facade of the core (which overrides every member it backs).
      */
     private final org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl bridgeTarget;

@@ -147,16 +147,19 @@ class CamundaBridgePluginTest {
         bpmnCallbacks.remove("parseCompensateEventDefinition");
         assertThat(plugin.bpmnCallbacks()).isEqualTo(bpmnCallbacks);
         // transformEventListener is declared but never reached: no event listener item handler is registered, in
-        // Camunda
-        //  7 2.2.0's DefaultCmmnElementHandlerRegistry as in Operaton's, so an event listener plan item is skipped
+        // Camunda 7.24's DefaultCmmnElementHandlerRegistry as in Operaton's, so an event listener plan item is skipped
         java.util.Set<String> cmmnCallbacks =
                 callbackNames(org.camunda.bpm.engine.impl.cmmn.transformer.CmmnTransformListener.class);
         cmmnCallbacks.remove("transformEventListener");
         assertThat(plugin.cmmnCallbacks()).isEqualTo(cmmnCallbacks);
-        // a plan model without an id crosses by its place in the document
+        // a plan model without an id crosses by its place in the document; the recorder is registered before and
+        // after the engine's own listeners, so each plan model is seen twice
         assertThat(plugin.casePlanModels())
                 .containsExactlyInAnyOrder(
-                        "Claim plan id=claimPlan in claim", "Plan without an id id=null in unnamedPlan");
+                        "Claim plan id=claimPlan in claim",
+                        "Claim plan id=claimPlan in claim",
+                        "Plan without an id id=null in unnamedPlan",
+                        "Plan without an id id=null in unnamedPlan");
 
         // the process and the case run exactly as on an engine without the bridge
         ProcessEngine plain = build(BridgeEngines.configuration("callbacksPlain", null, Map.of()));

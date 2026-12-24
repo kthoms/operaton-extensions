@@ -40,8 +40,8 @@ public final class CompositeProcessEnginePluginFacade extends CompositeProcessEn
     }
 
     /**
-     * The plugins, unmodifiable, each converted, with the bridge plugin replaced by its Camunda 7 plugins: the list Camunda
-     *  7 code would see if those plugins were beans of a Camunda 7 Spring Boot application, which runs its plugin
+     * The plugins, unmodifiable, each converted, with the bridge plugin replaced by its Camunda 7 plugins: the list
+     * Camunda 7 code would see if those plugins were beans of a Camunda 7 Spring Boot application, which runs its plugin
      * beans as one composite. A snapshot of the Operaton composite's list at the call; plugins are added with
      * {@link #addProcessEnginePlugins}.
      */

@@ -18,14 +18,19 @@ import java.util.Map;
  * name Operaton does not know yields {@code null}.
  */
 public abstract class ProcessEngines {
+    /** Declared as in Camunda 7.24; unused: the registry is Operaton's {@code ProcessEngines}, behind the static methods. */
     protected static boolean isInitialized;
 
+    /** Declared as in Camunda 7.24; unused: the registry is Operaton's {@code ProcessEngines}, behind the static methods. */
     protected static Map<String, ProcessEngine> processEngines = new HashMap<>();
 
+    /** Declared as in Camunda 7.24; unused: the registry is Operaton's {@code ProcessEngines}, behind the static methods. */
     protected static Map<String, ProcessEngineInfo> processEngineInfosByName = new HashMap<>();
 
+    /** Declared as in Camunda 7.24; unused: the registry is Operaton's {@code ProcessEngines}, behind the static methods. */
     protected static Map<String, ProcessEngineInfo> processEngineInfosByResourceUrl = new HashMap<>();
 
+    /** Declared as in Camunda 7.24; unused: the registry is Operaton's {@code ProcessEngines}, behind the static methods. */
     protected static List<ProcessEngineInfo> processEngineInfos = new ArrayList<>();
 
     public static final String NAME_DEFAULT = "default";

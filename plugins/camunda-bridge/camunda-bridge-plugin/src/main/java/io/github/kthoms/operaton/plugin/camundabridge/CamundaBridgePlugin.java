@@ -33,8 +33,8 @@ import org.slf4j.LoggerFactory;
  * <p>Add it to the engine's plugin list and give it the Camunda 7 plugins ({@link #setForeignPlugins}). At
  * {@code preInit} it registers the parse and transform listeners that swap Camunda 7 delegates in deployed processes
  * and cases, then runs each Camunda 7 plugin's {@code preInit} with the Camunda 7 view of the configuration; at
- * {@code postInit} it lets method expressions pass Operaton objects to Camunda 7-typed parameters, registers the Camunda
- *  7 connectors in Operaton's connector registry (with the bridge's connect module on the class path), then runs each
+ * {@code postInit} it lets method expressions pass Operaton objects to Camunda 7-typed parameters, registers the
+ * Camunda 7 connectors in Operaton's connector registry (with the bridge's connect module on the class path), then runs each
  * plugin's {@code postInit}; at {@code postProcessEngineBuild} each plugin gets the Camunda 7 view of the engine.
  *
  * <p>The plugin instance keeps no per-engine state: one instance may serve several engines, and several instances

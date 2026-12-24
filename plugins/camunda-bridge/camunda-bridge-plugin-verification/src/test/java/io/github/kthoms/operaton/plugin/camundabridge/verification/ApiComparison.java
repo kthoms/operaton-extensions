@@ -50,6 +50,10 @@ final class ApiComparison {
     private static final Path NAME_MAP = Path.of("..", "bridge-name-map.txt");
 
     private final Set<String> omitted = new LinkedHashSet<>();
+    /** The members {@link #missingInBridge} found required, whether the bridge has them or not (for the tests' pins). */
+    private int requiredMembersChecked;
+    /** The types {@link #missingInBridge} compared. */
+    private int typesCompared;
     /** Per type named in foreign-references.txt: the members the extensions reference ({@code name+desc}, {@code FIELD n:d}). */
     private final java.util.Map<String, Set<String>> referenced = new java.util.TreeMap<>();
 
@@ -80,7 +84,7 @@ final class ApiComparison {
             Set<String> members = referenced.computeIfAbsent(owner, k -> new TreeSet<>());
             if (hash >= 0) {
                 String member = entry.substring(hash + 1);
-                members.add(member.startsWith("FIELD ") ? member : member);
+                members.add(member);
             }
         }
         for (String line : Files.readAllLines(NAME_MAP, StandardCharsets.UTF_8)) {
@@ -208,14 +212,25 @@ final class ApiComparison {
         members(bridge).forEach(m -> have.add(m.key() + "|" + m.isStatic()));
         inherited(bridge, ApiComparison.this::bridgeQuietly).forEach(m -> have.add(m.key() + "|" + m.isStatic()));
         List<String> missing = new ArrayList<>();
+        typesCompared++;
         for (Member m : members(foreign)) {
-            if (!have.contains(m.key() + "|" + m.isStatic())
-                    && !omitted.contains(m.display())
-                    && required(foreign, m)) {
+            if (omitted.contains(m.display()) || !required(foreign, m)) {
+                continue;
+            }
+            requiredMembersChecked++;
+            if (!have.contains(m.key() + "|" + m.isStatic())) {
                 missing.add(m.display() + (m.isStatic() ? " [static]" : ""));
             }
         }
         return missing;
+    }
+
+    int requiredMembersChecked() {
+        return requiredMembersChecked;
+    }
+
+    int typesCompared() {
+        return typesCompared;
     }
 
     /**
@@ -224,14 +239,17 @@ final class ApiComparison {
      * named there (the generator's "referenced" level) and the member's signature uses only types the bridge has
      * (the JDK, the bridge's own foreign types and the standalone libraries). A hand-written type that no extension
      * names is declared with the members it needs for its subtypes and callers, no more.
+     *
+     * <p>A signature that names a type outside the JDK and outside the Camunda jars (an slf4j or Log4j logger, a JUnit
+     * or Spring or MyBatis type) is not "known": such a member is required only when an extension references it
+     * (for example {@code ProcessEngineExtension#LOG}, {@code ProcessEngineRule(TestWatcher)} members).
      */
     private boolean required(ClassNode foreign, Member m) {
         Set<String> refs = referenced.get(dotted(foreign.name));
         if (refs == null) {
             return false;
         }
-        String key = m.key().startsWith("FIELD ") ? "FIELD " + m.key().substring(6) : m.key();
-        if (refs.contains(key.startsWith("FIELD ") ? key : key)) {
+        if (refs.contains(m.key())) {
             return true;
         }
         String desc = m.key().startsWith("FIELD ")
@@ -260,8 +278,17 @@ final class ApiComparison {
     private boolean knownType(String internal) {
         return known.computeIfAbsent(internal, name -> {
             try {
-                if (name.startsWith("org/camunda/") && bridgeQuietly(name) != null) {
-                    return true;
+                try {
+                    if (name.startsWith("org/camunda/") && bridgeQuietly(name) != null) {
+                        return true;
+                    }
+                } catch (IllegalStateException alsoOnTheClassPath) {
+                    if (alsoOnTheClassPath.getMessage() == null
+                            || !alsoOnTheClassPath.getMessage().contains("is also on the class path outside")) {
+                        throw alsoOnTheClassPath;
+                    }
+                    return true; // a standalone library (typed values, spin, connect): released as is, on the class
+                    // path
                 }
                 // a standalone library the bridge leaves on the class path as released (not the engine API itself)
                 return name.startsWith("org/camunda/") && foreignQuietly(name) != null && !isEngineJarType(name);

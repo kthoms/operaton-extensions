@@ -17,8 +17,8 @@ import org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.camunda.bpm.engine.impl.cfg.ProcessEnginePlugin;
 
 /**
- * The Camunda 7 view of the bridge plugin in the engine's plugin list ({@code getProcessEnginePlugins()} of the Camunda
- *  7 configuration): a composite of the Camunda 7 plugins the bridge runs, as Camunda 7 code that looks for its
+ * The Camunda 7 view of the bridge plugin in the engine's plugin list ({@code getProcessEnginePlugins()} of the
+ * Camunda 7 configuration): a composite of the Camunda 7 plugins the bridge runs, as Camunda 7 code that looks for its
  * own plugin in the engine's plugins expects (the reactor's {@code CamundaReactor.eventBus(engine)} searches the
  * plugins and the plugins of each {@code CompositeProcessEnginePlugin}). The plugins are read-only here: they are
  * configured on the bridge plugin ({@code CamundaBridgePlugin#setForeignPlugins}, or as beans with the starter).

@@ -43,7 +43,9 @@ import org.junit.runners.model.Statement;
  */
 public class ProcessEngineRule extends TestWatcher implements ProcessEngineServices {
     protected String configurationResource;
+    /** Declared as in Camunda 7.24 (its constructor sets it); the bridge reads {@code configurationResource} only. */
     protected String configurationResourceCompat;
+
     protected String deploymentId;
     protected List<String> additionalDeployments = new ArrayList<>();
     protected boolean ensureCleanAfterTest;

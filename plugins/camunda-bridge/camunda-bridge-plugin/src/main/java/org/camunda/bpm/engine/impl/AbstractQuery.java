@@ -27,8 +27,8 @@ import org.camunda.bpm.engine.query.QueryProperty;
  * {@code desc}, {@code direction}; the orderings and the paging are {@link ListQueryParameterObject}'s, as in Camunda
  *  7); and
  * running the query: {@code list}, {@code listPage}, {@code count} and {@code singleResult} execute the query as a
- * command on its {@link CommandExecutor} (the bridge's facade over Operaton's, which hands {@link #execute} the Camunda
- *  7 view of Operaton's command context), or, without one, in the current command
+ * command on its {@link CommandExecutor} (the bridge's facade over Operaton's, which hands {@link #execute} the
+ * Camunda 7 view of Operaton's command context), or, without one, in the current command
  * ({@link Context#getCommandContext()}), as in Camunda 7. The maximum results limit of the engine
  * ({@code queryMaxResultsLimit}) applies as in Camunda 7: to a list started outside a command.
  *

@@ -21,19 +21,25 @@ import org.camunda.bpm.engine.impl.persistence.entity.ExecutionEntity;
  * Not generated (hand-write them): commandContextThreadLocal (java.lang.ThreadLocal, static, not a compile-time constant), commandInvocationContextThreadLocal (java.lang.ThreadLocal, static, not a compile-time constant), executionContextStackThreadLocal (java.lang.ThreadLocal, static, not a compile-time constant), jobExecutorContextThreadLocal (java.lang.ThreadLocal, static, not a compile-time constant), processApplicationContext (java.lang.ThreadLocal, static, not a compile-time constant), processEngineConfigurationStackThreadLocal (java.lang.ThreadLocal, static, not a compile-time constant).
  */
 public class Context {
+    /** Declared as in Camunda 7.24; unused: the context is Operaton's, read through the static accessors. */
     protected static ThreadLocal<Deque<CommandContext>> commandContextThreadLocal = new ThreadLocal<>();
 
+    /** Declared as in Camunda 7.24; unused: the context is Operaton's, read through the static accessors. */
     protected static ThreadLocal<Deque<CommandInvocationContext>> commandInvocationContextThreadLocal =
             new ThreadLocal<>();
 
+    /** Declared as in Camunda 7.24; unused: the context is Operaton's, read through the static accessors. */
     protected static ThreadLocal<Deque<ProcessEngineConfigurationImpl>> processEngineConfigurationStackThreadLocal =
             new ThreadLocal<>();
 
+    /** Declared as in Camunda 7.24; unused: the context is Operaton's, read through the static accessors. */
     protected static ThreadLocal<Deque<CoreExecutionContext<? extends CoreExecution>>>
             executionContextStackThreadLocal = new ThreadLocal<>();
 
+    /** Declared as in Camunda 7.24; unused: the context is Operaton's, read through the static accessors. */
     protected static ThreadLocal<JobExecutorContext> jobExecutorContextThreadLocal = new ThreadLocal<>();
 
+    /** Declared as in Camunda 7.24; unused: the context is Operaton's, read through the static accessors. */
     protected static ThreadLocal<Deque<ProcessApplicationReference>> processApplicationContext = new ThreadLocal<>();
 
     public Context() {

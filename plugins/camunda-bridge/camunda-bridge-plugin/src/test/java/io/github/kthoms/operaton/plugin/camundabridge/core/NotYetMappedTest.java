@@ -123,10 +123,10 @@ class NotYetMappedTest {
      * A request for {@code Object} (an untyped slot, such as the arguments of {@code handleEvent}) of an Operaton
      * execution entity gets the own-type-only {@code ExecutionEntityFacade}: the interface mappings of
      * {@code DelegateExecution} and {@code ProcessInstance} both apply and neither is more specific, so without it the
-     * conversion fails as ambiguous. The facade is a Camunda 7 {@code ExecutionEntity} as the bridge declares it (as in
-     * Camunda 7.24, through {@code PvmExecutionImpl} and {@code ActivityExecution} it is a {@code DelegateExecution}
-     * too: CIB seven's {@code ExecutionEntity} was not), backs its engine services and fails loudly on every other
-     * member.
+     * conversion fails as ambiguous. The facade is a Camunda 7 {@code ExecutionEntity} as the bridge declares it (also a
+     * {@code DelegateExecution}, as in CIB seven 2.2 and Camunda 7.24: the bridge's skeleton had dropped the
+     * supertypes), backs the {@code DelegateExecution} members and the engine services through the wrapped execution,
+     * and fails loudly on every other member.
      */
     @Test
     void anUntypedRequestOfAnExecutionEntityGetsTheOwnTypeOnlyFacade() {
@@ -140,9 +140,35 @@ class NotYetMappedTest {
                 .isInstanceOf(org.camunda.bpm.engine.delegate.DelegateExecution.class)
                 .isSameAs(Bridge.toForeign(
                         execution, org.camunda.bpm.engine.impl.persistence.entity.ExecutionEntity.class));
-        assertThatThrownBy(((org.camunda.bpm.engine.impl.persistence.entity.ExecutionEntity) untyped)::getId)
+        // a member outside DelegateExecution (its engine services excepted) still fails loudly
+        assertThatThrownBy(
+                        ((org.camunda.bpm.engine.impl.persistence.entity.ExecutionEntity) untyped)::getSuperExecutionId)
                 .isInstanceOf(UnsupportedOperationException.class)
-                .hasMessage("not implemented in the Camunda 7 bridge: CoreExecution#getId");
+                .hasMessage("not implemented in the Camunda 7 bridge: ExecutionEntity#getSuperExecutionId");
+    }
+
+    /**
+     * An execution entity seen from a foreign callback (as {@code Context.getBpmnExecutionContext().getExecution()}
+     * returns it) backs the {@code DelegateExecution} members through the wrapped Operaton execution.
+     */
+    @Test
+    void anExecutionEntityBacksTheDelegateExecutionMembers() {
+        org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity execution =
+                mock(org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity.class);
+        org.mockito.Mockito.when(execution.getId()).thenReturn("e1");
+        org.mockito.Mockito.when(execution.getProcessInstanceId()).thenReturn("pi1");
+        org.mockito.Mockito.when(execution.getVariable("answer")).thenReturn(42);
+
+        org.camunda.bpm.engine.impl.persistence.entity.ExecutionEntity foreign =
+                Bridge.toForeign(execution, org.camunda.bpm.engine.impl.persistence.entity.ExecutionEntity.class);
+
+        assertThat(foreign.getId()).isEqualTo("e1");
+        assertThat(foreign.getProcessInstanceId()).isEqualTo("pi1");
+        assertThat(foreign.getVariable("answer")).isEqualTo(42);
+        foreign.setVariable("seen", "yes");
+        org.mockito.Mockito.verify(execution).setVariable("seen", "yes");
+        org.mockito.Mockito.when(execution.getProcessInstance()).thenReturn(execution);
+        assertThat(foreign.getProcessInstance()).isSameAs(foreign);
     }
 
     /** A type that got its real mapping while still listed fails registration, naming the stale entry. */

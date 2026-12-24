@@ -40,8 +40,8 @@ import org.operaton.bpm.engine.impl.util.xml.Element;
  *
  * <ul>
  *   <li>A class delegate ({@code ClassDelegateActivityBehavior}, {@code ClassDelegateExecutionListener},
- *       {@code ClassDelegateTaskListener}) is replaced only when its class loads at deployment and implements a Camunda
- *        7 callback of that place; Operaton delegates, and classes that cannot be loaded, stay untouched.
+ *       {@code ClassDelegateTaskListener}) is replaced only when its class loads at deployment and implements a
+ * Camunda 7 callback of that place; Operaton delegates, and classes that cannot be loaded, stay untouched.
  *   <li>A delegate expression ({@code ServiceTaskDelegateExpressionActivityBehavior},
  *       {@code DelegateExpressionExecutionListener}, {@code DelegateExpressionTaskListener}) is rebuilt from the parsed
  *       element around a {@link ForeignDelegateExpression}: the result is known only at run time, so every element

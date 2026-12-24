@@ -17,7 +17,8 @@ import org.camunda.bpm.engine.impl.cmmn.transformer.CmmnTransformListener;
 
 /**
  * A Camunda 7 plugin that installs, before and after the engine's own, a no-op {@code AbstractBpmnParseListener}
- * (as an extension that overrides nothing would) and a recording listener of each kind: a proxy of the Camunda 7 interface that records the name of every callback it receives and does
+ * (as an extension that overrides nothing would) and a recording listener of each kind (the CMMN one before and after
+ * the engine's own): a proxy of the Camunda 7 interface that records the name of every callback it receives and does
  * nothing else. Each callback crosses the bridge with all its arguments converted.
  */
 public class CallbackRecordingPlugin extends AbstractProcessEnginePlugin {
@@ -69,6 +70,8 @@ public class CallbackRecordingPlugin extends AbstractProcessEnginePlugin {
             postCmmn = new ArrayList<>();
             configuration.setCustomPostCmmnTransformListeners(postCmmn);
         }
+        // the same recorder after the engine's own listeners: the post-transform crossing is exercised too
+        postCmmn.add(cmmnRecorder);
     }
 
     private static Object record(Set<String> callbacks, java.lang.reflect.Method method, Object proxy, Object[] args) {

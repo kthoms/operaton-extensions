@@ -22,8 +22,19 @@ import org.objectweb.asm.tree.ClassNode;
  * in both directions: what Camunda declares and the bridge lacks is a {@code NoSuchMethodError} in a running engine;
  * what the bridge declares and Camunda lacks is a member that Camunda 7.24 code never had (for example one that
  * survived the port from CIB seven).
+ *
+ * <p>{@code everyCamundaMemberExists} checks the members the generator's closure rule requires, not every Camunda
+ * member: the members {@code foreign-references.txt} names, and, for a type named there, the members whose signature
+ * uses only types the bridge declares (see {@code ApiComparison#required}). A member nobody references and whose type
+ * the bridge does not declare is not part of the claim. The pinned counts below fail the test when the compared set
+ * shrinks (a type or reference silently dropped) as well as when it grows without the pin being updated.
  */
 class PortedTypesMatchCamundaApiTest {
+
+    /** Pinned: the types and members {@code everyCamundaMemberExists} compares (a fresh count after each change). */
+    private static final int TYPES_COMPARED = 111;
+
+    private static final int REQUIRED_MEMBERS_CHECKED = 2475;
 
     private static ApiComparison api;
     private static List<String> types;
@@ -35,6 +46,7 @@ class PortedTypesMatchCamundaApiTest {
         all.addAll(ApiComparison.sourceTypes(
                 Path.of("..", "camunda-bridge-plugin", "src", "main", "java"), "org.camunda.bpm.engine.test"));
         types = List.copyOf(all);
+        assertThat(types).as("the hand-written types of the comparison").isNotEmpty();
     }
 
     @AfterAll
@@ -57,6 +69,10 @@ class PortedTypesMatchCamundaApiTest {
         assertThat(problems)
                 .as("%d hand-written types compared with the Camunda 7.24 jars", types.size())
                 .isEmpty();
+        assertThat(api.typesCompared()).as("types fully compared").isEqualTo(TYPES_COMPARED);
+        assertThat(api.requiredMembersChecked())
+                .as("referenced or closure-required members checked")
+                .isEqualTo(REQUIRED_MEMBERS_CHECKED);
     }
 
     @Test
@@ -88,7 +104,9 @@ class PortedTypesMatchCamundaApiTest {
                 }
             }
         }
-        assertThat(problems).isEmpty();
+        assertThat(problems)
+                .as("Camunda supertypes the bridge types lack, over %d types", types.size())
+                .isEmpty();
     }
 
     private static ClassNode foreign(String type, List<String> problems) throws IOException {

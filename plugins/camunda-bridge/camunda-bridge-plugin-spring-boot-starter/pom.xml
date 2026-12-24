@@ -86,4 +86,27 @@
       <scope>test</scope>
     </dependency>
   </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>com.diffplug.spotless</groupId>
+        <artifactId>spotless-maven-plugin</artifactId>
+        <configuration>
+          <java>
+            <!-- the CIB seven attribution header of a file with carried-over bodies is one line, longer than the
+                 formatter's 120 columns: rejoin the line palantir wraps (palantir repeated here so it runs first) -->
+            <palantirJavaFormat>
+              <version>${palantir-java-format.version}</version>
+            </palantirJavaFormat>
+            <replaceRegex>
+              <name>bridge-header-one-line</name>
+              <searchRegex>(// Copyright Camunda Services GmbH and CIB seven contributors; modifications for Operaton by the operaton-extensions)\n// (authors\.)</searchRegex>
+              <replacement>$1 $2</replacement>
+            </replaceRegex>
+          </java>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
 </project>

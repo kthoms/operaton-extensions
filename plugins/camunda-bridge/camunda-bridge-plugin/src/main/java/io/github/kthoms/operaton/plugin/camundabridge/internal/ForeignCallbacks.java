@@ -180,8 +180,8 @@ final class ForeignCallbacks {
     }
 
     /**
-     * Applies the field declarations to a delegate the way Operaton does ({@link ClassDelegateUtil}), converted to Camunda
-     *  7 expressions when the delegate is a Camunda 7 object.
+     * Applies the field declarations to a delegate the way Operaton does ({@link ClassDelegateUtil}), converted to
+     * Camunda 7 expressions when the delegate is a Camunda 7 object.
      */
     static void applyFields(List<FieldDeclaration> fields, Object target) {
         ClassDelegateUtil.applyFieldDeclaration(isForeign(target) ? foreignFields(fields) : fields, target);

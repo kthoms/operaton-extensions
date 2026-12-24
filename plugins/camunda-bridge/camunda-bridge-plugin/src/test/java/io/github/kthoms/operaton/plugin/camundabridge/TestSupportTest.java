@@ -89,4 +89,14 @@ class TestSupportTest {
 
         assertThat(ClockUtil.getCurrentTime()).isCloseTo(new Date(), 5_000);
     }
+
+    /** The engine of a configuration resource is built once: the same resource gives the same engine. */
+    @Test
+    void theSameConfigurationResourceGivesTheSameEngine() {
+        ProcessEngine first = TestSupport.engine("hosted/plugins.cfg.xml");
+        ProcessEngine second = TestSupport.engine("hosted/plugins.cfg.xml");
+
+        assertThat(first.getName()).isEqualTo("cb-hosted-xml-plugins");
+        assertThat(second).isSameAs(first);
+    }
 }

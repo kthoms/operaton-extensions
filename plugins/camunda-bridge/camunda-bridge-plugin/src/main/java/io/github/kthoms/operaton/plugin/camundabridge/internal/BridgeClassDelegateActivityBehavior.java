@@ -15,8 +15,8 @@ import org.operaton.bpm.engine.impl.util.ClassDelegateUtil;
 
 /**
  * {@code camunda:class} on a service-task-like element naming a Camunda 7 {@code JavaDelegate}: Operaton's behaviour
- * with only the instance hook replaced. The delegate is instantiated per execution with its fields injected (as Camunda
- *  7 expressions) and runs as Operaton runs a {@code JavaDelegate}; error propagation, signals and async
+ * with only the instance hook replaced. The delegate is instantiated per execution with its fields injected (as
+ * Camunda 7 expressions) and runs as Operaton runs a {@code JavaDelegate}; error propagation, signals and async
  * continuations stay Operaton's.
  */
 public class BridgeClassDelegateActivityBehavior extends ClassDelegateActivityBehavior {

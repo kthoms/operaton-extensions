@@ -141,7 +141,9 @@ public class ProcessEngineImpl implements ProcessEngine {
         throw NotImplemented.of(ProcessEngineImpl.class, "getTaskService");
     }
 
+    /** Declared as in Camunda 7.24; nothing reads or writes it: the engine is Operaton's, behind the facade. */
     protected ExpressionManager expressionManager;
 
+    /** Declared as in Camunda 7.24; nothing reads or writes it: the engine is Operaton's, behind the facade. */
     protected HistoryLevel historyLevel;
 }
