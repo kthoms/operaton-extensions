@@ -1,0 +1,10 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+io.github.kthoms.operaton.connector.webdav.connector.WebdavPutConnectorProvider
+io.github.kthoms.operaton.connector.webdav.connector.WebdavGetConnectorProvider
+io.github.kthoms.operaton.connector.webdav.connector.WebdavListConnectorProvider
+io.github.kthoms.operaton.connector.webdav.connector.WebdavMkcolConnectorProvider
+io.github.kthoms.operaton.connector.webdav.connector.WebdavMoveConnectorProvider
+io.github.kthoms.operaton.connector.webdav.connector.WebdavCopyConnectorProvider
+io.github.kthoms.operaton.connector.webdav.connector.WebdavDeleteConnectorProvider

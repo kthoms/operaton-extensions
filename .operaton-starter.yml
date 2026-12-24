@@ -92,6 +92,7 @@ extensions:
   - include: connectors/tika/extension.yml
   - include: connectors/twilio/extension.yml
   - include: connectors/vector-store/extension.yml
+  - include: connectors/webdav/extension.yml
   - include: connectors/webhook/extension.yml
   - include: connectors/whatsapp-business/extension.yml
   - include: connectors/zendesk/extension.yml
