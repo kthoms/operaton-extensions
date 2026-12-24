@@ -28,6 +28,7 @@ JDK 21, Docker (PostgreSQL 17 for the engine, Mailpit as the mail server; throwa
 ```bash
 cd plugins/camunda-bridge                             # the extension's root, with its own Maven Wrapper
 docker compose -f example/compose.yaml up -d --wait   # PostgreSQL on 5432, Mailpit: SMTP on 1025, web UI on 8025
+(cd ../.. && ./mvnw -B -ntp -pl tools/bridge-generator -am install)   # once: the shared generator, needed by the build
 ./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
 ./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)

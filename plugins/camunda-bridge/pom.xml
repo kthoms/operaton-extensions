@@ -43,7 +43,7 @@
   </modules>
 
   <properties>
-    <!-- The mirrored Camunda 7 version (CE, tag 7.24.0). Dependabot ignores org.camunda.*: changed only by regenerating and re-verifying -->
+    <!-- The mirrored Camunda 7 version (CE, tag 7.24.0). Dependabot ignores the Camunda groups one by one (.github/dependabot.yml; org.camunda.feel is not ignored): changed only by regenerating and re-verifying -->
     <camunda.version>7.24.0</camunda.version>
     <!-- Set true in the verification modules, which carry the foreign engine on purpose -->
     <camunda.ban.skip>false</camunda.ban.skip>

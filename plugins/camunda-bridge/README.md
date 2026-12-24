@@ -194,9 +194,10 @@ members only. `ProcessDefinitionEntityFacade` serves every `ProcessDefinition` s
 - A Camunda 7 configuration class (`StandaloneInMemProcessEngineConfiguration`, `SpringProcessEngineConfiguration`,
   or an extension's subclass of one) is built over its Operaton counterpart. Backed, through the setters (and so in
   `camunda.cfg.xml`) and as protected fields a subclass writes before `super.init()`: `processEngineName`, `jdbcUrl`,
-  `databaseSchemaUpdate`, `jobExecutorActivate`, `history`, `enforceHistoryTimeToLive`, `authorizationEnabled`,
-  `adminUsers`, `adminGroups`, the custom pre and post BPMN parse listeners and CMMN transform listeners,
-  `customEventHandlers` and `processEnginePlugins` (Camunda 7 plugins run through the bridge plugin, Operaton plugins
+  `databaseSchemaUpdate`, `jobExecutorActivate`, `history`, `historyLevel`, `enforceHistoryTimeToLive`,
+  `authorizationEnabled`, `cmmnEnabled`, `isMetricsEnabled`, `dataSource`, `expressionManager`, `adminUsers`,
+  `adminGroups`, the custom pre and post BPMN parse listeners and CMMN transform listeners,
+  `customBatchJobHandlers`, `customEventHandlers` and `processEnginePlugins` (Camunda 7 plugins run through the bridge plugin, Operaton plugins
   join Operaton's list). A write to any other protected configuration field fails when the engine is built, naming
   the field (`not implemented in the Camunda 7 bridge: ProcessEngineConfiguration#mailServerHost`), also when the
   subclass writes it after `super.init()`.
@@ -465,6 +466,7 @@ Run it from the extension's root with its own `./mvnw`:
 ```bash
 cd plugins/camunda-bridge                            # the extension's root, with its own Maven Wrapper
 docker compose -f example/compose.yaml up -d --wait   # PostgreSQL, Mailpit: SMTP on 1025, web UI on http://localhost:8025
+(cd ../.. && ./mvnw -B -ntp -pl tools/bridge-generator -am install)   # once: the shared generator, needed by the build
 ./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
 ./mvnw -pl example spring-boot:run
 curl -X POST 'http://localhost:8080/orders/42?customerEmail=ada@example.org'   # the mail shows in Mailpit
@@ -475,7 +477,9 @@ Its README shows the process model, the walkthrough and how the code uses the ex
 ## Development
 
 ```bash
-cd plugins/camunda-bridge   # the extension's root, with its own Maven Wrapper
+./mvnw -B -ntp -pl tools/bridge-generator -am install   # once, from the repository's root: the shared generator is
+                                                        # a test dependency of the verification module, never released
+cd plugins/camunda-bridge              # the extension's root, with its own Maven Wrapper
 ./mvnw -B verify
 ```
 
@@ -592,7 +596,8 @@ The Camunda version is mirrored in `camunda.version` of the aggregator POM; Depe
 groups (`org.camunda.bpm:*`, `org.camunda.bpm.*:*`, `org.camunda.commons:*`, `org.camunda.connect:*`,
 `org.camunda.spin:*`, `org.camunda.community:*`, `org.camunda.community.*:*`, `io.holunda.data:*`), because the mirrored
 and the verified versions are pinned facts, changed only by regenerating and re-verifying. It does not ignore
-`org.camunda.feel`, a dependency of the Operaton engine.
+`org.camunda.feel`, a dependency of the Operaton engine. Dependabot raises no security update for the ignored groups
+either: when Camunda 7 or a verified extension releases a security fix, check it by hand and regenerate the bridge.
 
 ### Convention exceptions
 

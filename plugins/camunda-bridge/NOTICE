@@ -85,8 +85,8 @@ that attribution (see plugins/cibseven-bridge/NOTICE and the root NOTICE entry f
 Third-party libraries used as released (compile dependencies, not copied)
 =========================================================================
 
-Their POMs on Maven Central (version 7.24.0, checked 2026-12-24) declare
-"The Apache Software License, Version 2.0" for each of them:
+Each of them is version 7.24.0 and inherits its license block from camunda-parent 7.24.0 (checked 2026-12-24),
+which declares "The Apache Software License, Version 2.0":
 
   org.camunda.bpm.model:camunda-bpmn-model
   org.camunda.bpm.model:camunda-cmmn-model
@@ -94,9 +94,15 @@ Their POMs on Maven Central (version 7.24.0, checked 2026-12-24) declare
   org.camunda.bpm.model:camunda-xml-model
   org.camunda.commons:camunda-commons-typed-values
   org.camunda.commons:camunda-commons-logging
+  org.camunda.commons:camunda-commons-utils (a runtime transitive dependency of camunda-connect-core)
   org.camunda.connect:camunda-connect-core
   org.camunda.spin:camunda-spin-core
   org.camunda.spin:camunda-spin-dataformat-json-jackson
+
+Also used as released, a transitive dependency of camunda-commons-typed-values (not a Camunda artifact):
+
+  org.slf4j:slf4j-api 2.0.20, MIT License, https://www.slf4j.org/license.html (its POM declares no license block; the
+  license is that of the SLF4J project)
 
 Optional third-party dependency (not copied, not pulled in transitively)
 ========================================================================
