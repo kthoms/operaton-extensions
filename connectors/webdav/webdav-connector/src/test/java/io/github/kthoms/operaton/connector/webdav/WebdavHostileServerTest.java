@@ -17,11 +17,14 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import io.github.kthoms.operaton.connector.webdav.WebdavSession.ListOptions;
+import io.github.kthoms.operaton.connector.webdav.internal.RedactedCause;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
@@ -182,6 +185,8 @@ class WebdavHostileServerTest {
     void maxCallDurationBoundsTheWholeOperationAcrossRedirects() {
         try (StubWebdavServer stub = new StubWebdavServer(exchange -> {
             try {
+                // the stub answers slowly on purpose: each hop must take real time so that the sum of the hops
+                // crosses max-call-duration; there is nothing to wait for instead, the delay is the input
                 Thread.sleep(400);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -492,7 +497,7 @@ class WebdavHostileServerTest {
                                 + etagEntry("/dav/dir/weak.txt", "W/\"w1\"")
                                 + etagEntry("/dav/dir/strong.txt", "\"s1\"")));
                 WebdavServer server = stub.open("stub")) {
-            java.util.Map<String, String> etags = new java.util.HashMap<>();
+            Map<String, String> etags = new HashMap<>();
             for (WebdavResults.Entry entry : server.open().list("/dir", all()).entries()) {
                 etags.put(entry.name(), entry.etag());
             }
@@ -511,6 +516,49 @@ class WebdavHostileServerTest {
                 + "<d:getlastmodified>Thu, 24 Dec 2026 10:00:00 GMT</d:getlastmodified>"
                 + "<d:getetag>" + etag + "</d:getetag></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>"
                 + "</d:response>";
+    }
+
+    private static String sizelessEntry(String href) {
+        return "<d:response><d:href>" + href + "</d:href><d:propstat><d:prop><d:resourcetype/></d:prop>"
+                + "<d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>";
+    }
+
+    @Test
+    void aFileWithoutContentLengthIsListedWithANullSizeAndADirectoryWithZero() {
+        try (StubWebdavServer stub = new StubWebdavServer(exchange -> multistatus(
+                        exchange,
+                        collectionEntry("/dav/dir/")
+                                + collectionEntry("/dav/dir/sub/")
+                                + sizelessEntry("/dav/dir/nosize.txt")
+                                + fileEntry("/dav/dir/sized.txt", 7)));
+                WebdavServer server = stub.open("stub")) {
+            Map<String, Long> sizes = new HashMap<>();
+            for (WebdavResults.Entry entry : server.open().list("/dir", all()).entries()) {
+                sizes.put(entry.name(), entry.size());
+            }
+
+            assertThat(sizes).containsEntry("nosize.txt", null);
+            assertThat(sizes).containsEntry("sub", 0L);
+            assertThat(sizes).containsEntry("sized.txt", 7L);
+        }
+    }
+
+    @Test
+    void deleteAfterRefusesAFileWhoseSizeAndTimeAreBothUnknown() {
+        try (StubWebdavServer stub = new StubWebdavServer(exchange -> {
+                    switch (exchange.getRequestMethod()) {
+                        case "GET" -> respond(exchange, 200, "text/plain", "ab");
+                        case "PROPFIND" -> multistatus(exchange, sizelessEntry("/dav/a.txt"));
+                        default -> respond(exchange, 204, null, "");
+                    }
+                });
+                WebdavServer server = stub.open("stub")) {
+            assertThatThrownBy(() -> server.open().get("/a.txt", 100, true))
+                    .isInstanceOf(WebdavConnectorException.class)
+                    .hasMessageContaining("it was not deleted");
+
+            assertThat(stub.requests()).noneMatch(r -> r.method().equals("DELETE"));
+        }
     }
 
     @Test
@@ -533,8 +581,7 @@ class WebdavHostileServerTest {
             assertThatThrownBy(() -> down.open().mkcol("/x-" + HOSTILE, false))
                     .isInstanceOf(WebdavConnectorException.class)
                     .satisfies(e -> {
-                        assertThat(e.getCause())
-                                .isInstanceOf(io.github.kthoms.operaton.connector.webdav.internal.RedactedCause.class);
+                        assertThat(e.getCause()).isInstanceOf(RedactedCause.class);
                         for (Throwable t = e; t != null; t = t.getCause()) {
                             assertThat(String.valueOf(t.getMessage()))
                                     .doesNotContain(HOSTILE)

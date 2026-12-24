@@ -9,6 +9,8 @@ import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Base64;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * One validated WebDAV server: the base URL, the credentials and the HTTP client. Settings are
@@ -19,6 +21,8 @@ import java.util.Base64;
  * is made per call; the client keeps connections alive and needs no shutdown.
  */
 public final class WebdavServer implements AutoCloseable {
+
+    private static final Logger LOG = LoggerFactory.getLogger(WebdavServer.class);
 
     private final String name;
     private final WebdavServerConfig config;
@@ -36,6 +40,12 @@ public final class WebdavServer implements AutoCloseable {
         WebdavServerConfig copy = config.copy();
         this.name = name;
         this.base = copy.validate(name);
+        if ("http".equals(base.getScheme()) && !WebdavServerConfig.isLoopbackLiteral(base.getHost())) {
+            // validate() let it pass because allow-insecure-http is set
+            LOG.warn(
+                    "WebDAV server '{}': allow-insecure-http is set, credentials are sent unencrypted over plain http",
+                    name);
+        }
         this.authorization = copy.getBearerToken() != null
                 ? "Bearer " + copy.getBearerToken()
                 : "Basic "
@@ -63,7 +73,7 @@ public final class WebdavServer implements AutoCloseable {
 
     /**
      * Starts one operation. The session's deadline ({@code max-call-duration}) starts now; use one
-     * session per operation and close it.
+     * session per operation (a session is cheap and carries the deadline of one call) and close it.
      *
      * @throws WebdavConnectorException when the server was closed
      */

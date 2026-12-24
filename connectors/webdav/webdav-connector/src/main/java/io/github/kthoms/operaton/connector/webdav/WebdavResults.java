@@ -32,7 +32,7 @@ public final class WebdavResults {
      *     trailing {@code /}
      * @param relativePath the path relative to the listed directory ({@code name} for a stat)
      * @param type the kind of entry
-     * @param size the size in bytes, 0 for a directory or when the server reports none
+     * @param size the size in bytes, 0 for a directory, {@code null} for a file when the server reports none
      * @param modifiedTime the last modification time, {@code null} if the server reports none
      * @param etag the entity tag, {@code null} if the server reports none
      * @param contentType the media type the server reports, {@code null} if none
@@ -42,7 +42,7 @@ public final class WebdavResults {
             String path,
             String relativePath,
             EntryType type,
-            long size,
+            Long size,
             Instant modifiedTime,
             String etag,
             String contentType) {}

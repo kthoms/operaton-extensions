@@ -110,6 +110,12 @@ public final class WebdavInboundPoller implements AutoCloseable {
         this.server = registry.server(serverName);
         this.settings = Objects.requireNonNull(settings, "settings");
         this.runtimeService = Objects.requireNonNull(runtimeService, "runtimeService");
+        int serverDepth = server.config().getMaxListDepth();
+        if (settings.depth() > serverDepth) {
+            throw new WebdavConnectorException("Invalid inbound WebDAV settings '" + settings.name()
+                    + "': 'depth' must be at most max-list-depth (" + serverDepth + ") of server '" + server.name()
+                    + "'");
+        }
         this.nameFilter = NameFilters.of(settings.glob(), settings.regex());
     }
 

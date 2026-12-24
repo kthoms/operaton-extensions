@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.webdav.inbound;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
@@ -22,10 +23,16 @@ import io.github.kthoms.operaton.connector.webdav.inbound.WebdavInboundSettings.
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -531,6 +538,18 @@ class WebdavInboundPollerTest {
     }
 
     @Test
+    void aDepthAboveTheServersMaxListDepthIsRefusedAndTheLimitItselfIsAccepted() {
+        Dirs d = dirs();
+        int limit = registry.server("demo").config().getMaxListDepth();
+
+        assertThatCode(() -> poller(settings(d).depth(limit).build())).doesNotThrowAnyException();
+        assertThatThrownBy(() -> poller(settings(d).depth(limit + 1).build()))
+                .isInstanceOf(WebdavConnectorException.class)
+                .hasMessage("Invalid inbound WebDAV settings 'test': 'depth' must be at most max-list-depth (" + limit
+                        + ") of server 'demo'");
+    }
+
+    @Test
     void aFileForAWaitingInstanceThatStartsLaterIsCorrelatedWhenTheInstanceWaits() {
         Dirs d = dirs();
         upload(d.in() + "/late-1", "payload");
@@ -560,11 +579,11 @@ class WebdavInboundPollerTest {
         }
         WebdavInboundPoller poller =
                 poller(settings(d).pollInterval(Duration.ofMillis(20)).build());
-        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(3);
+        ExecutorService pool = Executors.newFixedThreadPool(3);
         poller.start(); // the scheduled poll runs while the manual ones do
         try {
-            java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
-            java.util.List<java.util.concurrent.Future<Integer>> manual = new java.util.ArrayList<>();
+            CountDownLatch go = new CountDownLatch(1);
+            List<Future<Integer>> manual = new ArrayList<>();
             for (int i = 0; i < 3; i++) {
                 manual.add(pool.submit(() -> {
                     go.await();
@@ -576,8 +595,8 @@ class WebdavInboundPollerTest {
                 }));
             }
             go.countDown();
-            for (java.util.concurrent.Future<Integer> f : manual) {
-                f.get(60, java.util.concurrent.TimeUnit.SECONDS);
+            for (Future<Integer> f : manual) {
+                f.get(60, TimeUnit.SECONDS);
             }
             await().atMost(Duration.ofSeconds(30))
                     .untilAsserted(() -> assertThat(names(d.archive())).hasSize(files));

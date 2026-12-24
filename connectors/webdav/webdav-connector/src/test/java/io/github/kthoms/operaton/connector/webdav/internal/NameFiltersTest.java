@@ -16,7 +16,7 @@ class NameFiltersTest {
 
     private static Entry file(String relativePath) {
         String name = relativePath.substring(relativePath.lastIndexOf('/') + 1);
-        return new Entry(name, "/in/" + relativePath, relativePath, EntryType.FILE, 1, null, null, null);
+        return new Entry(name, "/in/" + relativePath, relativePath, EntryType.FILE, 1L, null, null, null);
     }
 
     @Test

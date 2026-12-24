@@ -199,6 +199,26 @@ class WebdavAutoConfigurationTest {
     }
 
     @Test
+    void refusesToStartWithAPollerDepthAboveTheServersMaxListDepth() {
+        String[] servers = Arrays.stream(server())
+                .filter(property -> !property.contains("max-list-depth"))
+                .toArray(String[]::new);
+        String[] props = Stream.concat(
+                        Arrays.stream(servers),
+                        Stream.of(
+                                P + "inbound.orders.directory=/in",
+                                P + "inbound.orders.process-definition-key=order-import",
+                                P + "inbound.orders.completion=delete",
+                                P + "inbound.orders.depth=6"))
+                .toArray(String[]::new);
+        runner.withPropertyValues(props)
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasStackTraceContaining("'depth' must be at most max-list-depth (5) of server 'partner'"));
+    }
+
+    @Test
     void canBeDisabled() {
         runner.withPropertyValues(P + "enabled=false")
                 .run(context -> assertThat(context).doesNotHaveBean(WebdavPlugin.class));

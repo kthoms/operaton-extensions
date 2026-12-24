@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.connector.webdav.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
 import org.junit.jupiter.api.Test;
 
 class RedactedCauseTest {
@@ -13,7 +14,7 @@ class RedactedCauseTest {
     @Test
     void keepsTheClassesAndStacksOfTheWholeChainButNoMessage() {
         Throwable root = new IllegalStateException("secret root https://u:p@host");
-        Throwable top = new java.io.IOException("secret top", new RuntimeException("secret mid", root));
+        Throwable top = new IOException("secret top", new RuntimeException("secret mid", root));
 
         RedactedCause redacted = new RedactedCause(top);
 

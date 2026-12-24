@@ -19,6 +19,7 @@ import java.time.Duration;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -225,9 +226,9 @@ class WebdavSessionTest {
         assertThat(everything.entries())
                 .extracting(Entry::name, Entry::type)
                 .containsExactlyInAnyOrder(
-                        org.assertj.core.groups.Tuple.tuple("a.csv", EntryType.FILE),
-                        org.assertj.core.groups.Tuple.tuple("b.txt", EntryType.FILE),
-                        org.assertj.core.groups.Tuple.tuple("sub", EntryType.DIRECTORY));
+                        Tuple.tuple("a.csv", EntryType.FILE),
+                        Tuple.tuple("b.txt", EntryType.FILE),
+                        Tuple.tuple("sub", EntryType.DIRECTORY));
         Entry b = files.entries().stream()
                 .filter(e -> e.name().equals("b.txt"))
                 .findFirst()

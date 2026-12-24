@@ -159,9 +159,13 @@ public final class WebdavSession {
             } else {
                 // no strong entity tag to hold the server to: compare what the file looks like now with what was read
                 Entry now = stat(op, source);
+                boolean sizeKnown = now != null && now.size() != null;
+                boolean timeKnown = now != null && modified != null && now.modifiedTime() != null;
+                // a file the server describes with neither size nor time cannot be compared: it is not deleted
                 if (now == null
-                        || now.size() != response.body.length
-                        || (modified != null && now.modifiedTime() != null && !modified.equals(now.modifiedTime()))) {
+                        || (!sizeKnown && !timeKnown)
+                        || (sizeKnown && now.size() != response.body.length)
+                        || (timeKnown && !modified.equals(now.modifiedTime()))) {
                     throw new WebdavConnectorException(
                             op + " on server '" + server.name()
                                     + "': the file changed after it was read; it was not deleted",
@@ -468,7 +472,7 @@ public final class WebdavSession {
                     entryPath,
                     relativeToRoot,
                     directory ? EntryType.DIRECTORY : EntryType.FILE,
-                    directory ? 0L : size(op, props.get("getcontentlength")),
+                    directory ? Long.valueOf(0L) : size(op, props.get("getcontentlength")),
                     modified(op, props.get("getlastmodified")),
                     validEtag(props.get("getetag")),
                     props.get("getcontenttype")));
@@ -509,9 +513,10 @@ public final class WebdavSession {
         return false;
     }
 
-    private long size(String op, String text) {
+    /** The reported size, {@code null} when the server reports none (a size is never guessed). */
+    private Long size(String op, String text) {
         if (text == null || text.isEmpty()) {
-            return 0L;
+            return null;
         }
         try {
             long size = Long.parseLong(text);

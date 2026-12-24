@@ -8,6 +8,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.kthoms.operaton.connector.webdav.internal.WebdavAction;
+import java.io.File;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -152,7 +154,7 @@ class WebdavSecurityTest {
                             .list(
                                     "/" + HOSTILE,
                                     new WebdavSession.ListOptions(
-                                            e -> true, 1, java.util.EnumSet.allOf(WebdavResults.EntryType.class), 10)),
+                                            e -> true, 1, EnumSet.allOf(WebdavResults.EntryType.class), 10)),
                     () -> server.open().delete("/" + HOSTILE, false, false),
                     () -> server.open().move("/" + HOSTILE, "/" + HOSTILE + "-2", false, false),
                     () -> server.open().copy("/" + HOSTILE, "/" + HOSTILE + "-2", false, false),
@@ -163,8 +165,7 @@ class WebdavSecurityTest {
                     () -> WebdavAction.LIST.execute(registry, Map.of("path", "/", "regex", "(" + HOSTILE)),
                     () -> WebdavAction.LIST.execute(registry, Map.of("path", "/", "types", List.of(HOSTILE))),
                     () -> WebdavAction.LIST.execute(registry, Map.of("path", "/", "depth", HOSTILE)),
-                    () -> WebdavAction.PUT.execute(
-                            registry, Map.of("path", "/a.txt", "content", new java.io.File(HOSTILE))),
+                    () -> WebdavAction.PUT.execute(registry, Map.of("path", "/a.txt", "content", new File(HOSTILE))),
                     () -> WebdavAction.PUT.execute(registry, Map.of("path", "/a.txt", "content", 42)),
                     () -> WebdavAction.MKCOL.execute(registry, Map.of("path", "/a", "parents", HOSTILE)),
                     () -> WebdavAction.byId(HOSTILE));

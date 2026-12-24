@@ -5,6 +5,10 @@
 package io.github.kthoms.operaton.connector.webdav.internal;
 
 import io.github.kthoms.operaton.connector.webdav.WebdavConnectorException;
+import java.io.ByteArrayOutputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -62,16 +66,12 @@ public final class WebdavPaths {
     }
 
     /**
-     * Whether the text has a control character (C0, DEL, C1) or a backslash. The one predicate for the paths a
-     * process supplies and the names a server reports.
-     */
-    /**
      * Percent-decodes a raw URI path as UTF-8.
      *
      * @return the decoded path, or {@code null} if it is not valid UTF-8 or has a broken escape
      */
     public static String decodeStrict(String raw) {
-        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream(raw.length());
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream(raw.length());
         for (int i = 0; i < raw.length(); i++) {
             char c = raw.charAt(i);
             if (c == '%') {
@@ -102,15 +102,19 @@ public final class WebdavPaths {
         try {
             return StandardCharsets.UTF_8
                     .newDecoder()
-                    .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
-                    .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
-                    .decode(java.nio.ByteBuffer.wrap(bytes.toByteArray()))
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(bytes.toByteArray()))
                     .toString();
-        } catch (java.nio.charset.CharacterCodingException e) {
+        } catch (CharacterCodingException e) {
             return null;
         }
     }
 
+    /**
+     * Whether the text has a control character (C0, DEL, C1) or a backslash. The one predicate for the paths a
+     * process supplies and the names a server reports.
+     */
     public static boolean hasUnusableCharacter(String text) {
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);

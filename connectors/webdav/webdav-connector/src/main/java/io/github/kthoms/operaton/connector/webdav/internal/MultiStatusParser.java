@@ -9,6 +9,7 @@ import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
@@ -214,7 +215,7 @@ public final class MultiStatusParser {
 
     private static List<String> reverse(Deque<String> path) {
         List<String> names = new ArrayList<>(path);
-        java.util.Collections.reverse(names);
+        Collections.reverse(names);
         return names;
     }
 

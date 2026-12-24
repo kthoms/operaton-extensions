@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.github.kthoms.operaton.connector.webdav.WebdavConnectorException;
 import io.github.kthoms.operaton.connector.webdav.internal.RedactedCause;
 import io.github.kthoms.operaton.connector.webdav.internal.WebdavAction;
+import java.io.IOException;
 import org.junit.jupiter.api.Test;
 
 /** A checked exception of an interceptor is wrapped with its class and stack, never with its message. */
@@ -19,7 +20,7 @@ class WebdavConnectorCauseTest {
     void aCheckedExceptionOfAnInterceptorIsChainedWithoutItsMessage() {
         WebdavConnector connector = new WebdavConnector(WebdavAction.LIST);
         connector.addRequestInterceptor(invocation -> {
-            throw new java.io.IOException("SECRET-IN-THE-INTERCEPTOR-MESSAGE");
+            throw new IOException("SECRET-IN-THE-INTERCEPTOR-MESSAGE");
         });
         WebdavRequest request = connector.createRequest();
 

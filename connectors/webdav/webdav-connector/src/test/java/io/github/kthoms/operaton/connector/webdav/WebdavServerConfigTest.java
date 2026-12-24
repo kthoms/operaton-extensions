@@ -8,6 +8,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import java.time.Duration;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -15,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.slf4j.LoggerFactory;
 
 /** Startup validation of a server: every invalid value stops the engine and names the property, never the value. */
 class WebdavServerConfigTest {
@@ -140,6 +145,35 @@ class WebdavServerConfigTest {
         config.setAllowInsecureHttp(true);
 
         assertThatCode(() -> new WebdavServer("cloud", config).close()).doesNotThrowAnyException();
+    }
+
+    @Test
+    void plainHttpToANonLoopbackHostWarnsAtStartupWithoutUrlOrCredentials() {
+        Logger logger = (Logger) LoggerFactory.getLogger(WebdavServer.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            WebdavServerConfig config = valid();
+            config.setBaseUrl("http://dav.internal.example/dav/");
+            config.setAllowInsecureHttp(true);
+            new WebdavServer("cloud", config).close();
+            WebdavServerConfig loopback = valid();
+            loopback.setBaseUrl("http://127.0.0.1:8080/dav/");
+            new WebdavServer("local", loopback).close();
+            WebdavServerConfig secure = valid();
+            secure.setBaseUrl("https://dav.internal.example/dav/");
+            new WebdavServer("secure", secure).close();
+
+            assertThat(appender.list).hasSize(1);
+            ILoggingEvent event = appender.list.get(0);
+            assertThat(event.getLevel()).isEqualTo(Level.WARN);
+            assertThat(event.getFormattedMessage())
+                    .isEqualTo("WebDAV server 'cloud': allow-insecure-http is set, credentials are sent unencrypted "
+                            + "over plain http");
+        } finally {
+            logger.detachAppender(appender);
+        }
     }
 
     @Test

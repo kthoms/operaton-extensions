@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.webdav.example;
 
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
@@ -39,7 +40,7 @@ public class ContractRegistrar implements JavaDelegate {
                     + "' is not a contract scan: the name must be contract-<customer>-<year>-<number>.pdf");
         }
         FileValue file = execution.getVariableTyped("webdavFile");
-        String customer = name.group(1).toUpperCase(java.util.Locale.ROOT);
+        String customer = name.group(1).toUpperCase(Locale.ROOT);
         String contractNo = customer + "-" + name.group(2) + "-" + name.group(3);
         long size = (Long) execution.getVariable("webdavSize");
         jdbc.update(
