@@ -2,7 +2,7 @@
 # Copyright the Operaton contributors.
 # SPDX-License-Identifier: Apache-2.0
 #
-# Usage: changed-extensions.sh [--skip-build-marker] <base-ref> <head-ref>
+# Usage: changed-extensions.sh [--skip-build-marker] [--cap <threshold> <sample>] <base-ref> <head-ref>
 #
 # Prints a JSON array of the extension paths (<kinds>/<name>) whose tree changed between the
 # merge base of <base-ref> and <head-ref>, and <head-ref>; e.g. ["connectors/kafka"].
@@ -41,6 +41,13 @@
 # of them changes anything else, or the check itself fails, the marker is ignored with a warning
 # and the selection is the one without it. comment_only.py is not a build input either (like
 # ext.py): its tests run in the changes job of every build.
+#
+# --cap <threshold> <sample> (build.yml passes --cap 10 3): when more than <threshold> extensions are
+# selected, only <sample> of them are printed, spread evenly over the sorted selection and starting at
+# an offset taken from <head-ref>'s commit id, so that successive wide changes build different ones.
+# A deliberate gap, accepted to stay below GitHub's 256 jobs per matrix (every selected extension
+# runs once per declared minor): the extensions left out are listed in a warning and not built, nor
+# later unless a change selects them again.
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 
@@ -56,8 +63,22 @@ MAVEN_SCRIPTS_RE='^\.github/scripts/mvn-retry\.sh$'
 BUILD_KEYS="id kind buildSystem compatibility"
 
 SKIP_MARKER=false
-if [ "${1:-}" = --skip-build-marker ]; then SKIP_MARKER=true; shift; fi
-[ $# -eq 2 ] || die "usage: $0 [--skip-build-marker] <base-ref> <head-ref>"
+CAP_THRESHOLD=""
+CAP_SAMPLE=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --skip-build-marker) SKIP_MARKER=true; shift ;;
+    --cap)
+      [ $# -ge 3 ] || die "--cap needs <threshold> <sample>"
+      [[ "$2" =~ ^(0|[1-9][0-9]*)$ && "$3" =~ ^[1-9][0-9]*$ ]] ||
+        die "--cap needs two whole numbers without leading zeros, the sample at least 1: got '$2' '$3'"
+      [ "$3" -le "$2" ] || die "--cap: the sample ($3) must not exceed the threshold ($2)"
+      CAP_THRESHOLD="$2"; CAP_SAMPLE="$3"; shift 3 ;;
+    --*) die "unknown option '$1'" ;;
+    *) break ;;
+  esac
+done
+[ $# -eq 2 ] || die "usage: $0 [--skip-build-marker] [--cap <threshold> <sample>] <base-ref> <head-ref>"
 BASE="$1"
 HEAD="$2"
 cd_repo_root
@@ -66,10 +87,30 @@ git rev-parse --verify --quiet "$HEAD^{commit}" >/dev/null || die "unknown head 
 
 ALL_EXTENSIONS="$(list_extensions "$HEAD")"
 
-emit() { # prints the given newline-separated list as JSON
-  local list
-  list="$(printf '%s\n' "$1" | sed '/^$/d' | sort -u)"
-  if [ -z "$list" ]; then echo '[]'; else printf '%s\n' "$list" | jq -R . | jq -cs .; fi
+emit() { # prints the given newline-separated list as JSON (sampled under --cap)
+  local list count
+  list="$(printf '%s\n' "$1" | sed '/^$/d' | LC_ALL=C sort -u)"
+  if [ -z "$list" ]; then echo '[]'; return; fi
+  count="$(printf '%s\n' "$list" | wc -l | tr -d ' ')"
+  if [ -n "$CAP_THRESHOLD" ] && [ "$count" -gt "$CAP_THRESHOLD" ]; then
+    list="$(cap_sample "$list" "$count")"
+  fi
+  printf '%s\n' "$list" | jq -R . | jq -cs .
+}
+
+cap_sample() { # <sorted list> <count>: CAP_SAMPLE entries spread over the list, offset by the head commit
+  local list="$1" count="$2" sha offset i idx picked="" skipped
+  sha="$(git rev-parse --verify "$HEAD^{commit}")" || die "cannot resolve '$HEAD' for the --cap offset"
+  offset=$(( 16#${sha:0:7} % count ))
+  for (( i = 0; i < CAP_SAMPLE; i++ )); do
+    idx=$(( (offset + i * count / CAP_SAMPLE) % count + 1 ))
+    picked="$picked
+$(printf '%s\n' "$list" | sed -n "${idx}p")"
+  done
+  picked="$(printf '%s\n' "$picked" | sed '/^$/d' | LC_ALL=C sort -u)"
+  skipped="$(LC_ALL=C comm -23 <(printf '%s\n' "$list") <(printf '%s\n' "$picked") | tr '\n' ' ')"
+  warn "--cap: $count extensions selected, more than $CAP_THRESHOLD: building only $(printf '%s\n' "$picked" | tr '\n' ' ')(not built: ${skipped% })"
+  printf '%s\n' "$picked"
 }
 
 select_all() {
