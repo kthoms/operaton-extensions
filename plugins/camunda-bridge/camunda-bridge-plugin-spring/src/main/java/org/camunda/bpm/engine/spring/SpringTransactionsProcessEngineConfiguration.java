@@ -36,9 +36,17 @@ public class SpringTransactionsProcessEngineConfiguration extends ProcessEngineC
                 ProcessEngineConfigurationImpl.operatonOf(this);
     }
 
+    /**
+     * Sets the data source on the Operaton configuration, which wraps it in a {@code TransactionAwareDataSourceProxy}
+     * (as Camunda 7.24's does), and keeps the mirrored protected {@code dataSource} field in step with that proxy:
+     * before {@code init()} the getter reads the field, and {@code init()} copies the field onto the host, so a field
+     * left behind would hide the setter's value or overwrite it.
+     */
+    @Override
     public ProcessEngineConfigurationImpl setDataSource(DataSource dataSource) {
         try {
             operaton().setDataSource(dataSource);
+            this.dataSource = operaton().getDataSource();
         } catch (RuntimeException bridgeError) {
             throw Exceptions.toForeign(bridgeError);
         }

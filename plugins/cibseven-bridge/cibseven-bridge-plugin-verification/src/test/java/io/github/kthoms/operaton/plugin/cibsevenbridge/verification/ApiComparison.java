@@ -35,11 +35,14 @@ import org.objectweb.asm.tree.MethodNode;
  * path (a class found anywhere else is an error, so a foreign jar can never stand in for the bridge).
  *
  * <p>A member is {@code name + descriptor} (the erased signature with the return type, as a call links to it) plus
- * whether it is static. Exempt from "the bridge has it": a CIB seven member that {@code bridge-name-map.txt} records as
+ * whether it is static; a member both sides have must also agree on its access (public or protected), on
+ * {@code abstract} and {@code final}, and on its declared exceptions ({@link #modifierMismatches}). Exempt from "the bridge has it": a CIB seven member that {@code bridge-name-map.txt} records as
  * {@code OMITTED (needs <type>)} (the type is outside the bridge's closure, so no extension can name the member).
- * Exempt from "CIB seven has it": a bridge member whose signature names a bridge or an Operaton type, or a constructor
- * that takes the facade marker, or a member whose name starts with {@code bridge} (the convention for the bridge's own
- * members in a foreign type): infrastructure that has no CIB seven counterpart. A member that CIB seven's type inherits is
+ * Exempt from "CIB seven has it": a constructor that takes the facade marker, a member whose name starts with
+ * {@code bridge} (the convention for the bridge's own members in a foreign type), and the members of the caller's
+ * pinned allowlist (the bridge infrastructure in a foreign type that follows neither convention, such as
+ * {@code unwrap()} and {@code operatonOf}): infrastructure that has no CIB seven counterpart. A member is never exempt
+ * because its signature names an Operaton or a bridge type. A member that CIB seven's type inherits is
  * CIB seven's too (the bridge re-declares it where it cuts the hierarchy).
  */
 final class ApiComparison {
@@ -167,8 +170,11 @@ final class ApiComparison {
         return node;
     }
 
-    /** One public or protected member: its key {@code name+desc} (field: {@code FIELD name:desc}) and static flag. */
-    record Member(String key, String display, boolean isStatic) {}
+    /**
+     * One public or protected member: its key {@code name+desc} (field: {@code FIELD name:desc}), its static flag, its
+     * access flags and its declared exceptions (sorted internal names; empty for a field).
+     */
+    record Member(String key, String display, boolean isStatic, int access, List<String> exceptions) {}
 
     static List<Member> members(ClassNode type) {
         List<Member> out = new ArrayList<>();
@@ -177,7 +183,9 @@ final class ApiComparison {
                 out.add(new Member(
                         "FIELD " + f.name + ":" + f.desc,
                         dotted(type.name) + "#" + f.name,
-                        (f.access & Opcodes.ACC_STATIC) != 0));
+                        (f.access & Opcodes.ACC_STATIC) != 0,
+                        f.access,
+                        List.of()));
             }
         }
         for (MethodNode m : type.methods) {
@@ -192,7 +200,11 @@ final class ApiComparison {
                 out.add(new Member(
                         m.name + m.desc,
                         dotted(type.name) + "#" + m.name + "(" + params + ")",
-                        (m.access & Opcodes.ACC_STATIC) != 0));
+                        (m.access & Opcodes.ACC_STATIC) != 0,
+                        m.access,
+                        m.exceptions == null
+                                ? List.of()
+                                : m.exceptions.stream().sorted().toList()));
             }
         }
         return out;
@@ -223,6 +235,97 @@ final class ApiComparison {
             }
         }
         return missing;
+    }
+
+    /**
+     * The members both the CIB seven type and the bridge type (declared or inherited) have, by the rule of
+     * {@link #missingInBridge}, that differ in access (public or protected), {@code abstract}, {@code final} or the
+     * declared exceptions: a CIB seven caller or subclass links to such a member but fails on it
+     * ({@code IllegalAccessError}, {@code IncompatibleClassChangeError}, {@code VerifyError}, or a compile error for a
+     * checked exception). Changes no counter.
+     */
+    List<String> modifierMismatches(ClassNode foreign, ClassNode bridge) {
+        java.util.Map<String, Member> have = new java.util.HashMap<>();
+        // the type's own declaration wins over an inherited one of the same key
+        inherited(bridge, ApiComparison.this::bridgeQuietly)
+                .forEach(m -> have.putIfAbsent(m.key() + "|" + m.isStatic(), m));
+        members(bridge).forEach(m -> have.put(m.key() + "|" + m.isStatic(), m));
+        List<String> mismatches = new ArrayList<>();
+        for (Member m : members(foreign)) {
+            if (omitted.contains(m.display()) || !required(foreign, m)) {
+                continue;
+            }
+            Member b = have.get(m.key() + "|" + m.isStatic());
+            if (b == null) {
+                continue; // missing altogether: missingInBridge reports it
+            }
+            String expected = modifiers(m);
+            String actual = modifiers(b);
+            if (!expected.equals(actual)) {
+                mismatches.add(m.display() + ": CIB seven [" + expected + "], bridge [" + actual + "]");
+            }
+        }
+        return mismatches;
+    }
+
+    /**
+     * How the bridge type differs from the CIB seven type in kind (class, interface, enum, annotation), {@code abstract},
+     * {@code final} or visibility (a nested type's from its own InnerClasses entry). The supertypes are
+     * {@link #supertypesLost}'s. Empty when they agree.
+     */
+    static List<String> typeMismatches(ClassNode foreign, ClassNode bridge) {
+        String expected = typeModifiers(foreign);
+        String actual = typeModifiers(bridge);
+        return expected.equals(actual)
+                ? List.of()
+                : List.of(dotted(foreign.name) + ": CIB seven [" + expected + "], bridge [" + actual + "]");
+    }
+
+    private static String typeModifiers(ClassNode type) {
+        int a = type.access;
+        for (org.objectweb.asm.tree.InnerClassNode inner : type.innerClasses) {
+            if (inner.name.equals(type.name)) {
+                a = inner.access; // a nested type's visibility, static and abstract are recorded here
+            }
+        }
+        StringBuilder out = new StringBuilder();
+        out.append(
+                (a & Opcodes.ACC_PUBLIC) != 0
+                        ? "public"
+                        : (a & Opcodes.ACC_PROTECTED) != 0
+                                ? "protected"
+                                : (a & Opcodes.ACC_PRIVATE) != 0 ? "private" : "package");
+        if ((a & Opcodes.ACC_ANNOTATION) != 0) {
+            out.append(" annotation");
+        } else if ((a & Opcodes.ACC_INTERFACE) != 0) {
+            out.append(" interface");
+        } else if ((a & Opcodes.ACC_ENUM) != 0) {
+            out.append(" enum");
+        } else {
+            out.append(" class");
+            if ((a & Opcodes.ACC_ABSTRACT) != 0) {
+                out.append(" abstract");
+            }
+        }
+        if ((a & Opcodes.ACC_FINAL) != 0) {
+            out.append(" final");
+        }
+        return out.toString();
+    }
+
+    private static String modifiers(Member m) {
+        int a = m.access();
+        StringBuilder out = new StringBuilder((a & Opcodes.ACC_PUBLIC) != 0 ? "public" : "protected");
+        if ((a & Opcodes.ACC_ABSTRACT) != 0) {
+            out.append(" abstract");
+        }
+        if ((a & Opcodes.ACC_FINAL) != 0) {
+            out.append(" final");
+        }
+        if (!m.exceptions().isEmpty()) {
+            out.append(" throws ").append(String.join(",", m.exceptions()));
+        }
+        return out.toString();
     }
 
     int requiredMembersChecked() {
@@ -312,8 +415,14 @@ final class ApiComparison {
         return false;
     }
 
-    /** The bridge members of the type that CIB seven lacks and that are not bridge infrastructure. */
-    List<String> extraInBridge(ClassNode foreign, ClassNode bridge) {
+    /**
+     * The bridge members of the type that CIB seven lacks and that are not bridge infrastructure.
+     *
+     * @param allowlist the display names ({@code type#name(params)}, {@code type#field}) of the bridge infrastructure
+     *     members the caller pins
+     * @param admitted collects the allowlist entries this type used (so the caller can fail on a stale entry)
+     */
+    List<String> extraInBridge(ClassNode foreign, ClassNode bridge, Set<String> allowlist, Set<String> admitted) {
         Set<String> have = new TreeSet<>();
         members(foreign).forEach(m -> have.add(m.key() + "|" + m.isStatic()));
         // a member CIB seven's type inherits is CIB seven's too: the bridge re-declares it where it cuts the hierarchy
@@ -321,6 +430,10 @@ final class ApiComparison {
         List<String> extra = new ArrayList<>();
         for (Member m : members(bridge)) {
             if (have.contains(m.key() + "|" + m.isStatic()) || infrastructure(m)) {
+                continue;
+            }
+            if (allowlist.contains(m.display())) {
+                admitted.add(m.display());
                 continue;
             }
             extra.add(m.display() + (m.isStatic() ? " [static]" : ""));
@@ -376,10 +489,8 @@ final class ApiComparison {
         if (m.key().startsWith("FIELD bridge") || m.key().startsWith("bridge")) {
             return true; // the naming convention of the bridge's own members in a foreign type
         }
-        String desc = m.key().startsWith("FIELD ")
-                ? m.key().substring(m.key().indexOf(':') + 1)
-                : m.key().substring(m.key().indexOf('('));
-        return desc.contains(BRIDGE_PREFIX) || desc.contains("Lorg/operaton/") || desc.contains(FACADE_MARKER);
+        // a constructor of a facade (or of a hosted object) over its Operaton counterpart
+        return m.key().startsWith("<init>(") && m.key().contains(FACADE_MARKER);
     }
 
     /**

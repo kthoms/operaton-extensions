@@ -10,6 +10,8 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -30,6 +32,13 @@ class PortedTestModuleTypesMatchCibsevenApiTest {
     private static final int TYPES_COMPARED = 2;
 
     private static final int REQUIRED_MEMBERS_CHECKED = 73;
+
+    /**
+     * Pinned: the bridge infrastructure members of these foreign types that {@code noMemberCibsevenLacks} admits although
+     * CIB seven lacks them and they follow neither the {@code bridge*} naming nor the facade-marker constructor convention.
+     * An entry no type uses any more fails the test too.
+     */
+    private static final Set<String> INFRASTRUCTURE = Set.of();
 
     private static ApiComparison api;
     private static List<String> types;
@@ -70,6 +79,7 @@ class PortedTestModuleTypesMatchCibsevenApiTest {
     @Test
     void noMemberCibsevenLacks() throws IOException {
         List<String> problems = new ArrayList<>();
+        Set<String> admitted = new TreeSet<>();
         for (String type : types) {
             ClassNode foreign = api.foreign(type);
             ClassNode bridge = api.bridge(type);
@@ -77,8 +87,31 @@ class PortedTestModuleTypesMatchCibsevenApiTest {
                 problems.add("missing: " + type);
                 continue;
             }
-            for (String member : api.extraInBridge(foreign, bridge)) {
+            for (String member : api.extraInBridge(foreign, bridge, INFRASTRUCTURE, admitted)) {
                 problems.add("bridge member that CIB seven 2.2 lacks: " + member);
+            }
+        }
+        assertThat(problems).as("test module types %s", types).isEmpty();
+        assertThat(admitted)
+                .as("the pinned infrastructure members, each still in use")
+                .isEqualTo(INFRASTRUCTURE);
+    }
+
+    @Test
+    void everyComparedMemberHasTheModifiersAndExceptionsOfCibseven() throws IOException {
+        List<String> problems = new ArrayList<>();
+        for (String type : types) {
+            ClassNode foreign = api.foreign(type);
+            ClassNode bridge = api.bridge(type);
+            if (foreign == null || bridge == null) {
+                problems.add("missing: " + type);
+                continue;
+            }
+            for (String mismatch : ApiComparison.typeMismatches(foreign, bridge)) {
+                problems.add("type kind, abstract, final or visibility differ from CIB seven 2.2: " + mismatch);
+            }
+            for (String member : api.modifierMismatches(foreign, bridge)) {
+                problems.add("access, abstract, final or throws differ from CIB seven 2.2: " + member);
             }
         }
         assertThat(problems).as("test module types %s", types).isEmpty();

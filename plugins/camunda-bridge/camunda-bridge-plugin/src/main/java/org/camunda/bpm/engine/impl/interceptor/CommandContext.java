@@ -93,7 +93,7 @@ public class CommandContext {
         throw NotImplemented.of(CommandContext.class, "close");
     }
 
-    public void closeSessions(CommandInvocationContext commandInvocationContext) {
+    protected void closeSessions(CommandInvocationContext commandInvocationContext) {
         throw NotImplemented.of(CommandContext.class, "closeSessions");
     }
 

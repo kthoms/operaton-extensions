@@ -384,13 +384,16 @@ class HostedConfigurationTest {
 
     /**
      * Class guard for the identity of a mirrored field: what an extension sets before the build is what the getter
-     * returns after it (Camunda 7 stores the object it is given). One row per entry of {@code BRIDGE_MIRRORED_FIELDS};
-     * a fresh mirrored field without a row fails {@link #everyMirroredFieldHasAnIdentityRow}.
+     * returns before {@code init()} and after the build (Camunda 7 stores the object it is given). One row per entry of
+     * {@code BRIDGE_MIRRORED_FIELDS}; a fresh mirrored field without a row fails
+     * {@link #everyMirroredFieldHasAnIdentityRow}. The hosted Spring configuration has the same table in the Spring
+     * module ({@code SpringHostedMirroredFieldsTest}), for the setters it overrides.
      */
     private static final class IdentityRow {
         final String field;
         final java.util.function.Consumer<StandaloneInMemProcessEngineConfiguration> set;
         final java.util.function.Function<StandaloneInMemProcessEngineConfiguration, Object> get;
+        final java.util.function.Function<StandaloneInMemProcessEngineConfiguration, Object> getBeforeInit;
         final Object expected;
 
         IdentityRow(
@@ -398,10 +401,20 @@ class HostedConfigurationTest {
                 Object expected,
                 java.util.function.Consumer<StandaloneInMemProcessEngineConfiguration> set,
                 java.util.function.Function<StandaloneInMemProcessEngineConfiguration, Object> get) {
+            this(field, expected, set, get, get);
+        }
+
+        IdentityRow(
+                String field,
+                Object expected,
+                java.util.function.Consumer<StandaloneInMemProcessEngineConfiguration> set,
+                java.util.function.Function<StandaloneInMemProcessEngineConfiguration, Object> get,
+                java.util.function.Function<StandaloneInMemProcessEngineConfiguration, Object> getBeforeInit) {
             this.field = field;
             this.expected = expected;
             this.set = set;
             this.get = get;
+            this.getBeforeInit = getBeforeInit;
         }
     }
 
@@ -511,6 +524,11 @@ class HostedConfigurationTest {
                                 .flatMap(composite -> composite.getPlugins().stream())
                                 .filter(p -> p == plugin)
                                 .findFirst()
+                                .orElse(null),
+                        // before init the list is the configuration's own, holding the plugin itself, as in Camunda 7
+                        c -> c.getProcessEnginePlugins().stream()
+                                .filter(p -> p == plugin)
+                                .findFirst()
                                 .orElse(null)));
     }
 
@@ -525,7 +543,7 @@ class HostedConfigurationTest {
     }
 
     @Test
-    void aMirroredFieldSetBeforeTheBuildIsTheObjectTheGetterReturnsAfterIt() {
+    void aMirroredFieldSetBeforeTheBuildIsTheObjectTheGetterReturnsBeforeInitAndAfterTheBuild() {
         // `history` (a name) and `historyLevel` (an object) name the same setting, and the engine derives the name
         // from the level: they are built apart
         assertIdentityAfterBuild(identityRows().stream()
@@ -541,27 +559,39 @@ class HostedConfigurationTest {
         configuration.setJdbcUrl("jdbc:h2:mem:cb-identity-" + rows.size() + ";DB_CLOSE_DELAY=1000");
         rows.forEach(row -> row.set.accept(configuration));
 
+        // before init() the getters read the protected fields, as in Camunda 7
+        assertIdentity(configuration, rows, row -> row.getBeforeInit, "before init()");
         ProcessEngine engine = configuration.buildProcessEngine();
         try {
-            org.assertj.core.api.SoftAssertions.assertSoftly(soft -> {
-                for (IdentityRow row : rows) {
-                    Object actual;
-                    try {
-                        actual = row.get.apply(configuration);
-                    } catch (UnsupportedOperationException unbackedGetter) {
-                        // a field Camunda 7 subclasses read directly: the protected field is the member
-                        actual = protectedField(configuration, row.field);
-                    }
-                    if (row.expected instanceof Boolean) {
-                        soft.assertThat(actual).as(row.field).isEqualTo(row.expected);
-                    } else {
-                        soft.assertThat(actual).as(row.field).isSameAs(row.expected);
-                    }
-                }
-            });
+            assertIdentity(configuration, rows, row -> row.get, "after the build");
         } finally {
             engine.close();
         }
+    }
+
+    private static void assertIdentity(
+            StandaloneInMemProcessEngineConfiguration configuration,
+            List<IdentityRow> rows,
+            java.util.function.Function<
+                            IdentityRow, java.util.function.Function<StandaloneInMemProcessEngineConfiguration, Object>>
+                    getter,
+            String when) {
+        org.assertj.core.api.SoftAssertions.assertSoftly(soft -> {
+            for (IdentityRow row : rows) {
+                Object actual;
+                try {
+                    actual = getter.apply(row).apply(configuration);
+                } catch (UnsupportedOperationException unbackedGetter) {
+                    // a field Camunda 7 subclasses read directly: the protected field is the member
+                    actual = protectedField(configuration, row.field);
+                }
+                if (row.expected instanceof Boolean) {
+                    soft.assertThat(actual).as(row.field + " " + when).isEqualTo(row.expected);
+                } else {
+                    soft.assertThat(actual).as(row.field + " " + when).isSameAs(row.expected);
+                }
+            }
+        });
     }
 
     private static Object protectedField(Object configuration, String name) {

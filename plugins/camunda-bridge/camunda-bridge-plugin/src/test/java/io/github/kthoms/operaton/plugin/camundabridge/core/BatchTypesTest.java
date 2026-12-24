@@ -90,4 +90,181 @@ class BatchTypesTest {
                 .isInstanceOf(UnsupportedOperationException.class)
                 .hasMessage("not implemented in the Camunda 7 bridge: JobDeclaration#createJobInstance");
     }
+
+    @Test
+    void theBridgesOwnBatchJobDeclarationAndASubclassWithoutHookOverridesAreBuilt() {
+        org.camunda.bpm.engine.impl.batch.BatchJobDeclaration own =
+                new org.camunda.bpm.engine.impl.batch.BatchJobDeclaration("own-batch");
+        org.camunda.bpm.engine.impl.batch.BatchJobDeclaration plain = new PlainSubclass("plain-batch");
+
+        assertThat(own.unwrap().getJobHandlerType()).isEqualTo("own-batch");
+        assertThat(plain.unwrap().getJobHandlerType()).isEqualTo("plain-batch");
+    }
+
+    /**
+     * Class guard: each hook Camunda 7's {@code createJobInstance} calls on the declaration, overridden by a subclass,
+     * fails at construction with the hook and the subclass named (Operaton's declaration creates the job, so the
+     * override would be skipped without a word).
+     */
+    @Test
+    void aSubclassOverridingACreateJobInstanceHookFailsNamingTheHookAndTheSubclass() {
+        java.util.Map<String, java.util.function.Supplier<Object>> subclasses = new java.util.LinkedHashMap<>();
+        subclasses.put("newJobInstance", () -> new OverridesNewJobInstance());
+        subclasses.put("resolveJobDefinitionId", () -> new OverridesResolveJobDefinitionId());
+        subclasses.put("resolveJobHandlerConfiguration", () -> new OverridesResolveJobHandlerConfiguration());
+        subclasses.put("resolveJobHandlerType", () -> new OverridesResolveJobHandlerType());
+        subclasses.put("resolveExclusive", () -> new OverridesResolveExclusive());
+        subclasses.put("resolveRetries", () -> new OverridesResolveRetries());
+        subclasses.put("resolveDueDate", () -> new OverridesResolveDueDate());
+        subclasses.put("resolveExecution", () -> new OverridesResolveExecution());
+        subclasses.put("postInitialize", () -> new OverridesPostInitialize());
+        subclasses.put("resolveRetries (two levels down)", () -> new BelowAnOverride());
+
+        org.assertj.core.api.SoftAssertions.assertSoftly(soft -> subclasses.forEach((hook, create) -> {
+            String expectedHook = hook.contains(" ") ? hook.substring(0, hook.indexOf(' ')) : hook;
+            String expectedClass = hook.contains(" ")
+                    ? OverridesResolveRetries.class.getName()
+                    : "io.github.kthoms.operaton.plugin.camundabridge.core.BatchTypesTest$Overrides"
+                            + Character.toUpperCase(expectedHook.charAt(0)) + expectedHook.substring(1);
+            soft.assertThatThrownBy(create::get)
+                    .as(hook)
+                    .isExactlyInstanceOf(UnsupportedOperationException.class)
+                    .hasMessage("not implemented in the Camunda 7 bridge: BatchJobDeclaration#" + expectedHook
+                            + " overridden by " + expectedClass);
+        }));
+    }
+
+    @Test
+    void theHookListIsWhatCamunda7sCreateJobInstanceCalls() throws Exception {
+        java.lang.reflect.Field hooks = org.camunda.bpm.engine.impl.batch.BatchJobDeclaration.class.getDeclaredField(
+                "CREATE_JOB_INSTANCE_HOOKS");
+        hooks.setAccessible(true);
+
+        assertThat(((java.util.Map<?, ?>) hooks.get(null)).keySet().stream().map(String::valueOf))
+                .containsExactlyInAnyOrder(
+                        "newJobInstance",
+                        "resolveJobDefinitionId",
+                        "resolveJobHandlerConfiguration",
+                        "resolveJobHandlerType",
+                        "resolveExclusive",
+                        "resolveRetries",
+                        "resolveDueDate",
+                        "resolveExecution",
+                        "postInitialize");
+    }
+
+    static class PlainSubclass extends org.camunda.bpm.engine.impl.batch.BatchJobDeclaration {
+        PlainSubclass(String type) {
+            super(type);
+        }
+
+        @Override
+        public String toString() {
+            return "plain";
+        }
+    }
+
+    static final class OverridesNewJobInstance extends org.camunda.bpm.engine.impl.batch.BatchJobDeclaration {
+        OverridesNewJobInstance() {
+            super("hook");
+        }
+
+        @Override
+        protected MessageEntity newJobInstance(org.camunda.bpm.engine.impl.batch.BatchJobContext context) {
+            throw new AssertionError("not reached");
+        }
+    }
+
+    static final class OverridesResolveJobDefinitionId extends org.camunda.bpm.engine.impl.batch.BatchJobDeclaration {
+        OverridesResolveJobDefinitionId() {
+            super("hook");
+        }
+
+        @Override
+        protected String resolveJobDefinitionId(org.camunda.bpm.engine.impl.batch.BatchJobContext context) {
+            throw new AssertionError("not reached");
+        }
+    }
+
+    static final class OverridesResolveJobHandlerConfiguration
+            extends org.camunda.bpm.engine.impl.batch.BatchJobDeclaration {
+        OverridesResolveJobHandlerConfiguration() {
+            super("hook");
+        }
+
+        @Override
+        protected org.camunda.bpm.engine.impl.jobexecutor.JobHandlerConfiguration resolveJobHandlerConfiguration(
+                org.camunda.bpm.engine.impl.batch.BatchJobContext context) {
+            throw new AssertionError("not reached");
+        }
+    }
+
+    static final class OverridesResolveJobHandlerType extends org.camunda.bpm.engine.impl.batch.BatchJobDeclaration {
+        OverridesResolveJobHandlerType() {
+            super("hook");
+        }
+
+        @Override
+        protected String resolveJobHandlerType(org.camunda.bpm.engine.impl.batch.BatchJobContext context) {
+            throw new AssertionError("not reached");
+        }
+    }
+
+    static final class OverridesResolveExclusive extends org.camunda.bpm.engine.impl.batch.BatchJobDeclaration {
+        OverridesResolveExclusive() {
+            super("hook");
+        }
+
+        @Override
+        protected boolean resolveExclusive(org.camunda.bpm.engine.impl.batch.BatchJobContext context) {
+            throw new AssertionError("not reached");
+        }
+    }
+
+    static class OverridesResolveRetries extends org.camunda.bpm.engine.impl.batch.BatchJobDeclaration {
+        OverridesResolveRetries() {
+            super("hook");
+        }
+
+        @Override
+        protected int resolveRetries(org.camunda.bpm.engine.impl.batch.BatchJobContext context) {
+            throw new AssertionError("not reached");
+        }
+    }
+
+    static final class BelowAnOverride extends OverridesResolveRetries {}
+
+    static final class OverridesResolveDueDate extends org.camunda.bpm.engine.impl.batch.BatchJobDeclaration {
+        OverridesResolveDueDate() {
+            super("hook");
+        }
+
+        @Override
+        public java.util.Date resolveDueDate(org.camunda.bpm.engine.impl.batch.BatchJobContext context) {
+            throw new AssertionError("not reached");
+        }
+    }
+
+    static final class OverridesResolveExecution extends org.camunda.bpm.engine.impl.batch.BatchJobDeclaration {
+        OverridesResolveExecution() {
+            super("hook");
+        }
+
+        @Override
+        protected org.camunda.bpm.engine.impl.persistence.entity.ExecutionEntity resolveExecution(
+                org.camunda.bpm.engine.impl.batch.BatchJobContext context) {
+            throw new AssertionError("not reached");
+        }
+    }
+
+    static final class OverridesPostInitialize extends org.camunda.bpm.engine.impl.batch.BatchJobDeclaration {
+        OverridesPostInitialize() {
+            super("hook");
+        }
+
+        @Override
+        protected void postInitialize(org.camunda.bpm.engine.impl.batch.BatchJobContext context, MessageEntity job) {
+            throw new AssertionError("not reached");
+        }
+    }
 }

@@ -16,15 +16,33 @@ import org.camunda.bpm.engine.impl.persistence.entity.MessageEntity;
  * The batch job declaration a Camunda 7 batch handler creates ({@code new BatchJobDeclaration(type)}) and hands to the
  * engine through {@code getJobDeclaration()}: it holds Operaton's declaration of the same type, creates the job
  * instance with it and converts to it when the engine asks. Backed: the constructor, and {@code createJobInstance} (in {@code JobDeclaration}, which converts to this declaration's Operaton object); every
- * other member throws {@code NotImplemented}.
+ * other member throws {@code NotImplemented}. Because Operaton's declaration creates the job, the hooks Camunda 7's
+ * {@code createJobInstance} calls on {@code this} ({@code CREATE_JOB_INSTANCE_HOOKS}) never run: a subclass that
+ * overrides one fails at construction, naming the hook and the subclass, instead of having its override skipped.
  */
 public class BatchJobDeclaration extends JobDeclaration<BatchJobContext, MessageEntity>
         implements Adapter<org.operaton.bpm.engine.impl.batch.BatchJobDeclaration> {
+
+    /**
+     * The methods Camunda 7.24's {@code JobDeclaration.createJobInstance} calls on {@code this} (read from its bytecode),
+     * with their parameter count.
+     */
+    private static final java.util.Map<String, Integer> CREATE_JOB_INSTANCE_HOOKS = java.util.Map.of(
+            "newJobInstance", 1,
+            "resolveJobDefinitionId", 1,
+            "resolveJobHandlerConfiguration", 1,
+            "resolveJobHandlerType", 1,
+            "resolveExclusive", 1,
+            "resolveRetries", 1,
+            "resolveDueDate", 1,
+            "resolveExecution", 1,
+            "postInitialize", 2);
 
     private final transient org.operaton.bpm.engine.impl.batch.BatchJobDeclaration delegate;
 
     public BatchJobDeclaration(String jobHandlerType) {
         super(FacadeConstruction.INSTANCE);
+        rejectOverriddenHooks(getClass());
         try {
             this.delegate = new org.operaton.bpm.engine.impl.batch.BatchJobDeclaration(jobHandlerType);
         } catch (RuntimeException bridgeError) {
@@ -36,7 +54,28 @@ public class BatchJobDeclaration extends JobDeclaration<BatchJobContext, Message
     public BatchJobDeclaration(
             FacadeConstruction facadeConstruction, org.operaton.bpm.engine.impl.batch.BatchJobDeclaration delegate) {
         super(facadeConstruction);
+        rejectOverriddenHooks(getClass());
         this.delegate = java.util.Objects.requireNonNull(delegate, "delegate");
+    }
+
+    /**
+     * @throws UnsupportedOperationException {@link NotImplemented} when a subclass declares one of the
+     *     {@code CREATE_JOB_INSTANCE_HOOKS}, which the job creation by Operaton's declaration would skip
+     */
+    private static void rejectOverriddenHooks(Class<?> type) {
+        for (Class<?> c = type; c != BatchJobDeclaration.class; c = c.getSuperclass()) {
+            for (java.lang.reflect.Method method : c.getDeclaredMethods()) {
+                Integer parameters = CREATE_JOB_INSTANCE_HOOKS.get(method.getName());
+                if (parameters != null
+                        && method.getParameterCount() == parameters
+                        && !method.isSynthetic()
+                        && !java.lang.reflect.Modifier.isStatic(method.getModifiers())
+                        && !java.lang.reflect.Modifier.isPrivate(method.getModifiers())) {
+                    throw NotImplemented.of(
+                            BatchJobDeclaration.class, method.getName() + " overridden by " + c.getName());
+                }
+            }
+        }
     }
 
     @Override

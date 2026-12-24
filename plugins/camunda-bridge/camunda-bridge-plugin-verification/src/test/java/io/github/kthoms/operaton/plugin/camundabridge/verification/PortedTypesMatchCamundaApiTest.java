@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.TreeSet;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -39,6 +40,26 @@ class PortedTypesMatchCamundaApiTest {
     private static final int TYPES_COMPARED = 128;
 
     private static final int REQUIRED_MEMBERS_CHECKED = 2921;
+
+    /**
+     * Pinned: the bridge infrastructure members of these foreign types that {@code noMemberCamundaLacks} admits although
+     * Camunda lacks them and they follow neither the {@code bridge*} naming nor the facade-marker constructor convention.
+     * An entry no type uses any more fails the test too.
+     */
+    private static final Set<String> INFRASTRUCTURE = Set.of(
+            // the Operaton object behind an object an extension creates (Adapter#unwrap)
+            "org.camunda.bpm.engine.impl.batch.BatchEntity#unwrap()",
+            "org.camunda.bpm.engine.impl.batch.BatchJobDeclaration#unwrap()",
+            "org.camunda.bpm.engine.impl.persistence.entity.AuthorizationEntity#unwrap()",
+            "org.camunda.bpm.engine.impl.persistence.entity.ByteArrayEntity#unwrap()",
+            "org.camunda.bpm.engine.impl.persistence.entity.GroupEntity#unwrap()",
+            "org.camunda.bpm.engine.impl.persistence.entity.JobDefinitionEntity#unwrap()",
+            "org.camunda.bpm.engine.impl.persistence.entity.UserEntity#unwrap()",
+            // the Camunda 7 view of an Operaton configuration, and the Operaton configuration behind a Camunda 7 one
+            "org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#of("
+                    + "org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl)",
+            "org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#operatonOf("
+                    + "org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl)");
 
     private static ApiComparison api;
     private static List<String> types;
@@ -82,12 +103,36 @@ class PortedTypesMatchCamundaApiTest {
     @Test
     void noMemberCamundaLacks() throws IOException {
         List<String> problems = new ArrayList<>();
+        Set<String> admitted = new TreeSet<>();
         for (String type : types) {
             ClassNode foreign = foreign(type, problems);
             ClassNode bridge = bridge(type, problems);
             if (foreign != null && bridge != null) {
-                for (String member : api.extraInBridge(foreign, bridge)) {
+                for (String member : api.extraInBridge(foreign, bridge, INFRASTRUCTURE, admitted)) {
                     problems.add("bridge member that Camunda 7.24 lacks: " + member);
+                }
+            }
+        }
+        assertThat(problems)
+                .as("%d hand-written types compared with the Camunda 7.24 jars", types.size())
+                .isEmpty();
+        assertThat(admitted)
+                .as("the pinned infrastructure members, each still in use")
+                .isEqualTo(INFRASTRUCTURE);
+    }
+
+    @Test
+    void everyComparedMemberHasTheModifiersAndExceptionsOfCamunda() throws IOException {
+        List<String> problems = new ArrayList<>();
+        for (String type : types) {
+            ClassNode foreign = foreign(type, problems);
+            ClassNode bridge = bridge(type, problems);
+            if (foreign != null && bridge != null) {
+                for (String mismatch : ApiComparison.typeMismatches(foreign, bridge)) {
+                    problems.add("type kind, abstract, final or visibility differ from Camunda 7.24: " + mismatch);
+                }
+                for (String member : api.modifierMismatches(foreign, bridge)) {
+                    problems.add("access, abstract, final or throws differ from Camunda 7.24: " + member);
                 }
             }
         }

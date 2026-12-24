@@ -68,6 +68,11 @@ class GeneratedSourcesTest {
         assertThat(process.exitValue())
                 .as("generate.sh exit code, output:%n%s", log)
                 .isZero();
+        // a generator that wrote nothing would pass the comparison only against an emptied committed tree: say so first
+        assertThat(relativeFiles(out)).as("files generate.sh wrote to %s", out).isNotEmpty();
+        for (String report : REPORTS) {
+            assertThat(meta.resolve(report)).as("report %s", report).isNotEmptyFile();
+        }
 
         List<String> drift = new ArrayList<>();
         compareTrees(out, CORE.resolve("src/main/generated"), drift);
