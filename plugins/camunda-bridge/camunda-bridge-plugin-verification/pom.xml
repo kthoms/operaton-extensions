@@ -30,7 +30,7 @@
     <!-- The generation baseline: the lowest declared Operaton minor's x.0 release, independent of operaton.version
          (generatedSourcesAreUpToDate regenerates from these pinned inputs) -->
     <bridge.generation.operaton.version>2.0.0</bridge.generation.operaton.version>
-    <maven-dependency-plugin.version>3.10.0</maven-dependency-plugin.version>
+    <maven-dependency-plugin.version>3.11.0</maven-dependency-plugin.version>
   </properties>
 
   <dependencies>
