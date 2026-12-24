@@ -109,7 +109,7 @@ yet shows its status, "Incubating".
 | [Twilio connector](connectors/twilio/README.md) | Sends SMS, MMS and WhatsApp messages, runs Verify one-time-code checks and fetches message status through the Twilio REST API from BPMN service tasks. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 | [Vector Store connector](connectors/vector-store/README.md) | Ingests documents into a vector store and retrieves the most similar chunks from BPMN service tasks - chunking, embedding, similarity search with metadata filter and delete by document - on pgvector or in memory, built on LangChain4j. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 | [Webhook connector](connectors/webhook/README.md) | Starts Operaton processes and correlates messages from signed inbound HTTP webhooks (GitHub, Stripe and any other sender), with HMAC and token verification and idempotent delivery. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
-| [WhatsApp Business connector](connectors/whatsapp-business/README.md) | Sends WhatsApp Business template and text messages from BPMN and correlates customer replies and delivery status updates from the Meta webhook to waiting process instances. | 2.0, 2.1, 2.2 | Incubating |
+| [WhatsApp Business connector](connectors/whatsapp-business/README.md) | Sends WhatsApp Business template and text messages from BPMN and correlates customer replies and delivery status updates from the Meta webhook to waiting process instances. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Zendesk connector](connectors/zendesk/README.md) | Creates, reads, updates and searches Zendesk tickets and adds public or internal comments from BPMN processes. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 <!-- catalog:connectors:end -->
 

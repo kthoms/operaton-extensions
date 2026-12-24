@@ -9,7 +9,7 @@
   <parent>
     <groupId>io.github.kthoms.operaton.connector.whatsapp-business</groupId>
     <artifactId>whatsapp-business-connector-parent</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.1-SNAPSHOT</version>
   </parent>
 
   <artifactId>whatsapp-business-connector</artifactId>
