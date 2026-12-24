@@ -85,6 +85,7 @@
     <module>edi</module>
     <module>graphql</module>
     <module>ical</module>
+    <module>confluence</module>
     <!-- extensions:end -->
   </modules>
 </project>
