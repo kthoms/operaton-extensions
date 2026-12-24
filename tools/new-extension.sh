@@ -62,11 +62,14 @@ VAR=$(echo "$CLASS" | awk '{print tolower(substr($0, 1, 1)) substr($0, 2)}')
 # operaton-starter gallery icon per kind (as in the other manifests)
 case "$KIND" in plugin) ICON="🧩" ;; connector) ICON="🔌" ;; *) ICON="📦" ;; esac
 
+# the title is a sed replacement: escape the characters sed treats specially there ("EDI (EDIFACT / X12)")
+TITLE_SED=$(printf '%s' "$TITLE" | sed -e 's/[\/&|]/\\&/g')
+
 substitute() { # file
   sed -i.bak \
     -e "s/__KINDS__/$KINDS/g" -e "s/__KIND__/$KIND/g" -e "s/__NAME__/$NAME/g" \
     -e "s/__PKG__/$PKG/g" -e "s/__CLASS__/$CLASS/g" -e "s/__VAR__/$VAR/g" \
-    -e "s/__TITLE__/$TITLE/g" -e "s/__ICON__/$ICON/g" "$1"
+    -e "s/__TITLE__/$TITLE_SED/g" -e "s/__ICON__/$ICON/g" "$1"
   rm -f "$1.bak"
 }
 

@@ -1,0 +1,22 @@
+{
+  "request": {
+    "method": "POST",
+    "url": "/wiki/rest/api/content/4711/child/attachment"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "results": [
+        {
+          "id": "att4711",
+          "type": "attachment",
+          "title": "build-report.txt"
+        }
+      ],
+      "size": 1
+    }
+  }
+}

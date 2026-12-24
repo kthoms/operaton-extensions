@@ -276,7 +276,7 @@ The tests run against a stub of the Graph API (see Development), shaped after th
 ```bash
 cd connectors/whatsapp-business   # the extension's root, with its own Maven Wrapper
 ./mvnw -B verify
-./mvnw -B -pl whatsapp-business-connector,whatsapp-business-connector-spring-boot-starter -am verify -Doperaton.version=2.2.2   # one Operaton version
+./mvnw -B -pl whatsapp-business-connector,whatsapp-business-connector-spring-boot-starter -am verify -Doperaton.version=2.2.3   # one Operaton version
 ```
 
 ### Tests

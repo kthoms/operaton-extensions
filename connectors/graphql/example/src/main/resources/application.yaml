@@ -1,0 +1,31 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      graphql:
+        default-endpoint: backend
+        endpoints:
+          backend:
+            # WireMock from compose.yaml plays the GraphQL backend; set GRAPHQL_URL and GRAPHQL_TOKEN to use your own
+            # endpoint (the token comes from the environment, never from the model or the repository)
+            url: ${GRAPHQL_URL:http://localhost:8089/graphql}
+            authentication: bearer
+            token: ${GRAPHQL_TOKEN}
+
+# The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
+# Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

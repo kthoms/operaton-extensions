@@ -1,0 +1,31 @@
+{
+  "request": {
+    "method": "PUT",
+    "url": "/wiki/api/v2/pages/4711"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "id": "4711",
+      "status": "current",
+      "title": "Release 1.0.0-existing",
+      "spaceId": "98",
+      "parentId": null,
+      "version": {
+        "number": 4
+      },
+      "body": {
+        "storage": {
+          "representation": "storage",
+          "value": "<p>Release notes</p>"
+        }
+      },
+      "_links": {
+        "webui": "/spaces/DOC/pages/4711/Release+1.0.0-existing"
+      }
+    }
+  }
+}
