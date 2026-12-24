@@ -9,6 +9,7 @@ Use it when a process has to read from or change a system that offers a GraphQL 
 - Endpoints, their authentication and timeouts are **configuration** (named endpoints); the model only names the endpoint, so a process model cannot send a request, or a credential, to an address of its own choosing.
 - Variables travel as GraphQL **variables**, never spliced into the query text, so a process variable cannot change the query.
 - `data` and `errors` of the GraphQL answer are kept apart, so a partial answer (data and errors together) is visible to the process.
+- A mutation's effect on the remote system is not part of the engine transaction: a job that is retried or rolled back after the call can send it again (at-least-once); see [Retries and mutations](#retries-and-mutations).
 
 Not for: subscriptions (WebSocket), file uploads (multipart), persisted queries, GET requests, OAuth 2.0 token flows or endpoints that need a client certificate (use an HTTP connector, or put a gateway that adds the token in front), and servers that do not speak GraphQL over HTTP.
 
@@ -215,7 +216,9 @@ cd connectors/graphql   # the extension's root, with its own Maven Wrapper
 
 **Sources and attribution.** Written from scratch against the GraphQL over HTTP draft specification and RFC 6901. `delegate/LongText.java` is ported from CIB seven (Apache-2.0, via connectors/ai-llm); see `NOTICE` and `origin.yml`.
 
-**Design decisions** (best guesses made while building; change them in a PR if they do not fit):
+### Design notes and best-guess decisions
+
+Best guesses made while building; change them in a PR if they do not fit:
 
 - One connector id `graphql`; POST with `Accept: application/graphql-response+json, application/json;q=0.9` and a JSON body of `query`, `variables`, `operationName`.
 - Status policy: 2xx, 400 and 422 are GraphQL answers (the specification lets servers answer errors with 4xx); every other status is an exception even when the body has `errors`, so that an authentication failure never looks like a business error in the model.
