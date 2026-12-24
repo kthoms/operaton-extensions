@@ -376,4 +376,101 @@ class WriteTest {
                 "delimiters", new LinkedHashMap<>(Map.of("segment", "!", "dataElement", "|", "componentElement", "^")));
         assertThat(write(interchange)).contains("UNH|1|ORDERS^D^96A^UN!");
     }
+
+    // ---- round 3: header validation before use (ERR-1, ERR-2)
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> headerOf(Map<String, Object> interchange, String site) {
+        Map<String, Object> group = ((List<Map<String, Object>>) interchange.get("groups")).get(0);
+        return switch (site) {
+            case "interchange" -> (Map<String, Object>) interchange.get("header");
+            case "group" -> (Map<String, Object>) group.get("header");
+            default -> (Map<String, Object>) transaction(interchange).get("header");
+        };
+    }
+
+    /** Where each header site keeps its control reference: [element index, element is a composite]. */
+    private static int referenceIndex(String standard, String site) {
+        boolean x12 = "X12".equals(standard);
+        return switch (site) {
+            case "interchange" -> x12 ? 12 : 4;
+            case "group" -> x12 ? 5 : 4;
+            default -> x12 ? 1 : 0;
+        };
+    }
+
+    @Test
+    void everyHeaderSiteRefusesMissingElementsAndNumericReferencesNamingThePath() {
+        record Case(String standard, String document, String site, String path) {}
+        List<Case> sites = new ArrayList<>();
+        for (String site : List.of("interchange", "group", "transaction")) {
+            String path = switch (site) {
+                case "interchange" -> "interchanges[0].header";
+                case "group" -> "interchanges[0].groups[0].header";
+                default -> "interchanges[0].groups[0].transactions[0].header";
+            };
+            sites.add(new Case("X12", PURCHASE_ORDER, site, path));
+        }
+        sites.add(new Case("EDIFACT", ORDERS, "interchange", "interchanges[0].header"));
+        sites.add(new Case("EDIFACT", ORDERS, "transaction", "interchanges[0].groups[0].transactions[0].header"));
+        for (Case c : sites) {
+            // missing elements
+            Map<String, Object> missing = model(c.document());
+            headerOf(missing, c.site()).remove("elements");
+            assertThatThrownBy(() -> write(missing))
+                    .as("%s %s without elements", c.standard(), c.site())
+                    .isInstanceOf(EdiDataException.class)
+                    .hasMessageContaining(c.path() + ".elements is required");
+            // elements of the wrong type
+            Map<String, Object> wrongType = model(c.document());
+            headerOf(wrongType, c.site()).put("elements", "ISA");
+            assertThatThrownBy(() -> write(wrongType))
+                    .as("%s %s elements of the wrong type", c.standard(), c.site())
+                    .isInstanceOf(EdiDataException.class)
+                    .hasMessageContaining(c.path() + ".elements must be a list");
+            // an element that is neither a string, a number nor a list
+            Map<String, Object> badElement = model(c.document());
+            @SuppressWarnings("unchecked")
+            List<Object> elements =
+                    (List<Object>) headerOf(badElement, c.site()).get("elements");
+            elements.set(referenceIndex(c.standard(), c.site()), new Object());
+            assertThatThrownBy(() -> write(badElement))
+                    .as("%s %s element of the wrong type", c.standard(), c.site())
+                    .isInstanceOf(EdiDataException.class)
+                    .hasMessageContaining(c.path() + ".elements[%d]".formatted(referenceIndex(c.standard(), c.site())));
+        }
+        // a numeric reference is converted as a plain decimal, not a ClassCastException; the reference is the trailer's
+        Map<String, Object> numeric = model(ORDERS);
+        @SuppressWarnings("unchecked")
+        List<Object> unh = (List<Object>) headerOf(numeric, "transaction").get("elements");
+        unh.set(0, 1);
+        @SuppressWarnings("unchecked")
+        List<Object> unb = (List<Object>) headerOf(numeric, "interchange").get("elements");
+        unb.set(4, 1001L);
+        assertThat(write(numeric))
+                .contains("UNH+1+ORDERS")
+                .contains("UNB+UNOC:3")
+                .contains("+1001'");
+    }
+
+    @Test
+    void aNumericX12InterchangeReferenceIsWrittenAsAPlainDecimalPaddedToNineDigits() {
+        Map<String, Object> interchange = model(PURCHASE_ORDER);
+        @SuppressWarnings("unchecked")
+        List<Object> isa = (List<Object>) headerOf(interchange, "interchange").get("elements");
+        isa.set(12, 905);
+        assertThat(write(interchange))
+                .isEqualTo(PURCHASE_ORDER)
+                .contains("*000000905*")
+                .contains("IEA*1*000000905~");
+    }
+
+    @Test
+    void aMissingSyntaxVersionElementsListNamesThePath() {
+        Map<String, Object> interchange = model(PURCHASE_ORDER);
+        headerOf(interchange, "interchange").put("elements", new ArrayList<>());
+        assertThatThrownBy(() -> write(interchange))
+                .isInstanceOf(EdiDataException.class)
+                .hasMessage("interchanges[0].header does not carry the syntax version");
+    }
 }

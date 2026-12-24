@@ -15,7 +15,7 @@ import org.operaton.bpm.engine.variable.value.TypedValue;
 
 /**
  * Reads the document input: file variables, typed values, byte arrays and streams. Adapted from
- * {@code connectors/spreadsheet} (an extension may not depend on another).
+ * {@code connectors/iso20022} (an extension may not depend on another).
  */
 public final class Documents {
 

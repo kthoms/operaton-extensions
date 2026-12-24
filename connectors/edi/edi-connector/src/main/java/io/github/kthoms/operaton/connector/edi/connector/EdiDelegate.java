@@ -20,7 +20,7 @@ import org.operaton.bpm.engine.delegate.JavaDelegate;
 /**
  * Service task delegate that runs an EDI operation; the alternative to the {@code edi} connector with the
  * same parameters, given as <em>input parameters</em> of the service task (local variables of the activity), which
- * keeps the singleton delegate free of per-task state and thread-safe (adapted from {@code connectors/spreadsheet}):
+ * keeps the singleton delegate free of per-task state and thread-safe (adapted from {@code connectors/iso20022}):
  *
  * <pre>{@code
  * <serviceTask id="parseOrder" operaton:delegateExpression="${edi}">

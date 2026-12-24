@@ -11,7 +11,7 @@ import java.util.Map;
 
 /**
  * Typed access to the parameters of an operation; literal BPMN input parameters arrive as strings. Adapted from
- * {@code connectors/spreadsheet} (an extension may not depend on another).
+ * {@code connectors/iso20022} (an extension may not depend on another).
  */
 public final class Values {
 

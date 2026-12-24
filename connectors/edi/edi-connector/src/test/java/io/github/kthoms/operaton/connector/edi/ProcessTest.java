@@ -309,6 +309,41 @@ class ProcessTest {
         assertRouting("parse-error-connector");
     }
 
+    @Test
+    @Deployment(resources = "bpmn/write-error-connector.bpmn")
+    void connectorWithABpmnErrorCodeRoutesAnUnwritableModelToTheErrorBoundaryEvent() {
+        Map<String, Object> reply =
+                new java.util.LinkedHashMap<>(io.github.kthoms.operaton.connector.edi.message.EdiService.withDefaults()
+                        .parse(bytes(ORDERS), StandardCharsets.UTF_8, null, true, true)
+                        .interchanges()
+                        .get(0));
+        ProcessInstance good = engine.getRuntimeService()
+                .startProcessInstanceByKey(
+                        "write-error-connector", Variables.createVariables().putValue("reply", reply));
+        assertThat(engine.getTaskService()
+                        .createTaskQuery()
+                        .processInstanceId(good.getId())
+                        .singleResult()
+                        .getName())
+                .isEqualTo("Send the reply");
+
+        // an interchange header without elements and a numeric reference are data failures, routed by the error code
+        @SuppressWarnings("unchecked")
+        Map<String, Object> badHeader = new java.util.LinkedHashMap<>((Map<String, Object>) reply.get("header"));
+        badHeader.remove("elements");
+        Map<String, Object> broken = new java.util.LinkedHashMap<>(reply);
+        broken.put("header", badHeader);
+        ProcessInstance bad = engine.getRuntimeService()
+                .startProcessInstanceByKey(
+                        "write-error-connector", Variables.createVariables().putValue("reply", broken));
+        assertThat(engine.getTaskService()
+                        .createTaskQuery()
+                        .processInstanceId(bad.getId())
+                        .singleResult()
+                        .getName())
+                .isEqualTo("Repair the reply data");
+    }
+
     private void assertRouting(String key) {
         ProcessInstance bad = engine.getRuntimeService().startProcessInstanceByKey(key, order("not an interchange"));
         assertThat(engine.getTaskService()

@@ -29,7 +29,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The {@code edi} connector (adapted from {@code connectors/spreadsheet}: an extension may not depend on another). Registered through {@code META-INF/services} (see
+ * The {@code edi} connector (adapted from {@code connectors/iso20022}: an extension may not depend on another). Registered through {@code META-INF/services} (see
  * {@link EdiConnectorProvider}); the Operaton Connect SPI keeps one instance of it per JVM, so this class is
  * thread-safe and holds no configuration. Every call uses the {@link EdiService} of the
  * {@link EdiConnectorPlugin} registered with the engine that runs the call, so two engines in one JVM keep

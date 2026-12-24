@@ -72,9 +72,10 @@ final class InterchangeWriter {
         if (groups.isEmpty()) {
             throw new EdiDataException("%s.groups must not be empty".formatted(path));
         }
+        String headerPath = path + ".header";
         String[] version = x12
-                ? new String[] {Model.element(header, 11)}
-                : new String[] {Model.component(header, 0, 0), Model.component(header, 0, 1)};
+                ? new String[] {Model.element(header, 11, headerPath)}
+                : new String[] {Model.component(header, 0, 0, headerPath), Model.component(header, 0, 1, headerPath)};
         if (version[0] == null || version[0].isBlank() || (!x12 && version[1] == null)) {
             throw new EdiDataException("%s.header does not carry the syntax version".formatted(path));
         }
@@ -86,7 +87,7 @@ final class InterchangeWriter {
             writer.setControlSchema(control);
             writer.startInterchange();
             segment(writer, header, path + ".header", x12, counter);
-            String interchangeReference = Model.element(header, x12 ? 12 : 4);
+            String interchangeReference = Model.element(header, x12 ? 12 : 4, path + ".header");
             requireReference(interchangeReference, path + ".header");
             // segments between the header and the groups: the X12 TA1 interchange acknowledgement
             List<Object> interchangeSegments = list(interchange, "segments", path, false);
@@ -112,7 +113,7 @@ final class InterchangeWriter {
                     groupsWithHeader++;
                     checkTag(groupHeader, x12 ? "GS" : "UNG", groupPath + ".header");
                     segment(writer, groupHeader, groupPath + ".header", x12, counter);
-                    groupReference = Model.element(groupHeader, x12 ? 5 : 4);
+                    groupReference = Model.element(groupHeader, x12 ? 5 : 4, groupPath + ".header");
                     requireReference(groupReference, groupPath + ".header");
                 }
                 List<Object> transactions = list(group, "transactions", groupPath, true);
@@ -177,7 +178,7 @@ final class InterchangeWriter {
             header = transactionHeader(transaction, path, x12);
         }
         checkTag(header, x12 ? "ST" : "UNH", path + ".header");
-        String reference = Model.element(header, x12 ? 1 : 0);
+        String reference = Model.element(header, x12 ? 1 : 0, path + ".header");
         requireReference(reference, path + ".header");
         List<Object> body = list(transaction, "segments", path, true);
         segment(writer, header, path + ".header", x12, counter);

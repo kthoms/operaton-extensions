@@ -106,4 +106,17 @@ class PluginConfigurationTest {
         plugin.setMaxElementsPerSegment(9);
         assertThat(plugin.getService().settings()).isEqualTo(new Settings(1000, 77, 3, 9));
     }
+
+    @Test
+    void maxDocumentBytesAcceptsTheLargestSupportedValueAndRefusesTheNext() {
+        EdiConnectorPlugin accepted = new EdiConnectorPlugin();
+        accepted.setMaxDocumentBytes(2147483639L);
+        assertThat(accepted.getService().settings().maxDocumentBytes()).isEqualTo(2147483639L);
+
+        EdiConnectorPlugin refused = new EdiConnectorPlugin();
+        refused.setMaxDocumentBytes(2147483640L);
+        assertThatThrownBy(refused::getService)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("maxDocumentBytes must be between 1 and 2147483639, got 2147483640");
+    }
 }

@@ -80,6 +80,19 @@ class EdiConnectorAutoConfigurationTest {
     }
 
     @Test
+    void aDocumentSizeOutsideTheSupportedRangeStopsTheStartupNamingTheLimit() {
+        // 0 is below the minimum, 2GB is above the largest array the engine can hold (Integer.MAX_VALUE - 8)
+        for (String size : new String[] {"0B", "2GB"}) {
+            runner.withPropertyValues(PREFIX + "max-document-size=" + size)
+                    .run(context -> assertThat(context)
+                            .as(size)
+                            .hasFailed()
+                            .getFailure()
+                            .hasStackTraceContaining("maxDocumentBytes"));
+        }
+    }
+
+    @Test
     void theConfiguredServiceParsesAnInterchangeOnTheSpringBootClasspath() {
         runner.run(context -> {
             EdiService service = context.getBean(EdiService.class);
