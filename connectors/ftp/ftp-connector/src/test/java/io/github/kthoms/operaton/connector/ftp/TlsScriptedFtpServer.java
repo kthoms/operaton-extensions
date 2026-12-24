@@ -31,7 +31,10 @@ final class TlsScriptedFtpServer implements AutoCloseable {
 
     private final ServerSocket socket;
     private final SSLContext context;
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(TlsScriptedFtpServer.class);
+
     private final boolean implicit;
+    private final java.util.List<IOException> errors = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     TlsScriptedFtpServer(Path keyStore, boolean implicit, String banner, Function<String, String> responder)
             throws IOException, GeneralSecurityException {
@@ -48,6 +51,11 @@ final class TlsScriptedFtpServer implements AutoCloseable {
         Thread thread = new Thread(() -> serve(banner, responder), "tls-scripted-ftp-server");
         thread.setDaemon(true);
         thread.start();
+    }
+
+    /** The I/O failures of the connections served so far. */
+    java.util.List<IOException> errors() {
+        return java.util.List.copyOf(errors);
     }
 
     int port() {
@@ -95,7 +103,12 @@ final class TlsScriptedFtpServer implements AutoCloseable {
                     out.flush();
                 }
             } catch (IOException e) {
-                // the client gave up (that is the point of the tests); the next connection is served
+                // the client gives up on purpose (that is the point of the tests), but whatever happened is kept
+                // and logged, never swallowed
+                if (!socket.isClosed()) {
+                    errors.add(e);
+                    LOG.info("TLS scripted FTP server: connection ended with {}", e.toString());
+                }
             }
         }
     }

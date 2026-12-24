@@ -128,10 +128,11 @@ public final class DemoSetup {
                         .encodeToString(store.getKey("partner", STORE_PASSWORD.toCharArray())
                                 .getEncoded())
                 + "\n-----END PRIVATE KEY-----\n";
-        Files.writeString(privateKey, pem);
-        // the private key and the key store are for the owner only: vsftpd starts as root in the container and reads
+        // created for the owner only from the start, then written: vsftpd starts as root in the container and reads
         // the mounted key whoever owns it
-        Files.setPosixFilePermissions(privateKey, PosixFilePermissions.fromString("rw-------"));
+        Files.createFile(
+                privateKey, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+        Files.writeString(privateKey, pem);
         Files.setPosixFilePermissions(keyStore, PosixFilePermissions.fromString("rw-------"));
 
         Path config = directory.resolve("vsftpd.conf");

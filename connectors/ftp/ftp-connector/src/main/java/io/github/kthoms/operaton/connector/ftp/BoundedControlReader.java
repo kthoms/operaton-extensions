@@ -80,6 +80,22 @@ final class BoundedControlReader extends FilterReader {
         return count;
     }
 
+    /** Skipping would pass characters the bound has not seen; Commons Net does not use it on the control reader. */
+    @Override
+    public long skip(long n) {
+        throw new UnsupportedOperationException("not supported: skipping would bypass the bound");
+    }
+
+    @Override
+    public boolean markSupported() {
+        return false;
+    }
+
+    @Override
+    public void mark(int readAheadLimit) {
+        throw new UnsupportedOperationException("not supported: marking would bypass the bound");
+    }
+
     private void accept(char c) throws ControlLimitException {
         if (++replyChars > MAX_REPLY_CHARACTERS) {
             throw new ControlLimitException(
