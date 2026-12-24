@@ -36,7 +36,7 @@ has to be installed and built first:
 ```bash
 npm ci --prefix ..            # the client's own dependencies (tsup builds it)
 npm run build --prefix ..     # build the client (the example imports its dist/)
-docker compose up -d --wait   # Operaton 2.2.2 on http://localhost:8080 (demo / demo)
+docker compose up -d --wait   # Operaton 2.2.3 on http://localhost:8080 (demo / demo)
 npm install                   # the example's dependencies, the client from the folder above
 npm start                     # runs the scenario
 ```

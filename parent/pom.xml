@@ -52,7 +52,7 @@
     <!-- Operaton the extensions build against by default: latest patch of the newest supported minor.
          CI overrides it per compatibility entry (-Doperaton.version=...). Keep it equal to the newest
          compatibility/operaton-<minor>/pom.xml. -->
-    <operaton.version>2.2.2</operaton.version>
+    <operaton.version>2.2.3</operaton.version>
     <!-- Spring Boot of the default Operaton version (Operaton 2.2 uses Spring Boot 4.1) -->
     <spring-boot.version>4.2.0</spring-boot.version>
 
@@ -63,7 +63,7 @@
     <testcontainers.version>2.0.5</testcontainers.version>
     <awaitility.version>4.4.0</awaitility.version>
     <slf4j.version>2.0.20</slf4j.version>
-    <logback.version>1.6.8</logback.version>
+    <logback.version>1.6.9</logback.version>
     <h2.version>2.5.252</h2.version>
 
     <!-- Plugins -->

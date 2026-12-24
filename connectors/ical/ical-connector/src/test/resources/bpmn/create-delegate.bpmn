@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/test">
+  <process id="create-delegate" isExecutable="true" operaton:historyTimeToLive="1">
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="task"/>
+    <serviceTask id="task" name="Create the invitation" operaton:delegateExpression="${ical}">
+      <extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">CREATE_EVENT</operaton:inputParameter>
+          <operaton:inputParameter name="summary">Kick-off</operaton:inputParameter>
+          <operaton:inputParameter name="start">${kickoffStart}</operaton:inputParameter>
+          <operaton:inputParameter name="duration">PT1H</operaton:inputParameter>
+          <operaton:inputParameter name="timeZone">Europe/Berlin</operaton:inputParameter>
+          <operaton:inputParameter name="method">REQUEST</operaton:inputParameter>
+          <operaton:inputParameter name="organizer">bob@example.com</operaton:inputParameter>
+          <operaton:inputParameter name="organizerName">Bob Boss</operaton:inputParameter>
+          <operaton:inputParameter name="attendees">${attendees}</operaton:inputParameter>
+          <operaton:inputParameter name="fileName">kickoff.ics</operaton:inputParameter>
+          <operaton:inputParameter name="resultVariable">invitation</operaton:inputParameter>
+          <operaton:outputParameter name="uid">${icalUid}</operaton:outputParameter>
+          <operaton:outputParameter name="invitationMethod">${icalMethod}</operaton:outputParameter>
+          <operaton:outputParameter name="invitationSize">${icalSize}</operaton:outputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f2" sourceRef="task" targetRef="wait"/>
+    <userTask id="wait" name="Wait"/>
+    <sequenceFlow id="f3" sourceRef="wait" targetRef="end"/>
+    <endEvent id="end"/>
+  </process>
+</definitions>
