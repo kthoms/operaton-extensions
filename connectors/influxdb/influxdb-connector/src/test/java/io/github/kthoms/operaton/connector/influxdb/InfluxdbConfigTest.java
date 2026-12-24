@@ -219,6 +219,24 @@ class InfluxdbConfigTest {
     }
 
     @Test
+    void aSecondConnectionWhoseClientCannotBeBuiltFailsTheStartup(@TempDir Path dir) throws Exception {
+        Path pem = dir.resolve("ca.pem");
+        java.nio.file.Files.writeString(pem, "not a certificate");
+        InfluxdbInstance second = valid();
+        second.setCaCertificateFile(pem.toString());
+        Map<String, InfluxdbInstance> both = new LinkedHashMap<>();
+        both.put("default", valid());
+        both.put("second", second);
+
+        // the first client is built before the second fails; whether it was closed is not observable from outside
+        // (the JDK HttpClient has no closed state before Java 21), so the outcome asserted is the loud failure
+        assertThatThrownBy(() -> new InfluxdbRegistry(both, 2000))
+                .isInstanceOf(InfluxdbException.class)
+                .hasMessageContaining("connection 'second'")
+                .hasMessageContaining("ca-certificate-file");
+    }
+
+    @Test
     void thePluginRefusesTheRegistryBeforeInitAndAfterClose() {
         InfluxdbPlugin plugin = new InfluxdbPlugin();
         plugin.setConnections(connections(valid()));
