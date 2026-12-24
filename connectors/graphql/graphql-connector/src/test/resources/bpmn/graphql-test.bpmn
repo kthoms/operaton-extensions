@@ -245,4 +245,45 @@
     <bpmn:sequenceFlow id="up1" sourceRef="start-up" targetRef="call-up"/>
     <bpmn:sequenceFlow id="up2" sourceRef="call-up" targetRef="end-up"/>
   </bpmn:process>
+
+  <!-- ERR-9: a mutation whose 2xx answer cannot be mapped completes the task -->
+  <bpmn:process id="graphql-confirmed-delegate" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-cd"/>
+    <bpmn:serviceTask id="mutate-cd" name="Ping" operaton:class="io.github.kthoms.operaton.connector.graphql.delegate.GraphqlDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="query">mutation Ping { ping }</operaton:inputParameter>
+          <operaton:inputParameter name="resultPointer">/missing</operaton:inputParameter>
+          <operaton:inputParameter name="mappings">
+            <operaton:map>
+              <operaton:entry key="gone">/missing/x</operaton:entry>
+              <operaton:entry key="ok">/ping</operaton:entry>
+            </operaton:map>
+          </operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-cd"/>
+    <bpmn:sequenceFlow id="cd1" sourceRef="start-cd" targetRef="mutate-cd"/>
+    <bpmn:sequenceFlow id="cd2" sourceRef="mutate-cd" targetRef="end-cd"/>
+  </bpmn:process>
+
+  <bpmn:process id="graphql-confirmed-connector" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-cc"/>
+    <bpmn:serviceTask id="mutate-cc" name="Ping">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="query">mutation Ping { ping }</operaton:inputParameter>
+            <operaton:inputParameter name="resultPointer">/missing</operaton:inputParameter>
+            <operaton:outputParameter name="httpStatus">${status}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>graphql</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-cc"/>
+    <bpmn:sequenceFlow id="cc1" sourceRef="start-cc" targetRef="mutate-cc"/>
+    <bpmn:sequenceFlow id="cc2" sourceRef="mutate-cc" targetRef="end-cc"/>
+  </bpmn:process>
 </bpmn:definitions>

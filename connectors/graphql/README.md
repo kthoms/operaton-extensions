@@ -43,7 +43,28 @@ processEngineConfiguration.getProcessEnginePlugins().add(new GraphqlPlugin());
 
 Add `operaton-engine-plugin-connect` (the Connect plugin of Operaton) to the engine. For results longer than the string-variable limit as JSON values (see [Long results](#long-results)) the engine needs `operaton-engine-plugin-spin` with `operaton-spin-dataformat-json-jackson`.
 
-The shared engine / distribution (a `lib/` folder and `bpm-platform.xml`) is not covered: configure the plugin in code or in `operaton.cfg.xml`, as above.
+**Shared engine / distribution**: put `graphql-connector-VERSION.jar` into the engine's `lib/` folder (with the Connect plugin, and Spin JSON for long results, as above) and register the plugin in `bpm-platform.xml`. Plugin `<properties>` there are plain text, number and boolean values and cannot describe the endpoint map, so register a small subclass of `GraphqlPlugin` whose constructor builds the endpoints, reading the URL and the token from the environment:
+
+```java
+public class EnvGraphqlPlugin extends GraphqlPlugin {
+    public EnvGraphqlPlugin() {
+        GraphqlEndpointConfig shop = new GraphqlEndpointConfig();
+        shop.setUrl(System.getenv("SHOP_GRAPHQL_URL"));
+        shop.setAuthentication("bearer");
+        shop.setToken(System.getenv("SHOP_GRAPHQL_TOKEN"));
+        setEndpoints(Map.of("shop", shop));
+        setDefaultEndpoint("shop");
+    }
+}
+```
+
+```xml
+<plugin>
+  <class>com.example.EnvGraphqlPlugin</class>
+</plugin>
+```
+
+The class is part of your distribution, not of this jar. `SharedEnginePluginTest` registers such a subclass by its class name, with no properties, on an engine and runs a call through it.
 
 ## Usage
 
@@ -96,7 +117,7 @@ Output (connector response):
 | `result`, `resultJson` | The value at `resultPointer` (all of `data` without a pointer). |
 | `mapped`, `mappedJson` | Map of the `mappings` values by name. |
 
-A pointer that does not resolve in a non-null `data` fails loudly (it is a mistake in the model); when `data` is `null` (an error answer) the pointer values are `null`.
+A pointer that does not resolve in a non-null `data` fails loudly (it is a mistake in the model); when `data` is `null` (an error answer) the pointer values are `null`. **Exception: a confirmed mutation.** When the query text contains the word `mutation` and the endpoint answered 2xx, the change was probably applied, and failing the task would make a job retry repeat it. Then a failure to read the answer does not fail the task: a `result`/`resultJson` pointer or a mapping that does not resolve, a `data` or `errors` member of the wrong shape, a body that is not a GraphQL response, or JSON that cannot be written is logged as a WARN (endpoint, HTTP status and the member or mapping name, never a value) and the affected output is **left out**, so the variable stays unset. Names that can be missing after a confirmed mutation: in the connector response `data`, `dataJson`, `hasErrors`, `errors`, `errorsJson`, `result`, `resultJson` and any `mapped` / `mappedJson` entry (only `status` is always present); in the delegate the variables of the same names with the result prefix (`graphqlResult`, `graphqlResultJson`, `graphqlDataJson`, `graphqlErrorsJson`, `graphqlHasErrors`, `graphql<MappingName>`; only `graphqlStatus` is always written), and a variable the engine cannot store is left unset the same way. Test for them in a gateway (`execution.hasVariable('graphqlResult')`) before relying on them. Everything before the answer is confirmed (invalid parameters, a pointer with a syntax error, a non-2xx status, a transport failure) and every query stay loud.
 
 ### As a Java delegate
 
@@ -114,6 +135,7 @@ A pointer that does not resolve in a non-null `data` fails loudly (it is a mista
 | HTTP 400, 403, 404, 422 | `BAD_REQUEST` and `UNPROCESSABLE` apply only to answers without a GraphQL `errors` list (with one, the row above decides). With `BAD_REQUEST`, `FORBIDDEN`, `NOT_FOUND`, `UNPROCESSABLE` in `bpmnErrorOn`: BPMN error `GRAPHQL_<KIND>`; otherwise an exception. |
 | HTTP 401, 5xx, other 4xx, redirects, a body that is not JSON, a body over 16 MiB | Exception (job retries, incident). Never a BPMN error, even if the body contains `errors`: they are not the answer to the operation. |
 | Timeout, connection failure | Exception. |
+| HTTP 2xx to a call whose query contains `mutation`, but the answer cannot be read or mapped (pointer or mapping that does not resolve, wrong `data` / `errors` shape, not a GraphQL response, a variable that cannot be stored) | The task **completes**; a WARN names endpoint, status and member; the affected result variables are unset (see [As a connector](#as-a-connector)). A BPMN error from `errors` and every failure before the 2xx answer are unchanged. |
 
 Set `bpmnErrorOn` to an empty list to receive `hasErrors` and `errors` in the process and decide in a gateway.
 
@@ -189,7 +211,7 @@ cd connectors/graphql   # the extension's root, with its own Maven Wrapper
 ./mvnw -B -pl graphql-connector,graphql-connector-spring-boot-starter -am verify -Doperaton.version=2.1.6   # another Operaton minor, pins in compatibility/
 ```
 
-**Tested against.** No real GraphQL vendor was used. The tests run against (a) WireMock for the transport (status handling, retries, timeouts, limits, headers, authentication) and (b) a real GraphQL server in the test: graphql-java (MIT, test scope only) behind the JDK `HttpServer`, which executes the documents, validates variables and produces real error shapes, plus engine tests on an embedded engine (H2, Connect and Spin plugins) that run BPMN with the connector and the delegate, and the example on PostgreSQL (Testcontainers). Server-specific behaviour (error `extensions` codes, status codes for validation errors, rate limit headers) of GitHub, Shopify, Hasura and others was not replayed; the status policy below follows the GraphQL over HTTP specification.
+**Tested against.** GraphQL has no single emulator image to run in a container; graphql-java plays the real server, and the WireMock fixtures follow the GraphQL over HTTP specification. No real GraphQL vendor was used. The tests run against (a) WireMock for the transport (status handling, retries, timeouts, limits, headers, authentication) and (b) a real GraphQL server in the test: graphql-java (MIT, test scope only) behind the JDK `HttpServer`, which executes the documents, validates variables and produces real error shapes, plus engine tests on an embedded engine (H2, Connect and Spin plugins) that run BPMN with the connector and the delegate, and the example on PostgreSQL (Testcontainers). Server-specific behaviour (error `extensions` codes, status codes for validation errors, rate limit headers) of GitHub, Shopify, Hasura and others was not replayed; the status policy below follows the GraphQL over HTTP specification.
 
 **Sources and attribution.** Written from scratch against the GraphQL over HTTP draft specification and RFC 6901. `delegate/LongText.java` is ported from CIB seven (Apache-2.0, via connectors/ai-llm); see `NOTICE` and `origin.yml`.
 
@@ -200,6 +222,7 @@ cd connectors/graphql   # the extension's root, with its own Maven Wrapper
 - BPMN errors are opt-in per condition with `bpmnErrorOn`; the default is `ERRORS`, because the issue asks for the error list as BPMN error. 401, 429 and 5xx are never BPMN errors.
 - Only 429 is retried; see [Retries and mutations](#retries-and-mutations).
 - Credentials and URLs are configuration only; named endpoints; no redirects; `https` required except loopback.
-- Mutations are detected for the delegate with the word `mutation` in the query text (a conservative test: false positives only demand a serializer earlier).
+- ERR-9 (a confirmed effect is not failed afterwards): applied to mutations only, detected by the word `mutation` in the query text. After a 2xx answer to such a call, a failure to read or map the answer is a WARN and the result is left out (see [As a connector](#as-a-connector)), because a job retry would repeat the change. Queries keep failing loudly: a retry of a query is harmless, and a mapping that does not resolve is a mistake in the model that should surface at once.
+- Mutations are detected, by the connector (ERR-9) and by the delegate (the serializer check before the call), with the word `mutation` in the query text (`GraphqlClient.mayMutate`; a conservative test: a false positive only demands a serializer earlier and tolerates an unreadable answer).
 
 **Known limitations.** POST only; no GET queries, subscriptions, multipart file uploads, persisted queries, batching of several operations in one request, OAuth 2.0 or client certificates; the JSON number handling follows the JSON parser of the connector (numbers over 4000 digits or with a huge exponent are refused); a `resultPointer` addresses `data` only (not `errors` or `extensions`).

@@ -189,6 +189,81 @@ class EngineTest extends AbstractEngineTest {
         assertThat(SERVER.requests()).isEmpty();
     }
 
+    // --- ERR-9: a confirmed mutation is never failed by reading its answer -----------------------------
+
+    private static void stubPing(String body) {
+        WIREMOCK.stubFor(post(urlEqualTo("/graphql"))
+                .willReturn(aResponse().withStatus(200).withBody(body)));
+    }
+
+    @Test
+    void aMutationAnswerWhosePointerDoesNotResolveCompletesTheTaskAndLeavesThoseVariablesUnset() {
+        stubPing("{\"data\":{\"ping\":\"pong\"}}");
+
+        ProcessInstance instance = start("graphql-confirmed-delegate", Map.of());
+
+        assertThat(endedActivities(instance)).contains("end-cd");
+        assertThat(historic(instance, "graphqlStatus")).isEqualTo(200);
+        assertThat(historic(instance, "graphqlOk")).isEqualTo("pong");
+        assertThat(engine.getHistoryService()
+                        .createHistoricVariableInstanceQuery()
+                        .processInstanceId(instance.getId())
+                        .variableName("graphqlResult")
+                        .count())
+                .isZero();
+        assertThat(engine.getHistoryService()
+                        .createHistoricVariableInstanceQuery()
+                        .processInstanceId(instance.getId())
+                        .variableName("graphqlGone")
+                        .count())
+                .isZero();
+        assertThat(engine.getHistoryService()
+                        .createHistoricVariableInstanceQuery()
+                        .processInstanceId(instance.getId())
+                        .variableName("graphqlResultJson")
+                        .count())
+                .isZero();
+        assertThat(WIREMOCK.getAllServeEvents()).hasSize(1);
+    }
+
+    @Test
+    void aMutationAnswerThatIsNotAGraphqlResponseCompletesTheTaskWithOnlyTheStatus() {
+        stubPing("<html>gateway page</html>");
+
+        ProcessInstance instance = start("graphql-confirmed-delegate", Map.of());
+
+        assertThat(endedActivities(instance)).contains("end-cd");
+        assertThat(historic(instance, "graphqlStatus")).isEqualTo(200);
+        assertThat(historic(instance, "graphqlHasErrors")).isNull();
+        assertThat(historic(instance, "graphqlDataJson")).isNull();
+        assertThat(WIREMOCK.getAllServeEvents()).hasSize(1);
+    }
+
+    @Test
+    void theConnectorCompletesTheTaskOfAConfirmedMutationWhosePointerDoesNotResolve() {
+        stubPing("{\"data\":{\"ping\":\"pong\"}}");
+
+        ProcessInstance instance = start("graphql-confirmed-connector", Map.of());
+
+        assertThat(endedActivities(instance)).contains("end-cc");
+        assertThat(historic(instance, "httpStatus")).isEqualTo(200);
+    }
+
+    @Test
+    void aQueryWhosePointerDoesNotResolveStillFailsTheTask() {
+        // a query (a retry is harmless): the unresolved mapping of a model mistake is loud
+        assertThatThrownBy(() -> start("graphql-find-customer", Map.of("customerId", "C-404")))
+                .hasStackTraceContaining("graphql: mapping 'name'");
+    }
+
+    @Test
+    void aMutationFailureBeforeTheAnswerIsConfirmedStaysLoud() {
+        WIREMOCK.stubFor(post(urlEqualTo("/graphql")).willReturn(aResponse().withStatus(500)));
+
+        assertThatThrownBy(() -> start("graphql-confirmed-delegate", Map.of()))
+                .hasStackTraceContaining("answered HTTP 500");
+    }
+
     // --- the string-variable-limit ---------------------------------------------------------------------
 
     private static void stubText(int length) {

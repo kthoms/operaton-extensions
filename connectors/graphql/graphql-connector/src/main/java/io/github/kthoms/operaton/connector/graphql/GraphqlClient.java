@@ -13,6 +13,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Supplier;
+import java.util.regex.Pattern;
 import org.operaton.bpm.engine.delegate.BpmnError;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -106,12 +108,35 @@ public final class GraphqlClient implements AutoCloseable {
         GraphqlHttp.Response response = http.post(Json.write(body), deadline);
         int status = response.status();
 
+        // ERR-9: after a 2xx answer to a mutation the remote system has (probably) applied the change, so a
+        // failure to read or map the answer must not fail the job (a retry would repeat the change): the
+        // affected result values are left out and a WARN names them. Everything before this point, and every
+        // non-2xx answer, stays loud; so does a query, whose retry is harmless.
+        boolean confirmed = status >= 200 && status <= 299 && mayMutate(query);
+
         // GraphQL over HTTP: the answer of a request that was executed (2xx) or rejected as invalid (400, and
         // 422 as some servers answer) is a GraphQL response; any other status is a failure of the endpoint or
         // the gateway in front of it, whatever its body says
         boolean graphqlStatus = (status >= 200 && status <= 299) || status == 400 || status == 422;
-        Map<String, Object> answer = graphqlStatus ? answer(response) : null;
-        List<Object> errors = errors(answer);
+        Map<String, Object> answer = null;
+        if (graphqlStatus) {
+            Object read = attempt(confirmed, status, "the answer body", () -> answer(response));
+            if (read == UNSET) {
+                Map<String, Object> onlyStatus = new LinkedHashMap<>();
+                onlyStatus.put("status", status);
+                onlyStatus.put("mapped", new LinkedHashMap<String, Object>());
+                onlyStatus.put("mappedJson", new LinkedHashMap<String, Object>());
+                return onlyStatus;
+            }
+            @SuppressWarnings("unchecked")
+            Map<String, Object> readAnswer = (Map<String, Object>) read;
+            answer = readAnswer;
+        }
+        final Map<String, Object> graphqlAnswer = answer;
+        Object errorsValue = attempt(confirmed, status, "'errors'", () -> errors(graphqlAnswer));
+        boolean errorsKnown = errorsValue != UNSET;
+        @SuppressWarnings("unchecked")
+        List<Object> errors = errorsKnown ? (List<Object>) errorsValue : List.of();
         if (answer == null || (status >= 400 && errors.isEmpty())) {
             GraphqlApiException failure = new GraphqlApiException(
                     "GraphQL endpoint '" + name + "' answered HTTP " + status
@@ -132,32 +157,72 @@ public final class GraphqlClient implements AutoCloseable {
                             "GraphQL endpoint '" + name + "' answered " + errors.size() + " error(s), HTTP " + status));
         }
 
-        Object data = answer.get("data");
-        if (data != null && !(data instanceof Map)) {
-            throw new GraphqlException("GraphQL endpoint '" + name
-                    + "': the answer's 'data' is neither null nor an object (not a GraphQL response)");
-        }
+        Object rawData = answer.get("data");
+        Object data = attempt(confirmed, status, "'data'", () -> {
+            if (rawData != null && !(rawData instanceof Map)) {
+                throw new GraphqlException("GraphQL endpoint '" + name
+                        + "': the answer's 'data' is neither null nor an object (not a GraphQL response)");
+            }
+            return rawData;
+        });
+        boolean dataKnown = data != UNSET;
+        Object document = dataKnown ? data : null;
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("status", status);
-        result.put("hasErrors", !errors.isEmpty());
-        result.put("data", data);
-        result.put("dataJson", data == null ? null : Json.write(data));
-        result.put("errors", errors);
-        result.put("errorsJson", Json.write(errors));
-        // a null data (the request failed before execution) has nothing to point into: the values are null
-        Object pointed = null;
-        if (resultPointer != null && data != null) {
-            pointed = resultPointer.resolve(data, "graphql: 'resultPointer'");
+        if (errorsKnown) {
+            result.put("hasErrors", !errors.isEmpty());
+            result.put("errors", errors);
+            putJson(result, "errorsJson", errors, confirmed, status);
         }
-        result.put("result", pointed);
-        result.put("resultJson", resultPointer == null || data == null ? null : Json.write(pointed));
+        if (dataKnown) {
+            result.put("data", document);
+            if (document == null) {
+                result.put("dataJson", null);
+            } else {
+                putJson(result, "dataJson", document, confirmed, status);
+            }
+            // a null data (the request failed before execution) has nothing to point into: the values are null
+            if (resultPointer != null && document != null) {
+                Object pointed = attempt(
+                        confirmed,
+                        status,
+                        "'resultPointer'",
+                        () -> resultPointer.resolve(document, "graphql: 'resultPointer'"));
+                if (pointed != UNSET) {
+                    result.put("result", pointed);
+                    putJson(result, "resultJson", pointed, confirmed, status);
+                }
+            } else {
+                result.put("result", null);
+                result.put("resultJson", null);
+            }
+        }
         Map<String, Object> mapped = new LinkedHashMap<>();
-        mappings.forEach((key, pointer) ->
-                mapped.put(key, data == null ? null : pointer.resolve(data, "graphql: mapping '" + key + "'")));
-        result.put("mapped", mapped);
         Map<String, Object> mappedJson = new LinkedHashMap<>();
-        mapped.forEach((key, value) ->
-                mappedJson.put(key, value instanceof Map || value instanceof List ? Json.write(value) : value));
+        if (dataKnown) {
+            mappings.forEach((key, pointer) -> {
+                Object value = document == null
+                        ? null
+                        : attempt(
+                                confirmed,
+                                status,
+                                "mapping '" + key + "'",
+                                () -> pointer.resolve(document, "graphql: mapping '" + key + "'"));
+                if (value == UNSET) {
+                    return;
+                }
+                mapped.put(key, value);
+                if (value instanceof Map || value instanceof List) {
+                    Object json = attempt(confirmed, status, "mapping '" + key + "' as JSON", () -> Json.write(value));
+                    if (json != UNSET) {
+                        mappedJson.put(key, json);
+                    }
+                } else {
+                    mappedJson.put(key, value);
+                }
+            });
+        }
+        result.put("mapped", mapped);
         result.put("mappedJson", mappedJson);
         if (!errors.isEmpty()) {
             LOG.info(
@@ -165,9 +230,53 @@ public final class GraphqlClient implements AutoCloseable {
                     name,
                     status,
                     errors.size(),
-                    data == null ? "" : " and partial data");
+                    document == null ? "" : " and partial data");
         }
         return result;
+    }
+
+    /** Marks a value that could not be produced after a confirmed call; never a legal result value. */
+    private static final Object UNSET = new Object();
+
+    private static final Pattern MUTATION = Pattern.compile("\\bmutation\\b");
+
+    /**
+     * Whether the document can contain a mutation: it has the word {@code mutation}. A superset of the
+     * documents that do (the word can also be in a comment or a string), never a subset: a document without
+     * the keyword cannot define a mutation operation.
+     */
+    public static boolean mayMutate(Object query) {
+        return query instanceof CharSequence text && MUTATION.matcher(text).find();
+    }
+
+    /**
+     * Runs one step of reading the answer. A failure is rethrown, unless the call is confirmed (a 2xx answer
+     * to a mutation): then it is logged as a WARN with the endpoint, the status and the member, never a
+     * value, and {@link #UNSET} says that the member's result values are left out.
+     */
+    private Object attempt(boolean confirmed, int status, String member, Supplier<Object> step) {
+        try {
+            return step.get();
+        } catch (GraphqlException e) {
+            if (!confirmed) {
+                throw e;
+            }
+            LOG.warn(
+                    "GraphQL endpoint '{}' answered HTTP {} to a call that may contain a mutation; the result of {}"
+                            + " is left unset and the task completes (a retry would repeat the change): {}",
+                    name,
+                    status,
+                    member,
+                    e.getMessage());
+            return UNSET;
+        }
+    }
+
+    private void putJson(Map<String, Object> result, String key, Object value, boolean confirmed, int status) {
+        Object json = attempt(confirmed, status, "'" + key + "'", () -> Json.write(value));
+        if (json != UNSET) {
+            result.put(key, json);
+        }
     }
 
     private Map<String, JsonPointer> mappings(Params params) {

@@ -4,15 +4,17 @@
  */
 package io.github.kthoms.operaton.connector.graphql.delegate;
 
+import io.github.kthoms.operaton.connector.graphql.GraphqlClient;
 import io.github.kthoms.operaton.connector.graphql.GraphqlRegistry;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.regex.Pattern;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.impl.context.Context;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The {@link JavaDelegate} alternative to the {@code graphql} connector. It takes the same
@@ -44,7 +46,7 @@ public class GraphqlDelegate implements JavaDelegate {
     /** The delegate-only parameter naming the prefix of the result variables. */
     public static final String RESULT_PREFIX = "resultPrefix";
 
-    private static final Pattern MUTATION = Pattern.compile("\\bmutation\\b");
+    private static final Logger LOG = LoggerFactory.getLogger(GraphqlDelegate.class);
 
     private final GraphqlRegistry registry;
 
@@ -65,7 +67,8 @@ public class GraphqlDelegate implements JavaDelegate {
         Map<String, Object> parameters = new HashMap<>(execution.getVariablesLocal());
         GraphqlRegistry endpoints = registry != null ? registry : GraphqlRegistry.current();
         ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
-        if (mayMutate(parameters.get("query"))) {
+        boolean mutation = GraphqlClient.mayMutate(parameters.get("query"));
+        if (mutation) {
             // the answer text may be longer than the string-variable-limit, and a mutation was applied by then:
             // find out that the engine cannot store it now, not after the call, because the job retry would
             // repeat the change
@@ -85,29 +88,62 @@ public class GraphqlDelegate implements JavaDelegate {
         String prefix = configured == null || configured.toString().isBlank()
                 ? "graphql"
                 : configured.toString().trim();
+        // ERR-9: after the call of a mutation succeeded a failure to store a result must not fail the job (a retry
+        // would repeat the change): the variable stays unset and a WARN names it (never its value)
         for (Map.Entry<String, Object> entry : result.entrySet()) {
             if (entry.getKey().equals("mappedJson")) {
                 @SuppressWarnings("unchecked")
                 Map<String, Object> mapped = (Map<String, Object>) entry.getValue();
-                mapped.forEach((name, value) ->
-                        execution.setVariable(variableName(prefix, name), LongText.value(value, limit, configuration)));
+                mapped.forEach((name, value) -> store(
+                        execution,
+                        mutation,
+                        endpoint,
+                        result,
+                        variableName(prefix, name),
+                        value,
+                        limit,
+                        configuration));
                 continue;
             }
             if (entry.getValue() instanceof Map || entry.getValue() instanceof Iterable) {
                 continue;
             }
-            execution.setVariable(
-                    variableName(prefix, entry.getKey()), LongText.value(entry.getValue(), limit, configuration));
+            store(
+                    execution,
+                    mutation,
+                    endpoint,
+                    result,
+                    variableName(prefix, entry.getKey()),
+                    entry.getValue(),
+                    limit,
+                    configuration);
         }
     }
 
-    /**
-     * Whether the document can contain a mutation: it has the word {@code mutation}. A superset of the
-     * documents that do (the word can also be in a comment or a string), never a subset: a document without
-     * the keyword cannot define a mutation operation.
-     */
-    private static boolean mayMutate(Object query) {
-        return query instanceof CharSequence text && MUTATION.matcher(text).find();
+    private static void store(
+            DelegateExecution execution,
+            boolean mutation,
+            Object endpoint,
+            Map<String, Object> result,
+            String variable,
+            Object value,
+            int limit,
+            ProcessEngineConfigurationImpl configuration) {
+        try {
+            execution.setVariable(variable, LongText.value(value, limit, configuration));
+        } catch (RuntimeException e) {
+            if (!mutation) {
+                throw e;
+            }
+            LOG.warn(
+                    "GraphQL endpoint '{}' answered HTTP {} to a call that may contain a mutation; variable '{}' could"
+                            + " not be stored ({}) and is left unset, the task completes (a retry would repeat the"
+                            + " change)",
+                    endpoint == null ? "(default)" : endpoint,
+                    result.get("status"),
+                    variable,
+                    e.getClass().getSimpleName());
+        }
     }
 
     private static String variableName(String prefix, String name) {
