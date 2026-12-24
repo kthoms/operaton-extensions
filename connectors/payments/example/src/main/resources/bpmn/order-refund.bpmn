@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_order_refund" targetNamespace="http://operaton.org/extensions/payments/example">
+  <bpmn:process id="order-refund" name="Order refund" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="RefundRequested" name="Refund requested">
+      <bpmn:outgoing>Flow_toRefund</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="RefundPayment" name="Refund payment" operaton:asyncAfter="true" operaton:delegateExpression="${paymentsRefundDelegate}">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="connection">mollie</operaton:inputParameter>
+          <operaton:inputParameter name="paymentId">${paymentId}</operaton:inputParameter>
+          <operaton:inputParameter name="reference">${refundReference}</operaton:inputParameter>
+          <operaton:inputParameter name="amount">${amount}</operaton:inputParameter>
+          <operaton:inputParameter name="currency">${currency}</operaton:inputParameter>
+          <operaton:inputParameter name="bpmnErrorOn">PAYMENT_REJECTED</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_toRefund</bpmn:incoming>
+      <bpmn:outgoing>Flow_toRefunded</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="RefundRejected" name="Refund rejected" attachedToRef="RefundPayment">
+      <bpmn:outgoing>Flow_toManual</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="ErrorEventDefinition_rejected" errorRef="Error_rejected"/>
+    </bpmn:boundaryEvent>
+    <bpmn:userTask id="RefundManually" name="Refund manually" operaton:candidateGroups="finance">
+      <bpmn:incoming>Flow_toManual</bpmn:incoming>
+      <bpmn:outgoing>Flow_toManualDone</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="OrderRefunded" name="Order refunded">
+      <bpmn:incoming>Flow_toRefunded</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="ManuallyRefunded" name="Refunded by hand">
+      <bpmn:incoming>Flow_toManualDone</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_toRefund" sourceRef="RefundRequested" targetRef="RefundPayment"/>
+    <bpmn:sequenceFlow id="Flow_toRefunded" sourceRef="RefundPayment" targetRef="OrderRefunded"/>
+    <bpmn:sequenceFlow id="Flow_toManual" sourceRef="RefundRejected" targetRef="RefundManually"/>
+    <bpmn:sequenceFlow id="Flow_toManualDone" sourceRef="RefundManually" targetRef="ManuallyRefunded"/>
+  </bpmn:process>
+  <bpmn:error id="Error_rejected" name="Payment rejected" errorCode="PAYMENT_REJECTED"/>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="order-refund">
+      <bpmndi:BPMNShape id="RefundRequested_di" bpmnElement="RefundRequested">
+        <dc:Bounds x="152" y="182" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="128" y="225" width="84" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="RefundPayment_di" bpmnElement="RefundPayment">
+        <dc:Bounds x="240" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="RefundRejected_di" bpmnElement="RefundRejected">
+        <dc:Bounds x="272" y="222" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="316" y="256" width="60" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="RefundManually_di" bpmnElement="RefundManually">
+        <dc:Bounds x="340" y="320" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="OrderRefunded_di" bpmnElement="OrderRefunded">
+        <dc:Bounds x="402" y="182" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="382" y="225" width="76" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ManuallyRefunded_di" bpmnElement="ManuallyRefunded">
+        <dc:Bounds x="502" y="342" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="478" y="385" width="84" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_toRefund_di" bpmnElement="Flow_toRefund">
+        <di:waypoint x="188" y="200"/>
+        <di:waypoint x="240" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_toRefunded_di" bpmnElement="Flow_toRefunded">
+        <di:waypoint x="340" y="200"/>
+        <di:waypoint x="402" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_toManual_di" bpmnElement="Flow_toManual">
+        <di:waypoint x="290" y="258"/>
+        <di:waypoint x="290" y="360"/>
+        <di:waypoint x="340" y="360"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_toManualDone_di" bpmnElement="Flow_toManualDone">
+        <di:waypoint x="440" y="360"/>
+        <di:waypoint x="502" y="360"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

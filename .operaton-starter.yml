@@ -35,6 +35,7 @@ extensions:
   - include: connectors/azure-storage-queue/extension.yml
   - include: connectors/bigquery/extension.yml
   - include: connectors/camel/extension.yml
+  - include: connectors/cassandra/extension.yml
   - include: connectors/chat/extension.yml
   - include: connectors/cloudevents/extension.yml
   - include: connectors/confluence/extension.yml
@@ -74,6 +75,7 @@ extensions:
   - include: connectors/open-banking/extension.yml
   - include: connectors/opensearch/extension.yml
   - include: connectors/pagerduty/extension.yml
+  - include: connectors/payments/extension.yml
   - include: connectors/pdf/extension.yml
   - include: connectors/pulsar/extension.yml
   - include: connectors/push-notifications/extension.yml
@@ -92,6 +94,7 @@ extensions:
   - include: connectors/tika/extension.yml
   - include: connectors/twilio/extension.yml
   - include: connectors/vector-store/extension.yml
+  - include: connectors/webdav/extension.yml
   - include: connectors/webhook/extension.yml
   - include: connectors/whatsapp-business/extension.yml
   - include: connectors/zendesk/extension.yml

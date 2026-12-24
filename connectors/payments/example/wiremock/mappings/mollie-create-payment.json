@@ -1,0 +1,16 @@
+{
+  "request": { "method": "POST", "urlPath": "/v2/payments" },
+  "response": {
+    "status": 201,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "resource": "payment",
+      "id": "tr_{{jsonPath request.body '$.metadata.reference'}}",
+      "status": "open",
+      "amount": { "value": "{{jsonPath request.body '$.amount.value'}}", "currency": "{{jsonPath request.body '$.amount.currency'}}" },
+      "metadata": { "reference": "{{jsonPath request.body '$.metadata.reference'}}" },
+      "_links": { "checkout": { "href": "https://www.mollie.com/checkout/select-method/{{jsonPath request.body '$.metadata.reference'}}", "type": "text/html" } }
+    },
+    "transformers": ["response-template"]
+  }
+}

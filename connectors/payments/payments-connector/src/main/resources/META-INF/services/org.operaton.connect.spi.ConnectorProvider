@@ -1,0 +1,8 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+io.github.kthoms.operaton.connector.payments.connector.CreateConnectorProvider
+io.github.kthoms.operaton.connector.payments.connector.StatusConnectorProvider
+io.github.kthoms.operaton.connector.payments.connector.CaptureConnectorProvider
+io.github.kthoms.operaton.connector.payments.connector.CancelConnectorProvider
+io.github.kthoms.operaton.connector.payments.connector.RefundConnectorProvider
