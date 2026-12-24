@@ -4,7 +4,7 @@
 id: camunda-bridge
 kind: plugin
 title: "Bridge for Camunda 7 extensions"
-shortDescription: "Verified with the listed Camunda 7 Community Hub extensions (keycloak, mail, mockito, process-test-coverage, custom-batch, bpmn-driven-testing, bpm-data): runs them unchanged on Operaton 2.0, 2.1 and 2.2."
+shortDescription: "Verified with the listed Camunda 7 Community Hub extensions (keycloak, mail, mockito, process-test-coverage, custom-batch-core, bpmn-driven-testing, bpm-data; except camunda-bpm-mail-core-jakarta, camunda-platform-7-keycloak-jwt and camunda-platform-7-custom-batch-spring): runs them unchanged on Operaton 2.0, 2.1 and 2.2."
 icon: "🧩"
 buildSystem: maven
 compatibility: [2.0, 2.1, 2.2]

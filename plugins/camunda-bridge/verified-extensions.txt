@@ -1,0 +1,44 @@
+# The Camunda 7 Community Hub extensions the bridge is verified with, one line per verified artifact:
+#   groupId:artifactId:version <VerificationTest class>
+# plus `except <groupId:artifactId> <reason>` for an artifact that cannot be made to pass or to run next to the bridge.
+# Versions read from Maven Central (repo1 maven-metadata.xml) on 2026-12-24; the claim is "Verified with the listed
+# Camunda 7 Community Hub extensions", never "all Camunda 7 extensions".
+# Every released artifact of a verified repository is either listed here (each by a test that loads and uses it) or has
+# an except line; artifacts outside the claim (Camunda 8 artifacts, build tooling that never loads the engine API,
+# POM-only modules) are named in the README's Compatibility section.
+# Kept equal to the README's Compatibility list, the camunda-*.version properties of pom.xml and the
+# *VerificationTest classes by ReadmeClaimMatchesVerificationTest. The scout-extensions skill compares the Camunda
+# Community Hub's released repositories with this file.
+# Notes that do not fit a line (details: README, Compatibility):
+#  - process-test-coverage 3.0.1: eight of the nine coordinates are Maven relocations to io.holunda.c7 2025.12.2; the
+#    test runs with what Maven resolves and again with the literal 3.0.1 jars; compensation boundary events are not
+#    counted by the literal 3.0.1 jars on Camunda 7.24 either (an extension limit, not a bridge gap).
+#  - bpmn-driven-testing-impl 1.6.0: verified for the user task, service task, external task and error boundary paths;
+#    a test case through a call activity fails at deployment and the generated ExternalTaskClientHandler needs Spin
+#    (README, Limits of verified extensions).
+#  - camunda-bpm-data 2026.12.1 declares Camunda 7.24.0 (the newest release not above the mirrored version).
+org.camunda.bpm.extension:camunda-bpm-mail-core:7.23.0 MailVerificationTest
+org.camunda.bpm.extension:camunda-bpm-mail-spring-boot-starter:7.23.0 MailStarterVerificationTest
+org.camunda.bpm.extension:camunda-bpm-mail-extension-run:7.23.0 MailRunVerificationTest
+org.camunda.bpm.extension:camunda-platform-7-keycloak:7.24.0 KeycloakVerificationTest
+org.camunda.bpm.extension:camunda-platform-7-keycloak-all:7.24.0 KeycloakAllVerificationTest
+org.camunda.bpm.extension:camunda-platform-7-keycloak-run:7.24.0 KeycloakRunStarterVerificationTest
+org.camunda.bpm.extension:camunda-platform-7-keycloak-run:7.24.0 KeycloakRunVerificationTest
+io.holunda.data:camunda-bpm-data:2026.12.1 BpmDataVerificationTest
+org.camunda.community.mockito:camunda-platform-7-mockito:7.24.2 MockitoVerificationTest
+org.camunda.community.batch:camunda-platform-7-custom-batch-core:1.20.1 BatchVerificationTest
+org.camunda.community:bpmn-driven-testing-impl:1.6.0 DrivenTestingVerificationTest
+org.camunda.community:bpmn-driven-testing-maven-plugin:1.6.0 DrivenTestingVerificationTest
+org.camunda.bpm:camunda-bpm-assert:7.24.0 DrivenTestingVerificationTest
+org.camunda.community.process_test_coverage:camunda-process-test-coverage-junit4-platform-7:3.0.1 ProcessTestCoverageVerificationTest
+org.camunda.community.process_test_coverage:camunda-process-test-coverage-junit5-platform-7:3.0.1 ProcessTestCoverageVerificationTest
+org.camunda.community.process_test_coverage:camunda-process-test-coverage-starter-platform-7:3.0.1 ProcessTestCoverageVerificationTest
+org.camunda.community.process_test_coverage:camunda-process-test-coverage-core:3.0.1 ProcessTestCoverageVerificationTest
+org.camunda.community.process_test_coverage:camunda-process-test-coverage-engine-platform-7:3.0.1 ProcessTestCoverageVerificationTest
+org.camunda.community.process_test_coverage:camunda-process-test-coverage-junit5-common:3.0.1 ProcessTestCoverageVerificationTest
+org.camunda.community.process_test_coverage:camunda-process-test-coverage-report-generator:3.0.1 ProcessTestCoverageVerificationTest
+org.camunda.community.process_test_coverage:camunda-process-test-coverage-spring-test-common:3.0.1 ProcessTestCoverageVerificationTest
+org.camunda.community.process_test_coverage:camunda-process-test-coverage-spring-test-platform-7:3.0.1 ProcessTestCoverageVerificationTest
+except org.camunda.bpm.extension:camunda-bpm-mail-core-jakarta superseded by camunda-bpm-mail-core: both hold the same 37 classes in the same packages (org.camunda.bpm.extension.mail.**) and use the Jakarta Mail API, so the two cannot share a class path; its last release is 7.19.2, camunda-bpm-mail-core is the current line (7.23.0)
+except org.camunda.bpm.extension:camunda-platform-7-keycloak-jwt KeycloakJwtAuthenticationFilter and KeycloakJwtAuthenticationProvider extend Camunda webapp and REST classes (camunda-webapp-jakarta, camunda-engine-rest-jakarta) that the bridge does not mirror: NoClassDefFoundError (KeycloakJwtExpectedFailureTest)
+except org.camunda.community.batch:camunda-platform-7-custom-batch-spring FailsafeCustomBatchJobHandler is broken in the extension itself: its TransactionProxyFactoryBean with proxyTargetClass=true over a lambda yields a proxy that is no BiConsumer (ClassCastException, which the extension catches; the default handleRuntimeException ignores it, so every item is dropped silently and the batch completes); the ClassCastException is the same on Spring 6.2.12 and 7.0, only CustomBatchBuilderSupplier works (BatchSpringExpectedFailureTest)
