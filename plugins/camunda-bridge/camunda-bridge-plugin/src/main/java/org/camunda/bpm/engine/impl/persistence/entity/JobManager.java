@@ -8,6 +8,7 @@ import io.github.kthoms.operaton.plugin.camundabridge.core.FacadeConstruction;
 import io.github.kthoms.operaton.plugin.camundabridge.core.NotImplemented;
 import java.util.Date;
 import java.util.List;
+import org.camunda.bpm.engine.impl.Direction;
 import org.camunda.bpm.engine.impl.Page;
 import org.camunda.bpm.engine.impl.QueryOrderingProperty;
 import org.camunda.bpm.engine.impl.db.ListQueryParameterObject;
@@ -27,6 +28,14 @@ public class JobManager extends AbstractManager {
 
     /** Ordering by due date, over Operaton's {@code JobQueryProperty}. */
     public static QueryOrderingProperty JOB_DUEDATE_ORDERING_PROPERTY = ordering(JobQueryProperty.DUEDATE);
+
+    static {
+        // as Camunda 7.24's static initializer: the job acquisition order is priority and type descending, due date
+        // ascending
+        JOB_PRIORITY_ORDERING_PROPERTY.setDirection(Direction.DESCENDING);
+        JOB_TYPE_ORDERING_PROPERTY.setDirection(Direction.DESCENDING);
+        JOB_DUEDATE_ORDERING_PROPERTY.setDirection(Direction.ASCENDING);
+    }
 
     private static QueryOrderingProperty ordering(org.operaton.bpm.engine.query.QueryProperty operatonProperty) {
         return new QueryOrderingProperty(

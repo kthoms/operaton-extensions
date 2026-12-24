@@ -17,7 +17,8 @@ import org.camunda.bpm.engine.impl.el.ExpressionManager;
 import org.camunda.bpm.engine.runtime.ProcessElementInstance;
 
 /**
- * Not generated (hand-write them): DB_MAX_STRING_LENGTH (int, static, not a compile-time constant).
+ * Backed: {@code toByteArray} and {@code fromBytes} (both overloads). {@code DB_MAX_STRING_LENGTH} is a copy of
+ * Operaton's value taken when this class loads, not a live view; every other member throws {@code NotImplemented}.
  */
 public final class StringUtil {
     /**

@@ -29,15 +29,18 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.interceptor.TransactionProxyFactoryBean;
 
 /**
- * The released camunda-platform-7-custom-batch-spring 1.20.1 on Operaton, through the bridge, on Spring 7 (Spring Boot
- * 4.2): {@code FailsafeCustomBatchJobHandler} cannot run, and this test asserts the exact failure, as the evidence behind
- * the artifact's {@code except} line (it does not count as verification).
+ * The released camunda-platform-7-custom-batch-spring 1.20.1 on Operaton, through the bridge:
+ * {@code FailsafeCustomBatchJobHandler} cannot run, and these tests assert the exact failure, as the evidence behind the
+ * artifact's {@code except} line (they do not count as verification).
  *
  * <p>The handler runs each item through a {@code TransactionProxyFactoryBean} whose target is a lambda
- * ({@code BiConsumer}) and which sets {@code proxyTargetClass}; Spring 7 then builds a proxy that is not a
- * {@code BiConsumer}, and the cast the extension makes fails with a {@code ClassCastException}. The failure is Spring's,
- * not the bridge's: {@link #springBuildsNoBiConsumerProxyForALambdaTarget} reproduces it without the bridge or an
- * engine. The {@link CustomBatchBuilderSupplier} of the same artifact works and is exercised alongside.
+ * ({@code BiConsumer}) and which the extension itself sets to {@code proxyTargetClass=true}; the proxy Spring builds is
+ * not a {@code BiConsumer}, and the cast the extension makes fails with a {@code ClassCastException}. The extension
+ * catches it and hands it to {@code handleRuntimeException}, whose default does nothing: every item is dropped, no
+ * incident is created and the batch completes. Observed with Spring 7.0 (Spring Boot 4.2) and, in a throwaway override,
+ * with Spring 6.2.12: it is the extension's proxy construction, not a Spring 7 change and not the bridge;
+ * {@link #springBuildsNoBiConsumerProxyForALambdaTarget} reproduces it without the bridge or an engine. The
+ * {@link CustomBatchBuilderSupplier} of the same artifact works and is exercised alongside.
  */
 class BatchSpringExpectedFailureTest {
 
@@ -165,5 +168,62 @@ class BatchSpringExpectedFailureTest {
                             .isZero();
                     assertThat(handled).containsExactlyInAnyOrder(1, 2);
                 });
+    }
+
+    static final class SilentHandler extends FailsafeCustomBatchJobHandler<Integer> {
+        final Queue<Integer> handled = new ConcurrentLinkedQueue<>();
+
+        SilentHandler(DataSource dataSource) {
+            super(new DataSourceTransactionManager(dataSource));
+        }
+
+        @Override
+        public String getType() {
+            return "verification-silent-batch";
+        }
+
+        @Override
+        public void executeFailsafe(Integer item, CommandContext commandContext) {
+            handled.add(item);
+        }
+    }
+
+    /** The default {@code handleRuntimeException} does nothing: the failure above is silent for an unaware user. */
+    @Test
+    void withTheDefaultExceptionHandlerEveryItemIsDroppedSilentlyAndTheBatchCompletes() {
+        String jdbcUrl = "jdbc:h2:mem:silent-" + UUID.randomUUID() + ";DB_CLOSE_DELAY=1000";
+        SilentHandler handler = new SilentHandler(new DriverManagerDataSource(jdbcUrl, "sa", ""));
+        engine = BatchEngines.start("batch-spring-silent", jdbcUrl, false, null, handler);
+
+        new CustomBatchBuilderSupplier<Integer>(BatchEngines.foreign(engine).getProcessEngineConfiguration())
+                .get()
+                .batchData(List.of(1, 2, 3))
+                .jobHandler(handler)
+                .jobsPerSeed(1)
+                .invocationsPerBatchJob(3)
+                .create();
+        ((ProcessEngineConfigurationImpl) engine.getProcessEngineConfiguration())
+                .getJobExecutor()
+                .start();
+
+        await().atMost(Duration.ofSeconds(60))
+                .pollInterval(Duration.ofMillis(100))
+                .untilAsserted(() -> {
+                    assertThat(engine.getManagementService().createJobQuery().count())
+                            .isZero();
+                    assertThat(engine.getManagementService().createBatchQuery().count())
+                            .isZero();
+                });
+
+        assertThat(handler.handled).as("no item reached executeFailsafe").isEmpty();
+        assertThat(engine.getManagementService()
+                        .createJobQuery()
+                        .withException()
+                        .count())
+                .as("no failed job")
+                .isZero();
+        assertThat(engine.getRuntimeService().createIncidentQuery().count())
+                .as("no incident")
+                .isZero();
     }
 }

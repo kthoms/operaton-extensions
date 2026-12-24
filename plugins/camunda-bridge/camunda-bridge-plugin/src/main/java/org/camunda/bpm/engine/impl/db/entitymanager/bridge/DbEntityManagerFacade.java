@@ -44,7 +44,10 @@ public final class DbEntityManagerFacade extends DbEntityManager
     /** The Operaton entity class of the same name in the {@code org.operaton} packages; fails for one that has none. */
     private static Class<? extends org.operaton.bpm.engine.impl.db.DbEntity> operatonEntityClass(
             Class<? extends DbEntity> foreignClass) {
-        String name = foreignClass.getName();
+        return operatonEntityClass(foreignClass.getName());
+    }
+
+    static Class<? extends org.operaton.bpm.engine.impl.db.DbEntity> operatonEntityClass(String name) {
         if (!name.startsWith("org.camunda.")) {
             throw new IllegalArgumentException("not a Camunda 7 engine entity class: " + name);
         }

@@ -504,6 +504,10 @@ public class BatchEntity implements Batch, DbEntity, Adapter<org.operaton.bpm.en
     }
 
     public String toString() {
-        throw NotImplemented.of(BatchEntity.class, "toString");
+        try {
+            return delegate.toString();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
     }
 }

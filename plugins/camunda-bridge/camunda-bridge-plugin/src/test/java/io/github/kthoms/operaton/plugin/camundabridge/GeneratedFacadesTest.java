@@ -160,6 +160,18 @@ class GeneratedFacadesTest {
         return out;
     }
 
+    /** The facade's method narrows the erased method: each parameter type is assignable to the erased one. */
+    private static boolean parametersAssignable(Method erased, Method specialised) {
+        Class<?>[] wide = erased.getParameterTypes();
+        Class<?>[] narrow = specialised.getParameterTypes();
+        for (int i = 0; i < wide.length; i++) {
+            if (!wide[i].isAssignableFrom(narrow[i])) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** The name map's Operaton method for a facade method, looked up on the foreign interface and its supertypes. */
     private static String expectedOperatonName(Class<?> facade, Method method, Map<String, String> nameMap) {
         String signature = method.getName() + "("
@@ -183,7 +195,8 @@ class GeneratedFacadesTest {
             for (Method candidate : facade.getDeclaredMethods()) {
                 if (candidate.isBridge()
                         && candidate.getName().equals(method.getName())
-                        && candidate.getParameterCount() == method.getParameterCount()) {
+                        && candidate.getParameterCount() == method.getParameterCount()
+                        && parametersAssignable(candidate, method)) {
                     String erased = candidate.getName() + "("
                             + Arrays.stream(candidate.getParameterTypes())
                                     .map(Class::getTypeName)

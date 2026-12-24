@@ -108,6 +108,80 @@ class HostedConfigurationTest {
     }
 
     @Test
+    void customBatchJobHandlersWrittenInInitReachOperatonsBatchHandlers() {
+        org.camunda.bpm.engine.impl.batch.BatchJobHandler<?> handler = handlerOfType("hosted-init-batch");
+        StandaloneInMemProcessEngineConfiguration configuration = named(
+                new StandaloneInMemProcessEngineConfiguration() {
+                    @Override
+                    protected void init() {
+                        customBatchJobHandlers = new ArrayList<>(List.of(handler));
+                        super.init();
+                    }
+                },
+                "cb-hosted-batch-field");
+
+        ProcessEngine engine = configuration.buildProcessEngine();
+        try {
+            org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl operaton =
+                    ProcessEngineConfigurationImpl.operatonOf(configuration);
+            assertThat(operaton.getBatchHandlers()).containsKey("hosted-init-batch");
+            assertThat(operaton.getJobHandlers()).containsKey("hosted-init-batch");
+            assertThat(configuration.getCustomBatchJobHandlers()).containsExactly(handler);
+        } finally {
+            engine.close();
+        }
+    }
+
+    @Test
+    void customBatchJobHandlersSetterReachesOperatonsBatchHandlers() {
+        org.camunda.bpm.engine.impl.batch.BatchJobHandler<?> handler = handlerOfType("hosted-setter-batch");
+        StandaloneInMemProcessEngineConfiguration configuration =
+                named(new StandaloneInMemProcessEngineConfiguration(), "cb-hosted-batch-setter");
+
+        configuration.setCustomBatchJobHandlers(new ArrayList<>(List.of(handler)));
+
+        assertThat(ProcessEngineConfigurationImpl.operatonOf(configuration).getCustomBatchJobHandlers())
+                .singleElement()
+                .satisfies(
+                        operatonHandler -> assertThat(operatonHandler.getType()).isEqualTo("hosted-setter-batch"));
+        ProcessEngine engine = configuration.buildProcessEngine();
+        try {
+            assertThat(ProcessEngineConfigurationImpl.operatonOf(configuration).getBatchHandlers())
+                    .containsKey("hosted-setter-batch");
+        } finally {
+            engine.close();
+        }
+    }
+
+    /** Every name the bridge mirrors into Operaton is a field of the configuration, and the batch handlers are one. */
+    @Test
+    @SuppressWarnings("unchecked")
+    void everyMirroredFieldNameIsADeclaredField() throws Exception {
+        java.lang.reflect.Field mirrored =
+                ProcessEngineConfigurationImpl.class.getDeclaredField("BRIDGE_MIRRORED_FIELDS");
+        mirrored.setAccessible(true);
+        java.util.Set<String> names = (java.util.Set<String>) mirrored.get(null);
+        assertThat(names).contains("customBatchJobHandlers");
+        for (String name : names) {
+            Class<?> type = ProcessEngineConfigurationImpl.class;
+            boolean found = false;
+            for (Class<?> c = type; c != null && !found; c = c.getSuperclass()) {
+                for (java.lang.reflect.Field field : c.getDeclaredFields()) {
+                    found |= field.getName().equals(name);
+                }
+            }
+            assertThat(found).as("mirrored field " + name).isTrue();
+        }
+    }
+
+    private static org.camunda.bpm.engine.impl.batch.BatchJobHandler<?> handlerOfType(String type) {
+        org.camunda.bpm.engine.impl.batch.BatchJobHandler<?> handler =
+                org.mockito.Mockito.mock(org.camunda.bpm.engine.impl.batch.BatchJobHandler.class);
+        org.mockito.Mockito.when(handler.getType()).thenReturn(type);
+        return handler;
+    }
+
+    @Test
     void pluginsAddedToTheFieldRunOnTheEngine() {
         ForeignRecordingPlugin foreign = new ForeignRecordingPlugin();
         OperatonRecordingPlugin operaton = new OperatonRecordingPlugin();

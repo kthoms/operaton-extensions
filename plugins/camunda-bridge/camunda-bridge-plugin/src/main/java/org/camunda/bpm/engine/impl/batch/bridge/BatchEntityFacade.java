@@ -16,9 +16,10 @@ public final class BatchEntityFacade extends BatchEntity {
         super(FacadeConstruction.INSTANCE, Objects.requireNonNull(delegate, "delegate"));
     }
 
+    /** Facades over the same Operaton object are equal; a plain Camunda-side object is equal only to itself, as in Camunda 7 (symmetric). */
     @Override
     public boolean equals(Object other) {
-        return other instanceof BatchEntity that && unwrap().equals(that.unwrap());
+        return other instanceof BatchEntityFacade that && unwrap().equals(that.unwrap());
     }
 
     @Override

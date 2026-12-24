@@ -189,7 +189,7 @@ class BatchVerificationTest {
     }
 
     @Test
-    void emptyItemListFailsLoudly() {
+    void emptyItemListCreatesABatchWithoutJobsThatEnds() {
         Queue<Integer> handled = new ConcurrentLinkedQueue<>();
         RecordingHandler handler = new RecordingHandler(handled);
         ProcessEngine engine = start(false, handler);
