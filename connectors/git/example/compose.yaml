@@ -1,0 +1,40 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+# Local services for running the example: docker compose up -d --wait
+# The credentials here are throwaway values for this example only.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: operaton
+      POSTGRES_USER: operaton
+      POSTGRES_PASSWORD: operaton
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U operaton"]
+      interval: 5s
+      retries: 10
+  # The Git server the connector talks to: Gitea, with the user demo and the repository
+  # demo/deployments created by gitea/bootstrap.sh (the integration test starts the same image with
+  # the same script).
+  gitea:
+    image: gitea/gitea:28.5.0-rootless
+    entrypoint: ["/usr/bin/dumb-init", "--", "/bin/sh", "/bootstrap.sh"]
+    environment:
+      GITEA__security__INSTALL_LOCK: "true"
+      GITEA__database__DB_TYPE: sqlite3
+      GITEA__server__DOMAIN: 127.0.0.1
+      GITEA__server__ROOT_URL: http://127.0.0.1:3000/
+      GITEA__service__DISABLE_REGISTRATION: "true"
+      GITEA__repository__DEFAULT_BRANCH: main
+      GITEA__log__LEVEL: Warn
+    volumes:
+      - ./gitea/bootstrap.sh:/bootstrap.sh:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/ready"]
+      interval: 5s
+      retries: 60

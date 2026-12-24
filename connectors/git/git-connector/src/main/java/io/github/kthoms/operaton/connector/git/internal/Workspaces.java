@@ -1,0 +1,313 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.git.internal;
+
+import io.github.kthoms.operaton.connector.git.GitConnectorException;
+import io.github.kthoms.operaton.connector.git.GitLimitExceededException;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.FileVisitResult;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Supplier;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * The directory that holds the workspaces: one sub-directory per clone, named by an unguessable id
+ * ({@code ws-} and 32 hex digits) that the process carries in a variable. A workspace holds the
+ * working tree ({@code work/}), the name of the configured repository it belongs to ({@code
+ * repository}) and the place hooks would be looked up ({@code no-hooks}, never created). Operations on
+ * one workspace are serialised; a workspace nobody used for {@code maxAge} is removed when the next
+ * one is created; at most {@code maxWorkspaces} exist. Thread-safe. Not API.
+ */
+public final class Workspaces implements AutoCloseable {
+
+    private static final Logger LOG = LoggerFactory.getLogger(Workspaces.class);
+
+    private static final Pattern ID = Pattern.compile("ws-[0-9a-f]{32}");
+    private static final String MARKER = "repository";
+
+    /** One workspace of a configured repository. */
+    public record Workspace(String id, Path dir, String repository) {
+
+        /** The working tree. */
+        public Path work() {
+            return dir.resolve("work");
+        }
+
+        /** The directory the repository's {@code core.hooksPath} points to; it is never created, so no hook runs. */
+        public Path noHooks() {
+            return dir.resolve("no-hooks");
+        }
+    }
+
+    private final Path root;
+    private final boolean ownsRoot;
+    private final int maxWorkspaces;
+    private final Duration maxAge;
+    private final ConcurrentHashMap<String, ReentrantLock> locks = new ConcurrentHashMap<>();
+    private boolean closed;
+
+    /**
+     * Opens the workspace directory.
+     *
+     * @param root the directory, absolute, or {@code null} for a private temporary directory that is
+     *     removed on {@link #close()}
+     * @param maxWorkspaces at most this many workspaces exist at the same time
+     * @param maxAge a workspace not used for this long is removed when a new one is created
+     */
+    public Workspaces(Path root, int maxWorkspaces, Duration maxAge) {
+        this.maxWorkspaces = maxWorkspaces;
+        this.maxAge = maxAge;
+        try {
+            if (root == null) {
+                this.root = Files.createTempDirectory("operaton-git-").toRealPath();
+                this.ownsRoot = true;
+            } else {
+                if (!root.isAbsolute()) {
+                    throw new IllegalArgumentException("workspace-directory must be an absolute path");
+                }
+                Files.createDirectories(root);
+                this.root = root.toRealPath();
+                this.ownsRoot = false;
+            }
+        } catch (IOException e) {
+            throw new IllegalArgumentException("workspace-directory cannot be created or used ("
+                    + e.getClass().getSimpleName() + ")");
+        }
+        restrict(this.root);
+        sweep();
+    }
+
+    /** The real path of the workspace directory. */
+    public Path root() {
+        return root;
+    }
+
+    /** Creates a workspace for {@code repository}, after removing the expired ones. */
+    public synchronized Workspace create(String repository) {
+        requireOpen();
+        sweep();
+        if (count() >= maxWorkspaces) {
+            throw new GitLimitExceededException("workspace limit reached: " + maxWorkspaces
+                    + " workspaces exist (property max-workspaces); run git-cleanup for finished ones or wait for"
+                    + " workspace-max-age");
+        }
+        String id = "ws-" + UUID.randomUUID().toString().replace("-", "");
+        Path dir = root.resolve(id);
+        try {
+            Files.createDirectory(dir);
+            restrict(dir);
+            Files.writeString(dir.resolve(MARKER), repository, StandardCharsets.UTF_8);
+            Files.createDirectory(dir.resolve("work"));
+        } catch (IOException e) {
+            deleteQuietly(dir);
+            throw new GitConnectorException(
+                    "the workspace could not be created (" + e.getClass().getSimpleName() + ")");
+        }
+        return new Workspace(id, dir, repository);
+    }
+
+    /**
+     * Finds an existing workspace and marks it as used.
+     *
+     * @throws GitConnectorException when {@code id} is not a workspace id or the workspace is gone
+     */
+    public Workspace open(String id) {
+        requireOpen();
+        if (id == null || !ID.matcher(id).matches()) {
+            throw new GitConnectorException(
+                    "parameter 'workspace' is not a workspace id as returned by git-clone (ws- and 32 hex digits)");
+        }
+        Path dir = root.resolve(id);
+        Path marker = dir.resolve(MARKER);
+        try {
+            String repository = Files.readString(marker, StandardCharsets.UTF_8);
+            Files.setLastModifiedTime(marker, FileTime.from(Instant.now()));
+            return new Workspace(id, dir, repository);
+        } catch (java.nio.file.NoSuchFileException e) {
+            throw new GitConnectorException("the workspace does not exist: it was cleaned up, expired (property"
+                    + " workspace-max-age), or belongs to another engine node or restart; run git-clone again");
+        } catch (IOException e) {
+            throw new GitConnectorException(
+                    "the workspace cannot be read (" + e.getClass().getSimpleName() + ")");
+        }
+    }
+
+    /**
+     * Finds a workspace like {@link #open(String)}, but answers an empty result for a workspace that does not
+     * exist (a cleanup of something already cleaned up is not an error).
+     *
+     * @throws GitConnectorException when {@code id} is not a workspace id
+     */
+    public Optional<Workspace> openIfExists(String id) {
+        if (id == null || !ID.matcher(id).matches()) {
+            throw new GitConnectorException(
+                    "parameter 'workspace' is not a workspace id as returned by git-clone (ws- and 32 hex digits)");
+        }
+        if (!Files.isDirectory(root.resolve(id), LinkOption.NOFOLLOW_LINKS)) {
+            return Optional.empty();
+        }
+        return Optional.of(open(id));
+    }
+
+    /**
+     * Runs {@code action} while holding the workspace's lock.
+     *
+     * @param timeout how long to wait for another operation on the same workspace
+     */
+    public <T> T locked(Workspace workspace, Duration timeout, Supplier<T> action) {
+        ReentrantLock lock = locks.computeIfAbsent(workspace.id(), key -> new ReentrantLock());
+        try {
+            if (!lock.tryLock(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
+                throw new GitLimitExceededException("another operation on this workspace did not finish within "
+                        + timeout + " (property operation-timeout)");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new GitConnectorException("interrupted while waiting for the workspace");
+        }
+        try {
+            return action.get();
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** Removes a workspace; {@code false} when it does not exist. */
+    public boolean delete(Workspace workspace) {
+        boolean existed = Files.exists(workspace.dir(), LinkOption.NOFOLLOW_LINKS);
+        deleteTree(workspace.dir());
+        locks.remove(workspace.id());
+        return existed;
+    }
+
+    /** Removes the expired workspaces that no operation is using. */
+    public synchronized void sweep() {
+        Instant limit = Instant.now().minus(maxAge);
+        try (Stream<Path> children = Files.list(root)) {
+            children.filter(path -> ID.matcher(path.getFileName().toString()).matches())
+                    .forEach(path -> sweepOne(path, limit));
+        } catch (IOException e) {
+            LOG.warn(
+                    "the workspace directory could not be listed for the cleanup: {}",
+                    e.getClass().getSimpleName());
+        }
+    }
+
+    private void sweepOne(Path dir, Instant limit) {
+        String id = dir.getFileName().toString();
+        ReentrantLock lock = locks.computeIfAbsent(id, key -> new ReentrantLock());
+        if (!lock.tryLock()) {
+            return;
+        }
+        try {
+            Path marker = dir.resolve(MARKER);
+            FileTime used = Files.exists(marker) ? Files.getLastModifiedTime(marker) : Files.getLastModifiedTime(dir);
+            if (used.toInstant().isBefore(limit)) {
+                deleteTree(dir);
+                locks.remove(id);
+                LOG.info("removed the expired workspace {}", id);
+            }
+        } catch (IOException | GitConnectorException e) {
+            LOG.warn(
+                    "the workspace {} could not be checked or removed: {}",
+                    id,
+                    e.getClass().getSimpleName());
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private long count() {
+        try (Stream<Path> children = Files.list(root)) {
+            return children.filter(
+                            path -> ID.matcher(path.getFileName().toString()).matches())
+                    .count();
+        } catch (IOException e) {
+            throw new GitConnectorException(
+                    "the workspace directory cannot be listed (" + e.getClass().getSimpleName() + ")");
+        }
+    }
+
+    @Override
+    public synchronized void close() {
+        if (closed) {
+            return;
+        }
+        closed = true;
+        if (ownsRoot) {
+            deleteTree(root);
+        }
+    }
+
+    private void requireOpen() {
+        if (closed) {
+            throw new GitConnectorException("the Git connector was closed");
+        }
+    }
+
+    /** Deletes a tree without following symbolic links; failures are logged, the next sweep retries. */
+    static void deleteTree(Path dir) {
+        if (!Files.exists(dir, LinkOption.NOFOLLOW_LINKS)) {
+            return;
+        }
+        try {
+            Files.walkFileTree(dir, new SimpleFileVisitor<>() {
+                @Override
+                public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
+                    Files.delete(file);
+                    return FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public FileVisitResult postVisitDirectory(Path directory, IOException exc) throws IOException {
+                    if (exc != null) {
+                        throw exc;
+                    }
+                    Files.delete(directory);
+                    return FileVisitResult.CONTINUE;
+                }
+            });
+        } catch (IOException e) {
+            throw new GitConnectorException(
+                    "a workspace could not be removed (" + e.getClass().getSimpleName() + ")");
+        }
+    }
+
+    private static void deleteQuietly(Path dir) {
+        try {
+            deleteTree(dir);
+        } catch (GitConnectorException e) {
+            LOG.warn("a partly created workspace could not be removed: {}", e.getMessage());
+        }
+    }
+
+    private static void restrict(Path dir) {
+        try {
+            Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("rwx------"));
+        } catch (UnsupportedOperationException | IOException e) {
+            LOG.debug(
+                    "the permissions of {} were not restricted: {}",
+                    dir.getFileName(),
+                    e.getClass().getSimpleName());
+        }
+    }
+}
