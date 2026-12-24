@@ -16,8 +16,8 @@
   <artifactId>influxdb-connector-spring-boot-starter</artifactId>
   <packaging>jar</packaging>
 
-  <name>Operaton InfluxDB - Spring Boot Starter</name>
-  <description>Spring Boot auto-configuration for the Operaton InfluxDB: Write points, run Flux queries and delete data in InfluxDB 2.x from BPMN processes.</description>
+  <name>Operaton InfluxDB connector - Spring Boot starter</name>
+  <description>Spring Boot auto-configuration for the Operaton InfluxDB connector.</description>
   <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/influxdb</url>
 
   <dependencyManagement>

@@ -26,6 +26,9 @@ import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
  * configuration.getProcessEnginePlugins().add(plugin);
  * }</pre>
  *
+ * <p>Call {@link #close()} after closing the engine: it closes the HTTP clients and is idempotent. Spring Boot closes
+ * the plugin bean with the context.
+ *
  * <p>The connectors need the Operaton Connect plugin ({@code ConnectProcessEnginePlugin}) to run from
  * BPMN. Thread-safe once the engine is built. One plugin per engine.
  */

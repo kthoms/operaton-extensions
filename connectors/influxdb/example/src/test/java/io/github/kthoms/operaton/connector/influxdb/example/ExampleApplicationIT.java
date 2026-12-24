@@ -46,7 +46,7 @@ class ExampleApplicationIT {
             new PostgreSQLContainer("postgres:17-alpine").withTmpFs(Map.of("/var/lib/postgresql/data", "rw"));
 
     @Container
-    static GenericContainer<?> influx = new GenericContainer<>("influxdb:2.7")
+    static GenericContainer<?> influx = new GenericContainer<>("influxdb:2.7.12")
             .withEnv("DOCKER_INFLUXDB_INIT_MODE", "setup")
             .withEnv("DOCKER_INFLUXDB_INIT_USERNAME", "operaton")
             .withEnv("DOCKER_INFLUXDB_INIT_PASSWORD", "operaton-throwaway")

@@ -15,7 +15,7 @@
   <!-- Runnable example of the extension. Never released. See docs/conventions/examples.md -->
   <artifactId>influxdb-connector-example</artifactId>
   <packaging>jar</packaging>
-  <name>Operaton InfluxDB - Example</name>
+  <name>Operaton InfluxDB connector - Example</name>
 
   <properties>
     <maven.deploy.skip>true</maven.deploy.skip>

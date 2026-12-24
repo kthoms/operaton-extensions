@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,6 +34,7 @@ class InfluxdbClientStubTest {
             InfluxdbSupport.point("cpu", in("host", "a"), in("v", 1L), Instant.parse("2026-01-31T12:00:00.123Z"));
 
     private final CountDownLatch release = new CountDownLatch(1);
+    private final CountDownLatch headersSent = new CountDownLatch(1);
     private ListAppender<ILoggingEvent> logs;
     private StubServer stub;
 
@@ -284,6 +286,7 @@ class InfluxdbClientStubTest {
             exchange.sendResponseHeaders(200, 1000);
             exchange.getResponseBody().write("part".getBytes());
             exchange.getResponseBody().flush();
+            headersSent.countDown();
             try {
                 // a deliberate stall after the confirming status, released by the latch
                 release.await();
@@ -412,6 +415,39 @@ class InfluxdbClientStubTest {
     }
 
     @Test
+    void everyFailureOfACallNamesTheConnectorIdAndTheConnection() {
+        String head = "#datatype,string,long,string\r\n,result,table,v\r\n";
+        String twoRows = head + ",_result,0,a\r\n,_result,0,b\r\n\r\n";
+        String malformed = "#datatype,string,long,long\r\n,result,table,v\r\n,_result,0,not-a-number\r\n\r\n";
+        int cap = 1024;
+        String overCap = head + ",_result,0," + "x".repeat(cap) + "\r\n\r\n";
+        record Case(String id, InfluxdbOperation operation, Map<String, Object> input, String csv, int maxRows) {}
+        List<Case> cases = List.of(
+                new Case(
+                        "influxdb-write",
+                        InfluxdbOperation.WRITE,
+                        in("points", List.of(in("measurement", "m"))),
+                        null,
+                        10),
+                new Case("influxdb-query", InfluxdbOperation.QUERY, in("query", "x", "maxRows", 1), twoRows, 1),
+                new Case("influxdb-query", InfluxdbOperation.QUERY, in("query", "x"), malformed, 10),
+                new Case("influxdb-query", InfluxdbOperation.QUERY, in("query", "x"), overCap, 10));
+        for (Case c : cases) {
+            InfluxdbRegistry registry = registry(
+                    new StubServer(
+                            exchange -> StubServer.reply(exchange, 200, "text/csv", c.csv() == null ? "" : c.csv())),
+                    instance -> instance.setMaxResponseBytes(cap));
+            assertThatThrownBy(() -> registry.execute(c.operation(), c.input()))
+                    .isInstanceOf(InfluxdbException.class)
+                    .isNotInstanceOf(InfluxdbApiException.class)
+                    .satisfies(e -> assertThat(e.getMessage())
+                            .startsWith(c.id() + " on connection 'default': ")
+                            .hasSizeGreaterThan((c.id() + " on connection 'default': ").length()));
+            stub.close();
+        }
+    }
+
+    @Test
     void anInterruptAfterAConfirmedWriteCompletesTheCallAndKeepsTheInterruptFlag() throws Exception {
         InfluxdbRegistry registry = registry(confirmedThenStalled());
         java.util.concurrent.atomic.AtomicReference<Object> outcome =
@@ -426,12 +462,12 @@ class InfluxdbClientStubTest {
             flag.set(Thread.currentThread().isInterrupted());
         });
         caller.start();
-        long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
-        while (stub.requests().isEmpty() && System.nanoTime() < deadline) {
-            Thread.sleep(20);
-        }
-        // let the client read the status line of the stalled answer
-        Thread.sleep(500);
+        assertThat(headersSent.await(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        // the call stays in flight for a while after the status line was sent: it is stalled, not finished
+        Awaitility.await()
+                .during(Duration.ofMillis(300))
+                .atMost(Duration.ofSeconds(5))
+                .until(caller::isAlive);
         caller.interrupt();
         caller.join(10_000);
 

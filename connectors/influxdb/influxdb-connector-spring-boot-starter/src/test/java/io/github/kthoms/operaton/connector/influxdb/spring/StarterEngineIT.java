@@ -39,7 +39,7 @@ class StarterEngineIT {
     static class App {}
 
     @Container
-    static GenericContainer<?> influx = new GenericContainer<>("influxdb:2.7")
+    static GenericContainer<?> influx = new GenericContainer<>("influxdb:2.7.12")
             .withEnv("DOCKER_INFLUXDB_INIT_MODE", "setup")
             .withEnv("DOCKER_INFLUXDB_INIT_USERNAME", "admin")
             .withEnv("DOCKER_INFLUXDB_INIT_PASSWORD", "throwaway-password-1")

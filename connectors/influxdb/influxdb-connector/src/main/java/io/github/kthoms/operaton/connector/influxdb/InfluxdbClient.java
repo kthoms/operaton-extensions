@@ -174,7 +174,12 @@ final class InfluxdbClient {
         if (points == null) {
             throw new InfluxdbException(params.operation() + ": parameter 'points' is required");
         }
-        byte[] body = LineProtocol.build(points, precision, settings.getMaxPoints(), settings.getMaxWriteBytes());
+        byte[] body;
+        try {
+            body = LineProtocol.build(points, precision, settings.getMaxPoints(), settings.getMaxWriteBytes());
+        } catch (InfluxdbException e) {
+            throw located(params.operation(), e);
+        }
         HttpRequest request = request(
                         "/api/v2/write", "org", settings.getOrg(), "bucket", bucket, "precision", precision.wire())
                 .header("Content-Type", "text/plain; charset=utf-8")
@@ -216,7 +221,12 @@ final class InfluxdbClient {
                 .POST(HttpRequest.BodyPublishers.ofString(Json.write(body)))
                 .build();
         Reply reply = send(params.operation(), request, settings.getMaxResponseBytes());
-        FluxCsv.Rows rows = FluxCsv.parse(new String(reply.body.bytes(), StandardCharsets.UTF_8), maxRows, truncate);
+        FluxCsv.Rows rows;
+        try {
+            rows = FluxCsv.parse(new String(reply.body.bytes(), StandardCharsets.UTF_8), maxRows, truncate);
+        } catch (InfluxdbException e) {
+            throw located(params.operation(), e);
+        }
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("rows", rows.rows());
         result.put("rowCount", rows.rows().size());
@@ -517,7 +527,7 @@ final class InfluxdbClient {
         } catch (ExecutionException e) {
             Throwable cause = e.getCause();
             if (cause instanceof InfluxdbException failure) {
-                throw failure;
+                throw located(operation, failure);
             }
             throw new InfluxdbException(
                     operation + " on connection '" + name + "' failed: "
@@ -536,6 +546,11 @@ final class InfluxdbClient {
                     code);
         }
         return new Reply(status, response.headers(), response.body());
+    }
+
+    /** A failure of this connection's call, named by operation and connection; the message carries no values. */
+    private InfluxdbException located(String operation, InfluxdbException failure) {
+        return new InfluxdbException(operation + " on connection '" + name + "': " + failure.getMessage(), failure);
     }
 
     /**

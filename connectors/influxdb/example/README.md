@@ -59,6 +59,8 @@ resolution, for example `2026-03-04T10:15:30.123Z`; the connector refuses a fine
   the `sensors` bucket now holds a point with `mean_celsius` and `threshold_celsius`.
 - `press-1` with threshold 80: ends in "Within limits".
 - a machine without readings in the last hour: ends in "No readings".
+- start without the `machine` variable: starting the process fails with an error naming the variable, and no process
+  instance is left behind.
 
 ## Retry safety
 

@@ -18,6 +18,9 @@ import org.testcontainers.containers.wait.strategy.Wait;
  */
 final class InfluxdbSupport {
 
+    /** The InfluxDB image of every test of this extension (a patch tag); example/compose.yaml uses the same tag. */
+    static final String IMAGE = "influxdb:2.7.12";
+
     static final String ORG = "plant";
     static final String BUCKET = "sensors";
 
@@ -26,7 +29,7 @@ final class InfluxdbSupport {
 
     /** Starts the container on first use, so tests that need no InfluxDB never start one. */
     private static final class Server {
-        static final GenericContainer<?> INFLUX = new GenericContainer<>("influxdb:2.7")
+        static final GenericContainer<?> INFLUX = new GenericContainer<>(IMAGE)
                 .withEnv("DOCKER_INFLUXDB_INIT_MODE", "setup")
                 .withEnv("DOCKER_INFLUXDB_INIT_USERNAME", "admin")
                 .withEnv("DOCKER_INFLUXDB_INIT_PASSWORD", "throwaway-password-1")

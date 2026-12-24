@@ -15,7 +15,7 @@
   <artifactId>influxdb-connector</artifactId>
   <packaging>jar</packaging>
 
-  <name>Operaton InfluxDB</name>
+  <name>Operaton InfluxDB connector</name>
   <description>Write points, run Flux queries and delete data in InfluxDB 2.x from BPMN processes.</description>
   <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/influxdb</url>
 

@@ -1,6 +1,6 @@
 # InfluxDB connector
 
-Write points, run Flux queries and delete data in InfluxDB 2.x from BPMN processes, with plain HTTP calls to the InfluxDB v2 API.
+Write points, run Flux queries and delete data in InfluxDB 2.x from BPMN processes.
 
 ## When to use
 
@@ -9,6 +9,8 @@ Write points, run Flux queries and delete data in InfluxDB 2.x from BPMN process
 - A process removes data of a series and a time range (a correction, a data-protection request) with `influxdb-delete`.
 
 Not for: bulk ingestion of millions of points (use Telegraf or the InfluxDB client directly; one call here is bounded by `max-points` and `max-write-bytes`), InfluxDB 1.x or 3 (the connector speaks the v2 API: `/api/v2/write`, `/api/v2/query`, `/api/v2/delete`), and dashboards or alerting (use InfluxDB tasks and checks).
+
+**Behaviour in the engine.** A write or delete is not part of the engine transaction: if a later step rolls back, InfluxDB keeps what it accepted, and the job retry repeats the call (at-least-once). A write is idempotent only when every point carries a timestamp (the same series and timestamp is overwritten; a point without one gets the server's time and is duplicated), and a delete repeats harmlessly. A query is bounded by `max-rows` and `max-response-bytes`.
 
 Connector ids: `influxdb-write`, `influxdb-query`, `influxdb-delete`. Delegates with the same operations (without the Connect plugin): `InfluxdbWriteDelegate`, `InfluxdbQueryDelegate`, `InfluxdbDeleteDelegate`.
 
@@ -38,6 +40,8 @@ InfluxdbPlugin plugin = new InfluxdbPlugin();
 plugin.setConnections(Map.of("default", plant));
 processEngineConfiguration.getProcessEnginePlugins().add(plugin);
 ```
+
+Call `plugin.close()` after closing the engine: it closes the HTTP clients and is idempotent. Spring Boot closes it with the context (also for the shared-engine subclass below, whose container closes it when the engine stops, or call it yourself).
 
 **Spring Boot**: the starter registers the plugin from the properties under [Configuration](#configuration). A missing or invalid connection stops the application at startup, naming the property.
 
@@ -250,11 +254,21 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 | 2.1 | 2.1.x (latest patch) |
 | 2.2 | 2.2.x (latest patch) |
 
-The tests run against InfluxDB 2.7 (the `influxdb:2.7` image, started by Testcontainers).
+The tests run against InfluxDB 2.7 (the `influxdb:2.7.12` image, started by Testcontainers).
 
 ## Example
 
 [`example/`](example/): a machine check that queries the last hour of temperature readings of a machine and, above a threshold, writes a maintenance marker point; with the Spring Boot starter, PostgreSQL and InfluxDB, so it runs locally with `docker compose`.
+
+```bash
+cd connectors/influxdb                                # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL and InfluxDB
+./mvnw install -Dmaven.test.skip                      # the artifacts the example uses
+./mvnw -pl example spring-boot:run                    # Cockpit and Tasklist: http://localhost:8080 (demo / demo)
+./mvnw -pl example verify                             # the example's tests (Docker needed)
+```
+
+The walkthrough is in [`example/README.md`](example/README.md).
 
 ## Development
 
@@ -273,6 +287,8 @@ Docker is needed for the integration tests and the example (InfluxDB and Postgre
 - **Flux only, no SQL:** the InfluxDB v2 HTTP API (`/api/v2/query`) runs Flux and has no SQL; SQL queries exist in InfluxDB 3 and Cloud Serverless over Arrow Flight, which this v2 connector does not speak. A query is therefore always a Flux script.
 - **Plain JDK `HttpClient`, not `influxdb-client-java`:** the connector needs three endpoints. The official client is MIT licensed but pulls OkHttp, Okio, RxJava and Gson; the plain client keeps the dependency set to the engine's own, and gives exact control over body limits, one overall deadline, redirects and which text ends up in an error message.
 - **`params` via `extern`:** see "Flux injection" above; verified against a real 2.7 with a hostile value.
+- **`string-variable-limit` is engine-wide:** it describes one database column width (the engine's string variable column), which belongs to the engine and not to a connection, so it is one setting of the plugin for all connections.
+- **Plugin lifecycle:** the plugin owns its registry (created in `preInit`) and closes its HTTP clients in `close()`; Spring closes the plugin bean with the context. The delegates are instantiated by class name (`operaton:class`) and find the registry through the engine that runs the task, so no bean wiring is needed.
 - **Named connections** (`connections.<name>.*`, default `default`) as the other multi-system connectors of this repository.
 - **No internal retries:** the engine's job retry is the retry; 429 and 5xx are marked retryable on the exception. A write is idempotent per series and timestamp, so a retry is safe when the points carry timestamps.
 - **Error messages carry only the status and a whitelisted InfluxDB error code** (`unauthorized`, `not found`, `request too large`, ...), never body text, token, URL or process values. Documented parameter names are part of the messages.
