@@ -23,11 +23,24 @@
 
   <properties>
     <camunda.ban.skip>true</camunda.ban.skip>
+    <maven-antrun-plugin.version>3.2.0</maven-antrun-plugin.version>
     <maven.deploy.skip>true</maven.deploy.skip>
     <maven.install.skip>true</maven.install.skip>
     <maven.javadoc.skip>true</maven.javadoc.skip>
     <maven.source.skip>true</maven.source.skip>
   </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-dependencies</artifactId>
+        <version>${spring-boot.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
 
   <dependencies>
     <dependency>
@@ -36,13 +49,221 @@
       <version>${project.version}</version>
     </dependency>
     <dependency>
+      <groupId>io.github.kthoms.operaton.plugin.camunda-bridge</groupId>
+      <artifactId>camunda-bridge-plugin-spring</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.github.kthoms.operaton.plugin.camunda-bridge</groupId>
+      <artifactId>camunda-bridge-plugin-test</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
       <groupId>org.operaton.bpm</groupId>
       <artifactId>operaton-engine</artifactId>
       <scope>provided</scope>
     </dependency>
+    <!-- the released Camunda 7 process-test-coverage extension: the JUnit 5 extension, the JUnit 4 rule and the
+         Spring Boot starter (with the Spring test listener); the foreign engine is excluded (each declares it
+         provided: it never reaches this module, the exclusions keep it so) -->
+    <dependency>
+      <groupId>org.camunda.community.process_test_coverage</groupId>
+      <artifactId>camunda-process-test-coverage-junit5-platform-7</artifactId>
+      <version>${camunda-process-test-coverage.version}</version>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>org.camunda.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.camunda.bpm.springboot</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.camunda.community.process_test_coverage</groupId>
+      <artifactId>camunda-process-test-coverage-junit4-platform-7</artifactId>
+      <version>${camunda-process-test-coverage.version}</version>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>org.camunda.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.camunda.bpm.springboot</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.camunda.community.process_test_coverage</groupId>
+      <artifactId>camunda-process-test-coverage-starter-platform-7</artifactId>
+      <version>${camunda-process-test-coverage.version}</version>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>org.camunda.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.camunda.bpm.springboot</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <!-- the Spring Boot 4 application of springTestListenerReportsCoverage: Operaton's starter, the bridge starter,
+         a datasource, Spring's test context -->
+    <dependency>
+      <groupId>io.github.kthoms.operaton.plugin.camunda-bridge</groupId>
+      <artifactId>camunda-bridge-plugin-spring-boot-starter</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.operaton.bpm.springboot</groupId>
+      <artifactId>operaton-bpm-spring-boot-starter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-jdbc</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- the other released artifacts of the extension, which the entry artifacts above bring in: declared so that each
+         one is a named dependency of the verified set (the claim check reads them), with the foreign engine excluded -->
+    <dependency>
+      <groupId>org.camunda.community.process_test_coverage</groupId>
+      <artifactId>camunda-process-test-coverage-core</artifactId>
+      <version>${camunda-process-test-coverage.version}</version>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>org.camunda.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.camunda.bpm.springboot</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.camunda.community.process_test_coverage</groupId>
+      <artifactId>camunda-process-test-coverage-engine-platform-7</artifactId>
+      <version>${camunda-process-test-coverage.version}</version>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>org.camunda.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.camunda.bpm.springboot</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.camunda.community.process_test_coverage</groupId>
+      <artifactId>camunda-process-test-coverage-junit5-common</artifactId>
+      <version>${camunda-process-test-coverage.version}</version>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>org.camunda.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.camunda.bpm.springboot</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.camunda.community.process_test_coverage</groupId>
+      <artifactId>camunda-process-test-coverage-report-generator</artifactId>
+      <version>${camunda-process-test-coverage.version}</version>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>org.camunda.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.camunda.bpm.springboot</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.camunda.community.process_test_coverage</groupId>
+      <artifactId>camunda-process-test-coverage-spring-test-common</artifactId>
+      <version>${camunda-process-test-coverage.version}</version>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>org.camunda.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.camunda.bpm.springboot</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.camunda.community.process_test_coverage</groupId>
+      <artifactId>camunda-process-test-coverage-spring-test-platform-7</artifactId>
+      <version>${camunda-process-test-coverage.version}</version>
+      <scope>test</scope>
+      <exclusions>
+        <exclusion>
+          <groupId>org.camunda.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.camunda.bpm.springboot</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.slf4j</groupId>
+      <artifactId>slf4j-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>ch.qos.logback</groupId>
+      <artifactId>logback-classic</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.h2database</groupId>
+      <artifactId>h2</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>junit</groupId>
+      <artifactId>junit</artifactId>
+      <version>${junit4.version}</version>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.platform</groupId>
+      <artifactId>junit-platform-testkit</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>
@@ -51,4 +272,117 @@
       <scope>test</scope>
     </dependency>
   </dependencies>
+
+  <build>
+    <plugins>
+      <!-- Maven resolves eight of the nine coordinates of the extension through a relocation POM to
+           io.holunda.c7:c7-process-test-coverage-*:2025.12.2 (only -junit4-platform-7 is a real 3.0.1 jar), and the
+           dependency plugin follows the relocation as well. The default surefire execution runs with what Maven
+           resolves; this download fetches the eight 3.0.1 jars themselves from Maven Central, checked against a pinned
+           SHA-1, and the surefire execution literal-3.0.1 runs the same tests with them in place of the relocated jars -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-antrun-plugin</artifactId>
+        <version>${maven-antrun-plugin.version}</version>
+        <executions>
+          <execution>
+            <id>download-literal-3.0.1</id>
+            <goals>
+              <goal>run</goal>
+            </goals>
+            <phase>generate-test-resources</phase>
+            <configuration>
+              <target>
+                <property name="literal.dir" value="${project.build.directory}/process-test-coverage-3.0.1"/>
+                <property name="literal.base" value="https://repo1.maven.org/maven2/org/camunda/community/process_test_coverage"/>
+                <mkdir dir="${literal.dir}"/>
+                <macrodef name="download">
+                  <attribute name="artifact"/>
+                  <attribute name="sha1"/>
+                  <sequential>
+                    <get dest="${literal.dir}/camunda-process-test-coverage-@{artifact}-3.0.1.jar" skipexisting="true" src="${literal.base}/camunda-process-test-coverage-@{artifact}/3.0.1/camunda-process-test-coverage-@{artifact}-3.0.1.jar"/>
+                    <checksum algorithm="SHA-1" file="${literal.dir}/camunda-process-test-coverage-@{artifact}-3.0.1.jar" property="@{sha1}" verifyProperty="sha1.ok.@{artifact}"/>
+                    <fail message="camunda-process-test-coverage-@{artifact}-3.0.1.jar does not match the pinned SHA-1 @{sha1}">
+                      <condition>
+                        <not>
+                          <equals arg1="${sha1.ok.@{artifact}}" arg2="true"/>
+                        </not>
+                      </condition>
+                    </fail>
+                  </sequential>
+                </macrodef>
+                <download artifact="core" sha1="5ae9d4da0c8fa601cf3fb258512a24fee4d33e3a"/>
+                <download artifact="engine-platform-7" sha1="e0d8d6f0070e62a466fff017e3cc26bed6c77732"/>
+                <download artifact="junit5-common" sha1="43fec80cfebf54cdd49f6b2c15c90b5df359b413"/>
+                <download artifact="junit5-platform-7" sha1="2cb6786b497c4e0dc388719d8e36206a3a643b1d"/>
+                <download artifact="report-generator" sha1="39757c78c77406fb4d8a781f93e7086e2dbea065"/>
+                <download artifact="spring-test-common" sha1="54de9247b5d68b76f917c462284d47a5ef0450a4"/>
+                <download artifact="spring-test-platform-7" sha1="6a72be0fccbaca7704b6a6c282c0715f5e67d438"/>
+                <download artifact="starter-platform-7" sha1="122beb73a400afe25015660d13d9e420239f0790"/>
+              </target>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <executions>
+          <!-- the Spring test listener of the extension needs kotlin-reflect, which only the JUnit 5 artifact brings in
+               (transitively, as kotlin-reflect 2.x): this execution removes it from the class path and runs
+               KotlinReflectRequiredTest, which asserts the failure of the Spring fixture (README: install requirement) -->
+          <execution>
+            <id>without-kotlin-reflect</id>
+            <goals>
+              <goal>test</goal>
+            </goals>
+            <configuration>
+              <includes>
+                <include>**/KotlinReflectRequiredTest.java</include>
+              </includes>
+              <classpathDependencyExcludes>
+                <classpathDependencyExclude>org.jetbrains.kotlin:kotlin-reflect</classpathDependencyExclude>
+              </classpathDependencyExcludes>
+              <systemPropertyVariables>
+                <kotlin-reflect>absent</kotlin-reflect>
+              </systemPropertyVariables>
+              <reportNameSuffix>without-kotlin-reflect</reportNameSuffix>
+            </configuration>
+          </execution>
+          <execution>
+            <id>literal-3.0.1</id>
+            <goals>
+              <goal>test</goal>
+            </goals>
+            <configuration>
+              <classpathDependencyExcludes>
+                <classpathDependencyExclude>io.holunda.c7:c7-process-test-coverage-core</classpathDependencyExclude>
+                <classpathDependencyExclude>io.holunda.c7:c7-process-test-coverage-engine</classpathDependencyExclude>
+                <classpathDependencyExclude>io.holunda.c7:c7-process-test-coverage-junit5-common</classpathDependencyExclude>
+                <classpathDependencyExclude>io.holunda.c7:c7-process-test-coverage-junit5</classpathDependencyExclude>
+                <classpathDependencyExclude>io.holunda.c7:c7-process-test-coverage-report-generator</classpathDependencyExclude>
+                <classpathDependencyExclude>io.holunda.c7:c7-process-test-coverage-spring-test-common</classpathDependencyExclude>
+                <classpathDependencyExclude>io.holunda.c7:c7-process-test-coverage-spring-test</classpathDependencyExclude>
+                <classpathDependencyExclude>io.holunda.c7:c7-process-test-coverage-spring-test-starter</classpathDependencyExclude>
+              </classpathDependencyExcludes>
+              <additionalClasspathElements>
+                <additionalClasspathElement>${project.build.directory}/process-test-coverage-3.0.1/camunda-process-test-coverage-core-${camunda-process-test-coverage.version}.jar</additionalClasspathElement>
+                <additionalClasspathElement>${project.build.directory}/process-test-coverage-3.0.1/camunda-process-test-coverage-engine-platform-7-${camunda-process-test-coverage.version}.jar</additionalClasspathElement>
+                <additionalClasspathElement>${project.build.directory}/process-test-coverage-3.0.1/camunda-process-test-coverage-junit5-common-${camunda-process-test-coverage.version}.jar</additionalClasspathElement>
+                <additionalClasspathElement>${project.build.directory}/process-test-coverage-3.0.1/camunda-process-test-coverage-junit5-platform-7-${camunda-process-test-coverage.version}.jar</additionalClasspathElement>
+                <additionalClasspathElement>${project.build.directory}/process-test-coverage-3.0.1/camunda-process-test-coverage-report-generator-${camunda-process-test-coverage.version}.jar</additionalClasspathElement>
+                <additionalClasspathElement>${project.build.directory}/process-test-coverage-3.0.1/camunda-process-test-coverage-spring-test-common-${camunda-process-test-coverage.version}.jar</additionalClasspathElement>
+                <additionalClasspathElement>${project.build.directory}/process-test-coverage-3.0.1/camunda-process-test-coverage-spring-test-platform-7-${camunda-process-test-coverage.version}.jar</additionalClasspathElement>
+                <additionalClasspathElement>${project.build.directory}/process-test-coverage-3.0.1/camunda-process-test-coverage-starter-platform-7-${camunda-process-test-coverage.version}.jar</additionalClasspathElement>
+              </additionalClasspathElements>
+              <systemPropertyVariables>
+                <process-test-coverage.jars>literal</process-test-coverage.jars>
+              </systemPropertyVariables>
+              <reportNameSuffix>literal-3.0.1</reportNameSuffix>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>
