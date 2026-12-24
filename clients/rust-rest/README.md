@@ -34,7 +34,7 @@ The crate is `operaton-rest-client` (library `operaton_rest_client`), edition 20
 
 ### A first program
 
-Needs an engine on `http://localhost:8080/engine-rest` (`docker run --rm -p 127.0.0.1:8080:8080 operaton/operaton:2.2.2`; the program starts when `/engine` answers, which can be before the image's demo data is complete). It uses no `unwrap`: a missing id or task is an error of the program, and an empty list of tasks is reported, not a panic. The program is [`examples/first_program.rs`](examples/first_program.rs); run it with `cargo run --example first_program`.
+Needs an engine on `http://localhost:8080/engine-rest` (`docker run --rm -p 127.0.0.1:8080:8080 operaton/operaton:2.2.3`; the program starts when `/engine` answers, which can be before the image's demo data is complete). It uses no `unwrap`: a missing id or task is an error of the program, and an empty list of tasks is reported, not a panic. The program is [`examples/first_program.rs`](examples/first_program.rs); run it with `cargo run --example first_program`.
 
 ```rust
 use operaton_rest_client::apis::{deployment_api, process_definition_api, task_api};
@@ -389,8 +389,8 @@ cargo package --allow-dirty
 The integration tests need a real engine, `OPERATON_URL` and `OPERATON_VERSION` (the image tag). One minor, with its own container and port:
 
 ```bash
-docker run -d --name operaton-rest-rust -p 127.0.0.1:18080:8080 operaton/operaton:2.2.2
-OPERATON_URL=http://127.0.0.1:18080/engine-rest OPERATON_VERSION=2.2.2 cargo test --features integration
+docker run -d --name operaton-rest-rust -p 127.0.0.1:18080:8080 operaton/operaton:2.2.3
+OPERATON_URL=http://127.0.0.1:18080/engine-rest OPERATON_VERSION=2.2.3 cargo test --features integration
 docker rm -f operaton-rest-rust
 ```
 

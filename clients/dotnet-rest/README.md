@@ -33,7 +33,7 @@ one dependency, Newtonsoft.Json); the fragments assume `using Kthoms.Operaton.Re
 
 ### A first program
 
-Needs an engine on `http://localhost:8080/engine-rest` (`docker run --rm -p 127.0.0.1:8080:8080 operaton/operaton:2.2.2`).
+Needs an engine on `http://localhost:8080/engine-rest` (`docker run --rm -p 127.0.0.1:8080:8080 operaton/operaton:2.2.3`).
 Create a console project (`dotnet new console -o First`, `cd First`, `dotnet add package Kthoms.Operaton.RestClient`), replace its
 `Program.cs` with this and run `dotnet run`:
 

@@ -342,7 +342,7 @@ Design notes and best-guess decisions:
   without pausing: stopping the sweep for a report would only let cleanup remove more (see [Usage](#usage)); an
   instance that is cleaned after it was put into a batch fails its archive job.
 * **Engine facts the sweep relies on**, read in the engine sources (2.2.2) and verified by the engine tests on 2.0.0,
-  2.1.6 and 2.2.2: the removal-time based cleanup deletes `ACT_HI_PROCINST` rows `where REMOVAL_TIME_ <= now`
+  2.1.6 and 2.2.3: the removal-time based cleanup deletes `ACT_HI_PROCINST` rows `where REMOVAL_TIME_ <= now`
   (`HistoricProcessInstance.xml`, `deleteHistoricProcessInstancesByRemovalTime`), without ordering; the removal time of
   every instance of a tree is set from the root (`DefaultHistoryEventProducer`, `DefaultHistoryRemovalTimeProvider`);
   `HistoricProcessInstanceQuery` cannot filter on the removal time, so the sweep uses native queries
