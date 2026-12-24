@@ -94,6 +94,14 @@ class NoForeignPackageClashTest {
     }
 
     @Test
+    void aBridgeNameWithoutAMavenVersionIsReported(@TempDir Path dir) throws IOException {
+        Path evil = jar(dir, "camunda-bridge-plugin-1-evil.jar", "org/camunda/bpm/engine/X.class");
+
+        assertThat(clashes(List.of(evil)))
+                .containsExactly("camunda-bridge-plugin-1-evil.jar: org/camunda/bpm/engine/X.class");
+    }
+
+    @Test
     void theBridgeJarsAndTheStandaloneLibrariesAreLegal(@TempDir Path dir) throws IOException {
         Path bridge = jar(
                 dir, "camunda-bridge-plugin-0.1.0-SNAPSHOT.jar", "org/camunda/bpm/engine/impl/ProcessEngineImpl.class");
@@ -164,11 +172,15 @@ class NoForeignPackageClashTest {
             Path target = entry.getParent();
             Path module = target == null ? null : target.getParent();
             return (name.equals("classes") || name.equals("test-classes"))
+                    && target != null
+                    && target.getFileName() != null
                     && target.getFileName().toString().equals("target")
                     && module != null
+                    && module.getFileName() != null
                     && BRIDGE_ARTIFACTS.contains(module.getFileName().toString());
         }
-        return BRIDGE_ARTIFACTS.stream().anyMatch(artifact -> name.matches(Pattern.quote(artifact) + "-\\d.*\\.jar"));
+        return BRIDGE_ARTIFACTS.stream()
+                .anyMatch(artifact -> name.matches(Pattern.quote(artifact) + "-\\d+(\\.\\d+)*(-SNAPSHOT)?\\.jar"));
     }
 
     private static void scanJar(Path jar, String name, List<String> found) {
