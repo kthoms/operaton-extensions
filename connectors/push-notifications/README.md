@@ -21,7 +21,7 @@ Maven (embedded engine):
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.push-notifications</groupId>
   <artifactId>push-notifications-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -50,11 +50,11 @@ processEngineConfiguration.getProcessEnginePlugins().add(plugin);
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.push-notifications</groupId>
   <artifactId>push-notifications-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
-**Shared engine / distribution**: put `push-notifications-connector-VERSION.jar` in the container's `lib/` folder and register the plugin in `bpm-platform.xml`. Plugin `<properties>` there are plain values and cannot describe the provider map, so register `EnvPushNotificationsPlugin`, whose no-arg constructor builds **one** provider configuration from environment variables:
+**Shared engine / distribution**: put `push-notifications-connector-0.1.0.jar` in the container's `lib/` folder and register the plugin in `bpm-platform.xml`. Plugin `<properties>` there are plain values and cannot describe the provider map, so register `EnvPushNotificationsPlugin`, whose no-arg constructor builds **one** provider configuration from environment variables:
 
 ```xml
 <plugin>
