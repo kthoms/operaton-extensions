@@ -168,17 +168,17 @@ output variable names `resultVariable` (required for query), `countVariable`, `t
 
 ### Inputs
 
-| Input | Operations | Meaning |
-|---|---|---|
-| `query` | all | Cypher text (required). |
-| `parameters` | all | A map of Cypher parameters. |
-| `connection` | all | Connection name; default `default`, or the only one. |
-| `database` | all | Overrides the connection's database. |
-| `timeout` | all | Transaction timeout: an ISO-8601 duration (`PT10S`) or whole seconds (`10`); positive and at most `call-timeout` (`0`, the server's own timeout, is refused because it cannot be bounded); default `default-timeout` (30 s). |
-| `maxRows` | query, write | Row limit, from 1 to `max-rows-limit` (default 10000): another value fails before the call. Default `default-max-rows` (1000). |
-| `truncate` | query | `true`: keep the first `maxRows` rows and set `truncated`; default `false`: more rows fail. |
-| `allowEmpty` | value | `true`: no row gives a null value; default `false`: fails. |
-| `emptyResultErrorCode` | query, value | Raises a BPMN error with this code when there is no row (instead of failing or returning an empty list). |
+| Input | Operations | Type | Default | Meaning |
+|---|---|---|---|---|
+| `query` | all | string | required | Cypher text. |
+| `parameters` | all | map | none | A map of Cypher parameters. |
+| `connection` | all | string | `default`, or the only connection | Connection name. |
+| `database` | all | string | the connection's database | Overrides the connection's database. |
+| `timeout` | all | duration or seconds | `default-timeout` (30 s) | Transaction timeout: an ISO-8601 duration (`PT10S`) or whole seconds (`10`); positive and at most `call-timeout` (`0`, the server's own timeout, is refused because it cannot be bounded). |
+| `maxRows` | query, write | int | `default-max-rows` (1000) | Row limit, from 1 to `max-rows-limit` (default 10000): another value fails before the call. |
+| `truncate` | query | boolean | `false` | `true`: keep the first `maxRows` rows and set `truncated`; `false`: more rows fail. |
+| `allowEmpty` | value | boolean | `false` | `true`: no row gives a null value; `false`: fails. |
+| `emptyResultErrorCode` | query, value | string | none | Raises a BPMN error with this code when there is no row (instead of failing or returning an empty list). |
 
 Parameter values are converted: `Instant`/`Date` to a UTC `ZonedDateTime`, `UUID` and `Character` to `String`,
 collections and arrays to lists, maps to maps. The temporal types of the Neo4j driver (`LocalDate`, `LocalTime`,
@@ -237,31 +237,34 @@ again until the model, the data or the user's rights change. Business outcomes y
 Spring Boot: `operaton.extensions.connector.neo4j.connections.<name>.*`; plain engine: the same names as Java
 properties of `Neo4jConnectionProperties`.
 
-| Property | Default | Meaning |
-|---|---|---|
-| `operaton.extensions.connector.neo4j.enabled` | `true` | Whether the Spring Boot auto-configuration is active. |
-| `uri` | none | `bolt`, `bolt+s`, `bolt+ssc`, `neo4j`, `neo4j+s` or `neo4j+ssc` URI, no user info. Plaintext to a non-loopback host needs `allow-plaintext`. |
-| `username`, `password` | none | Basic authentication. |
-| `bearer-token` | none | SSO bearer token instead of username and password. With none of them the connection is unauthenticated. |
-| `database` | the user's home database | Default database. |
-| `tls` | by URI scheme | `true` encrypts a `bolt`/`neo4j` URI. Rejected with the `+s` and `+ssc` schemes. |
-| `tls-ca-file` | none | PEM file of the CA to trust (implies encryption). |
-| `tls-allow-invalid-hostnames` | `false` | Skip the host name check of the certificate. |
-| `allow-plaintext` | `false` | Allow an unencrypted connection to a host that is not loopback. |
-| `max-pool-size` | driver default (100) | Connections in the pool. |
-| `connect-timeout` | `10s` | TCP connect timeout. |
-| `connection-acquisition-timeout` | `30s` | Wait for a pooled connection. |
-| `max-connection-lifetime` | driver default | Maximum age of a pooled connection. |
-| `max-transaction-retry-time` | `30s` | How long the driver retries a transaction after transient errors. |
-| `application-name` | none | Reported to the server. |
-| `default-max-rows` | `1000` | Row limit when `maxRows` is not given; 1 to `max-rows-limit`. |
-| `max-rows-limit` | `10000` | Largest `maxRows` a call may ask for (rows are held in memory). |
-| `default-timeout` | `30s` | Transaction timeout, enforced by the server, when `timeout` is not given; positive. |
-| `call-timeout` | `default-timeout` + 30 s | Client-side deadline of a whole call; at least `default-timeout`, and the largest `timeout` a call may ask for. |
-| `max-depth` | `32` | Nesting limit of result values. |
-| `max-values` | `100000` | Values per call. |
-| `string-variable-limit` | `2000` | Text length above which a value is stored as a JSON object value; 1 to 4000. Set it to the length of your engine's string variable column. |
-| `bean-name` | none | Use this `Driver` bean (Spring Boot); the settings that configure a client (URI, credentials, TLS, pool, timeouts) are then rejected. |
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `operaton.extensions.connector.neo4j.enabled` | boolean | `true` | Whether the Spring Boot auto-configuration is active. |
+| `connections.<name>.uri` | string | none | `bolt`, `bolt+s`, `bolt+ssc`, `neo4j`, `neo4j+s` or `neo4j+ssc` URI, no user info. Plaintext to a non-loopback host needs `allow-plaintext`. The schemes `bolt+ssc` and `neo4j+ssc` accept any server certificate and skip all verification: they weaken TLS, use them for test servers only. |
+| `connections.<name>.username` / `.password` | string | none | Basic authentication; give both or neither. |
+| `connections.<name>.bearer-token` | string | none | SSO bearer token instead of username and password. With none of them the connection is unauthenticated. |
+| `connections.<name>.database` | string | the user's home database | Default database. |
+| `connections.<name>.tls` | boolean | by URI scheme | `true` encrypts a `bolt`/`neo4j` URI. Rejected with the `+s` and `+ssc` schemes. |
+| `connections.<name>.tls-ca-file` | path | JVM trust store | PEM file of the CA to trust (implies encryption); must be a readable file. |
+| `connections.<name>.tls-allow-invalid-hostnames` | boolean | `false` | Skip the host name check of the certificate; weakens TLS, leave off in production (test servers only). |
+| `connections.<name>.allow-plaintext` | boolean | `false` | Allow an unencrypted connection to a host that is not loopback. |
+| `connections.<name>.max-pool-size` | int | driver default (100) | Connections in the pool; at least 1. |
+| `connections.<name>.connect-timeout` | duration | `10s` | TCP connect timeout; positive. |
+| `connections.<name>.connection-acquisition-timeout` | duration | `30s` | Wait for a pooled connection; positive. |
+| `connections.<name>.max-connection-lifetime` | duration | driver default | Maximum age of a pooled connection; positive. |
+| `connections.<name>.max-transaction-retry-time` | duration | `30s` | How long the driver retries a transaction after transient errors; positive. |
+| `connections.<name>.application-name` | string | none | Reported to the server. |
+| `connections.<name>.default-max-rows` | int | `1000` | Row limit when `maxRows` is not given; 1 to `max-rows-limit`. |
+| `connections.<name>.max-rows-limit` | int | `10000` | Largest `maxRows` a call may ask for (rows are held in memory); at least 1. |
+| `connections.<name>.default-timeout` | duration | `30s` | Transaction timeout, enforced by the server, when `timeout` is not given; positive. |
+| `connections.<name>.call-timeout` | duration | `default-timeout` + 30 s | Client-side deadline of a whole call; positive, at least `default-timeout`, and the largest `timeout` a call may ask for. |
+| `connections.<name>.max-depth` | int | `32` | Nesting limit of result values; at least 1. |
+| `connections.<name>.max-values` | int | `100000` | Values per call; at least 1. |
+| `connections.<name>.string-variable-limit` | int | `2000` | Text length above which a value is stored as a JSON object value; 1 to 4000. Set it to the length of your engine's string variable column. |
+| `connections.<name>.bean-name` | string | none | Use this `Driver` bean (Spring Boot); the settings that configure a client (URI, credentials, TLS, pool, timeouts) are then rejected. |
+
+A duration is written `10s`, `2m` or ISO-8601 (`PT10S`) in Spring Boot properties, and is a `java.time.Duration` in the
+Java properties of a plain engine.
 
 Invalid settings fail the engine start.
 
@@ -270,8 +273,13 @@ Every call runs under the client-side deadline `call-timeout`, on top of the ser
 answering without closing the connection, the call fails with a `Neo4jConnectorException` and its session is closed
 without waiting for the server. A failed `neo4j-write` then says that it "may or may not have been committed": the
 server may still finish it, so write idempotent Cypher (`MERGE`). The abandoned connection stays leased until the
-operating system reports the dead TCP connection, so a database that stays unreachable can use up the pool
-(`max-pool-size`) until then.
+operating system reports the dead TCP connection (the connector sets no keep-alive or liveness-check option of its
+own), so a database that stays unreachable can use up the pool (`max-pool-size`) until then.
+
+Mitigation: a call that finds the pool full waits at most `connection-acquisition-timeout` and then fails with a
+`Neo4jConnectorException` (an incident after the job's retries, never a hang; tested in `Neo4jConnectionLossIT`).
+Keep that timeout short, and `max-pool-size` above the number of calls that run at once. To recover a pool that the
+dead connections still fill, restart the engine (the drivers are closed and rebuilt) or the network path.
 
 ## Compatibility
 
@@ -331,4 +339,4 @@ Design notes and best-guess decisions:
   - the `query` input of the connector can be an expression: keep it literal (the delegates enforce it);
   - the driver may run a write function again: write idempotent Cypher;
   - the connector does not retry a failed call beyond the driver's transaction retry: use the job's retry configuration;
-  - the client-side deadline `call-timeout` abandons a call without cancelling it on the server (see Configuration).
+  - the client-side deadline `call-timeout` abandons a call without cancelling it on the server, and its connection stays leased until TCP reports it dead: keep `connection-acquisition-timeout` short so a full pool fails fast, restart the engine to recover (see Configuration).

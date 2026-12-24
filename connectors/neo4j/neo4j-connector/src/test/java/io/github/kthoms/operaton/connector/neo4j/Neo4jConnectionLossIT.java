@@ -165,4 +165,40 @@ class Neo4jConnectionLossIT {
                                 .contains("call-timeout")
                                 .contains("may or may not have been committed"));
     }
+
+    @Test
+    void aFullPoolFailsTheNextCallAtTheConnectionAcquisitionTimeoutInsteadOfHanging() throws Exception {
+        Neo4jConnectionProperties properties = AbstractNeo4jIT.properties(neo4j);
+        properties.setMaxPoolSize(1);
+        properties.setConnectionAcquisitionTimeout(Duration.ofSeconds(3));
+        properties.setDefaultTimeout(PAUSE_DEADLINE);
+        properties.setCallTimeout(PAUSE_DEADLINE);
+        try (Neo4jDriverRegistry small = new Neo4jDriverRegistry(Map.of("default", properties), Map.of())) {
+            CompletableFuture<Object> holder = CompletableFuture.supplyAsync(() -> new Neo4jOperations(small)
+                    .execute(Neo4jOperation.QUERY, AbstractNeo4jIT.in("query", SLOW_READ), Map.of()));
+            awaitRunning("slowread");
+            neo4j.getDockerClient().pauseContainerCmd(neo4j.getContainerId()).exec();
+            try {
+                long start = System.nanoTime();
+                Throwable failure = null;
+                try {
+                    new Neo4jOperations(small)
+                            .execute(Neo4jOperation.VALUE, AbstractNeo4jIT.in("query", "RETURN 1"), Map.of());
+                } catch (Neo4jConnectorException e) {
+                    failure = e;
+                }
+                assertThat(failure).as("the second call fails").isNotNull();
+                assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(15));
+            } finally {
+                neo4j.getDockerClient()
+                        .unpauseContainerCmd(neo4j.getContainerId())
+                        .exec();
+                try {
+                    holder.get(PAUSE_DEADLINE.plusSeconds(30).toSeconds(), TimeUnit.SECONDS);
+                } catch (ExecutionException expected) {
+                    // the held call fails at the call-timeout or finishes after the unpause: either ends it
+                }
+            }
+        }
+    }
 }
