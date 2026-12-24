@@ -52,15 +52,19 @@ class EdiConnectorAutoConfigurationTest {
     @Test
     void everyPropertyIsBoundOntoTheServiceSettings() {
         runner.withPropertyValues(
-                        PREFIX + "max-document-size=2MB", PREFIX + "max-segments=345", PREFIX + "max-errors=67")
+                        PREFIX + "max-document-size=2MB",
+                        PREFIX + "max-segments=345",
+                        PREFIX + "max-errors=67",
+                        PREFIX + "max-elements-per-segment=89")
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(context.getBean(EdiService.class).settings())
-                            .isEqualTo(new Settings(2L * 1024 * 1024, 345, 67));
+                            .isEqualTo(new Settings(2L * 1024 * 1024, 345, 67, 89));
                     EdiConnectorProperties properties = context.getBean(EdiConnectorProperties.class);
                     assertThat(properties.getMaxDocumentSize()).isEqualTo(DataSize.ofMegabytes(2));
                     assertThat(properties.getMaxSegments()).isEqualTo(345);
                     assertThat(properties.getMaxErrors()).isEqualTo(67);
+                    assertThat(properties.getMaxElementsPerSegment()).isEqualTo(89);
                 });
     }
 
@@ -70,6 +74,9 @@ class EdiConnectorAutoConfigurationTest {
                 .run(context -> assertThat(context).hasFailed().getFailure().hasStackTraceContaining("maxSegments"));
         runner.withPropertyValues(PREFIX + "max-errors=0")
                 .run(context -> assertThat(context).hasFailed().getFailure().hasStackTraceContaining("maxErrors"));
+        runner.withPropertyValues(PREFIX + "max-elements-per-segment=0")
+                .run(context ->
+                        assertThat(context).hasFailed().getFailure().hasStackTraceContaining("maxElementsPerSegment"));
     }
 
     @Test

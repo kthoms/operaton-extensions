@@ -1,6 +1,8 @@
 /*
  * Copyright 2026 the Operaton Extensions contributors
  * SPDX-License-Identifier: Apache-2.0
+ *
+ * Adapted from connectors/iso20022 (Iso20022Connector.java) of this repository; the names, the parameter set and the exceptions were changed.
  */
 package io.github.kthoms.operaton.connector.edi.connector;
 

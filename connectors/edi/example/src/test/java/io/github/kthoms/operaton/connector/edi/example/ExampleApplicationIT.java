@@ -14,6 +14,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.operaton.bpm.engine.HistoryService;
 import org.operaton.bpm.engine.RuntimeService;
@@ -27,18 +28,25 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /** The order intake end to end against PostgreSQL: an ORDERS comes in, a CONTRL and an ORDRSP go out. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Testcontainers
 class ExampleApplicationIT {
 
-    @Container
+    /**
+     * A singleton container, started once and left to Ryuk: the cached Spring context is closed by the JVM shutdown
+     * hook, so a container stopped when the class ends (a {@code @Container} field) would be gone while the engine
+     * still closes its connection pool, which waits for the pool timeout and gets the fork killed. The data is in a
+     * tmpfs, so no Docker volume is left behind.
+     */
     @ServiceConnection
-    static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
+    static final PostgreSQLContainer postgres =
+            new PostgreSQLContainer("postgres:17-alpine").withTmpFs(Map.of("/var/lib/postgresql/data", "rw"));
+
+    static {
+        postgres.start();
+    }
 
     @Value("${local.server.port}")
     int port;
@@ -136,6 +144,46 @@ class ExampleApplicationIT {
     @Test
     void aDocumentThatIsNoEdiEndsAtTheErrorBoundaryEvent() {
         ProcessInstance instance = runtimeService.startProcessInstanceByKey("order-intake", order("hello"));
+        assertThat(finished(instance.getId())).isTrue();
+        assertThat(historyService
+                        .createHistoricActivityInstanceQuery()
+                        .processInstanceId(instance.getId())
+                        .activityId("orderUnreadable")
+                        .count())
+                .isEqualTo(1);
+    }
+
+    @Test
+    void anX12PurchaseOrderIsAcknowledgedWith997AndAnsweredWith855() throws Exception {
+        String purchaseOrder;
+        try (InputStream in = ExampleApplicationIT.class.getResourceAsStream("/purchase-order.edi")) {
+            purchaseOrder = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        ProcessInstance instance = runtimeService.startProcessInstanceByKey("order-intake-x12", order(purchaseOrder));
+        String id = instance.getId();
+
+        assertThat(runtimeService.getVariable(id, "accepted")).isEqualTo(true);
+        assertThat(runtimeService.getVariable(id, "acknowledgementType")).isEqualTo("997");
+        assertThat(text(id, "acknowledgement"))
+                .startsWith("ISA*00*          *00*          *14*4098765000008  *14*4012345000009  *")
+                // the control numbers count up over the tests of the JVM
+                .containsPattern("\\*00000000[0-9]\\*0\\*T\\*>~GS\\*FA\\*")
+                .contains("ST*997*0001~AK1*PO*905*004010~AK2*850*0001~AK5*A~AK9*A*1*1*1~");
+        assertThat(text(id, "orderResponse"))
+                .startsWith("ISA*00*          *00*          *14*4098765000008  *14*4012345000009  *")
+                .containsPattern("\\*00000000[0-9]\\*0\\*T\\*>~GS\\*PR\\*4098765000008\\*4012345000009\\*")
+                .contains("ST*855*0001~BAK*00*AC*PO-1001*20261224~PO1*1*10*EA*12.50**UP*4000000000011~ACK*IA*10*EA~")
+                .contains("ACK*IA*5*EA~SE*7*0001~")
+                .containsPattern("IEA\\*1\\*00000000[0-9]~$");
+        Task task = taskService.createTaskQuery().processInstanceId(id).singleResult();
+        assertThat(task.getName()).isEqualTo("Send 855 to the buyer");
+        taskService.complete(task.getId());
+        assertThat(finished(id)).isTrue();
+    }
+
+    @Test
+    void anX12DocumentThatIsNoEdiEndsAtTheErrorBoundaryEvent() {
+        ProcessInstance instance = runtimeService.startProcessInstanceByKey("order-intake-x12", order("hello"));
         assertThat(finished(instance.getId())).isTrue();
         assertThat(historyService
                         .createHistoricActivityInstanceQuery()

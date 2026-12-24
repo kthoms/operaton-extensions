@@ -18,7 +18,23 @@
       <bpmn:incoming>f1</bpmn:incoming>
       <bpmn:outgoing>f2</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:sequenceFlow id="f2" sourceRef="receiveOrder" targetRef="acknowledge"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="receiveOrder" targetRef="checkOrder"/>
+    <bpmn:serviceTask id="checkOrder" name="Check order is EDIFACT">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">VALIDATE</operaton:inputParameter>
+            <operaton:inputParameter name="documentVariable">order</operaton:inputParameter>
+            <operaton:inputParameter name="failOnInvalid">true</operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorCode">ORDER_UNREADABLE</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>edi</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f2</bpmn:incoming>
+      <bpmn:outgoing>f11</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f11" sourceRef="checkOrder" targetRef="acknowledge"/>
     <bpmn:serviceTask id="acknowledge" name="Acknowledge order (CONTRL)">
       <bpmn:extensionElements>
         <operaton:connector>
@@ -29,17 +45,16 @@
             <operaton:inputParameter name="controlNumber">${acknowledgementNumber}</operaton:inputParameter>
             <operaton:inputParameter name="fileName">contrl.edi</operaton:inputParameter>
             <operaton:inputParameter name="resultVariable">acknowledgement</operaton:inputParameter>
-            <operaton:inputParameter name="bpmnErrorCode">ORDER_UNREADABLE</operaton:inputParameter>
             <operaton:outputParameter name="accepted">${accepted}</operaton:outputParameter>
             <operaton:outputParameter name="acknowledgementType">${acknowledgementType}</operaton:outputParameter>
           </operaton:inputOutput>
           <operaton:connectorId>edi</operaton:connectorId>
         </operaton:connector>
       </bpmn:extensionElements>
-      <bpmn:incoming>f2</bpmn:incoming>
+      <bpmn:incoming>f11</bpmn:incoming>
       <bpmn:outgoing>f3</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:boundaryEvent id="unreadableBoundary" name="Not EDI" attachedToRef="acknowledge">
+    <bpmn:boundaryEvent id="unreadableBoundary" name="Not readable" attachedToRef="checkOrder">
       <bpmn:outgoing>f10</bpmn:outgoing>
       <bpmn:errorEventDefinition id="unreadable_def" errorRef="Error_unreadable"/>
     </bpmn:boundaryEvent>
@@ -117,26 +132,29 @@
       <bpmndi:BPMNShape id="receiveOrder_di" bpmnElement="receiveOrder">
         <dc:Bounds x="240" y="160" width="100" height="80"/>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="acknowledge_di" bpmnElement="acknowledge">
+      <bpmndi:BPMNShape id="checkOrder_di" bpmnElement="checkOrder">
         <dc:Bounds x="390" y="160" width="100" height="80"/>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="acknowledge_di" bpmnElement="acknowledge">
+        <dc:Bounds x="540" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="accepted_di" bpmnElement="accepted" isMarkerVisible="true">
-        <dc:Bounds x="545" y="175" width="50" height="50"/>
+        <dc:Bounds x="695" y="175" width="50" height="50"/>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="parseOrder_di" bpmnElement="parseOrder">
-        <dc:Bounds x="650" y="160" width="100" height="80"/>
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="buildResponse_di" bpmnElement="buildResponse">
         <dc:Bounds x="800" y="160" width="100" height="80"/>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="writeResponse_di" bpmnElement="writeResponse">
+      <bpmndi:BPMNShape id="buildResponse_di" bpmnElement="buildResponse">
         <dc:Bounds x="950" y="160" width="100" height="80"/>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="sendResponse_di" bpmnElement="sendResponse">
+      <bpmndi:BPMNShape id="writeResponse_di" bpmnElement="writeResponse">
         <dc:Bounds x="1100" y="160" width="100" height="80"/>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sendResponse_di" bpmnElement="sendResponse">
+        <dc:Bounds x="1250" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="responseSent_di" bpmnElement="responseSent">
-        <dc:Bounds x="1252" y="182" width="36" height="36"/>
+        <dc:Bounds x="1402" y="182" width="36" height="36"/>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="unreadableBoundary_di" bpmnElement="unreadableBoundary">
         <dc:Bounds x="422" y="222" width="36" height="36"/>
@@ -145,7 +163,7 @@
         <dc:Bounds x="422" y="340" width="36" height="36"/>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="orderRejected_di" bpmnElement="orderRejected">
-        <dc:Bounds x="552" y="340" width="36" height="36"/>
+        <dc:Bounds x="702" y="340" width="36" height="36"/>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1">
         <di:waypoint x="188" y="200"/>
@@ -155,33 +173,37 @@
         <di:waypoint x="340" y="200"/>
         <di:waypoint x="390" y="200"/>
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3">
+      <bpmndi:BPMNEdge id="f11_di" bpmnElement="f11">
         <di:waypoint x="490" y="200"/>
-        <di:waypoint x="545" y="200"/>
+        <di:waypoint x="540" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3">
+        <di:waypoint x="640" y="200"/>
+        <di:waypoint x="695" y="200"/>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="f4_di" bpmnElement="f4">
-        <di:waypoint x="595" y="200"/>
-        <di:waypoint x="650" y="200"/>
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f5_di" bpmnElement="f5">
-        <di:waypoint x="750" y="200"/>
+        <di:waypoint x="745" y="200"/>
         <di:waypoint x="800" y="200"/>
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f6_di" bpmnElement="f6">
+      <bpmndi:BPMNEdge id="f5_di" bpmnElement="f5">
         <di:waypoint x="900" y="200"/>
         <di:waypoint x="950" y="200"/>
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f7_di" bpmnElement="f7">
+      <bpmndi:BPMNEdge id="f6_di" bpmnElement="f6">
         <di:waypoint x="1050" y="200"/>
         <di:waypoint x="1100" y="200"/>
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f8_di" bpmnElement="f8">
+      <bpmndi:BPMNEdge id="f7_di" bpmnElement="f7">
         <di:waypoint x="1200" y="200"/>
-        <di:waypoint x="1252" y="200"/>
+        <di:waypoint x="1250" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f8_di" bpmnElement="f8">
+        <di:waypoint x="1350" y="200"/>
+        <di:waypoint x="1402" y="200"/>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="f9_di" bpmnElement="f9">
-        <di:waypoint x="570" y="225"/>
-        <di:waypoint x="570" y="340"/>
+        <di:waypoint x="720" y="225"/>
+        <di:waypoint x="720" y="340"/>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="f10_di" bpmnElement="f10">
         <di:waypoint x="440" y="258"/>

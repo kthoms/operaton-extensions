@@ -8,7 +8,7 @@ Parse and write UN/EDIFACT and ANSI X12 interchanges to and from maps in BPMN se
 - A process **sends EDI** (ORDRSP, DESADV, 855, 856): it builds a map and the connector writes the interchange with correct delimiters, escaping and computed trailers (segment counts, control references), without a hand-written template.
 - A process must **check a document** before it works with it: syntax and envelope (control numbers, counts) always, the structure of a message (mandatory segments, element lengths, code lists) when you give a schema.
 - A process must **acknowledge** an interchange: a CONTRL for EDIFACT, a 997 for X12, accepted or rejected, with the place of each problem (segment, element) and never a value.
-- The document comes from outside, so it is read **defensively**: size, segment and error limits, strict character decoding, hostile schemas refused, and failures that never echo the content (messages are stored with incidents and shown in Cockpit).
+- The document comes from outside, so it is read **defensively**: size, segment and error limits, strict character decoding, hostile schemas refused, and failures that never echo the content (the connector's own messages and stack traces carry places and exception classes only; messages are stored with incidents and shown in Cockpit; see Failures for StAEDI's own logging). are stored with incidents and shown in Cockpit).
 
 Not for: other EDI dialects (TRADACOMS, HL7, ODETTE), transport (AS2, SFTP, VAN: use a connector for the channel), mapping between EDI and your business objects (the segments are generic: a delegate or a DMN table does the mapping), a full catalogue of message schemas (you bring the schema, see below), partner agreements or sequence handling (control numbers come from you), or EDI over several interchanges that must be answered together. **No network access is made, ever.**
 
@@ -22,7 +22,7 @@ Not for: other EDI dialects (TRADACOMS, HL7, ODETTE), transport (AS2, SFTP, VAN:
 | BPMN error | With `bpmnErrorCode`, a failure caused by the data (not EDI, invalid, over a limit, not decodable) throws a BPMN error with that code, for an error boundary event. A **wrong call** (unknown or missing parameter) is never converted: it fails the job. **Trap:** an output parameter on a task with an error boundary event fails with `Unknown property used in expression` when the error interrupts the task; do not map outputs on such a task, read the results on the normal path in a task of their own. |
 | Characters | The bytes are decoded strictly with `encoding` (default `UTF-8`; use `ISO-8859-1` for `UNOC`): a byte that is not valid in the charset fails the task and is never replaced. Line breaks between segments are accepted and dropped; other control characters outside values are dropped too. A document is written with the same charset. |
 | Writing | Trailers (`UNT`, `UNE`, `UNZ`, `SE`, `GE`, `IEA`) are **computed**: counts and references come from the headers and the content, whatever the map says. The map must hold the headers (`header`, or `type`/`controlNumber`/`version` for a transaction). X12 `ISA` fields are padded to their fixed width, empty `ISA` fields written as blanks. EDIFACT values are escaped with the release character; an X12 value that holds a delimiter cannot be escaped and fails the write. Numbers are written as plain decimals. What is written is read back and validated (with the `schema`, if given) before the file is returned: a document that would not pass its own validation is never produced. |
-| Acknowledgements | `ACKNOWLEDGE` reads one interchange and answers it: a **CONTRL** (`UCI`, `UCM`, `UCS`, `UCD`) for EDIFACT, a **997** (`AK1`, `AK2`, `AK3`, `AK4`, `AK5`, `AK9`) for X12, addressed to the sender, with the control number you give. The syntax and action codes used are a conservative subset (see [Development](#development)). A document that is not well formed cannot be acknowledged (fails as a data error). |
+| Acknowledgements | `ACKNOWLEDGE` reads one interchange and answers it: a **CONTRL** (`UCI`, `UCM`, `UCS`, `UCD`) for EDIFACT, a **997** (`AK1`, `AK2`, `AK3`, `AK4`, `AK5`, `AK9`) for X12, addressed to the sender, with the control number you give. Problems at every level are reported: a problem of a message group (`UNG`/`UNE`, count or reference) is a `UCF` rejection for EDIFACT and an `AK9` rejection for X12; an interchange-level problem (`UNZ`/`IEA` count or reference) is `UCI` rejected for EDIFACT and, for X12, a **TA1** (`R`, note `001` references differ, `021` group count wrong, `024` other) before the groups of the 997, every group of which is then `AK5*R`/`AK9*R`. `accepted` is `false` whenever anything was rejected. What is sent is read back and validated like a written document. The syntax and action codes used are a conservative subset (see [Development](#development)). A document that is not well formed cannot be acknowledged (fails as a data error). |
 | Output | Interchanges are stored as an object variable in Java serialization format (works with the default engine configuration; only JDK types are stored). A large document makes a large variable, written to the runtime and again to the history tables: lower `max-segments` or keep the file and read what you need. A generated document is a file value (`application/edifact` or `application/edi-x12`); with `resultVariable` it is also stored under that name. Strings in variables are bounded (control numbers, tags, counts); the document text itself is never a string variable. |
 | Idempotency | No operation has a side effect outside the process. The same input gives the same output; `creationDateTime` pins the time of an acknowledgement. |
 | Limits | Exceeding a limit fails the task; nothing is truncated (see [Configuration](#configuration)). |
@@ -49,7 +49,22 @@ configuration.getProcessEnginePlugins().add(new ConnectProcessEnginePlugin());
 configuration.getProcessEnginePlugins().add(edi);
 ```
 
-Without the plugin the connector still works with the default limits (and logs a warning once); the delegate needs the plugin. The Connect registry keeps one connector instance per JVM, but the connector looks up the plugin of the engine that runs the call, so **every engine of a JVM keeps its own limits**.
+Without the plugin the connector still works with the **default limits** (it logs a warning once per JVM; the same behaviour as `connectors/iso20022`), so an engine that forgot the plugin is not configured with your limits: check for that warning. The delegate needs the plugin. The Connect registry keeps one connector instance per JVM, but the connector looks up the plugin of the engine that runs the call, so **every engine of a JVM keeps its own limits**.
+
+Shared engine / distribution: put `edi-connector` and `staedi-1.28.1.jar` (no other dependencies) into the engine's `lib/`, and register the plugin in `bpm-platform.xml` next to the connect plugin. Every setting of `EdiConnectorPlugin` is a plain property (`long`, `int` or `boolean`), which `bpm-platform.xml` can convert, so no subclass is needed:
+
+```xml
+<plugin>
+  <class>org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin</class>
+</plugin>
+<plugin>
+  <class>io.github.kthoms.operaton.connector.edi.EdiConnectorPlugin</class>
+  <properties>
+    <property name="maxSegments">50000</property>
+    <property name="maxElementsPerSegment">500</property>
+  </properties>
+</plugin>
+```
 
 Spring Boot: the starter configures everything from properties.
 
@@ -145,14 +160,15 @@ Outputs: all: `operation`. `PARSE`: see above. `VALIDATE`: `valid`, `errorCount`
 
 ## Configuration
 
-Spring Boot properties under `operaton.extensions.connector.edi`; the plugin has a setter of the same meaning for each (`setMaxDocumentBytes`, `setMaxSegments`, `setMaxErrors`) in `EdiConnectorPlugin`, which also has `setRegisterDelegateBean` (default `true`: register the delegate as bean `edi`; the starter registers the bean itself). The plugin validates its configuration when the engine starts (an invalid value fails the startup naming the limit) and is frozen from then on. Memory is bounded by the document size: the document is held in memory several times (bytes, text, model).
+Spring Boot properties under `operaton.extensions.connector.edi`; the plugin has a setter of the same meaning for each (`setMaxDocumentBytes`, `setMaxSegments`, `setMaxErrors`, `setMaxElementsPerSegment`) in `EdiConnectorPlugin`, which also has `setRegisterDelegateBean` (default `true`: register the delegate as bean `edi`; the starter registers the bean itself). The plugin validates its configuration when the engine starts (an invalid value fails the startup naming the limit) and is frozen from then on. Memory is bounded by the document size: the document is held in memory several times (bytes, text, model).
 
 | Property | Type | Default | Meaning |
 |---|---|---|---|
 | `enabled` | boolean | `true` | Whether the Spring Boot auto-configuration is active (Spring Boot only). |
 | `max-document-size` | data size | `10MB` | The largest document read or written, in bytes; 1 to 2147483639 (`setMaxDocumentBytes`). |
 | `max-segments` | integer | `100000` | The largest number of segments in a document, read or written; at least 1 (`setMaxSegments`). |
-| `max-errors` | integer | `100` | The largest number of errors listed in a result; the count is always complete; at least 1 (`setMaxErrors`). |
+| `max-errors` | integer | `100` | The largest number of errors listed in a result; the count is always complete; at least 1 (`setMaxErrors`). `ACKNOWLEDGE` ignores it: an acknowledgement must not drop problems, so it lists up to `max-segments` of them and refuses a document with more. |
+| `max-elements-per-segment` | integer | `1000` | The largest number of data elements and components in one segment of a read document; a document with more fails with a data error. Bounds the memory a document of separators can cause; at least 1 (`setMaxElementsPerSegment`). |
 
 ## Compatibility
 
@@ -178,7 +194,7 @@ cd connectors/edi   # the extension's root, with its own Maven Wrapper
 ./mvnw -B -pl edi-connector -am verify -Doperaton.version=2.1.6   # another Operaton version
 ```
 
-Dependencies: [StAEDI](https://github.com/xlate/staedi) `1.28.1` (Apache-2.0, no runtime dependencies; Java 8 bytecode). Fresh code: nothing is ported. Parts of the connector scaffolding (the document and value helpers, the connector's plugin lookup per engine and the delegate) are adapted from `connectors/spreadsheet` (by way of `connectors/iso20022`), with an "Adapted from" note in the file. The test samples and the reduced ORDERS schema were written for this repository.
+Dependencies: [StAEDI](https://github.com/xlate/staedi) `1.28.1` (Apache-2.0, no runtime dependencies; Java 8 bytecode). The EDI code (reader, writer, acknowledgements, model) is fresh. The connector scaffolding (`Documents`, `Values`, `EdiConnector`, `EdiDelegate`) is adapted from `connectors/iso20022` (itself from `connectors/spreadsheet`) of this repository, each file with an "Adapted from" header line; in-repo copies under the same license carry no NOTICE entry, as in the sibling extensions. The test samples and the reduced ORDERS schema were written for this repository.
 
 Tests, in three rounds: happy path (EDIFACT and X12 parse, write and round trip, acknowledgements, through the connector and the delegate in an embedded engine), bad input (envelope and structure errors, hostile schemas, undecodable bytes, repeated elements, wrong parameters, BPMN error boundary) and failure (limits at their exact boundaries, an async job that fails and is retried without duplicate output, incidents that do not contain document content, identical output on a re-run).
 
@@ -189,7 +205,7 @@ Best-guess decisions (recorded for review):
 - **Trailers are computed on write**, never taken from the map, so a map cannot produce a document with a wrong count. The write is self-validated by reading the result back.
 - **Repeated and binary elements are errors**, not silently flattened: the model has no place for them. Supporting them would change the model.
 - **Strict decoding**: bytes that do not fit the charset fail instead of becoming replacement characters.
-- **Error values are never reported**, only places; the model and the output files carry the data.
+- **Error values are never reported by the connector**, only places; the model and the output files carry the data. The one exception is outside the connector's control: StAEDI itself logs through `java.util.logging` and may quote values in its messages (see Failures), so keep `io.xlate` at `WARN` or above in production.
 - **Acknowledgement codes are a conservative subset.** CONTRL: syntax error codes 12, 13, 15, 16 and 18 of code list 0085 and action codes 7 (accepted) and 4 (rejected); 997: the usual AK3/AK4/AK5/AK9 codes for the X12 error categories StAEDI reports. They were written from the public descriptions of the messages and could not be checked against the standards' code lists, which are not freely available: check them against your partner's implementation guide before you rely on a code.
 - **EDIFACT qualifier `ZZ` is flagged by the built-in control schema** (StAEDI's `INVALID_CODE_VALUE`): use the qualifiers of your agreement, or `validateControlCodes=false`.
 - **Only one interchange per `ACKNOWLEDGE`** and no functional acknowledgement for X12 interchange-level errors beyond the rejection in `AK9`.

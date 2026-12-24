@@ -7,6 +7,7 @@ package io.github.kthoms.operaton.connector.edi.message;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +29,55 @@ final class Acknowledger {
 
     private Acknowledger() {}
 
+    private record TransactionKey(String group, String transaction) {}
+
+    /**
+     * The violations grouped once by the level they belong to, so that no transaction rescans the whole list.
+     *
+     * @param interchange the problems of the interchange level
+     * @param groups the problems of the group level by group control number
+     * @param transactions the problems of the transaction level by group and transaction control number
+     */
+    private record Index(
+            List<Violation> interchange,
+            Map<String, List<Violation>> groups,
+            Map<TransactionKey, List<Violation>> transactions) {
+
+        static Index of(List<Violation> violations) {
+            List<Violation> interchange = new ArrayList<>();
+            Map<String, List<Violation>> groups = new HashMap<>();
+            Map<TransactionKey, List<Violation>> transactions = new HashMap<>();
+            for (Violation violation : violations) {
+                switch (violation.scope()) {
+                    case "TRANSACTION" ->
+                        transactions
+                                .computeIfAbsent(
+                                        new TransactionKey(
+                                                violation.groupControlNumber(), violation.transactionControlNumber()),
+                                        k -> new ArrayList<>())
+                                .add(violation);
+                    case "GROUP" ->
+                        groups.computeIfAbsent(violation.groupControlNumber(), k -> new ArrayList<>())
+                                .add(violation);
+                    default -> interchange.add(violation);
+                }
+            }
+            return new Index(interchange, groups, transactions);
+        }
+
+        List<Violation> group(String groupReference) {
+            return groups.getOrDefault(groupReference, List.of());
+        }
+
+        List<Violation> transaction(String groupReference, String reference) {
+            return transactions.getOrDefault(new TransactionKey(groupReference, reference), List.of());
+        }
+
+        int groupErrorCount() {
+            return groups.values().stream().mapToInt(List::size).sum();
+        }
+    }
+
     @SuppressWarnings("unchecked")
     static Acknowledgement acknowledge(
             Map<String, Object> received, List<Violation> violations, String controlNumber, LocalDateTime now) {
@@ -37,8 +87,8 @@ final class Acknowledger {
         if (header == null) {
             throw new EdiDataException("The received interchange has no header segment to address the acknowledgement");
         }
-        long interchangeErrors =
-                violations.stream().filter(v -> "INTERCHANGE".equals(v.scope())).count();
+        Index index = Index.of(violations);
+        long interchangeErrors = index.interchange().size();
         List<Object> transactionSummaries = new ArrayList<>();
         Map<String, Object> ack = new LinkedHashMap<>();
         ack.put("standard", received.get("standard"));
@@ -51,9 +101,19 @@ final class Acknowledger {
                         "Parameter 'controlNumber' must be 1 to 9 digits for an X12 acknowledgement");
             }
             ack.put("header", isa(header, controlNumber, now));
+            if (interchangeErrors > 0) {
+                // the interchange-level error report of X12 is the TA1; the 997 below rejects every group as well
+                ack.put("segments", List.of(ta1(header, index.interchange().get(0))));
+            }
             for (Object group : (List<Object>) received.get("groups")) {
                 accepted &= x12Group(
-                        (Map<String, Object>) group, violations, controlNumber, now, groups, transactionSummaries);
+                        (Map<String, Object>) group,
+                        index,
+                        interchangeErrors > 0,
+                        controlNumber,
+                        now,
+                        groups,
+                        transactionSummaries);
             }
         } else {
             if (!controlNumber.matches("[A-Za-z0-9._-]{1,14}")) {
@@ -61,7 +121,7 @@ final class Acknowledger {
                         "Parameter 'controlNumber' must be 1 to 14 letters, digits, '.', '_' or '-' for a CONTRL");
             }
             ack.put("header", unb(header, controlNumber, now));
-            accepted &= contrl(received, violations, interchangeErrors, groups, transactionSummaries);
+            accepted &= contrl(received, index, groups, transactionSummaries);
         }
         ack.put("groups", groups);
         Map<String, Object> summary = new LinkedHashMap<>();
@@ -69,6 +129,7 @@ final class Acknowledger {
         summary.put("controlNumber", controlNumber);
         summary.put("accepted", accepted);
         summary.put("interchangeErrorCount", (int) interchangeErrors);
+        summary.put("groupErrorCount", index.groupErrorCount());
         summary.put("transactions", transactionSummaries);
         return new Acknowledgement(ack, summary, accepted);
     }
@@ -78,7 +139,8 @@ final class Acknowledger {
     @SuppressWarnings("unchecked")
     private static boolean x12Group(
             Map<String, Object> group,
-            List<Violation> violations,
+            Index index,
+            boolean interchangeRejected,
             String controlNumber,
             LocalDateTime now,
             List<Map<String, Object>> groups,
@@ -94,15 +156,11 @@ final class Acknowledger {
         body.add(segment("AK1", ak1));
         List<Map<String, Object>> transactions = (List<Map<String, Object>>) group.get("transactions");
         int acceptedTransactions = 0;
-        boolean groupAccepted = violations.stream()
-                .noneMatch(v -> "GROUP".equals(v.scope()) && Objects.equals(v.groupControlNumber(), groupReference));
+        List<Violation> groupProblems = index.group(groupReference);
+        boolean groupAccepted = groupProblems.isEmpty() && !interchangeRejected;
         for (Map<String, Object> transaction : transactions) {
             String reference = (String) transaction.get("controlNumber");
-            List<Violation> own = violations.stream()
-                    .filter(v -> "TRANSACTION".equals(v.scope())
-                            && Objects.equals(v.groupControlNumber(), groupReference)
-                            && Objects.equals(v.transactionControlNumber(), reference))
-                    .toList();
+            List<Violation> own = index.transaction(groupReference, reference);
             body.add(segment("AK2", List.of(nz((String) transaction.get("type")), nz(reference))));
             // one AK3 per segment with problems, its element problems as AK4
             Map<Integer, List<Violation>> bySegment = new LinkedHashMap<>();
@@ -144,7 +202,7 @@ final class Acknowledger {
                     }
                 }
             }
-            boolean rejected = !own.isEmpty();
+            boolean rejected = !own.isEmpty() || interchangeRejected;
             List<Object> ak5 = new ArrayList<>();
             ak5.add(rejected ? "R" : "A");
             if (segmentProblems) {
@@ -156,7 +214,7 @@ final class Acknowledger {
             if (mismatchCount) {
                 ak5.add("4");
             }
-            if (rejected && ak5.size() == 1) {
+            if (!own.isEmpty() && ak5.size() == 1) {
                 ak5.add("5");
             }
             body.add(segment("AK5", ak5));
@@ -178,12 +236,14 @@ final class Acknowledger {
                 Integer.toString(transactions.size()),
                 Integer.toString(transactions.size()),
                 Integer.toString(acceptedTransactions)));
-        if (!groupAccepted) {
-            boolean mismatch = violations.stream()
-                    .anyMatch(v -> "GROUP".equals(v.scope())
-                            && Objects.equals(v.groupControlNumber(), groupReference)
-                            && "CONTROL_REFERENCE_MISMATCH".equals(v.code()));
-            ak9.add(mismatch ? "4" : "5");
+        // AK905: 4 the control numbers of GS and GE differ, 5 the transaction count of GE is wrong; other group
+        // problems
+        // have no code
+        if (groupProblems.stream().anyMatch(v -> "CONTROL_REFERENCE_MISMATCH".equals(v.code()))) {
+            ak9.add("4");
+        }
+        if (groupProblems.stream().anyMatch(v -> "CONTROL_COUNT_DOES_NOT_MATCH_ACTUAL_COUNT".equals(v.code()))) {
+            ak9.add("5");
         }
         body.add(segment("AK9", ak9));
         int ackGroup = groups.size() + 1;
@@ -209,6 +269,23 @@ final class Acknowledger {
         ackGroupMap.put("transactions", List.of(ackTransaction));
         groups.add(ackGroupMap);
         return acceptedTransactions == transactions.size() && groupAccepted;
+    }
+
+    /** The TA1 interchange acknowledgement: a rejection (R) with the note of the first interchange-level problem. */
+    private static Map<String, Object> ta1(Map<String, Object> received, Violation first) {
+        String note = switch (first.code()) {
+            case "CONTROL_REFERENCE_MISMATCH" -> "001";
+            case "CONTROL_COUNT_DOES_NOT_MATCH_ACTUAL_COUNT" -> "021";
+            default -> "024";
+        };
+        return segment(
+                "TA1",
+                List.of(
+                        nz(Model.element(received, 12)),
+                        nz(Model.element(received, 8)),
+                        nz(Model.element(received, 9)),
+                        "R",
+                        note));
     }
 
     private static Map<String, Object> isa(Map<String, Object> received, String controlNumber, LocalDateTime now) {
@@ -272,22 +349,29 @@ final class Acknowledger {
         elements.add(composite(received, 0));
         elements.add(composite(received, 2));
         elements.add(composite(received, 1));
-        elements.add(List.of(now.format(X12_DATE), now.format(TIME)));
+        // the date of syntax version 4 has 4 digits for the year
+        boolean version4 = "4".equals(Model.component(received, 0, 1));
+        elements.add(List.of(now.format(version4 ? X12_GROUP_DATE : X12_DATE), now.format(TIME)));
         elements.add(controlNumber);
         return segment("UNB", elements);
     }
 
     @SuppressWarnings("unchecked")
     private static boolean contrl(
-            Map<String, Object> received,
-            List<Violation> violations,
-            long interchangeErrors,
-            List<Map<String, Object>> groups,
-            List<Object> summaries) {
+            Map<String, Object> received, Index index, List<Map<String, Object>> groups, List<Object> summaries) {
         Map<String, Object> header = (Map<String, Object>) received.get("header");
         String syntaxVersion = Model.component(header, 0, 1);
         List<Object> identifier =
                 "4".equals(syntaxVersion) ? List.of("CONTRL", "4", "2", "UN") : List.of("CONTRL", "D", "3", "UN");
+        // the problems of a group without UNG (messages straight in the interchange) are the interchange's
+        long interchangeErrors = index.interchange().size();
+        for (Object groupObject : (List<Object>) received.get("groups")) {
+            Map<String, Object> group = (Map<String, Object>) groupObject;
+            if (group.get("header") == null) {
+                interchangeErrors +=
+                        index.group((String) group.get("controlNumber")).size();
+            }
+        }
         List<Object> body = new ArrayList<>();
         List<Object> uci = new ArrayList<>();
         uci.add(nz((String) received.get("controlNumber")));
@@ -302,13 +386,24 @@ final class Acknowledger {
         for (Object groupObject : (List<Object>) received.get("groups")) {
             Map<String, Object> group = (Map<String, Object>) groupObject;
             String groupReference = (String) group.get("controlNumber");
+            Map<String, Object> groupHeader = (Map<String, Object>) group.get("header");
+            if (groupHeader != null) {
+                // the group response: UCF with the problems of the UNG/UNE pair; its messages follow
+                boolean groupRejected = !index.group(groupReference).isEmpty();
+                accepted &= !groupRejected;
+                List<Object> ucf = new ArrayList<>();
+                ucf.add(nz(groupReference));
+                ucf.add(composite(groupHeader, 1));
+                ucf.add(composite(groupHeader, 2));
+                ucf.add(groupRejected ? "4" : "7");
+                if (groupRejected) {
+                    ucf.add("18");
+                }
+                body.add(segment("UCF", ucf));
+            }
             for (Map<String, Object> transaction : (List<Map<String, Object>>) group.get("transactions")) {
                 String reference = (String) transaction.get("controlNumber");
-                List<Violation> own = violations.stream()
-                        .filter(v -> "TRANSACTION".equals(v.scope())
-                                && Objects.equals(v.groupControlNumber(), groupReference)
-                                && Objects.equals(v.transactionControlNumber(), reference))
-                        .toList();
+                List<Violation> own = index.transaction(groupReference, reference);
                 boolean rejected = !own.isEmpty();
                 accepted &= !rejected;
                 List<Violation> details = own.stream()
@@ -357,11 +452,10 @@ final class Acknowledger {
         Map<String, Object> message = new LinkedHashMap<>();
         message.put("header", segment("UNH", List.of("1", identifier)));
         message.put("segments", body);
-        Map<String, Object> transactionMap = message;
-        transactionMap.put("type", "CONTRL");
-        transactionMap.put("controlNumber", "1");
+        message.put("type", "CONTRL");
+        message.put("controlNumber", "1");
         Map<String, Object> group = new LinkedHashMap<>();
-        group.put("transactions", List.of(transactionMap));
+        group.put("transactions", List.of(message));
         groups.add(group);
         return accepted;
     }

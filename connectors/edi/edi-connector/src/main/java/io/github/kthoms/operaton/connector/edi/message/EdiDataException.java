@@ -6,8 +6,8 @@ package io.github.kthoms.operaton.connector.edi.message;
 
 /**
  * The data of an operation is invalid: a message that is not well-formed or not the expected EDI message, a
- * message that exceeds a limit or contains a DTD, or input for a payment file that breaks a SEPA rule (an IBAN with a
- * wrong checksum, an amount with three decimals). A process can handle it as a business error: the
+ * message that exceeds a limit, a schema document that contains a DTD, or an interchange model that cannot be written
+ * (a missing control number, a value that holds a delimiter the standard cannot escape). A process can handle it as a business error: the
  * {@code bpmnErrorCode} parameter turns it into a BPMN error with that code. Without the parameter it fails the job
  * like any other exception.
  */

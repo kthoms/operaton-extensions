@@ -26,7 +26,7 @@ public class ReceiveOrder implements JavaDelegate {
 
     @Override
     public void execute(DelegateExecution execution) {
-        if (execution.getVariableTyped("order") == null) {
+        if (execution.getVariableTyped("order", false) == null) {
             throw new IllegalStateException("The process variable 'order' (the received interchange) is required");
         }
         try (InputStream in = ReceiveOrder.class.getResourceAsStream(SCHEMA_RESOURCE)) {

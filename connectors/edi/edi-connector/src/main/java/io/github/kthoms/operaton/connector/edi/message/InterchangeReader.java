@@ -73,11 +73,13 @@ final class InterchangeReader {
         } catch (EDIStreamException e) {
             state.fatal(e.getLocation(), e);
         } catch (IOException e) {
-            throw new EdiOperationException(
-                    "The document cannot be read (%s)".formatted(e.getClass().getSimpleName()), e);
+            throw EdiOperationException.libraryFailure("The document cannot be read", e);
+        } catch (EdiOperationException e) {
+            throw e;
         } catch (RuntimeException e) {
-            if (e instanceof EdiOperationException) {
-                throw e;
+            if (!isStaediFailure(e)) {
+                // a defect of this connector or of the runtime is not the partner's fault: fail the call, loudly
+                throw EdiOperationException.libraryFailure("The document reader failed unexpectedly", e);
             }
             state.fatal(null, e);
         }
@@ -86,6 +88,11 @@ final class InterchangeReader {
             throw new EdiDataException("The document contains no EDI interchange");
         }
         return new Result(state.interchanges, state.violations, state.violationCount, state.segments);
+    }
+
+    /** Whether the exception was raised by the StAEDI parser itself (its parse failures that are unchecked). */
+    private static boolean isStaediFailure(RuntimeException e) {
+        return e.getClass().getName().startsWith("io.xlate.edi.");
     }
 
     private void handle(EDIStreamReader reader, EDIStreamEvent event, State state, Schema schema) {
@@ -116,6 +123,7 @@ final class InterchangeReader {
         final List<Violation> violations = new ArrayList<>();
         int violationCount;
         int segments;
+        int elementsInSegment;
 
         Map<String, Object> interchange;
         Map<String, Object> group;
@@ -172,6 +180,7 @@ final class InterchangeReader {
                 throw new EdiDataException("The document has more segments than the limit of %d (maxSegments)"
                         .formatted(limits.maxSegments()));
             }
+            elementsInSegment = 0;
             segment = new LinkedHashMap<>();
             segment.put("tag", tag);
             elements = new ArrayList<>();
@@ -213,6 +222,10 @@ final class InterchangeReader {
         }
 
         void data(String text, Location location) {
+            if (++elementsInSegment > settings.maxElementsPerSegment()) {
+                throw new EdiDataException("A segment has more elements than the limit of %d (maxElementsPerSegment)"
+                        .formatted(settings.maxElementsPerSegment()));
+            }
             if (location.getElementOccurrence() > 1) {
                 violation("ELEMENT", "REPEATED_ELEMENT", location);
                 return;
@@ -244,6 +257,10 @@ final class InterchangeReader {
                 interchange.put("receiver", party(done, x12 ? 6 : 2, x12));
             } else if (!x12 && "UNA".equals(tag)) {
                 // the service string advice is the delimiters
+            } else if (x12 && "TA1".equals(tag) && group == null && transaction == null) {
+                // the interchange acknowledgement stands between the header and the groups
+                ((List<Object>) interchange.computeIfAbsent("segments", k -> new ArrayList<Map<String, Object>>()))
+                        .add(done);
             } else if (x12 ? "IEA".equals(tag) : "UNZ".equals(tag)) {
                 interchange.put("trailer", done);
             } else if (x12 ? "GS".equals(tag) : "UNG".equals(tag)) {

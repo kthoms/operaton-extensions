@@ -328,4 +328,40 @@ class WriteTest {
                 .document();
         assertThat(new String(latin1, StandardCharsets.ISO_8859_1)).contains("M\u00fcller");
     }
+
+    @Test
+    void aValueWithTheX12SegmentTerminatorOrComponentSeparatorIsRefused() {
+        for (String value : List.of("a~b", "a>b")) {
+            Map<String, Object> interchange = model(PURCHASE_ORDER);
+            segments(interchange).add(1, segment("MSG", value));
+            assertThatThrownBy(() -> write(interchange)).as(value).isInstanceOf(EdiDataException.class);
+        }
+    }
+
+    @Test
+    void customDelimitersMustBeDistinctAndNeitherLettersDigitsNorSpaces() {
+        Map<String, Map<String, Object>> invalid = new LinkedHashMap<>();
+        invalid.put("delimiters.segment and dataElement must be different", Map.of("segment", "+", "dataElement", "+"));
+        invalid.put("delimiters.dataElement must not be a letter, a digit or a space", Map.of("dataElement", "A"));
+        invalid.put("delimiters.segment must not be a letter, a digit or a space", Map.of("segment", "7"));
+        invalid.put(
+                "delimiters.componentElement must not be a letter, a digit or a space",
+                Map.of("componentElement", " "));
+        for (Map.Entry<String, Map<String, Object>> entry : invalid.entrySet()) {
+            Map<String, Object> interchange = model(ORDERS);
+            interchange.put("delimiters", new LinkedHashMap<>(entry.getValue()));
+            assertThatThrownBy(() -> write(interchange))
+                    .as(entry.getKey())
+                    .isInstanceOf(EdiDataException.class)
+                    .hasMessageContaining(entry.getKey());
+        }
+    }
+
+    @Test
+    void validCustomDelimitersAreWrittenAndReadBack() {
+        Map<String, Object> interchange = model(ORDERS);
+        interchange.put(
+                "delimiters", new LinkedHashMap<>(Map.of("segment", "!", "dataElement", "|", "componentElement", "^")));
+        assertThat(write(interchange)).contains("UNH|1|ORDERS^D^96A^UN!");
+    }
 }

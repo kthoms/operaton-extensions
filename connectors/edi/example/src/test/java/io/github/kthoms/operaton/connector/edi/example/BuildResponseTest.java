@@ -80,4 +80,65 @@ class BuildResponseTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("The example answers EDIFACT ORDERS only, not X12");
     }
+
+    @Test
+    void anX12850BecomesAnX12855() {
+        Map<String, Object> transaction = new LinkedHashMap<>();
+        transaction.put("type", "850");
+        transaction.put("controlNumber", "0001");
+        transaction.put(
+                "segments",
+                List.of(segment("BEG", "00", "SA", "PO-7", "", "20261224"), segment("PO1", "1", "10", "EA", "12.50")));
+        Map<String, Object> group = new LinkedHashMap<>();
+        group.put("header", segment("GS", "PO", "BUYER", "SELLER", "20261224", "0830", "905", "X", "004010"));
+        group.put("transactions", List.of(transaction));
+        Map<String, Object> interchange = new LinkedHashMap<>();
+        interchange.put("standard", "X12");
+        interchange.put(
+                "header",
+                segment(
+                        "ISA",
+                        "00",
+                        " ",
+                        "00",
+                        " ",
+                        "14",
+                        "BUYER",
+                        "14",
+                        "SELLER",
+                        "261224",
+                        "0830",
+                        "U",
+                        "00401",
+                        "000000905",
+                        "0",
+                        "T",
+                        ">"));
+        interchange.put("groups", List.of(group));
+
+        Map<String, Object> reply =
+                BuildX12Response.respond(interchange, "000000007", java.time.LocalDateTime.of(2027, 1, 2, 3, 4));
+
+        @SuppressWarnings("unchecked")
+        List<Object> isa = (List<Object>) ((Map<String, Object>) reply.get("header")).get("elements");
+        assertThat(isa.subList(4, 8)).containsExactly("14", "SELLER", "14", "BUYER");
+        assertThat(isa.get(12)).isEqualTo("000000007");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> replyGroup = ((List<Map<String, Object>>) reply.get("groups")).get(0);
+        @SuppressWarnings("unchecked")
+        List<Object> gs = (List<Object>) ((Map<String, Object>) replyGroup.get("header")).get("elements");
+        assertThat(gs.subList(0, 3)).containsExactly("PR", "SELLER", "BUYER");
+        assertThat(gs.get(5)).isEqualTo("7");
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> segments =
+                (List<Map<String, Object>>) ((List<Map<String, Object>>) replyGroup.get("transactions"))
+                        .get(0)
+                        .get("segments");
+        assertThat(segments).extracting(s -> s.get("tag")).containsExactly("BAK", "PO1", "ACK");
+        assertThat(segments.get(0)).containsEntry("elements", List.of("00", "AC", "PO-7", "20261224"));
+        assertThat(segments.get(2)).containsEntry("elements", List.of("IA", "10", "EA"));
+        assertThatThrownBy(() -> BuildX12Response.respond(order(), "1", java.time.LocalDateTime.now()))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("This example answers X12 850 only, not EDIFACT");
+    }
 }

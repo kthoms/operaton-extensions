@@ -13,7 +13,8 @@ import java.util.Map;
  * <pre>
  * interchange: standard (X12 | EDIFACT), version, delimiters {segment, dataElement, componentElement, repetition,
  *              decimal, release}, controlNumber, sender {id, qualifier}, receiver {id, qualifier},
- *              header (segment), trailer (segment), groups [group]
+ *              header (segment), trailer (segment), segments [segment] (optional, X12 only: the TA1 between the header
+ *              and the groups), groups [group]
  * group:       controlNumber, header (segment, absent for an EDIFACT interchange without UNG), trailer, transactions
  * transaction: type, version, controlNumber, header (segment), trailer (segment), segments [segment]
  * segment:     tag, elements [element]; element is a String, or a List of String components

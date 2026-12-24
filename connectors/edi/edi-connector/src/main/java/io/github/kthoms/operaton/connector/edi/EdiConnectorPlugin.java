@@ -23,7 +23,7 @@ import org.slf4j.LoggerFactory;
  *
  * <pre>{@code
  * EdiConnectorPlugin edi = new EdiConnectorPlugin();
- * edi.setMaxEntries(10_000);
+ * edi.setMaxSegments(10_000);
  * configuration.getProcessEnginePlugins().add(edi);   // next to ConnectProcessEnginePlugin, any order
  * }</pre>
  *
@@ -46,6 +46,7 @@ public class EdiConnectorPlugin extends AbstractProcessEnginePlugin {
     private long maxDocumentBytes = Settings.DEFAULT_MAX_DOCUMENT_BYTES;
     private int maxSegments = Settings.DEFAULT_MAX_SEGMENTS;
     private int maxErrors = Settings.DEFAULT_MAX_ERRORS;
+    private int maxElementsPerSegment = Settings.DEFAULT_MAX_ELEMENTS_PER_SEGMENT;
     private boolean registerDelegateBean = true;
 
     private EdiService service;
@@ -70,6 +71,15 @@ public class EdiConnectorPlugin extends AbstractProcessEnginePlugin {
     }
 
     /**
+     * The largest number of data elements and components one segment of a read document may hold; default 1000. A
+     * document with more fails with a data error.
+     */
+    public synchronized void setMaxElementsPerSegment(int maxElementsPerSegment) {
+        checkNotFrozen();
+        this.maxElementsPerSegment = maxElementsPerSegment;
+    }
+
+    /**
      * Whether {@code preInit} exposes the delegate as the expression bean {@value #DELEGATE_BEAN} through
      * {@code ProcessEngineConfigurationImpl#getBeans()} (default). Set to {@code false} where expressions resolve
      * beans from a container (Spring).
@@ -87,7 +97,7 @@ public class EdiConnectorPlugin extends AbstractProcessEnginePlugin {
      */
     public synchronized EdiService getService() {
         if (service == null) {
-            service = new EdiService(new Settings(maxDocumentBytes, maxSegments, maxErrors));
+            service = new EdiService(new Settings(maxDocumentBytes, maxSegments, maxErrors, maxElementsPerSegment));
         }
         return service;
     }

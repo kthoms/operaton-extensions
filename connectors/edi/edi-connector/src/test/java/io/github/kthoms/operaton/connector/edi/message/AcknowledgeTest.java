@@ -188,4 +188,91 @@ class AcknowledgeTest {
                     .isIn("12", "13", "15", "16", "18");
         }
     }
+
+    // ---- EDIFACT message groups (UNG/UNE)
+
+    private static final String GROUPED = "UNA:+.? '"
+            + "UNB+UNOC:3+4012345000009:14+4098765000008:14+261224:0830+IC-1001'"
+            + "UNG+ORDERS+4012345000009:14+4098765000008:14+261224:0830+G1+UN+D:96A'"
+            + "UNH+1+ORDERS:D:96A:UN'"
+            + "BGM+220+PO-1001+9'"
+            + "UNT+3+1'"
+            + "UNE+1+G1'"
+            + "UNZ+1+IC-1001'";
+
+    @Test
+    void aValidMessageGroupIsAcknowledgedWithAUcf() {
+        EdiService.Acknowledged ack = ack(GROUPED, "ACK-1", null);
+        assertThat(ack.accepted()).isTrue();
+        assertThat(text(ack))
+                .contains("UCI+IC-1001+4012345000009:14+4098765000008:14+7'")
+                .contains("UCF+G1+4012345000009:14+4098765000008:14+7'UCM+1+ORDERS:D:96A:UN+7'");
+        assertThat(ack.summary()).containsEntry("groupErrorCount", 0);
+    }
+
+    @Test
+    void aWrongMessageCountInTheUneRejectsTheGroupInTheContrl() {
+        EdiService.Acknowledged ack = ack(GROUPED.replace("UNE+1+G1", "UNE+2+G1"), "ACK-1", null);
+        assertThat(ack.accepted()).isFalse();
+        assertThat(text(ack)).contains("UCF+G1+4012345000009:14+4098765000008:14+4+18'");
+        assertThat(ack.summary()).containsEntry("accepted", false).containsEntry("groupErrorCount", 1);
+    }
+
+    @Test
+    void aWrongGroupReferenceInTheUneRejectsTheGroupInTheContrl() {
+        EdiService.Acknowledged ack = ack(GROUPED.replace("UNE+1+G1", "UNE+1+G9"), "ACK-1", null);
+        assertThat(ack.accepted()).isFalse();
+        assertThat(text(ack)).contains("UCF+G1+4012345000009:14+4098765000008:14+4+18'");
+    }
+
+    @Test
+    void aStraySegmentBetweenMessagesWithoutAGroupRejectsTheInterchangeInTheContrl() {
+        EdiService.Acknowledged ack = ack(ORDERS.replace("UNT+12+1'", "UNT+12+1'XYZ+1'"), "ACK-1", null);
+        assertThat(ack.accepted()).isFalse();
+        assertThat(text(ack)).contains("UCI+IC-1001+4012345000009:14+4098765000008:14+4+18'");
+    }
+
+    // ---- X12 interchange-level problems
+
+    @Test
+    void anX12InterchangeLevelProblemGetsATa1AndRejectsEveryGroupOf997() {
+        EdiService.Acknowledged ack = ack(PURCHASE_ORDER.replace("IEA*1*000000905", "IEA*1*000000999"), "42", null);
+        assertThat(ack.accepted()).isFalse();
+        assertThat(text(ack))
+                .contains("*0*T*>~TA1*000000905*261224*0830*R*001~GS*FA*")
+                .contains("AK2*850*0001~AK5*R~AK9*R*1*1*0~");
+        assertThat(ack.summary()).containsEntry("accepted", false).containsEntry("interchangeErrorCount", 1);
+        assertThat(((List<?>) ack.summary().get("transactions")).get(0))
+                .isEqualTo(Map.of("type", "850", "controlNumber", "0001", "status", "REJECTED", "errorCount", 0));
+    }
+
+    @Test
+    void theTa1OfTheAcknowledgementIsReadBackAsPartOfTheInterchange() {
+        EdiService.Acknowledged ack = ack(PURCHASE_ORDER.replace("IEA*1*000000905", "IEA*2*000000905"), "42", null);
+        EdiService.Parsed parsed = SERVICE.parse(ack.document(), StandardCharsets.UTF_8, null, true, true);
+        Map<String, Object> reply = parsed.interchanges().get(0);
+        assertThat((List<?>) reply.get("segments")).hasSize(1);
+        assertThat(text(ack)).contains("TA1*000000905*261224*0830*R*021~");
+    }
+
+    @Test
+    void anAcceptedX12InterchangeHasNoTa1() {
+        assertThat(text(ack(PURCHASE_ORDER, "42", null))).doesNotContain("TA1");
+    }
+
+    // ---- limits
+
+    @Test
+    void moreProblemsThanAnAcknowledgementCanListAreRefusedNotAcknowledgedWrongly() {
+        // 00501 declares ISA11 as the repetition separator: every repetition is a problem
+        String repeating = PURCHASE_ORDER
+                .replace("*00401*", "*00501*")
+                .replace("*U*", "*^*")
+                .replace("*004010~", "*005010~")
+                .replace("REF*ZZ*A>B~", "REF*ZZ*" + "a^".repeat(30) + "b~");
+        EdiService small = new EdiService(new Settings(1024 * 1024, 20, 1));
+        assertThatThrownBy(() -> small.acknowledge(bytes(repeating), StandardCharsets.UTF_8, null, true, "1", AT))
+                .isInstanceOf(EdiDataException.class)
+                .hasMessageContaining("more than the limit of 20 (maxSegments) an acknowledgement lists");
+    }
 }

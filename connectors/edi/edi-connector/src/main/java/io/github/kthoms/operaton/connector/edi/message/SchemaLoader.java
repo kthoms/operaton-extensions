@@ -33,13 +33,9 @@ final class SchemaLoader {
         try {
             return SchemaFactory.newFactory().createSchema(new ByteArrayInputStream(xml));
         } catch (EDISchemaException e) {
-            throw new EdiOperationException(
-                    "The schema is not a valid StAEDI schema (%s)"
-                            .formatted(e.getClass().getSimpleName()),
-                    e);
+            throw EdiOperationException.libraryFailure("The schema is not a valid StAEDI schema", e);
         } catch (RuntimeException e) {
-            throw new EdiOperationException(
-                    "The schema cannot be loaded (%s)".formatted(e.getClass().getSimpleName()), e);
+            throw EdiOperationException.libraryFailure("The schema cannot be loaded", e);
         }
     }
 
@@ -76,10 +72,7 @@ final class SchemaLoader {
                 reader.close();
             }
         } catch (XMLStreamException e) {
-            throw new EdiOperationException(
-                    "The schema is not well-formed XML (%s)"
-                            .formatted(e.getClass().getSimpleName()),
-                    e);
+            throw EdiOperationException.libraryFailure("The schema is not well-formed XML", e);
         }
     }
 }

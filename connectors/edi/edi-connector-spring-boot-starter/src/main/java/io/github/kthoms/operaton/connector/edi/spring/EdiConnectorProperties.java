@@ -31,6 +31,9 @@ public class EdiConnectorProperties {
     /** The largest number of validation errors listed in a result; the error count is always complete. */
     private int maxErrors = Settings.DEFAULT_MAX_ERRORS;
 
+    /** The largest number of data elements and components one segment of a read document may hold. */
+    private int maxElementsPerSegment = Settings.DEFAULT_MAX_ELEMENTS_PER_SEGMENT;
+
     public boolean isEnabled() {
         return enabled;
     }
@@ -63,6 +66,14 @@ public class EdiConnectorProperties {
         this.maxErrors = maxErrors;
     }
 
+    public int getMaxElementsPerSegment() {
+        return maxElementsPerSegment;
+    }
+
+    public void setMaxElementsPerSegment(int maxElementsPerSegment) {
+        this.maxElementsPerSegment = maxElementsPerSegment;
+    }
+
     /**
      * Maps the properties onto a new plugin; the values are only copied, validation is the plugin's. The delegate bean
      * is declared by the auto-configuration, because Spring resolves {@code ${edi}} from the context.
@@ -74,6 +85,7 @@ public class EdiConnectorProperties {
         plugin.setMaxDocumentBytes(maxDocumentSize.toBytes());
         plugin.setMaxSegments(maxSegments);
         plugin.setMaxErrors(maxErrors);
+        plugin.setMaxElementsPerSegment(maxElementsPerSegment);
         plugin.setRegisterDelegateBean(false);
         return plugin;
     }

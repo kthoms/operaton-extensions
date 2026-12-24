@@ -16,6 +16,8 @@ import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -86,6 +88,18 @@ final class InterchangeWriter {
             segment(writer, header, path + ".header", x12, counter);
             String interchangeReference = Model.element(header, x12 ? 12 : 4);
             requireReference(interchangeReference, path + ".header");
+            // segments between the header and the groups: the X12 TA1 interchange acknowledgement
+            List<Object> interchangeSegments = list(interchange, "segments", path, false);
+            for (int s = 0; s < interchangeSegments.size(); s++) {
+                String segmentPath = "%s.segments[%d]".formatted(path, s);
+                Map<String, Object> segment = cast(interchangeSegments.get(s), segmentPath);
+                if (!x12 || !"TA1".equals(text(segment, "tag", segmentPath, true))) {
+                    throw new EdiDataException(
+                            "%s.tag must be TA1; only the X12 TA1 may stand between the header and the groups"
+                                    .formatted(segmentPath));
+                }
+                segment(writer, segment, segmentPath, x12, counter);
+            }
 
             int transactionTotal = 0;
             int groupsWithHeader = 0;
@@ -189,12 +203,35 @@ final class InterchangeWriter {
 
     private void delimiters(EDIOutputFactory factory, Map<String, Object> interchange, boolean x12, String path) {
         Map<String, Object> given = map(interchange, "delimiters", path, false);
-        factory.setProperty(Delimiters.SEGMENT, delimiter(given, "segment", x12 ? '~' : '\'', path));
-        factory.setProperty(Delimiters.DATA_ELEMENT, delimiter(given, "dataElement", x12 ? '*' : '+', path));
-        factory.setProperty(Delimiters.COMPONENT_ELEMENT, delimiter(given, "componentElement", x12 ? '>' : ':', path));
+        Map<String, Character> chosen = new LinkedHashMap<>();
+        chosen.put("segment", delimiter(given, "segment", x12 ? '~' : '\'', path));
+        chosen.put("dataElement", delimiter(given, "dataElement", x12 ? '*' : '+', path));
+        chosen.put("componentElement", delimiter(given, "componentElement", x12 ? '>' : ':', path));
         if (!x12) {
-            factory.setProperty(Delimiters.RELEASE, delimiter(given, "release", '?', path));
-            factory.setProperty(Delimiters.DECIMAL, delimiter(given, "decimal", '.', path));
+            chosen.put("release", delimiter(given, "release", '?', path));
+            chosen.put("decimal", delimiter(given, "decimal", '.', path));
+        }
+        // a delimiter that is a letter, a digit or a space cannot be told from data; two equal ones cannot be told
+        // apart
+        Map<Character, String> seen = new HashMap<>();
+        for (Map.Entry<String, Character> entry : chosen.entrySet()) {
+            char c = entry.getValue();
+            if (Character.isLetterOrDigit(c) || Character.isSpaceChar(c)) {
+                throw new EdiDataException(
+                        "%s.delimiters.%s must not be a letter, a digit or a space".formatted(path, entry.getKey()));
+            }
+            String other = seen.put(c, entry.getKey());
+            if (other != null) {
+                throw new EdiDataException(
+                        "%s.delimiters.%s and %s must be different characters".formatted(path, other, entry.getKey()));
+            }
+        }
+        factory.setProperty(Delimiters.SEGMENT, chosen.get("segment"));
+        factory.setProperty(Delimiters.DATA_ELEMENT, chosen.get("dataElement"));
+        factory.setProperty(Delimiters.COMPONENT_ELEMENT, chosen.get("componentElement"));
+        if (!x12) {
+            factory.setProperty(Delimiters.RELEASE, chosen.get("release"));
+            factory.setProperty(Delimiters.DECIMAL, chosen.get("decimal"));
         }
     }
 

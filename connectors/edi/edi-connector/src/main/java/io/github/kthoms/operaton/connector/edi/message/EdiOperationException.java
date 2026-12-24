@@ -10,9 +10,9 @@ import org.slf4j.LoggerFactory;
 /**
  * An EDI operation failed because it was called wrongly (an unknown parameter, a missing required parameter, an
  * unsupported value of a setting). Unchecked, so it reaches the engine: the job fails, retries and creates an
- * incident. Messages name parameters and fields, never values (account numbers, names, amounts).
+ * incident. Messages name parameters and fields, never values (party identifiers, names, quantities, prices).
  *
- * <p>A failure caused by the <em>data</em> (an unparseable statement, an invalid IBAN) is the subclass
+ * <p>A failure caused by the <em>data</em> (a malformed interchange, a wrong segment count, a control reference that does not match) is the subclass
  * {@link EdiDataException}, which {@code bpmnErrorCode} can turn into a BPMN error.
  */
 public class EdiOperationException extends RuntimeException {
@@ -39,6 +39,11 @@ public class EdiOperationException extends RuntimeException {
     static String describe(String what, Throwable original) {
         LOG.debug("{} ({})", what, original.getClass().getName());
         return "%s (%s)".formatted(what, original.getClass().getSimpleName());
+    }
+
+    /** An operation failure caused by a library exception; see {@link #describe}. The cause is a {@link LibraryFailure}. */
+    public static EdiOperationException libraryFailure(String what, Throwable original) {
+        return new EdiOperationException(describe(what, original), new LibraryFailure(original));
     }
 
     /** The original library exception without its message and causes: class name and stack frames only. */

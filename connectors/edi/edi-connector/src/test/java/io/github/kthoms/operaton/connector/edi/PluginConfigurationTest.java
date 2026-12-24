@@ -35,6 +35,7 @@ class PluginConfigurationTest {
             p -> p.setMaxDocumentBytes(1),
             p -> p.setMaxSegments(1),
             p -> p.setMaxErrors(1),
+            p -> p.setMaxElementsPerSegment(1),
             p -> p.setRegisterDelegateBean(false));
 
     @Test
@@ -78,7 +79,10 @@ class PluginConfigurationTest {
     @Test
     void invalidLimitsFailWhenTheServiceIsCreatedAndLeaveThePluginConfigurable() {
         for (Consumer<EdiConnectorPlugin> invalid : List.<Consumer<EdiConnectorPlugin>>of(
-                p -> p.setMaxDocumentBytes(0), p -> p.setMaxSegments(0), p -> p.setMaxErrors(0))) {
+                p -> p.setMaxDocumentBytes(0),
+                p -> p.setMaxSegments(0),
+                p -> p.setMaxErrors(0),
+                p -> p.setMaxElementsPerSegment(0))) {
             EdiConnectorPlugin plugin = new EdiConnectorPlugin();
             invalid.accept(plugin);
             assertThatThrownBy(plugin::getService).isInstanceOf(IllegalArgumentException.class);
@@ -99,6 +103,7 @@ class PluginConfigurationTest {
         plugin.setMaxDocumentBytes(1000);
         plugin.setMaxSegments(77);
         plugin.setMaxErrors(3);
-        assertThat(plugin.getService().settings()).isEqualTo(new Settings(1000, 77, 3));
+        plugin.setMaxElementsPerSegment(9);
+        assertThat(plugin.getService().settings()).isEqualTo(new Settings(1000, 77, 3, 9));
     }
 }

@@ -135,11 +135,20 @@ public final class EdiService {
             boolean controlCodes,
             String controlNumber,
             LocalDateTime creation) {
-        // an acknowledgement must not drop problems: list them all
-        InterchangeReader all = new InterchangeReader(
-                new Settings(settings.maxDocumentBytes(), settings.maxSegments(), Integer.MAX_VALUE));
+        // an acknowledgement must not drop problems: list them up to maxSegments, the most an acknowledgement can hold
+        // (it has at most that many segments); more is refused below instead of acknowledged wrongly
+        InterchangeReader all = new InterchangeReader(new Settings(
+                settings.maxDocumentBytes(),
+                settings.maxSegments(),
+                settings.maxSegments(),
+                settings.maxElementsPerSegment()));
         Schema schema = schemaXml == null ? null : SchemaLoader.load(schemaXml);
         InterchangeReader.Result result = all.read(decode(document, charset), schema, controlCodes);
+        if (result.violationCount() > result.violations().size()) {
+            throw new EdiDataException(
+                    "The document has %d problems, more than the limit of %d (maxSegments) an acknowledgement lists"
+                            .formatted(result.violationCount(), settings.maxSegments()));
+        }
         boolean notWellFormed = result.violations().stream().anyMatch(v -> "NOT_WELL_FORMED".equals(v.code()));
         if (notWellFormed) {
             throw new EdiDataException("The document is not well-formed EDI and cannot be acknowledged: %s"
@@ -157,6 +166,12 @@ public final class EdiService {
         Acknowledger.Acknowledgement ack =
                 Acknowledger.acknowledge(result.interchanges().get(0), result.violations(), controlNumber, now);
         byte[] out = writer.write(List.of(ack.interchange()), charset);
+        // like write: what is sent must read back as a valid interchange (values of the received one that hold a
+        // delimiter of the reply are caught here)
+        Report written = report(read(out, charset, null, true));
+        if (!written.valid()) {
+            throw invalid(written);
+        }
         return new Acknowledged(
                 out, ack.summary(), ack.accepted(), (String) ack.summary().get("type"));
     }

@@ -185,7 +185,7 @@ public final class EdiAction {
         try {
             return Charset.forName(name.trim());
         } catch (IllegalArgumentException e) {
-            throw new EdiOperationException("Parameter 'encoding' names no known charset", e);
+            throw EdiOperationException.libraryFailure("Parameter 'encoding' names no known charset", e);
         }
     }
 
@@ -381,7 +381,7 @@ public final class EdiAction {
         try {
             return LocalDateTime.parse(value.toString().trim());
         } catch (DateTimeParseException e) {
-            throw new EdiOperationException(
+            throw EdiOperationException.libraryFailure(
                     "Parameter 'creationDateTime' must be a LocalDateTime or an ISO-8601 string without zone", e);
         }
     }

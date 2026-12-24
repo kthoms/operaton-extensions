@@ -238,13 +238,11 @@ class ParseAndValidateTest {
 
     @Test
     void aRepeatedElementFailsLoudlyBecauseTheModelCannotHoldIt() {
-        EdiService.Report report =
-                validate(PURCHASE_ORDER.replace("REF*ZZ*A>B~", "REF*ZZ*A^B~").replace("*0*T*>~", "*0*T*>~"));
+        EdiService.Report report = validate(PURCHASE_ORDER.replace("REF*ZZ*A>B~", "REF*ZZ*A^B~"));
         // the repetition separator of 004010 is not declared: the value is plain data
         assertThat(report.valid()).isTrue();
         String v5010 = PURCHASE_ORDER
                 .replace("*00401*", "*00501*")
-                .replace("*0*T*>~", "*0*T*>~")
                 .replace("REF*ZZ*A>B~", "REF*ZZ*A^B~")
                 .replace("*004010~", "*005010~");
         // 00501 declares ISA11 as the repetition separator: U is not one; set it to ^
@@ -394,5 +392,59 @@ class ParseAndValidateTest {
         assertThatThrownBy(() -> SERVICE.validate(bytes(ORDERS), StandardCharsets.UTF_8, bytes("<other/>"), true))
                 .isInstanceOf(EdiOperationException.class)
                 .hasMessageContaining("document element");
+    }
+
+    private static String stackTrace(Throwable e) {
+        java.io.StringWriter out = new java.io.StringWriter();
+        e.printStackTrace(new java.io.PrintWriter(out));
+        return out.toString();
+    }
+
+    // ---- elements per segment
+
+    @Test
+    void aSegmentWithMoreElementsThanTheLimitFailsAtTheLimit() {
+        EdiService limited = new EdiService(new Settings(1024 * 1024, 1000, 10, 16));
+        String exact = PURCHASE_ORDER.replace("REF*ZZ*A>B~", "REF" + "*1".repeat(16) + "~");
+        assertThat(limited.validate(bytes(exact), StandardCharsets.UTF_8, null, true)
+                        .valid())
+                .isTrue();
+        String over = PURCHASE_ORDER.replace("REF*ZZ*A>B~", "REF" + "*1".repeat(17) + "~");
+        assertThatThrownBy(() -> limited.validate(bytes(over), StandardCharsets.UTF_8, null, true))
+                .isInstanceOf(EdiDataException.class)
+                .hasMessage("A segment has more elements than the limit of 16 (maxElementsPerSegment)");
+    }
+
+    @Test
+    void aSegmentOfNothingButSeparatorsIsStoppedByTheDefaultLimit() {
+        String hostile = PURCHASE_ORDER.replace("REF*ZZ*A>B~", "REF" + "*".repeat(5000) + "~");
+        assertThatThrownBy(() -> SERVICE.parse(bytes(hostile), StandardCharsets.UTF_8, null, true, false))
+                .isInstanceOf(EdiDataException.class)
+                .hasMessageContaining("(maxElementsPerSegment)");
+    }
+
+    // ---- library exceptions never reach the stack trace with their message
+
+    @Test
+    void aBrokenSchemaFailsWithoutItsContentInTheStackTrace() {
+        byte[] schema = bytes("<schema xmlns=\"http://xlate.io/EDISchema/v4\">SECRETMARK<unclosed");
+        assertThatThrownBy(() -> SERVICE.validate(bytes(ORDERS), StandardCharsets.UTF_8, schema, true))
+                .isInstanceOf(EdiOperationException.class)
+                .hasMessageStartingWith("The schema is not well-formed XML (")
+                .satisfies(e -> {
+                    assertThat(e.getCause()).isInstanceOf(EdiOperationException.LibraryFailure.class);
+                    assertThat(stackTrace(e)).doesNotContain("SECRETMARK");
+                });
+    }
+
+    @Test
+    void aSchemaThatStaediRejectsFailsWithoutItsContentInTheStackTrace() {
+        byte[] schema = bytes("<schema xmlns=\"http://xlate.io/EDISchema/v4\"><SECRETMARK/></schema>");
+        assertThatThrownBy(() -> SERVICE.validate(bytes(ORDERS), StandardCharsets.UTF_8, schema, true))
+                .isInstanceOf(EdiOperationException.class)
+                .satisfies(e -> {
+                    assertThat(e.getCause()).isInstanceOf(EdiOperationException.LibraryFailure.class);
+                    assertThat(e.getCause().getCause()).isNull();
+                });
     }
 }
