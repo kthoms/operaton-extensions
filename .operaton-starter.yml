@@ -43,8 +43,10 @@ extensions:
   - include: connectors/e-invoice/extension.yml
   - include: connectors/edi/extension.yml
   - include: connectors/elasticsearch/extension.yml
+  - include: connectors/ftp/extension.yml
   - include: connectors/gcp-pubsub/extension.yml
   - include: connectors/gcs/extension.yml
+  - include: connectors/git/extension.yml
   - include: connectors/github/extension.yml
   - include: connectors/gitlab/extension.yml
   - include: connectors/google-workspace/extension.yml
@@ -66,6 +68,7 @@ extensions:
   - include: connectors/msgraph/extension.yml
   - include: connectors/n8n/extension.yml
   - include: connectors/nats/extension.yml
+  - include: connectors/neo4j/extension.yml
   - include: connectors/notion/extension.yml
   - include: connectors/odata/extension.yml
   - include: connectors/open-banking/extension.yml

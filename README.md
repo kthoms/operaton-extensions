@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**29 plugins · 71 connectors · 11 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
+**29 plugins · 74 connectors · 11 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -73,6 +73,8 @@ yet shows its status, "Incubating".
 | [E-Invoice connector](connectors/e-invoice/README.md) | Read, create and validate ZUGFeRD, Factur-X and XRechnung electronic invoices (EN 16931) from BPMN processes: parse a PDF or XML invoice into a map, create XRechnung XML or a ZUGFeRD PDF/A-3 from data, and check an invoice against the EN 16931 and XRechnung rules. | 2.0, 2.1, 2.2 | Incubating |
 | [EDI connector](connectors/edi/README.md) | Parse and write UN/EDIFACT and ANSI X12 interchanges to and from maps in BPMN service tasks, validate them against their envelope and an optional schema, and generate CONTRL and 997 acknowledgements. | 2.0, 2.1, 2.2 | Incubating |
 | [Elasticsearch connector](connectors/elasticsearch/README.md) | Index, get, update, delete, search and bulk-index documents in Elasticsearch from BPMN service tasks, with query results mapped to process variables. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
+| [FTP Connector](connectors/ftp/README.md) | Transfers, lists, renames and deletes files on FTP and FTPS servers from BPMN processes and starts or correlates processes from files that arrive on a server. | 2.0, 2.1, 2.2 | Incubating |
+| [Git Connector](connectors/git/README.md) | Clones, pulls, reads, writes, commits, tags and pushes Git repositories from BPMN processes, with named repositories, bounded workspaces and mandatory SSH host key verification. | 2.0, 2.1, 2.2 | Incubating |
 | [GitHub connector](connectors/github/README.md) | Creates and updates GitHub issues, comments, labels and pull requests, reads pull request and commit status, dispatches workflows and creates releases from BPMN processes. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 | [GitLab connector](connectors/gitlab/README.md) | Creates and updates GitLab issues, adds comments, creates merge requests and runs pipelines, optionally waiting for the result, from BPMN processes. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Google Cloud Pub/Sub connector](connectors/gcp-pubsub/README.md) | Publish to Google Cloud Pub/Sub topics from BPMN after the engine transaction commits, and start processes or correlate messages from pull subscriptions. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
@@ -96,6 +98,7 @@ yet shows its status, "Incubating".
 | [MQTT connector](connectors/mqtt/README.md) | Publishes MQTT messages (3.1.1 and 5, QoS 0, 1 and 2) from processes after the engine transaction committed, and starts processes or correlates messages from subscribed topics, acknowledging a message only after the engine call succeeded. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [n8n connector](connectors/n8n/README.md) | Triggers n8n workflows from BPMN through their webhooks, reads execution status and data from the n8n public API, and receives signed callbacks that start a process or correlate a message. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [NATS connector](connectors/nats/README.md) | Publishes to NATS subjects and JetStream streams after the engine transaction committed (JetStream publish with acknowledgement), requests and awaits replies, and starts processes or correlates messages from JetStream durable consumers, acknowledging only after the engine call succeeded. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [Neo4j connector](connectors/neo4j/README.md) | Run parameterised Cypher reads, writes and single-value queries against Neo4j from BPMN service tasks. | 2.0, 2.1, 2.2 | Incubating |
 | [Notion connector](connectors/notion/README.md) | Creates and updates Notion pages, queries databases and appends blocks from BPMN processes through the Notion API, with an integration token, rate-limit handling and a pinned API version. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [OData connector](connectors/odata/README.md) | Reads, creates, updates and deletes entities and calls actions and functions of OData v4 services (SAP S/4HANA, Dynamics 365, SharePoint lists) from BPMN service tasks, with filter values bound as literals and server-driven paging. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 | [Open Banking connector](connectors/open-banking/README.md) | Reads bank accounts, balances and transactions through the PSD2 aggregators GoCardless Bank Account Data and Tink from BPMN processes, with the end user consent flow as a user task. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
