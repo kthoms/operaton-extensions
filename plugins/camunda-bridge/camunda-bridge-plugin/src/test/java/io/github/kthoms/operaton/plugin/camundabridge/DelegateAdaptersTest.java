@@ -142,6 +142,19 @@ class DelegateAdaptersTest {
         assertThat(activeActivities(id)).containsExactly("wait");
     }
 
+    /** Round 1 boundary contract: a {@code camunda:class} delegate of the {@code org.camunda} types is swapped in. */
+    @Test
+    void camundaTypedDelegateIsSwapped() {
+        deploy(
+                "typed.bpmn",
+                around("camundaTyped", "<serviceTask id=\"work\" camunda:class=\"reference.DoneDelegate\"/>"));
+
+        String id = runtime.startProcessInstanceByKey("camundaTyped").getId();
+
+        assertThat(runtime.getVariable(id, "done")).isEqualTo(true);
+        assertThat(activeActivities(id)).containsExactly("wait");
+    }
+
     @Test
     void fieldInjectionReachesForeignDelegate() {
         deploy("field.bpmn", around("fieldInjection", """

@@ -45,6 +45,7 @@ public class AuthorizationManager extends AbstractManager {
      * every member it backs and delegates to Operaton's authorization manager.
      */
     protected AuthorizationManager(FacadeConstruction facadeConstruction) {
+        super(facadeConstruction);
         Objects.requireNonNull(facadeConstruction, "facadeConstruction");
     }
 

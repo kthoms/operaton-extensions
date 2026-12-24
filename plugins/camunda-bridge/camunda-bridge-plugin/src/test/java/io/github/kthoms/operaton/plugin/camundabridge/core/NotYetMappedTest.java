@@ -123,9 +123,10 @@ class NotYetMappedTest {
      * A request for {@code Object} (an untyped slot, such as the arguments of {@code handleEvent}) of an Operaton
      * execution entity gets the own-type-only {@code ExecutionEntityFacade}: the interface mappings of
      * {@code DelegateExecution} and {@code ProcessInstance} both apply and neither is more specific, so without it the
-     * conversion fails as ambiguous. The facade is a Camunda 7 {@code ExecutionEntity} as the bridge declares it (its
-     * skeleton does not implement {@code DelegateExecution}: a cast to it fails), backs its engine services and fails
-     * loudly on every other member.
+     * conversion fails as ambiguous. The facade is a Camunda 7 {@code ExecutionEntity} as the bridge declares it (as in
+     * Camunda 7.24, through {@code PvmExecutionImpl} and {@code ActivityExecution} it is a {@code DelegateExecution}
+     * too: CIB seven's {@code ExecutionEntity} was not), backs its engine services and fails loudly on every other
+     * member.
      */
     @Test
     void anUntypedRequestOfAnExecutionEntityGetsTheOwnTypeOnlyFacade() {
@@ -136,7 +137,7 @@ class NotYetMappedTest {
 
         assertThat(untyped)
                 .isExactlyInstanceOf(org.camunda.bpm.engine.impl.persistence.entity.bridge.ExecutionEntityFacade.class)
-                .isNotInstanceOf(org.camunda.bpm.engine.delegate.DelegateExecution.class)
+                .isInstanceOf(org.camunda.bpm.engine.delegate.DelegateExecution.class)
                 .isSameAs(Bridge.toForeign(
                         execution, org.camunda.bpm.engine.impl.persistence.entity.ExecutionEntity.class));
         assertThatThrownBy(((org.camunda.bpm.engine.impl.persistence.entity.ExecutionEntity) untyped)::getId)

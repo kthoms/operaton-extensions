@@ -341,6 +341,19 @@ class TypedValuesTest {
         }
     }
 
+    /** Round 3, environment: dates keep their millis when the JVM default zone is not UTC (and has no DST rule). */
+    @Test
+    void dateRoundTripUnderNonUtcDefaultZone() {
+        TimeZone original = TimeZone.getDefault();
+        TimeZone.setDefault(TimeZone.getTimeZone("Asia/Kolkata"));
+        try {
+            assertThat(TimeZone.getDefault().getID()).isEqualTo("Asia/Kolkata");
+            dateKeepsMillisAcrossTimezones();
+        } finally {
+            TimeZone.setDefault(original);
+        }
+    }
+
     private static String serializerName(ProcessEngine engine, String processInstanceId) {
         VariableInstanceEntity variable = (VariableInstanceEntity) engine.getRuntimeService()
                 .createVariableInstanceQuery()

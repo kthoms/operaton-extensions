@@ -95,6 +95,7 @@ org.camunda.bpm.engine.impl.identity.IdentityProviderException
 org.camunda.bpm.engine.impl.interceptor.CommandContext
 org.camunda.bpm.engine.impl.interceptor.CommandInvocationContext
 org.camunda.bpm.engine.impl.jobexecutor.JobExecutorContext
+org.camunda.bpm.engine.impl.persistence.AbstractManager
 org.camunda.bpm.engine.impl.persistence.entity.AcquirableJobEntity
 org.camunda.bpm.engine.impl.persistence.entity.AuthorizationEntity
 org.camunda.bpm.engine.impl.persistence.entity.AuthorizationManager

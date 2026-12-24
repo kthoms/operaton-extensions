@@ -57,12 +57,14 @@ class ParseObjectFacadesTest {
             org.camunda.bpm.engine.impl.cmmn.model.bridge.CmmnSentryDeclarationFacade.class);
 
     /**
-     * The engine's own callbacks on a case activity's behaviour: no extension calls them, so the behaviour facades
+     * The engine's own callbacks on an activity's behaviour (Camunda 7 declares {@code ActivityBehavior.execute} and the
+     * {@code CmmnActivityBehavior} lifecycle; the CIB seven template's {@code ActivityBehavior} had no members): no extension calls them, so the behaviour facades
      * leave them to throw {@code NotImplemented} (declared by the generic facade, inherited from the skeleton by the
      * human task facade).
      */
-    private static final List<Class<?>> ENGINE_CALLBACKS =
-            List.of(org.camunda.bpm.engine.impl.cmmn.behavior.CmmnActivityBehavior.class);
+    private static final List<Class<?>> ENGINE_CALLBACKS = List.of(
+            org.camunda.bpm.engine.impl.cmmn.behavior.CmmnActivityBehavior.class,
+            org.camunda.bpm.engine.impl.pvm.delegate.ActivityBehavior.class);
 
     /**
      * Every facade is a final adapter with value semantics over its Operaton object, and declares every member of
