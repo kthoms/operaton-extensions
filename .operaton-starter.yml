@@ -42,6 +42,7 @@ extensions:
   - include: connectors/github/extension.yml
   - include: connectors/gitlab/extension.yml
   - include: connectors/google-workspace/extension.yml
+  - include: connectors/graphql/extension.yml
   - include: connectors/hubspot/extension.yml
   - include: connectors/iso20022/extension.yml
   - include: connectors/jdbc/extension.yml
