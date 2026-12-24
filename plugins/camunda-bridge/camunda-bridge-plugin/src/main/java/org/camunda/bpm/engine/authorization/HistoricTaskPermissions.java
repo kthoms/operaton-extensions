@@ -7,6 +7,7 @@ import io.github.kthoms.operaton.plugin.camundabridge.core.NotImplemented;
 
 public enum HistoricTaskPermissions implements Permission {
     ;
+
     public String getName() {
         throw NotImplemented.of(HistoricTaskPermissions.class, "getName");
     }

@@ -7,6 +7,7 @@ import io.github.kthoms.operaton.plugin.camundabridge.core.NotImplemented;
 
 public enum OptimizePermissions implements Permission {
     ;
+
     public String getName() {
         throw NotImplemented.of(OptimizePermissions.class, "getName");
     }

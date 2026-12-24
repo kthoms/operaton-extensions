@@ -39,7 +39,6 @@ org.camunda.bpm.engine.impl.jobexecutor.JobHandler referenced (referenced by the
 org.camunda.bpm.engine.impl.jobexecutor.JobHandlerConfiguration referenced (referenced by the extensions)
 org.camunda.bpm.engine.impl.persistence.AbstractManager referenced (supertype of org.camunda.bpm.engine.impl.persistence.entity.BatchManager)
 org.camunda.bpm.engine.impl.persistence.deploy.cache.DeploymentCache referenced (referenced by the extensions)
-org.camunda.bpm.engine.impl.persistence.entity.AcquirableJobEntity referenced (supertype of org.camunda.bpm.engine.impl.persistence.entity.JobEntity)
 org.camunda.bpm.engine.impl.persistence.entity.BatchManager referenced (referenced by the extensions)
 org.camunda.bpm.engine.impl.persistence.entity.ByteArrayEntity referenced (referenced by the extensions)
 org.camunda.bpm.engine.impl.persistence.entity.ByteArrayManager referenced (referenced by the extensions)

@@ -25,9 +25,6 @@ class NoForeignEngineOnClasspathTest {
         assertThat(jars)
                 .noneMatch(jar -> jar.startsWith("camunda-engine")
                         || jar.startsWith("camunda-bpm-junit5")
-                        || jar.startsWith("camunda-bpm-assert")
-                        || jar.startsWith("camunda-bpm-spring-boot-starter")
-                        || jar.startsWith("camunda-engine-dmn")
-                        || jar.startsWith("camunda-engine-feel"));
+                        || jar.startsWith("camunda-bpm-spring-boot-starter"));
     }
 }

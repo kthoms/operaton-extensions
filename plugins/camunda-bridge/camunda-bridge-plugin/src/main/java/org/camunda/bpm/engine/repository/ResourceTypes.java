@@ -7,6 +7,7 @@ import io.github.kthoms.operaton.plugin.camundabridge.core.NotImplemented;
 
 public enum ResourceTypes implements ResourceType {
     ;
+
     public String getName() {
         throw NotImplemented.of(ResourceTypes.class, "getName");
     }

@@ -31,7 +31,7 @@ public abstract class CoreExecution extends AbstractVariableScope implements Bas
     protected String tenantId;
 
     public CoreExecution() {
-        throw NotImplemented.of(CoreExecution.class, "<init>");
+        super();
     }
 
     public String getBusinessKeyWithoutCascade() {

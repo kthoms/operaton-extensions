@@ -6,17 +6,13 @@ package org.camunda.bpm.engine.impl.context;
 import io.github.kthoms.operaton.plugin.camundabridge.core.NotImplemented;
 import org.camunda.bpm.engine.impl.persistence.entity.ExecutionEntity;
 
+/** The execution context of a BPMN execution, holding the execution as in Camunda 7. */
 public class ExecutionContext extends CoreExecutionContext<ExecutionEntity> {
-    protected ExecutionContext() {
-        super((ExecutionEntity) bridgeNotImplemented("<init>"));
-        throw NotImplemented.of(ExecutionContext.class, "<init>");
+    public ExecutionContext(ExecutionEntity execution) {
+        super(execution);
     }
 
     protected String getDeploymentId() {
         throw NotImplemented.of(ExecutionContext.class, "getDeploymentId");
-    }
-
-    private static <T> T bridgeNotImplemented(String member) {
-        throw NotImplemented.of(ExecutionContext.class, member);
     }
 }

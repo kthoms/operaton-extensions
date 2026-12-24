@@ -6,9 +6,13 @@ package org.camunda.bpm.engine.impl.context;
 import io.github.kthoms.operaton.plugin.camundabridge.core.NotImplemented;
 import org.camunda.bpm.engine.impl.persistence.entity.ExecutionEntity;
 
+/**
+ * The BPMN execution context, as {@link Context#getBpmnExecutionContext()} returns it: the Camunda 7 view of the
+ * execution of Operaton's current BPMN execution context ({@link #getExecution()}).
+ */
 public class BpmnExecutionContext extends ExecutionContext {
     public BpmnExecutionContext(ExecutionEntity execution) {
-        throw NotImplemented.of(BpmnExecutionContext.class, "<init>");
+        super(execution);
     }
 
     protected String getDeploymentId() {

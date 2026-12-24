@@ -7,6 +7,7 @@ import io.github.kthoms.operaton.plugin.camundabridge.core.NotImplemented;
 
 public enum UserOperationLogCategoryPermissions implements Permission {
     ;
+
     public String getName() {
         throw NotImplemented.of(UserOperationLogCategoryPermissions.class, "getName");
     }

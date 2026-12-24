@@ -16,16 +16,14 @@ import org.camunda.bpm.engine.impl.core.variable.CoreVariableInstance;
 import org.camunda.bpm.engine.impl.core.variable.scope.VariableInstanceFactory;
 import org.camunda.bpm.engine.impl.core.variable.scope.VariableInstanceLifecycleListener;
 import org.camunda.bpm.engine.impl.core.variable.scope.VariableStore;
-import org.camunda.bpm.engine.impl.db.DbEntity;
 import org.camunda.bpm.engine.impl.persistence.entity.ExecutionEntity;
-import org.camunda.bpm.engine.impl.pvm.PvmProcessDefinition;
 import org.camunda.bpm.engine.impl.pvm.runtime.PvmExecutionImpl;
 import org.camunda.bpm.engine.runtime.CaseExecution;
 import org.camunda.bpm.engine.runtime.CaseInstance;
 import org.camunda.bpm.model.cmmn.CmmnModelInstance;
 import org.camunda.bpm.model.cmmn.instance.CmmnElement;
 
-public class CaseExecutionEntity extends CmmnExecution implements CaseExecution, CaseInstance, DbEntity {
+public class CaseExecutionEntity extends CmmnExecution implements CaseExecution, CaseInstance {
     protected String activityDescription;
 
     protected String activityId;
@@ -61,7 +59,7 @@ public class CaseExecutionEntity extends CmmnExecution implements CaseExecution,
     protected String superExecutionId;
 
     public CaseExecutionEntity() {
-        throw NotImplemented.of(CaseExecutionEntity.class, "<init>");
+        super();
     }
 
     public void create(Map<String, Object> variables) {
@@ -76,23 +74,8 @@ public class CaseExecutionEntity extends CmmnExecution implements CaseExecution,
         throw NotImplemented.of(CaseExecutionEntity.class, "createSubCaseInstance");
     }
 
-    public CaseExecutionEntity createSubCaseInstance(CmmnCaseDefinition caseDefinition,
-            String businessKey) {
+    public CaseExecutionEntity createSubCaseInstance(CmmnCaseDefinition caseDefinition, String businessKey) {
         throw NotImplemented.of(CaseExecutionEntity.class, "createSubCaseInstance");
-    }
-
-    public ExecutionEntity createSubProcessInstance(PvmProcessDefinition processDefinition) {
-        throw NotImplemented.of(CaseExecutionEntity.class, "createSubProcessInstance");
-    }
-
-    public ExecutionEntity createSubProcessInstance(PvmProcessDefinition processDefinition,
-            String businessKey) {
-        throw NotImplemented.of(CaseExecutionEntity.class, "createSubProcessInstance");
-    }
-
-    public ExecutionEntity createSubProcessInstance(PvmProcessDefinition processDefinition,
-            String businessKey, String caseInstanceId) {
-        throw NotImplemented.of(CaseExecutionEntity.class, "createSubProcessInstance");
     }
 
     protected void ensureActivityInitialized() {
@@ -279,8 +262,7 @@ public class CaseExecutionEntity extends CmmnExecution implements CaseExecution,
         throw NotImplemented.of(CaseExecutionEntity.class, "getVariableInstanceFactory");
     }
 
-    protected List<VariableInstanceLifecycleListener<CoreVariableInstance>> getVariableInstanceLifecycleListeners(
-            ) {
+    protected List<VariableInstanceLifecycleListener<CoreVariableInstance>> getVariableInstanceLifecycleListeners() {
         throw NotImplemented.of(CaseExecutionEntity.class, "getVariableInstanceLifecycleListeners");
     }
 

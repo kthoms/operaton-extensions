@@ -68,6 +68,7 @@ org.camunda.bpm.engine.impl.cfg.CompositeProcessEnginePlugin
 org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl
 org.camunda.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration
 org.camunda.bpm.engine.impl.cfg.StandaloneProcessEngineConfiguration
+org.camunda.bpm.engine.impl.cmmn.behavior.CmmnActivityBehavior
 org.camunda.bpm.engine.impl.cmmn.behavior.HumanTaskActivityBehavior
 org.camunda.bpm.engine.impl.cmmn.entity.runtime.CaseExecutionEntity
 org.camunda.bpm.engine.impl.cmmn.execution.CaseExecutionState
@@ -91,6 +92,7 @@ org.camunda.bpm.engine.impl.db.ListQueryParameterObject
 org.camunda.bpm.engine.impl.event.CompensationEventHandler
 org.camunda.bpm.engine.impl.identity.IdentityProviderException
 org.camunda.bpm.engine.impl.interceptor.CommandContext
+org.camunda.bpm.engine.impl.persistence.entity.AcquirableJobEntity
 org.camunda.bpm.engine.impl.persistence.entity.AuthorizationEntity
 org.camunda.bpm.engine.impl.persistence.entity.AuthorizationManager
 org.camunda.bpm.engine.impl.persistence.entity.EventSubscriptionEntity

@@ -10,7 +10,6 @@ import org.camunda.bpm.engine.impl.cmmn.model.CmmnActivity;
 import org.camunda.bpm.engine.impl.cmmn.model.CmmnCaseDefinition;
 import org.camunda.bpm.engine.impl.core.instance.CoreExecution;
 import org.camunda.bpm.engine.impl.core.variable.scope.AbstractVariableScope;
-import org.camunda.bpm.engine.impl.pvm.PvmProcessDefinition;
 import org.camunda.bpm.engine.impl.pvm.runtime.PvmExecutionImpl;
 import org.camunda.bpm.engine.task.Task;
 
@@ -31,7 +30,7 @@ public abstract class CmmnExecution extends CoreExecution {
     protected boolean required;
 
     public CmmnExecution() {
-        throw NotImplemented.of(CmmnExecution.class, "<init>");
+        super();
     }
 
     protected void checkAndFireEntryCriteria(List<String> satisfiedSentries) {
@@ -79,14 +78,6 @@ public abstract class CmmnExecution extends CoreExecution {
     public abstract CmmnExecution createSubCaseInstance(CmmnCaseDefinition arg0);
 
     public abstract CmmnExecution createSubCaseInstance(CmmnCaseDefinition arg0, String arg1);
-
-    public abstract PvmExecutionImpl createSubProcessInstance(PvmProcessDefinition arg0);
-
-    public abstract PvmExecutionImpl createSubProcessInstance(PvmProcessDefinition arg0,
-            String arg1);
-
-    public abstract PvmExecutionImpl createSubProcessInstance(PvmProcessDefinition arg0,
-            String arg1, String arg2);
 
     public void deleteCascade() {
         throw NotImplemented.of(CmmnExecution.class, "deleteCascade");
@@ -154,8 +145,9 @@ public abstract class CmmnExecution extends CoreExecution {
         throw NotImplemented.of(CmmnExecution.class, "getCaseInstanceId");
     }
 
+    /** The state for the current state code; a code that is no state fails, naming it. */
     public CaseExecutionState getCurrentState() {
-        throw NotImplemented.of(CmmnExecution.class, "getCurrentState");
+        return CaseExecutionState.CaseExecutionStateImpl.getStateForCode(currentState);
     }
 
     public abstract CmmnExecution getParent();
@@ -204,8 +196,7 @@ public abstract class CmmnExecution extends CoreExecution {
         throw NotImplemented.of(CmmnExecution.class, "handleVariableTransition");
     }
 
-    protected boolean hasVariableWithSameNameInParent(CmmnExecution execution,
-            String variableName) {
+    protected boolean hasVariableWithSameNameInParent(CmmnExecution execution, String variableName) {
         throw NotImplemented.of(CmmnExecution.class, "hasVariableWithSameNameInParent");
     }
 

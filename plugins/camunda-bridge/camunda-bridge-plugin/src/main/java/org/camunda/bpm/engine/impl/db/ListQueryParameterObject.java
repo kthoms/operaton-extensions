@@ -5,26 +5,35 @@ package org.camunda.bpm.engine.impl.db;
 
 import io.github.kthoms.operaton.plugin.camundabridge.core.NotImplemented;
 import java.io.Serializable;
+import java.util.ArrayList;
 import java.util.List;
 import org.camunda.bpm.engine.impl.QueryOrderingProperty;
 
+/**
+ * The paging and ordering state of a Camunda 7 query (the base of {@code AbstractQuery}, as in Camunda 7): first
+ * result (0), most results (unlimited), the orderings and the parameter are backed. The database-facing members
+ * (database type, first and last row, authorization and tenant checks) throw {@code NotImplemented}: the bridge runs
+ * no Camunda 7 SQL.
+ */
 public class ListQueryParameterObject implements Serializable {
     protected String databaseType;
 
-    protected int firstResult;
+    protected int firstResult = 0;
 
-    protected int maxResults;
+    protected int maxResults = Integer.MAX_VALUE;
 
-    protected List<QueryOrderingProperty> orderingProperties;
+    protected List<QueryOrderingProperty> orderingProperties = new ArrayList<>();
 
     protected Object parameter;
 
     public ListQueryParameterObject() {
-        throw NotImplemented.of(ListQueryParameterObject.class, "<init>");
+        // paging defaults: from the first result, unlimited
     }
 
     public ListQueryParameterObject(Object parameter, int firstResult, int maxResults) {
-        throw NotImplemented.of(ListQueryParameterObject.class, "<init>");
+        this.parameter = parameter;
+        this.firstResult = firstResult;
+        this.maxResults = maxResults;
     }
 
     public String getDatabaseType() {
@@ -32,7 +41,7 @@ public class ListQueryParameterObject implements Serializable {
     }
 
     public int getFirstResult() {
-        throw NotImplemented.of(ListQueryParameterObject.class, "getFirstResult");
+        return firstResult;
     }
 
     public int getFirstRow() {
@@ -44,15 +53,15 @@ public class ListQueryParameterObject implements Serializable {
     }
 
     public int getMaxResults() {
-        throw NotImplemented.of(ListQueryParameterObject.class, "getMaxResults");
+        return maxResults;
     }
 
     public List<QueryOrderingProperty> getOrderingProperties() {
-        throw NotImplemented.of(ListQueryParameterObject.class, "getOrderingProperties");
+        return orderingProperties;
     }
 
     public Object getParameter() {
-        throw NotImplemented.of(ListQueryParameterObject.class, "getParameter");
+        return parameter;
     }
 
     public void setDatabaseType(String databaseType) {
@@ -60,18 +69,18 @@ public class ListQueryParameterObject implements Serializable {
     }
 
     public void setFirstResult(int firstResult) {
-        throw NotImplemented.of(ListQueryParameterObject.class, "setFirstResult");
+        this.firstResult = firstResult;
     }
 
     public void setMaxResults(int maxResults) {
-        throw NotImplemented.of(ListQueryParameterObject.class, "setMaxResults");
+        this.maxResults = maxResults;
     }
 
     public void setOrderingProperties(List<QueryOrderingProperty> orderingProperties) {
-        throw NotImplemented.of(ListQueryParameterObject.class, "setOrderingProperties");
+        this.orderingProperties = orderingProperties;
     }
 
     public void setParameter(Object parameter) {
-        throw NotImplemented.of(ListQueryParameterObject.class, "setParameter");
+        this.parameter = parameter;
     }
 }
