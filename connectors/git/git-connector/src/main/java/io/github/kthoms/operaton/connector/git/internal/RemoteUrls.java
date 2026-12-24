@@ -111,6 +111,7 @@ public final class RemoteUrls {
             try {
                 uri = new URI(url);
             } catch (URISyntaxException e) {
+                // not chained: the message of a URISyntaxException quotes the configured URL
                 throw new IllegalArgumentException(where + " is not a valid file:// URL");
             }
             if (uri.getPath() == null
@@ -127,6 +128,7 @@ public final class RemoteUrls {
         try {
             uri = new URI(url);
         } catch (URISyntaxException e) {
+            // not chained: the message of a URISyntaxException quotes the configured URL
             throw new IllegalArgumentException(where + " is not a valid " + scheme + ":// URL");
         }
         if (uri.getHost() == null || uri.getHost().isEmpty()) {

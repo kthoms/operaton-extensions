@@ -32,5 +32,5 @@ Binary dependencies (not modified, not copied into this repository; resolved by 
 - Eclipse JGit (org.eclipse.jgit, org.eclipse.jgit.ssh.apache) https://github.com/eclipse-jgit/jgit
   Eclipse Distribution License 1.0 (BSD-3-Clause), Copyright (C) the JGit contributors
 - Apache MINA SSHD (sshd-osgi, sshd-sftp), Apache License 2.0, The Apache Software Foundation
-- Bouncy Castle (bcprov-jdk18on, bcpkix-jdk18on), MIT License, The Legion of the Bouncy Castle Inc.
+- Bouncy Castle (bcprov-jdk18on, bcpkix-jdk18on, bcutil-jdk18on), MIT License, The Legion of the Bouncy Castle Inc.
 - JavaEWAH, Apache License 2.0; Apache Commons Codec, Apache License 2.0; SLF4J, MIT License

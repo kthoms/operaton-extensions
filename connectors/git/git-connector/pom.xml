@@ -19,10 +19,6 @@
   <description>Clones, pulls, reads, writes, commits, tags and pushes Git repositories from BPMN processes, with named repositories, bounded workspaces and mandatory SSH host key verification.</description>
   <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/git</url>
 
-  <properties>
-    <jackson.test.version>2.23.0</jackson.test.version>
-  </properties>
-
   <dependencyManagement>
     <dependencies>
       <!-- Testcontainers pulls an older jackson-annotations than the engine's databind needs -->

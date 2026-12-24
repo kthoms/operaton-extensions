@@ -99,8 +99,10 @@ public final class WorkspacePaths {
                 throw new GitConnectorException("parameter '" + parameter + "' leaves the working tree");
             }
         } catch (IOException | InvalidPathException e) {
-            throw new GitConnectorException("parameter '" + parameter + "' cannot be resolved ("
-                    + e.getClass().getSimpleName() + ")");
+            throw new GitConnectorException(
+                    "parameter '" + parameter + "' cannot be resolved ("
+                            + e.getClass().getSimpleName() + ")",
+                    SanitisedCause.of(e));
         }
         return current;
     }

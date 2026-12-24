@@ -96,8 +96,10 @@ public final class Workspaces implements AutoCloseable {
                 this.ownsRoot = false;
             }
         } catch (IOException e) {
-            throw new IllegalArgumentException("workspace-directory cannot be created or used ("
-                    + e.getClass().getSimpleName() + ")");
+            throw new IllegalArgumentException(
+                    "workspace-directory cannot be created or used ("
+                            + e.getClass().getSimpleName() + ")",
+                    e);
         }
         restrict(this.root);
         sweep();
@@ -127,7 +129,7 @@ public final class Workspaces implements AutoCloseable {
         } catch (IOException e) {
             deleteQuietly(dir);
             throw new GitConnectorException(
-                    "the workspace could not be created (" + e.getClass().getSimpleName() + ")");
+                    "the workspace could not be created (" + e.getClass().getSimpleName() + ")", SanitisedCause.of(e));
         }
         return new Workspace(id, dir, repository);
     }
@@ -150,11 +152,13 @@ public final class Workspaces implements AutoCloseable {
             Files.setLastModifiedTime(marker, FileTime.from(Instant.now()));
             return new Workspace(id, dir, repository);
         } catch (java.nio.file.NoSuchFileException e) {
-            throw new GitConnectorException("the workspace does not exist: it was cleaned up, expired (property"
-                    + " workspace-max-age), or belongs to another engine node or restart; run git-clone again");
+            throw new GitConnectorException(
+                    "the workspace does not exist: it was cleaned up, expired (property"
+                            + " workspace-max-age), or belongs to another engine node or restart; run git-clone again",
+                    SanitisedCause.of(e));
         } catch (IOException e) {
             throw new GitConnectorException(
-                    "the workspace cannot be read (" + e.getClass().getSimpleName() + ")");
+                    "the workspace cannot be read (" + e.getClass().getSimpleName() + ")", SanitisedCause.of(e));
         }
     }
 
@@ -193,7 +197,7 @@ public final class Workspaces implements AutoCloseable {
                 }
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                throw new GitConnectorException("interrupted while waiting for the workspace");
+                throw new GitConnectorException("interrupted while waiting for the workspace", SanitisedCause.of(e));
             }
             try {
                 return action.get();
@@ -281,7 +285,8 @@ public final class Workspaces implements AutoCloseable {
                     .count();
         } catch (IOException e) {
             throw new GitConnectorException(
-                    "the workspace directory cannot be listed (" + e.getClass().getSimpleName() + ")");
+                    "the workspace directory cannot be listed (" + e.getClass().getSimpleName() + ")",
+                    SanitisedCause.of(e));
         }
     }
 
@@ -326,7 +331,7 @@ public final class Workspaces implements AutoCloseable {
             });
         } catch (IOException e) {
             throw new GitConnectorException(
-                    "a workspace could not be removed (" + e.getClass().getSimpleName() + ")");
+                    "a workspace could not be removed (" + e.getClass().getSimpleName() + ")", SanitisedCause.of(e));
         }
     }
 

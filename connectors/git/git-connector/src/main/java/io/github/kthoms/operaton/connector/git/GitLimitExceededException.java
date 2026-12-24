@@ -16,4 +16,8 @@ public class GitLimitExceededException extends GitConnectorException {
     public GitLimitExceededException(String message) {
         super(message);
     }
+
+    public GitLimitExceededException(String message, Throwable cause) {
+        super(message, cause);
+    }
 }

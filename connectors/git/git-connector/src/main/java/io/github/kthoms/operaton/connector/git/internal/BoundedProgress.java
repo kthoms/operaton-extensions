@@ -99,8 +99,10 @@ public final class BoundedProgress implements ProgressMonitor {
                     return true;
                 }
             } catch (IOException e) {
-                violation = new GitLimitExceededException("the size of the workspace cannot be measured ("
-                        + e.getClass().getSimpleName() + "), so max-clone-bytes cannot be enforced");
+                violation = new GitLimitExceededException(
+                        "the size of the workspace cannot be measured ("
+                                + e.getClass().getSimpleName() + "), so max-clone-bytes cannot be enforced",
+                        SanitisedCause.of(e));
                 return true;
             }
         }

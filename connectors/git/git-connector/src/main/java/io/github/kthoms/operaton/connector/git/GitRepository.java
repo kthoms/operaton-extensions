@@ -185,7 +185,7 @@ public final class GitRepository implements AutoCloseable {
                 home = Files.createTempDirectory("operaton-git-ssh-");
                 factory = SshFactories.create(home, keySource, passphrase, knownHostsPath, pins);
             } catch (IOException e) {
-                throw new IllegalArgumentException(where + ": the SSH session directory cannot be created");
+                throw new IllegalArgumentException(where + ": the SSH session directory cannot be created", e);
             } catch (IllegalArgumentException e) {
                 deleteQuietly(home);
                 throw new IllegalArgumentException(where + ": " + e.getMessage());

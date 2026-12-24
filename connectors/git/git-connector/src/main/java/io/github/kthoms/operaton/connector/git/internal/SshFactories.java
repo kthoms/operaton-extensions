@@ -65,6 +65,7 @@ public final class SshFactories {
                 data = Files.readAllBytes(Path.of(file));
             }
         } catch (IOException | RuntimeException e) {
+            // not chained: a key parser message can quote key material or the key text
             throw new IllegalArgumentException("property 'ssh-private-key' is neither PEM text nor a readable file ("
                     + e.getClass().getSimpleName() + ")");
         }
@@ -87,6 +88,7 @@ public final class SshFactories {
                     && illegal.getMessage().contains("holds no private key")) {
                 throw illegal;
             }
+            // not chained: a key parser message can quote key material
             throw new IllegalArgumentException("property 'ssh-private-key' is not a supported private key, or"
                     + " 'ssh-private-key-passphrase' is missing or wrong ("
                     + e.getClass().getSimpleName() + ")");
@@ -108,6 +110,7 @@ public final class SshFactories {
                     }
                 }
             } catch (IOException | GeneralSecurityException | RuntimeException e) {
+                // not chained: the message can quote a line of the known_hosts file
                 throw new IllegalArgumentException(
                         "property 'known-hosts' cannot be read as an OpenSSH known_hosts file ("
                                 + e.getClass().getSimpleName() + ")");

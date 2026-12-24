@@ -352,8 +352,10 @@ public final class GitActions {
                         + " connector refuses to use it: remove that setting or run the engine with another HOME");
             }
         } catch (URISyntaxException e) {
-            throw new GitConnectorException("the Git configuration of the engine's operating-system user or the"
-                    + " system defines a remote that cannot be parsed (repository '" + repository.name() + "')");
+            throw new GitConnectorException(
+                    "the Git configuration of the engine's operating-system user or the"
+                            + " system defines a remote that cannot be parsed (repository '" + repository.name() + "')",
+                    SanitisedCause.of(e));
         }
     }
 
@@ -482,7 +484,7 @@ public final class GitActions {
                     .decode(ByteBuffer.wrap(data))
                     .toString();
         } catch (CharacterCodingException e) {
-            throw new GitConnectorException("git-read-file: the file is not valid UTF-8 text");
+            throw new GitConnectorException("git-read-file: the file is not valid UTF-8 text", SanitisedCause.of(e));
         }
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("exists", true);
@@ -906,8 +908,10 @@ public final class GitActions {
             return repo.resolve(revision + "^{commit}");
         } catch (RuntimeException e) {
             // RevisionSyntaxException and other IllegalArgumentExceptions of the library carry the text
-            throw new GitConnectorException(operation + ": parameter '" + parameter + "' is not a valid revision ("
-                    + e.getClass().getSimpleName() + ")");
+            throw new GitConnectorException(
+                    operation + ": parameter '" + parameter + "' is not a valid revision ("
+                            + e.getClass().getSimpleName() + ")",
+                    SanitisedCause.of(e));
         }
     }
 
@@ -1090,8 +1094,10 @@ public final class GitActions {
             }
             LOG.debug("{} failure detail: {}", operation, detail);
         }
-        return new GitConnectorException(operation + " failed on repository '" + repository.name() + "': " + reason
-                + " (" + cause.getClass().getSimpleName() + ")");
+        return new GitConnectorException(
+                operation + " failed on repository '" + repository.name() + "': " + reason + " ("
+                        + cause.getClass().getSimpleName() + ")",
+                SanitisedCause.of(cause));
     }
 
     /** Remote text for a debug log: no line breaks (log forging), and the remote's URL, as written or re-rendered, hidden. */

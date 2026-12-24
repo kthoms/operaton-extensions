@@ -247,7 +247,12 @@ class GitSecurityTest {
             Throwable failure = catchFailure(() -> run(unreachable, GitOperation.CLONE));
             assertThat(failure).isInstanceOf(GitConnectorException.class).hasMessageContaining("could not be reached");
             assertNoLeak(failure, TOKEN, HOSTILE, "127.0.0.1", "/private/");
-            assertThat(failure.getCause()).isNull();
+            assertThat(failure.getCause())
+                    .as("a sanitised copy of the library's exception is chained")
+                    .isNotNull()
+                    .isNotInstanceOf(org.eclipse.jgit.errors.TransportException.class);
+            assertThat(failure.getCause().getStackTrace()).isNotEmpty();
+            assertNoLeak(failure.getCause(), TOKEN, HOSTILE, "127.0.0.1", "/private/", "jgit.internal");
             assertThat(unreachable.toString()).doesNotContain(TOKEN);
         }
     }
@@ -339,6 +344,20 @@ class GitSecurityTest {
             return e;
         }
         throw new AssertionError("the call was accepted");
+    }
+
+    @Test
+    void aWorkspaceIoFailureKeepsAnOriginalFreeCauseThatCarriesNoParameterValue() {
+        String id = "ws-" + "0123456789abcdef".repeat(2);
+        Throwable failure = catchFailure(() -> run(registry, GitOperation.PULL, "workspace", id));
+
+        assertThat(failure).isInstanceOf(GitConnectorException.class);
+        assertThat(failure.getCause()).as("the I/O failure is the cause").isNotNull();
+        assertThat(failure.getCause().getStackTrace()).isNotEmpty();
+        for (Throwable t = failure.getCause(); t != null; t = t.getCause()) {
+            assertThat(t).as("never the original exception").isNotInstanceOf(java.io.IOException.class);
+        }
+        assertNoLeak(failure, id, TOKEN, tmp.toString());
     }
 
     private static void assertNoLeak(Throwable failure, String... forbidden) {
