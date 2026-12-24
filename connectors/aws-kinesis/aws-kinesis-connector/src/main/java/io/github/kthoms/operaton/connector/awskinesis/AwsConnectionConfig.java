@@ -181,10 +181,10 @@ public class AwsConnectionConfig {
     }
 
     /**
-     * Deadline of a whole outbound operation ({@code kinesis-put-record}, {@code kinesis-put-records}) including the
-     * attempts that send rejected records again and the waits between them; at least {@code apiCallTimeout}, at most
-     * {@link #MAX_TIMEOUT}, default {@link #DEFAULT_MAX_CALL_DURATION}. Each attempt's api-call-timeout is cut to the
-     * time left.
+     * Deadline of a whole {@code kinesis-put-records} call including the attempts that send rejected records again
+     * and the waits between them; at least {@code apiCallTimeout}, at most {@link #MAX_TIMEOUT}, default
+     * {@link #DEFAULT_MAX_CALL_DURATION}. Each attempt's api-call-timeout is cut to the time left. {@code
+     * kinesis-put-record} is bounded by {@code apiCallTimeout} only.
      */
     public Duration getMaxCallDuration() {
         return maxCallDuration;

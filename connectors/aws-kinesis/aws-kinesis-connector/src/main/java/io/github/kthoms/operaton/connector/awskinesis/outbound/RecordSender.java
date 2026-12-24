@@ -241,6 +241,8 @@ public final class RecordSender implements AutoCloseable {
         for (int i = 0; i < pending.size(); i++) {
             pendingIndexes.add(i);
         }
+        // the error codes of the last rejection, for the message when max-call-duration runs out
+        Map<String, Integer> lastCodes = new TreeMap<>();
         for (int attempt = 1; ; attempt++) {
             List<PutRecordsRequestEntry> entries = new ArrayList<>();
             for (OutboundRecord record : pending) {
@@ -256,12 +258,9 @@ public final class RecordSender implements AutoCloseable {
             Duration left = Duration.ofNanos(deadline - System.nanoTime());
             if (attempt > 1 && (left.isZero() || left.isNegative())) {
                 throw stillRejected(
-                        connection,
-                        message,
-                        pendingIndexes,
-                        attempt - 1,
-                        "max-call-duration (" + maxCallDuration + ") ran out");
+                        connection, message, pendingIndexes, attempt - 1, ranOut(maxCallDuration, lastCodes));
             }
+            boolean cutToTimeLeft = left.compareTo(connection.config().getApiCallTimeout()) < 0;
             Duration callTimeout = min(connection.config().getApiCallTimeout(), left);
             Duration attemptTimeout = min(connection.config().getApiCallAttemptTimeout(), callTimeout);
             PutRecordsResponse response;
@@ -275,6 +274,28 @@ public final class RecordSender implements AutoCloseable {
                                         o -> o.apiCallTimeout(callTimeout).apiCallAttemptTimeout(attemptTimeout))
                                 .build());
             } catch (SdkException e) {
+                if (cutToTimeLeft && "timeout".equals(Failures.reason(e))) {
+                    // the attempt had only the time left of max-call-duration and used it up
+                    if (attempt == 1) {
+                        // nothing was rejected before: the answer to this attempt is unknown
+                        throw new AwsDeliveryException(
+                                ("PutRecords on AWS connection '%s' failed at attempt 1: max-call-duration (%s) ran out"
+                                                + " during the attempt; none of the %d record(s) is confirmed (Kinesis may"
+                                                + " have stored some or all of them: a retry of the job can put them"
+                                                + " again, as duplicates)")
+                                        .formatted(
+                                                connection.name(),
+                                                maxCallDuration,
+                                                message.records().size()),
+                                Failures.withoutMessages(e));
+                    }
+                    throw stillRejected(
+                            connection,
+                            message,
+                            pendingIndexes,
+                            attempt,
+                            ranOut(maxCallDuration, lastCodes).replace("ran out", "ran out during the attempt"));
+                }
                 if (attempt == 1) {
                     throw new AwsDeliveryException(
                             "PutRecords on AWS connection '%s' failed: %s"
@@ -347,6 +368,7 @@ public final class RecordSender implements AutoCloseable {
                     maxAttempts);
             pending = rejected;
             pendingIndexes = rejectedIndexes;
+            lastCodes = codes;
             pause(connection, wait);
         }
     }
@@ -369,6 +391,11 @@ public final class RecordSender implements AutoCloseable {
                                 why,
                                 indexes(rejectedIndexes),
                                 message.records().size() - rejectedIndexes.size()));
+    }
+
+    private static String ranOut(Duration maxCallDuration, Map<String, Integer> lastCodes) {
+        return "max-call-duration (" + maxCallDuration + ") ran out"
+                + (lastCodes.isEmpty() ? "" : "; error codes " + lastCodes);
     }
 
     private static Duration min(Duration a, Duration b) {

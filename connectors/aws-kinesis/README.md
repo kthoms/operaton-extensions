@@ -27,7 +27,7 @@ Not for: exactly-once end to end (delivery is at-least-once in both directions, 
 - An `IMMEDIATE` put that fails (the stream does not exist, throttling beyond the SDK retries, a timeout, a network error) throws `AwsDeliveryException` from the task: the job retries and ends as an **incident** after its retries. The connector raises **no BPMN error**; a caller that wants to branch on a failed put catches the incident or models the put with an error boundary on its own delegate.
 - A `PutRecords` call that Kinesis answers with partly rejected records (`FailedRecordCount`) sends only the rejected records again, up to `put-records-max-attempts` times with a growing wait and never past `max-call-duration`; when records are still rejected, or the time is up, the call fails with `AwsDeliveryException` naming the error codes and the indexes of the records that were not confirmed. **The records Kinesis stored stay stored**: a retry of the job puts them again (duplicates), because Kinesis has no idempotency key for puts. Keep consumers tolerant, or use `PutRecord` where a duplicate is not acceptable.
 - A put the SDK retried after a timeout may have stored the record although the call reported a failure (at-least-once).
-- **After a put Kinesis confirmed, no later step fails the job.** If the answer carries no readable shard id or sequence number, a `WARN` with the stream name and the operation is logged, `<prefix>ShardId` and `<prefix>SequenceNumber` stay unset, and the task completes. If writing the result variables fails after a confirmed put, the same applies: a `WARN` and the variables stay unset. Test your process for unset result variables when you use `IMMEDIATE`.
+- **After a put Kinesis confirmed, no later step fails the job.** If the answer carries no readable shard id or sequence number, a `WARN` naming the stream and the AWS connection is logged, `<prefix>ShardId` and `<prefix>SequenceNumber` stay unset, and the task completes. If writing the result variables fails after a confirmed put, the same applies: a `WARN` and the variables stay unset. Test your process for unset result variables when you use `IMMEDIATE`.
 - Exception messages and logs never contain record data, partition keys or text of the AWS error message (which can echo parts of a request): they carry the AWS error code, the HTTP status, the request id, `timeout` or `I/O error`.
 
 ## Installation
@@ -162,9 +162,9 @@ Parameters: `connection`, `stream`, `records` (required: a list; each item is th
 
 ### Delegates
 
-`operaton:delegateExpression="${kinesisPutRecord}"` and `${kinesisPutRecords}` (Spring beans from the starter, expression beans registered by the plugin on plain engines), or `operaton:class` with `KinesisPutRecordDelegate` / `KinesisPutRecordsDelegate` (they find the connections through the engine). The parameters are the same, given as input parameters of the service task, and for `IMMEDIATE` the delegates set `<prefix>ShardId` and `<prefix>SequenceNumber` (put-record) or `<prefix>RecordCount` (put-records) as process variables; the prefix is the parameter `resultPrefix`, default `kinesis`. A shard id has at most 128 and a sequence number at most 129 characters: with a `string-variable-limit` below 129 an `IMMEDIATE` put on an engine without Spin JSON is refused before the call (a record that was put cannot be recalled).
+`operaton:delegateExpression="${kinesisPutRecord}"` and `${kinesisPutRecords}` (Spring beans from the starter, expression beans registered by the plugin on plain engines), or `operaton:class` with `KinesisPutRecordDelegate` / `KinesisPutRecordsDelegate` (they find the connections through the engine). The parameters are the same, given as input parameters of the service task, and for `IMMEDIATE` the delegates set `<prefix>ShardId` and `<prefix>SequenceNumber` (put-record) or `<prefix>RecordCount` (put-records) as process variables; the prefix is the parameter `resultPrefix`, default `kinesis`. A shard id has at most 128 and a sequence number at most 129 characters: with a `string-variable-limit` below 129 an `IMMEDIATE` put through `KinesisPutRecordDelegate` or `KinesisPutRecordsDelegate` (the refusal is a check of the delegates only) on an engine without Spin JSON is refused before the call (a record that was put cannot be recalled).
 
-Credentials are never accepted per call: any local variable of the calling execution whose name looks like a credential or a connection setting (`accessKey`, `secretKey`, `sessionToken`, `endpoint`, `region`, `profile`, `url`, `token`, `password`, ...) fails the task, whether or not the connector reads it; this is deliberately wider than the declared inputs (the `azure-eventhubs` connector does the same), so rename such a variable or set it on an execution that does not call the connector.
+Credentials are never accepted per call: any local variable of the calling execution whose name looks like a credential or a connection setting (`accessKey`, `secretKey`, `sessionToken`, `endpoint`, `region`, `profile`, `url`, `token`, `password`, ...) fails the task, whether or not the connector reads it (this scan of the local variables is done by the delegates; the connectors `kinesis-put-record` and `kinesis-put-records` refuse inputs with a credential-like name, `Params.requireKnown`); this is deliberately wider than the declared inputs (the `azure-eventhubs` connector does the same), so rename such a variable or set it on an execution that does not call the connector.
 
 ### Consume: subscriptions
 
@@ -179,7 +179,7 @@ A subscription reads all shards of one stream and per record either starts a pro
 | `$`, `$.a.b[0]`, `$['a.b']` | a path in the JSON body: text, number or boolean for scalars, compact JSON text for objects and arrays |
 | `const:<text>` | a constant |
 
-A trailing `?` makes a source optional; a missing required value is a mapping failure. Business key, correlation keys (message correlation: the target must have equal variables) and variables are mapped this way. Without `variables`, the whole body is set as `payload`. Every started instance carries the process variable `kinesisEventId` (`connection/subscription/stream/shard/sequenceNumber`), the key of the de-duplication.
+A trailing `?` makes a source optional; a missing required value is a mapping failure. Business key, correlation keys (message correlation: the target must have equal variables) and variables are mapped this way. Without `variables`, the whole body is set as `payload`. Every started instance carries the process variable `kinesisEventId` (`connection/subscription/stream/shard/sequenceNumber`) when `deduplicate` is on, the key of the de-duplication; the name is reserved: a subscription cannot map a variable of that name.
 
 ```yaml
 operaton.extensions.connector.aws-kinesis:
@@ -206,9 +206,9 @@ operaton.extensions.connector.aws-kinesis:
 
 Failure handling:
 
-- A record that is not valid UTF-8 (for `JSON` and `TEXT`), not JSON where a `$` path needs JSON, nested deeper than `max-json-depth` (default 64), larger than `max-body-bytes` (default 1 MiB) or that lacks a required value is a **mapping failure**; so is an engine failure (no process waits for the message, the process throws, optimistic locking; a message start event of the same name is deliberately not used by `CORRELATE_MESSAGE`).
+- A record that is not valid UTF-8 (for `JSON` and `TEXT`), not JSON where a `$` path needs JSON, nested deeper than `max-json-depth` (default 64), larger than `max-body-bytes` (default 1 MiB) or that lacks a required value is a **mapping failure**; an **engine failure** is a different class (no process waits for the message, the process throws, optimistic locking; a message start event of the same name is deliberately not used by `CORRELATE_MESSAGE`).
 - `on-failure: BLOCK` (default) holds **only that shard** at the failing record: it is read again after `retry-backoff` (default 1 s, doubling up to `max-retry-backoff`, default 30 s), the other shards go on, and nothing is lost. The failure is logged at ERROR with stream, shard and sequence number, never with the data. A permanently failing record blocks its shard until the data expires from the stream (24 hours by default): alert on that log line.
-- `on-failure: SKIP` gives a record up after `max-attempts` (default 5; a mapping failure at once), logs it at ERROR as lost and moves on.
+- `on-failure: SKIP` gives a record up and logs it at ERROR as lost and moves on: an engine failure after `max-attempts` attempts (default 5), a mapping failure (`MappingException`) at once, on the first attempt.
 - A failing AWS call (reading, the checkpoint table) is logged at WARN and ERROR after five failures in a row and retried with a growing backoff; the consumer survives an outage. A throttled read (`ProvisionedThroughputExceededException`: the shard's read limit is shared with every consumer of the stream) waits at least a poll interval, longer as it repeats; it is counted per shard, logged at WARN after five in a row and at ERROR after ten (with the AWS error code, never data), and the count starts again with the next successful read. A checkpoint that cannot be written pauses reading of that shard until it can, so the replay window does not grow.
 - A stream or checkpoint table that does not exist, or a missing permission, stops the application start.
 - **Shutdown** stops the thread after the record in progress (bounded by `consumer.shutdown-timeout`, then it is interrupted) and releases the leases.
@@ -230,20 +230,20 @@ Spring Boot properties `operaton.extensions.connector.aws-kinesis.*` (the plugin
 | `connections.<name>.dynamo-db-endpoint` | `endpoint` | endpoint override for DynamoDB only |
 | `connections.<name>.allow-insecure-http` | `false` | allows an `http://` endpoint for a host that is not a loopback address (logs a warning); without it plain http is accepted for `localhost`, `127.x.x.x` and `::1` only |
 | `connections.<name>.region` | `us-east-1` with an endpoint, else the AWS region chain | |
-| `connections.<name>.access-key`, `secret-key`, `session-token` | | static credentials (key pair set together); never accepted per call, never logged |
+| `connections.<name>.access-key`, `secret-key`, `session-token` | | static credentials (`access-key` and `secret-key` are set together; `session-token` requires both); never accepted per call, never logged |
 | `connections.<name>.profile` | | profile of the shared credentials file (not with `access-key`); without either: the default provider chain |
 | `connections.<name>.connect-timeout` | `10s` | at most 10 minutes |
 | `connections.<name>.socket-timeout` | `30s` | at most 10 minutes |
 | `connections.<name>.api-call-attempt-timeout` | `30s` | one attempt of an SDK call, at most 10 minutes |
 | `connections.<name>.api-call-timeout` | `60s` | all attempts of an SDK call, at least the attempt timeout, at most 10 minutes |
-| `connections.<name>.max-call-duration` | `4m` | the whole `kinesis-put-record` or `kinesis-put-records` call, including the attempts for rejected records and the waits between them; each attempt's `api-call-timeout` is cut to the time left. At least `api-call-timeout`, at most 10 minutes. The default covers the slowest call of the defaults (3 attempts of 60 s plus 0.3 s of waits) and stays below the 5 minutes for which the job executor locks a job by default |
+| `connections.<name>.max-call-duration` | `4m` | the whole `kinesis-put-records` call (`kinesis-put-record` is bounded by `api-call-timeout` only), including the attempts for rejected records and the waits between them; each attempt's `api-call-timeout` is cut to the time left. At least `api-call-timeout`, at most 10 minutes. The default covers the slowest call of the defaults (3 attempts of 60 s plus 0.3 s of waits) and stays below the 5 minutes for which the job executor locks a job by default |
 | `connections.<name>.max-connections` | `50` | HTTP pool size, 1 to 1000 |
 | `connections.<name>.max-record-bytes` | `1048576` | data plus partition key of one record, up to 10 MiB (Kinesis accepts 1 MiB of data per record by default) |
 | `connections.<name>.max-batch-records` | `500` | records of one `PutRecords`, 1 to 500 |
 | `connections.<name>.max-batch-bytes` | `5242880` | bytes of one `PutRecords`, from `max-record-bytes` to 10 MiB |
 | `connections.<name>.put-records-max-attempts` | `3` | attempts for records `PutRecords` rejected, 1 to 10 |
 | `connections.<name>.checkpoint-store` | `DYNAMODB` | `DYNAMODB` or `MEMORY` |
-| `connections.<name>.checkpoint-table` | `operaton-kinesis-checkpoints` | DynamoDB table of checkpoints and leases |
+| `connections.<name>.checkpoint-table` | `operaton-kinesis-checkpoints` | DynamoDB table of checkpoints and leases; 3 to 255 characters of `[a-zA-Z0-9_.-]` (checked for `DYNAMODB`) |
 | `connections.<name>.create-checkpoint-table` | `false` | create a missing table (on-demand capacity) at start |
 | `connections.<name>.worker-id` | random | the node's name in the leases; set it to see which node owns a shard |
 | `delivery.failure-mode` | `LOG` | `LOG` or `THROW` for after-commit records that cannot be queued |
@@ -266,7 +266,7 @@ Spring Boot properties `operaton.extensions.connector.aws-kinesis.*` (the plugin
 | `subscriptions[n].max-records` | `100` | records per read of a shard, 1 to 10000 |
 | `subscriptions[n].poll-interval` | `1s` | time between reads of a shard, 200 ms to 1 minute (Kinesis allows 5 reads per second and shard for all consumers) |
 | `subscriptions[n].retry-backoff` | `1s` | first delay after a failed record, doubling; at most 1 hour |
-| `subscriptions[n].max-retry-backoff` | `30s` | longest delay, at most 1 hour |
+| `subscriptions[n].max-retry-backoff` | `30s` | longest delay, at least `retry-backoff`, at most 1 hour |
 | `subscriptions[n].max-attempts` | `5` | attempts before `SKIP` gives a record up, 1 to 1000 |
 | `subscriptions[n].on-failure` | `BLOCK` | `BLOCK` or `SKIP` |
 | `subscriptions[n].max-body-bytes` | `1048576` | largest data blob handled, 1 to 10 MiB |
@@ -276,6 +276,16 @@ Spring Boot properties `operaton.extensions.connector.aws-kinesis.*` (the plugin
 | `subscriptions[n].clock-skew-margin` | `5m` | how far before the node's clock the stored start time of a `LATEST` shard lies, 0 to 1 hour (see "Start position") |
 | `subscriptions[n].shard-refresh-interval` | `60s` | how often the shard list is read, 1 s to 1 hour |
 | `subscriptions[n].max-shards` | `100` | most shards accepted, 1 to 1000 |
+
+Per `action`, a subscription requires and forbids (a violation stops the start and names the subscription):
+
+| `action` | required | forbidden |
+|---|---|---|
+| `start-process` | `process-definition-key` | `message-name`, `correlation-keys` |
+| `correlate-message` | `message-name`, and `business-key` or at least one `correlation-keys` entry | `process-definition-key` |
+| `start-by-message` | `message-name` | `process-definition-key`, `correlation-keys` |
+
+The variable name `kinesisEventId` is reserved for the record id and cannot be mapped in `variables`. The items of the `records` parameter of `kinesis-put-records` accept the keys `data`, `partitionKey` and `explicitHashKey` only; any other key fails the call.
 
 Plain engine plugin properties: `connections`, `defaultConnection`, `deliveryFailureMode`, `deliveryFailureHandler`, `afterCommitThreads`, `afterCommitQueueCapacity`, `afterCommitShutdownTimeoutMillis` (these only when the plugin creates its own registry), `subscriptions` (list of `InboundSubscription`), `shutdownTimeoutMillis`, `autoStartConsumers` (default `true`), `registerDelegateBeans` (default `true`) and `stringVariableLimit`.
 

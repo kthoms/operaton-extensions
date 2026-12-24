@@ -280,6 +280,11 @@ class StubEndpointTest {
      */
     private static void withBoundedConnection(Handler handler, java.util.function.Consumer<Sender> test)
             throws IOException {
+        withBoundedConnection(MAX_CALL_DURATION, handler, test);
+    }
+
+    private static void withBoundedConnection(
+            Duration maxCallDuration, Handler handler, java.util.function.Consumer<Sender> test) throws IOException {
         HttpServer bounded = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         java.util.concurrent.ExecutorService threads = java.util.concurrent.Executors.newCachedThreadPool();
         bounded.setExecutor(threads);
@@ -296,7 +301,7 @@ class StubEndpointTest {
         config.setSecretKey("test");
         config.setApiCallAttemptTimeout(Duration.ofSeconds(3));
         config.setApiCallTimeout(Duration.ofSeconds(3));
-        config.setMaxCallDuration(MAX_CALL_DURATION);
+        config.setMaxCallDuration(maxCallDuration);
         config.setPutRecordsMaxAttempts(AwsConnectionConfig.MAX_PUT_ATTEMPTS_LIMIT);
         config.setCheckpointStore(AwsConnectionConfig.CheckpointStoreType.MEMORY);
         try (AwsConnectionRegistry registry = new AwsConnectionRegistry(
@@ -396,11 +401,35 @@ class StubEndpointTest {
                     assertThatThrownBy(sender::send)
                             .isInstanceOf(
                                     io.github.kthoms.operaton.connector.awskinesis.outbound.AwsDeliveryException.class)
-                            .hasMessageContaining("failed at attempt 2")
+                            .hasMessageContaining("max-call-duration (PT4S)")
+                            .hasMessageContaining("ran out during the attempt")
+                            .hasMessageContaining("error codes {")
                             .hasMessageContaining("rejected record indexes [0, 1]")
                             .hasMessageNotContaining("rec-");
 
                     assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(MAX_CALL_DURATION.plus(SLACK));
                 });
+    }
+
+    @Test
+    void aFirstAttemptCutToMaxCallDurationThatTimesOutSaysNothingWasRejected() throws IOException {
+        // max-call-duration equals api-call-timeout (3 s, the least validation allows), so the time left at the first
+        // attempt is a few microseconds short of api-call-timeout and the attempt is cut; the answer would come after
+        // 20 s
+        withBoundedConnection(Duration.ofSeconds(3), exchange -> delay(Duration.ofSeconds(20)), sender -> {
+            long start = System.nanoTime();
+
+            assertThatThrownBy(sender::send)
+                    .isInstanceOf(io.github.kthoms.operaton.connector.awskinesis.outbound.AwsDeliveryException.class)
+                    .hasMessageContaining("failed at attempt 1")
+                    .hasMessageContaining("max-call-duration (PT3S) ran out during the attempt")
+                    .hasMessageContaining("none of the 2 record(s) is confirmed")
+                    .hasMessageContaining("duplicates")
+                    .hasMessageNotContaining("still rejected")
+                    .hasMessageNotContaining("rec-");
+
+            assertThat(Duration.ofNanos(System.nanoTime() - start))
+                    .isLessThan(Duration.ofSeconds(3).plus(SLACK));
+        });
     }
 }

@@ -66,6 +66,7 @@ public interface CheckpointStore {
         return checkpoint != null
                 && !checkpoint.isEmpty()
                 && checkpoint.length() <= 129
+                && (checkpoint.charAt(0) != '0' || checkpoint.length() == 1)
                 && checkpoint.chars().allMatch(c -> c >= '0' && c <= '9');
     }
 

@@ -583,6 +583,26 @@ class InboundTest {
     }
 
     @Test
+    @Deployment(resources = "bpmn/wait-task.bpmn")
+    void aStoreThatFailsToAcquireIsAskedWithAGrowingBackoffNotOncePerPollInterval() {
+        String stream = LocalStackSupport.createStream("acquirefail", 1);
+        LocalStackSupport.put(stream, "k", order("af-1"));
+        FailingAcquireStore store = new FailingAcquireStore(new MemoryCheckpointStore());
+        // poll-interval 200 ms, retry-backoff 500 ms, max 1 s: asked at about 0, 0.5, 1.5 and 2.5 s
+        start(orders(stream).build(), store, PLUGIN.getRegistry());
+
+        await().pollDelay(Duration.ofSeconds(3)).until(() -> true);
+        int whileDown = store.acquires.get();
+        // once per poll-interval it would be about 15 calls
+        assertThat(whileDown).isBetween(2, 5);
+        assertThat(instances("af-1")).isZero();
+
+        // the store is back: the shard is acquired and read
+        store.failing = false;
+        await().atMost(Duration.ofSeconds(30)).until(() -> instances("af-1") == 1);
+    }
+
+    @Test
     @Deployment(resources = "bpmn/slow-start.bpmn")
     void aNodeWhoseLeaseRenewalFailsStopsHandingRecordsToTheEngineAndGivesTheShardUp() {
         String stream = LocalStackSupport.createStream("renewfail", 1);
@@ -868,6 +888,52 @@ class InboundTest {
         @Override
         public String read(String key) {
             check();
+            return delegate.read(key);
+        }
+    }
+
+    /** A store whose tryAcquire throws while {@code failing}; counts the calls. */
+    private static final class FailingAcquireStore implements CheckpointStore {
+        private final CheckpointStore delegate;
+        final java.util.concurrent.atomic.AtomicInteger acquires = new java.util.concurrent.atomic.AtomicInteger();
+        volatile boolean failing = true;
+
+        FailingAcquireStore(CheckpointStore delegate) {
+            this.delegate = delegate;
+        }
+
+        @Override
+        public void prepare() {
+            delegate.prepare();
+        }
+
+        @Override
+        public Acquisition tryAcquire(String key, String owner, Duration leaseDuration) {
+            acquires.incrementAndGet();
+            if (failing) {
+                throw new io.github.kthoms.operaton.connector.awskinesis.AwsKinesisException(
+                        "the checkpoint store cannot acquire (test)");
+            }
+            return delegate.tryAcquire(key, owner, leaseDuration);
+        }
+
+        @Override
+        public boolean renew(String key, String owner, Duration leaseDuration) {
+            return delegate.renew(key, owner, leaseDuration);
+        }
+
+        @Override
+        public boolean checkpoint(String key, String owner, String sequenceNumber, Duration leaseDuration) {
+            return delegate.checkpoint(key, owner, sequenceNumber, leaseDuration);
+        }
+
+        @Override
+        public void release(String key, String owner) {
+            delegate.release(key, owner);
+        }
+
+        @Override
+        public String read(String key) {
             return delegate.read(key);
         }
     }

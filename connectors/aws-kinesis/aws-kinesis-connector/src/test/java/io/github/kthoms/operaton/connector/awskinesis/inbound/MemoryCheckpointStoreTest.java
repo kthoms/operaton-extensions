@@ -111,7 +111,8 @@ class MemoryCheckpointStoreTest {
         for (String value : known) {
             CheckpointStore.requireKnown(value);
         }
-        String[] unknown = {"", "abc", " 4711", "4711 ", "-1", "LATEST", "shard_end", "4".repeat(130), "AT_TIMESTAMP:x"
+        String[] unknown = {
+            "", "abc", " 4711", "4711 ", "-1", "LATEST", "shard_end", "4".repeat(130), "007", "AT_TIMESTAMP:x"
         };
         for (String value : unknown) {
             org.assertj.core.api.Assertions.assertThatThrownBy(() -> CheckpointStore.requireKnown(value))

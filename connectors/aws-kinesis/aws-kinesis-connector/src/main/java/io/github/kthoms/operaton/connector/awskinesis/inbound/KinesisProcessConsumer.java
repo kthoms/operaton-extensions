@@ -463,7 +463,8 @@ public final class KinesisProcessConsumer implements AutoCloseable {
         long now = System.nanoTime();
         Duration lease = subscription.leaseDuration();
         if (!shard.owned) {
-            if (now < shard.nextAcquireAt || !eligible(shard, now)) {
+            // retryAt: the backoff of failShard after a failure of the store (tryAcquire, the parent read in eligible)
+            if (now < shard.nextAcquireAt || now < shard.retryAt || !eligible(shard, now)) {
                 return false;
             }
             CheckpointStore.Acquisition acquisition;
@@ -479,7 +480,8 @@ public final class KinesisProcessConsumer implements AutoCloseable {
             } catch (UnknownCheckpointException e) {
                 // an unknown or damaged checkpoint: never read from a guessed position and never write over it; the
                 // shard stays unread (and this line repeats) until an operator fixes or deletes the entry. A failure
-                // of the store itself is not caught here: it takes the backoff of failShard
+                // of the store itself is not caught here: the caller passes it to failShard, whose growing backoff
+                // (retryAt) keeps the shard from being acquired again before it has passed
                 LOG.error(
                         "Kinesis subscription '{}': shard {} is not read: {}",
                         subscription.name(),

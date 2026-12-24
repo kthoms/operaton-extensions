@@ -45,4 +45,5 @@ operaton:
 # The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
 # Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.
 server:
+  port: ${SERVER_PORT:8080}
   address: ${SERVER_ADDRESS:127.0.0.1}
