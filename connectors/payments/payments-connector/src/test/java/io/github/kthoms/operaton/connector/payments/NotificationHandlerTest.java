@@ -102,11 +102,24 @@ class NotificationHandlerTest {
     private static String adyen(
             String psp, String original, String reference, String value, String code, boolean success, String hmacKey)
             throws Exception {
+        return adyen(psp, original, "ShopECOM", reference, value, code, success, hmacKey);
+    }
+
+    private static String adyen(
+            String psp,
+            String original,
+            String merchant,
+            String reference,
+            String value,
+            String code,
+            boolean success,
+            String hmacKey)
+            throws Exception {
         String data = String.join(
                 ":",
                 escape(psp),
                 escape(original == null ? "" : original),
-                escape("ShopECOM"),
+                escape(merchant),
                 escape(reference),
                 value,
                 "EUR",
@@ -117,7 +130,8 @@ class NotificationHandlerTest {
         String signature = Base64.getEncoder().encodeToString(mac.doFinal(data.getBytes(StandardCharsets.UTF_8)));
         return "{\"live\":\"false\",\"notificationItems\":[{\"NotificationRequestItem\":{\"additionalData\":{\"hmacSignature\":\""
                 + signature + "\"},\"amount\":{\"currency\":\"EUR\",\"value\":" + value + "},\"eventCode\":\"" + code
-                + "\",\"eventDate\":\"2026-12-24T09:00:00+01:00\",\"merchantAccountCode\":\"ShopECOM\",\"merchantReference\":\""
+                + "\",\"eventDate\":\"2026-12-24T09:00:00+01:00\",\"merchantAccountCode\":\"" + merchant
+                + "\",\"merchantReference\":\""
                 + reference.replace("\\", "\\\\") + "\",\"pspReference\":\"" + psp + "\""
                 + (original == null ? "" : ",\"originalReference\":\"" + original + "\"")
                 + ",\"success\":\"" + success + "\"}}]}";
@@ -427,5 +441,208 @@ class NotificationHandlerTest {
         } finally {
             other.close();
         }
+    }
+
+    // ---- Adyen: the merchant account of a signed item
+
+    @Test
+    void aGenuineAdyenItemOfAnotherMerchantAccountIsAcknowledgedAndNeverCorrelated() throws Exception {
+        ProcessInstance instance = waiting("order-4711");
+
+        // signed with the right key, but for a merchant account under the same company webhook
+        Response response = adyenDelivery(adyen(
+                "853584712345678A",
+                null,
+                "OtherShop",
+                "order-4711",
+                "1000",
+                "AUTHORISATION",
+                true,
+                PaymentsTestSupport.ADYEN_HMAC));
+
+        assertThat(response).isEqualTo(new Response(200, "[accepted]"));
+        assertThat(activities(instance)).containsExactly("first");
+        assertThat(variable(instance, "paymentId")).isNull();
+    }
+
+    // ---- Mollie and PayPal: the cost of an anonymous delivery is bounded
+
+    private interface Tuning {
+        void apply(PaymentsConfig mollie, PaymentsConfig paypal);
+    }
+
+    private PaymentsNotificationHandler handlerWith(Tuning tuning) {
+        Map<String, PaymentsConfig> connections = PaymentsTestSupport.connections();
+        tuning.apply(connections.get("mollie"), connections.get("paypal"));
+        PaymentsPlugin plugin = new PaymentsPlugin();
+        plugin.setConnections(connections);
+        other = PaymentsTestSupport.engine(plugin);
+        return plugin.notificationHandler().orElseThrow();
+    }
+
+    private ProcessEngine other;
+
+    @AfterEach
+    void stopOther() {
+        if (other != null) {
+            other.close();
+        }
+    }
+
+    private static void molliePaymentStub(String id) {
+        WIREMOCK.stubFor(get(urlEqualTo("/v2/payments/" + id))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withBody("{\"id\":\"" + id
+                                + "\",\"status\":\"paid\",\"amount\":{\"value\":\"10.00\",\"currency\":\"EUR\"},"
+                                + "\"metadata\":{\"reference\":\"nobody-waits\"}}")));
+    }
+
+    private static Response mollieFrom(PaymentsNotificationHandler handler, String id) {
+        return handler.handle(
+                "mollie",
+                Map.of("Content-Type", List.of("application/x-www-form-urlencoded")),
+                ("id=" + id).getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void notificationsBeyondThePerMinuteLimitAreAnswered503WithoutCallingTheProvider() {
+        PaymentsNotificationHandler limited = handlerWith((mollie, paypal) -> mollie.setNotificationMaxPerMinute(2));
+        molliePaymentStub("tr_rate1");
+
+        assertThat(mollieFrom(limited, "tr_rate1").status()).isEqualTo(200);
+        assertThat(mollieFrom(limited, "tr_rate1").status()).isEqualTo(200);
+        assertThat(mollieFrom(limited, "tr_rate1")).isEqualTo(new Response(503, "busy, retry"));
+        assertThat(mollieFrom(limited, "tr_rate1").status()).isEqualTo(503);
+
+        WIREMOCK.verify(
+                2,
+                com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor(urlEqualTo("/v2/payments/tr_rate1")));
+    }
+
+    @Test
+    void aNotificationWhileTheConcurrencyLimitIsUsedUpIsAnswered503AtOnce() throws Exception {
+        PaymentsNotificationHandler limited = handlerWith((mollie, paypal) -> mollie.setNotificationMaxConcurrent(1));
+        WIREMOCK.stubFor(get(urlEqualTo("/v2/payments/tr_slow1"))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withFixedDelay(1500)
+                        .withBody(
+                                "{\"id\":\"tr_slow1\",\"status\":\"paid\",\"metadata\":{\"reference\":\"nobody\"}}")));
+        java.util.concurrent.atomic.AtomicReference<Response> first =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        Thread running = new Thread(() -> first.set(mollieFrom(limited, "tr_slow1")));
+        running.start();
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
+        while (WIREMOCK.getAllServeEvents().isEmpty() && System.nanoTime() < deadline) {
+            Thread.sleep(10);
+        }
+        assertThat(WIREMOCK.getAllServeEvents())
+                .as("the first verification is under way")
+                .hasSize(1);
+
+        long start = System.nanoTime();
+        Response refused = mollieFrom(limited, "tr_slow1");
+
+        assertThat(refused).isEqualTo(new Response(503, "busy, retry"));
+        assertThat(java.time.Duration.ofNanos(System.nanoTime() - start)).isLessThan(java.time.Duration.ofMillis(1000));
+        running.join(10_000);
+        assertThat(first.get().status()).isEqualTo(200);
+        assertThat(mollieFrom(limited, "tr_slow1").status())
+                .as("the slot is free again")
+                .isEqualTo(200);
+    }
+
+    @Test
+    void theLimitsAreKeptPerConnectionAndAdyensLocalCheckIsNotLimited() throws Exception {
+        PaymentsNotificationHandler limited = handlerWith((mollie, paypal) -> {
+            mollie.setNotificationMaxPerMinute(1);
+            paypal.setNotificationMaxPerMinute(1);
+        });
+        molliePaymentStub("tr_conn1");
+        paypalVerification("SUCCESS");
+        String certUrl = "https://api.sandbox.paypal.com/v1/notifications/certs/CERT-1";
+
+        assertThat(mollieFrom(limited, "tr_conn1").status()).isEqualTo(200);
+        assertThat(mollieFrom(limited, "tr_conn1").status()).isEqualTo(503);
+        assertThat(limited.handle("paypal", paypalHeaders(certUrl), PAYPAL_EVENT.getBytes(StandardCharsets.UTF_8))
+                        .status())
+                .as("PayPal has its own allowance")
+                .isEqualTo(200);
+        for (int i = 0; i < 3; i++) {
+            assertThat(limited.handle("adyen", Map.of(), "not json".getBytes(StandardCharsets.UTF_8))
+                            .status())
+                    .isEqualTo(400);
+        }
+    }
+
+    @Test
+    void theVerificationOfAMollieNotificationIsNeverRetriedInside() {
+        // PaymentsTestSupport allows one retry per call; the notification path must make exactly one attempt
+        WIREMOCK.stubFor(
+                get(urlEqualTo("/v2/payments/tr_down2")).willReturn(aResponse().withStatus(503)));
+        WIREMOCK.stubFor(get(urlEqualTo("/v2/payments/tr_busy2"))
+                .willReturn(aResponse().withStatus(429).withHeader("Retry-After", "1")));
+
+        assertThat(mollieDelivery("id=tr_down2")).isEqualTo(new Response(503, "cannot verify now, retry"));
+        assertThat(mollieDelivery("id=tr_busy2").status()).isEqualTo(503);
+
+        WIREMOCK.verify(
+                1,
+                com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor(urlEqualTo("/v2/payments/tr_down2")));
+        WIREMOCK.verify(
+                1,
+                com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor(urlEqualTo("/v2/payments/tr_busy2")));
+    }
+
+    @Test
+    void thePayPalVerificationIsNeverRetriedInside() {
+        WIREMOCK.stubFor(post(urlEqualTo("/v1/oauth2/token"))
+                .willReturn(aResponse().withStatus(200).withBody("{\"access_token\":\"tok\",\"expires_in\":32400}")));
+        WIREMOCK.stubFor(post(urlEqualTo("/v1/notifications/verify-webhook-signature"))
+                .willReturn(aResponse().withStatus(503)));
+
+        Response response = paypalDelivery(
+                PAYPAL_EVENT, paypalHeaders("https://api.sandbox.paypal.com/v1/notifications/certs/CERT-1"));
+
+        assertThat(response.status()).isEqualTo(503);
+        WIREMOCK.verify(1, postRequestedFor(urlEqualTo("/v1/notifications/verify-webhook-signature")));
+    }
+
+    @Test
+    void aMollieConnectionWithoutANotificationUrlServesNoEndpoint() {
+        PaymentsNotificationHandler noWebhook = handlerWith((mollie, paypal) -> mollie.setNotificationUrl(null));
+        molliePaymentStub("tr_none1");
+
+        assertThat(mollieFrom(noWebhook, "tr_none1").status()).isEqualTo(404);
+        assertThat(WIREMOCK.getAllServeEvents()).isEmpty();
+    }
+
+    @Test
+    void aPayPalTokenWithAnUnusableExpiresInAsksTheProviderForARetryWithoutAnUncaughtException() {
+        WIREMOCK.stubFor(post(urlEqualTo("/v1/oauth2/token"))
+                .willReturn(
+                        aResponse().withStatus(200).withBody("{\"access_token\":\"tok\",\"expires_in\":\"soon\"}")));
+
+        Response response = paypalDelivery(
+                PAYPAL_EVENT, paypalHeaders("https://api.sandbox.paypal.com/v1/notifications/certs/CERT-1"));
+
+        assertThat(response).isEqualTo(new Response(503, "cannot verify now, retry"));
+        WIREMOCK.verify(0, postRequestedFor(urlEqualTo("/v1/notifications/verify-webhook-signature")));
+    }
+
+    @Test
+    void twoSpellingsOfASignatureHeaderAreTwoValuesAndRefusedNotSilentlyMerged() {
+        ProcessInstance instance = waiting("order-4711");
+        paypalVerification("SUCCESS");
+        Map<String, List<String>> headers = new java.util.LinkedHashMap<>(
+                paypalHeaders("https://api.sandbox.paypal.com/v1/notifications/certs/CERT-1"));
+        headers.put("paypal-transmission-sig", List.of("another-signature"));
+
+        Response response = paypalDelivery(PAYPAL_EVENT, headers);
+
+        assertThat(response.status()).isEqualTo(401);
+        assertThat(activities(instance)).containsExactly("first");
+        WIREMOCK.verify(0, postRequestedFor(urlEqualTo("/v1/notifications/verify-webhook-signature")));
     }
 }

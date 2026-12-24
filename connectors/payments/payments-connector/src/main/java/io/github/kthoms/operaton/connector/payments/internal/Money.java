@@ -34,9 +34,27 @@ public final class Money {
             return value.toPlainString();
         }
 
-        /** The amount in minor units ({@code 1000} for 10.00 EUR). */
-        public long minorUnits() {
-            return value.movePointRight(value.scale()).longValueExact();
+        /**
+         * The amount in minor units of a provider that counts {@code digits} decimals for the currency ({@code 1000} for
+         * 10.00 EUR with 2 digits).
+         *
+         * @param context names the operation in messages
+         * @param digits the provider's number of decimals of the currency
+         * @throws PaymentsException when the amount has more decimals than {@code digits} (it is never rounded) or is
+         *     beyond what a 64 bit number holds; the message names the parameter, never its value
+         */
+        public long minorUnits(String context, int digits) {
+            BigDecimal scaled = value.movePointRight(digits);
+            if (scaled.stripTrailingZeros().scale() > 0) {
+                throw new PaymentsException(context + ": parameter 'amount' has more than the " + digits
+                        + " decimal(s) that the provider counts for " + currency + "; amounts are never rounded");
+            }
+            try {
+                return scaled.longValueExact();
+            } catch (ArithmeticException e) {
+                throw new PaymentsException(
+                        context + ": parameter 'amount' is too large for the provider's minor units", e);
+            }
         }
     }
 
@@ -62,6 +80,10 @@ public final class Money {
         } catch (NumberFormatException e) {
             throw new PaymentsException(context + ": parameter 'amount' must be a decimal number such as 10.00");
         }
+        if (absurdExponent(decimal)) {
+            // before any scale arithmetic: setScale of 1e600000000 would build a number of 600 million digits
+            throw new PaymentsException(context + ": parameter 'amount' has an absurd exponent");
+        }
         if (decimal.signum() <= 0) {
             throw new PaymentsException(context + ": parameter 'amount' must be greater than zero");
         }
@@ -70,6 +92,15 @@ public final class Money {
                     + " decimal(s) that " + currency + " has; amounts are never rounded");
         }
         return new Amount(currency, decimal.setScale(digits));
+    }
+
+    /**
+     * Whether the decimal carries an exponent that no amount needs. {@code BigDecimal} accepts {@code 1E+999999999}
+     * in 12 characters, and every operation that aligns scales or prints it in plain notation then allocates a
+     * number of that many digits. The single check of every amount that is parsed from text.
+     */
+    private static boolean absurdExponent(BigDecimal decimal) {
+        return Math.abs((long) decimal.scale()) > MAX_SCALE;
     }
 
     /** The number of decimals of the ISO 4217 currency. */
@@ -100,7 +131,7 @@ public final class Money {
         }
         try {
             BigDecimal decimal = new BigDecimal(text);
-            if (Math.abs((long) decimal.scale()) > MAX_SCALE) {
+            if (absurdExponent(decimal)) {
                 throw new PaymentsException(context + ": the provider reported an amount with an absurd exponent");
             }
             return decimal.toPlainString();
@@ -109,14 +140,45 @@ public final class Money {
         }
     }
 
-    /** An amount a provider reported in minor units ({@code 1000} for 10.00 EUR), as a plain decimal string. */
-    public static String fromMinorUnits(String context, Object minor, String currency) {
+    /**
+     * The number of decimals Adyen counts for the currency. It is the ISO 4217 number except for the currencies in
+     * Adyen's table (https://docs.adyen.com/development-resources/currency-codes) that differ from it: CLP and ISK
+     * have 2, CVE and IDR have 0.
+     */
+    public static int adyenFractionDigits(String context, String currency) {
+        int iso = fractionDigits(context, currency);
+        return switch (currency) {
+            case "CLP", "ISK" -> 2;
+            case "CVE", "IDR" -> 0;
+            default -> iso;
+        };
+    }
+
+    /**
+     * An amount Adyen reported in minor units ({@code 1000} for 10.00 EUR), as a plain decimal string with the
+     * decimals the call's amount has (those of ISO 4217: {@code 1500} for 150000 CLP, {@code 10000.00} for 10000 IDR),
+     * or with as many as it needs when it has finer ones.
+     */
+    public static String fromAdyenMinorUnits(String context, Object minor, String currency) {
         if (minor == null || minor.toString().isBlank()) {
             throw new PaymentsException(context + ": the provider reported no amount");
         }
-        int digits = fractionDigits(context, currency);
+        String text = minor.toString().trim();
+        if (text.length() > MAX_DIGITS) {
+            throw new PaymentsException(context + ": the provider reported an amount that is too long");
+        }
+        int adyenDigits = adyenFractionDigits(context, currency);
         try {
-            return new BigDecimal(minor.toString().trim()).movePointLeft(digits).toPlainString();
+            BigDecimal decimal = new BigDecimal(text);
+            if (absurdExponent(decimal)) {
+                throw new PaymentsException(context + ": the provider reported an amount with an absurd exponent");
+            }
+            decimal = decimal.movePointLeft(adyenDigits);
+            int iso = fractionDigits(context, currency);
+            if (decimal.stripTrailingZeros().scale() <= iso) {
+                decimal = decimal.setScale(iso); // exact: the amount has no finer decimals than ISO 4217's
+            }
+            return decimal.toPlainString();
         } catch (NumberFormatException e) {
             throw new PaymentsException(context + ": the provider reported an amount that is no number");
         }

@@ -84,6 +84,8 @@ public class PaymentsConfig {
     private List<String> allowedReturnUrls = new ArrayList<>();
     private String messageName = DEFAULT_MESSAGE_NAME;
     private String correlationVariable = DEFAULT_CORRELATION_VARIABLE;
+    private int notificationMaxConcurrent = 4;
+    private int notificationMaxPerMinute = 120;
 
     /** The provider of this connection. Required. */
     public Provider getProvider() {
@@ -308,6 +310,33 @@ public class PaymentsConfig {
         this.correlationVariable = correlationVariable;
     }
 
+    /**
+     * Mollie and PayPal: the most notifications of this connection that are verified at the same moment, 1 to 64,
+     * default 4. Their verification calls the provider's API with this connection's credentials, and the endpoint is
+     * public, so one more is answered {@code 503} at once (the provider retries a real delivery). Adyen's HMAC check is
+     * local and not limited.
+     */
+    public int getNotificationMaxConcurrent() {
+        return notificationMaxConcurrent;
+    }
+
+    public void setNotificationMaxConcurrent(int notificationMaxConcurrent) {
+        this.notificationMaxConcurrent = notificationMaxConcurrent;
+    }
+
+    /**
+     * Mollie and PayPal: the most notifications of this connection that are verified per minute, 1 to 100000,
+     * default 120; one more within the minute is answered {@code 503} at once. Keeps an anonymous caller from using up
+     * the provider's rate limit of the credentials.
+     */
+    public int getNotificationMaxPerMinute() {
+        return notificationMaxPerMinute;
+    }
+
+    public void setNotificationMaxPerMinute(int notificationMaxPerMinute) {
+        this.notificationMaxPerMinute = notificationMaxPerMinute;
+    }
+
     /** A copy of every setting (the list is copied into an unmodifiable list, the other fields are immutable values). */
     PaymentsConfig copy() {
         PaymentsConfig copy = new PaymentsConfig();
@@ -332,6 +361,8 @@ public class PaymentsConfig {
         copy.maxResponseBytes = maxResponseBytes;
         copy.messageName = messageName;
         copy.correlationVariable = correlationVariable;
+        copy.notificationMaxConcurrent = notificationMaxConcurrent;
+        copy.notificationMaxPerMinute = notificationMaxPerMinute;
         if (allowedReturnUrls == null) {
             copy.allowedReturnUrls = null; // refused by validate
         } else {
@@ -351,12 +382,13 @@ public class PaymentsConfig {
 
     /**
      * Whether the settings allow to verify notifications of this provider: the Adyen HMAC key, the PayPal webhook id
-     * or, for Mollie, the API key alone (Mollie notifications are verified by fetching the payment).
+     * or, for Mollie, the {@code notification-url} (the webhook Mollie is told to call; its notifications are verified
+     * by fetching the payment). Without it Mollie calls nobody, so an endpoint would only be an open door.
      */
     public boolean notificationsConfigured() {
         return switch (provider) {
             case ADYEN -> notBlank(hmacKey);
-            case MOLLIE -> true;
+            case MOLLIE -> notBlank(notificationUrl);
             case PAYPAL -> notBlank(webhookId);
         };
     }
@@ -457,6 +489,14 @@ public class PaymentsConfig {
         if (maxResponseBytes < 1 || maxResponseBytes > MAX_RESPONSE_BYTES_LIMIT) {
             throw new PaymentsException(where + "max-response-bytes must be between 1 and " + MAX_RESPONSE_BYTES_LIMIT
                     + ", was " + maxResponseBytes);
+        }
+        if (notificationMaxConcurrent < 1 || notificationMaxConcurrent > 64) {
+            throw new PaymentsException(
+                    where + "notification-max-concurrent must be between 1 and 64, was " + notificationMaxConcurrent);
+        }
+        if (notificationMaxPerMinute < 1 || notificationMaxPerMinute > 100_000) {
+            throw new PaymentsException(where + "notification-max-per-minute must be between 1 and 100000, was "
+                    + notificationMaxPerMinute);
         }
         if (messageName == null || !NAME.matcher(messageName).matches()) {
             throw new PaymentsException(where + "message-name must be 1 to 128 characters: a letter, then letters,"

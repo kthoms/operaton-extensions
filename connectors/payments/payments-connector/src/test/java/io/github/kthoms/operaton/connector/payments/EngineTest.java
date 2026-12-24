@@ -338,4 +338,61 @@ class EngineTest {
                 .hasStackTraceContaining("string-variable-limit is only 300");
         assertThat(WIREMOCK.getAllServeEvents()).isEmpty();
     }
+
+    private static String asyncConnector(String connectorId, List<String> inputs, List<String> outputs) {
+        return PaymentsTestSupport.connectorTask(connectorId, inputs, outputs)
+                .replace("<serviceTask id=\"task\">", "<serviceTask id=\"task\" operaton:asyncAfter=\"true\">");
+    }
+
+    @Test
+    void aConnectorResultAtTheLimitIsStored() {
+        start(true, 27);
+        adyenLink();
+        deploy(
+                "connector-limit",
+                asyncConnector("payments-create", CREATE_IN, List.of("paymentId", "checkoutUrl", "status")));
+        String url = "https://test.adyen.link/PL1";
+        assertThat(url).hasSize(27);
+
+        ProcessInstance instance = run("connector-limit", ORDER);
+
+        assertThat(engine.getRuntimeService().getVariable(instance.getId(), "checkoutUrl"))
+                .isEqualTo(url);
+    }
+
+    @Test
+    void aConnectorResultOneCharacterOverTheLimitIsNotStoredAndTheConfirmedCreationIsNotRepeated() {
+        start(true, 26);
+        adyenLink();
+        // the other results are stored; the output mapping of the one that is over the limit finds nothing to read
+        deploy("connector-over", asyncConnector("payments-create", CREATE_IN, List.of("paymentId", "status")));
+        deploy("connector-over-mapped", asyncConnector("payments-create", CREATE_IN, List.of("checkoutUrl")));
+
+        ProcessInstance instance = run("connector-over", ORDER);
+        assertThat(engine.getRuntimeService().getVariable(instance.getId(), "paymentId"))
+                .isEqualTo("PL1");
+        assertThat(engine.getRuntimeService().getVariable(instance.getId(), "status"))
+                .isEqualTo("CREATED");
+        assertThatThrownBy(() -> run("connector-over-mapped", ORDER))
+                .hasStackTraceContaining("Unknown property used in expression: ${checkoutUrl}");
+
+        WIREMOCK.verify(2, postRequestedFor(urlEqualTo("/v71/paymentLinks")));
+    }
+
+    @Test
+    void aConnectorReadWhoseResultIsOverTheLimitFailsLoudlyAndNamesTheResultNotItsValue() {
+        start(true, 30);
+        String reference = "order-reference-of-more-than-30-characters";
+        WIREMOCK.stubFor(get(urlEqualTo("/v71/paymentLinks/PL1"))
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withBody("{\"id\":\"PL1\",\"status\":\"active\",\"reference\":\"" + reference + "\"}")));
+        deploy(
+                "connector-status-limit",
+                asyncConnector("payments-status", List.of("connection", "paymentId"), List.of("reference")));
+
+        assertThatThrownBy(() -> run("connector-status-limit", Map.of("connection", "adyen", "paymentId", "PL1")))
+                .hasStackTraceContaining("the result 'reference' has " + reference.length() + " characters")
+                .satisfies(e -> assertThat(trace(e)).doesNotContain(reference));
+    }
 }

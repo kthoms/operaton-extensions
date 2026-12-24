@@ -35,7 +35,7 @@ public final class PaymentsClient {
         this.api = switch (config.getProvider()) {
             case ADYEN -> new AdyenApi(config, base);
             case MOLLIE -> new MollieApi(config, base);
-            case PAYPAL -> new PayPalApi(config, base);
+            case PAYPAL -> new PayPalApi(config, base, clock);
         };
     }
 

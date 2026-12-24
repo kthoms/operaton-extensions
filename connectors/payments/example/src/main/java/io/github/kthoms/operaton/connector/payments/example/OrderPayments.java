@@ -22,7 +22,7 @@ public class OrderPayments {
     /**
      * Places an order: creates the payment at the provider and waits for the customer to pay.
      *
-     * @param orderId the business key and the merchant reference of the payment, for example {@code O-1001}
+     * @param orderId the business key and the merchant reference of the payment, letters and digits, for example {@code O1001}
      * @param amount the amount in decimal notation, for example {@code 49.90}
      * @param currency the ISO 4217 code, for example {@code EUR}
      * @return the started process instance, waiting for the payment notification

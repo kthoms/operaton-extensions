@@ -5,6 +5,7 @@ A webshop collects payments through Mollie: an order process creates the payment
 ## What it shows
 
 - Creating a payment from a service task with the delegate bean `paymentsCreateDelegate`, keeping the provider's payment id and the checkout URL as process variables, with `asyncAfter` so that a later failure never creates the payment again.
+- Handing the checkout link to the customer: `Send checkout link to the customer` runs a delegate bean (`checkoutLinkMail`) that logs the mail it would send with `paymentCheckoutUrl`; a real shop sends a mail or shows the link on its confirmation page there.
 - Waiting for the customer's payment at a message event correlated by the merchant reference (`paymentReference`), with a 30-minute timer as the fallback, and looping back to the wait while the payment is not paid yet.
 - Verifying a notification: Mollie's webhook carries only the payment id, so the connector fetches the payment with your key; the process then reads the payment again with `payments-status` before it ships anything.
 - A failed, canceled or expired payment leaving through a boundary error event (`bpmnErrorOn`), and a refund the provider rejects (`PAYMENT_REJECTED`) becoming a task for the finance team.
@@ -13,7 +14,7 @@ A webshop collects payments through Mollie: an order process creates the payment
 
 ![Order payment](src/main/resources/bpmn/order-payment.png)
 
-`Create payment` (`paymentsCreateDelegate`, asynchronous after) creates the Mollie payment for `orderId`, `amount` and `currency`. The event-based gateway `Await payment` waits for `Payment notified` (the message `payments-notification`) or `No payment within 30 minutes` (timer `PT30M`). `Check payment` (asynchronous before, so the work after the notification runs in a job and not inside Mollie's webhook request) reads the payment and raises a BPMN error for `FAILED`, `CANCELED` and `EXPIRED`, which the boundary event `Payment failed` turns into `Order cancelled`. `Paid?` goes to the user task `Ship order` (group `warehouse`) when the status is `PAID`, otherwise back to the wait.
+`Create payment` (`paymentsCreateDelegate`, asynchronous after) creates the Mollie payment for `orderId`, `amount` and `currency`. `Send checkout link to the customer` hands `paymentCheckoutUrl` to the customer (in the example: a log line, see [`CheckoutLinkMail`](src/main/java/io/github/kthoms/operaton/connector/payments/example/CheckoutLinkMail.java)). The event-based gateway `Await payment` waits for `Payment notified` (the message `payments-notification`) or `No payment within 30 minutes` (timer `PT30M`). `Check payment` (asynchronous before, so the work after the notification runs in a job and not inside Mollie's webhook request) reads the payment and raises a BPMN error for `FAILED`, `CANCELED` and `EXPIRED`, which the boundary event `Payment failed` turns into `Order cancelled`. `Paid?` goes to the user task `Ship order` (group `warehouse`) when the status is `PAID`, otherwise back to the wait.
 
 ![Order refund](src/main/resources/bpmn/order-refund.png)
 

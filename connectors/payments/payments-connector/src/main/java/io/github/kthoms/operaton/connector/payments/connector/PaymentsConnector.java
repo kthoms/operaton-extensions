@@ -7,6 +7,7 @@ package io.github.kthoms.operaton.connector.payments.connector;
 import io.github.kthoms.operaton.connector.payments.PaymentsException;
 import io.github.kthoms.operaton.connector.payments.PaymentsRegistry;
 import io.github.kthoms.operaton.connector.payments.internal.PaymentsAction;
+import io.github.kthoms.operaton.connector.payments.internal.StoredResults;
 import java.util.Map;
 import java.util.Set;
 import org.operaton.connect.impl.AbstractConnector;
@@ -36,7 +37,10 @@ public final class PaymentsConnector extends AbstractConnector<PaymentsRequest, 
                 new AbstractRequestInvocation<>(this, request, requestInterceptors) {
                     @Override
                     public Object invokeTarget() {
-                        return action.execute(PaymentsRegistry.current(), request.getRequestParameters(), Set.of());
+                        PaymentsRegistry registry = PaymentsRegistry.current();
+                        Map<String, Object> result = action.execute(registry, request.getRequestParameters(), Set.of());
+                        // the output mapping stores strings: a text over the limit cannot be stored (see the README)
+                        return StoredResults.within(action, result, registry.stringVariableLimit());
                     }
                 };
         try {

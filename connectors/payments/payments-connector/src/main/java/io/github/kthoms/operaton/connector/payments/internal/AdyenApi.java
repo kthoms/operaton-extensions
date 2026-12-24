@@ -18,6 +18,8 @@ import java.util.List;
 import java.util.Map;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Adyen Checkout API (https://docs.adyen.com/api-explorer/): a payment link for the checkout ({@code /paymentLinks}),
@@ -34,6 +36,7 @@ import javax.crypto.spec.SecretKeySpec;
  */
 public final class AdyenApi implements PaymentApi {
 
+    private static final Logger LOG = LoggerFactory.getLogger(AdyenApi.class);
     private static final String ITEMS = "notificationItems";
     private static final int MAX_ITEMS = 100;
 
@@ -58,10 +61,11 @@ public final class AdyenApi implements PaymentApi {
         return headers;
     }
 
-    private static Map<String, Object> amount(Money.Amount amount) {
+    /** Adyen's amount object: the value in the minor units of Adyen's own table of currency exponents. */
+    private static Map<String, Object> amount(String operation, Money.Amount amount) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("currency", amount.currency());
-        map.put("value", amount.minorUnits());
+        map.put("value", amount.minorUnits(operation, Money.adyenFractionDigits(operation, amount.currency())));
         return map;
     }
 
@@ -76,13 +80,14 @@ public final class AdyenApi implements PaymentApi {
         String key = Idempotency.key(
                 p.idempotencyKey("idempotencyKey"),
                 op.id(),
+                null,
                 op.connection(),
                 reference,
                 amount.plain(),
                 amount.currency());
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("reference", reference);
-        body.put("amount", amount(amount));
+        body.put("amount", amount(op.id(), amount));
         body.put("merchantAccount", config.getMerchantAccount());
         body.put("returnUrl", returnUrl);
         if (description != null) {
@@ -127,7 +132,8 @@ public final class AdyenApi implements PaymentApi {
         if (amount != null) {
             String currency = Doc.requiredText(context, amount, "currency");
             result.put("currency", currency);
-            result.put("amount", Money.fromMinorUnits(context, Doc.requiredText(context, amount, "value"), currency));
+            result.put(
+                    "amount", Money.fromAdyenMinorUnits(context, Doc.requiredText(context, amount, "value"), currency));
         }
         String reference = Doc.text(context, body, "reference");
         if (reference != null) {
@@ -159,6 +165,7 @@ public final class AdyenApi implements PaymentApi {
         String key = Idempotency.key(
                 p.idempotencyKey("idempotencyKey"),
                 op.id(),
+                null,
                 op.connection(),
                 id,
                 reference,
@@ -166,7 +173,7 @@ public final class AdyenApi implements PaymentApi {
                 amount.currency());
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("merchantAccount", config.getMerchantAccount());
-        body.put("amount", amount(amount));
+        body.put("amount", amount(op.id(), amount));
         if (reference != null) {
             body.put("reference", reference);
         }
@@ -178,7 +185,7 @@ public final class AdyenApi implements PaymentApi {
         Params p = op.params();
         String id = p.id("paymentId");
         String reference = p.reference("reference");
-        String key = Idempotency.key(p.idempotencyKey("idempotencyKey"), op.id(), op.connection(), id, reference);
+        String key = Idempotency.key(p.idempotencyKey("idempotencyKey"), op.id(), null, op.connection(), id, reference);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("merchantAccount", config.getMerchantAccount());
         if (reference != null) {
@@ -196,6 +203,7 @@ public final class AdyenApi implements PaymentApi {
         String key = Idempotency.key(
                 p.idempotencyKey("idempotencyKey"),
                 op.id(),
+                null,
                 op.connection(),
                 id,
                 reference,
@@ -203,7 +211,7 @@ public final class AdyenApi implements PaymentApi {
                 amount.currency());
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("merchantAccount", config.getMerchantAccount());
-        body.put("amount", amount(amount));
+        body.put("amount", amount(op.id(), amount));
         body.put("reference", reference);
         return modification(op, id, "refunds", body, key, "refundId");
     }
@@ -268,12 +276,30 @@ public final class AdyenApi implements PaymentApi {
         }
         List<PaymentEvent> events = new ArrayList<>();
         for (Map<String, Object> request : requestItems) {
+            if (!forThisMerchant(request)) {
+                continue;
+            }
             PaymentEvent event = event(request);
             if (event != null) {
                 events.add(event);
             }
         }
         return events;
+    }
+
+    /**
+     * Whether the signed {@code merchantAccountCode} of a verified item is the connection's merchant account. A
+     * company-level webhook delivers the events of every merchant account under it with one HMAC key, so a genuine
+     * event of another merchant account with the same merchant reference must never be correlated to this
+     * connection's processes: it is ignored (acknowledged, as Adyen expects) and logged without any value.
+     */
+    private boolean forThisMerchant(Map<String, Object> request) {
+        String code = Doc.text("Adyen notification", request, "merchantAccountCode");
+        if (config.getMerchantAccount().equals(code)) {
+            return true;
+        }
+        LOG.warn("Adyen notification item of another merchant account than the connection's ignored");
+        return false;
     }
 
     private static void verify(String hmacKey, Map<String, Object> request) {
@@ -335,7 +361,8 @@ public final class AdyenApi implements PaymentApi {
             String currency = Doc.requiredText(context, amount, "currency");
             Map<String, String> extra = new LinkedHashMap<>();
             extra.put("currency", currency);
-            extra.put("amount", Money.fromMinorUnits(context, Doc.requiredText(context, amount, "value"), currency));
+            extra.put(
+                    "amount", Money.fromAdyenMinorUnits(context, Doc.requiredText(context, amount, "value"), currency));
             return new PaymentEvent(
                     psp + ":" + code + ":" + success,
                     ident(original == null ? psp : original),

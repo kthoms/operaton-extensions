@@ -121,6 +121,8 @@ class PaymentsAutoConfigurationTest {
                         PREFIX + "connections.pay.retry-delay=250ms",
                         PREFIX + "connections.pay.max-retry-wait=9s",
                         PREFIX + "connections.pay.max-response-bytes=2048",
+                        PREFIX + "connections.pay.notification-max-concurrent=3",
+                        PREFIX + "connections.pay.notification-max-per-minute=77",
                         PREFIX + "connections.pay.allowed-return-urls[0]=https://shop.example.com/a",
                         PREFIX + "connections.pay.allowed-return-urls[1]=https://shop.example.com/b",
                         PREFIX + "connections.pay.message-name=pay-message",
@@ -150,6 +152,8 @@ class PaymentsAutoConfigurationTest {
                     assertThat(c.getRetryDelay()).isEqualTo(Duration.ofMillis(250));
                     assertThat(c.getMaxRetryWait()).isEqualTo(Duration.ofSeconds(9));
                     assertThat(c.getMaxResponseBytes()).isEqualTo(2048);
+                    assertThat(c.getNotificationMaxConcurrent()).isEqualTo(3);
+                    assertThat(c.getNotificationMaxPerMinute()).isEqualTo(77);
                     assertThat(c.getAllowedReturnUrls())
                             .containsExactly("https://shop.example.com/a", "https://shop.example.com/b");
                     assertThat(c.getMessageName()).isEqualTo("pay-message");

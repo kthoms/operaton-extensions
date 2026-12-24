@@ -18,6 +18,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * PayPal Orders v2 and Payments v2 (https://developer.paypal.com/docs/api/orders/v2/): the access token from the client
@@ -34,18 +36,21 @@ import java.util.Map;
  */
 public final class PayPalApi implements PaymentApi {
 
+    private static final Logger LOG = LoggerFactory.getLogger(PayPalApi.class);
     private static final String SCOPE = "paypal";
     private static final long SKEW_SECONDS = 60;
     private static final int MAX_HEADER = 512;
 
     private final PaymentsConfig config;
     private final URI base;
-    private final Clock clock = Clock.systemUTC();
-    private final TokenCache<String> tokens = new TokenCache<>(1, SKEW_SECONDS, clock);
+    private final Clock clock;
+    private final TokenCache<String> tokens;
 
-    public PayPalApi(PaymentsConfig config, URI base) {
+    public PayPalApi(PaymentsConfig config, URI base, Clock clock) {
         this.config = config;
         this.base = base;
+        this.clock = clock;
+        this.tokens = new TokenCache<>(1, SKEW_SECONDS, clock);
     }
 
     @Override
@@ -70,7 +75,14 @@ public final class PayPalApi implements PaymentApi {
                             op.deadline());
             String context = op.id() + " (token)";
             String value = Doc.requiredText(context, reply.body(), "access_token");
-            long seconds = Long.parseLong(Doc.requiredText(context, reply.body(), "expires_in"));
+            long seconds;
+            try {
+                seconds = Long.parseLong(Doc.requiredText(context, reply.body(), "expires_in"));
+            } catch (NumberFormatException e) {
+                // the provider's text is not quoted: NumberFormatException's message carries it
+                throw new PaymentsException(
+                        context + ": the provider sent a token with an expires_in that is no number");
+            }
             if (value.length() > 4096 || seconds < 1) {
                 throw new PaymentsException(context + ": the provider sent a token that is unusable");
             }
@@ -129,6 +141,7 @@ public final class PayPalApi implements PaymentApi {
         String key = Idempotency.key(
                 p.idempotencyKey("idempotencyKey"),
                 op.id(),
+                null,
                 op.connection(),
                 reference,
                 amount.plain(),
@@ -200,6 +213,15 @@ public final class PayPalApi implements PaymentApi {
         }
         List<Map<String, Object>> list = Doc.optionalObjects(context, payments, key);
         return list == null || list.isEmpty() ? null : list.get(0);
+    }
+
+    /** As {@link #first}, but an absent entry is a {@link PaymentsException} (a gap in the answer), never a null. */
+    private static Map<String, Object> requiredFirst(String context, Map<String, Object> payments, String key) {
+        Map<String, Object> entry = first(context, payments, key);
+        if (entry == null) {
+            throw new PaymentsException(context + ": the answer of the provider has no " + key + " entry");
+        }
+        return entry;
     }
 
     private static String orderStatus(String context, Map<String, Object> order) {
@@ -304,7 +326,7 @@ public final class PayPalApi implements PaymentApi {
                 return result;
             }
             requireApproved(op, status);
-            String key = Idempotency.key(explicit, op.id(), op.connection(), id, "capture");
+            String key = Idempotency.key(explicit, op.id(), null, op.connection(), id);
             Http.Reply reply = send(
                     op,
                     "POST",
@@ -317,7 +339,8 @@ public final class PayPalApi implements PaymentApi {
                     result,
                     context,
                     "captureId",
-                    () -> Doc.requiredText(context, first(context, payments(context, confirmation), "captures"), "id"));
+                    () -> Doc.requiredText(
+                            context, requiredFirst(context, payments(context, confirmation), "captures"), "id"));
             Results.confirmed(result, context, "status", () -> orderStatus(context, confirmation));
             return result;
         }
@@ -333,7 +356,7 @@ public final class PayPalApi implements PaymentApi {
             }
         } else {
             requireApproved(op, status);
-            String authKey = Idempotency.key(explicit, op.id(), op.connection(), id, "authorize");
+            String authKey = Idempotency.key(explicit, op.id(), "authorize", op.connection(), id);
             Http.Reply authorized = send(
                     op,
                     "POST",
@@ -341,9 +364,20 @@ public final class PayPalApi implements PaymentApi {
                     writeHeaders(authKey),
                     "{}",
                     true);
-            // the authorization exists now; a later step that fails is safe to retry, the order is read first
-            authorizationId = Doc.requiredText(
-                    context, first(context, payments(context, authorized.body()), "authorizations"), "id");
+            // the authorization exists now. Failing here is safe to retry (nothing is captured yet, and the retry
+            // finds the authorization in the order), so an answer that cannot be read is not ERR-9: read the order
+            // for it, and fail loudly when it is not there either
+            authorizationId = authorizationId(context, authorized.body());
+            if (authorizationId == null) {
+                Map<String, Object> reread = order(op, id);
+                Map<String, Object> found = first(context, payments(context, reread), "authorizations");
+                if (found == null) {
+                    throw new PaymentsException(context + ": the provider authorized the order, but neither its answer"
+                            + " nor the order names the authorization; the retry of the job finds it once the order"
+                            + " shows it");
+                }
+                authorizationId = Doc.requiredText(context, found, "id");
+            }
         }
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("final_capture", true);
@@ -356,6 +390,7 @@ public final class PayPalApi implements PaymentApi {
         String key = Idempotency.key(
                 explicit,
                 op.id(),
+                "capture",
                 op.connection(),
                 id,
                 reference,
@@ -376,6 +411,19 @@ public final class PayPalApi implements PaymentApi {
             default -> throw unknown(context, "capture");
         });
         return result;
+    }
+
+    /** The id of the first authorization in an answer, {@code null} when the answer has none or is unreadable. */
+    private static String authorizationId(String context, Map<String, Object> answer) {
+        try {
+            return Doc.text(context, requiredFirst(context, payments(context, answer), "authorizations"), "id");
+        } catch (PaymentsException e) {
+            LOG.warn(
+                    "{}: the provider authorized the order, but its answer does not name the authorization: {}",
+                    context,
+                    e.getMessage());
+            return null;
+        }
     }
 
     private static void requireApproved(Op op, String status) {
@@ -412,7 +460,7 @@ public final class PayPalApi implements PaymentApi {
                             + " that was not approved expires by itself)");
         }
         String authorizationId = Doc.requiredText(context, authorization, "id");
-        String key = Idempotency.key(explicit, op.id(), op.connection(), id);
+        String key = Idempotency.key(explicit, op.id(), null, op.connection(), id);
         send(
                 op,
                 "POST",
@@ -442,6 +490,7 @@ public final class PayPalApi implements PaymentApi {
         String key = Idempotency.key(
                 p.idempotencyKey("idempotencyKey"),
                 op.id(),
+                null,
                 op.connection(),
                 id,
                 reference,

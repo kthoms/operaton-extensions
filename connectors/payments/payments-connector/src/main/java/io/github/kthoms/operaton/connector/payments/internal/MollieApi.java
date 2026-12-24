@@ -67,6 +67,7 @@ public final class MollieApi implements PaymentApi {
         String key = Idempotency.key(
                 p.idempotencyKey("idempotencyKey"),
                 op.id(),
+                null,
                 op.connection(),
                 reference,
                 amount.plain(),
@@ -177,6 +178,7 @@ public final class MollieApi implements PaymentApi {
         String key = Idempotency.key(
                 p.idempotencyKey("idempotencyKey"),
                 op.id(),
+                null,
                 op.connection(),
                 id,
                 reference,
@@ -219,7 +221,7 @@ public final class MollieApi implements PaymentApi {
         Params p = op.params();
         p.rejectForProvider("mollie", "cancelUrl", "reference");
         String id = p.id("paymentId");
-        String key = Idempotency.key(p.idempotencyKey("idempotencyKey"), op.id(), op.connection(), id);
+        String key = Idempotency.key(p.idempotencyKey("idempotencyKey"), op.id(), null, op.connection(), id);
         Http.Reply reply = op.http()
                 .send(
                         op.id(),
@@ -230,11 +232,10 @@ public final class MollieApi implements PaymentApi {
         result.put("provider", name());
         result.put("paymentId", id);
         // a 2xx answer to the DELETE is the confirmation that the payment is canceled
-        Results.confirmed(result, context, "status", () -> {
-            paymentStatus(context, reply.body());
-            return Status.CANCELED;
-        });
-        result.putIfAbsent("status", Status.CANCELED);
+        // Mollie answers the DELETE with 200 and the canceled payment:
+        // the status is what the answer says; when it cannot be read the effect still happened, so the result is
+        // left unset (ERR-9), never defaulted
+        Results.confirmed(result, context, "status", () -> paymentStatus(context, reply.body()));
         return result;
     }
 
@@ -248,6 +249,7 @@ public final class MollieApi implements PaymentApi {
         String key = Idempotency.key(
                 p.idempotencyKey("idempotencyKey"),
                 op.id(),
+                null,
                 op.connection(),
                 id,
                 reference,

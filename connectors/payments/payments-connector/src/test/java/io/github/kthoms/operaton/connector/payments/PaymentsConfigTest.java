@@ -102,6 +102,22 @@ class PaymentsConfigTest {
                         (Consumer<PaymentsConfig>)
                                 c -> c.setMaxResponseBytes(PaymentsConfig.MAX_RESPONSE_BYTES_LIMIT + 1),
                         "max-response-bytes"),
+                Arguments.of(
+                        "mollie",
+                        (Consumer<PaymentsConfig>) c -> c.setNotificationMaxConcurrent(0),
+                        "notification-max-concurrent must be between 1 and 64, was 0"),
+                Arguments.of(
+                        "mollie",
+                        (Consumer<PaymentsConfig>) c -> c.setNotificationMaxConcurrent(65),
+                        "notification-max-concurrent must be between 1 and 64, was 65"),
+                Arguments.of(
+                        "paypal",
+                        (Consumer<PaymentsConfig>) c -> c.setNotificationMaxPerMinute(0),
+                        "notification-max-per-minute must be between 1 and 100000, was 0"),
+                Arguments.of(
+                        "paypal",
+                        (Consumer<PaymentsConfig>) c -> c.setNotificationMaxPerMinute(100_001),
+                        "notification-max-per-minute must be between 1 and 100000, was 100001"),
                 Arguments.of("adyen", (Consumer<PaymentsConfig>) c -> c.setMessageName("1bad"), "message-name"),
                 Arguments.of(
                         "adyen",
@@ -138,12 +154,48 @@ class PaymentsConfigTest {
         config.setMaxCallDuration(Duration.ofSeconds(5));
         config.setMaxOperationDuration(Duration.ofSeconds(5));
         config.setMaxResponseBytes(1);
+        config.setNotificationMaxConcurrent(1);
+        config.setNotificationMaxPerMinute(1);
         assertThatCode(() -> config.validate("c")).doesNotThrowAnyException();
         config.setMaxRetries(10);
         config.setMaxCallDuration(Duration.ofHours(1));
         config.setMaxOperationDuration(Duration.ofHours(1));
         config.setMaxResponseBytes(PaymentsConfig.MAX_RESPONSE_BYTES_LIMIT);
+        config.setNotificationMaxConcurrent(64);
+        config.setNotificationMaxPerMinute(100_000);
         assertThatCode(() -> config.validate("c")).doesNotThrowAnyException();
+    }
+
+    @Test
+    void notificationsAreConfiguredOnlyWhenTheProviderSpecificSecretOrWebhookIsSet() {
+        assertThat(PaymentsTestSupport.adyen().notificationsConfigured()).isTrue();
+        assertThat(PaymentsTestSupport.paypal().notificationsConfigured()).isTrue();
+        assertThat(PaymentsTestSupport.mollie().notificationsConfigured()).isTrue();
+        PaymentsConfig adyen = PaymentsTestSupport.adyen();
+        adyen.setHmacKey(null);
+        PaymentsConfig paypal = PaymentsTestSupport.paypal();
+        paypal.setWebhookId(" ");
+        PaymentsConfig mollie = PaymentsTestSupport.mollie();
+        mollie.setNotificationUrl(null);
+        assertThat(adyen.notificationsConfigured()).isFalse();
+        assertThat(paypal.notificationsConfigured()).isFalse();
+        assertThat(mollie.notificationsConfigured())
+                .as("Mollie calls nobody without a webhookUrl, so there is nothing to verify")
+                .isFalse();
+    }
+
+    @Test
+    void theNotificationLimitsHaveDefaultsAndSurviveTheCopyOfTheRegistry() {
+        PaymentsConfig mollie = PaymentsTestSupport.mollie();
+        assertThat(mollie.getNotificationMaxConcurrent()).isEqualTo(4);
+        assertThat(mollie.getNotificationMaxPerMinute()).isEqualTo(120);
+        mollie.setNotificationMaxConcurrent(7);
+        mollie.setNotificationMaxPerMinute(9);
+        PaymentsRegistry registry = new PaymentsRegistry(Map.of("m", mollie), null);
+        assertThat(registry.connection("m").config().getNotificationMaxConcurrent())
+                .isEqualTo(7);
+        assertThat(registry.connection("m").config().getNotificationMaxPerMinute())
+                .isEqualTo(9);
     }
 
     @ParameterizedTest

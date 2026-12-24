@@ -69,6 +69,9 @@ class OrderPaymentIT {
     OrderPayments orders;
 
     @Autowired
+    CheckoutLinkMail checkoutLinkMail;
+
+    @Autowired
     RuntimeService runtimeService;
 
     @Autowired
@@ -101,6 +104,8 @@ class OrderPaymentIT {
         assertThat(variable(order, "paymentId")).isEqualTo("tr_O1001");
         assertThat((String) variable(order, "paymentCheckoutUrl")).startsWith("https://www.mollie.com/checkout/");
         assertThat(variable(order, "paymentStatus")).isEqualTo("CREATED");
+        // the customer is handed the checkout link of the payment
+        assertThat(checkoutLinkMail.linkSentFor("O1001")).isEqualTo(variable(order, "paymentCheckoutUrl"));
 
         // Mollie calls the webhook with the payment id only; the connector fetches the payment to learn the truth
         assertThat(notify("id=tr_O1001").statusCode()).isEqualTo(200);

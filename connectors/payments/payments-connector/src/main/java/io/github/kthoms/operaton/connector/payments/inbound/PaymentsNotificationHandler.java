@@ -15,12 +15,14 @@ import io.github.kthoms.operaton.connector.payments.internal.NotificationRejecte
 import io.github.kthoms.operaton.connector.payments.internal.Op;
 import io.github.kthoms.operaton.connector.payments.internal.Params;
 import io.github.kthoms.operaton.connector.payments.internal.PaymentEvent;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import org.operaton.bpm.engine.MismatchingMessageCorrelationException;
 import org.operaton.bpm.engine.OptimisticLockingException;
 import org.operaton.bpm.engine.ProcessEngine;
@@ -62,11 +64,13 @@ public final class PaymentsNotificationHandler {
     private static final Logger LOG = LoggerFactory.getLogger(PaymentsNotificationHandler.class);
     private static final int SEEN_CAPACITY = 10_000;
     private static final int LONGEST_VALUE = 128;
+    private static final int MAX_CAUSE_DEPTH = 16;
 
     private final PaymentsRegistry registry;
     private final RuntimeService runtime;
     private final ProcessEngineConfigurationImpl engineConfiguration;
     private final SeenEvents seen = new SeenEvents(SEEN_CAPACITY);
+    private final Map<String, NotificationGate> gates = new ConcurrentHashMap<>();
 
     /**
      * @param registry the connections; a connection verifies its provider's notifications when its settings allow it
@@ -110,16 +114,48 @@ public final class PaymentsNotificationHandler {
             return new Response(404, "notifications are not configured for this connection");
         }
         Map<String, List<String>> lower = new LinkedHashMap<>();
-        headers.forEach((name, values) -> lower.put(name.toLowerCase(Locale.ROOT), values));
+        for (Map.Entry<String, List<String>> header : headers.entrySet()) {
+            // names are case-insensitive: two spellings of one name are merged, so a value is never silently dropped
+            // and a signature header that appears twice is seen as two values, which the verifier refuses
+            lower.merge(header.getKey().toLowerCase(Locale.ROOT), header.getValue(), (a, b) -> {
+                List<String> merged = new ArrayList<>(a);
+                merged.addAll(b);
+                return merged;
+            });
+        }
+        // Mollie's and PayPal's verification calls the provider with the connection's credentials for an anonymous
+        // caller: bound it, and answer 503 at once so that a real provider delivers the notification again
+        boolean calls = config.getProvider() != PaymentsConfig.Provider.ADYEN;
+        NotificationGate gate = null;
+        if (calls) {
+            gate = gates.computeIfAbsent(
+                    client.name(),
+                    name -> new NotificationGate(
+                            client.clock(),
+                            config.getNotificationMaxConcurrent(),
+                            config.getNotificationMaxPerMinute()));
+            NotificationGate.Verdict verdict = gate.enter();
+            if (verdict != NotificationGate.Verdict.ENTERED) {
+                if (verdict == NotificationGate.Verdict.REFUSED_FIRST) {
+                    LOG.warn(
+                            "Payments connection '{}': notifications beyond notification-max-concurrent or"
+                                    + " notification-max-per-minute are answered 503 (further refusals of this minute are"
+                                    + " not logged)",
+                            client.name());
+                }
+                return new Response(503, "busy, retry");
+            }
+        }
         List<PaymentEvent> events;
         try {
+            // no internal retries and a deadline of one request: the provider repeats a delivery that is answered 503
             Op op = new Op(
                     "payments-notification",
                     client.name(),
                     new Params("payments-notification", Map.of()),
                     config,
-                    client.http(),
-                    Deadline.after(config.getMaxCallDuration()));
+                    client.http().withoutRetries(),
+                    Deadline.after(config.getRequestTimeout()));
             events = client.api().notification(op, lower, body);
         } catch (NotificationRejectedException e) {
             LOG.warn(
@@ -143,6 +179,10 @@ public final class PaymentsNotificationHandler {
         } catch (PaymentsException e) {
             LOG.error("Payments connection '{}': verifying a notification failed, answering 503", client.name(), e);
             return new Response(503, "cannot verify now, retry");
+        } finally {
+            if (gate != null) {
+                gate.leave();
+            }
         }
         for (PaymentEvent event : events) {
             String id = client.name() + '\u0000' + event.eventId();
@@ -223,10 +263,12 @@ public final class PaymentsNotificationHandler {
     }
 
     private static boolean isTransient(RuntimeException e) {
-        for (Throwable t = e; t != null; t = t.getCause() == t ? null : t.getCause()) {
+        Throwable t = e;
+        for (int depth = 0; t != null && depth < MAX_CAUSE_DEPTH; depth++) {
             if (t instanceof OptimisticLockingException) {
                 return true;
             }
+            t = t.getCause() == t ? null : t.getCause();
         }
         return false;
     }

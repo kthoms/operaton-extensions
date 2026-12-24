@@ -5,9 +5,9 @@
 package io.github.kthoms.operaton.connector.payments.delegate;
 
 import io.github.kthoms.operaton.connector.payments.PaymentsRegistry;
-import io.github.kthoms.operaton.connector.payments.internal.LongText;
 import io.github.kthoms.operaton.connector.payments.internal.Params;
 import io.github.kthoms.operaton.connector.payments.internal.PaymentsAction;
+import io.github.kthoms.operaton.connector.payments.internal.StoredResults;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -16,8 +16,6 @@ import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.impl.context.Context;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Base of the payments delegates, the {@link JavaDelegate} alternative to the connectors. They take the same
@@ -42,15 +40,7 @@ import org.slf4j.LoggerFactory;
  */
 public abstract class AbstractPaymentsDelegate implements JavaDelegate {
 
-    private static final Logger LOG = LoggerFactory.getLogger(AbstractPaymentsDelegate.class);
     private static final String RESULT_PREFIX = "resultPrefix";
-
-    /**
-     * The longest identifier or status text a provider returns (documented ids are far shorter). The checkout URL can
-     * be longer; when it does not fit and the engine has no serializer, it is left unset after the confirmation, see
-     * ERR-9 in the README.
-     */
-    static final int RESULT_TEXT = 512;
 
     private final PaymentsAction action;
     private final PaymentsRegistry registry;
@@ -73,38 +63,18 @@ public abstract class AbstractPaymentsDelegate implements JavaDelegate {
         PaymentsRegistry connections = registry != null ? registry : PaymentsRegistry.current();
         int limit = connections.stringVariableLimit();
         ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
-        if (action.effect() && RESULT_TEXT > limit) {
-            // find out now, not after the provider carried the operation out, that the engine cannot store a result
-            LongText.requireStorable(
-                    configuration,
-                    action.id(),
-                    "a result may hold " + RESULT_TEXT + " characters and the string-variable-limit is only " + limit,
-                    RESULT_TEXT);
-        }
+        // find out now, not after the provider carried the operation out, that the engine cannot store a result
+        StoredResults.requireStorable(action, limit, configuration);
         Map<String, Object> result = action.execute(connections, parameters, Set.of());
         Object configured = locals.get(RESULT_PREFIX);
         String prefix = configured == null || configured.toString().isBlank()
                 ? "payment"
                 : configured.toString().strip();
-        Map<String, Object> variables = new LinkedHashMap<>();
-        for (Map.Entry<String, Object> entry : result.entrySet()) {
-            String key = entry.getKey();
+        Map<String, Object> variables = StoredResults.values(action, result, limit, configuration, key -> {
             // the result "paymentId" is "<prefix>Id", so the default prefix gives paymentId, not paymentPaymentId
             String suffix = key.startsWith("payment") && key.length() > 7 ? key.substring(7) : key;
-            String name = prefix + suffix.substring(0, 1).toUpperCase(Locale.ROOT) + suffix.substring(1);
-            try {
-                variables.put(name, LongText.value(entry.getValue(), limit, configuration));
-            } catch (LongText.MissingSerializerException e) {
-                if (!action.effect()) {
-                    throw e;
-                }
-                LOG.warn(
-                        "Payments operation '{}' was confirmed, but the result variable '{}' is left unset: {}",
-                        action.id(),
-                        name,
-                        e.getMessage());
-            }
-        }
+            return prefix + suffix.substring(0, 1).toUpperCase(Locale.ROOT) + suffix.substring(1);
+        });
         variables.forEach(execution::setVariable);
     }
 }

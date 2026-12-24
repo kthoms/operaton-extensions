@@ -21,6 +21,10 @@
         </operaton:inputOutput>
       </bpmn:extensionElements>
       <bpmn:incoming>Flow_toCreate</bpmn:incoming>
+      <bpmn:outgoing>Flow_toMail</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="SendCheckoutLink" name="Send checkout link to the customer" operaton:delegateExpression="${checkoutLinkMail}">
+      <bpmn:incoming>Flow_toMail</bpmn:incoming>
       <bpmn:outgoing>Flow_toAwait</bpmn:outgoing>
     </bpmn:serviceTask>
     <bpmn:eventBasedGateway id="AwaitPayment" name="Await payment">
@@ -75,7 +79,8 @@
       <bpmn:incoming>Flow_toTimedOut</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_toCreate" sourceRef="OrderPlaced" targetRef="CreatePayment"/>
-    <bpmn:sequenceFlow id="Flow_toAwait" sourceRef="CreatePayment" targetRef="AwaitPayment"/>
+    <bpmn:sequenceFlow id="Flow_toMail" sourceRef="CreatePayment" targetRef="SendCheckoutLink"/>
+    <bpmn:sequenceFlow id="Flow_toAwait" sourceRef="SendCheckoutLink" targetRef="AwaitPayment"/>
     <bpmn:sequenceFlow id="Flow_notified" sourceRef="AwaitPayment" targetRef="PaymentNotified"/>
     <bpmn:sequenceFlow id="Flow_noPayment" sourceRef="AwaitPayment" targetRef="PaymentWindowClosed"/>
     <bpmn:sequenceFlow id="Flow_toCheck" sourceRef="PaymentNotified" targetRef="CheckPayment"/>
@@ -97,92 +102,99 @@
       <bpmndi:BPMNShape id="CreatePayment_di" bpmnElement="CreatePayment">
         <dc:Bounds x="240" y="160" width="100" height="80"/>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="SendCheckoutLink_di" bpmnElement="SendCheckoutLink">
+        <dc:Bounds x="380" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="AwaitPayment_di" bpmnElement="AwaitPayment">
-        <dc:Bounds x="395" y="175" width="50" height="50"/>
-        <bpmndi:BPMNLabel><dc:Bounds x="382" y="232" width="76" height="14"/></bpmndi:BPMNLabel>
+        <dc:Bounds x="555" y="175" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="542" y="232" width="76" height="14"/></bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="PaymentNotified_di" bpmnElement="PaymentNotified">
-        <dc:Bounds x="532" y="182" width="36" height="36"/>
-        <bpmndi:BPMNLabel><dc:Bounds x="510" y="142" width="80" height="14"/></bpmndi:BPMNLabel>
+        <dc:Bounds x="692" y="182" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="670" y="142" width="80" height="14"/></bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="PaymentWindowClosed_di" bpmnElement="PaymentWindowClosed">
-        <dc:Bounds x="532" y="432" width="36" height="36"/>
-        <bpmndi:BPMNLabel><dc:Bounds x="510" y="475" width="80" height="40"/></bpmndi:BPMNLabel>
+        <dc:Bounds x="692" y="432" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="670" y="475" width="80" height="40"/></bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="CheckPayment_di" bpmnElement="CheckPayment">
-        <dc:Bounds x="620" y="160" width="100" height="80"/>
+        <dc:Bounds x="780" y="160" width="100" height="80"/>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="PaymentFailed_di" bpmnElement="PaymentFailed">
-        <dc:Bounds x="652" y="222" width="36" height="36"/>
-        <bpmndi:BPMNLabel><dc:Bounds x="696" y="256" width="60" height="27"/></bpmndi:BPMNLabel>
+        <dc:Bounds x="812" y="222" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="856" y="256" width="60" height="27"/></bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Paid_di" bpmnElement="Paid" isMarkerVisible="true">
-        <dc:Bounds x="775" y="175" width="50" height="50"/>
-        <bpmndi:BPMNLabel><dc:Bounds x="788" y="232" width="30" height="14"/></bpmndi:BPMNLabel>
+        <dc:Bounds x="935" y="175" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="948" y="232" width="30" height="14"/></bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="ShipOrder_di" bpmnElement="ShipOrder">
-        <dc:Bounds x="880" y="160" width="100" height="80"/>
+        <dc:Bounds x="1040" y="160" width="100" height="80"/>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="OrderShipped_di" bpmnElement="OrderShipped">
-        <dc:Bounds x="1040" y="182" width="36" height="36"/>
-        <bpmndi:BPMNLabel><dc:Bounds x="1022" y="225" width="72" height="14"/></bpmndi:BPMNLabel>
+        <dc:Bounds x="1200" y="182" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1182" y="225" width="72" height="14"/></bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="OrderCancelled_di" bpmnElement="OrderCancelled">
-        <dc:Bounds x="652" y="332" width="36" height="36"/>
-        <bpmndi:BPMNLabel><dc:Bounds x="632" y="375" width="76" height="14"/></bpmndi:BPMNLabel>
+        <dc:Bounds x="812" y="332" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="792" y="375" width="76" height="14"/></bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="PaymentTimedOut_di" bpmnElement="PaymentTimedOut">
-        <dc:Bounds x="620" y="432" width="36" height="36"/>
-        <bpmndi:BPMNLabel><dc:Bounds x="596" y="475" width="84" height="27"/></bpmndi:BPMNLabel>
+        <dc:Bounds x="780" y="432" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="756" y="475" width="84" height="27"/></bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_toCreate_di" bpmnElement="Flow_toCreate">
         <di:waypoint x="188" y="200"/>
         <di:waypoint x="240" y="200"/>
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_toAwait_di" bpmnElement="Flow_toAwait">
+      <bpmndi:BPMNEdge id="Flow_toMail_di" bpmnElement="Flow_toMail">
         <di:waypoint x="340" y="200"/>
-        <di:waypoint x="395" y="200"/>
+        <di:waypoint x="380" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_toAwait_di" bpmnElement="Flow_toAwait">
+        <di:waypoint x="480" y="200"/>
+        <di:waypoint x="555" y="200"/>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_notified_di" bpmnElement="Flow_notified">
-        <di:waypoint x="445" y="200"/>
-        <di:waypoint x="532" y="200"/>
+        <di:waypoint x="605" y="200"/>
+        <di:waypoint x="692" y="200"/>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_noPayment_di" bpmnElement="Flow_noPayment">
-        <di:waypoint x="420" y="225"/>
-        <di:waypoint x="420" y="450"/>
-        <di:waypoint x="532" y="450"/>
+        <di:waypoint x="580" y="225"/>
+        <di:waypoint x="580" y="450"/>
+        <di:waypoint x="692" y="450"/>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_toCheck_di" bpmnElement="Flow_toCheck">
-        <di:waypoint x="568" y="200"/>
-        <di:waypoint x="620" y="200"/>
+        <di:waypoint x="728" y="200"/>
+        <di:waypoint x="780" y="200"/>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_toPaid_di" bpmnElement="Flow_toPaid">
-        <di:waypoint x="720" y="200"/>
-        <di:waypoint x="775" y="200"/>
+        <di:waypoint x="880" y="200"/>
+        <di:waypoint x="935" y="200"/>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_yes_di" bpmnElement="Flow_yes">
-        <di:waypoint x="825" y="200"/>
-        <di:waypoint x="880" y="200"/>
-        <bpmndi:BPMNLabel><dc:Bounds x="840" y="182" width="24" height="14"/></bpmndi:BPMNLabel>
+        <di:waypoint x="985" y="200"/>
+        <di:waypoint x="1040" y="200"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1000" y="182" width="24" height="14"/></bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_stillPending_di" bpmnElement="Flow_stillPending">
-        <di:waypoint x="800" y="175"/>
-        <di:waypoint x="800" y="100"/>
-        <di:waypoint x="420" y="100"/>
-        <di:waypoint x="420" y="175"/>
-        <bpmndi:BPMNLabel><dc:Bounds x="590" y="82" width="38" height="14"/></bpmndi:BPMNLabel>
+        <di:waypoint x="960" y="175"/>
+        <di:waypoint x="960" y="100"/>
+        <di:waypoint x="580" y="100"/>
+        <di:waypoint x="580" y="175"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="750" y="82" width="38" height="14"/></bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_toShipped_di" bpmnElement="Flow_toShipped">
-        <di:waypoint x="980" y="200"/>
-        <di:waypoint x="1040" y="200"/>
+        <di:waypoint x="1140" y="200"/>
+        <di:waypoint x="1200" y="200"/>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_toCancelled_di" bpmnElement="Flow_toCancelled">
-        <di:waypoint x="670" y="258"/>
-        <di:waypoint x="670" y="332"/>
+        <di:waypoint x="830" y="258"/>
+        <di:waypoint x="830" y="332"/>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_toTimedOut_di" bpmnElement="Flow_toTimedOut">
-        <di:waypoint x="568" y="450"/>
-        <di:waypoint x="620" y="450"/>
+        <di:waypoint x="728" y="450"/>
+        <di:waypoint x="780" y="450"/>
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

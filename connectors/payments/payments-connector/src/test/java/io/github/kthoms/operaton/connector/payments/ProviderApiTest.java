@@ -18,17 +18,24 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static io.github.kthoms.operaton.connector.payments.PaymentsTestSupport.WIREMOCK;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import com.github.tomakehurst.wiremock.client.MappingBuilder;
 import com.github.tomakehurst.wiremock.matching.RequestPatternBuilder;
 import io.github.kthoms.operaton.connector.payments.internal.PaymentsAction;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.operaton.bpm.engine.delegate.BpmnError;
 
@@ -125,7 +132,7 @@ class ProviderApiTest {
                 .map(r -> r.getHeader("Idempotency-Key"))
                 .toList();
         assertThat(keys.get(0)).isEqualTo(keys.get(1)).isNotEqualTo(keys.get(2));
-        assertThat(keys.get(3)).isEqualTo("my-key-1");
+        assertThat(keys.get(3)).isEqualTo("my-key-1:payments-create");
     }
 
     @Test
@@ -727,5 +734,426 @@ class ProviderApiTest {
         run(PaymentsAction.STATUS, "mollie", "paymentId", "tr_1");
         RequestPatternBuilder read = getRequestedFor(urlEqualTo("/v2/payments/tr_1"));
         assertThat(WIREMOCK.findAll(read).get(0).getHeader("Idempotency-Key")).isNull();
+    }
+
+    // ---- amounts: exponent bound, Adyen's table of currency exponents
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1e600000000", "1E+999999999", "1e-999999999", "1e31", "1E+31"})
+    void anAmountWithAnAbsurdExponentIsRefusedFastWithoutQuotingIt(String amount) {
+        assertTimeoutPreemptively(
+                Duration.ofSeconds(5),
+                () -> assertThatThrownBy(() -> run(
+                                PaymentsAction.CREATE,
+                                "mollie",
+                                "reference",
+                                "o",
+                                "amount",
+                                amount,
+                                "currency",
+                                "EUR",
+                                "returnUrl",
+                                PaymentsTestSupport.RETURN_URL))
+                        .isInstanceOf(PaymentsException.class)
+                        .hasMessageContaining("parameter 'amount' has an absurd exponent")
+                        .satisfies(e -> assertThat(e.getMessage()).doesNotContain("999999999", "600000000")));
+        assertThat(WIREMOCK.getAllServeEvents()).isEmpty();
+    }
+
+    @Test
+    void anAdyenAmountBeyondWhatMinorUnitsHoldIsAPaymentsExceptionNotAnArithmeticException() {
+        // 92233720368547758.07 EUR is 9223372036854775807 cent, Long.MAX_VALUE; one cent more does not fit
+        json(
+                post(urlEqualTo("/v71/paymentLinks")),
+                201,
+                "{\"id\":\"PL1\",\"url\":\"https://x.example/1\",\"status\":\"active\"}");
+        run(
+                PaymentsAction.CREATE,
+                "adyen",
+                "reference",
+                "o1",
+                "amount",
+                "92233720368547758.07",
+                "currency",
+                "EUR",
+                "returnUrl",
+                PaymentsTestSupport.RETURN_URL);
+        WIREMOCK.verify(
+                1,
+                postRequestedFor(urlEqualTo("/v71/paymentLinks"))
+                        .withRequestBody(matching(".*\"value\":9223372036854775807.*")));
+
+        assertThatThrownBy(() -> run(
+                        PaymentsAction.CREATE,
+                        "adyen",
+                        "reference",
+                        "o2",
+                        "amount",
+                        "92233720368547758.08",
+                        "currency",
+                        "EUR",
+                        "returnUrl",
+                        PaymentsTestSupport.RETURN_URL))
+                .isInstanceOf(PaymentsException.class)
+                .hasMessageContaining("parameter 'amount' is too large for the provider's minor units")
+                .satisfies(e -> assertThat(e.getMessage()).doesNotContain("92233720368547758"));
+        WIREMOCK.verify(1, postRequestedFor(urlEqualTo("/v71/paymentLinks")));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        // currency, amount as the process writes it (ISO 4217 decimals), value in Adyen's minor units
+        "EUR, 10.00, 1000",
+        "JPY, 1500, 1500",
+        "BHD, 1.234, 1234",
+        "CLP, 1500, 150000", // ISO 4217: 0 decimals, Adyen: 2
+        "ISK, 1000, 100000", // ISO 4217: 0 decimals, Adyen: 2
+        "CVE, 10.00, 10", // ISO 4217: 2 decimals, Adyen: 0
+        "IDR, 10000.00, 10000" // ISO 4217: 2 decimals, Adyen: 0
+    })
+    void adyenGetsTheMinorUnitsOfItsOwnTableOfCurrencyExponents(String currency, String amount, long minor) {
+        json(
+                post(urlEqualTo("/v71/paymentLinks")),
+                201,
+                "{\"id\":\"PL1\",\"url\":\"https://x.example/1\",\"status\":\"active\"}");
+
+        run(
+                PaymentsAction.CREATE,
+                "adyen",
+                "reference",
+                "o1",
+                "amount",
+                amount,
+                "currency",
+                currency,
+                "returnUrl",
+                PaymentsTestSupport.RETURN_URL);
+
+        WIREMOCK.verify(postRequestedFor(urlEqualTo("/v71/paymentLinks"))
+                .withRequestBody(equalToJson(
+                        "{\"amount\":{\"currency\":\"" + currency + "\",\"value\":" + minor + "}}", true, true)));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"CVE, 10.50, 0", "IDR, 1.5, 0"})
+    void anAmountFinerThanAdyensExponentIsRefusedNotRounded(String currency, String amount, int digits) {
+        assertThatThrownBy(() -> run(
+                        PaymentsAction.CREATE,
+                        "adyen",
+                        "reference",
+                        "o1",
+                        "amount",
+                        amount,
+                        "currency",
+                        currency,
+                        "returnUrl",
+                        PaymentsTestSupport.RETURN_URL))
+                .isInstanceOf(PaymentsException.class)
+                .hasMessageContaining(
+                        "more than the " + digits + " decimal(s) that the provider counts for " + currency);
+        assertThat(WIREMOCK.getAllServeEvents()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"CLP, 150000, 1500", "ISK, 100000, 1000", "CVE, 10, 10.00", "IDR, 10000, 10000.00", "EUR, 1050, 10.50"})
+    void anAdyenAmountInTheAnswerIsReadWithAdyensExponentAndReportedWithTheDecimalsOfIso4217(
+            String currency, String value, String expected) {
+        json(
+                get(urlEqualTo("/v71/paymentLinks/PL1")),
+                200,
+                "{\"id\":\"PL1\",\"status\":\"active\",\"amount\":{\"currency\":\"" + currency + "\",\"value\":" + value
+                        + "}}");
+
+        assertThat(run(PaymentsAction.STATUS, "adyen", "paymentId", "PL1"))
+                .containsEntry("currency", currency)
+                .containsEntry("amount", expected);
+    }
+
+    @Test
+    void anAbsurdAmountInAnAdyenAnswerIsRefusedFast() {
+        json(
+                get(urlEqualTo("/v71/paymentLinks/PL1")),
+                200,
+                "{\"id\":\"PL1\",\"status\":\"active\",\"amount\":{\"currency\":\"EUR\",\"value\":\"1e999999999\"}}");
+
+        assertTimeoutPreemptively(
+                Duration.ofSeconds(5),
+                () -> assertThatThrownBy(() -> run(PaymentsAction.STATUS, "adyen", "paymentId", "PL1"))
+                        .hasMessageContaining("an amount with an absurd exponent"));
+    }
+
+    // ---- idempotency keys: one per provider call, derived from an explicit key
+
+    @Test
+    void anExplicitKeyIsDerivedPerOperationSoThatNoProviderSeesItOnTwoEndpoints() {
+        json(post(urlEqualTo("/v2/payments/tr_1/captures")), 201, "{\"id\":\"cpt_1\",\"status\":\"succeeded\"}");
+        json(post(urlEqualTo("/v2/payments/tr_1/refunds")), 201, "{\"id\":\"re_1\",\"status\":\"queued\"}");
+        json(delete(urlEqualTo("/v2/payments/tr_1")), 200, "{\"id\":\"tr_1\",\"status\":\"canceled\"}");
+
+        run(PaymentsAction.CAPTURE, "mollie", "paymentId", "tr_1", "idempotencyKey", "order-1");
+        run(PaymentsAction.CANCEL, "mollie", "paymentId", "tr_1", "idempotencyKey", "order-1");
+        run(
+                PaymentsAction.REFUND,
+                "mollie",
+                "paymentId",
+                "tr_1",
+                "reference",
+                "r1",
+                "amount",
+                "1.00",
+                "currency",
+                "EUR",
+                "idempotencyKey",
+                "order-1");
+
+        WIREMOCK.verify(postRequestedFor(urlEqualTo("/v2/payments/tr_1/captures"))
+                .withHeader("Idempotency-Key", equalTo("order-1:payments-capture")));
+        WIREMOCK.verify(deleteRequestedFor(urlEqualTo("/v2/payments/tr_1"))
+                .withHeader("Idempotency-Key", equalTo("order-1:payments-cancel")));
+        WIREMOCK.verify(postRequestedFor(urlEqualTo("/v2/payments/tr_1/refunds"))
+                .withHeader("Idempotency-Key", equalTo("order-1:payments-refund")));
+    }
+
+    @Test
+    void anExplicitKeyThatIsTooLongOnceDerivedIsHashedToAdyensLimitAndStaysDistinctPerOperation() {
+        String explicit = "k".repeat(64);
+        json(
+                post(urlEqualTo("/v71/payments/853584712345678A/captures")),
+                201,
+                "{\"status\":\"received\",\"pspReference\":\"CAP1\"}");
+        json(
+                post(urlEqualTo("/v71/payments/853584712345678A/cancels")),
+                201,
+                "{\"status\":\"received\",\"pspReference\":\"CAN1\"}");
+
+        run(
+                PaymentsAction.CAPTURE,
+                "adyen",
+                "paymentId",
+                "853584712345678A",
+                "amount",
+                "1.00",
+                "currency",
+                "EUR",
+                "idempotencyKey",
+                explicit);
+        run(PaymentsAction.CANCEL, "adyen", "paymentId", "853584712345678A", "idempotencyKey", explicit);
+
+        String capture = WIREMOCK.findAll(postRequestedFor(urlEqualTo("/v71/payments/853584712345678A/captures")))
+                .get(0)
+                .getHeader("Idempotency-Key");
+        String cancel = WIREMOCK.findAll(postRequestedFor(urlEqualTo("/v71/payments/853584712345678A/cancels")))
+                .get(0)
+                .getHeader("Idempotency-Key");
+        assertThat(capture).matches("[0-9a-f]{64}").isNotEqualTo(cancel);
+        assertThat(cancel).matches("[0-9a-f]{64}");
+    }
+
+    @Test
+    void aPayPalCaptureOfAnAuthorizeOrderSendsADifferentRequestIdToEachOfItsTwoEndpoints() {
+        paypalToken();
+        json(
+                get(urlEqualTo("/v2/checkout/orders/O3")),
+                200,
+                "{\"id\":\"O3\",\"status\":\"APPROVED\",\"intent\":\"AUTHORIZE\"}");
+        json(post(urlEqualTo("/v2/checkout/orders/O3/authorize")), 201, """
+                {"id":"O3","status":"COMPLETED","purchase_units":[{"payments":{"authorizations":[{"id":"AUTH-1","status":"CREATED"}]}}]}
+                """);
+        json(
+                post(urlEqualTo("/v2/payments/authorizations/AUTH-1/capture")),
+                201,
+                "{\"id\":\"CAP-1\",\"status\":\"COMPLETED\"}");
+
+        run(PaymentsAction.CAPTURE, "paypal", "paymentId", "O3", "idempotencyKey", "order-1");
+
+        WIREMOCK.verify(postRequestedFor(urlEqualTo("/v2/checkout/orders/O3/authorize"))
+                .withHeader("PayPal-Request-Id", equalTo("order-1:payments-capture:authorize")));
+        WIREMOCK.verify(postRequestedFor(urlEqualTo("/v2/payments/authorizations/AUTH-1/capture"))
+                .withHeader("PayPal-Request-Id", equalTo("order-1:payments-capture:capture")));
+    }
+
+    @Test
+    void theDerivedKeysOfTheTwoPayPalStepsDiffer() {
+        paypalToken();
+        json(
+                get(urlEqualTo("/v2/checkout/orders/O3")),
+                200,
+                "{\"id\":\"O3\",\"status\":\"APPROVED\",\"intent\":\"AUTHORIZE\"}");
+        json(post(urlEqualTo("/v2/checkout/orders/O3/authorize")), 201, """
+                {"id":"O3","status":"COMPLETED","purchase_units":[{"payments":{"authorizations":[{"id":"AUTH-1","status":"CREATED"}]}}]}
+                """);
+        json(
+                post(urlEqualTo("/v2/payments/authorizations/AUTH-1/capture")),
+                201,
+                "{\"id\":\"CAP-1\",\"status\":\"COMPLETED\"}");
+
+        run(PaymentsAction.CAPTURE, "paypal", "paymentId", "O3");
+
+        String authorize = WIREMOCK.findAll(postRequestedFor(urlEqualTo("/v2/checkout/orders/O3/authorize")))
+                .get(0)
+                .getHeader("PayPal-Request-Id");
+        String capture = WIREMOCK.findAll(postRequestedFor(urlEqualTo("/v2/payments/authorizations/AUTH-1/capture")))
+                .get(0)
+                .getHeader("PayPal-Request-Id");
+        assertThat(authorize).matches("[0-9a-f]{64}").isNotEqualTo(capture);
+    }
+
+    // ---- PayPal: an answer that cannot be read after a confirmed write
+
+    @Test
+    void aPayPalCaptureWhoseConfirmationHasNoCaptureCompletesWithTheResultsUnset() {
+        paypalToken();
+        json(
+                get(urlEqualTo("/v2/checkout/orders/O8")),
+                200,
+                "{\"id\":\"O8\",\"status\":\"APPROVED\",\"intent\":\"CAPTURE\"}");
+        json(post(urlEqualTo("/v2/checkout/orders/O8/capture")), 201, "{\"id\":\"O8\",\"status\":\"COMPLETED\"}");
+
+        Map<String, Object> result = run(PaymentsAction.CAPTURE, "paypal", "paymentId", "O8");
+
+        assertThat(result).containsEntry("provider", "paypal").containsEntry("paymentId", "O8");
+        assertThat(result).doesNotContainKeys("captureId", "status");
+        WIREMOCK.verify(1, postRequestedFor(urlEqualTo("/v2/checkout/orders/O8/capture")));
+    }
+
+    @Test
+    void aPayPalCaptureWhoseConfirmationIsNoJsonObjectCompletesWithTheResultsUnset() {
+        paypalToken();
+        json(
+                get(urlEqualTo("/v2/checkout/orders/O9")),
+                200,
+                "{\"id\":\"O9\",\"status\":\"APPROVED\",\"intent\":\"CAPTURE\"}");
+        WIREMOCK.stubFor(post(urlEqualTo("/v2/checkout/orders/O9/capture"))
+                .willReturn(aResponse().withStatus(201).withBody("<html>ok</html>")));
+
+        Map<String, Object> result = run(PaymentsAction.CAPTURE, "paypal", "paymentId", "O9");
+
+        assertThat(result).doesNotContainKeys("captureId", "status");
+        WIREMOCK.verify(1, postRequestedFor(urlEqualTo("/v2/checkout/orders/O9/capture")));
+    }
+
+    @Test
+    void anAuthorizeAnswerWithoutTheAuthorizationIsCompletedFromTheOrderAndTheCaptureGoesOn() {
+        paypalToken();
+        WIREMOCK.stubFor(get(urlEqualTo("/v2/checkout/orders/O7"))
+                .inScenario("authorize")
+                .whenScenarioStateIs("Started")
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withBody("{\"id\":\"O7\",\"status\":\"APPROVED\",\"intent\":\"AUTHORIZE\"}")));
+        WIREMOCK.stubFor(get(urlEqualTo("/v2/checkout/orders/O7"))
+                .inScenario("authorize")
+                .whenScenarioStateIs("authorized")
+                .willReturn(aResponse().withStatus(200).withBody("""
+                        {"id":"O7","status":"COMPLETED","intent":"AUTHORIZE","purchase_units":[{"payments":{"authorizations":[{"id":"AUTH-7","status":"CREATED"}]}}]}
+                        """)));
+        WIREMOCK.stubFor(post(urlEqualTo("/v2/checkout/orders/O7/authorize"))
+                .inScenario("authorize")
+                .whenScenarioStateIs("Started")
+                .willReturn(aResponse().withStatus(201).withBody("{\"id\":\"O7\",\"status\":\"COMPLETED\"}"))
+                .willSetStateTo("authorized"));
+        json(
+                post(urlEqualTo("/v2/payments/authorizations/AUTH-7/capture")),
+                201,
+                "{\"id\":\"CAP-7\",\"status\":\"COMPLETED\"}");
+
+        Map<String, Object> result = run(PaymentsAction.CAPTURE, "paypal", "paymentId", "O7");
+
+        assertThat(result).containsEntry("captureId", "CAP-7").containsEntry("status", "PAID");
+        WIREMOCK.verify(1, postRequestedFor(urlEqualTo("/v2/checkout/orders/O7/authorize")));
+        WIREMOCK.verify(1, postRequestedFor(urlEqualTo("/v2/payments/authorizations/AUTH-7/capture")));
+    }
+
+    @Test
+    void anAuthorizeAnswerWithoutTheAuthorizationThatTheOrderDoesNotShowEitherFailsLoudlyBeforeAnyCapture() {
+        paypalToken();
+        json(
+                get(urlEqualTo("/v2/checkout/orders/O6")),
+                200,
+                "{\"id\":\"O6\",\"status\":\"APPROVED\",\"intent\":\"AUTHORIZE\"}");
+        json(post(urlEqualTo("/v2/checkout/orders/O6/authorize")), 201, "{\"id\":\"O6\",\"status\":\"COMPLETED\"}");
+
+        assertThatThrownBy(() -> run(PaymentsAction.CAPTURE, "paypal", "paymentId", "O6"))
+                .isInstanceOf(PaymentsException.class)
+                .hasMessageContaining("neither its answer nor the order names the authorization");
+
+        WIREMOCK.verify(0, postRequestedFor(urlEqualTo("/v2/payments/authorizations/AUTH-6/capture")));
+        assertThat(WIREMOCK.findAll(postRequestedFor(urlEqualTo("/v2/checkout/orders/O6/authorize"))))
+                .hasSize(1);
+    }
+
+    // ---- PayPal token
+
+    @Test
+    void aTokenWithAnExpiresInThatIsNoNumberFailsWithoutQuotingTheProvider() {
+        json(
+                post(urlEqualTo("/v1/oauth2/token")),
+                200,
+                "{\"access_token\":\"tok\",\"expires_in\":\"PROVIDER-SECRET-TEXT\"}");
+
+        assertThatThrownBy(() -> run(PaymentsAction.STATUS, "paypal", "paymentId", "O1"))
+                .isInstanceOf(PaymentsException.class)
+                .hasMessageContaining("expires_in that is no number")
+                .satisfies(e -> assertThat(e.getMessage()).doesNotContain("PROVIDER-SECRET-TEXT"));
+    }
+
+    @Test
+    void thePayPalTokenExpiresByTheInjectedClock() {
+        AtomicReference<Instant> now = new AtomicReference<>(Instant.parse("2026-12-24T10:00:00Z"));
+        Clock clock = new Clock() {
+            @Override
+            public ZoneOffset getZone() {
+                return ZoneOffset.UTC;
+            }
+
+            @Override
+            public Clock withZone(java.time.ZoneId zone) {
+                return this;
+            }
+
+            @Override
+            public Instant instant() {
+                return now.get();
+            }
+        };
+        PaymentsRegistry clocked = new PaymentsRegistry(PaymentsTestSupport.connections(), null, 2000, d -> {}, clock);
+        json(post(urlEqualTo("/v1/oauth2/token")), 200, "{\"access_token\":\"tok\",\"expires_in\":3600}");
+        json(get(urlEqualTo("/v2/checkout/orders/O1")), 200, "{\"id\":\"O1\",\"status\":\"CREATED\"}");
+        Map<String, Object> parameters = Map.of("connection", "paypal", "paymentId", "O1");
+
+        PaymentsAction.STATUS.execute(clocked, parameters, Set.of());
+        now.set(now.get().plus(Duration.ofMinutes(30)));
+        PaymentsAction.STATUS.execute(clocked, parameters, Set.of());
+        WIREMOCK.verify(1, postRequestedFor(urlEqualTo("/v1/oauth2/token")));
+
+        now.set(now.get().plus(Duration.ofHours(2)));
+        PaymentsAction.STATUS.execute(clocked, parameters, Set.of());
+        WIREMOCK.verify(2, postRequestedFor(urlEqualTo("/v1/oauth2/token")));
+    }
+
+    @Test
+    void anExpiredAuthorizationIsReportedAsExpired() {
+        paypalToken();
+        json(get(urlEqualTo("/v2/checkout/orders/OE")), 200, """
+                {"id":"OE","status":"COMPLETED","purchase_units":[{"payments":{"authorizations":[{"id":"A","status":"EXPIRED"}]}}]}
+                """);
+
+        assertThat(run(PaymentsAction.STATUS, "paypal", "paymentId", "OE")).containsEntry("status", "EXPIRED");
+    }
+
+    @Test
+    void aMollieCancellationReportsTheStatusOfTheAnswerAndLeavesItUnsetWhenTheAnswerCannotBeRead() {
+        json(delete(urlEqualTo("/v2/payments/tr_ok")), 200, "{\"id\":\"tr_ok\",\"status\":\"canceled\"}");
+        WIREMOCK.stubFor(delete(urlEqualTo("/v2/payments/tr_bad"))
+                .willReturn(aResponse().withStatus(200).withBody("<html>deleted</html>")));
+        json(delete(urlEqualTo("/v2/payments/tr_gap")), 200, "{\"id\":\"tr_gap\"}");
+
+        assertThat(run(PaymentsAction.CANCEL, "mollie", "paymentId", "tr_ok")).containsEntry("status", "CANCELED");
+        Map<String, Object> unreadable = run(PaymentsAction.CANCEL, "mollie", "paymentId", "tr_bad");
+        Map<String, Object> gap = run(PaymentsAction.CANCEL, "mollie", "paymentId", "tr_gap");
+
+        assertThat(unreadable).containsEntry("paymentId", "tr_bad").doesNotContainKey("status");
+        assertThat(gap).containsEntry("paymentId", "tr_gap").doesNotContainKey("status");
+        WIREMOCK.verify(1, deleteRequestedFor(urlEqualTo("/v2/payments/tr_bad")));
     }
 }

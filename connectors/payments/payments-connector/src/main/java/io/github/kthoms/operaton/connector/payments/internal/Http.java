@@ -41,13 +41,12 @@ import org.slf4j.LoggerFactory;
  * on the client of {@code connectors/stripe} (explicit timeouts, bounded retry, capped body); self-contained
  * extensions share no code. Not API.
  *
- * <p>What is retried: HTTP 429, 500, 502, 503, 504 and I/O failures, for an {@code idempotent} request (a read, a
- * token request, a request that carries an idempotency key). A request that is not idempotent (it creates
- * something) is retried only after 429, which the provider answers before it carries anything out; after a 5xx or an
- * I/O failure the outcome is unknown, so the call fails and the job's own retry finds out (it looks for the
- * result of the first attempt before it creates anything again). The wait is the provider's {@code Retry-After},
- * else {@code retry-delay} doubled per retry; a wait above {@code max-retry-wait} ends the retries, as does a wait
- * that no longer fits {@code max-call-duration} or the operation's deadline. Redirects are never followed.
+ * <p>What is retried: HTTP 429, 500, 502, 503, 504 and I/O failures. Every request of this connector is safe to
+ * repeat: a read, a token request, a verification question, or a write that carries an idempotency key, which the
+ * provider answers with the first result. The wait is the provider's {@code Retry-After}, else {@code retry-delay}
+ * doubled per retry; a wait above {@code max-retry-wait} ends the retries, as does a wait that no longer fits {@code
+ * max-call-duration} or the operation's deadline. Redirects are never followed. {@link #withoutRetries()} gives a
+ * transport that never retries.
  *
  * <p>Thread-safe: the {@link HttpClient} is, and this class holds no other mutable state.
  */
@@ -64,7 +63,6 @@ public final class Http {
      * @param headers the headers to send besides {@code Accept} and {@code User-Agent}; may carry a token
      * @param body the body, {@code null} for none
      * @param contentType the content type of the body
-     * @param idempotent whether a repeat of the request after an unknown outcome is harmless
      * @param acceptedStatuses statuses besides 2xx that are returned as a reply instead of failing the call
      * @param effect whether the request carries out something a repeat would repeat (a payment, a capture, a
      *     refund): a 2xx answer to it whose body cannot be read is then logged at WARN and returned as an empty
@@ -76,7 +74,6 @@ public final class Http {
             Map<String, String> headers,
             String body,
             String contentType,
-            boolean idempotent,
             Set<Integer> acceptedStatuses,
             boolean effect) {
 
@@ -114,6 +111,7 @@ public final class Http {
     private final PaymentsConfig config;
     private final Sleeper sleeper;
     private final HttpClient http;
+    private final boolean retrying;
 
     public Http(String connection, PaymentsConfig config, Sleeper sleeper) {
         this.connection = connection;
@@ -124,6 +122,24 @@ public final class Http {
                 .followRedirects(HttpClient.Redirect.NEVER)
                 .connectTimeout(config.getConnectTimeout())
                 .build();
+        this.retrying = true;
+    }
+
+    private Http(Http origin, boolean retrying) {
+        this.connection = origin.connection;
+        this.config = origin.config;
+        this.sleeper = origin.sleeper;
+        this.http = origin.http;
+        this.retrying = retrying;
+    }
+
+    /**
+     * This transport without its internal retries: every failed attempt fails the call at once. For a caller whose
+     * own caller retries (a provider that repeats a notification until it is acknowledged), so that one anonymous
+     * request can never become several calls to the provider.
+     */
+    public Http withoutRetries() {
+        return new Http(this, false);
     }
 
     /** A form-encoded body. */
@@ -186,21 +202,14 @@ public final class Http {
                 failure = new PaymentsException(
                         "Cannot call the provider for " + description + ": "
                                 + e.getCause().getClass().getSimpleName()
-                                + (request.idempotent() ? "" : " (the outcome is unknown: nothing is repeated here)")
                                 + " (check the network and the timeouts)",
                         e.getCause());
             }
             if (raw != null && (raw.successful() || request.acceptedStatuses().contains(raw.status()))) {
                 return reply(description, raw, request.effect() && raw.successful());
             }
-            boolean retryable = raw == null
-                    ? request.idempotent()
-                    : raw.status() == 429 || (request.idempotent() && serverFailure(raw.status()));
-            if (raw != null && !retryable) {
+            if (raw != null && raw.status() != 429 && !serverFailure(raw.status())) {
                 throw apiFailure(description, raw);
-            }
-            if (raw == null && !retryable) {
-                throw failure;
             }
             Duration requested = raw == null ? null : retryAfter(raw.headers());
             Duration wait =
@@ -210,8 +219,14 @@ public final class Http {
                 elapsed = slept; // a sleeper that does not really sleep (tests) still counts
             }
             boolean overBudget = elapsed.plus(wait).plus(attemptTimeout).compareTo(maxCall) > 0;
-            if (retries >= config.getMaxRetries() || wait.compareTo(config.getMaxRetryWait()) > 0 || overBudget) {
-                if (overBudget && retries < config.getMaxRetries() && wait.compareTo(config.getMaxRetryWait()) <= 0) {
+            if (!retrying
+                    || retries >= config.getMaxRetries()
+                    || wait.compareTo(config.getMaxRetryWait()) > 0
+                    || overBudget) {
+                if (retrying
+                        && overBudget
+                        && retries < config.getMaxRetries()
+                        && wait.compareTo(config.getMaxRetryWait()) <= 0) {
                     LOG.warn(
                             "The provider answered {} for {}; not retrying: another attempt after {} could pass"
                                     + " the call budget {}",
