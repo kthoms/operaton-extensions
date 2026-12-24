@@ -15,7 +15,7 @@
   <!-- Runnable example of the extension. Never released. See docs/conventions/examples.md -->
   <artifactId>git-connector-example</artifactId>
   <packaging>jar</packaging>
-  <name>Operaton Git - Example</name>
+  <name>Operaton Git Connector - Example</name>
 
   <properties>
     <maven.deploy.skip>true</maven.deploy.skip>

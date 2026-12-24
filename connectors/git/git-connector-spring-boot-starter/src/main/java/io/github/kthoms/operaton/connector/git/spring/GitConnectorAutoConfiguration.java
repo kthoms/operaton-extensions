@@ -4,7 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.git.spring;
 
-import io.github.kthoms.operaton.connector.git.GitPlugin;
+import io.github.kthoms.operaton.connector.git.GitConnectorPlugin;
 import io.github.kthoms.operaton.connector.git.GitRepositories;
 import io.github.kthoms.operaton.connector.git.delegate.GitDelegate;
 import java.nio.file.Path;
@@ -17,14 +17,14 @@ import org.springframework.context.annotation.Bean;
 
 /** Registers the repositories, the engine plugin that installs the connector, and the delegate bean {@code gitDelegate}. */
 @AutoConfiguration
-@ConditionalOnClass(GitPlugin.class)
+@ConditionalOnClass(GitConnectorPlugin.class)
 @ConditionalOnProperty(prefix = "operaton.extensions.connector.git", name = "enabled", matchIfMissing = true)
-@EnableConfigurationProperties(GitProperties.class)
-public class GitAutoConfiguration {
+@EnableConfigurationProperties(GitConnectorProperties.class)
+public class GitConnectorAutoConfiguration {
 
     @Bean(destroyMethod = "close")
     @ConditionalOnMissingBean
-    public GitRepositories gitRepositories(GitProperties properties) {
+    public GitRepositories gitRepositories(GitConnectorProperties properties) {
         String directory = properties.getWorkspaceDirectory();
         return new GitRepositories(
                 properties.getRepositories(),
@@ -37,8 +37,8 @@ public class GitAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public GitPlugin gitPlugin(GitRepositories registry) {
-        return new GitPlugin(registry);
+    public GitConnectorPlugin gitPlugin(GitRepositories registry) {
+        return new GitConnectorPlugin(registry);
     }
 
     @Bean

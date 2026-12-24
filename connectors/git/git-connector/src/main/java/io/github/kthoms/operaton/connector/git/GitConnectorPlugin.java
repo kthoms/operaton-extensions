@@ -23,7 +23,7 @@ import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
  * releases.setToken(System.getenv("GIT_TOKEN"));
  * releases.setAuthorName("Release Bot");
  * releases.setAuthorEmail("release-bot@example");
- * GitPlugin plugin = new GitPlugin();
+ * GitConnectorPlugin plugin = new GitConnectorPlugin();
  * plugin.setRepositories(Map.of("releases", releases));
  * configuration.getProcessEnginePlugins().add(plugin);
  * }</pre>
@@ -32,7 +32,7 @@ import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
  * the SSH session factories and, without a {@code workspaceDirectory}, deletes the temporary
  * workspaces.
  */
-public class GitPlugin extends AbstractProcessEnginePlugin implements AutoCloseable {
+public class GitConnectorPlugin extends AbstractProcessEnginePlugin implements AutoCloseable {
 
     private Map<String, GitRepositoryConfig> repositories = new LinkedHashMap<>();
     private String defaultRepository;
@@ -44,10 +44,10 @@ public class GitPlugin extends AbstractProcessEnginePlugin implements AutoClosea
     private GitRepositories registry;
     private boolean ownsRegistry;
 
-    public GitPlugin() {}
+    public GitConnectorPlugin() {}
 
     /** Uses an existing registry (for example a Spring bean); the plugin does not own it. */
-    public GitPlugin(GitRepositories registry) {
+    public GitConnectorPlugin(GitRepositories registry) {
         this.registry = registry;
     }
 

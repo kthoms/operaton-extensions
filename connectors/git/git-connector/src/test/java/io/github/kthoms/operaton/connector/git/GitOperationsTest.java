@@ -47,6 +47,48 @@ class GitOperationsTest {
         return registry.workspaces().open(workspace).work();
     }
 
+    // ---------------------------------------------------------------- failure lead
+
+    /** The class: every failure of every operation leads with the operation id, and with the repository once known. */
+    @Test
+    void everyOperationsFailureLeadsWithItsIdAndNamesTheRepositoryOnceKnown() {
+        String hostile = "HOSTILE-VALUE-5e11";
+        String workspace = cloneWorkspace(registry);
+        Map<GitOperation, Object[]> calls = new java.util.EnumMap<>(GitOperation.class);
+        calls.put(GitOperation.CLONE, new Object[] {"repository", "r", "branch", hostile + " x"});
+        calls.put(GitOperation.READ_FILE, new Object[] {"workspace", workspace, "path", "../" + hostile});
+        calls.put(
+                GitOperation.WRITE_FILE,
+                new Object[] {"workspace", workspace, "path", "/" + hostile, "content", hostile});
+        calls.put(
+                GitOperation.COMMIT,
+                new Object[] {"workspace", workspace, "message", "m", "paths", List.of(".git/" + hostile)});
+        calls.put(GitOperation.TAG, new Object[] {"workspace", workspace, "name", hostile + " x"});
+        calls.put(GitOperation.PUSH, new Object[] {"workspace", workspace, "tag", hostile + " x"});
+        calls.put(GitOperation.LOG, new Object[] {"workspace", workspace, "maxCount", hostile});
+        // the repository is not known when the workspace itself is refused
+        calls.put(GitOperation.PULL, new Object[] {"workspace", hostile});
+        calls.put(GitOperation.CLEANUP, new Object[] {"workspace", hostile});
+
+        assertThat(calls.keySet())
+                .as("an operation without a case here")
+                .containsExactlyInAnyOrder(GitOperation.values());
+        for (var call : calls.entrySet()) {
+            GitOperation operation = call.getKey();
+            boolean known = operation != GitOperation.PULL && operation != GitOperation.CLEANUP;
+            assertThatThrownBy(() -> run(registry, operation, call.getValue()))
+                    .as(operation.id())
+                    .isInstanceOf(GitConnectorException.class)
+                    .satisfies(e -> {
+                        assertThat(e.getMessage()).startsWith(operation.id());
+                        assertThat(e.getMessage()).doesNotContain(hostile);
+                        if (known) {
+                            assertThat(e.getMessage()).startsWith(operation.id() + " on repository 'r': ");
+                        }
+                    });
+        }
+    }
+
     // ---------------------------------------------------------------- clone
 
     @Test

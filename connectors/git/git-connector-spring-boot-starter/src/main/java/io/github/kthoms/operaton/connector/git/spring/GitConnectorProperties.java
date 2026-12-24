@@ -13,7 +13,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /** Binds {@code operaton.extensions.connector.git.*}; the values are validated when the registry is built. */
 @ConfigurationProperties("operaton.extensions.connector.git")
-public class GitProperties {
+public class GitConnectorProperties {
 
     /** Repository used when a call names none; optional when exactly one repository is configured. */
     private String defaultRepository;

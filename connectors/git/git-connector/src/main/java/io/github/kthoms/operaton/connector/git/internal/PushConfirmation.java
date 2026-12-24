@@ -12,7 +12,7 @@ import org.eclipse.jgit.transport.RemoteRefUpdate;
 /**
  * Reads the result variables of a push from the server's confirmation. It runs after the remote
  * accepted the update, so a failure here must not fail the job (a retry would find nothing to push
- * but the process would repeat later steps): the caller logs it and leaves the variables unset.
+ * but the process would repeat later steps): the caller logs it and writes the result variables as null (unset variables would break an output mapping).
  * Not API; the interface exists so a test can make the confirmation unreadable.
  */
 @FunctionalInterface

@@ -26,7 +26,7 @@ import org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin;
 class GitSharedEnginePluginTest {
 
     /** The subclass a shared engine registers in {@code bpm-platform.xml}. */
-    public static class ReleasesGitPlugin extends GitPlugin {
+    public static class ReleasesGitPlugin extends GitConnectorPlugin {
         public ReleasesGitPlugin() {
             setRepositories(Map.of("releases", TestRepositories.local()));
         }
@@ -34,7 +34,8 @@ class GitSharedEnginePluginTest {
 
     @Test
     void bpmPlatformXmlCannotSetTheRepositoriesProperty() {
-        assertThatThrownBy(() -> PropertyHelper.applyProperties(new GitPlugin(), Map.of("repositories", "releases")))
+        assertThatThrownBy(() ->
+                        PropertyHelper.applyProperties(new GitConnectorPlugin(), Map.of("repositories", "releases")))
                 .isInstanceOf(ProcessEngineException.class);
     }
 
@@ -62,7 +63,7 @@ class GitSharedEnginePluginTest {
                     .isEqualTo(TestRepositories.remote().head("main"));
         } finally {
             engine.close();
-            ((GitPlugin) plugin).close();
+            ((GitConnectorPlugin) plugin).close();
         }
     }
 }

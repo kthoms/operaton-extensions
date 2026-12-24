@@ -16,7 +16,7 @@
   <artifactId>git-connector-spring-boot-starter</artifactId>
   <packaging>jar</packaging>
 
-  <name>Operaton Git - Spring Boot Starter</name>
+  <name>Operaton Git Connector - Spring Boot Starter</name>
   <description>Spring Boot auto-configuration for the Operaton Git Connector.</description>
   <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/git</url>
 

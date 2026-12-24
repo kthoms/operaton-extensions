@@ -18,7 +18,9 @@ import java.nio.file.attribute.FileTime;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -71,6 +73,8 @@ public final class Workspaces implements AutoCloseable {
 
     private final Map<String, LockEntry> locks = new HashMap<>();
     private boolean closed;
+    /** Whether the workspace directory's file system has POSIX permissions: decided once at startup. */
+    private final boolean posix;
 
     /**
      * Opens the workspace directory.
@@ -101,7 +105,21 @@ public final class Workspaces implements AutoCloseable {
                             + e.getClass().getSimpleName() + ")",
                     e);
         }
-        restrict(this.root);
+        this.posix = this.root.getFileSystem().supportedFileAttributeViews().contains("posix");
+        if (!posix) {
+            LOG.warn("the file system of the workspace directory has no POSIX permissions: the workspaces cannot be"
+                    + " restricted to the engine's user, so put workspace-directory where only that user can"
+                    + " read it");
+        } else {
+            try {
+                restrict(this.root);
+            } catch (IOException e) {
+                throw new IllegalArgumentException(
+                        "workspace-directory cannot be restricted to the engine's user ("
+                                + e.getClass().getSimpleName() + ")",
+                        e);
+            }
+        }
         sweep();
     }
 
@@ -123,7 +141,9 @@ public final class Workspaces implements AutoCloseable {
         Path dir = root.resolve(id);
         try {
             Files.createDirectory(dir);
-            restrict(dir);
+            if (posix) {
+                restrict(dir);
+            }
             Files.writeString(dir.resolve(MARKER), repository, StandardCharsets.UTF_8);
             Files.createDirectory(dir.resolve("work"));
         } catch (IOException e) {
@@ -240,16 +260,33 @@ public final class Workspaces implements AutoCloseable {
         return existed;
     }
 
-    /** Removes the expired workspaces that no operation is using. */
+    /**
+     * Removes the expired workspaces that no operation is using. A workspace that is in use is skipped; one that
+     * cannot be removed fails the call after the others were tried, so a workspace directory that cannot be
+     * cleaned is not silently filled up.
+     *
+     * @throws GitConnectorException when the directory cannot be listed or an expired workspace cannot be removed
+     */
     public synchronized void sweep() {
         Instant limit = Instant.now().minus(maxAge);
+        List<GitConnectorException> failures = new ArrayList<>();
         try (Stream<Path> children = Files.list(root)) {
             children.filter(path -> ID.matcher(path.getFileName().toString()).matches())
-                    .forEach(path -> sweepOne(path, limit));
+                    .forEach(path -> {
+                        try {
+                            sweepOne(path, limit);
+                        } catch (GitConnectorException e) {
+                            failures.add(e);
+                        }
+                    });
         } catch (IOException e) {
-            LOG.warn(
-                    "the workspace directory could not be listed for the cleanup: {}",
-                    e.getClass().getSimpleName());
+            throw new GitConnectorException(
+                    "the workspace directory cannot be listed for the cleanup ("
+                            + e.getClass().getSimpleName() + ")",
+                    SanitisedCause.of(e));
+        }
+        if (!failures.isEmpty()) {
+            throw failures.get(0);
         }
     }
 
@@ -264,14 +301,20 @@ public final class Workspaces implements AutoCloseable {
             Path marker = dir.resolve(MARKER);
             FileTime used = Files.exists(marker) ? Files.getLastModifiedTime(marker) : Files.getLastModifiedTime(dir);
             if (used.toInstant().isBefore(limit)) {
-                deleteTree(dir);
+                try {
+                    deleteTree(dir);
+                } catch (GitConnectorException e) {
+                    throw new GitConnectorException(
+                            "the expired workspace " + id + " (property workspace-max-age) could not be removed",
+                            e.getCause());
+                }
                 LOG.info("removed the expired workspace {}", id);
             }
-        } catch (IOException | GitConnectorException e) {
-            LOG.warn(
-                    "the workspace {} could not be checked or removed: {}",
-                    id,
-                    e.getClass().getSimpleName());
+        } catch (IOException e) {
+            throw new GitConnectorException(
+                    "the age of the workspace " + id + " (property workspace-max-age) could not be checked ("
+                            + e.getClass().getSimpleName() + ")",
+                    SanitisedCause.of(e));
         } finally {
             entry.lock.unlock();
             release(id);
@@ -343,15 +386,7 @@ public final class Workspaces implements AutoCloseable {
         }
     }
 
-    private static void restrict(Path dir) {
-        try {
-            Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("rwx------"));
-        } catch (UnsupportedOperationException | IOException e) {
-            LOG.warn(
-                    "the permissions of {} could not be restricted to the engine's user (a workspace directory shared"
-                            + " with other users exposes the cloned files): {}",
-                    dir.getFileName(),
-                    e.getClass().getSimpleName());
-        }
+    private static void restrict(Path dir) throws IOException {
+        Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("rwx------"));
     }
 }

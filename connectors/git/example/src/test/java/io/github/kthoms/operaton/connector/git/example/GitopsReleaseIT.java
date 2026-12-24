@@ -213,6 +213,8 @@ class GitopsReleaseIT {
                         .processInstanceId(instance.getId())
                         .singleResult()
                         .getIncidentMessage())
+                .contains("git-tag")
+                .contains("deployments")
                 .doesNotContain("demo-password-123")
                 .doesNotContain("127.0.0.1");
     }

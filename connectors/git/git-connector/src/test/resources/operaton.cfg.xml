@@ -17,7 +17,7 @@
         <bean class="org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin"/>
         <bean class="org.operaton.spin.plugin.impl.SpinProcessEnginePlugin"/>
         <!-- the repository points at the local bare repository that TestRepositories creates -->
-        <bean class="io.github.kthoms.operaton.connector.git.GitPlugin">
+        <bean class="io.github.kthoms.operaton.connector.git.GitConnectorPlugin">
           <property name="repositories">
             <map>
               <entry key="r"><bean class="io.github.kthoms.operaton.connector.git.TestRepositories" factory-method="local"/></entry>

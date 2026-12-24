@@ -54,7 +54,7 @@ class GitPushUnreadEngineTest {
         configuration.setJobExecutorActivate(false);
         configuration.setHistory("full");
         configuration.getProcessEnginePlugins().add(new ConnectProcessEnginePlugin());
-        configuration.getProcessEnginePlugins().add(new GitPlugin(registry));
+        configuration.getProcessEnginePlugins().add(new GitConnectorPlugin(registry));
         engine = configuration.buildProcessEngine();
         engine.getRepositoryService()
                 .createDeployment()

@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.CountDownLatch;
@@ -86,6 +87,31 @@ class WorkspacesTest {
             workspaces.create("r");
             assertThat(old.dir()).doesNotExist();
             assertThat(fresh.dir()).exists();
+        }
+    }
+
+    @Test
+    void anExpiredWorkspaceThatCannotBeRemovedFailsTheCreateAndNamesTheProperty() throws IOException {
+        try (Workspaces workspaces = new Workspaces(tmp, 5, Duration.ofMinutes(1))) {
+            Workspaces.Workspace old = workspaces.create("r");
+            Path locked = Files.createDirectory(old.work().resolve("locked"));
+            Files.writeString(locked.resolve("f"), "x");
+            Files.setLastModifiedTime(
+                    old.dir().resolve("repository"), FileTime.from(Instant.now().minus(Duration.ofMinutes(5))));
+            // a directory that cannot be written to: its entries cannot be removed
+            Files.setPosixFilePermissions(locked, PosixFilePermissions.fromString("r-x------"));
+            try {
+                assertThatThrownBy(() -> workspaces.create("r"))
+                        .isInstanceOf(GitConnectorException.class)
+                        .hasMessageContaining("workspace-max-age")
+                        .hasMessageContaining("could not be removed")
+                        .hasCauseInstanceOf(RuntimeException.class);
+                assertThat(old.dir())
+                        .as("the workspace that could not be removed is still there")
+                        .exists();
+            } finally {
+                Files.setPosixFilePermissions(locked, PosixFilePermissions.fromString("rwx------"));
+            }
         }
     }
 

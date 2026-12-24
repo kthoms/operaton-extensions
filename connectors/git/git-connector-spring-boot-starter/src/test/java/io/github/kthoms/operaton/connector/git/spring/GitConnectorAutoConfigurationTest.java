@@ -6,7 +6,7 @@ package io.github.kthoms.operaton.connector.git.spring;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.kthoms.operaton.connector.git.GitPlugin;
+import io.github.kthoms.operaton.connector.git.GitConnectorPlugin;
 import io.github.kthoms.operaton.connector.git.GitRepositories;
 import io.github.kthoms.operaton.connector.git.delegate.GitDelegate;
 import java.time.Duration;
@@ -16,13 +16,13 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
-class GitAutoConfigurationTest {
+class GitConnectorAutoConfigurationTest {
 
     private static final String P = "operaton.extensions.connector.git.";
     private static final String R = P + "repositories.releases.";
 
-    private final ApplicationContextRunner runner =
-            new ApplicationContextRunner().withConfiguration(AutoConfigurations.of(GitAutoConfiguration.class));
+    private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withConfiguration(AutoConfigurations.of(GitConnectorAutoConfiguration.class));
 
     private static String[] repository() {
         return new String[] {
@@ -55,7 +55,7 @@ class GitAutoConfigurationTest {
                     assertThat(context).hasNotFailed();
                     assertThat(context)
                             .hasSingleBean(GitRepositories.class)
-                            .hasSingleBean(GitPlugin.class)
+                            .hasSingleBean(GitConnectorPlugin.class)
                             .hasSingleBean(GitDelegate.class);
                     assertThat(context).hasBean("gitDelegate");
                     GitRepositories registry = context.getBean(GitRepositories.class);
@@ -136,8 +136,9 @@ class GitAutoConfigurationTest {
     @Test
     void canBeDisabled() {
         runner.withPropertyValues(P + "enabled=false")
-                .run(context ->
-                        assertThat(context).doesNotHaveBean(GitPlugin.class).doesNotHaveBean(GitRepositories.class));
+                .run(context -> assertThat(context)
+                        .doesNotHaveBean(GitConnectorPlugin.class)
+                        .doesNotHaveBean(GitRepositories.class));
     }
 
     @Test
@@ -178,7 +179,7 @@ class GitAutoConfigurationTest {
                     configuration.setJdbcUrl("jdbc:h2:mem:git-starter-test;DB_CLOSE_DELAY=-1");
                     configuration.setDatabaseSchemaUpdate("true");
                     configuration.setJobExecutorActivate(false);
-                    configuration.getProcessEnginePlugins().add(context.getBean(GitPlugin.class));
+                    configuration.getProcessEnginePlugins().add(context.getBean(GitConnectorPlugin.class));
                     var engine = configuration.buildProcessEngine();
                     try {
                         engine.getRepositoryService()

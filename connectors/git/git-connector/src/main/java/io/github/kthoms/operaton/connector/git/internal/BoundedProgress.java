@@ -43,11 +43,26 @@ public final class BoundedProgress implements ProgressMonitor {
      * @param operationTimeout the deadline, counted from now
      */
     public BoundedProgress(Path directory, long maxBytes, Duration operationTimeout) {
+        this(directory, maxBytes, operationTimeout, System.nanoTime());
+    }
+
+    /**
+     * Creates a monitor whose deadline is counted from {@code startNanos}, so that time already spent (waiting for
+     * the workspace's lock, an earlier step of the same call) is part of the same operation timeout.
+     *
+     * @param startNanos a {@link System#nanoTime()} reading taken when the call started
+     */
+    public BoundedProgress(Path directory, long maxBytes, Duration operationTimeout, long startNanos) {
         this.directory = directory;
         this.maxBytes = maxBytes;
         this.operationTimeout = operationTimeout;
-        this.deadline = System.nanoTime() + operationTimeout.toNanos();
+        this.deadline = startNanos + operationTimeout.toNanos();
         this.lastCheck = System.nanoTime();
+    }
+
+    /** The time left until the deadline; zero or negative when it has passed. */
+    public Duration remaining() {
+        return Duration.ofNanos(deadline - System.nanoTime());
     }
 
     /** The bound that cancelled the operation, or {@code null} when none did. */

@@ -169,7 +169,7 @@ public final class GitRepositories implements AutoCloseable {
     /**
      * The registry of the engine that executes the current command.
      *
-     * @throws GitConnectorException when called outside a command or when {@link GitPlugin} is not
+     * @throws GitConnectorException when called outside a command or when {@link GitConnectorPlugin} is not
      *     registered with the engine
      */
     public static GitRepositories current() {
@@ -184,22 +184,22 @@ public final class GitRepositories implements AutoCloseable {
             throw new GitConnectorException(
                     "No Git repositories: the Git connector must run inside a process engine command");
         }
-        GitPlugin found = find(configuration.getProcessEnginePlugins());
+        GitConnectorPlugin found = find(configuration.getProcessEnginePlugins());
         if (found != null) {
             return found.getRegistry();
         }
-        throw new GitConnectorException("GitPlugin is not registered with process engine '"
+        throw new GitConnectorException("GitConnectorPlugin is not registered with process engine '"
                 + configuration.getProcessEngineName() + "': add it to the engine's processEnginePlugins");
     }
 
     /** Finds the plugin, also inside the composite plugin that Spring Boot wraps plugins in. */
-    private static GitPlugin find(List<ProcessEnginePlugin> plugins) {
+    private static GitConnectorPlugin find(List<ProcessEnginePlugin> plugins) {
         for (ProcessEnginePlugin plugin : plugins) {
-            if (plugin instanceof GitPlugin gitPlugin) {
+            if (plugin instanceof GitConnectorPlugin gitPlugin) {
                 return gitPlugin;
             }
             if (plugin instanceof CompositeProcessEnginePlugin composite) {
-                GitPlugin nested = find(composite.getPlugins());
+                GitConnectorPlugin nested = find(composite.getPlugins());
                 if (nested != null) {
                     return nested;
                 }

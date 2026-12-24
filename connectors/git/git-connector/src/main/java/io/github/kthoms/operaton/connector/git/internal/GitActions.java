@@ -117,23 +117,52 @@ public final class GitActions {
         if (strict) {
             params.rejectUnknown(operation.parameters());
         }
-        return switch (operation) {
-            case CLONE -> cloneRepository(registry, params);
-            case CLEANUP -> cleanup(registry, params);
-            default -> onWorkspace(operation, registry, params);
-        };
+        String[] repositoryName = new String[1];
+        try {
+            return switch (operation) {
+                case CLONE -> cloneRepository(registry, params, repositoryName);
+                case CLEANUP -> cleanup(registry, params);
+                default -> onWorkspace(operation, registry, params, repositoryName);
+            };
+        } catch (GitConnectorException e) {
+            throw qualified(operation.id(), repositoryName[0], e);
+        }
     }
 
-    private static Map<String, Object> onWorkspace(GitOperation operation, GitRepositories registry, GitParams params) {
+    /**
+     * The one place that gives every failure the same lead: the operation id and, once known, the repository. A
+     * message that starts with the operation id keeps its text after {@code "<id>: "}; a failure that already names
+     * the repository ({@code "<id> failed on repository"}) is left as it is. The class and the cause are kept.
+     */
+    static GitConnectorException qualified(String operationId, String repositoryName, GitConnectorException e) {
+        String message = e.getMessage() == null ? "" : e.getMessage();
+        if (message.startsWith(operationId + " failed on repository")
+                || message.startsWith(operationId + " on repository")) {
+            return e;
+        }
+        String rest = message.startsWith(operationId + ": ") ? message.substring(operationId.length() + 2) : message;
+        if (repositoryName == null && message.startsWith(operationId)) {
+            return e;
+        }
+        String lead = operationId + (repositoryName == null ? "" : " on repository '" + repositoryName + "'") + ": ";
+        return e instanceof GitLimitExceededException
+                ? new GitLimitExceededException(lead + rest, e.getCause())
+                : new GitConnectorException(lead + rest, e.getCause());
+    }
+
+    private static Map<String, Object> onWorkspace(
+            GitOperation operation, GitRepositories registry, GitParams params, String[] repositoryName) {
+        long startNanos = System.nanoTime();
         Workspaces.Workspace workspace = registry.workspaces().open(params.requiredString("workspace"));
         GitRepository repository = repositoryOf(registry, workspace);
+        repositoryName[0] = repository.name();
         Action action = switch (operation) {
             case PULL -> (w, r) -> pull(w, r);
             case READ_FILE -> (w, r) -> readFile(params, w, r);
             case WRITE_FILE -> (w, r) -> writeFile(params, w, r);
             case COMMIT -> (w, r) -> commitChanges(params, w, r);
             case TAG -> (w, r) -> tag(params, w, r);
-            case PUSH -> (w, r) -> push(registry, params, w, r);
+            case PUSH -> (w, r) -> push(registry, params, w, r, startNanos);
             case LOG -> (w, r) -> log(params, w, r);
             default -> throw new IllegalStateException("not a workspace operation: " + operation);
         };
@@ -167,8 +196,10 @@ public final class GitActions {
 
     // ---------------------------------------------------------------- clone
 
-    private static Map<String, Object> cloneRepository(GitRepositories registry, GitParams params) {
+    private static Map<String, Object> cloneRepository(
+            GitRepositories registry, GitParams params, String[] repositoryName) {
         GitRepository repository = registry.repository(params.string("repository"));
+        repositoryName[0] = repository.name();
         GitRepository.Settings settings = repository.settings();
         String branch = params.string("branch");
         if (branch != null) {
@@ -698,7 +729,11 @@ public final class GitActions {
     // ----------------------------------------------------------------- push
 
     private static Map<String, Object> push(
-            GitRepositories registry, GitParams params, Workspaces.Workspace workspace, GitRepository repository)
+            GitRepositories registry,
+            GitParams params,
+            Workspaces.Workspace workspace,
+            GitRepository repository,
+            long startNanos)
             throws GitAPIException, IOException {
         GitRepository.Settings settings = repository.settings();
         String branchParam = params.string("branch");
@@ -744,14 +779,20 @@ public final class GitActions {
             // a tag on the remote that names a commit the branch does not contain (not every server supports an atomic
             // push).
             List<PushResult> results = new ArrayList<>();
+            // one deadline for the whole call: the wait for the workspace lock, the branch and the tag push count
+            // against the same operation-timeout, and a later push never waits longer than what is left of it
+            BoundedProgress progress = new BoundedProgress(null, 0, settings.operationTimeout(), startNanos);
             for (RefSpec spec : specs) {
-                BoundedProgress progress = new BoundedProgress(null, 0, settings.operationTimeout());
+                if (progress.isCancelled()) {
+                    throw progress.violation();
+                }
+                long left = Math.max(1, (progress.remaining().toMillis() + 999) / 1000);
                 PushCommand push = git.push()
                         .setRemote("origin")
                         .setRefSpecs(spec)
                         .setForce(false)
                         .setAtomic(false)
-                        .setTimeout(seconds(settings))
+                        .setTimeout((int) Math.min(seconds(settings), left))
                         .setProgressMonitor(progress)
                         .setCredentialsProvider(repository.credentials())
                         .setTransportConfigCallback(repository.transportCallback());
