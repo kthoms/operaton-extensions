@@ -172,8 +172,8 @@ is reachable as the same object only through `CompositeProcessEnginePlugin#getPl
 
 Known limit: a composite plugin list seen from Camunda 7 code is a snapshot. `CompositeProcessEnginePlugin#getPlugins()` is an
 unmodifiable list with the bridge plugin expanded into its Camunda 7 plugins; add plugins through `addProcessEnginePlugin(s)`, which writes through; removing
-or reordering through the list is not possible, and the bridge plugin's own composite view refuses additions (its CIB
-seven plugins are configured on the bridge plugin).
+or reordering through the list is not possible, and the bridge plugin's own composite view refuses additions (its Camunda
+7 plugins are configured on the bridge plugin).
 
 A converted model (a BPMN or CMMN model element that crosses the boundary) is kept per model instance: a model that
 an extension changes after one of its elements crossed is not converted again, the other side sees it as it was at the
