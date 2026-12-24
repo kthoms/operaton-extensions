@@ -252,6 +252,46 @@ class InvoiceProcessesIT {
                 .satisfies(e -> assertThat(e.getMessage()).doesNotContain("secret-ish"));
     }
 
+    private static final String CUSTOMER_JSON =
+            "{\"name\": \"Stadtverwaltung Beispielstadt\", \"street\": \"Rathausplatz 2\", \"postalCode\": \"10115\", \"city\": \"Berlin\", \"country\": \"DE\", \"endpointId\": \"rechnung@beispielstadt.example\"}";
+
+    private void startWith(Object customer, String orderLines) {
+        runtimeService.startProcessInstanceByKey(
+                "outgoing-invoice",
+                Variables.createVariables()
+                        .putValue("orderNumber", "2026-0818")
+                        .putValue("invoiceDate", "2026-03-15")
+                        .putValue("dueDate", "2026-04-14")
+                        .putValue("customer", customer)
+                        .putValue("orderLines", orderLines));
+    }
+
+    @Test
+    void anOrderVariableOfTheWrongTypeNamesTheVariableAndTheTypeNotTheValue() {
+        assertThatThrownBy(() -> startWith(4711L, "[]"))
+                .hasMessageContaining("The order variable customer must be a JSON string or a map, got Long")
+                .satisfies(e -> assertThat(e.getMessage()).doesNotContain("4711"));
+        assertThatThrownBy(() -> startWith(CUSTOMER_JSON, "[1, 2]"))
+                .hasMessageContaining("The order variable orderLines must be a JSON string or a list of maps");
+    }
+
+    @Test
+    void anOrderLineWithoutANumberOrWithATextThatIsNoneNamesTheKeyAndTheLine() {
+        assertThatThrownBy(
+                        () -> startWith(CUSTOMER_JSON, "[{\"product\": \"A\", \"price\": \"1\", \"vatRate\": \"19\"}]"))
+                .hasMessageContaining("Order line 1 has no 'quantity'");
+        assertThatThrownBy(
+                        () -> startWith(
+                                CUSTOMER_JSON,
+                                "[{\"product\": \"A\", \"quantity\": \"1\", \"price\": \"1\", \"vatRate\": \"19\"},"
+                                        + " {\"product\": \"B\", \"quantity\": \"1\", \"price\": \"1\", \"vatRate\": \"abc\"}]"))
+                .hasMessageContaining("Order line 2 has a 'vatRate' that is not a number")
+                .satisfies(e -> assertThat(e.getMessage()).doesNotContain("abc"));
+        assertThatThrownBy(() ->
+                        startWith(CUSTOMER_JSON, "[{\"product\": \"A\", \"quantity\": \"1\", \"vatRate\": \"19\"}]"))
+                .hasMessageContaining("Order line 1 has no 'price'");
+    }
+
     @Test
     void anOrderWithoutADueDateFailsNamingTheRuleInsteadOfWritingTheTextNull() {
         // no due date and no payment terms: BR-CO-25 of the connector, not a date error about the text "null"

@@ -5,7 +5,6 @@
 package io.github.kthoms.operaton.connector.einvoice.example;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -26,19 +25,20 @@ public class BillingData implements JavaDelegate {
     @Override
     public void execute(DelegateExecution execution) {
         String orderNumber = (String) execution.getVariable("orderNumber");
-        Map<String, Object> customer = json(execution.getVariable("customer"), new TypeReference<>() {}, "customer");
-        List<Map<String, Object>> orderLines =
-                json(execution.getVariable("orderLines"), new TypeReference<>() {}, "orderLines");
+        Map<String, Object> customer = map(execution.getVariable("customer"), "customer");
+        List<Map<String, Object>> orderLines = listOfMaps(execution.getVariable("orderLines"), "orderLines");
         if (orderNumber == null || customer == null || orderLines == null) {
             throw new IllegalStateException("The order needs the variables orderNumber, customer and orderLines");
         }
         List<Object> lines = new ArrayList<>();
+        int index = 0;
         for (Map<String, Object> orderLine : orderLines) {
+            index++;
             Map<String, Object> line = new LinkedHashMap<>();
             line.put("name", orderLine.get("product"));
-            line.put("quantity", new BigDecimal(String.valueOf(orderLine.get("quantity"))));
-            line.put("unitPrice", String.valueOf(orderLine.get("price")));
-            line.put("vatRate", new BigDecimal(String.valueOf(orderLine.get("vatRate"))));
+            line.put("quantity", number(orderLine, "quantity", index));
+            line.put("unitPrice", number(orderLine, "price", index).toPlainString());
+            line.put("vatRate", number(orderLine, "vatRate", index));
             lines.add(line);
         }
         Map<String, Object> invoice = new LinkedHashMap<>();
@@ -66,21 +66,60 @@ public class BillingData implements JavaDelegate {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     /**
-     * An order variable as a map or list, or as a JSON string: started over REST the variable is easiest to give as
-     * a JSON string (type {@code String}), started from Java it is a map or a list. Anything else, or JSON that does
-     * not have the shape, fails naming the variable and never quoting its value.
+     * An order variable as the value it is, or parsed when it is a JSON string: started over REST the variable is
+     * easiest to give as a JSON string (type {@code String}), started from Java it is a map or a list.
      */
-    @SuppressWarnings("unchecked")
-    private static <T> T json(Object value, TypeReference<T> type, String name) {
+    private static Object parsed(Object value, String name) {
         if (value instanceof String text) {
             try {
-                return JSON.readValue(text, type);
+                return JSON.readValue(text, Object.class);
             } catch (JsonProcessingException e) {
                 throw new IllegalStateException(
                         "The order variable " + name + " is a string that is not JSON of the expected shape");
             }
         }
-        return (T) value;
+        return value;
+    }
+
+    /** A map, or JSON of a map; null stays null (the caller names the missing variable). Never quotes a value. */
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> map(Object value, String name) {
+        Object parsed = parsed(value, name);
+        if (parsed == null || parsed instanceof Map<?, ?>) {
+            return (Map<String, Object>) parsed;
+        }
+        throw wrongShape(name, "a map", parsed);
+    }
+
+    /** A list of maps, or JSON of one; null stays null. Never quotes a value. */
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> listOfMaps(Object value, String name) {
+        Object parsed = parsed(value, name);
+        if (parsed == null) {
+            return null;
+        }
+        if (parsed instanceof List<?> list && list.stream().allMatch(Map.class::isInstance)) {
+            return (List<Map<String, Object>>) parsed;
+        }
+        throw wrongShape(name, "a list of maps", parsed);
+    }
+
+    private static IllegalStateException wrongShape(String name, String expected, Object got) {
+        return new IllegalStateException("The order variable " + name + " must be a JSON string or " + expected
+                + ", got " + got.getClass().getSimpleName());
+    }
+
+    /** A number of an order line, given as a number or as text; the message names the key and the line, no value. */
+    private static BigDecimal number(Map<String, Object> line, String key, int index) {
+        Object value = line.get(key);
+        if (value == null) {
+            throw new IllegalStateException("Order line " + index + " has no '" + key + "'");
+        }
+        try {
+            return new BigDecimal(value.toString().strip());
+        } catch (NumberFormatException e) {
+            throw new IllegalStateException("Order line " + index + " has a '" + key + "' that is not a number");
+        }
     }
 
     private static String requiredDate(DelegateExecution execution, String name) {
