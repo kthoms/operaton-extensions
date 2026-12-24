@@ -68,6 +68,12 @@ import software.amazon.awssdk.services.kinesis.model.ShardIteratorType;
  * end was recorded, starts at the oldest record ({@code TRIM_HORIZON}) so that none is missed; closed shards that exist
  * at the first start without a checkpoint are not read under {@code LATEST}.
  *
+ * <p><b>Start position.</b> Under {@code LATEST} the start time of a shard (the node's clock minus
+ * {@link InboundSubscription#clockSkewMargin()}) is stored as a start marker in the checkpoint store before the first
+ * read, so an iterator built again before any record was handled (on this node or on the node that takes the shard
+ * over) reads {@code AT_TIMESTAMP} from it and does not skip what arrived in between. A closed shard with such a marker
+ * is read to its end.
+ *
  * <p>Thread-safety: the shard state is confined to the consumer thread; {@link #start()} and {@link #close()} may be
  * called from any thread, the counters are atomic.
  */
@@ -289,12 +295,13 @@ public final class KinesisProcessConsumer implements AutoCloseable {
         }
     }
 
-    /** One pass over the shards; returns whether another pass is useful at once. */
+    /** The Kinesis client: the one of the connection, or the test's client in front of it. */
     private software.amazon.awssdk.services.kinesis.KinesisClient kinesis() {
         var override = kinesisOverride;
         return override != null ? override : connection.kinesis();
     }
 
+    /** One pass over the shards; returns whether another pass is useful at once. */
     private boolean round() {
         long now = System.nanoTime();
         if (now - lastRefresh >= subscription.shardRefreshInterval().toNanos()) {
@@ -465,8 +472,15 @@ public final class KinesisProcessConsumer implements AutoCloseable {
             }
             shard.owned = true;
             shard.leaseRenewedAt = now;
+            shard.renewRetryAt = 0;
             shard.checkpoint = acquisition.checkpoint();
-            shard.lastHandled = acquisition.checkpoint();
+            shard.lastHandled =
+                    CheckpointStore.isSequenceNumber(acquisition.checkpoint()) ? acquisition.checkpoint() : null;
+            Instant storedStart = CheckpointStore.startOf(acquisition.checkpoint());
+            if (storedStart != null) {
+                // a LATEST shard on which no record was handled yet: read from its stored start time
+                shard.startedAt = storedStart;
+            }
             shard.iterator = null;
             shard.pendingCheckpoint = null;
             if (CheckpointStore.SHARD_END.equals(shard.checkpoint)) {
@@ -548,6 +562,11 @@ public final class KinesisProcessConsumer implements AutoCloseable {
                         + " node stops reading it",
                 subscription.name(),
                 shard.id);
+        dropLease(shard);
+    }
+
+    /** Forgets the lease and everything that only its owner may do (the iterator, a pending checkpoint). */
+    private void dropLease(ShardState shard) {
         shard.owned = false;
         shard.iterator = null;
         shard.pendingCheckpoint = null;
@@ -576,6 +595,9 @@ public final class KinesisProcessConsumer implements AutoCloseable {
         try {
             if (shard.iterator == null) {
                 shard.iterator = iteratorFor(shard);
+                if (shard.iterator == null) {
+                    return false;
+                }
             }
             response = kinesis()
                     .getRecords(GetRecordsRequest.builder()
@@ -619,7 +641,7 @@ public final class KinesisProcessConsumer implements AutoCloseable {
                         record.sequenceNumber());
                 continue;
             }
-            if (!renewIfDue(shard)) {
+            if (!renewIfDue(shard, lastDone)) {
                 // the lease is gone: another node reads the shard now, and the checkpoint would be refused
                 return false;
             }
@@ -656,31 +678,62 @@ public final class KinesisProcessConsumer implements AutoCloseable {
     }
 
     /**
-     * Renews the lease when a third of it has passed, so that a long batch does not outlast it.
+     * Renews the lease when a third of it has passed, so that a long batch does not outlast it. A renewal that fails
+     * (the store cannot be reached) is tried again after a short wait; once two thirds of the lease passed without a
+     * renewal the lease may run out while the next record is in the engine, and another node may take the shard and
+     * read the same records: the shard is given up (no more records are handed to the engine) after one attempt to
+     * store the checkpoint of the records handled so far.
      *
-     * @return {@code false} when the lease was lost (the shard is given up)
+     * @param lastDone the last record of this batch that was handed to the engine, {@code null} when none
+     * @return {@code false} when the lease was lost or given up (the batch stops)
      */
-    private boolean renewIfDue(ShardState shard) {
+    private boolean renewIfDue(ShardState shard, String lastDone) {
         long now = System.nanoTime();
         Duration lease = subscription.leaseDuration();
-        if (now - shard.leaseRenewedAt < lease.toNanos() / 3) {
+        long sinceRenewal = now - shard.leaseRenewedAt;
+        if (sinceRenewal < lease.toNanos() / 3) {
             return true;
         }
-        try {
-            if (!store.renew(key(shard.id), owner, lease)) {
-                lose(shard);
-                return false;
+        if (now >= shard.renewRetryAt) {
+            try {
+                if (!store.renew(key(shard.id), owner, lease)) {
+                    lose(shard);
+                    return false;
+                }
+                shard.leaseRenewedAt = now;
+                shard.renewRetryAt = 0;
+                return true;
+            } catch (RuntimeException e) {
+                // not on every record while the store is down: each attempt is a blocking call
+                shard.renewRetryAt = now + Math.min(subscription.retryBackoff().toNanos(), lease.toNanos() / 6);
+                LOG.warn(
+                        "Kinesis subscription '{}': renewing the lease of shard {} failed: {}",
+                        subscription.name(),
+                        shard.id,
+                        safe(e));
             }
-            shard.leaseRenewedAt = now;
-        } catch (RuntimeException e) {
-            // the store is unreachable: go on, the next record tries again; a lost lease shows at the checkpoint
-            LOG.warn(
-                    "Kinesis subscription '{}': renewing the lease of shard {} failed: {}",
-                    subscription.name(),
-                    shard.id,
-                    safe(e));
         }
-        return true;
+        if (sinceRenewal < lease.toNanos() * 2 / 3) {
+            return true;
+        }
+        if (lastDone != null && writeCheckpoint(shard, lastDone)) {
+            // the checkpoint write extends the lease as well
+            return true;
+        }
+        if (!shard.owned) {
+            // the checkpoint was refused: the lease belongs to another node (logged by lose)
+            return false;
+        }
+        LOG.error(
+                "Kinesis subscription '{}': the lease of shard {} was not renewed for {} ms (lease-duration {}); this"
+                        + " node stops handing its records to the engine and gives the shard up, it tries to take it"
+                        + " again after the lease duration",
+                subscription.name(),
+                shard.id,
+                TimeUnit.NANOSECONDS.toMillis(sinceRenewal),
+                lease);
+        dropLease(shard);
+        return false;
     }
 
     /** Whether the sequence number is not after the last handled record (both are decimal numbers up to 129 digits). */
@@ -699,8 +752,12 @@ public final class KinesisProcessConsumer implements AutoCloseable {
     /**
      * The iterator of a shard, from the first position that is known: after the last handled record, at the blocked
      * record, the oldest record (EARLIEST, a child of a finished parent, a shard that appeared later) and for LATEST
-     * from the moment of the first iterator (a timestamp, taken before the first call, so that an iterator built
-     * again later does not skip what arrived in between).
+     * from its start time. The start time is fixed before the first {@code LATEST} iterator (the node's clock minus the
+     * clock-skew margin) and stored as the start marker before anything is read; every later iterator of the shard
+     * (a rebuild here, or the node that takes the shard over) reads {@code AT_TIMESTAMP} from it, so nothing that
+     * arrived in between is skipped.
+     *
+     * @return {@code null} when the start marker could not be stored (the shard waits, see {@link #writeCheckpoint})
      */
     private String iteratorFor(ShardState shard) {
         GetShardIteratorRequest.Builder request = GetShardIteratorRequest.builder()
@@ -713,11 +770,20 @@ public final class KinesisProcessConsumer implements AutoCloseable {
             request.shardIteratorType(ShardIteratorType.AT_SEQUENCE_NUMBER).startingSequenceNumber(shard.blockedAt);
         } else if (shard.horizon || shard.appearedLater || subscription.startPosition() == StartPosition.EARLIEST) {
             request.shardIteratorType(ShardIteratorType.TRIM_HORIZON);
-        } else if (shard.startedAt != null) {
-            request.shardIteratorType(ShardIteratorType.AT_TIMESTAMP).timestamp(shard.startedAt);
         } else {
-            shard.startedAt = Instant.now();
-            request.shardIteratorType(ShardIteratorType.LATEST);
+            boolean first = shard.startedAt == null;
+            if (first) {
+                shard.startedAt = Instant.now().minus(subscription.clockSkewMargin());
+            }
+            String marker = CheckpointStore.startMarker(shard.startedAt);
+            if (!marker.equals(shard.checkpoint) && !writeCheckpoint(shard, marker)) {
+                return null;
+            }
+            if (first) {
+                request.shardIteratorType(ShardIteratorType.LATEST);
+            } else {
+                request.shardIteratorType(ShardIteratorType.AT_TIMESTAMP).timestamp(shard.startedAt);
+            }
         }
         GetShardIteratorRequest built = request.build();
         LOG.info(
@@ -913,12 +979,15 @@ public final class KinesisProcessConsumer implements AutoCloseable {
         String lastHandled;
         /** The first record that was not handled, when the shard is blocked and nothing was handled yet. */
         String blockedAt;
-        /** The moment of the first LATEST iterator. */
+        /** The start time of a LATEST shard (stored as the start marker), {@code null} before the first iterator. */
         Instant startedAt;
 
         String pendingCheckpoint;
         String iterator;
         long leaseRenewedAt;
+        /** No renewal is tried before this moment after a failed one ({@link System#nanoTime()}). */
+        long renewRetryAt;
+
         long nextAcquireAt;
         long retryAt;
         int attempts;

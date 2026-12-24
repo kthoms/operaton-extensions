@@ -162,6 +162,7 @@ class AwsKinesisAutoConfigurationTest {
                         s + "deduplicate=false",
                         s + "lease-duration=20s",
                         s + "shard-refresh-interval=30s",
+                        s + "clock-skew-margin=90s",
                         s + "max-shards=10")
                 .run(context -> {
                     assertThat(context).hasNotFailed();
@@ -179,6 +180,7 @@ class AwsKinesisAutoConfigurationTest {
                     assertThat(subscription.deduplicate()).isFalse();
                     assertThat(subscription.leaseDuration()).isEqualTo(java.time.Duration.ofSeconds(20));
                     assertThat(subscription.maxShards()).isEqualTo(10);
+                    assertThat(subscription.clockSkewMargin()).isEqualTo(java.time.Duration.ofSeconds(90));
                     assertThat(subscription.onFailure().name()).isEqualTo("SKIP");
                     assertThat(subscription.startPosition().name()).isEqualTo("EARLIEST");
                 });

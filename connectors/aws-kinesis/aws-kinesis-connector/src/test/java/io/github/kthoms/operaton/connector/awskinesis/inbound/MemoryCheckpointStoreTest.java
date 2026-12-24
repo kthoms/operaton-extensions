@@ -61,4 +61,37 @@ class MemoryCheckpointStoreTest {
         store.release("s#a", "n2");
         assertThat(store.tryAcquire("s#a", "n2", LEASE).acquired()).isFalse();
     }
+
+    @Test
+    void aStartMarkerIsKeptAndHandedToTheNextOwnerUntilARecordCheckpointReplacesIt() {
+        String marker = CheckpointStore.startMarker(java.time.Instant.ofEpochMilli(1_700_000_000_123L));
+        store.tryAcquire("s#a", "n1", LEASE);
+        assertThat(store.checkpoint("s#a", "n1", marker, LEASE)).isTrue();
+        store.release("s#a", "n1");
+
+        CheckpointStore.Acquisition next = store.tryAcquire("s#a", "n2", LEASE);
+        assertThat(next.checkpoint()).isEqualTo(marker);
+        assertThat(CheckpointStore.startOf(next.checkpoint()))
+                .isEqualTo(java.time.Instant.ofEpochMilli(1_700_000_000_123L));
+        assertThat(CheckpointStore.isSequenceNumber(next.checkpoint())).isFalse();
+
+        assertThat(store.checkpoint("s#a", "n2", "49590338271490256608559692538361571095921575989136588898", LEASE))
+                .isTrue();
+        assertThat(CheckpointStore.startOf(store.read("s#a"))).isNull();
+        assertThat(CheckpointStore.isSequenceNumber(store.read("s#a"))).isTrue();
+    }
+
+    @Test
+    void aDamagedStartMarkerFailsLoudlyInsteadOfGuessingAPosition() {
+        for (String damaged : new String[] {"AT_TIMESTAMP:", "AT_TIMESTAMP:12x", "AT_TIMESTAMP:1234567890123456789"}) {
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> CheckpointStore.startOf(damaged))
+                    .isInstanceOf(io.github.kthoms.operaton.connector.awskinesis.AwsKinesisException.class)
+                    .hasMessageContaining("damaged");
+        }
+        assertThat(CheckpointStore.startOf(null)).isNull();
+        assertThat(CheckpointStore.startOf(CheckpointStore.SHARD_END)).isNull();
+        assertThat(CheckpointStore.startOf("4711")).isNull();
+        assertThat(CheckpointStore.isSequenceNumber(CheckpointStore.SHARD_END)).isFalse();
+        assertThat(CheckpointStore.isSequenceNumber(null)).isFalse();
+    }
 }

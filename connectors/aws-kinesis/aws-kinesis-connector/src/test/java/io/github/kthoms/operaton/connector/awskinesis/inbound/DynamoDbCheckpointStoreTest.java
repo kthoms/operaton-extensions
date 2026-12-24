@@ -92,4 +92,20 @@ class DynamoDbCheckpointStoreTest {
 
         assertThat(store.tryAcquire(key, "node-c", LEASE).acquired()).isFalse();
     }
+
+    @Test
+    void aStartMarkerIsStoredAndHandedToTheNodeThatTakesTheShardOver() {
+        java.time.Instant start = java.time.Instant.ofEpochMilli(1_700_000_000_456L);
+        store.tryAcquire(key, "node-a", LEASE);
+        assertThat(store.checkpoint(key, "node-a", CheckpointStore.startMarker(start), LEASE))
+                .isTrue();
+        store.release(key, "node-a");
+
+        DynamoDbCheckpointStore other = new DynamoDbCheckpointStore(LocalStackSupport.dynamo(), table, false, now::get);
+        CheckpointStore.Acquisition taken = other.tryAcquire(key, "node-b", LEASE);
+
+        assertThat(taken.acquired()).isTrue();
+        assertThat(CheckpointStore.startOf(taken.checkpoint())).isEqualTo(start);
+        assertThat(CheckpointStore.startOf(other.read(key))).isEqualTo(start);
+    }
 }

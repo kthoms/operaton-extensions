@@ -32,7 +32,8 @@ import software.amazon.awssdk.services.dynamodb.model.UpdateItemResponse;
 /**
  * A {@link CheckpointStore} in a DynamoDB table with the partition key {@value #KEY_ATTRIBUTE} (string). Each shard is
  * one item with the attributes {@code leaseOwner}, {@code leaseExpiresAt} (epoch milliseconds of the owner's clock) and
- * {@code checkpoint}. Every write is a conditional update, so two nodes can never both own a lease; the expiry is
+ * {@code checkpoint} (a sequence number, the end marker or the start marker of a {@code LATEST} shard, see
+ * {@link CheckpointStore}). Every write is a conditional update, so two nodes can never both own a lease; the expiry is
  * compared with the clock of the node that asks, so the clocks of the nodes must agree within a fraction of the lease
  * duration. Thread-safe (the DynamoDB client is).
  */

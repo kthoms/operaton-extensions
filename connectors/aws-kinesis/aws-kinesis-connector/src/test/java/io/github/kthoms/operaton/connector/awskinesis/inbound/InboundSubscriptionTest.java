@@ -56,6 +56,18 @@ class InboundSubscriptionTest {
     }
 
     @Test
+    void clockSkewMarginIsBoundedAndDefaultsToFiveMinutes() {
+        assertThat(base().build().clockSkewMargin()).isEqualTo(Duration.ofMinutes(5));
+        assertThat(base().clockSkewMargin(Duration.ZERO).build().clockSkewMargin())
+                .isEqualTo(Duration.ZERO);
+        assertThat(base().clockSkewMargin(Duration.ofHours(1)).build().clockSkewMargin())
+                .isEqualTo(Duration.ofHours(1));
+        rejects(b -> b.clockSkewMargin(Duration.ofMillis(-1)), "clockSkewMargin");
+        rejects(b -> b.clockSkewMargin(Duration.ofHours(1).plusMillis(1)), "clockSkewMargin");
+        rejects(b -> b.clockSkewMargin(null), "clockSkewMargin");
+    }
+
+    @Test
     void leaseMustCoverThreePollIntervals() {
         assertThat(base().pollInterval(Duration.ofSeconds(2))
                         .leaseDuration(Duration.ofSeconds(6))

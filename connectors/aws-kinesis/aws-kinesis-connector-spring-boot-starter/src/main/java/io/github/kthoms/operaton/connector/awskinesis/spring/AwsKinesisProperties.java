@@ -252,6 +252,9 @@ public class AwsKinesisProperties {
         /** How often the shard list is read again (resharding), 1 s to 1 h. */
         private Duration shardRefreshInterval = InboundSubscription.DEFAULT_SHARD_REFRESH_INTERVAL;
 
+        /** How far before the node's clock the start time of a LATEST shard is put, 0 to 1 h. */
+        private Duration clockSkewMargin = InboundSubscription.DEFAULT_CLOCK_SKEW_MARGIN;
+
         /** The most shards of the stream the consumer accepts, 1 to 1000. */
         private int maxShards = InboundSubscription.DEFAULT_MAX_SHARDS;
 
@@ -439,6 +442,14 @@ public class AwsKinesisProperties {
             this.shardRefreshInterval = shardRefreshInterval;
         }
 
+        public Duration getClockSkewMargin() {
+            return clockSkewMargin;
+        }
+
+        public void setClockSkewMargin(Duration clockSkewMargin) {
+            this.clockSkewMargin = clockSkewMargin;
+        }
+
         public int getMaxShards() {
             return maxShards;
         }
@@ -468,6 +479,7 @@ public class AwsKinesisProperties {
                 "deduplicate",
                 "leaseDuration",
                 "shardRefreshInterval",
+                "clockSkewMargin",
                 "maxShards");
 
         InboundSubscription toSubscription() {
@@ -506,6 +518,7 @@ public class AwsKinesisProperties {
                     .deduplicate(deduplicate)
                     .leaseDuration(leaseDuration)
                     .shardRefreshInterval(shardRefreshInterval)
+                    .clockSkewMargin(clockSkewMargin)
                     .maxShards(maxShards)
                     .build();
         }

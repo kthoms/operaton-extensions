@@ -62,6 +62,15 @@ class InboundTest {
 
     private KinesisProcessConsumer start(
             InboundSubscription subscription, CheckpointStore store, AwsConnectionRegistry registry) {
+        return start(subscription, store, registry, null);
+    }
+
+    /** Starts a consumer whose Kinesis calls go through {@code client} (a recording proxy) from its first call on. */
+    private KinesisProcessConsumer start(
+            InboundSubscription subscription,
+            CheckpointStore store,
+            AwsConnectionRegistry registry,
+            software.amazon.awssdk.services.kinesis.KinesisClient client) {
         KinesisProcessConsumer consumer = KinesisProcessConsumer.create(
                 subscription,
                 registry.connection("aws"),
@@ -72,8 +81,45 @@ class InboundTest {
                 Duration.ofSeconds(10),
                 store);
         consumers.add(consumer);
+        consumer.kinesisOverride = client;
         consumer.start();
         return consumer;
+    }
+
+    /**
+     * The real client of the connection, with every requested shard iterator type recorded (in call order). When
+     * {@code onFirstGetRecords} is given, the first GetRecords call runs it and then fails as an AWS 500 would.
+     */
+    private static software.amazon.awssdk.services.kinesis.KinesisClient recording(
+            AwsConnectionRegistry registry, List<String> iteratorTypes, Runnable onFirstGetRecords) {
+        var real = registry.connection("aws").kinesis();
+        java.util.concurrent.atomic.AtomicBoolean failed = new java.util.concurrent.atomic.AtomicBoolean();
+        return (software.amazon.awssdk.services.kinesis.KinesisClient) java.lang.reflect.Proxy.newProxyInstance(
+                InboundTest.class.getClassLoader(),
+                new Class<?>[] {software.amazon.awssdk.services.kinesis.KinesisClient.class},
+                (proxy, method, args) -> {
+                    if (method.getName().equals("getShardIterator")
+                            && args != null
+                            && args[0]
+                                    instanceof
+                                    software.amazon.awssdk.services.kinesis.model.GetShardIteratorRequest request) {
+                        iteratorTypes.add(request.shardIteratorTypeAsString());
+                    }
+                    if (method.getName().equals("getRecords")
+                            && onFirstGetRecords != null
+                            && failed.compareAndSet(false, true)) {
+                        onFirstGetRecords.run();
+                        throw software.amazon.awssdk.services.kinesis.model.KinesisException.builder()
+                                .statusCode(500)
+                                .message("failed-by-test")
+                                .build();
+                    }
+                    try {
+                        return method.invoke(real, args);
+                    } catch (java.lang.reflect.InvocationTargetException e) {
+                        throw e.getCause();
+                    }
+                });
     }
 
     /** A second node: another registry with its own worker id and the same checkpoint table. */
@@ -203,10 +249,15 @@ class InboundTest {
         // about one run in six a record written before the iterator was made comes back anyway, see the README), so
         // this test asserts what the connector controls: it reads from the start on, and reads each new record once.
         String stream = LocalStackSupport.createStream("latest", 1);
-        KinesisProcessConsumer consumer = start(orders(stream)
-                .startPosition(StartPosition.LATEST)
-                .deduplicate(false)
-                .build());
+        List<String> iteratorTypes = java.util.Collections.synchronizedList(new ArrayList<>());
+        KinesisProcessConsumer consumer = start(
+                orders(stream)
+                        .startPosition(StartPosition.LATEST)
+                        .deduplicate(false)
+                        .build(),
+                null,
+                PLUGIN.getRegistry(),
+                recording(PLUGIN.getRegistry(), iteratorTypes, null));
         // the consumer has its LATEST iterator once it has read the shard for the first time
         await().atMost(Duration.ofSeconds(30)).until(() -> consumer.pollCount() >= 1);
         LocalStackSupport.put(stream, "k", order("new-1"));
@@ -216,6 +267,117 @@ class InboundTest {
         assertThat(instances("new-1")).isEqualTo(1);
         assertThat(instances("new-2")).isEqualTo(1);
         assertThat(consumer.handledCount()).isEqualTo(2);
+        // the part the connector decides: the first and only iterator of the shard is LATEST (not TRIM_HORIZON)
+        assertThat(iteratorTypes).containsExactly("LATEST");
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/wait-task.bpmn")
+    void aLatestIteratorBuiltAgainBeforeAnyRecordReadsFromTheStoredStartTime() {
+        String stream = LocalStackSupport.createStream("latestrebuild", 1);
+        List<String> iteratorTypes = java.util.Collections.synchronizedList(new ArrayList<>());
+        // the first read fails after a record was put behind the LATEST iterator: a rebuild that resolved LATEST again
+        // would never see it
+        KinesisProcessConsumer consumer = start(
+                orders(stream).startPosition(StartPosition.LATEST).build(),
+                null,
+                PLUGIN.getRegistry(),
+                recording(
+                        PLUGIN.getRegistry(), iteratorTypes, () -> LocalStackSupport.put(stream, "k", order("rb-1"))));
+
+        await().atMost(Duration.ofSeconds(30)).until(() -> instances("rb-1") == 1);
+        assertThat(iteratorTypes).containsExactly("LATEST", "AT_TIMESTAMP");
+        assertThat(consumer.handledCount()).isEqualTo(1);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/wait-task.bpmn")
+    void theStartTimeOfALatestShardIsStoredBeforeTheFirstReadMinusTheClockSkewMargin() {
+        String stream = LocalStackSupport.createStream("latestmarker", 1);
+        MemoryCheckpointStore store = new MemoryCheckpointStore();
+        Duration margin = Duration.ofMinutes(2);
+        java.time.Instant before = java.time.Instant.now();
+        KinesisProcessConsumer consumer = start(
+                orders(stream)
+                        .startPosition(StartPosition.LATEST)
+                        .clockSkewMargin(margin)
+                        .build(),
+                store,
+                PLUGIN.getRegistry());
+        await().atMost(Duration.ofSeconds(30)).until(() -> consumer.pollCount() >= 1);
+        java.time.Instant after = java.time.Instant.now();
+
+        String shardId = LocalStackSupport.kinesis()
+                .listShards(b -> b.streamName(stream))
+                .shards()
+                .get(0)
+                .shardId();
+        java.time.Instant stored = CheckpointStore.startOf(store.read("orders#" + stream + "#" + shardId));
+        assertThat(stored)
+                .as("the start time lies the margin before the node's clock at the first read")
+                .isBetween(before.minus(margin).truncatedTo(java.time.temporal.ChronoUnit.MILLIS), after.minus(margin));
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/wait-task.bpmn")
+    void aNodeThatTakesOverAQuietLatestShardReadsTheRecordsWrittenDuringTheHandover() {
+        String stream = LocalStackSupport.createStream("handover", 1);
+        // both nodes on the DynamoDB checkpoint table of the connection
+        KinesisProcessConsumer a =
+                start(orders(stream).startPosition(StartPosition.LATEST).build());
+        await().atMost(Duration.ofSeconds(30)).until(() -> a.pollCount() >= 1);
+        // a rolling deploy: node A stops before any record arrived (no checkpoint of a record)
+        a.close();
+        LocalStackSupport.put(stream, "k", order("ho-1"));
+
+        List<String> iteratorTypes = java.util.Collections.synchronizedList(new ArrayList<>());
+        AwsConnectionRegistry nodeB = secondNode("node-b-handover");
+        KinesisProcessConsumer b = start(
+                orders(stream).startPosition(StartPosition.LATEST).build(),
+                null,
+                nodeB,
+                recording(nodeB, iteratorTypes, null));
+
+        await().atMost(Duration.ofSeconds(30)).until(() -> instances("ho-1") == 1);
+        assertThat(b.handledCount()).isEqualTo(1);
+        assertThat(iteratorTypes).containsExactly("AT_TIMESTAMP");
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/slow-start.bpmn")
+    void aNodeWhoseLeaseRenewalFailsStopsHandingRecordsToTheEngineAndGivesTheShardUp() {
+        String stream = LocalStackSupport.createStream("renewfail", 1);
+        for (int i = 0; i < 6; i++) {
+            LocalStackSupport.put(stream, "k", order("rf-" + i));
+        }
+        // six records of 1.5 s in one batch, a lease of 5 s; the store goes down after the first record
+        DownStore store = new DownStore(new MemoryCheckpointStore());
+        KinesisProcessConsumer consumer = start(
+                orders(stream)
+                        .startProcess("slow-start")
+                        .leaseDuration(Duration.ofSeconds(5))
+                        .build(),
+                store,
+                PLUGIN.getRegistry());
+        try (LogCapture log = new LogCapture()) {
+            await().atMost(Duration.ofSeconds(30)).until(() -> consumer.handledCount() >= 1);
+            store.down = true;
+
+            await().atMost(Duration.ofSeconds(30)).until(() -> log.text().contains("gives the shard up"));
+            long handedOver = consumer.handledCount();
+            // without a lease another node may read the same records: no record goes to the engine any more
+            await().pollDelay(Duration.ofSeconds(4)).until(() -> true);
+            assertThat(consumer.handledCount()).isEqualTo(handedOver).isLessThan(6);
+            assertThat(consumer.ownedShards()).isEmpty();
+
+            // the store is back: the shard is taken again and every record ends with exactly one instance
+            store.down = false;
+            await().atMost(Duration.ofSeconds(60)).until(() -> allInstances() == 6);
+            await().pollDelay(Duration.ofSeconds(3)).until(() -> true);
+            for (int i = 0; i < 6; i++) {
+                assertThat(instances("rf-" + i)).isEqualTo(1);
+            }
+        }
     }
 
     @Test
@@ -292,6 +454,9 @@ class InboundTest {
         start(orders(stream).startPosition(StartPosition.LATEST).build());
 
         await().atMost(Duration.ofSeconds(60)).until(() -> allInstances() == 7);
+        // a child read twice would add an instance after the count first reached 7
+        await().pollDelay(Duration.ofSeconds(3)).until(() -> true);
+        assertThat(allInstances()).isEqualTo(7);
     }
 
     @Test
@@ -412,6 +577,58 @@ class InboundTest {
 
         @Override
         public String read(String key) {
+            return delegate.read(key);
+        }
+    }
+
+    /** A checkpoint store that cannot be reached while {@code down} is set (every call fails). */
+    private static final class DownStore implements CheckpointStore {
+        private final CheckpointStore delegate;
+        volatile boolean down;
+
+        DownStore(CheckpointStore delegate) {
+            this.delegate = delegate;
+        }
+
+        private void check() {
+            if (down) {
+                throw new io.github.kthoms.operaton.connector.awskinesis.AwsKinesisException(
+                        "the checkpoint store is down (test)");
+            }
+        }
+
+        @Override
+        public void prepare() {
+            delegate.prepare();
+        }
+
+        @Override
+        public Acquisition tryAcquire(String key, String owner, Duration leaseDuration) {
+            check();
+            return delegate.tryAcquire(key, owner, leaseDuration);
+        }
+
+        @Override
+        public boolean renew(String key, String owner, Duration leaseDuration) {
+            check();
+            return delegate.renew(key, owner, leaseDuration);
+        }
+
+        @Override
+        public boolean checkpoint(String key, String owner, String sequenceNumber, Duration leaseDuration) {
+            check();
+            return delegate.checkpoint(key, owner, sequenceNumber, leaseDuration);
+        }
+
+        @Override
+        public void release(String key, String owner) {
+            check();
+            delegate.release(key, owner);
+        }
+
+        @Override
+        public String read(String key) {
+            check();
             return delegate.read(key);
         }
     }

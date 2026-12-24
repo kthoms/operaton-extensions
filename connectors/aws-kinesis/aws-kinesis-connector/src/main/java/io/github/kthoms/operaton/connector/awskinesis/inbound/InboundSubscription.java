@@ -87,6 +87,15 @@ public final class InboundSubscription {
     /** The longest {@code shardRefreshInterval}: new shards after a resharding are read this late. */
     public static final Duration MAX_SHARD_REFRESH_INTERVAL = Duration.ofHours(1);
 
+    /**
+     * The default of {@code clockSkewMargin}: the start time of a {@code LATEST} shard is taken this much before the
+     * clock of the node, so that a node clock ahead of AWS by less than this loses no record.
+     */
+    public static final Duration DEFAULT_CLOCK_SKEW_MARGIN = Duration.ofMinutes(5);
+
+    /** The longest {@code clockSkewMargin}. */
+    public static final Duration MAX_CLOCK_SKEW_MARGIN = Duration.ofHours(1);
+
     /** The default of {@code maxShards}. */
     public static final int DEFAULT_MAX_SHARDS = 100;
 
@@ -116,6 +125,7 @@ public final class InboundSubscription {
     private final boolean deduplicate;
     private final Duration leaseDuration;
     private final Duration shardRefreshInterval;
+    private final Duration clockSkewMargin;
     private final int maxShards;
 
     private InboundSubscription(Builder b) {
@@ -256,6 +266,14 @@ public final class InboundSubscription {
                             + MAX_SHARD_REFRESH_INTERVAL + ", was " + b.shardRefreshInterval);
         }
         this.shardRefreshInterval = b.shardRefreshInterval;
+        if (b.clockSkewMargin == null
+                || b.clockSkewMargin.isNegative()
+                || b.clockSkewMargin.compareTo(MAX_CLOCK_SKEW_MARGIN) > 0) {
+            throw invalid(
+                    name,
+                    "clockSkewMargin must be between 0 and " + MAX_CLOCK_SKEW_MARGIN + ", was " + b.clockSkewMargin);
+        }
+        this.clockSkewMargin = b.clockSkewMargin;
         if (b.maxShards < 1 || b.maxShards > MAX_MAX_SHARDS) {
             throw invalid(name, "maxShards must be between 1 and " + MAX_MAX_SHARDS + ", was " + b.maxShards);
         }
@@ -415,6 +433,11 @@ public final class InboundSubscription {
         return maxShards;
     }
 
+    /** How far before the node's clock the start time of a {@code LATEST} shard is put (see the README). */
+    public Duration clockSkewMargin() {
+        return clockSkewMargin;
+    }
+
     @Override
     public String toString() {
         return "InboundSubscription[" + name + ": stream " + stream + " -> " + action
@@ -446,6 +469,7 @@ public final class InboundSubscription {
         private boolean deduplicate = true;
         private Duration leaseDuration = DEFAULT_LEASE_DURATION;
         private Duration shardRefreshInterval = DEFAULT_SHARD_REFRESH_INTERVAL;
+        private Duration clockSkewMargin = DEFAULT_CLOCK_SKEW_MARGIN;
         private int maxShards = DEFAULT_MAX_SHARDS;
 
         private Builder(String name) {
@@ -605,6 +629,18 @@ public final class InboundSubscription {
         /** How often the shard list is read again (resharding), 1 second to 1 hour, default 60 seconds. */
         public Builder shardRefreshInterval(Duration shardRefreshInterval) {
             this.shardRefreshInterval = shardRefreshInterval;
+            return this;
+        }
+
+        /**
+         * How far before the node's clock the start time of a {@code LATEST} shard is put, 0 to 1 hour, default 5
+         * minutes. The start time is stored with the checkpoint and used when the iterator is built again before any
+         * record was handled (another node took the shard over, the read failed, the iterator expired); Kinesis
+         * compares it with its own arrival times. A larger margin hands records that arrived up to that long before
+         * the start to the engine in that case; a node clock ahead of AWS by more than the margin loses records.
+         */
+        public Builder clockSkewMargin(Duration clockSkewMargin) {
+            this.clockSkewMargin = clockSkewMargin;
             return this;
         }
 

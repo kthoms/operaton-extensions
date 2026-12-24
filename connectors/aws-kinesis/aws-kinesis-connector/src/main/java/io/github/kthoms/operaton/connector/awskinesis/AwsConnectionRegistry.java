@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.awskinesis;
 
+import io.github.kthoms.operaton.connector.awskinesis.internal.Closer;
 import io.github.kthoms.operaton.connector.awskinesis.internal.LongText;
 import io.github.kthoms.operaton.connector.awskinesis.outbound.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.awskinesis.outbound.DeliveryFailureHandler;
@@ -229,8 +230,12 @@ public final class AwsConnectionRegistry implements AutoCloseable {
         closeConnections();
     }
 
+    /** Closes every connection, also when one fails: the first failure is rethrown, the others are suppressed. */
     private void closeConnections() {
-        connections.values().forEach(AwsConnection::close);
-        connections.clear();
+        try {
+            Closer.closeAll("AWS connections", List.copyOf(connections.values()));
+        } finally {
+            connections.clear();
+        }
     }
 }

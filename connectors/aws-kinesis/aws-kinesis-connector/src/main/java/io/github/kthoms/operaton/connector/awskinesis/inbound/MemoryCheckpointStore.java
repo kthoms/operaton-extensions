@@ -11,7 +11,7 @@ import java.util.function.LongSupplier;
 
 /**
  * A {@link CheckpointStore} in the memory of this JVM: checkpoints are lost when the JVM stops and are not shared with
- * other nodes. For tests and trials of a single node; configure {@code checkpoint-store=MEMORY} to use it. Thread-safe.
+ * other nodes. The checkpoint (a sequence number, the end marker or a start marker) is kept as given. For tests and trials of a single node; configure {@code checkpoint-store=MEMORY} to use it. Thread-safe.
  */
 public final class MemoryCheckpointStore implements CheckpointStore {
 

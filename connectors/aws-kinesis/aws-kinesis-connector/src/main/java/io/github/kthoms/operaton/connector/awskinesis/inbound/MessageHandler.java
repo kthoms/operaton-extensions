@@ -153,32 +153,35 @@ class MessageHandler {
     void verifyEngine() {
         if (subscription.action() == InboundAction.CORRELATE_MESSAGE) {
             executionsOnly(runtimeService.createMessageCorrelation(subscription.messageName()));
+        } else if (subscription.deduplicate() && configuration != null && !historyKeepsVariables(configuration)) {
+            LOG.warn(
+                    "Kinesis subscription '{}': the engine keeps no variable history in its database (history level"
+                            + " none, or the default DB history event handler is off), so the duplicate check finds"
+                            + " running instances only: a record delivered again after its instance ended starts a"
+                            + " second one",
+                    subscription.name());
         }
     }
 
+    private static boolean historyKeepsVariables(ProcessEngineConfigurationImpl configuration) {
+        return configuration.isEnableDefaultDbHistoryEventHandler()
+                && configuration.getHistoryLevel() != null
+                && !"none".equals(configuration.getHistoryLevel().getName());
+    }
+
     /**
-     * Deduplication of the start routes: a record the consumer receives again (it crashed between the engine commit and
-     * the checkpoint, or a rebalance replayed it) must not start a second instance. The instance started for an event
-     * carries the record id as the variable {@value InboundSubscription#EVENT_ID_VARIABLE}; a record whose id is found on
-     * a running instance, or on a historic one while its history is kept, is dropped.
-     *
-     * @return {@code true} when the record is new and its id was added to the variables, {@code false} for a duplicate
-     */
-    /**
-     * Whether an instance with this event id exists, running or finished. At history level FULL the historic variable
-     * of a running instance exists as well, so one query answers; at a lower level the runtime variable is asked
-     * too (a second query, only then).
+     * Whether an instance with this event id exists, running or finished. The runtime variables are asked first (a
+     * running instance), then the historic ones (a finished instance). History is not trusted for running instances:
+     * with the default DB history handler switched off (for example by a plugin that sends history to Kafka) the
+     * history tables stay empty, and with history level NONE nothing is kept; in both cases only running instances are
+     * found, and a record redelivered after its instance ended starts a second one (the README states it).
      */
     private boolean duplicate(String id) {
-        boolean historyHasRunning = configuration != null
-                && configuration.getHistoryLevel() != null
-                && "full".equals(configuration.getHistoryLevel().getName());
-        if (!historyHasRunning
-                && runtimeService
-                                .createVariableInstanceQuery()
-                                .variableValueEquals(InboundSubscription.EVENT_ID_VARIABLE, id)
-                                .count()
-                        > 0) {
+        if (runtimeService
+                        .createVariableInstanceQuery()
+                        .variableValueEquals(InboundSubscription.EVENT_ID_VARIABLE, id)
+                        .count()
+                > 0) {
             return true;
         }
         return historyService
@@ -188,6 +191,14 @@ class MessageHandler {
                 > 0;
     }
 
+    /**
+     * Deduplication of the start routes: a record the consumer receives again (it crashed between the engine commit and
+     * the checkpoint, or another node took the shard over) must not start a second instance. The instance started for
+     * an event carries the record id as the variable {@value InboundSubscription#EVENT_ID_VARIABLE}; a record whose id
+     * is found on a running instance, or on a historic one while its history is kept, is dropped.
+     *
+     * @return {@code true} when the record is new and its id was added to the variables, {@code false} for a duplicate
+     */
     private boolean markOrDrop(InboundMessage message, Map<String, Object> variables) {
         if (!subscription.deduplicate()) {
             return true;
