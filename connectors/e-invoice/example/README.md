@@ -47,6 +47,22 @@ The instance waits at `Approve invoice` for the group `accounting`. Remove the `
 
 `outgoing-invoice` starts with the variables `orderNumber`, `invoiceDate`, `dueDate`, `customer` (a map with the buyer's party keys and `buyerReference`) and `orderLines` (a list of maps with `product`, `quantity`, `price`, `vatRate`); the result is `invoiceFile`, `GET /engine-rest/process-instance/{id}/variables/invoiceFile/data`: an XRechnung XML when `customer` has a `buyerReference`, otherwise a PDF whose embedded XML reads back with `PARSE`. `dueDate` is optional in the connector only together with payment terms: an order without a due date fails with the rule `BR-CO-25`.
 
+Over REST give `customer` and `orderLines` as JSON strings (type `String`); from Java a map and a list work as well:
+
+```bash
+curl -H 'Content-Type: application/json' \
+  http://localhost:8080/engine-rest/process-definition/key/outgoing-invoice/start \
+  -d '{"variables": {
+        "orderNumber": {"value": "2026-0815", "type": "String"},
+        "invoiceDate": {"value": "2026-03-15", "type": "String"},
+        "dueDate": {"value": "2026-04-14", "type": "String"},
+        "customer": {"type": "String", "value": "{\"name\": \"Stadtverwaltung Beispielstadt\", \"street\": \"Rathausplatz 2\", \"postalCode\": \"10115\", \"city\": \"Berlin\", \"country\": \"DE\", \"endpointId\": \"rechnung@beispielstadt.example\", \"buyerReference\": \"04011000-12345-34\"}"},
+        "orderLines": {"type": "String", "value": "[{\"product\": \"Consulting day\", \"quantity\": \"3\", \"price\": \"1000.00\", \"vatRate\": \"19\"}]"}
+      }}'
+```
+
+The instance waits at `Send invoice to customer`; with the `buyerReference` above `invoiceFile` is an XRechnung XML, without it a ZUGFeRD PDF.
+
 ## How it works
 
 | Where | What |

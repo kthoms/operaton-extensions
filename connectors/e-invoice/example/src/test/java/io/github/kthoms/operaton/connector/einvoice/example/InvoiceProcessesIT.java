@@ -217,6 +217,42 @@ class InvoiceProcessesIT {
     }
 
     @Test
+    void anOrderGivenAsJsonStringsLikeOverRestBecomesAnXRechnung() {
+        var variables = Variables.createVariables()
+                .putValue("orderNumber", "2026-0816")
+                .putValue("invoiceDate", "2026-03-15")
+                .putValue("dueDate", "2026-04-14")
+                .putValue(
+                        "customer",
+                        "{\"name\": \"Stadtverwaltung Beispielstadt\", \"street\": \"Rathausplatz 2\", \"postalCode\": \"10115\", \"city\": \"Berlin\", \"country\": \"DE\", \"endpointId\": \"rechnung@beispielstadt.example\", \"buyerReference\": \"04011000-12345-34\"}")
+                .putValue(
+                        "orderLines",
+                        "[{\"product\": \"Consulting day\", \"quantity\": \"3\", \"price\": \"1000.00\", \"vatRate\": \"19\"}]");
+
+        String instance = runtimeService
+                .startProcessInstanceByKey("outgoing-invoice", variables)
+                .getId();
+
+        FileValue xml = runtimeService.getVariableTyped(instance, "invoiceFile");
+        assertThat(xml.getFilename()).isEqualTo("RE-2026-0816.xml");
+        assertThat(task(instance).getName()).isEqualTo("Send invoice to customer");
+    }
+
+    @Test
+    void anOrderVariableThatIsAStringButNotJsonFailsNamingTheVariableNotItsValue() {
+        var variables = Variables.createVariables()
+                .putValue("orderNumber", "2026-0817")
+                .putValue("invoiceDate", "2026-03-15")
+                .putValue("dueDate", "2026-04-14")
+                .putValue("customer", "not json at all, secret-ish")
+                .putValue("orderLines", "[]");
+
+        assertThatThrownBy(() -> runtimeService.startProcessInstanceByKey("outgoing-invoice", variables))
+                .hasMessageContaining("The order variable customer is a string that is not JSON")
+                .satisfies(e -> assertThat(e.getMessage()).doesNotContain("secret-ish"));
+    }
+
+    @Test
     void anOrderWithoutADueDateFailsNamingTheRuleInsteadOfWritingTheTextNull() {
         // no due date and no payment terms: BR-CO-25 of the connector, not a date error about the text "null"
         assertThatThrownBy(() -> startOutgoing(customer(true), null))

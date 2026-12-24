@@ -4,6 +4,9 @@
  */
 package io.github.kthoms.operaton.connector.einvoice.example;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -21,11 +24,11 @@ import org.springframework.stereotype.Component;
 public class BillingData implements JavaDelegate {
 
     @Override
-    @SuppressWarnings("unchecked")
     public void execute(DelegateExecution execution) {
         String orderNumber = (String) execution.getVariable("orderNumber");
-        Map<String, Object> customer = (Map<String, Object>) execution.getVariable("customer");
-        List<Map<String, Object>> orderLines = (List<Map<String, Object>>) execution.getVariable("orderLines");
+        Map<String, Object> customer = json(execution.getVariable("customer"), new TypeReference<>() {}, "customer");
+        List<Map<String, Object>> orderLines =
+                json(execution.getVariable("orderLines"), new TypeReference<>() {}, "orderLines");
         if (orderNumber == null || customer == null || orderLines == null) {
             throw new IllegalStateException("The order needs the variables orderNumber, customer and orderLines");
         }
@@ -58,6 +61,26 @@ public class BillingData implements JavaDelegate {
         invoice.put("payment", Map.of("iban", "DE02120300000000202051", "accountName", "Muster Software GmbH"));
         invoice.put("lines", lines);
         execution.setVariable("invoiceData", invoice);
+    }
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    /**
+     * An order variable as a map or list, or as a JSON string: started over REST the variable is easiest to give as
+     * a JSON string (type {@code String}), started from Java it is a map or a list. Anything else, or JSON that does
+     * not have the shape, fails naming the variable and never quoting its value.
+     */
+    @SuppressWarnings("unchecked")
+    private static <T> T json(Object value, TypeReference<T> type, String name) {
+        if (value instanceof String text) {
+            try {
+                return JSON.readValue(text, type);
+            } catch (JsonProcessingException e) {
+                throw new IllegalStateException(
+                        "The order variable " + name + " is a string that is not JSON of the expected shape");
+            }
+        }
+        return (T) value;
     }
 
     private static String requiredDate(DelegateExecution execution, String name) {

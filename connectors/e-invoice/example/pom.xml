@@ -15,7 +15,7 @@
   <!-- Runnable example of the extension. Never released. See docs/conventions/examples.md -->
   <artifactId>e-invoice-connector-example</artifactId>
   <packaging>jar</packaging>
-  <name>Operaton E-Invoice - Example</name>
+  <name>Operaton E-Invoice connector - Example</name>
 
   <properties>
     <maven.deploy.skip>true</maven.deploy.skip>
@@ -53,6 +53,10 @@
     <dependency>
       <groupId>org.operaton.bpm.springboot</groupId>
       <artifactId>operaton-bpm-spring-boot-starter-rest</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
