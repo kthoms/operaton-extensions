@@ -366,10 +366,17 @@ class BatchVerificationTest {
 
         RecordingHandler second = new RecordingHandler(handled);
         MapsProbe probe = new MapsProbe();
-        ProcessEngine secondEngine = BatchEngines.start("batch-second", jdbcUrl, true, probe, second);
+        // The executor starts after buildProcessEngine() returns, as Operaton's Spring Boot starter does. With
+        // jobExecutorActivate=true, ProcessEngineImpl's constructor starts the executor before buildProcessEngine()
+        // assigns the configuration's processEngine field; a job already due (the seed job persisted above) can run in
+        // that window, and StringUtil.toByteArray fails on the null engine in Operaton's own code as well (also in its
+        // failed-job listener, so the job stays locked for the whole lock time). That race is the engine's, on every
+        // minor and without the bridge.
+        ProcessEngine secondEngine = BatchEngines.start("batch-second", jdbcUrl, false, probe, second);
         engines.add(secondEngine);
         assertThat(probe.inBatchHandlers).isTrue();
         assertThat(probe.inJobHandlers).isTrue();
+        startExecutor(secondEngine);
 
         awaitNoJobLeft(secondEngine);
         assertThat(handled).hasSize(10);
