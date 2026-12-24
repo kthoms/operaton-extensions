@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.connector.ftp;
 
 import java.io.IOException;
 import java.net.Socket;
+import javax.net.SocketFactory;
 
 /**
  * Gives {@link FtpSession} the data connection of a command: Commons Net keeps that method protected,
@@ -26,5 +27,5 @@ interface DataChannel {
      * listening socket), as soon as it exists (before a TLS handshake) and never a TLS socket, so that the call
      * deadline can close it without touching the TLS layer.
      */
-    void trackWith(CallDeadline deadline);
+    void trackWith(CallDeadline deadline, SocketFactory base);
 }

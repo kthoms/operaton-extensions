@@ -127,7 +127,8 @@ public final class CallDeadline {
             // never let the shared thread die or stay silent about a failed abort
             LOG.warn(
                     "The call deadline could not close every connection ({})",
-                    t.getClass().getName());
+                    t.getClass().getName(),
+                    t);
         }
     }
 
@@ -138,7 +139,8 @@ public final class CallDeadline {
             } catch (Throwable t) {
                 LOG.warn(
                         "The call deadline could not close a listening socket ({})",
-                        t.getClass().getName());
+                        t.getClass().getName(),
+                        t);
             }
         }
         for (Socket socket : sockets) {
@@ -147,7 +149,8 @@ public final class CallDeadline {
             } catch (Throwable t) {
                 LOG.warn(
                         "The call deadline could not close a connection ({})",
-                        t.getClass().getName());
+                        t.getClass().getName(),
+                        t);
             }
         }
     }

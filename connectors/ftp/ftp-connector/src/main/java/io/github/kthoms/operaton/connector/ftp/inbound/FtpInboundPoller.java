@@ -34,6 +34,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.operaton.bpm.engine.RuntimeService;
@@ -269,9 +270,7 @@ public final class FtpInboundPoller implements AutoCloseable {
 
         private FtpSession session() {
             if (deadline.expired()) {
-                throw new FtpConnectorException(
-                        "FTP server '" + server.name() + "': the poll exceeded the call-timeout of " + deadline.limit()
-                                + " and its connections were closed");
+                throw cutOff(null);
             }
             if (current != null && !current.isUsable()) {
                 LOG.debug("FTP inbound '{}': the connection cannot be used any more, reconnecting", settings.name());
@@ -284,32 +283,60 @@ public final class FtpInboundPoller implements AutoCloseable {
             return current;
         }
 
+        private PollCutOff cutOff(RuntimeException cause) {
+            return new PollCutOff(
+                    "FTP server '" + server.name() + "': the poll exceeded the call-timeout of " + deadline.limit()
+                            + " and its connections were closed",
+                    cause);
+        }
+
+        /**
+         * Runs one call to the server. A failure after the deadline passed is the deadline's doing (it closed the
+         * connections), so it is rethrown as {@link PollCutOff}, with the original as its cause; the engine's own
+         * failures never pass through here and are never mistaken for it.
+         */
+        private <T> T call(Supplier<T> call) {
+            try {
+                return call.get();
+            } catch (PollCutOff e) {
+                throw e;
+            } catch (RuntimeException e) {
+                if (deadline.expired()) {
+                    throw cutOff(e);
+                }
+                throw e;
+            }
+        }
+
         ListResult list(String path, ListOptions options) {
-            return session().list(path, options);
+            return call(() -> session().list(path, options));
         }
 
         Entry stat(String path) {
-            return session().stat(path);
+            return call(() -> session().stat(path));
         }
 
         boolean exists(String path) {
-            return session().exists(path);
+            return call(() -> session().exists(path));
         }
 
         GetResult get(String path, long maxBytes, boolean deleteAfter) {
-            return session().get(path, maxBytes, deleteAfter);
+            return call(() -> session().get(path, maxBytes, deleteAfter));
         }
 
         void move(String source, String target, boolean createParents, boolean overwrite) {
-            session().move(source, target, createParents, overwrite);
+            call(() -> {
+                session().move(source, target, createParents, overwrite);
+                return null;
+            });
         }
 
         boolean delete(String path, boolean recursive, boolean ignoreMissing) {
-            return session().delete(path, recursive, ignoreMissing);
+            return call(() -> session().delete(path, recursive, ignoreMissing));
         }
 
         boolean mkdir(String path, boolean parents) {
-            return session().mkdir(path, parents);
+            return call(() -> session().mkdir(path, parents));
         }
 
         @Override
@@ -635,9 +662,23 @@ public final class FtpInboundPoller implements AutoCloseable {
 
     /** Gives a claimed file its name back so that the next poll sees it again. */
     private void release(Link session, Claimed claimed) {
+        try {
+            releaseNow(session, claimed);
+        } catch (PollCutOff e) {
+            LOG.warn(
+                    "FTP inbound '{}': the poll was cut off before {} could be released, it stays under the claim name {} until claim-timeout has passed and a poller takes it over",
+                    settings.name(),
+                    claimed.entry.path(),
+                    claimed.claimPath);
+        }
+    }
+
+    private void releaseNow(Link session, Claimed claimed) {
         String path = claimed.entry.path();
         try {
             session.move(claimed.claimPath, path, false, false);
+        } catch (PollCutOff e) {
+            throw e;
         } catch (RuntimeException e) {
             if (!session.exists(claimed.claimPath)) {
                 LOG.warn(
@@ -659,8 +700,10 @@ public final class FtpInboundPoller implements AutoCloseable {
     }
 
     private boolean fileFailed(Link session, Entry entry, RuntimeException e) {
-        if (session.expired()) {
-            // the server was too slow for the whole poll: that is not the file's fault and does not count against it
+        if (e instanceof PollCutOff) {
+            // the server was too slow for the whole poll: that is not the file's fault and does not count against it.
+            // Only a failure of a call to the server is classified so; an engine failure that happens after the
+            // deadline is the file's and is counted.
             LOG.error(
                     "FTP inbound '{}': handling {} was cut off by the call-timeout of server '{}'; it is tried again in the next poll: {}",
                     settings.name(),
@@ -863,5 +906,14 @@ public final class FtpInboundPoller implements AutoCloseable {
     private static String parentOf(String path) {
         int slash = path.lastIndexOf('/');
         return slash < 0 ? "" : slash == 0 ? "/" : path.substring(0, slash);
+    }
+
+    /** A call to the server failed because the poll's deadline closed the connections. */
+    static final class PollCutOff extends FtpConnectorException {
+        private static final long serialVersionUID = 1L;
+
+        PollCutOff(String message, Throwable cause) {
+            super(message, cause);
+        }
     }
 }

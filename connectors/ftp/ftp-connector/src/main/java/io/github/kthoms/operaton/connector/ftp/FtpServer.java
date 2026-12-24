@@ -60,6 +60,8 @@ public final class FtpServer implements AutoCloseable {
     private final String name;
     private final FtpServerConfig config;
     private final X509TrustManager trustManager;
+    // the sockets of the control and plain data connections are made by it; replaced only by tests
+    private volatile javax.net.SocketFactory socketFactory = javax.net.SocketFactory.getDefault();
     private volatile boolean closed;
 
     /**
@@ -128,6 +130,11 @@ public final class FtpServer implements AutoCloseable {
         return open(Objects.requireNonNull(deadline, "deadline"), false);
     }
 
+    /** Test seam: the factory that makes the raw sockets of control and plain data connections. */
+    void useSocketFactory(javax.net.SocketFactory factory) {
+        this.socketFactory = Objects.requireNonNull(factory, "factory");
+    }
+
     private FtpConnectorException expiredWhileConnecting(CallDeadline deadline) {
         return new Permanent("Cannot connect to FTP server '" + name + "' (" + target()
                 + "): the call exceeded the call-timeout of " + deadline.limit() + " and its connection was closed");
@@ -139,7 +146,7 @@ public final class FtpServer implements AutoCloseable {
         }
         FtpConnectorException last = null;
         for (int attempt = 1; attempt <= CONNECT_ATTEMPTS; attempt++) {
-            if (deadline.expired()) {
+            if (deadline.expired() || deadline.remaining().isZero()) {
                 throw expiredWhileConnecting(deadline);
             }
             try {
@@ -191,7 +198,7 @@ public final class FtpServer implements AutoCloseable {
                     e);
         }
         // every raw socket of this attempt is reported to the call deadline as soon as it exists
-        channel.trackWith(deadline);
+        channel.trackWith(deadline, socketFactory);
         try {
             configure(client);
             client.connect(config.getHost(), config.effectivePort());

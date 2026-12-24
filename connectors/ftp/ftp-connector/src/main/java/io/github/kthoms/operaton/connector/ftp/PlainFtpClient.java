@@ -13,10 +13,13 @@ import org.apache.commons.net.ftp.FTPClient;
 class PlainFtpClient extends FTPClient implements DataChannel {
 
     private volatile CallDeadline deadline;
+    private volatile javax.net.SocketFactory baseSockets = javax.net.SocketFactory.getDefault();
 
     @Override
-    public void trackWith(CallDeadline deadline) {
+    public void trackWith(CallDeadline deadline, javax.net.SocketFactory base) {
+        this.baseSockets = base;
         this.deadline = deadline;
+        setSocketFactory(new TrackingSocketFactory(deadline, baseSockets));
         setServerSocketFactory(new TrackingServerSockets(deadline));
     }
 
