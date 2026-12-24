@@ -198,11 +198,7 @@ public final class EdiAction {
         byte[] document = document(service, parameters, scope, charset);
         boolean strict = flag(parameters, STRICT, true);
         EdiService.Parsed parsed = service.parse(
-                document,
-                charset,
-                schema(service, parameters, charset),
-                flag(parameters, VALIDATE_CONTROL_CODES, true),
-                strict);
+                document, charset, schema(service, parameters), flag(parameters, VALIDATE_CONTROL_CODES, true), strict);
         out.putAll(EdiService.summarize(parsed.interchanges()));
         out.put("segmentCount", parsed.segmentCount());
         out.put("interchanges", parsed.interchanges());
@@ -225,10 +221,7 @@ public final class EdiAction {
             Map<String, Object> out) {
         byte[] document = document(service, parameters, scope, charset);
         EdiService.Report report = service.validate(
-                document,
-                charset,
-                schema(service, parameters, charset),
-                flag(parameters, VALIDATE_CONTROL_CODES, true));
+                document, charset, schema(service, parameters), flag(parameters, VALIDATE_CONTROL_CODES, true));
         report(report, out);
         out.put("errorsTruncated", report.truncated());
         if (!report.valid() && flag(parameters, FAIL_ON_INVALID, false)) {
@@ -262,7 +255,7 @@ public final class EdiAction {
         }
         String fileName = fileName(parameters, "interchange.edi");
         String resultVariable = resultVariable(parameters, scope);
-        EdiService.Written written = service.write(interchanges, charset, schema(service, parameters, charset));
+        EdiService.Written written = service.write(interchanges, charset, schema(service, parameters));
         FileValue value = file(fileName, written.document(), interchanges.get(0), charset);
         if (resultVariable != null) {
             scope.setVariable(resultVariable, value);
@@ -288,7 +281,7 @@ public final class EdiAction {
         EdiService.Acknowledged ack = service.acknowledge(
                 document,
                 charset,
-                schema(service, parameters, charset),
+                schema(service, parameters),
                 flag(parameters, VALIDATE_CONTROL_CODES, true),
                 controlNumber,
                 creation(parameters));
@@ -349,7 +342,7 @@ public final class EdiAction {
                 byValue ? DOCUMENT : variable, input, service.settings().maxDocumentBytes(), charset);
     }
 
-    private static byte[] schema(EdiService service, Map<String, Object> parameters, Charset charset) {
+    private static byte[] schema(EdiService service, Map<String, Object> parameters) {
         Object schema = parameters.get(SCHEMA);
         if (schema == null) {
             return null;

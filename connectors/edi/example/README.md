@@ -10,7 +10,7 @@ A manufacturer receives purchase orders from a retailer as EDIFACT ORDERS. The p
 - the `buildResponse` delegate builds the ORDRSP map from the order: the parties swap sides, the BGM becomes a purchase order response (`231`, accepted without amendment `29`), the lines are kept;
 - `WRITE` (`writeResponse`): the map is written as an interchange in ISO 8859-1 (`UNOC`) with computed trailers, stored as the file variable `orderResponse`;
 - the `receiveOrder` delegate loads the reduced ORDERS D.96A schema (`src/main/resources/edi/orders-schema.xml`) as a file variable and picks the control number of the acknowledgement; a real system would take the schema from the partner agreement and the number from a sequence per partner;
-- a second process, `order-intake-x12`, for the US variant: an X12 850 purchase order is acknowledged with a **997** (no schema) and answered with an **855** that accepts every line (`BAK*00*AC`, `ACK*IA` per `PO1`); the `receiveX12Order` and `buildX12Response` delegates are the X12 counterparts of the EDIFACT ones; sample `src/test/resources/purchase-order.edi`;
+- a second process, `order-intake-x12`, for the US variant (kept on purpose: issue #430 explicitly names the X12 850/855 variant, and it shows the 997, which the EDIFACT process cannot): an X12 850 purchase order is acknowledged with a **997** (no schema) and answered with an **855** that accepts every line (`BAK*00*AC`, `ACK*IA` per `PO1`); the `receiveX12Order` and `buildX12Response` delegates are the X12 counterparts of the EDIFACT ones; sample `src/test/resources/purchase-order.edi`;
 - limits in `application.yaml` (`operaton.extensions.connector.edi`).
 
 ## Process model

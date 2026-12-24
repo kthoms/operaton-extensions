@@ -389,7 +389,8 @@ final class Acknowledger {
             Map<String, Object> groupHeader = (Map<String, Object>) group.get("header");
             if (groupHeader != null) {
                 // the group response: UCF with the problems of the UNG/UNE pair; its messages follow
-                boolean groupRejected = !index.group(groupReference).isEmpty();
+                boolean groupRejected =
+                        interchangeErrors > 0 || !index.group(groupReference).isEmpty();
                 accepted &= !groupRejected;
                 List<Object> ucf = new ArrayList<>();
                 ucf.add(nz(groupReference));
@@ -404,7 +405,8 @@ final class Acknowledger {
             for (Map<String, Object> transaction : (List<Map<String, Object>>) group.get("transactions")) {
                 String reference = (String) transaction.get("controlNumber");
                 List<Violation> own = index.transaction(groupReference, reference);
-                boolean rejected = !own.isEmpty();
+                // an interchange that is rejected (UCI action 4) rejects what it holds, as AK5/AK9 do for X12
+                boolean rejected = interchangeErrors > 0 || !own.isEmpty();
                 accepted &= !rejected;
                 List<Violation> details = own.stream()
                         .filter(v -> !"ENVELOPE".equals(v.category()) && v.segmentPosition() > 0)

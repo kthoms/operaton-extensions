@@ -137,6 +137,15 @@ class AcknowledgeTest {
         assertThat(ack.summary()).containsEntry("interchangeErrorCount", 1);
     }
 
+    @Test
+    void aRejectedInterchangeDoesNotReportItsMessagesAsAccepted() {
+        EdiService.Acknowledged ack = ack(ORDERS.replace("UNZ+1+IC-1001", "UNZ+1+IC-9999"), "A", null);
+        String text = text(ack);
+        assertThat(text).contains("+4+18'");
+        assertThat(text).doesNotContain("+7'UCM").doesNotContain("UCM+1+ORDERS:D:96A:UN+7");
+        assertThat(text).contains("UCM+").contains(":UN+4");
+    }
+
     // ---- round 3: refused
 
     @Test
