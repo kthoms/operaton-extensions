@@ -459,6 +459,61 @@ class WebdavHostileServerTest {
     }
 
     @Test
+    void namesThatAreNotValidUtf8OrNotEncodedAreLeftOutAndCountedNotFailing() {
+        try (StubWebdavServer stub = new StubWebdavServer(exchange -> multistatus(
+                        exchange,
+                        collectionEntry("/dav/dir/")
+                                + fileEntry("/dav/dir/good.txt", 1)
+                                + fileEntry("/dav/dir/%E4.txt", 1)
+                                + fileEntry("/dav/dir/%C0%AE.txt", 1)
+                                + fileEntry("/dav/dir/%ZZ.txt", 1)
+                                + fileEntry("/dav/dir/raw\\slash.txt", 1)
+                                + fileEntry("/dav/dir/a b.txt", 1)
+                                + fileEntry("/dav/dir/%C3%A4.txt", 1)));
+                WebdavServer server = stub.open("stub")) {
+            WebdavResults.ListResult result = server.open().list("/dir", all());
+
+            assertThat(result.entries())
+                    .extracting(WebdavResults.Entry::name)
+                    .containsExactly("good.txt", "\u00e4.txt");
+            assertThat(result.skipped()).isEqualTo(5);
+        }
+    }
+
+    @Test
+    void anEtagThatIsNoEntityTagIsDroppedFromTheListing() {
+        String longTag = "\"" + "x".repeat(200) + "\"";
+        try (StubWebdavServer stub = new StubWebdavServer(exchange -> multistatus(
+                        exchange,
+                        collectionEntry("/dav/dir/")
+                                + etagEntry("/dav/dir/crlf.txt", "\"a&#13;&#10;b\"")
+                                + etagEntry("/dav/dir/long.txt", longTag)
+                                + etagEntry("/dav/dir/unquoted.txt", "abc")
+                                + etagEntry("/dav/dir/weak.txt", "W/\"w1\"")
+                                + etagEntry("/dav/dir/strong.txt", "\"s1\"")));
+                WebdavServer server = stub.open("stub")) {
+            java.util.Map<String, String> etags = new java.util.HashMap<>();
+            for (WebdavResults.Entry entry : server.open().list("/dir", all()).entries()) {
+                etags.put(entry.name(), entry.etag());
+            }
+
+            assertThat(etags).containsEntry("crlf.txt", null);
+            assertThat(etags).containsEntry("long.txt", null);
+            assertThat(etags).containsEntry("unquoted.txt", null);
+            assertThat(etags).containsEntry("weak.txt", "W/\"w1\"");
+            assertThat(etags).containsEntry("strong.txt", "\"s1\"");
+        }
+    }
+
+    private static String etagEntry(String href, String etag) {
+        return "<d:response><d:href>" + href + "</d:href><d:propstat><d:prop><d:resourcetype/>"
+                + "<d:getcontentlength>1</d:getcontentlength>"
+                + "<d:getlastmodified>Thu, 24 Dec 2026 10:00:00 GMT</d:getlastmodified>"
+                + "<d:getetag>" + etag + "</d:getetag></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>"
+                + "</d:response>";
+    }
+
+    @Test
     void anAmpersandInANameIsReadAndReturnedAsTheCharacter() {
         try (StubWebdavServer stub = new StubWebdavServer(exchange ->
                         multistatus(exchange, collectionEntry("/dav/dir/") + fileEntry("/dav/dir/a&amp;b.txt", 1)));

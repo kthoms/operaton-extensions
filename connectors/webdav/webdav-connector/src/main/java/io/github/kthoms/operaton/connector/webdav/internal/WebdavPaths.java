@@ -65,6 +65,52 @@ public final class WebdavPaths {
      * Whether the text has a control character (C0, DEL, C1) or a backslash. The one predicate for the paths a
      * process supplies and the names a server reports.
      */
+    /**
+     * Percent-decodes a raw URI path as UTF-8.
+     *
+     * @return the decoded path, or {@code null} if it is not valid UTF-8 or has a broken escape
+     */
+    public static String decodeStrict(String raw) {
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream(raw.length());
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (c == '%') {
+                if (i + 2 >= raw.length()) {
+                    return null;
+                }
+                int hi = Character.digit(raw.charAt(i + 1), 16);
+                int lo = Character.digit(raw.charAt(i + 2), 16);
+                if (hi < 0 || lo < 0) {
+                    return null;
+                }
+                bytes.write((hi << 4) | lo);
+                i += 2;
+            } else {
+                byte[] encoded = String.valueOf(c).getBytes(StandardCharsets.UTF_8);
+                if (Character.isSurrogate(c)) {
+                    if (!Character.isHighSurrogate(c)
+                            || i + 1 >= raw.length()
+                            || !Character.isLowSurrogate(raw.charAt(i + 1))) {
+                        return null;
+                    }
+                    encoded = raw.substring(i, i + 2).getBytes(StandardCharsets.UTF_8);
+                    i++;
+                }
+                bytes.writeBytes(encoded);
+            }
+        }
+        try {
+            return StandardCharsets.UTF_8
+                    .newDecoder()
+                    .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                    .decode(java.nio.ByteBuffer.wrap(bytes.toByteArray()))
+                    .toString();
+        } catch (java.nio.charset.CharacterCodingException e) {
+            return null;
+        }
+    }
+
     public static boolean hasUnusableCharacter(String text) {
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);

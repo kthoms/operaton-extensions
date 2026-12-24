@@ -88,6 +88,8 @@ public final class WebdavInboundPoller implements AutoCloseable {
     private final Map<String, Integer> attempts = new HashMap<>();
     private final Map<String, Entry> pending = new HashMap<>();
     private final Set<String> waitingReported = new HashSet<>();
+    /** Files no process instance waits for, by path, with the signature they had; guarded by pollLock. */
+    private final Map<String, String> parked = new HashMap<>();
 
     private ScheduledExecutorService executor;
 
@@ -236,15 +238,26 @@ public final class WebdavInboundPoller implements AutoCloseable {
         observed.keySet().retainAll(present);
         attempts.keySet().retainAll(present);
         waitingReported.retainAll(present);
+        parked.keySet().retainAll(present);
 
-        List<Entry> ready = candidates.stream()
+        List<Entry> stable = candidates.stream()
                 .filter(entry -> observed.get(entry.path()).polls() >= settings.stablePolls())
                 .sorted(Comparator.comparing(
                                 (Entry entry) -> entry.modifiedTime() == null ? Instant.EPOCH : entry.modifiedTime())
                         .thenComparing(Entry::path))
-                .limit(settings.batchSize())
                 .toList();
-        for (Entry entry : ready) {
+        // Files that no process instance waits for are parked: they cost one query per poll (no request to the
+        // server, no download) and do not use up the batch, so newer files are not starved behind them.
+        List<Entry> ready = new ArrayList<>();
+        for (Entry entry : stable) {
+            String parkedAs = parked.get(entry.path());
+            if (parkedAs != null && parkedAs.equals(signature(entry)) && stillWaitingFor(entry)) {
+                continue;
+            }
+            parked.remove(entry.path());
+            ready.add(entry);
+        }
+        for (Entry entry : ready.stream().limit(settings.batchSize()).toList()) {
             if (handle(entry)) {
                 routed++;
             }
@@ -352,6 +365,7 @@ public final class WebdavInboundPoller implements AutoCloseable {
 
     private boolean fileFailed(Entry entry, RuntimeException e) {
         if (e instanceof NoWaitingInstanceException) {
+            parked.put(entry.path(), signature(entry));
             // not the file's fault: it stays, is offered again on every poll and never reaches maxAttempts
             if (waitingReported.add(entry.path())) {
                 LOG.warn(
@@ -407,9 +421,40 @@ public final class WebdavInboundPoller implements AutoCloseable {
         }
     }
 
+    /** Whether the file is still one for which no instance waits; any other outcome is left to its handling. */
+    private boolean stillWaitingFor(Entry entry) {
+        try {
+            correlationTarget(businessKey(entry));
+            return false;
+        } catch (NoWaitingInstanceException e) {
+            return true;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
     private void dispatch(WebdavSession session, Entry entry) {
         String businessKey = businessKey(entry);
+        // decided before the file is downloaded: a file nobody waits for costs no transfer
+        String target = correlationTarget(businessKey);
         Map<String, Object> variables = variables(session, entry);
+        if (target != null) {
+            runtimeService
+                    .createMessageCorrelation(settings.messageName())
+                    .processInstanceId(target)
+                    .setVariables(variables)
+                    .correlate();
+        } else {
+            runtimeService.startProcessInstanceByKey(settings.processDefinitionKey(), businessKey, variables);
+        }
+    }
+
+    /**
+     * The instance a file is correlated to, or {@code null} when the file starts a process.
+     *
+     * @throws NoWaitingInstanceException when the file is for a message and no instance waits for it
+     */
+    private String correlationTarget(String businessKey) {
         String message = settings.messageName();
         String definition = settings.processDefinitionKey();
         boolean correlate = message != null;
@@ -443,14 +488,9 @@ public final class WebdavInboundPoller implements AutoCloseable {
                 throw new WebdavConnectorException(
                         "More than one process instance with the file's business key waits for the message");
             }
-            runtimeService
-                    .createMessageCorrelation(message)
-                    .processInstanceId(waiting.get(0))
-                    .setVariables(variables)
-                    .correlate();
-        } else {
-            runtimeService.startProcessInstanceByKey(definition, businessKey, variables);
+            return waiting.get(0);
         }
+        return null;
     }
 
     private String businessKey(Entry entry) {
@@ -476,8 +516,7 @@ public final class WebdavInboundPoller implements AutoCloseable {
         variables.put(
                 prefix + "ModifiedTime",
                 entry.modifiedTime() == null ? null : text(entry.modifiedTime().toString()));
-        variables.put(
-                prefix + "ETag", entry.etag() != null && entry.etag().length() <= 128 ? text(entry.etag()) : null);
+        variables.put(prefix + "ETag", entry.etag() != null ? text(entry.etag()) : null);
         if (settings.content() == WebdavInboundSettings.Content.FILE) {
             long limit = settings.maxFileSize() == null ? Long.MAX_VALUE : settings.maxFileSize();
             GetResult download = session.get(entry.path(), limit, false);

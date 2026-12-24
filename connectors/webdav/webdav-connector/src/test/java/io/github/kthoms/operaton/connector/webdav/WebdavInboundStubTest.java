@@ -115,4 +115,54 @@ class WebdavInboundStubTest {
             }
         }
     }
+
+    @Test
+    void filesNobodyWaitsForNeitherUseUpTheBatchNorAreDownloaded() {
+        try (StubWebdavServer stub = new StubWebdavServer(exchange -> {
+                    String path = exchange.getRequestURI().getPath();
+                    switch (exchange.getRequestMethod()) {
+                        case "PROPFIND" -> {
+                            if (path.equals("/dav/in/")) {
+                                multistatus(
+                                        exchange,
+                                        collectionEntry("/dav/in/")
+                                                + fileEntry("/dav/in/a1.csv", 1)
+                                                + fileEntry("/dav/in/a2.csv", 1)
+                                                + fileEntry("/dav/in/a3.csv", 1)
+                                                + fileEntry("/dav/in/z-take.csv", 1));
+                            } else {
+                                multistatus(exchange, fileEntry(path, 1));
+                            }
+                        }
+                        case "GET" -> respond(exchange, 200, "text/plain", "x");
+                        default -> respond(exchange, 204, null, "");
+                    }
+                });
+                WebdavServerRegistry registry = new WebdavServerRegistry(Map.of("stub", stub.config()), "stub")) {
+            WebdavInboundPoller poller = new WebdavInboundPoller(
+                    registry,
+                    "stub",
+                    settings()
+                            .processDefinitionKey(null)
+                            .messageName("file-update")
+                            .content(WebdavInboundSettings.Content.FILE)
+                            .batchSize(2)
+                            .build(),
+                    engine.getRuntimeService());
+            engine.getRuntimeService().startProcessInstanceByKey("order-waiting", "z-take.csv");
+
+            assertThat(poller.pollOnce())
+                    .as("a1 and a2 fill the batch, nobody waits")
+                    .isZero();
+            assertThat(poller.pollOnce())
+                    .as("a1 and a2 are parked, so the batch reaches z-take.csv")
+                    .isEqualTo(1);
+
+            assertThat(poller.failedCount()).isZero();
+            assertThat(stub.requests())
+                    .filteredOn(r -> r.method().equals("GET"))
+                    .extracting(StubWebdavServer.Request::path)
+                    .containsExactly("/dav/in/z-take.csv");
+        }
+    }
 }

@@ -408,7 +408,7 @@ public final class WebdavSession {
         try {
             parsed = MultiStatusParser.parse(response.body, server.settings().getMaxXmlDepth());
         } catch (WebdavConnectorException e) {
-            throw new WebdavConnectorException(op + " on server '" + server.name() + "': " + e.getMessage());
+            throw new WebdavConnectorException(op + " on server '" + server.name() + "': " + e.getMessage(), e);
         }
         String basePath = server.base().getPath();
         List<Entry> entries = new ArrayList<>();
@@ -424,28 +424,38 @@ public final class WebdavSession {
             try {
                 resolved = requestUri.resolve(item.href());
             } catch (IllegalArgumentException e) {
-                throw new WebdavConnectorException(
-                        op + " on server '" + server.name() + "': the server's answer has an href that is no URL");
+                // an unencoded backslash, space or control character: a name no operation can address
+                skipped++;
+                continue;
             }
             if (!sameOrigin(server.base(), resolved)) {
                 throw new WebdavConnectorException(
                         op + " on server '" + server.name() + "': the server's answer lists an entry of another host");
             }
-            String path = resolved.getPath();
+            String rawPath = resolved.getRawPath();
+            // strict: URI.getPath() would turn bad UTF-8 (a Latin-1 name) into U+FFFD, a different name
+            String path = rawPath == null ? null : WebdavPaths.decodeStrict(rawPath);
+            if (rawPath != null && path == null) {
+                skipped++;
+                continue;
+            }
             if (path == null || !(path.startsWith(basePath) || (path + "/").equals(basePath))) {
                 throw new WebdavConnectorException(op + " on server '" + server.name()
                         + "': the server's answer lists an entry outside the base URL");
             }
             String relative = path.length() < basePath.length() ? "" : path.substring(basePath.length());
-            if (WebdavPaths.hasUnusableCharacter(relative)
-                    || resolved.getRawPath().toLowerCase(Locale.ROOT).contains("%2f")) {
-                // a name that no operation of this connector can address: left out, counted, never reported
-                skipped++;
-                continue;
-            }
             if (relative.contains("//") || hasDotSegment(relative)) {
                 throw new WebdavConnectorException(op + " on server '" + server.name()
                         + "': the server's answer lists an entry with an unusable path");
+            }
+            String baseRaw = server.base().getRawPath();
+            String rawRelative =
+                    baseRaw != null && rawPath.startsWith(baseRaw) ? rawPath.substring(baseRaw.length()) : rawPath;
+            if (WebdavPaths.hasUnusableCharacter(relative)
+                    || rawRelative.toLowerCase(Locale.ROOT).contains("%2f")) {
+                // a name that no operation of this connector can address: left out, counted, never reported
+                skipped++;
+                continue;
             }
             String entryPath = WebdavPaths.withoutTrailingSlash("/" + relative);
             boolean directory = item.collection() || path.endsWith("/");
@@ -460,10 +470,34 @@ public final class WebdavSession {
                     directory ? EntryType.DIRECTORY : EntryType.FILE,
                     directory ? 0L : size(op, props.get("getcontentlength")),
                     modified(op, props.get("getlastmodified")),
-                    props.get("getetag"),
+                    validEtag(props.get("getetag")),
                     props.get("getcontenttype")));
         }
         return entries;
+    }
+
+    /**
+     * The entity tag if it has the syntax of RFC 7232 section 2.3 (optional {@code W/}, then a quoted string of
+     * visible ASCII) and at most {@value #MAX_ETAG_LENGTH} characters, else {@code null}. A value that is not
+     * checked can carry a line break into an {@code If-Match} header.
+     */
+    static String validEtag(String value) {
+        if (value == null || value.isEmpty() || value.length() > MAX_ETAG_LENGTH) {
+            return null;
+        }
+        int start = value.startsWith("W/") ? 2 : 0;
+        int end = value.length() - 1;
+        if (end - start < 1 || value.charAt(start) != '"' || value.charAt(end) != '"') {
+            return null;
+        }
+        for (int i = start + 1; i < end; i++) {
+            char c = value.charAt(i);
+            if (c == 0x21 || (c >= 0x23 && c <= 0x7e)) {
+                continue;
+            }
+            return null;
+        }
+        return value;
     }
 
     private static boolean hasDotSegment(String relative) {
@@ -645,17 +679,7 @@ public final class WebdavSession {
 
     /** The {@code ETag} header if it is printable ASCII of at most {@value #MAX_ETAG_LENGTH} characters. */
     private static String readableEtag(HttpHeaders headers) {
-        String value = headers.firstValue("ETag").orElse(null);
-        if (value == null || value.isEmpty() || value.length() > MAX_ETAG_LENGTH) {
-            return null;
-        }
-        for (int i = 0; i < value.length(); i++) {
-            char c = value.charAt(i);
-            if (c < 0x20 || c > 0x7e) {
-                return null;
-            }
-        }
-        return value;
+        return validEtag(headers.firstValue("ETag").orElse(null));
     }
 
     // ---- HTTP -------------------------------------------------------------------------------------
