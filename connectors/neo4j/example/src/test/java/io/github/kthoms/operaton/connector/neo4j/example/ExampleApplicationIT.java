@@ -8,7 +8,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Map;
-import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -196,12 +195,17 @@ class ExampleApplicationIT {
     void aMissingPaymentIdFailsTheProcessAndWritesNothing() {
         long before = count("MATCH (n) RETURN count(n)");
 
-        assertThatThrownBy(
-                        () -> runtimeService.startProcessInstanceByKey("payment-check-" + UUID.randomUUID(), Map.of()))
-                .isInstanceOf(ProcessEngineException.class);
         assertThatThrownBy(() -> runtimeService.startProcessInstanceByKey(
                         "payment-check", Map.of("customerId", "C-1", "merchantId", "M-1", "amountCents", 1L)))
-                .isInstanceOf(ProcessEngineException.class);
+                .isInstanceOf(ProcessEngineException.class)
+                .hasMessageContaining("paymentId");
+        // the start fails synchronously (no incident): no instance is left, and Neo4j was never called
+        assertThat(runtimeService
+                        .createProcessInstanceQuery()
+                        .processDefinitionKey("payment-check")
+                        .active()
+                        .count())
+                .isZero();
         assertThat(count("MATCH (n) RETURN count(n)")).isEqualTo(before);
     }
 }

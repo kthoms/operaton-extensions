@@ -77,6 +77,7 @@ class Neo4jAutoConfigurationTest {
                         PREFIX + "connections.default.username=neo4j",
                         PREFIX + "connections.default.password=secret",
                         PREFIX + "connections.default.default-max-rows=50",
+                        PREFIX + "connections.default.max-rows-limit=60",
                         PREFIX + "connections.default.default-timeout=5s",
                         PREFIX + "connections.default.max-depth=8",
                         PREFIX + "connections.default.max-values=500",
@@ -94,6 +95,7 @@ class Neo4jAutoConfigurationTest {
                     Neo4jDriverRegistry.Connection connection = registry.connection("default");
                     assertThat(connection.database()).isEqualTo("fraud");
                     assertThat(connection.defaultMaxRows()).isEqualTo(50);
+                    assertThat(connection.maxRowsLimit()).isEqualTo(60);
                     assertThat(connection.defaultTimeout()).isEqualTo(Duration.ofSeconds(5));
                     assertThat(connection.maxDepth()).isEqualTo(8);
                     assertThat(connection.maxValues()).isEqualTo(500);

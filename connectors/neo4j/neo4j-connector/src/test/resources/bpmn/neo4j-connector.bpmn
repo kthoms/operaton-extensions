@@ -96,6 +96,80 @@
     </bpmn:serviceTask>
     <bpmn:endEvent id="long-text-end"/>
   </bpmn:process>
+  <bpmn:process id="long-cell" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="long-cell-start"/>
+    <bpmn:sequenceFlow id="long-cell-f0" sourceRef="long-cell-start" targetRef="cell"/>
+    <bpmn:sequenceFlow id="long-cell-f1" sourceRef="cell" targetRef="long-cell-hold"/>
+    <bpmn:userTask id="long-cell-hold" name="Hold"/>
+    <bpmn:serviceTask id="cell" name="Read a long text as a row">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>neo4j-query</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="query">RETURN $text AS t</operaton:inputParameter>
+            <operaton:inputParameter name="text">${params.text}</operaton:inputParameter>
+            <operaton:outputParameter name="rows">${result}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+  </bpmn:process>
+  <bpmn:process id="write-then-fail" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="write-then-fail-start"/>
+    <bpmn:sequenceFlow id="write-then-fail-f0" sourceRef="write-then-fail-start" targetRef="wtf-write"/>
+    <bpmn:sequenceFlow id="write-then-fail-f1" sourceRef="wtf-write" targetRef="wtf-fail"/>
+    <bpmn:sequenceFlow id="write-then-fail-f2" sourceRef="wtf-fail" targetRef="write-then-fail-end"/>
+    <bpmn:serviceTask id="wtf-write" name="Write">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>neo4j-write</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="query">MERGE (c:Customer {id: $customerId})</operaton:inputParameter>
+            <operaton:inputParameter name="customerId">${customerId}</operaton:inputParameter>
+            <operaton:outputParameter name="written">${counters}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="wtf-fail" name="Fails" operaton:class="io.github.kthoms.operaton.connector.neo4j.FailingDelegate"/>
+    <bpmn:endEvent id="write-then-fail-end"/>
+  </bpmn:process>
+  <bpmn:process id="graph-down" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="graph-down-start"/>
+    <bpmn:sequenceFlow id="graph-down-f0" sourceRef="graph-down-start" targetRef="down-write"/>
+    <bpmn:sequenceFlow id="graph-down-f1" sourceRef="down-write" targetRef="graph-down-end"/>
+    <bpmn:serviceTask id="down-write" name="Write to an unreachable Neo4j" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>neo4j-write</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="query">MERGE (c:Customer {id: 'down'})</operaton:inputParameter>
+            <operaton:inputParameter name="connection">down</operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="graph-down-end"/>
+  </bpmn:process>
+  <bpmn:process id="wide-text" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="wide-text-start"/>
+    <bpmn:sequenceFlow id="wide-text-f0" sourceRef="wide-text-start" targetRef="wide"/>
+    <bpmn:sequenceFlow id="wide-text-f1" sourceRef="wide" targetRef="wide-hold"/>
+    <bpmn:userTask id="wide-hold" name="Hold"/>
+    <bpmn:serviceTask id="wide" name="Read a text with the limit raised to 4000">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>neo4j-value</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="query">RETURN $text</operaton:inputParameter>
+            <operaton:inputParameter name="text">${params.text}</operaton:inputParameter>
+            <operaton:inputParameter name="connection">wide</operaton:inputParameter>
+            <operaton:outputParameter name="text2">${value}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+  </bpmn:process>
   <bpmn:process id="customer-lookup" isExecutable="true" operaton:historyTimeToLive="P1D">
     <bpmn:startEvent id="lookupStart"/>
     <bpmn:sequenceFlow id="l1" sourceRef="lookupStart" targetRef="find"/>

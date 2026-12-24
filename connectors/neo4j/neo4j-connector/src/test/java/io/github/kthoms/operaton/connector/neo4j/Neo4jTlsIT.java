@@ -95,10 +95,13 @@ class Neo4jTlsIT {
             Files.setPosixFilePermissions(p, PosixFilePermissions.fromString("rwxr-xr-x"));
         }
         Files.setPosixFilePermissions(ca, PosixFilePermissions.fromString("rw-r--r--"));
-        Files.setPosixFilePermissions(ssl.resolve("private.key"), PosixFilePermissions.fromString("rw-r--r--"));
+        // the key stays private on the host; only the copy inside the container is readable by the neo4j user
+        Path privateKey = ssl.resolve("private.key");
+        Files.setPosixFilePermissions(privateKey, PosixFilePermissions.fromString("rw-------"));
 
         neo4j = AbstractNeo4jIT.newContainer()
                 .withCopyFileToContainer(MountableFile.forHostPath(ssl), "/ssl")
+                .withCopyFileToContainer(MountableFile.forHostPath(privateKey, 0644), "/ssl/private.key")
                 .withEnv("NEO4J_server_bolt_tls__level", "REQUIRED")
                 .withEnv("NEO4J_dbms_ssl_policy_bolt_enabled", "true")
                 .withEnv("NEO4J_dbms_ssl_policy_bolt_base__directory", "/ssl")

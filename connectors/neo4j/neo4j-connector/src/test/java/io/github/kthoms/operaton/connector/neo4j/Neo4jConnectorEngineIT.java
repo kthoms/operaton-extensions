@@ -7,6 +7,7 @@ package io.github.kthoms.operaton.connector.neo4j;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
@@ -18,6 +19,7 @@ import org.neo4j.driver.Driver;
 import org.neo4j.driver.GraphDatabase;
 import org.neo4j.driver.Session;
 import org.operaton.bpm.engine.history.HistoricVariableInstance;
+import org.operaton.bpm.engine.runtime.Job;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
 import org.operaton.bpm.engine.test.Deployment;
 import org.operaton.bpm.engine.test.junit5.ProcessEngineExtension;
@@ -49,8 +51,17 @@ class Neo4jConnectorEngineIT {
                 // maps its rows into at most 3 values: a returned range of 10 cannot be mapped
                 Neo4jConnectionProperties tight = AbstractNeo4jIT.properties(neo4j);
                 tight.setMaxValues(3);
+                // nothing listens on port 1: a call fails fast, and the driver does not retry for long
+                Neo4jConnectionProperties down = new Neo4jConnectionProperties();
+                down.setUri("bolt://localhost:1");
+                down.setConnectTimeout(Duration.ofSeconds(2));
+                down.setConnectionAcquisitionTimeout(Duration.ofSeconds(2));
+                down.setMaxTransactionRetryTime(Duration.ofSeconds(1));
+                // the variable column of the test database is 4000 characters wide
+                Neo4jConnectionProperties wide = AbstractNeo4jIT.properties(neo4j);
+                wide.setStringVariableLimit(4000);
                 plugin = new Neo4jPlugin();
-                plugin.setConnections(Map.of("default", properties, "tight", tight));
+                plugin.setConnections(Map.of("default", properties, "tight", tight, "down", down, "wide", wide));
                 configuration.getProcessEnginePlugins().add(new ConnectProcessEnginePlugin());
                 configuration.getProcessEnginePlugins().add(new SpinProcessEnginePlugin());
                 configuration.getProcessEnginePlugins().add(plugin);
@@ -277,5 +288,137 @@ class Neo4jConnectorEngineIT {
                     assertThat(e.getCode()).isEqualTo("Neo.ClientError.Statement.SyntaxError");
                     assertThat(e.getMessage()).doesNotContain("secretword");
                 });
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/neo4j-connector.bpmn")
+    void aStepAfterACommittedWriteThatFailsRollsTheEngineBackWhileNeo4jKeepsTheWrite() {
+        assertThatThrownBy(() -> start("write-then-fail", Map.of("customerId", "kept")))
+                .hasMessageContaining("the step after the Neo4j write fails");
+
+        // the engine transaction is gone, the Neo4j transaction is not (README: Write semantics)
+        assertThat(engine.getRuntimeService().createProcessInstanceQuery().count())
+                .isZero();
+        assertThat(customers()).isEqualTo(1);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/neo4j-connector.bpmn")
+    void anUnreachableNeo4jFailsTheJobAndDecrementsItsRetries() {
+        ProcessInstance instance = start("graph-down", Map.of());
+        Job job = engine.getManagementService()
+                .createJobQuery()
+                .processInstanceId(instance.getId())
+                .singleResult();
+        assertThat(job.getRetries()).isEqualTo(3);
+
+        assertThatThrownBy(() -> engine.getManagementService().executeJob(job.getId()))
+                .isInstanceOfSatisfying(Neo4jConnectorException.class, e -> {
+                    assertThat(e.getMessage()).contains("neo4j-write on connection 'down'");
+                    assertThat(e.getMessage()).contains("the write may or may not have been committed");
+                });
+
+        // the job is still there, with one retry less, and the process instance did not move on
+        Job failed = engine.getManagementService()
+                .createJobQuery()
+                .jobId(job.getId())
+                .singleResult();
+        assertThat(failed.getRetries()).isEqualTo(2);
+        assertThat(engine.getRuntimeService()
+                        .createProcessInstanceQuery()
+                        .processInstanceId(instance.getId())
+                        .count())
+                .isEqualTo(1);
+        assertThat(customers()).isZero();
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/neo4j-connector.bpmn")
+    @SuppressWarnings("unchecked")
+    void aTextOverTheLimitInARowIsAnObjectValueAndDoesNotFailAtFlushTime() {
+        // result rows are a list of maps, stored as an object value (no 2000/4000 column limit applies)
+        String text = "c".repeat(5000);
+
+        // the text goes in a map variable: a plain string variable over the column width fails by itself
+        ProcessInstance instance = start("long-cell", Map.of("params", Map.of("text", text)));
+
+        List<Map<String, Object>> rows =
+                (List<Map<String, Object>>) engine.getRuntimeService().getVariable(instance.getId(), "rows");
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0)).containsEntry("t", text);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/neo4j-delegate.bpmn")
+    @SuppressWarnings("unchecked")
+    void aDelegateTextOverTheLimitInARowIsAnObjectValueAndDoesNotFailAtFlushTime() {
+        String text = "d".repeat(5000);
+
+        ProcessInstance instance = start("delegate-long-cell", Map.of("params", Map.of("text", text)));
+
+        List<Map<String, Object>> rows =
+                (List<Map<String, Object>>) engine.getRuntimeService().getVariable(instance.getId(), "rows");
+        assertThat(rows.get(0)).containsEntry("t", text);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/neo4j-delegate.bpmn")
+    void aWriteDelegateWithAnOutputVariableExpressionThatFailsDoesNotWrite() {
+        assertThatThrownBy(() -> start("delegate-bad-target", Map.of()))
+                .isInstanceOf(org.operaton.bpm.engine.ProcessEngineException.class);
+
+        // the target was resolved before the write: nothing was committed
+        try (Session session = raw.session()) {
+            assertThat(session.run("MATCH (c:Customer {id: 'bad-target'}) RETURN count(c)")
+                            .single()
+                            .get(0)
+                            .asLong())
+                    .isZero();
+        }
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/neo4j-delegate.bpmn")
+    void aDelegateRefusesANonLiteralQueryWithoutEvaluatingIt() {
+        int before = Marker.TOUCHED.get();
+
+        assertThatThrownBy(() -> start("delegate-injection-side-effect", Map.of("marker", new Marker())))
+                .isInstanceOf(Neo4jConnectorException.class)
+                .hasMessageContaining("Field 'query' must be literal Cypher text");
+
+        assertThat(Marker.TOUCHED.get()).isEqualTo(before);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/neo4j-connector.bpmn")
+    void withTheLimitRaisedTo4000AConnectorTextOf4000IsAStringAndOneOf4001FailsClearly() {
+        String atLimit = "w".repeat(4000);
+
+        ProcessInstance a = start("wide-text", Map.of("params", Map.of("text", atLimit)));
+        TypedValue stored = engine.getRuntimeService().getVariableTyped(a.getId(), "text2");
+        assertThat(stored.getType().getName()).isEqualTo("string");
+        assertThat(stored.getValue()).isEqualTo(atLimit);
+
+        assertThatThrownBy(() -> start("wide-text", Map.of("params", Map.of("text", "w".repeat(4001)))))
+                .isInstanceOf(Neo4jConnectorException.class)
+                .hasMessageContaining("4001 characters")
+                .hasMessageContaining("string-variable-limit (4000)");
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/neo4j-delegate.bpmn")
+    void withTheLimitRaisedTo4000ADelegateTextOf3000IsAStringAndOneOf4001IsAJsonObjectValue() {
+        String between = "x".repeat(3000);
+        String over = "y".repeat(4001);
+
+        ProcessInstance a = start("delegate-wide-text", Map.of("params", Map.of("text", between)));
+        ProcessInstance b = start("delegate-wide-text", Map.of("params", Map.of("text", over)));
+
+        TypedValue stored = engine.getRuntimeService().getVariableTyped(a.getId(), "text2");
+        assertThat(stored.getType().getName()).isEqualTo("string");
+        assertThat(stored.getValue()).isEqualTo(between);
+        ObjectValue json = engine.getRuntimeService().getVariableTyped(b.getId(), "text2");
+        assertThat(json.getSerializationDataFormat()).isEqualTo("application/json");
+        assertThat(json.getValue()).isEqualTo(over);
     }
 }

@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.neo4j;
 
+import io.github.kthoms.operaton.connector.neo4j.internal.LongText;
 import java.time.Duration;
 
 /**
@@ -16,13 +17,14 @@ import java.time.Duration;
 public class Neo4jConnectionProperties {
 
     public static final int DEFAULT_MAX_ROWS = 1000;
+    public static final int DEFAULT_MAX_ROWS_LIMIT = 10_000;
     public static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(30);
     public static final Duration DEFAULT_CONNECT_TIMEOUT = Duration.ofSeconds(10);
     public static final Duration DEFAULT_ACQUISITION_TIMEOUT = Duration.ofSeconds(30);
     public static final Duration DEFAULT_MAX_RETRY_TIME = Duration.ofSeconds(30);
     public static final int DEFAULT_MAX_DEPTH = 32;
     public static final int DEFAULT_MAX_VALUES = 100_000;
-    public static final int DEFAULT_STRING_VARIABLE_LIMIT = 2000;
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
 
     private String uri;
     private String username;
@@ -40,6 +42,7 @@ public class Neo4jConnectionProperties {
     private Duration maxTransactionRetryTime = DEFAULT_MAX_RETRY_TIME;
     private String applicationName;
     private int defaultMaxRows = DEFAULT_MAX_ROWS;
+    private int maxRowsLimit = DEFAULT_MAX_ROWS_LIMIT;
     private Duration defaultTimeout = DEFAULT_TIMEOUT;
     private int maxDepth = DEFAULT_MAX_DEPTH;
     private int maxValues = DEFAULT_MAX_VALUES;
@@ -186,13 +189,22 @@ public class Neo4jConnectionProperties {
         this.applicationName = applicationName;
     }
 
-    /** Row limit of a call when it sets none; {@code 0} none (not recommended). */
+    /** Row limit of a call when it sets none: 1 to {@code max-rows-limit}. Default 1000. */
     public int getDefaultMaxRows() {
         return defaultMaxRows;
     }
 
     public void setDefaultMaxRows(int defaultMaxRows) {
         this.defaultMaxRows = defaultMaxRows;
+    }
+
+    /** Largest row limit a call may ask for ({@code maxRows}); at least 1. Default 10000. Rows are held in memory. */
+    public int getMaxRowsLimit() {
+        return maxRowsLimit;
+    }
+
+    public void setMaxRowsLimit(int maxRowsLimit) {
+        this.maxRowsLimit = maxRowsLimit;
     }
 
     /** Transaction timeout, enforced by the server, when a call sets none; {@link Duration#ZERO}: the server's own. */
@@ -262,6 +274,7 @@ public class Neo4jConnectionProperties {
         copy.maxTransactionRetryTime = maxTransactionRetryTime;
         copy.applicationName = applicationName;
         copy.defaultMaxRows = defaultMaxRows;
+        copy.maxRowsLimit = maxRowsLimit;
         copy.defaultTimeout = defaultTimeout;
         copy.maxDepth = maxDepth;
         copy.maxValues = maxValues;

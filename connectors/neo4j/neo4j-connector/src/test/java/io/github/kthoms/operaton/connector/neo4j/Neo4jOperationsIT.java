@@ -248,20 +248,59 @@ class Neo4jOperationsIT extends AbstractNeo4jIT {
     }
 
     @Test
-    void maxRowsZeroMeansNoLimitAndTheConnectionDefaultApplies() {
-        exec("UNWIND range(1, 25) AS i CREATE (:Item {n: i})");
-        assertThat(rows(call(Neo4jOperation.QUERY, in("query", "MATCH (i:Item) RETURN i.n AS n", "maxRows", 0))))
-                .hasSize(25);
-
+    void maxRowsMustBeBetweenOneAndTheLimitOfTheConnection() {
+        exec("UNWIND range(1, 12) AS i CREATE (:Item {n: i})");
         Neo4jConnectionProperties small = properties(neo4j);
+        small.setMaxRowsLimit(10);
         small.setDefaultMaxRows(10);
         try (Neo4jDriverRegistry limited = new Neo4jDriverRegistry(Map.of("default", small), Map.of())) {
             Neo4jOperations limitedOperations = new Neo4jOperations(limited);
+            // the limit itself passes (and 12 rows are more than 10: truncated)
+            Map<String, Object> out = limitedOperations.execute(
+                    Neo4jOperation.QUERY,
+                    in("query", "MATCH (i:Item) RETURN i.n AS n", "maxRows", 10, "truncate", true),
+                    Map.of());
+            assertThat(rows(out)).hasSize(10);
+            // one above the limit, zero (no longer "unbounded") and a negative number are refused before the call
+            for (int refused : new int[] {11, 0, -1}) {
+                assertThatThrownBy(() -> limitedOperations.execute(
+                                Neo4jOperation.QUERY,
+                                in("query", "MATCH (i:Item) RETURN i.n AS n", "maxRows", refused),
+                                Map.of()))
+                        .isInstanceOf(Neo4jConnectorException.class)
+                        .hasMessageContaining("'maxRows'");
+            }
+            // the connection default applies when the call gives none
             assertThatThrownBy(() -> limitedOperations.execute(
                             Neo4jOperation.QUERY, in("query", "MATCH (i:Item) RETURN i.n AS n"), Map.of()))
                     .isInstanceOf(Neo4jConnectorException.class)
                     .hasMessageContaining("more than 10 rows");
         }
+    }
+
+    @Test
+    void theTimeoutAcceptsAnIsoDurationOrWholeSeconds() {
+        for (Object timeout : new Object[] {"PT10S", "10", 10, Duration.ofSeconds(10)}) {
+            assertThat(call(Neo4jOperation.VALUE, in("query", "RETURN 1", "timeout", timeout)))
+                    .containsEntry(Neo4jParameters.VALUE, 1L);
+        }
+        // a short ISO timeout really is the server-side transaction timeout
+        assertThatThrownBy(() -> call(
+                        Neo4jOperation.QUERY,
+                        in(
+                                "query",
+                                "UNWIND range(1, 2000000000) AS x WITH x WHERE x % 7 = 0 RETURN count(x) AS c",
+                                "timeout",
+                                "PT1S")))
+                .isInstanceOfSatisfying(
+                        Neo4jConnectorException.class,
+                        e -> assertThat(e.getCode()).contains("Transaction"));
+        assertThatThrownBy(() -> call(Neo4jOperation.VALUE, in("query", "RETURN 1", "timeout", "soon")))
+                .isInstanceOf(Neo4jConnectorException.class)
+                .hasMessageContaining("'timeout'");
+        assertThatThrownBy(() -> call(Neo4jOperation.VALUE, in("query", "RETURN 1", "timeout", "PT-5S")))
+                .isInstanceOf(Neo4jConnectorException.class)
+                .hasMessageContaining("negative");
     }
 
     @Test
@@ -531,6 +570,38 @@ class Neo4jOperationsIT extends AbstractNeo4jIT {
                     .containsEntry(Neo4jParameters.TRUNCATED, null)
                     .containsEntry(Neo4jParameters.COLUMNS, null);
         }
+    }
+
+    @Test
+    void theWarnAfterTheCommitNamesTheExceptionClassAndNeverItsMessage() {
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(Neo4jOperations.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        Neo4jConnectionProperties tight = properties(neo4j);
+        tight.setMaxValues(3);
+        try (Neo4jDriverRegistry limited = new Neo4jDriverRegistry(Map.of("default", tight), Map.of())) {
+            new Neo4jOperations(limited)
+                    .execute(
+                            Neo4jOperation.WRITE,
+                            in("query", "CREATE (n:Customer {id: 'c1'}) RETURN range(1, 10) AS numbers"),
+                            Map.of());
+        } finally {
+            logger.detachAppender(appender);
+        }
+
+        assertThat(appender.list)
+                .filteredOn(e -> e.getLevel() == ch.qos.logback.classic.Level.WARN)
+                .singleElement()
+                .satisfies(e -> {
+                    assertThat(e.getFormattedMessage())
+                            .contains("committed")
+                            .contains(Neo4jConnectorException.class.getName())
+                            .doesNotContain("max-values");
+                    assertThat(e.getThrowableProxy()).isNull();
+                });
     }
 
     // ------------------------------------------------------------------ neo4j-value

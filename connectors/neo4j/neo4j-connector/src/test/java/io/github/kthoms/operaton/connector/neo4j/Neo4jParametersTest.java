@@ -63,6 +63,24 @@ class Neo4jParametersTest {
     }
 
     @Test
+    void theTimeoutIsAnIsoDurationWholeSecondsOrADuration() {
+        assertThat(Neo4jParameters.timeout("PT10S")).isEqualTo(java.time.Duration.ofSeconds(10));
+        assertThat(Neo4jParameters.timeout("pt1m")).isEqualTo(java.time.Duration.ofMinutes(1));
+        assertThat(Neo4jParameters.timeout("10")).isEqualTo(java.time.Duration.ofSeconds(10));
+        assertThat(Neo4jParameters.timeout(10)).isEqualTo(java.time.Duration.ofSeconds(10));
+        assertThat(Neo4jParameters.timeout(0)).isEqualTo(java.time.Duration.ZERO);
+        assertThat(Neo4jParameters.timeout(java.time.Duration.ofSeconds(3))).isEqualTo(java.time.Duration.ofSeconds(3));
+        assertThat(Neo4jParameters.timeout(null)).isNull();
+        for (Object bad :
+                new Object[] {"PT-1S", "P", "PTxS", "soon", -1, "-1", 1.5, java.time.Duration.ofSeconds(-1)}) {
+            assertThatThrownBy(() -> Neo4jParameters.timeout(bad))
+                    .as(String.valueOf(bad))
+                    .isInstanceOf(Neo4jConnectorException.class)
+                    .hasMessageContaining("'timeout'");
+        }
+    }
+
+    @Test
     void parsesBooleansAndIntegersStrictly() {
         assertThat(Neo4jParameters.bool("x", "TRUE", false)).isTrue();
         assertThat(Neo4jParameters.bool("x", null, true)).isTrue();

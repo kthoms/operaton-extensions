@@ -30,6 +30,30 @@ class ParameterConverterTest {
     }
 
     @Test
+    void keepsExactlyTheTemporalTypesTheDriverHasAndRefusesTheOthers() {
+        for (Object kept : new Object[] {
+            LocalDate.of(2026, 1, 2),
+            java.time.LocalTime.NOON,
+            java.time.LocalDateTime.of(2026, 1, 2, 3, 4),
+            java.time.OffsetTime.of(java.time.LocalTime.NOON, ZoneOffset.UTC),
+            java.time.OffsetDateTime.of(2026, 1, 2, 3, 4, 5, 0, ZoneOffset.UTC),
+            ZonedDateTime.of(2026, 1, 2, 3, 4, 5, 0, ZoneOffset.UTC)
+        }) {
+            assertThat(ParameterConverter.convert(one(kept))).containsEntry("p", kept);
+            // and the driver really accepts it
+            org.neo4j.driver.Values.value(kept);
+        }
+        for (Object refused :
+                new Object[] {java.time.Year.of(2026), java.time.YearMonth.of(2026, 1), java.time.MonthDay.of(1, 2)}) {
+            assertThatThrownBy(() -> ParameterConverter.convert(one(refused)))
+                    .as(refused.getClass().getSimpleName())
+                    .isInstanceOf(Neo4jConnectorException.class)
+                    .hasMessageContaining("Parameter 'p'")
+                    .hasMessageContaining(refused.getClass().getSimpleName());
+        }
+    }
+
+    @Test
     void keepsTheTypesNeo4jHas() {
         LocalDate day = LocalDate.of(2026, 1, 2);
         byte[] bytes = {1, 2};

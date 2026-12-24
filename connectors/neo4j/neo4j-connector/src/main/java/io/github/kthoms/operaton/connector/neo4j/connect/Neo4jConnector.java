@@ -39,8 +39,10 @@ public class Neo4jConnector extends AbstractConnector<Neo4jRequest, Neo4jRespons
         } catch (RuntimeException e) {
             throw e;
         } catch (Exception e) {
-            throw new Neo4jConnectorException("Connector " + operation.connectorId() + " failed with "
-                    + e.getClass().getName());
+            throw new Neo4jConnectorException(
+                    "Connector " + operation.connectorId() + " failed with "
+                            + e.getClass().getName(),
+                    e);
         }
     }
 

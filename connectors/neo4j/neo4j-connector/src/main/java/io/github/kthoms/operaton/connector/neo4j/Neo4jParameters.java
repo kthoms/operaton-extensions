@@ -120,6 +120,42 @@ public final class Neo4jParameters {
         }
     }
 
+    /**
+     * A transaction timeout: a {@link java.time.Duration}, a number of whole seconds, or text, either an ISO-8601
+     * duration ({@code PT10S}) or whole seconds ({@code 10}). {@code 0} means the server's own timeout. Null if
+     * {@code value} is null.
+     */
+    public static java.time.Duration timeout(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof java.time.Duration d) {
+            return nonNegative(d);
+        }
+        if (value instanceof CharSequence text
+                && text.toString().trim().toUpperCase(java.util.Locale.ROOT).startsWith("P")) {
+            try {
+                return nonNegative(java.time.Duration.parse(text.toString().trim()));
+            } catch (java.time.format.DateTimeParseException e) {
+                throw new Neo4jConnectorException(
+                        "'" + TIMEOUT + "' is not an ISO-8601 duration (like PT10S) or a number of seconds");
+            }
+        }
+        try {
+            return java.time.Duration.ofSeconds(integer(TIMEOUT, value));
+        } catch (Neo4jConnectorException e) {
+            throw new Neo4jConnectorException(
+                    "'" + TIMEOUT + "' must be an ISO-8601 duration (like PT10S) or a number of seconds, not negative");
+        }
+    }
+
+    private static java.time.Duration nonNegative(java.time.Duration duration) {
+        if (duration.isNegative()) {
+            throw new Neo4jConnectorException("'" + TIMEOUT + "' must not be negative");
+        }
+        return duration;
+    }
+
     public static String text(Object value) {
         return value == null ? null : value.toString();
     }

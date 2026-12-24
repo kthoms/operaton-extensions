@@ -69,19 +69,6 @@ public final class LongText {
     }
 
     /**
-     * A value for a result value: text through {@link #textValue}, everything else (numbers, booleans, maps,
-     * lists, {@code null}) as it is.
-     *
-     * @param limit the longest text stored as a string, see {@link #checkLimit}
-     */
-    public static Object value(Object result, int limit, ProcessEngineConfigurationImpl configuration) {
-        if (result instanceof String text) {
-            return textValue(text, limit, configuration);
-        }
-        return result;
-    }
-
-    /**
      * A value for text: the string itself, or a JSON object value if it is longer than {@code limit}.
      *
      * @param limit the longest text stored as a string, see {@link #checkLimit}

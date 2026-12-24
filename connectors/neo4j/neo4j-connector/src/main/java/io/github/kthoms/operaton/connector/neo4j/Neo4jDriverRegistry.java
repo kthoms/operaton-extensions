@@ -48,6 +48,7 @@ public final class Neo4jDriverRegistry implements AutoCloseable {
             Driver driver,
             String database,
             int defaultMaxRows,
+            int maxRowsLimit,
             Duration defaultTimeout,
             int maxDepth,
             int maxValues,
@@ -97,6 +98,7 @@ public final class Neo4jDriverRegistry implements AutoCloseable {
                                 driver,
                                 blankToNull(p.getDatabase()),
                                 p.getDefaultMaxRows(),
+                                p.getMaxRowsLimit(),
                                 p.getDefaultTimeout(),
                                 p.getMaxDepth(),
                                 p.getMaxValues(),
@@ -181,8 +183,12 @@ public final class Neo4jDriverRegistry implements AutoCloseable {
     }
 
     private static void validateLimits(String name, Neo4jConnectionProperties p) {
-        if (p.getDefaultMaxRows() < 0) {
-            throw new Neo4jConnectorException("Connection '" + name + "': default-max-rows must not be negative");
+        if (p.getMaxRowsLimit() < 1) {
+            throw new Neo4jConnectorException("Connection '" + name + "': max-rows-limit must be at least 1");
+        }
+        if (p.getDefaultMaxRows() < 1 || p.getDefaultMaxRows() > p.getMaxRowsLimit()) {
+            throw new Neo4jConnectorException("Connection '" + name + "': default-max-rows must be between 1 and"
+                    + " max-rows-limit (" + p.getMaxRowsLimit() + "), was " + p.getDefaultMaxRows());
         }
         if (p.getDefaultTimeout() == null || p.getDefaultTimeout().isNegative()) {
             throw new Neo4jConnectorException("Connection '" + name + "': default-timeout must not be negative");
@@ -193,11 +199,10 @@ public final class Neo4jDriverRegistry implements AutoCloseable {
         if (p.getMaxValues() < 1) {
             throw new Neo4jConnectorException("Connection '" + name + "': max-values must be at least 1");
         }
-        if (p.getStringVariableLimit() < 1 || p.getStringVariableLimit() > LongText.MAX_STRING_VARIABLE_LIMIT) {
-            throw new Neo4jConnectorException("Connection '" + name + "': string-variable-limit must be between 1 and "
-                    + LongText.MAX_STRING_VARIABLE_LIMIT
-                    + " (the variable column holds 2000 characters on Oracle and 4000 on the other databases), was "
-                    + p.getStringVariableLimit());
+        try {
+            LongText.checkLimit(p.getStringVariableLimit());
+        } catch (Neo4jConnectorException e) {
+            throw new Neo4jConnectorException("Connection '" + name + "': " + e.getMessage());
         }
         if (p.getMaxPoolSize() != null && p.getMaxPoolSize() < 1) {
             throw new Neo4jConnectorException("Connection '" + name + "': max-pool-size must be at least 1");
@@ -345,8 +350,14 @@ public final class Neo4jDriverRegistry implements AutoCloseable {
     }
 
     private static boolean loopback(String host) {
+        // only literal loopback addresses: a DNS name such as 127.example.org is a remote host
         String h = host.toLowerCase(Locale.ROOT);
-        return h.equals("localhost") || h.startsWith("127.") || h.equals("[::1]") || h.equals("::1");
+        return h.equals("localhost")
+                || h.matches("127(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3}")
+                || h.equals("[::1]")
+                || h.equals("::1")
+                || h.equals("[0:0:0:0:0:0:0:1]")
+                || h.equals("0:0:0:0:0:0:0:1");
     }
 
     private static String blankToNull(String value) {

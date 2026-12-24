@@ -9,7 +9,7 @@ rings, dependencies, recommendations, master data) next to their processes.
 
 - A process step must read from or write to a Neo4j graph: look up a node, find the path between two entities, record a
   relationship, count neighbours.
-- The data is small enough for a process variable. Rows are capped (`maxRows`, default 1000); bulk loads and exports
+- The data is small enough for a process variable. Rows are capped (`maxRows`, default 1000, never above the connection's `max-rows-limit`, default 10000); bulk loads and exports
   belong in a batch job, not in a service task.
 - Not for: a graph as the engine's own database (the engine uses a SQL database), long-running graph analytics (the
   call is bounded by a transaction timeout), or streaming changes into a process (Neo4j has no inbound hook here; start
@@ -24,16 +24,37 @@ engine rolls back and retries the job, and what Neo4j committed stays. If the co
 flight, the error says that the write may or may not have been committed.
 
 Once a write is committed, nothing after it fails the task (the effect cannot be undone, and a retry would repeat it).
-If the returned rows cannot be mapped (deeper than `max-depth`, more than `max-values` values, more rows than
-`maxRows`), the connector logs a WARN with the connection name and the update counters and leaves `result`, `count`,
-`truncated` and `columns` **unset** (`null` in the response, so an output mapping `${result}` resolves to null); the
-`counters` output is always set. The delegates do not set those variables at all.
+Two cases:
+
+- The returned rows are more than `maxRows`: the first `maxRows` rows are kept, `truncated` is `true`, `count` is the
+  number kept, and the connector logs a WARN with the connection name (the `truncate` input applies to `neo4j-query`
+  only; a committed write never fails because of the row count).
+- The returned rows cannot be mapped (deeper than `max-depth`, more than `max-values` values): the connector logs a
+  WARN with the connection name, the update counters and the exception class (never its message) and leaves `result`,
+  `count`, `truncated` and `columns` **unset** (`null` in the response, so an output mapping `${result}` resolves to
+  null). The delegates do not set those variables at all.
+
+The `counters` output is always set. A delegate resolves the names of its output variables (`resultVariable`, ...)
+before it sends the write, so a bad expression there fails the task before anything is committed; if setting a variable
+fails after the commit, the delegate logs a WARN (variable name and exception class) and goes on, for the same reason.
 
 ### Injection
 
 Cypher parameters (`$name`) carry all data. The query text itself must not be built from process data: the delegates
-accept literal text only in the `query` field and reject an expression. The connector cannot tell a literal from an
-expression (the Connect SPI evaluates inputs first), so keep the `query` input literal in the model.
+accept literal text only in the `query` field and reject an expression without evaluating it. The connector cannot tell
+a literal from an expression (the Connect SPI evaluates inputs first), so on the **connector path the model author is
+the mitigation**:
+
+- Keep the `query` input a fixed text in the BPMN and pass every value as a `$parameter`. Never write `${...}` or
+  string concatenation into the query.
+- Give the connection a least-privilege user: a reader role for a connection that only runs `neo4j-query` and
+  `neo4j-value` (the `executeRead` transaction already makes the server refuse writes, but procedures run with the
+  rights of the role), and no schema or admin rights for any process connection.
+- Restrict what the server can do on a query's behalf: disable or allow-list APOC procedures
+  (`dbms.security.procedures.unrestricted` / `allowlist`) and keep `LOAD CSV` from reaching URLs
+  (`dbms.security.allow_csv_import_from_file_urls`, import directory) unless a process needs them.
+- Treat the `database` and `connection` inputs like the query: keep them literal in the model, because they choose which
+  database and which user the call runs as.
 
 ## Installation
 
@@ -151,15 +172,17 @@ output variable names `resultVariable` (required for query), `countVariable`, `t
 | `parameters` | all | A map of Cypher parameters. |
 | `connection` | all | Connection name; default `default`, or the only one. |
 | `database` | all | Overrides the connection's database. |
-| `timeout` | all | Transaction timeout (ISO-8601 duration, e.g. `PT10S`); default `default-timeout` (30 s). |
-| `maxRows` | query, write | Row limit; default `default-max-rows` (1000). |
+| `timeout` | all | Transaction timeout: an ISO-8601 duration (`PT10S`) or whole seconds (`10`); `0` is the server's own timeout; default `default-timeout` (30 s). |
+| `maxRows` | query, write | Row limit, from 1 to `max-rows-limit` (default 10000): another value fails before the call. Default `default-max-rows` (1000). |
 | `truncate` | query | `true`: keep the first `maxRows` rows and set `truncated`; default `false`: more rows fail. |
 | `allowEmpty` | value | `true`: no row gives a null value; default `false`: fails. |
 | `emptyResultErrorCode` | query, value | Raises a BPMN error with this code when there is no row (instead of failing or returning an empty list). |
 
 Parameter values are converted: `Instant`/`Date` to a UTC `ZonedDateTime`, `UUID` and `Character` to `String`,
-collections and arrays to lists, maps to maps. A `BigDecimal`, or a `BigInteger` beyond 64 bits, is refused (Neo4j has
-no decimal type): pass a `String` or `Double`.
+collections and arrays to lists, maps to maps. The temporal types of the Neo4j driver (`LocalDate`, `LocalTime`,
+`LocalDateTime`, `OffsetTime`, `OffsetDateTime`, `ZonedDateTime`, `Duration`, `Period`) are passed as they are. A
+`BigDecimal`, a `BigInteger` beyond 64 bits and any other `java.time` type (`Year`, `YearMonth`, `MonthDay`, ...) is
+refused (Neo4j has no type for it): pass a `String`, `Double` or one of the types above.
 
 ### Outputs
 
@@ -192,12 +215,18 @@ object value, because a plain string variable would fail at flush time. The conn
 the plain text, so the connector refuses such a text with an explanation: use `Neo4jValueDelegate`, shorten the text in
 the query or raise the limit.
 
+Only the `neo4j-value` output is a plain `String` variable. Rows (`result`) are a list of maps, stored as an object
+value, so a long text in a cell has no column limit (tested with 5000 characters in a cell, connector and delegate).
+
 ### Errors
 
 A failed call raises `Neo4jConnectorException`. Its message names the connector, the connection and the Neo4j status
 code (for example `Neo.ClientError.Schema.ConstraintValidationFailed`) and never the database's own message, a
 parameter value or a query result: those can contain personal data and the message lands in the engine history. The
-driver's exception is logged at DEBUG and is not chained. Business outcomes you want to route on are explicit: set
+driver's exception is logged at DEBUG and is not chained. Which failures to retry: a code starting with
+`Neo.TransientError` or a connection failure is worth an incident and a job retry (the driver already retried the
+transaction for `max-transaction-retry-time`); `Neo.ClientError.*` (syntax, constraint, security, timeout) will fail
+again until the model, the data or the user's rights change. Business outcomes you want to route on are explicit: set
 `emptyResultErrorCode` to raise a BPMN error for "no row".
 
 ## Configuration
@@ -222,7 +251,8 @@ properties of `Neo4jConnectionProperties`.
 | `max-connection-lifetime` | driver default | Maximum age of a pooled connection. |
 | `max-transaction-retry-time` | `30s` | How long the driver retries a transaction after transient errors. |
 | `application-name` | none | Reported to the server. |
-| `default-max-rows` | `1000` | Row limit when `maxRows` is not given. |
+| `default-max-rows` | `1000` | Row limit when `maxRows` is not given; 1 to `max-rows-limit`. |
+| `max-rows-limit` | `10000` | Largest `maxRows` a call may ask for (rows are held in memory). |
 | `default-timeout` | `30s` | Transaction timeout when `timeout` is not given. |
 | `max-depth` | `32` | Nesting limit of result values. |
 | `max-values` | `100000` | Values per call. |
@@ -284,7 +314,11 @@ Design notes and best-guess decisions:
 - Row conversion of a write happens after the commit (ERR-9), see "Write semantics".
 - Error messages carry only the Neo4j status code; the driver's message is logged at DEBUG (SEC: it can quote values).
 - No batch or multi-statement operation: one statement per call, one transaction.
-- Plugin uses only public engine API (`AbstractProcessEnginePlugin`, `ProcessEngineConfigurationImpl` for the engine name).
+- Engine-internal classes used (everything else is the public API): `AbstractProcessEnginePlugin` (a public SPI, but in
+  an `impl` package), `ProcessEngineConfigurationImpl` (engine name, variable serializers) and `Context`
+  (`getProcessEngineConfiguration()`, which returns `null` outside a command on Operaton 2.0 and 2.1 and throws on 2.2;
+  both are handled), and the Connect SPI base classes `AbstractConnector`, `AbstractConnectorResponse` and
+  `AbstractRequestInvocation` (`org.operaton.connect.impl`). They are the same on 2.0, 2.1 and 2.2, which the matrix verifies.
 - Known limits, with mitigations:
   - the `query` input of the connector can be an expression: keep it literal (the delegates enforce it);
   - the driver may run a write function again: write idempotent Cypher;

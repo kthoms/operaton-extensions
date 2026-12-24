@@ -13,6 +13,8 @@ import java.util.Map;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.Expression;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Base of the Neo4j delegates. Configure them with {@code operaton:field}; the fields are the inputs of the matching
@@ -25,10 +27,15 @@ import org.operaton.bpm.engine.delegate.JavaDelegate;
  * parameters ({@code $name}), taken only from the {@code parameters} field (an expression returning a map); the
  * delegate reads no other process variable and leaves every local variable alone.
  *
+ * <p>After a {@code neo4j-write} committed, a failure to set an output variable is logged at {@code WARN} and does not
+ * fail the task (ERR-9: a job retry would write again); the variable names are resolved before the write.
+ *
  * <p>The engine creates one delegate instance per activity and the instance keeps only its field expressions, so it is
  * safe under the job executor.
  */
 abstract class AbstractNeo4jDelegate implements JavaDelegate {
+
+    private static final Logger LOG = LoggerFactory.getLogger(AbstractNeo4jDelegate.class);
 
     protected Expression connection;
     protected Expression database;
@@ -73,6 +80,26 @@ abstract class AbstractNeo4jDelegate implements JavaDelegate {
         if (query == null) {
             throw new Neo4jConnectorException("Field 'query' is required");
         }
+        // before anything is evaluated: an expression can have side effects, so it is refused unevaluated
+        if (!query.isLiteralText()) {
+            throw new Neo4jConnectorException("Field 'query' must be literal Cypher text, not an expression."
+                    + " Pass data through Cypher parameters ($name) in the 'parameters' field instead.");
+        }
+
+        // The names of the target variables are resolved (and checked) before the database is touched: a write
+        // cannot be undone, so a bad expression must fail the task before it commits.
+        Map<String, String> targets = new LinkedHashMap<>();
+        for (Map.Entry<String, Expression> e : outputFields.entrySet()) {
+            if (e.getValue() == null) {
+                continue;
+            }
+            Object name = eval(e.getValue(), execution);
+            if (name == null || name.toString().isBlank()) {
+                throw new Neo4jConnectorException(
+                        "Field '" + e.getKey() + "Variable' evaluated to no variable name; give it a name");
+            }
+            targets.put(e.getKey(), name.toString());
+        }
 
         Map<String, Object> inputs = inputs(execution);
         Map<String, Object> cypher = new LinkedHashMap<>();
@@ -81,16 +108,31 @@ abstract class AbstractNeo4jDelegate implements JavaDelegate {
             cypher.putAll(Neo4jParameters.asMap(Neo4jParameters.PARAMETERS, map));
         }
         Map<String, Object> outputs = Neo4jOperations.current().execute(operation, inputs, cypher, true);
-        for (Map.Entry<String, Expression> e : outputFields.entrySet()) {
-            if (e.getValue() == null || !outputs.containsKey(e.getKey())) {
+        for (Map.Entry<String, String> target : targets.entrySet()) {
+            if (!outputs.containsKey(target.getKey())) {
                 continue;
             }
-            Object value = outputs.get(e.getKey());
-            if (value == null && operation == Neo4jOperation.WRITE && !Neo4jParameters.COUNTERS.equals(e.getKey())) {
-                // the write committed, but its returned rows could not be mapped: the variable stays unset
-                continue;
+            Object value = outputs.get(target.getKey());
+            if (operation == Neo4jOperation.WRITE) {
+                if (value == null && !Neo4jParameters.COUNTERS.equals(target.getKey())) {
+                    // the write committed, but its returned rows could not be mapped: the variable stays unset
+                    continue;
+                }
+                try {
+                    execution.setVariable(target.getValue(), value);
+                } catch (RuntimeException e) {
+                    // ERR-9: the write is committed; failing now would make a job retry write it again
+                    LOG.warn(
+                            "{} committed, but variable '{}' could not be set ({}); the variable is not set and"
+                                    + " the task goes on",
+                            operation.connectorId(),
+                            target.getValue(),
+                            e.getClass().getName());
+                    LOG.debug("{}: setting variable '{}' failed", operation.connectorId(), target.getValue(), e);
+                }
+            } else {
+                execution.setVariable(target.getValue(), value);
             }
-            execution.setVariable(Neo4jParameters.text(eval(e.getValue(), execution)), value);
         }
     }
 
@@ -116,11 +158,11 @@ abstract class AbstractNeo4jDelegate implements JavaDelegate {
         if (field == null) {
             return;
         }
-        Object value = eval(field, execution);
         if (literalOnly && !field.isLiteralText()) {
             throw new Neo4jConnectorException("Field '" + name + "' must be literal Cypher text, not an expression."
                     + " Pass data through Cypher parameters ($name) in the 'parameters' field instead.");
         }
+        Object value = eval(field, execution);
         if (value == null) {
             if (literalOnly) {
                 throw new Neo4jConnectorException(

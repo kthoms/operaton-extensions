@@ -9,8 +9,14 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.OffsetTime;
 import java.time.Period;
 import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.time.temporal.Temporal;
 import java.util.ArrayList;
 import java.util.Date;
@@ -24,12 +30,14 @@ import java.util.UUID;
  * faithful Neo4j type instead of converting it silently. Stateless.
  *
  * <ul>
- *   <li>kept: {@code null}, String, Boolean, Byte, Short, Integer, Long, Float, Double, byte[], the java.time
- *       temporal types, {@link Duration} and {@link Period}</li>
+ *   <li>kept: {@code null}, String, Boolean, Byte, Short, Integer, Long, Float, Double, byte[], the
+ *       temporal types the driver has a Neo4j type for ({@code LocalDate}, {@code LocalTime}, {@code LocalDateTime},
+ *       {@code OffsetTime}, {@code OffsetDateTime}, {@code ZonedDateTime}), {@link Duration} and {@link Period}</li>
  *   <li>converted: {@link Instant} and {@link Date} to a UTC {@code ZonedDateTime}, {@link UUID} and {@code char} to
  *       String, collections and arrays to lists, maps to maps with String keys</li>
  *   <li>refused: {@link BigDecimal} (Neo4j has no decimal type: pass a String or a Double), a {@link BigInteger} that
- *       does not fit a long, and every other type</li>
+ *       does not fit a long, any other {@code Temporal} ({@code Year}, {@code YearMonth}, ...) and every other
+ *       type</li>
  * </ul>
  */
 public final class ParameterConverter {
@@ -72,8 +80,19 @@ public final class ParameterConverter {
         if (value instanceof Date date) {
             return date.toInstant().atZone(ZoneOffset.UTC);
         }
-        if (value instanceof Temporal) {
+        if (value instanceof LocalDate
+                || value instanceof LocalTime
+                || value instanceof LocalDateTime
+                || value instanceof OffsetTime
+                || value instanceof OffsetDateTime
+                || value instanceof ZonedDateTime) {
             return value;
+        }
+        if (value instanceof Temporal) {
+            throw new Neo4jConnectorException(
+                    "Parameter '" + path + "' is a " + value.getClass().getSimpleName()
+                            + ", which Neo4j has no type for; pass a LocalDate, LocalTime, LocalDateTime, OffsetTime,"
+                            + " OffsetDateTime, ZonedDateTime, Instant or a String");
         }
         if (value instanceof UUID || value instanceof Character) {
             return value.toString();

@@ -55,8 +55,9 @@ Start the process `payment-check` with the variables `paymentId` (string, unique
 The connector's Neo4j writes are not part of the engine transaction. If a later step fails, the engine rolls back and
 the job is retried, but what Neo4j already stored stays. Every write here tolerates being run again with the same
 inputs: the payment, its relationships and the status are written with `MERGE` and `SET`, where `CREATE` would store a
-duplicate. The payment id must be unique per payment and is supplied by the caller; a missing `paymentId` fails the
-process with an incident and writes nothing.
+duplicate. The payment id must be unique per payment and is supplied by the caller; a missing `paymentId` makes the start of the
+process fail with a `ProcessEngineException` (the expression `${paymentId}` cannot be resolved, so nothing is sent to
+Neo4j): there is no process instance, no incident and no change in the graph.
 
 ## How it works
 

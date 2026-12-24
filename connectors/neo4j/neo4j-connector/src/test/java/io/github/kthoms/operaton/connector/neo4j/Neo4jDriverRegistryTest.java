@@ -120,7 +120,12 @@ class Neo4jDriverRegistryTest {
                 Map.of("c", props("bolt://db.example.org:7687", c -> c.setAllowPlaintext(true))), Map.of())) {
             assertThat(registry.names()).containsExactly("c");
         }
-        for (String loopback : new String[] {"localhost", "127.0.0.1", "[::1]"}) {
+        // a DNS name that merely starts with 127. is a remote host, not loopback
+        assertRefused(props("bolt://127.graph.example.org:7687"), "allow-plaintext");
+        assertRefused(props("bolt://127.0.0.1.example.org:7687"), "allow-plaintext");
+        assertRefused(props("bolt://127.0.0.256:7687"), "no host");
+        for (String loopback :
+                new String[] {"localhost", "127.0.0.1", "127.255.255.254", "[::1]", "[0:0:0:0:0:0:0:1]"}) {
             try (Neo4jDriverRegistry registry =
                     new Neo4jDriverRegistry(Map.of("c", props("bolt://" + loopback + ":7687")), Map.of())) {
                 assertThat(registry.names()).containsExactly("c");
@@ -162,6 +167,15 @@ class Neo4jDriverRegistryTest {
     @Test
     void refusesInvalidLimits() {
         assertRefused(props("bolt://localhost", c -> c.setDefaultMaxRows(-1)), "default-max-rows");
+        assertRefused(props("bolt://localhost", c -> c.setDefaultMaxRows(0)), "default-max-rows");
+        assertRefused(props("bolt://localhost", c -> c.setDefaultMaxRows(10_001)), "default-max-rows");
+        assertRefused(props("bolt://localhost", c -> c.setMaxRowsLimit(0)), "max-rows-limit");
+        assertRefused(
+                props("bolt://localhost", c -> {
+                    c.setMaxRowsLimit(50);
+                    c.setDefaultMaxRows(51);
+                }),
+                "default-max-rows");
         assertRefused(props("bolt://localhost", c -> c.setDefaultTimeout(Duration.ofSeconds(-1))), "default-timeout");
         assertRefused(props("bolt://localhost", c -> c.setMaxDepth(0)), "max-depth");
         assertRefused(props("bolt://localhost", c -> c.setMaxValues(0)), "max-values");
@@ -177,6 +191,20 @@ class Neo4jDriverRegistryTest {
                 "max-transaction-retry-time");
         assertRefused(
                 props("bolt://localhost", c -> c.setMaxConnectionLifetime(Duration.ZERO)), "max-connection-lifetime");
+    }
+
+    @Test
+    void acceptsTheLimitsOfTheRowLimits() {
+        try (Neo4jDriverRegistry registry = new Neo4jDriverRegistry(
+                Map.of("c", props("bolt://localhost", c -> {
+                    c.setMaxRowsLimit(50);
+                    c.setDefaultMaxRows(50);
+                })),
+                Map.of())) {
+            assertThat(registry.connection("c").maxRowsLimit()).isEqualTo(50);
+            assertThat(registry.connection("c").defaultMaxRows()).isEqualTo(50);
+        }
+        assertThat(Neo4jConnectionProperties.DEFAULT_MAX_ROWS_LIMIT).isEqualTo(10_000);
     }
 
     @Test

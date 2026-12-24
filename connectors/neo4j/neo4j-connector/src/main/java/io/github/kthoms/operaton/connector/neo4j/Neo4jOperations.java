@@ -105,12 +105,16 @@ public final class Neo4jOperations {
         if (database == null || database.isBlank()) {
             database = connection.database();
         }
-        Integer timeoutSeconds = Neo4jParameters.integer(Neo4jParameters.TIMEOUT, inputs.get(Neo4jParameters.TIMEOUT));
-        Duration timeout = timeoutSeconds == null ? connection.defaultTimeout() : Duration.ofSeconds(timeoutSeconds);
+        Duration requested = Neo4jParameters.timeout(inputs.get(Neo4jParameters.TIMEOUT));
+        Duration timeout = requested == null ? connection.defaultTimeout() : requested;
         Integer maxRows = Neo4jParameters.integer(Neo4jParameters.MAX_ROWS, inputs.get(Neo4jParameters.MAX_ROWS));
         int limit = maxRows == null ? connection.defaultMaxRows() : maxRows;
+        if (limit < 1 || limit > connection.maxRowsLimit()) {
+            throw new Neo4jConnectorException("'maxRows' must be between 1 and " + connection.maxRowsLimit()
+                    + " (max-rows-limit of connection '" + connection.name() + "'), was " + limit);
+        }
         // before the call: a parameter that has no Neo4j type fails here, with nothing sent
-        Query query = new Query(text, ParameterConverter.convert(parameters));
+        Map<String, Object> converted = ParameterConverter.convert(parameters);
 
         TransactionConfig.Builder tx = TransactionConfig.builder();
         if (!timeout.isZero()) {
@@ -123,6 +127,7 @@ public final class Neo4jOperations {
         }
         ValueConverter converter = new ValueConverter(connection.maxDepth(), connection.maxValues());
         try (Session session = connection.driver().session(sessionConfig.build())) {
+            Query query = new Query(text, converted);
             return switch (operation) {
                 case QUERY -> query(session, query, transaction, limit, inputs, converter);
                 case VALUE -> value(session, query, transaction, inputs, converter, connection, longTextAsObjectValue);
@@ -224,11 +229,16 @@ public final class Neo4jOperations {
         } catch (RuntimeException e) {
             LOG.warn(
                     "{} on connection '{}' committed ({}), but its returned rows cannot be mapped ({}); the outputs"
-                            + " result, count, truncated and columns are not set",
+                            + " result, count, truncated and columns are not set (detail at DEBUG)",
                     operation.connectorId(),
                     connection.name(),
                     written.counters(),
-                    e.getMessage());
+                    e.getClass().getName());
+            LOG.debug(
+                    "{} on connection '{}': the returned rows of a committed write failed to map",
+                    operation.connectorId(),
+                    connection.name(),
+                    e);
             outputs.put(Neo4jParameters.RESULT, null);
             outputs.put(Neo4jParameters.COUNT, null);
             outputs.put(Neo4jParameters.TRUNCATED, null);
@@ -268,13 +278,13 @@ public final class Neo4jOperations {
                 + " query, or raise string-variable-limit (at most " + LongText.MAX_STRING_VARIABLE_LIMIT + ")");
     }
 
-    /** Reads at most {@code limit} rows ({@code 0}: all), then the rest is discarded so the statement completes. */
+    /** Reads at most {@code limit} rows, then the rest is discarded so the statement completes. */
     private static Fetched fetch(Result result, int limit) {
         List<String> columns = List.copyOf(result.keys());
         List<Record> rows = new ArrayList<>();
         boolean more = false;
         while (result.hasNext()) {
-            if (limit > 0 && rows.size() == limit) {
+            if (rows.size() == limit) {
                 more = true;
                 break;
             }
