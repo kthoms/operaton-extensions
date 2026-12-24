@@ -25,7 +25,7 @@ Plain engine (Operaton stays `provided`; the artifact brings the OpenFeature SDK
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.feature-flags</groupId>
   <artifactId>feature-flags-plugin</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -50,13 +50,13 @@ Spring Boot (off by default, set `operaton.extensions.plugin.feature-flags.enabl
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.feature-flags</groupId>
   <artifactId>feature-flags-plugin-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
 The auto-configuration is opt-in because the engine refuses to start without a provider, and a plugin that evaluates expressions should not appear by classpath accident (`SEC-7`).
 
-Shared engine or distribution: put `feature-flags-plugin-VERSION.jar`, the `sdk` jar and your provider's jar into the container's `lib/` and add to `bpm-platform.xml`:
+Shared engine or distribution: put `feature-flags-plugin-0.1.0.jar`, the `sdk` jar and your provider's jar into the container's `lib/` and add to `bpm-platform.xml`:
 
 ```xml
 <plugin>

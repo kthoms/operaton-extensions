@@ -29,7 +29,7 @@ Plain engine:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.whatsapp-business</groupId>
   <artifactId>whatsapp-business-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -61,7 +61,7 @@ Spring Boot: the starter registers the plugin, the delegate bean `whatsappDelega
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.whatsapp-business</groupId>
   <artifactId>whatsapp-business-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
