@@ -274,7 +274,7 @@ public class AwsConnectionConfig {
     void validate(String connectionName) {
         String where = "AWS connection '" + connectionName + "': ";
         validateEndpoint(where, "endpoint", endpoint);
-        validateEndpoint(where, "dynamodb-endpoint", dynamoDbEndpoint);
+        validateEndpoint(where, "dynamo-db-endpoint", dynamoDbEndpoint);
         if ((accessKey == null) != (secretKey == null)) {
             throw new AwsKinesisException(where + "access-key and secret-key must be set together");
         }

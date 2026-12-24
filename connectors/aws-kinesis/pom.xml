@@ -28,6 +28,11 @@
     <module>example</module>
   </modules>
 
+  <properties>
+    <!-- BUILD-4: third-party versions live here; the AWS SDK BOM is imported by aws-kinesis-connector -->
+    <aws-sdk.version>2.60.2</aws-sdk.version>
+  </properties>
+
   <build>
     <plugins>
       <plugin>

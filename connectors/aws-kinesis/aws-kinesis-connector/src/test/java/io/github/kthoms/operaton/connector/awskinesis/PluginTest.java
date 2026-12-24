@@ -82,4 +82,29 @@ class PluginTest {
         plugin.setConnections(Map.of("aws", bad));
         assertThatThrownBy(plugin::getRegistry).isInstanceOf(AwsKinesisException.class);
     }
+
+    @Test
+    void aSecondStartFailsAndASecondCloseIsANoOp() {
+        String stream = LocalStackSupport.createStream("lifecycle", 1);
+        AwsKinesisPlugin plugin = EngineSupport.plugin();
+        plugin.setSubscriptions(List.of(subscription("lifecycle", stream)));
+        try {
+            plugin.startConsumers(engine.getProcessEngine());
+            org.assertj.core.api.Assertions.assertThat(plugin.getConsumers()).hasSize(1);
+
+            assertThatThrownBy(() -> plugin.startConsumers(engine.getProcessEngine()))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("already started");
+            org.assertj.core.api.Assertions.assertThat(plugin.getConsumers())
+                    .as("the running consumer is left alone")
+                    .hasSize(1);
+        } finally {
+            plugin.close();
+        }
+        org.assertj.core.api.Assertions.assertThat(plugin.getConsumers()).isEmpty();
+        org.assertj.core.api.Assertions.assertThatCode(plugin::close).doesNotThrowAnyException();
+        assertThatThrownBy(() -> plugin.startConsumers(engine.getProcessEngine()))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("closed");
+    }
 }

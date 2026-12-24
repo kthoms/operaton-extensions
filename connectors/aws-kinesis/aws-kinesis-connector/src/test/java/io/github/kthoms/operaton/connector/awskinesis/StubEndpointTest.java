@@ -158,6 +158,8 @@ class StubEndpointTest {
     void anAnswerThatNeverComesEndsAtTheApiCallTimeout() {
         HANDLER.set(exchange -> {
             try {
+                // the stub withholds its answer (this sleep is the remote side, not a wait of the test): the SDK must
+                // give up at the api-call timeout of 2 s, long before the 20 s pass
                 Thread.sleep(Duration.ofSeconds(20).toMillis());
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();

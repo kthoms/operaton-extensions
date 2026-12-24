@@ -30,23 +30,45 @@ docker compose -f example/compose.yaml up -d --wait   # PostgreSQL 5432 (operato
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
 
+Ports already taken? Set other host ports for all three commands, for example `export POSTGRES_PORT=15432 LOCALSTACK_PORT=14566 SERVER_PORT=18080` before `docker compose ... up` (`compose.yaml` and `application.yaml` read the same variables). Stop the services with `docker compose -f example/compose.yaml down -v`.
+
 The example listens on `127.0.0.1` only (`server.address: ${SERVER_ADDRESS:127.0.0.1}` in `application.yaml`): Cockpit uses the demo user and any REST API is unauthenticated. Set `SERVER_ADDRESS` only on a machine nobody else can reach; the demo user and the REST API are then open to that network. The example ships no inbound secret.
 
-Put a reading and read the command (the AWS CLI inside LocalStack is `awslocal`; the Kinesis CLI takes Base64 data):
+## Walkthrough
+
+With the services and the application running (see "Run it"), in a second terminal in `connectors/aws-kinesis`. The AWS CLI inside LocalStack is `awslocal` (AWS CLI v1, which takes `--data` as plain text).
+
+**Happy path: a hot reading commands a shutdown.** Put a reading:
 
 ```bash
-docker compose -f example/compose.yaml exec localstack awslocal kinesis put-record \
-  --stream-name sensor-readings --partition-key dev-1 \
-  --data "$(printf '{"deviceId":"dev-1","temperature":97}' | base64)" --cli-binary-format raw-in-base64-out
-SHARD=$(docker compose -f example/compose.yaml exec localstack awslocal kinesis list-shards \
-  --stream-name device-commands --query 'Shards[0].ShardId' --output text)
-ITER=$(docker compose -f example/compose.yaml exec localstack awslocal kinesis get-shard-iterator \
-  --stream-name device-commands --shard-id "$SHARD" --shard-iterator-type TRIM_HORIZON \
-  --query ShardIterator --output text)
-docker compose -f example/compose.yaml exec localstack awslocal kinesis get-records --shard-iterator "$ITER"
+docker compose -f example/compose.yaml exec -T localstack awslocal kinesis put-record \
+  --stream-name sensor-readings --partition-key dev-1 --data '{"deviceId":"dev-1","temperature":97}'
 ```
 
-A temperature above 90 puts `shutdown`, anything else `monitor`; the record's `Data` is Base64 in the CLI output.
+Within a second the subscription `readings` starts an `alert-process` instance ("Sensor alert") with business key `dev-1`; it runs to the end event `End_Shutdown` in one transaction (it has no wait state, so it is in the history, not among the running instances), and after its commit the connector puts the command on `device-commands`. Read it:
+
+```bash
+SHARD=$(docker compose -f example/compose.yaml exec -T localstack awslocal kinesis list-shards \
+  --stream-name device-commands --query 'Shards[0].ShardId' --output text)
+ITER=$(docker compose -f example/compose.yaml exec -T localstack awslocal kinesis get-shard-iterator \
+  --stream-name device-commands --shard-id "$SHARD" --shard-iterator-type TRIM_HORIZON \
+  --query ShardIterator --output text)
+docker compose -f example/compose.yaml exec -T localstack awslocal kinesis get-records --shard-iterator "$ITER" \
+  --query 'Records[].Data' --output text | tr '\t' '\n' | while read -r d; do echo "$d" | base64 -d; echo; done
+```
+
+It prints `{"command":"shutdown","deviceId":"dev-1","temperature":97}` (the CLI returns `Data` as Base64, hence the decode). A temperature of 90 or less puts `monitor` instead.
+
+**Error path: a reading without a device id holds its shard.** Put a reading that lacks `deviceId`, the source of the business key, and then a normal one behind it:
+
+```bash
+docker compose -f example/compose.yaml exec -T localstack awslocal kinesis put-record \
+  --stream-name sensor-readings --partition-key dev-2 --data '{"temperature":120}'
+docker compose -f example/compose.yaml exec -T localstack awslocal kinesis put-record \
+  --stream-name sensor-readings --partition-key dev-3 --data '{"deviceId":"dev-3","temperature":50}'
+```
+
+The application log shows `ERROR ... record sensor-readings/shardId-000000000000/<sequence number> does not fit the mapping: ... source '$.deviceId' yields no value` and `shard shardId-000000000000 waits 1000 ms before it reads record ... again (on-failure BLOCK)`, repeated with a growing wait. No instance is started for it, and the reading of `dev-3` behind it waits too: `on-failure: BLOCK` (the default) keeps the order of the shard and loses nothing. The log names the stream, shard and sequence number, never the data. To let the shard go on in this example, stop the application, add `on-failure: SKIP` to the subscription in `application.yaml` and start it again: the bad reading is logged at ERROR (`... is SKIPPED and lost (on-failure SKIP)`), and `dev-3` starts its instance (it ends at `End_Monitor`). In production, alert on the ERROR line instead and fix the producer.
 
 ## How it works
 

@@ -123,4 +123,23 @@ class MessageHandlerTest {
             configuration.setEnableDefaultDbHistoryEventHandler(before);
         }
     }
+
+    @Test
+    void aStartRouteWarnsAtHistoryLevelsWithoutVariableHistory() {
+        ProcessEngineConfigurationImpl configuration = configuration();
+        org.operaton.bpm.engine.impl.history.HistoryLevel before = configuration.getHistoryLevel();
+        try (LogCapture log = new LogCapture()) {
+            // audit records variables: no warning
+            configuration.setHistoryLevel(org.operaton.bpm.engine.impl.history.HistoryLevel.HISTORY_LEVEL_AUDIT);
+            handler().verifyEngine();
+            assertThat(log.text()).doesNotContain("keeps no variable history");
+
+            // activity records process and activity instances only
+            configuration.setHistoryLevel(org.operaton.bpm.engine.impl.history.HistoryLevel.HISTORY_LEVEL_ACTIVITY);
+            handler().verifyEngine();
+            assertThat(log.text()).contains("keeps no variable history");
+        } finally {
+            configuration.setHistoryLevel(before);
+        }
+    }
 }

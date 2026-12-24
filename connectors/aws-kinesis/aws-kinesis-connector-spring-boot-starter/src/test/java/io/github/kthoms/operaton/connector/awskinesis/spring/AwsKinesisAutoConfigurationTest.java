@@ -143,7 +143,7 @@ class AwsKinesisAutoConfigurationTest {
                         s + "name=orders",
                         s + "connection=aws",
                         s + "stream=order-events",
-                        s + "action=CORRELATE_MESSAGE",
+                        s + "action=correlate-message",
                         s + "message-name=payment-received",
                         s + "tenant-id=acme",
                         s + "business-key=$.orderId",
@@ -171,6 +171,8 @@ class AwsKinesisAutoConfigurationTest {
                             .get(0)
                             .toSubscription();
                     assertThat(subscription.name()).isEqualTo("orders");
+                    // the README spelling (kebab case) binds to the enum
+                    assertThat(subscription.action().name()).isEqualTo("CORRELATE_MESSAGE");
                     assertThat(subscription.stream()).isEqualTo("order-events");
                     assertThat(subscription.maxRecords()).isEqualTo(50);
                     assertThat(subscription.pollInterval()).isEqualTo(java.time.Duration.ofMillis(500));

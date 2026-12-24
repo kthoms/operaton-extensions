@@ -37,7 +37,11 @@ public final class Params {
             "secret_key",
             "sessiontoken",
             "session-token",
-            "session_token");
+            "session_token",
+            "dynamodbendpoint",
+            "dynamo-db-endpoint",
+            "dynamodb-endpoint",
+            "dynamo_db_endpoint");
 
     private final String action;
     private final Map<String, Object> values;

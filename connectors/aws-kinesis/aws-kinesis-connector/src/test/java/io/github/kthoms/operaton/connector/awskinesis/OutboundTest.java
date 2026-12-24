@@ -102,7 +102,7 @@ class OutboundTest {
 
     @Test
     @Deployment(resources = "bpmn/put-record-then-fail.bpmn")
-    void nothingIsPutWhenTheTransactionRollsBack() throws InterruptedException {
+    void nothingIsPutWhenTheTransactionRollsBack() {
         String stream = LocalStackSupport.createStream("rollback", 1);
 
         assertThatThrownBy(() -> engine.getRuntimeService()
@@ -115,8 +115,11 @@ class OutboundTest {
 
         assertThat(engine.getRuntimeService().createProcessInstanceQuery().count())
                 .isZero();
-        Thread.sleep(Duration.ofSeconds(2).toMillis());
-        assertThat(LocalStackSupport.readAll(stream)).isEmpty();
+        // nothing may arrive later either: the stream stays empty for two seconds
+        org.awaitility.Awaitility.await()
+                .during(Duration.ofSeconds(2))
+                .atMost(Duration.ofSeconds(5))
+                .until(() -> LocalStackSupport.readAll(stream).isEmpty());
     }
 
     @Test
@@ -223,5 +226,55 @@ class OutboundTest {
         // the failed step left no instance behind
         assertThat(engine.getRuntimeService().createProcessInstanceQuery().count())
                 .isZero();
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/put-record-unknown-param.bpmn")
+    void theConnectorRefusesAnUnknownParameterBeforeThePut() {
+        String stream = LocalStackSupport.createStream("unknown", 1);
+
+        assertThatThrownBy(() -> engine.getRuntimeService()
+                        .startProcessInstanceByKey(
+                                "put-record-unknown",
+                                Variables.putValue("stream", stream)
+                                        .putValue("payload", "x")
+                                        .putValue("partition", "k")))
+                .satisfies(e -> assertThat(chain(e)).contains("Unknown parameter 'foo'"));
+        org.awaitility.Awaitility.await()
+                .during(Duration.ofSeconds(2))
+                .atMost(Duration.ofSeconds(5))
+                .until(() -> LocalStackSupport.readAll(stream).isEmpty());
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/put-record-delegate-token.bpmn")
+    void theDelegateRefusesALocalVariableNamedLikeACredentialWithoutShowingItsValue() {
+        String stream = LocalStackSupport.createStream("token", 1);
+        String secret = "tok-secret-value-31337";
+
+        assertThatThrownBy(() -> engine.getRuntimeService()
+                        .startProcessInstanceByKey(
+                                "put-record-delegate-token",
+                                Variables.putValue("stream", stream)
+                                        .putValue("payload", "x")
+                                        .putValue("partition", "k")
+                                        .putValue("secretToken", secret)))
+                .satisfies(e -> assertThat(chain(e))
+                        .contains("the variable 'token' looks like a credential")
+                        .doesNotContain(secret));
+        org.awaitility.Awaitility.await()
+                .during(Duration.ofSeconds(2))
+                .atMost(Duration.ofSeconds(5))
+                .until(() -> LocalStackSupport.readAll(stream).isEmpty());
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(
+            strings = {"dynamoDbEndpoint", "dynamo-db-endpoint", "dynamodb-endpoint", "dynamo_db_endpoint", "Token"})
+    void endpointAndCredentialNamesAreRefusedInEverySpelling(String name) {
+        assertThatThrownBy(() -> io.github.kthoms.operaton.connector.awskinesis.internal.Params.refuseCredentialNames(
+                        "kinesis-put-record", List.of("stream", name)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("'" + name + "'");
     }
 }

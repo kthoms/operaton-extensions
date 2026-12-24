@@ -334,7 +334,8 @@ public final class RecordSender implements AutoCloseable {
             Thread.currentThread().interrupt();
             throw new AwsDeliveryException(
                     "PutRecords on AWS connection '%s' was interrupted while it waited to send rejected records again"
-                            .formatted(connection.name()));
+                            .formatted(connection.name()),
+                    e);
         }
     }
 

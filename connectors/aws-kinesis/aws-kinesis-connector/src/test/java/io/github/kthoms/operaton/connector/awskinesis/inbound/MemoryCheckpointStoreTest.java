@@ -93,5 +93,8 @@ class MemoryCheckpointStoreTest {
         assertThat(CheckpointStore.startOf("4711")).isNull();
         assertThat(CheckpointStore.isSequenceNumber(CheckpointStore.SHARD_END)).isFalse();
         assertThat(CheckpointStore.isSequenceNumber(null)).isFalse();
+        assertThat(CheckpointStore.isSequenceNumber(CheckpointStore.START_AT_OLDEST))
+                .isFalse();
+        assertThat(CheckpointStore.startOf(CheckpointStore.START_AT_OLDEST)).isNull();
     }
 }

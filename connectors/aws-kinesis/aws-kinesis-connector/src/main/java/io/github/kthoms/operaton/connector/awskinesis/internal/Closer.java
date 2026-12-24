@@ -19,8 +19,9 @@ public final class Closer {
      * Closes every resource in order ({@code null} entries are skipped).
      *
      * @param what names the owner of the resources for a checked failure, e.g. {@code AWS connection 'orders'}
-     * @throws RuntimeException the first failure (a checked one wrapped in an {@link AwsKinesisException}), with the
-     *     later failures suppressed
+     * @throws RuntimeException the first failure, with the later failures suppressed; a checked one is wrapped in an
+     *     {@link AwsKinesisException} that names its reason (class, AWS code) and chains a copy of it without messages;
+     *     an unchecked one is rethrown as it is
      * @throws Error the first failure when it is an {@link Error}, with the later failures suppressed
      */
     public static void closeAll(String what, Iterable<? extends AutoCloseable> resources) {
@@ -34,7 +35,8 @@ public final class Closer {
             } catch (Exception | Error e) {
                 Throwable failure = e instanceof RuntimeException || e instanceof Error
                         ? e
-                        : new AwsKinesisException("closing " + what + " failed", e);
+                        : new AwsKinesisException(
+                                "closing " + what + " failed: " + Failures.reason(e), Failures.withoutMessages(e));
                 if (first == null) {
                     first = failure;
                 } else if (first != failure) {

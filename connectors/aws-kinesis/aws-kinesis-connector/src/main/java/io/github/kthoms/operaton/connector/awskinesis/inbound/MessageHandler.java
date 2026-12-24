@@ -12,6 +12,7 @@ import org.operaton.bpm.engine.HistoryService;
 import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.impl.MessageCorrelationBuilderImpl;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.operaton.bpm.engine.impl.history.event.HistoryEventTypes;
 import org.operaton.bpm.engine.runtime.MessageCorrelationBuilder;
 import org.operaton.bpm.engine.runtime.ProcessInstantiationBuilder;
 import org.slf4j.Logger;
@@ -156,24 +157,31 @@ class MessageHandler {
         } else if (subscription.deduplicate() && configuration != null && !historyKeepsVariables(configuration)) {
             LOG.warn(
                     "Kinesis subscription '{}': the engine keeps no variable history in its database (history level"
-                            + " none, or the default DB history event handler is off), so the duplicate check finds"
+                            + " none or activity, or the default DB history event handler is off), so the duplicate check finds"
                             + " running instances only: a record delivered again after its instance ended starts a"
                             + " second one",
                     subscription.name());
         }
     }
 
+    /**
+     * Whether the engine writes variable history to its database: the default DB history event handler is on and the
+     * history level produces variable instance events (not at {@code none} and {@code activity}; a custom level
+     * answers for itself).
+     */
     private static boolean historyKeepsVariables(ProcessEngineConfigurationImpl configuration) {
         return configuration.isEnableDefaultDbHistoryEventHandler()
                 && configuration.getHistoryLevel() != null
-                && !"none".equals(configuration.getHistoryLevel().getName());
+                && configuration
+                        .getHistoryLevel()
+                        .isHistoryEventProduced(HistoryEventTypes.VARIABLE_INSTANCE_CREATE, null);
     }
 
     /**
      * Whether an instance with this event id exists, running or finished. The runtime variables are asked first (a
      * running instance), then the historic ones (a finished instance). History is not trusted for running instances:
      * with the default DB history handler switched off (for example by a plugin that sends history to Kafka) the
-     * history tables stay empty, and with history level NONE nothing is kept; in both cases only running instances are
+     * history tables stay empty, and at history level NONE or ACTIVITY no variable history is kept; in both cases only running instances are
      * found, and a record redelivered after its instance ended starts a second one (the README states it).
      */
     private boolean duplicate(String id) {

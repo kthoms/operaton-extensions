@@ -122,6 +122,63 @@ class InboundTest {
                 });
     }
 
+    /**
+     * The real client of the connection with one shard left out of every shard list, as after the stream's retention
+     * trimmed a closed parent away (LocalStack cannot be told to trim); the requested iterator types are recorded.
+     */
+    private static software.amazon.awssdk.services.kinesis.KinesisClient withoutShard(
+            AwsConnectionRegistry registry, String trimmedShardId, List<String> iteratorTypes) {
+        var real = registry.connection("aws").kinesis();
+        return (software.amazon.awssdk.services.kinesis.KinesisClient) java.lang.reflect.Proxy.newProxyInstance(
+                InboundTest.class.getClassLoader(),
+                new Class<?>[] {software.amazon.awssdk.services.kinesis.KinesisClient.class},
+                (proxy, method, args) -> {
+                    if (method.getName().equals("getShardIterator")
+                            && args != null
+                            && args[0]
+                                    instanceof
+                                    software.amazon.awssdk.services.kinesis.model.GetShardIteratorRequest request) {
+                        iteratorTypes.add(request.shardIteratorTypeAsString());
+                    }
+                    Object result;
+                    try {
+                        result = method.invoke(real, args);
+                    } catch (java.lang.reflect.InvocationTargetException e) {
+                        throw e.getCause();
+                    }
+                    if (result instanceof software.amazon.awssdk.services.kinesis.model.ListShardsResponse list) {
+                        return list.toBuilder()
+                                .shards(list.shards().stream()
+                                        .filter(shard -> !shard.shardId().equals(trimmedShardId))
+                                        .toList())
+                                .build();
+                    }
+                    return result;
+                });
+    }
+
+    /** Splits the only shard of the stream in the middle and waits until the stream is active again. */
+    private static String split(String stream) {
+        var shard = LocalStackSupport.kinesis()
+                .listShards(b -> b.streamName(stream))
+                .shards()
+                .get(0);
+        java.math.BigInteger from =
+                new java.math.BigInteger(shard.hashKeyRange().startingHashKey());
+        java.math.BigInteger to = new java.math.BigInteger(shard.hashKeyRange().endingHashKey());
+        LocalStackSupport.kinesis()
+                .splitShard(b -> b.streamName(stream)
+                        .shardToSplit(shard.shardId())
+                        .newStartingHashKey(from.add(to).shiftRight(1).toString()));
+        await().atMost(Duration.ofSeconds(30))
+                .until(() -> LocalStackSupport.kinesis()
+                        .describeStreamSummary(b -> b.streamName(stream))
+                        .streamDescriptionSummary()
+                        .streamStatusAsString()
+                        .equals("ACTIVE"));
+        return shard.shardId();
+    }
+
     /** A second node: another registry with its own worker id and the same checkpoint table. */
     private AwsConnectionRegistry secondNode(String workerId) {
         AwsConnectionConfig config = PLUGIN.getRegistry().connection("aws").config();
@@ -341,6 +398,145 @@ class InboundTest {
         await().atMost(Duration.ofSeconds(30)).until(() -> instances("ho-1") == 1);
         assertThat(b.handledCount()).isEqualTo(1);
         assertThat(iteratorTypes).containsExactly("AT_TIMESTAMP");
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/wait-task.bpmn")
+    void aQuietLatestShardSplitWhileNoNodeRunsIsReadToItsEndAndItsChildrenFromTheirStart() {
+        String stream = LocalStackSupport.createStream("quietsplit", 1);
+        KinesisProcessConsumer first =
+                start(orders(stream).startPosition(StartPosition.LATEST).build());
+        await().atMost(Duration.ofSeconds(30)).until(() -> first.pollCount() >= 1);
+        // every node stops before a record arrived: only the start marker is stored for the shard
+        first.close();
+        LocalStackSupport.put(stream, "k", order("qs-parent"));
+        split(stream);
+        for (int i = 0; i < 6; i++) {
+            LocalStackSupport.put(stream, "key-" + i, order("qs-c" + i));
+        }
+
+        List<String> iteratorTypes = java.util.Collections.synchronizedList(new ArrayList<>());
+        start(
+                orders(stream).startPosition(StartPosition.LATEST).build(),
+                null,
+                PLUGIN.getRegistry(),
+                recording(PLUGIN.getRegistry(), iteratorTypes, null));
+
+        await().atMost(Duration.ofSeconds(60)).until(() -> allInstances() == 7);
+        await().pollDelay(Duration.ofSeconds(3)).until(() -> true);
+        assertThat(allInstances()).isEqualTo(7);
+        assertThat(instances("qs-parent")).isEqualTo(1);
+        // the closed parent from its stored start, the children from their oldest record
+        assertThat(iteratorTypes).containsExactlyInAnyOrder("AT_TIMESTAMP", "TRIM_HORIZON", "TRIM_HORIZON");
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/wait-task.bpmn")
+    void aQuietChildTakenOverAfterItsParentWasTrimmedIsStillReadFromItsOldestRecord() {
+        String stream = LocalStackSupport.createStream("trimmedparent", 1);
+        MemoryCheckpointStore store = new MemoryCheckpointStore();
+        InboundSubscription subscription = orders(stream)
+                .startPosition(StartPosition.LATEST)
+                .shardRefreshInterval(Duration.ofSeconds(1))
+                .build();
+        KinesisProcessConsumer a = start(subscription, store, PLUGIN.getRegistry());
+        await().atMost(Duration.ofSeconds(30)).until(() -> a.pollCount() >= 1);
+        String parent = split(stream);
+        List<String> children = LocalStackSupport.kinesis().listShards(b -> b.streamName(stream)).shards().stream()
+                .filter(shard -> parent.equals(shard.parentShardId()))
+                .map(software.amazon.awssdk.services.kinesis.model.Shard::shardId)
+                .toList();
+        assertThat(children).hasSize(2);
+        // node A starts both children from their oldest record and stores that before reading them
+        await().atMost(Duration.ofSeconds(60))
+                .until(() -> children.stream()
+                        .allMatch(child ->
+                                CheckpointStore.START_AT_OLDEST.equals(store.read("orders#" + stream + "#" + child))));
+        a.close();
+        for (int i = 0; i < 6; i++) {
+            LocalStackSupport.put(stream, "key-" + i, order("tp-" + i));
+        }
+
+        // node B no longer sees the parent: it cannot tell that the children start at their oldest record
+        List<String> iteratorTypes = java.util.Collections.synchronizedList(new ArrayList<>());
+        AwsConnectionRegistry nodeB = secondNode("node-b-trimmed");
+        KinesisProcessConsumer b = start(subscription, store, nodeB, withoutShard(nodeB, parent, iteratorTypes));
+
+        await().atMost(Duration.ofSeconds(60)).until(() -> allInstances() == 6);
+        assertThat(b.handledCount()).isEqualTo(6);
+        assertThat(iteratorTypes).containsExactly("TRIM_HORIZON", "TRIM_HORIZON");
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/wait-task.bpmn")
+    void throttledReadsAreCountedPerShardLoggedLouderAsTheyRepeatAndTheRecordStillArrives() {
+        String stream = LocalStackSupport.createStream("throttled", 1);
+        LocalStackSupport.put(stream, "k", order("th-1"));
+        var real = PLUGIN.getRegistry().connection("aws").kinesis();
+        java.util.concurrent.atomic.AtomicInteger throttled = new java.util.concurrent.atomic.AtomicInteger();
+        // Kinesis answers GetRecords over the shard's read limit with ProvisionedThroughputExceededException
+        var throttling =
+                (software.amazon.awssdk.services.kinesis.KinesisClient) java.lang.reflect.Proxy.newProxyInstance(
+                        getClass().getClassLoader(),
+                        new Class<?>[] {software.amazon.awssdk.services.kinesis.KinesisClient.class},
+                        (proxy, method, args) -> {
+                            if (method.getName().equals("getRecords") && throttled.incrementAndGet() <= 10) {
+                                throw software.amazon.awssdk.services.kinesis.model
+                                        .ProvisionedThroughputExceededException.builder()
+                                        .statusCode(400)
+                                        .message("Rate exceeded for shard secret-detail-of-the-answer")
+                                        .build();
+                            }
+                            try {
+                                return method.invoke(real, args);
+                            } catch (java.lang.reflect.InvocationTargetException e) {
+                                throw e.getCause();
+                            }
+                        });
+        try (LogCapture log = new LogCapture()) {
+            start(orders(stream).build(), null, PLUGIN.getRegistry(), throttling);
+
+            await().atMost(Duration.ofSeconds(60)).until(() -> instances("th-1") == 1);
+            List<String> lines = log.events().stream()
+                    .filter(e -> e.getFormattedMessage().contains("was throttled"))
+                    .map(e -> e.getLevel() + " " + e.getFormattedMessage())
+                    .toList();
+            assertThat(lines).anyMatch(l -> l.startsWith("WARN") && l.contains("throttled 5 times in a row"));
+            assertThat(lines).anyMatch(l -> l.startsWith("ERROR") && l.contains("throttled 10 times in a row"));
+            assertThat(lines).noneMatch(l -> l.startsWith("WARN") && l.contains("throttled 4 times"));
+            assertThat(log.text()).doesNotContain("secret-detail-of-the-answer");
+        }
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/wait-task.bpmn")
+    void aDamagedStartMarkerIsNeitherReplacedNorReadFromAGuessedPosition() {
+        String stream = LocalStackSupport.createStream("damaged", 1);
+        String shardId = LocalStackSupport.kinesis()
+                .listShards(b -> b.streamName(stream))
+                .shards()
+                .get(0)
+                .shardId();
+        String key = "orders#" + stream + "#" + shardId;
+        MemoryCheckpointStore store = new MemoryCheckpointStore();
+        store.tryAcquire(key, "earlier-node", Duration.ofSeconds(5));
+        store.checkpoint(key, "earlier-node", "AT_TIMESTAMP:not-a-time", Duration.ofSeconds(5));
+        store.release(key, "earlier-node");
+
+        try (LogCapture log = new LogCapture()) {
+            KinesisProcessConsumer consumer =
+                    start(orders(stream).startPosition(StartPosition.LATEST).build(), store, PLUGIN.getRegistry());
+            await().atMost(Duration.ofSeconds(30)).until(() -> log.text().contains("is not read"));
+            LocalStackSupport.put(stream, "k", order("dm-1"));
+            await().pollDelay(Duration.ofSeconds(3)).until(() -> true);
+
+            assertThat(log.text()).contains("ERROR").contains("damaged");
+            assertThat(store.read(key)).isEqualTo("AT_TIMESTAMP:not-a-time");
+            assertThat(consumer.pollCount()).isZero();
+            assertThat(consumer.handledCount()).isZero();
+            assertThat(consumer.ownedShards()).isEmpty();
+            assertThat(instances("dm-1")).isZero();
+        }
     }
 
     @Test

@@ -15,7 +15,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestMethodOrder;
 import org.operaton.bpm.engine.HistoryService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -46,6 +49,7 @@ import software.amazon.awssdk.services.kinesis.model.ShardIteratorType;
 @SpringBootTest
 @Testcontainers
 @DirtiesContext
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class ExampleApplicationIT {
 
     static final ObjectMapper JSON = new ObjectMapper();
@@ -107,6 +111,33 @@ class ExampleApplicationIT {
 
         assertThat(command.get("command").asText()).isEqualTo("monitor");
         assertThat(endedAt(device)).isEqualTo("End_Monitor");
+    }
+
+    /**
+     * The error path of the README walkthrough. Runs last: the bad reading blocks the only shard of the stream for the
+     * rest of the context, as {@code on-failure: BLOCK} promises.
+     */
+    @Test
+    @Order(Integer.MAX_VALUE)
+    void aReadingWithoutADeviceIdBlocksItsShardAndStartsNothing() {
+        long before = historyService.createHistoricProcessInstanceQuery().count();
+        kinesis.putRecord(b -> b.streamName("sensor-readings")
+                .partitionKey("dev-bad")
+                .data(SdkBytes.fromUtf8String("{\"temperature\":120}")));
+        String behind = "dev-" + UUID.randomUUID();
+        reading(behind, 50);
+
+        // no instance for the bad reading, and the good one behind it waits in the blocked shard
+        await().during(Duration.ofSeconds(5))
+                .atMost(Duration.ofSeconds(10))
+                .until(() -> historyService.createHistoricProcessInstanceQuery().count() == before);
+        await().during(Duration.ofSeconds(1))
+                .atMost(Duration.ofSeconds(3))
+                .until(() -> historyService
+                                .createHistoricProcessInstanceQuery()
+                                .processInstanceBusinessKey(behind)
+                                .count()
+                        == 0);
     }
 
     private static void reading(String device, int temperature) {

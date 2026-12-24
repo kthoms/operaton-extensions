@@ -3,7 +3,7 @@
 
 # Local services for running the example: docker compose up -d --wait
 # PostgreSQL on 5432 (operaton/operaton/operaton); LocalStack (Kinesis and DynamoDB) on http://localhost:4566
-# (credentials test/test). localstack/init-aws.sh creates the streams sensor-readings and device-commands at startup.
+# (credentials test/test). Other host ports: POSTGRES_PORT and LOCALSTACK_PORT (the application reads the same names). localstack/init-aws.sh creates the streams sensor-readings and device-commands at startup.
 services:
   postgres:
     image: postgres:17-alpine
@@ -12,7 +12,7 @@ services:
       POSTGRES_USER: operaton
       POSTGRES_PASSWORD: operaton
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U operaton"]
       interval: 5s
@@ -22,7 +22,7 @@ services:
     environment:
       SERVICES: kinesis,dynamodb
     ports:
-      - "127.0.0.1:4566:4566"
+      - "127.0.0.1:${LOCALSTACK_PORT:-4566}:4566"
     volumes:
       - ./localstack/init-aws.sh:/etc/localstack/init/ready.d/10-init.sh:ro
     healthcheck:

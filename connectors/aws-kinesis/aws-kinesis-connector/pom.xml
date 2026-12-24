@@ -19,10 +19,6 @@
   <description>Puts records to Amazon Kinesis Data Streams from BPMN after the engine transaction commits and starts processes or correlates messages from stream records.</description>
   <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/aws-kinesis</url>
 
-  <properties>
-    <aws-sdk.version>2.60.2</aws-sdk.version>
-  </properties>
-
   <dependencyManagement>
     <dependencies>
       <dependency>

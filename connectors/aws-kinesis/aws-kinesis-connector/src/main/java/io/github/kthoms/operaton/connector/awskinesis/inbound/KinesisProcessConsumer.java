@@ -72,7 +72,8 @@ import software.amazon.awssdk.services.kinesis.model.ShardIteratorType;
  * {@link InboundSubscription#clockSkewMargin()}) is stored as a start marker in the checkpoint store before the first
  * read, so an iterator built again before any record was handled (on this node or on the node that takes the shard
  * over) reads {@code AT_TIMESTAMP} from it and does not skip what arrived in between. A closed shard with such a marker
- * is read to its end.
+ * is read to its end. A shard that starts at its oldest record under {@code LATEST} (a child of a parent read to its
+ * end, a shard that appeared later) stores {@link CheckpointStore#START_AT_OLDEST} the same way.
  *
  * <p>Thread-safety: the shard state is confined to the consumer thread; {@link #start()} and {@link #close()} may be
  * called from any thread, the counters are atomic.
@@ -470,16 +471,36 @@ public final class KinesisProcessConsumer implements AutoCloseable {
                 shard.nextAcquireAt = now + lease.toNanos() / 3;
                 return false;
             }
+            Instant storedStart;
+            try {
+                storedStart = CheckpointStore.startOf(acquisition.checkpoint());
+            } catch (AwsKinesisException e) {
+                // a damaged start marker: never read from a guessed position and never write a new marker over it;
+                // the shard stays unread (and this line repeats) until an operator fixes or deletes the entry
+                LOG.error(
+                        "Kinesis subscription '{}': shard {} is not read: {}",
+                        subscription.name(),
+                        shard.id,
+                        e.getMessage());
+                release(shard);
+                shard.nextAcquireAt = now
+                        + Math.max(
+                                lease.toNanos(), subscription.maxRetryBackoff().toNanos());
+                return false;
+            }
             shard.owned = true;
             shard.leaseRenewedAt = now;
             shard.renewRetryAt = 0;
             shard.checkpoint = acquisition.checkpoint();
             shard.lastHandled =
                     CheckpointStore.isSequenceNumber(acquisition.checkpoint()) ? acquisition.checkpoint() : null;
-            Instant storedStart = CheckpointStore.startOf(acquisition.checkpoint());
-            if (storedStart != null) {
-                // a LATEST shard on which no record was handled yet: read from its stored start time
-                shard.startedAt = storedStart;
+            // the store decides: a LATEST shard on which no record was handled yet reads from its stored start time;
+            // with no marker (or a deleted entry) a remembered start of an earlier ownership is not used
+            shard.startedAt = storedStart;
+            if (CheckpointStore.START_AT_OLDEST.equals(acquisition.checkpoint())) {
+                // started from its oldest record (a child of a parent read to its end, a shard that appeared later):
+                // stays so, also when the parent is no longer listed
+                shard.horizon = true;
             }
             shard.iterator = null;
             shard.pendingCheckpoint = null;
@@ -617,7 +638,7 @@ public final class KinesisProcessConsumer implements AutoCloseable {
                     shard.id);
             return false;
         } catch (ProvisionedThroughputExceededException e) {
-            shard.retryAt = now + subscription.pollInterval().toNanos();
+            throttled(shard, now, e);
             return false;
         } catch (SdkException e) {
             shard.iterator = null;
@@ -625,6 +646,7 @@ public final class KinesisProcessConsumer implements AutoCloseable {
             return false;
         }
         shard.errors = 0;
+        shard.throttles = 0;
         List<Record> records = response.records();
         String lastDone = null;
         boolean blocked = false;
@@ -768,7 +790,15 @@ public final class KinesisProcessConsumer implements AutoCloseable {
                     .startingSequenceNumber(shard.lastHandled);
         } else if (shard.blockedAt != null) {
             request.shardIteratorType(ShardIteratorType.AT_SEQUENCE_NUMBER).startingSequenceNumber(shard.blockedAt);
-        } else if (shard.horizon || shard.appearedLater || subscription.startPosition() == StartPosition.EARLIEST) {
+        } else if (subscription.startPosition() == StartPosition.EARLIEST) {
+            request.shardIteratorType(ShardIteratorType.TRIM_HORIZON);
+        } else if (shard.horizon || shard.appearedLater) {
+            // LATEST, but this shard starts at its oldest record: stored, so that a node taking it over does the same
+            // even when the parent has been trimmed away and can no longer tell it
+            if (!CheckpointStore.START_AT_OLDEST.equals(shard.checkpoint)
+                    && !writeCheckpoint(shard, CheckpointStore.START_AT_OLDEST)) {
+                return null;
+            }
             request.shardIteratorType(ShardIteratorType.TRIM_HORIZON);
         } else {
             boolean first = shard.startedAt == null;
@@ -936,6 +966,43 @@ public final class KinesisProcessConsumer implements AutoCloseable {
                 jsonMapper);
     }
 
+    /**
+     * A read of the shard was throttled (the stream's five reads per second and shard are shared by every consumer, or
+     * its 2 MB per second are used up): wait at least a poll interval, longer as it repeats. Quiet at first (throttling
+     * is normal under load), WARN once it repeated as often as a failure turns loud, ERROR at twice that; the count is
+     * per shard and starts again with the next successful read. The log names the AWS error code, never record data.
+     */
+    private void throttled(ShardState shard, long now, ProvisionedThroughputExceededException e) {
+        shard.throttles++;
+        long wait = Math.max(subscription.pollInterval().toNanos(), backoff(shard.throttles));
+        shard.retryAt = now + wait;
+        if (shard.throttles >= 2 * LOUD_AFTER_FAILURES) {
+            LOG.error(
+                    "Kinesis subscription '{}': reading shard {} was throttled {} times in a row, next read in {} ms:"
+                            + " {}; another consumer of the stream may use up its read limit",
+                    subscription.name(),
+                    shard.id,
+                    shard.throttles,
+                    TimeUnit.NANOSECONDS.toMillis(wait),
+                    Failures.reason(e));
+        } else if (shard.throttles >= LOUD_AFTER_FAILURES) {
+            LOG.warn(
+                    "Kinesis subscription '{}': reading shard {} was throttled {} times in a row, next read in {} ms:"
+                            + " {}",
+                    subscription.name(),
+                    shard.id,
+                    shard.throttles,
+                    TimeUnit.NANOSECONDS.toMillis(wait),
+                    Failures.reason(e));
+        } else {
+            LOG.debug(
+                    "Kinesis subscription '{}': reading shard {} was throttled ({} in a row)",
+                    subscription.name(),
+                    shard.id,
+                    shard.throttles);
+        }
+    }
+
     private void failShard(ShardState shard, String what, RuntimeException e) {
         shard.errors++;
         String reason = safe(e);
@@ -992,6 +1059,8 @@ public final class KinesisProcessConsumer implements AutoCloseable {
         long retryAt;
         int attempts;
         int errors;
+        /** Throttled reads in a row; 0 after a successful read. */
+        int throttles;
 
         ShardState(String id) {
             this.id = id;

@@ -103,6 +103,12 @@ class AwsConnectionConfigTest {
     }
 
     @Test
+    void aBadDynamoDbEndpointIsNamedAsThePropertyIsSpelled() {
+        rejects(c -> c.setDynamoDbEndpoint("not a url"), "dynamo-db-endpoint is not a valid URL");
+        rejects(c -> c.setDynamoDbEndpoint("http://dynamo.example.com"), "dynamo-db-endpoint");
+    }
+
+    @Test
     void plainHttpToARemoteHostNeedsAnExplicitOptIn() {
         AwsConnectionConfig config = valid();
         config.setEndpoint("http://kinesis.example.com");

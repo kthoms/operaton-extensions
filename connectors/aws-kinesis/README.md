@@ -8,7 +8,11 @@ Puts records to Amazon Kinesis Data Streams from BPMN after the engine transacti
 - Stream records must **start process instances or correlate messages** to waiting instances, with business key, correlation keys and variables taken from the record (JSON path, partition key, shard id, sequence number, arrival time).
 - Several engine nodes should share the shards of a stream without a separate consumer framework.
 
-Not for: exactly-once end to end (delivery is at-least-once in both directions, see below; use a transactional outbox when a lost record is not acceptable), enhanced fan-out and the Kinesis Client Library (this reads shards with `GetRecords`, five reads per second and shard are shared with every other consumer of the stream), aggregated records of the Kinesis Producer Library (they are not de-aggregated: the record is handled as one binary blob), streams with more than 1000 shards per subscription, and Camunda 8 connectors (this is a fresh implementation for Operaton).
+Not for: exactly-once end to end (delivery is at-least-once in both directions, see below; use a transactional outbox when a lost record is not acceptable), enhanced fan-out and the Kinesis Client Library (this reads shards with `GetRecords`, five reads per second and shard are shared with every other consumer of the stream), aggregated records of the Kinesis Producer Library (they are not de-aggregated: the record is handled as one binary blob), streams with more than 1000 shards per subscription, and Camunda 8 connectors (this is a fresh implementation for Operaton). What to do instead:
+
+- **Enhanced fan-out:** when other consumers use up the shared read limit (the connector logs throttled reads at WARN and then ERROR), raise `poll-interval` so the subscription takes fewer of the five reads per second, or let an enhanced fan-out consumer (KCL, a Lambda function) read the stream and forward the records to the engine, for example by putting them on a stream of their own that this connector reads.
+- **KPL aggregation:** let the producer put plain records (`AggregationEnabled=false` in the Kinesis Producer Library), or read the aggregated records with `body-format: BASE64` and de-aggregate them in a process step (a Java delegate with the `kinesis-aggregation` library); a mapping by `$` path does not work on them.
+- **More than 1000 shards:** a subscription refuses such a stream at start (`max-shards`). Read it with the Kinesis Client Library, or split the producers over several streams of at most 1000 shards, each with its own subscription.
 
 ### Delivery semantics
 
@@ -16,7 +20,7 @@ Not for: exactly-once end to end (delivery is at-least-once in both directions, 
 |---|---|
 | Outbound, `AFTER_COMMIT` (default) | Queued by a transaction listener on `COMMITTED` and put by the connector's own sender threads: nothing is put when the transaction rolls back, and the committing thread returns at once. It never waits for AWS and never holds the engine's database connection while AWS is unreachable. The records are validated (stream name, sizes, partition key, hash key) while the task runs, so a bad record fails the task and rolls back. The commit and the put are not atomic: if the JVM dies in between, or AWS stays unreachable, the records are lost. A failure is logged at ERROR (operation, stream, record count, the AWS error code; never the data or the partition keys) and passed to the `DeliveryFailureHandler`. The sender queue is bounded (`delivery.after-commit.queue-capacity`); with `delivery.failure-mode: THROW` records that cannot be queued are also thrown to the caller of the committed command. The default is **one sender thread**, so the records reach Kinesis in commit order. On a plain engine, call `plugin.close()` after closing the engine: the sender threads are daemons, so a JVM that exits without it loses the queued records without any log line. There is no result (shard id and sequence number are not known yet). |
 | Outbound, `IMMEDIATE` | Put synchronously inside the transaction; `shardId` and `sequenceNumber` are available; a rollback does not recall the record. A failure fails the task (see "Failures" below). |
-| Inbound | At-least-once. The checkpoint is written after a batch was handed to the engine, so a crash in between delivers the records again. A `START_PROCESS` or `START_BY_MESSAGE` subscription drops a record it already started an instance for (process variable `kinesisEventId`, `deduplicate: true`; a running instance is always found, an ended one only while the engine keeps variable history in its database, see "Duplicate check per record" below). A `CORRELATE_MESSAGE` subscription cannot: the second delivery fails as "no waiting instance". Records of one shard are handled in order; one failing record holds back its shard only (see "Failure handling"). |
+| Inbound | At-least-once. The checkpoint is written after a batch was handed to the engine, so a crash in between delivers the records again. A `START_PROCESS` or `START_BY_MESSAGE` subscription drops a record it already started an instance for (process variable `kinesisEventId`, `deduplicate: true`; a running instance is always found, an ended one only while the engine keeps variable history in its database, that is not at history level `none` or `activity` and not with the default DB history event handler switched off, see "Duplicate check per record" below). A `CORRELATE_MESSAGE` subscription cannot: the second delivery fails as "no waiting instance". Records of one shard are handled in order; one failing record holds back its shard only (see "Failure handling"). |
 
 ### Failures
 
@@ -107,6 +111,8 @@ Kinesis: `kinesis:PutRecord`, `kinesis:PutRecords` (outbound); `kinesis:ListShar
 
 ## Usage
 
+**Who can use what.** The connectors and delegates act with the credentials of the connection, never with any of the caller: whoever can deploy a BPMN model, or start a process whose model takes the stream from a variable, can put records on every stream those credentials allow. Give each connection an IAM policy limited to the streams and actions it needs (see "IAM permissions"), use separate connections for separate trust levels, and do not take the stream name from untrusted input. A subscription reaches only the process definitions and messages named in its configuration, but any party that can write to its stream starts those processes or correlates those messages: secure who may `PutRecord` to it.
+
 ### Put a record: connector `kinesis-put-record`
 
 ```xml
@@ -136,6 +142,21 @@ Kinesis: `kinesis:PutRecord`, `kinesis:PutRecords` (outbound); `kinesis:ListShar
 Unknown parameters fail the connector call. Output parameters: `deliveryMode`, `recordCount` and, for `IMMEDIATE`, `shardId` and `sequenceNumber` (absent when Kinesis confirmed the record but the answer could not be read).
 
 ### Put several records: connector `kinesis-put-records`
+
+```xml
+<serviceTask id="publishAll" name="Publish order lines">
+  <extensionElements>
+    <operaton:connector>
+      <operaton:inputOutput>
+        <operaton:inputParameter name="stream">order-events</operaton:inputParameter>
+        <operaton:inputParameter name="partitionKey">${orderId}</operaton:inputParameter>
+        <operaton:inputParameter name="records">${orderLines}</operaton:inputParameter>
+      </operaton:inputOutput>
+      <operaton:connectorId>kinesis-put-records</operaton:connectorId>
+    </operaton:connector>
+  </extensionElements>
+</serviceTask>
+```
 
 Parameters: `connection`, `stream`, `records` (required: a list; each item is the data itself or a map with `data`, `partitionKey`, `explicitHashKey`), `partitionKey` (the default key of items that have none) and `deliveryMode`. Output parameters: `deliveryMode`, `recordCount`.
 
@@ -170,7 +191,7 @@ operaton.extensions.connector.aws-kinesis:
   subscriptions:
     - name: alerts
       stream: sensor-alerts
-      action: START_PROCESS
+      action: start-process
       process-definition-key: alert-process
       business-key: "$.deviceId"
       variables:
@@ -188,7 +209,7 @@ Failure handling:
 - A record that is not valid UTF-8 (for `JSON` and `TEXT`), not JSON where a `$` path needs JSON, nested deeper than `max-json-depth` (default 64), larger than `max-body-bytes` (default 1 MiB) or that lacks a required value is a **mapping failure**; so is an engine failure (no process waits for the message, the process throws, optimistic locking; a message start event of the same name is deliberately not used by `CORRELATE_MESSAGE`).
 - `on-failure: BLOCK` (default) holds **only that shard** at the failing record: it is read again after `retry-backoff` (default 1 s, doubling up to `max-retry-backoff`, default 30 s), the other shards go on, and nothing is lost. The failure is logged at ERROR with stream, shard and sequence number, never with the data. A permanently failing record blocks its shard until the data expires from the stream (24 hours by default): alert on that log line.
 - `on-failure: SKIP` gives a record up after `max-attempts` (default 5; a mapping failure at once), logs it at ERROR as lost and moves on.
-- A failing AWS call (reading, the checkpoint table) is logged at WARN and ERROR after five failures in a row and retried with a growing backoff; the consumer survives an outage. A checkpoint that cannot be written pauses reading of that shard until it can, so the replay window does not grow.
+- A failing AWS call (reading, the checkpoint table) is logged at WARN and ERROR after five failures in a row and retried with a growing backoff; the consumer survives an outage. A throttled read (`ProvisionedThroughputExceededException`: the shard's read limit is shared with every consumer of the stream) waits at least a poll interval, longer as it repeats; it is counted per shard, logged at WARN after five in a row and at ERROR after ten (with the AWS error code, never data), and the count starts again with the next successful read. A checkpoint that cannot be written pauses reading of that shard until it can, so the replay window does not grow.
 - A stream or checkpoint table that does not exist, or a missing permission, stops the application start.
 - **Shutdown** stops the thread after the record in progress (bounded by `consumer.shutdown-timeout`, then it is interrupted) and releases the leases.
 
@@ -213,8 +234,8 @@ Spring Boot properties `operaton.extensions.connector.aws-kinesis.*` (the plugin
 | `connections.<name>.profile` | | profile of the shared credentials file (not with `access-key`); without either: the default provider chain |
 | `connections.<name>.connect-timeout` | `10s` | at most 10 minutes |
 | `connections.<name>.socket-timeout` | `30s` | at most 10 minutes |
-| `connections.<name>.api-call-attempt-timeout` | `30s` | one attempt of an SDK call |
-| `connections.<name>.api-call-timeout` | `60s` | all attempts of an SDK call, at least the attempt timeout |
+| `connections.<name>.api-call-attempt-timeout` | `30s` | one attempt of an SDK call, at most 10 minutes |
+| `connections.<name>.api-call-timeout` | `60s` | all attempts of an SDK call, at least the attempt timeout, at most 10 minutes |
 | `connections.<name>.max-connections` | `50` | HTTP pool size, 1 to 1000 |
 | `connections.<name>.max-record-bytes` | `1048576` | data plus partition key of one record, up to 10 MiB (Kinesis accepts 1 MiB of data per record by default) |
 | `connections.<name>.max-batch-records` | `500` | records of one `PutRecords`, 1 to 500 |
@@ -232,7 +253,7 @@ Spring Boot properties `operaton.extensions.connector.aws-kinesis.*` (the plugin
 | `subscriptions[n].name` | required | unique name (threads, logs, checkpoint key) |
 | `subscriptions[n].connection` | default | AWS connection |
 | `subscriptions[n].stream` | required | stream name |
-| `subscriptions[n].action` | required | `START_PROCESS`, `CORRELATE_MESSAGE` or `START_BY_MESSAGE` |
+| `subscriptions[n].action` | required | `start-process`, `correlate-message` or `start-by-message` (Spring also accepts the enum names `START_PROCESS`, ...) |
 | `subscriptions[n].process-definition-key` | | for `START_PROCESS` |
 | `subscriptions[n].message-name` | | for `CORRELATE_MESSAGE` and `START_BY_MESSAGE` |
 | `subscriptions[n].tenant-id` | | tenant of the definition or message |
@@ -243,7 +264,7 @@ Spring Boot properties `operaton.extensions.connector.aws-kinesis.*` (the plugin
 | `subscriptions[n].start-position` | `LATEST` | `LATEST` or `EARLIEST` for a shard without checkpoint |
 | `subscriptions[n].max-records` | `100` | records per read of a shard, 1 to 10000 |
 | `subscriptions[n].poll-interval` | `1s` | time between reads of a shard, 200 ms to 1 minute (Kinesis allows 5 reads per second and shard for all consumers) |
-| `subscriptions[n].retry-backoff` | `1s` | first delay after a failed record, doubling |
+| `subscriptions[n].retry-backoff` | `1s` | first delay after a failed record, doubling; at most 1 hour |
 | `subscriptions[n].max-retry-backoff` | `30s` | longest delay, at most 1 hour |
 | `subscriptions[n].max-attempts` | `5` | attempts before `SKIP` gives a record up, 1 to 1000 |
 | `subscriptions[n].on-failure` | `BLOCK` | `BLOCK` or `SKIP` |
@@ -263,11 +284,11 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 | Operaton | Verified with |
 |---|---|
-| 2.0 | 2.0.0 |
-| 2.1 | 2.1.6 |
-| 2.2 | 2.2.3 |
+| 2.0 | 2.0.x (latest patch) |
+| 2.1 | 2.1.x (latest patch) |
+| 2.2 | 2.2.x (latest patch) |
 
-The starter is built against the Spring Boot version of the parent POM.
+Each row is built and tested in CI against the latest patch of that minor (the pins in `compatibility/`). The tests run against LocalStack 3.8 (Kinesis and DynamoDB emulation). The starter is built against the Spring Boot version of the parent POM.
 
 ## Example
 
@@ -290,9 +311,9 @@ Design decisions and best guesses:
 - Fresh implementation on the AWS SDK for Java v2 (Apache HTTP client, `netty-nio-client` excluded), shaped like `connectors/aws-sqs-sns` (named connections, the after-commit sender and its failure handler; copied, not shared, as extensions are self-contained). The only ported code is `internal/LongText.java` (see `NOTICE`).
 - **Checkpoints.** The Kinesis Client Library is not used (it is a heavy framework with its own thread model); a small `CheckpointStore` with a DynamoDB implementation (conditional updates on `leaseOwner` and `leaseExpiresAt`) covers what a subscription needs: a lease per shard and a checkpoint. A checkpoint after each batch makes the delivery at-least-once. The memory store is an explicit opt-in.
 - **One thread per subscription** serves all its shards one after the other; a blocked shard waits for its backoff without holding the others. A subscription with many busy shards is limited by that thread, so raise `max-records` and lower `poll-interval` first. Splitting a stream's shards between several subscriptions is not possible: subscriptions with different names each get every record.
-- **Start position of a shard.** After a record was handled a rebuilt iterator starts after it (in the consumer, and from the stored checkpoint on another node), and a blocked record is read again from itself. Under `LATEST` the start time is fixed and stored in the checkpoint table before the first read (see "Start position"): every later iterator of that shard, on this node or on the node that takes it over, reads `AT_TIMESTAMP` from it until the first record's checkpoint replaces it, so a record that arrives while the shard is blocked, the iterator expired or the lease changed hands is not skipped (as long as the node's clock is not ahead of AWS by more than `clock-skew-margin`). A child of a shard that was read to its end starts at its oldest record, also after a restart in the middle of a split. `workerId` must be unique per node (the default is random): two nodes with the same id would both treat the lease as theirs.
+- **Start position of a shard.** After a record was handled a rebuilt iterator starts after it (in the consumer, and from the stored checkpoint on another node), and a blocked record is read again from itself. Under `LATEST` the start time is fixed and stored in the checkpoint table before the first read (see "Start position"): every later iterator of that shard, on this node or on the node that takes it over, reads `AT_TIMESTAMP` from it until the first record's checkpoint replaces it, so a record that arrives while the shard is blocked, the iterator expired or the lease changed hands is not skipped (as long as the node's clock is not ahead of AWS by more than `clock-skew-margin`). A child of a shard that was read to its end, and a shard that appeared after the start, starts at its oldest record; under `LATEST` that is stored too (the checkpoint `TRIM_HORIZON`, until the first record's checkpoint replaces it), so a restart in the middle of a split, or a node that takes over a quiet child after its parent was trimmed away, still reads it from its oldest record. A damaged start marker in the table is never replaced by a new start: the shard is not read, and an ERROR naming the shard repeats until the entry is fixed or deleted. `workerId` must be unique per node (the default is random): two nodes with the same id would both treat the lease as theirs.
 - **Waiting for a parent and the cost of it.** A child shard that waits for its parent asks the checkpoint table at most every third of the lease duration (10 s by default), not every poll; a parent this node reads itself needs no read.
-- **Duplicate check per record.** With `deduplicate` (default) every record that starts a process needs up to two variable-value queries for its event id: the runtime variables first (a running instance), then the historic ones (an ended instance). History is not trusted for running instances, because with the engine's default DB history event handler switched off (for example by `plugins/history-kafka`) or at history level `none` the history tables stay empty. In that setup **a record delivered again after its instance ended is not detected and starts a second instance**; the subscription logs a WARN at its start. Correlation needs no query.
+- **Duplicate check per record.** With `deduplicate` (default) every record that starts a process needs up to two variable-value queries for its event id: the runtime variables first (a running instance), then the historic ones (an ended instance). History is not trusted for running instances, because with the engine's default DB history event handler switched off (for example by `plugins/history-kafka`), or at history level `none` or `activity` (which record no variable history), the historic variables stay empty. In that setup **a record delivered again after its instance ended is not detected and starts a second instance**; the subscription logs a WARN at its start. Correlation needs no query.
 - **LocalStack and `LATEST`.** Against `localstack/localstack:3.8` a raw `GetShardIterator(LATEST)` followed by a put returned exactly the new record in 20 of 20 tries, and `AT_TIMESTAMP` with the time of the call returned only the later record in 20 of 20 tries (with the CLI's own delay between the calls). The flaky failure of the earlier `LATEST` test did reproduce in isolation (1 of 6 runs on 2.0.0): the consumer's log showed the iterator made as `LATEST` and then the record written 3 s before the start coming back from `GetRecords` anyway, and once more on the next read; the connector had asked for exactly `LATEST`, so this is the stub's behaviour. What `LATEST` leaves out is decided by the service, so the test asserts what the connector controls (reading from the start on, each new record once) and not that LocalStack leaves the old record out; the test also waits for the consumer's first read instead of sleeping, and the production hole behind it (a rebuilt iterator re-resolving `LATEST`) is closed as described above.
 - **`PutRecords` failures.** A batch that is still partly rejected after `put-records-max-attempts` fails the call with the error codes and the indexes (counted from 0 in the call, at most 50 shown) of the rejected records, never their data; the others were stored and stay stored.
 - **The consumer survives its own bugs.** A failure that escapes a round is logged at ERROR (type and our own text, never record data) and the round is repeated after a growing backoff; the thread never ends silently. An expired shard iterator is logged at WARN and rebuilt after one poll interval.
@@ -300,4 +321,5 @@ Design decisions and best guesses:
 - **Engine API (internal types, listed for transparency; the approval process of `docs/conventions/internal-api.md` covers plugins only).** `AbstractProcessEnginePlugin`, `ProcessEnginePlugin`, `CompositeProcessEnginePlugin` and `ProcessEngineConfigurationImpl` (plugin hooks, finding the plugin, the JSON serializer check of `LongText`, the history level), `Context` (the running command), `CommandContext`, `CommandContextListener` and `TransactionState` (the after-commit batch), `MessageCorrelationBuilderImpl` (`executionsOnly()`), and Connect's `Abstract*` base classes. Details: the after-commit listener uses the engine's `CommandContext` and `TransactionState`, and the message correlation uses `MessageCorrelationBuilderImpl.executionsOnly()` so that a correlation never starts a process through a message start event; both are internal engine classes (as in the other messaging connectors of this repository), checked by the tests on all three minors. `LongText` uses `ProcessEngineConfigurationImpl`.
 - Stream names, partition keys and data from process data are never quoted in an exception message; logs may carry the stream name (validated against Kinesis's alphabet) and record coordinates, never the data.
 - JSON mapping uses the `jackson-databind` of the engine; it is deliberately not declared or pinned, because the engine's FEEL module refuses a databind of another minor line, which differs between Operaton 2.0, 2.1 and 2.2.
-- Known limitations: no outbox, no Kinesis Producer Library de-aggregation, no enhanced fan-out, no KMS or cross-account helper (use the default credentials chain or a profile), a subscription handles its shards on one thread, and `AFTER_COMMIT` puts have no shard id or sequence number.
+- Known limitations: no outbox, no Kinesis Producer Library de-aggregation, no enhanced fan-out, at most 1000 shards per subscription (the mitigations of these three are under "When to use"), no KMS or cross-account helper (use the default credentials chain or a profile), a subscription handles its shards on one thread, and `AFTER_COMMIT` puts have no shard id or sequence number.
+- **Connector ids with the `kinesis-` prefix** (`kinesis-put-record`, `kinesis-put-records`) and delegate names `kinesisPutRecord`, `kinesisPutRecords`: the connector registry of the engine is one flat namespace for every connector on the classpath, and the sibling AWS connectors use their service as prefix (`sqs-`, `sns-`, `eventbridge-`), so the service name keeps them unique and says which API a task calls; `aws-kinesis-` would only repeat the vendor.

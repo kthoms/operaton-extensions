@@ -3,7 +3,7 @@
 
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/operaton
+    url: jdbc:postgresql://localhost:${POSTGRES_PORT:5432}/operaton
     username: operaton
     password: operaton
 operaton:
@@ -20,7 +20,7 @@ operaton:
         connections:
           aws:
             # LocalStack from compose.yaml; omit endpoint and keys for AWS (default credentials chain)
-            endpoint: http://localhost:4566
+            endpoint: http://localhost:${LOCALSTACK_PORT:4566}
             region: us-east-1
             access-key: test
             secret-key: test
@@ -33,7 +33,7 @@ operaton:
           # checkpoint makes a restart go on after the last handled reading
           - name: readings
             stream: sensor-readings
-            action: START_PROCESS
+            action: start-process
             process-definition-key: alert-process
             business-key: "$.deviceId"
             variables:

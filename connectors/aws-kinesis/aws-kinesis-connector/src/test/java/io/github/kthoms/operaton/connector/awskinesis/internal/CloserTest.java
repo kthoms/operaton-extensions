@@ -53,10 +53,14 @@ class CloserTest {
 
         Throwable thrown = catchThrowable(() -> Closer.closeAll("AWS connection 'x'", List.of(failing("a", io))));
 
-        assertThat(thrown).isInstanceOf(AwsKinesisException.class).hasCause(io);
+        assertThat(thrown).isInstanceOf(AwsKinesisException.class);
         assertThat(thrown.getMessage())
-                .isEqualTo("closing AWS connection 'x' failed")
+                .startsWith("closing AWS connection 'x' failed")
                 .doesNotContain("secret-endpoint-detail");
+        // the cause chain keeps the type for the stack trace, never the message
+        java.io.StringWriter trace = new java.io.StringWriter();
+        thrown.printStackTrace(new java.io.PrintWriter(trace));
+        assertThat(trace.toString()).contains("IOException").doesNotContain("secret-endpoint-detail");
     }
 
     @Test

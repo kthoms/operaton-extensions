@@ -15,14 +15,20 @@ import java.time.Instant;
  * another node took the lease over (fencing). Implementations are thread-safe.
  *
  * <p>The keys are opaque text built by the consumer ({@code <subscription>#<stream>#<shard>}). A checkpoint is a
- * sequence number, the end marker {@link #SHARD_END} or a start marker ({@link #startMarker}): the moment from which a
- * {@code LATEST} subscription reads a shard on which no record was handled yet. A store keeps all three as the same
+ * sequence number, the end marker {@link #SHARD_END} or a start marker of a {@code LATEST} subscription on a shard on
+ * which no record was handled yet: {@link #startMarker} (the moment from which it is read) or {@link #START_AT_OLDEST}. A store keeps all three as the same
  * opaque text, so a node that takes the shard over goes on from the same position.
  */
 public interface CheckpointStore {
 
     /** The marker checkpoint of a shard that was read to its end (after a resharding); never a sequence number. */
     String SHARD_END = "SHARD_END";
+
+    /**
+     * The start marker of a shard that is read from its oldest record (a child of a parent that was read to its end, a
+     * shard that appeared after the start) under start position {@code LATEST}, until its first record is handled.
+     */
+    String START_AT_OLDEST = "TRIM_HORIZON";
 
     /** The prefix of a start marker, followed by epoch milliseconds; never a sequence number (digits only). */
     String START_MARKER_PREFIX = "AT_TIMESTAMP:";
@@ -52,9 +58,9 @@ public interface CheckpointStore {
         return Instant.ofEpochMilli(Long.parseLong(millis));
     }
 
-    /** Whether the checkpoint is a sequence number (not empty, not the end marker, not a start marker). */
+    /** Whether the checkpoint is a sequence number (digits only; not the end marker, not a start marker). */
     static boolean isSequenceNumber(String checkpoint) {
-        return checkpoint != null && !SHARD_END.equals(checkpoint) && !checkpoint.startsWith(START_MARKER_PREFIX);
+        return checkpoint != null && !checkpoint.isEmpty() && checkpoint.chars().allMatch(Character::isDigit);
     }
 
     /**
