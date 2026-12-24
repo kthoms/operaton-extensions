@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**29 plugins · 74 connectors · 11 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
+**29 plugins · 75 connectors · 11 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -103,6 +103,7 @@ yet shows its status, "Incubating".
 | [Open Banking connector](connectors/open-banking/README.md) | Reads bank accounts, balances and transactions through the PSD2 aggregators GoCardless Bank Account Data and Tink from BPMN processes, with the end user consent flow as a user task. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [OpenSearch connector](connectors/opensearch/README.md) | Index, get, update, delete, search and bulk-index documents in OpenSearch from BPMN service tasks, with query results mapped to process variables. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 | [PagerDuty connector](connectors/pagerduty/README.md) | Triggers, acknowledges and resolves PagerDuty incidents and sends change events from BPMN processes through the PagerDuty Events API v2. | 2.0, 2.1, 2.2 | Incubating |
+| [Payments connector](connectors/payments/README.md) | Creates, reads, captures, cancels and refunds payments at Adyen, Mollie and PayPal from BPMN processes behind one provider-neutral model, and correlates their signed payment notifications back to the process. | 2.0, 2.1, 2.2 | Incubating |
 | [PDF connector](connectors/pdf/README.md) | Generate PDF documents from templates and process variables, extract text from PDFs and merge PDFs in service tasks. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Push notifications connector](connectors/push-notifications/README.md) | Sends mobile push notifications through Firebase Cloud Messaging and the Apple Push Notification service from BPMN and returns the tokens a provider reports as invalid to the process. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Redis connector](connectors/redis/README.md) | Use Redis from Operaton processes: key/value, hash, list, pub/sub, stream and distributed lock operations in service tasks, and start processes or correlate messages from Redis Streams. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |

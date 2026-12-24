@@ -1,0 +1,14 @@
+{
+  "request": { "method": "DELETE", "urlPathPattern": "/v2/payments/tr_[A-Za-z0-9]+" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "resource": "payment",
+      "id": "{{request.path.[2]}}",
+      "status": "canceled",
+      "metadata": { "reference": "{{regexExtract request.path.[2] '(?<=tr_).+'}}" }
+    },
+    "transformers": ["response-template"]
+  }
+}

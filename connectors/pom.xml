@@ -94,6 +94,7 @@
     <module>ftp</module>
     <module>neo4j</module>
     <module>webdav</module>
+    <module>payments</module>
     <!-- extensions:end -->
   </modules>
 </project>
