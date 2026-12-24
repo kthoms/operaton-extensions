@@ -1,0 +1,8 @@
+org.cibseven.bpm.engine.spring.SpringProcessEngineConfiguration 3
+org.cibseven.bpm.engine.test.assertions.bpmn.BpmnAwareTests 12
+org.cibseven.bpm.engine.test.assertions.bpmn.JobAssert 4
+org.cibseven.bpm.engine.test.assertions.bpmn.ProcessDefinitionAssert 2
+org.cibseven.bpm.engine.test.assertions.bpmn.ProcessInstanceAssert 11
+org.cibseven.bpm.engine.test.assertions.bpmn.TaskAssert 5
+org.cibseven.bpm.engine.test.junit5.ProcessEngineExtension 15
+org.cibseven.bpm.engine.test.mock.Mocks 4

@@ -1,0 +1,37 @@
+# The CIB seven Community Hub extensions the bridge is verified with, one line per verified artifact:
+#   groupId:artifactId:version <VerificationTest class>
+# plus `except <groupId:artifactId> <reason>` for an artifact that cannot be made to pass or to run next to the bridge.
+# Every released artifact of a verified repository is either listed here (each by a test that loads and uses it) or has
+# an except line; artifacts outside the claim (REST clients, POM-only and example modules, tooling that never loads
+# the engine API, unreleased repositories) are named in the README's Compatibility section.
+# Kept equal to the README's Compatibility list, the cibseven-*.version properties of pom.xml and the
+# *VerificationTest classes by ReadmeClaimMatchesVerificationTest. The scout-extensions skill compares the hub's
+# released repositories with this file.
+org.cibseven.community.mail:cibseven-mail-core:2.2.0 MailVerificationTest
+org.cibseven.community.mail:cibseven-mail-spring-boot-starter:2.2.0 MailStarterVerificationTest
+org.cibseven.community.mail:cibseven-mail-extension-run:2.2.0 MailRunVerificationTest
+org.cibseven.community.keycloak:cibseven-keycloak:2.2.1 KeycloakVerificationTest
+org.cibseven.community.keycloak:cibseven-keycloak-all:2.2.1 KeycloakAllVerificationTest
+org.cibseven.community.keycloak:cibseven-keycloak-run:2.2.1 KeycloakRunStarterVerificationTest
+org.cibseven.community.keycloak:cibseven-keycloak-run:2.2.1 KeycloakRunVerificationTest
+org.cibseven.community.data:cibseven-bpm-data:2.2.0 BpmDataVerificationTest
+org.cibseven.community.mockito:cibseven-mockito:2.2.0 MockitoVerificationTest
+org.cibseven.community.scenario:cibseven-platform-scenario-runner:2.0.0 ScenarioVerificationTest
+org.cibseven.community.scenario:cibseven-platform-scenario-report:2.0.0 ScenarioReportVerificationTest
+org.cibseven.community.scenario:cibseven-platform-scenario-cucumber:2.0.0 ScenarioCucumberVerificationTest
+org.cibseven.community:cibseven-bpm-jgiven:2.2.0 JGivenVerificationTest
+org.cibseven.community.reactor:cibseven-reactor-core:2.2.0 ReactorVerificationTest
+org.cibseven.community.reactor:cibseven-reactor-spring:2.2.0 ReactorVerificationTest
+org.cibseven.community.reactor:cibseven-reactor-eventbus:2.2.0 ReactorVerificationTest
+org.cibseven.community.reactor:cibseven-reactor-spring-starter:2.2.0 ReactorVerificationTest
+org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-junit4-platform-7:2.2.0 ProcessTestCoverageVerificationTest
+org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-junit5-platform-7:2.2.0 ProcessTestCoverageVerificationTest
+org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-starter-platform-7:2.2.0 ProcessTestCoverageVerificationTest
+org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-core:2.2.0 ProcessTestCoverageVerificationTest
+org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-engine-platform-7:2.2.0 ProcessTestCoverageVerificationTest
+org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-junit5-common:2.2.0 ProcessTestCoverageVerificationTest
+org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-report-generator:2.2.0 ProcessTestCoverageVerificationTest
+org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-spring-test-common:2.2.0 ProcessTestCoverageVerificationTest
+org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-spring-test-platform-7:2.2.0 ProcessTestCoverageVerificationTest
+except org.cibseven.community.cibseven-api:cibseven-bpm-engine-api slimmed copy of the engine API: 341 of its 370 classes have the bridge's class names, so the two cannot share a class path
+except org.cibseven.community.cibseven-api:cibseven-dmn-engine-api declares DmnDecisionResult and DmnDecisionTableResult, which the bridge also declares with a different shape; on one class path one copy shadows the other (AbstractMethodError or NoSuchMethodError)

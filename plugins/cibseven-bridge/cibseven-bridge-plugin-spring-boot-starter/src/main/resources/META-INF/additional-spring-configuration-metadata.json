@@ -1,0 +1,10 @@
+{
+  "properties": [
+    {
+      "name": "operaton.extensions.plugin.cibseven-bridge.enabled",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "Whether the Bridge for CIB seven extensions is configured: the bridge plugin, the CIB seven plugin beans it runs and the CIB seven views of the engine and its services."
+    }
+  ]
+}

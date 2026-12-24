@@ -84,9 +84,13 @@ maintainer said yes, in the same pull request that first needs the type.
 | `org.operaton.bpm.engine.impl.context.Context` | a static expression function reaches the engine configuration and the current execution of the running command | Approved: maintainer, 2026-12-23, #267, scope: registering expression functions (feature-flags) |
 | `org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity` | the current execution handed to the function, to read the business key, ids, tenant and variables | Approved: maintainer, 2026-12-23, #267, scope: registering expression functions (feature-flags) |
 | `org.operaton.bpm.engine.impl.cfg.CompositeProcessEnginePlugin` | finding a plugin instance in the engine's plugin list: the Spring Boot starter registers plugin beans inside it, so a lookup unwraps `getPlugins()` | Approved: maintainer, 2026-12-23, #267, scope: finding a plugin instance in the engine's plugin list (feature-flags) |
+| any type under `org.operaton.bpm.**.impl` | `*-bridge` plugins only: a bridge backs the mirrored platform's internal types, which extensions subclass, with Operaton's | Approved: maintainer, 2026-12-23, #377, scope: `*-bridge` plugins only, each use listed per package in the bridge README |
 
 The first three are the mechanism `CODE-6` itself requires, not a discretionary choice between
-internal and public API, so they needed no separate maintainer sign-off.
+internal and public API, so they needed no separate maintainer sign-off. The `*-bridge` row is a
+scoped, maintainer-approved exception: only the `*-bridge` plugins (for example
+`plugins/cibseven-bridge`) may use any Operaton `impl` type, and each one is still listed per package
+in the bridge README's `## Internal API`.
 
 Every other `impl` type used by one of the 26 plugins in the repository at the time of writing
 (`ClockUtil`, `CommandContext`, `JobHandler`, `HistoryEventHandler`, the business-calendar types and

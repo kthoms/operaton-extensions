@@ -26,6 +26,8 @@ updates:
       - "/connectors/*/example"
       - "/clients/java-rest*"
       - "/clients/java-rest/example*"
+      # the bridge generator (built with the *-bridge plugins, never released): asm, javapoet, shade
+      - "/tools/bridge-generator"
     target-branch: "main"
     schedule:
       interval: "daily"
@@ -48,6 +50,10 @@ updates:
       # a new Jackson minor follows the supported Operaton matrix deliberately.
       - dependency-name: "com.fasterxml.jackson:jackson-bom"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # The CIB seven bridge mirrors one CIB seven version (cibseven.version) and verifies named
+      # extension versions: pinned facts, changed only by regenerating and re-verifying the bridge.
+      - dependency-name: "org.cibseven.*"
+      - dependency-name: "org.cibseven.community.*"
     # One pull request per library across all extensions, examples and the parent (group-by
     # dependency-name): without it Dependabot opens one pull request per library per folder.
     groups:
@@ -203,6 +209,7 @@ updates:
   # ---------------------------------------------------------------- release: Java
   # The release branch holds every released extension at its latest released minor line (and the
   # not yet released ones as carried from main): minor and patch updates only, no major.
+  # tools/bridge-generator is not listed here: it is not on the release branch until a bridge is released.
   - package-ecosystem: "maven"
     directories:
       - "/parent"
@@ -226,6 +233,10 @@ updates:
       # a new Operaton minor is a deliberate change on main, never on a patch line
       - dependency-name: "org.operaton.bpm:*"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # The CIB seven bridge mirrors one CIB seven version (cibseven.version) and verifies named
+      # extension versions: pinned facts, changed only by regenerating and re-verifying the bridge.
+      - dependency-name: "org.cibseven.*"
+      - dependency-name: "org.cibseven.community.*"
     groups:
       libraries:
         group-by: dependency-name

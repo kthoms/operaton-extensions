@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_order" targetNamespace="http://operaton.org/examples/cibseven-bridge">
+  <bpmn:process id="order-process" name="Order process" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="order-placed" name="Order placed">
+      <bpmn:outgoing>flow-to-mail</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="send-confirmation" name="Send confirmation mail">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="to">${customerEmail}</operaton:inputParameter>
+            <operaton:inputParameter name="subject">Order ${orderId}</operaton:inputParameter>
+            <operaton:inputParameter name="text">Thank you for your order ${orderId}.</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>mail-send</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow-to-mail</bpmn:incoming>
+      <bpmn:outgoing>flow-to-end</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="order-confirmed" name="Order confirmed">
+      <bpmn:incoming>flow-to-end</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="flow-to-mail" sourceRef="order-placed" targetRef="send-confirmation" />
+    <bpmn:sequenceFlow id="flow-to-end" sourceRef="send-confirmation" targetRef="order-confirmed" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="order-process">
+      <bpmndi:BPMNShape id="order-placed_di" bpmnElement="order-placed">
+        <dc:Bounds x="152" y="102" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="138" y="145" width="65" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="send-confirmation_di" bpmnElement="send-confirmation">
+        <dc:Bounds x="250" y="80" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="order-confirmed_di" bpmnElement="order-confirmed">
+        <dc:Bounds x="412" y="102" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="389" y="145" width="82" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="flow-to-mail_di" bpmnElement="flow-to-mail">
+        <di:waypoint x="188" y="120" />
+        <di:waypoint x="250" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow-to-end_di" bpmnElement="flow-to-end">
+        <di:waypoint x="350" y="120" />
+        <di:waypoint x="412" y="120" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

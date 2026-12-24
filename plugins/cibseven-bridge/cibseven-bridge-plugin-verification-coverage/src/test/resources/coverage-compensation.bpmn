@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
+             targetNamespace="http://operaton.org/test">
+  <!-- shipping completes, then the throw event compensates it: the compensation boundary event is triggered once -->
+  <process id="coverageCompensation" isExecutable="true" camunda:historyTimeToLive="180">
+    <startEvent id="start"/>
+    <sequenceFlow id="toShipping" sourceRef="start" targetRef="shipping"/>
+    <serviceTask id="shipping" camunda:expression="${true}"/>
+    <boundaryEvent id="compensateShipping" attachedToRef="shipping">
+      <compensateEventDefinition/>
+    </boundaryEvent>
+    <serviceTask id="undoShipping" isForCompensation="true" camunda:expression="${true}"/>
+    <sequenceFlow id="toCompensate" sourceRef="shipping" targetRef="compensate"/>
+    <intermediateThrowEvent id="compensate">
+      <compensateEventDefinition/>
+    </intermediateThrowEvent>
+    <sequenceFlow id="toEnd" sourceRef="compensate" targetRef="end"/>
+    <endEvent id="end"/>
+    <association id="compensation" associationDirection="One" sourceRef="compensateShipping" targetRef="undoShipping"/>
+  </process>
+</definitions>
