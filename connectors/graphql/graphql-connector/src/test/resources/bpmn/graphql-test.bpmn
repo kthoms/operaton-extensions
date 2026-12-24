@@ -1,0 +1,248 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_graphql-test" targetNamespace="http://operaton.org/extensions/graphql/test">
+  <bpmn:error id="Error_graphql" name="GraphQL errors" errorCode="GRAPHQL_ERRORS"/>
+
+  <bpmn:process id="graphql-find-customer" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-fc"/>
+    <bpmn:serviceTask id="find" name="Find customer">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="endpoint">real</operaton:inputParameter>
+            <operaton:inputParameter name="query">query FindCustomer($id: ID!) { customer(id: $id) { id name tier } }</operaton:inputParameter>
+            <operaton:inputParameter name="operationName">FindCustomer</operaton:inputParameter>
+            <operaton:inputParameter name="variables">
+              <operaton:map>
+                <operaton:entry key="id">${customerId}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:inputParameter name="resultPointer">/customer</operaton:inputParameter>
+            <operaton:inputParameter name="mappings">
+              <operaton:map>
+                <operaton:entry key="name">/customer/name</operaton:entry>
+                <operaton:entry key="tier">/customer/tier</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:outputParameter name="httpStatus">${status}</operaton:outputParameter>
+            <operaton:outputParameter name="customerName">${mapped.name}</operaton:outputParameter>
+            <operaton:outputParameter name="customerTier">${mapped.tier}</operaton:outputParameter>
+            <operaton:outputParameter name="resultName">${result.name}</operaton:outputParameter>
+            <operaton:outputParameter name="hadErrors">${hasErrors}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>graphql</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-fc"/>
+    <bpmn:sequenceFlow id="fc1" sourceRef="start-fc" targetRef="find"/>
+    <bpmn:sequenceFlow id="fc2" sourceRef="find" targetRef="end-fc"/>
+  </bpmn:process>
+
+  <bpmn:process id="graphql-create-account" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-ca"/>
+    <bpmn:serviceTask id="create" name="Create account">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="endpoint">real</operaton:inputParameter>
+            <operaton:inputParameter name="query">mutation Create($input: AccountInput!) { createAccount(input: $input) { id status } }</operaton:inputParameter>
+            <operaton:inputParameter name="variables">
+              <operaton:map>
+                <operaton:entry key="input">
+                  <operaton:map>
+                    <operaton:entry key="customerId">${customerId}</operaton:entry>
+                    <operaton:entry key="plan">PRO</operaton:entry>
+                  </operaton:map>
+                </operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:outputParameter name="accountId">${data.createAccount.id}</operaton:outputParameter>
+            <operaton:outputParameter name="accountStatus">${data.createAccount.status}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>graphql</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="rejected" attachedToRef="create">
+      <bpmn:errorEventDefinition errorRef="Error_graphql" operaton:errorCodeVariable="errorCode" operaton:errorMessageVariable="errorList"/>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="end-created"/>
+    <bpmn:endEvent id="end-rejected"/>
+    <bpmn:sequenceFlow id="ca1" sourceRef="start-ca" targetRef="create"/>
+    <bpmn:sequenceFlow id="ca2" sourceRef="create" targetRef="end-created"/>
+    <bpmn:sequenceFlow id="ca3" sourceRef="rejected" targetRef="end-rejected"/>
+  </bpmn:process>
+
+  <bpmn:process id="graphql-partial" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-pa"/>
+    <bpmn:serviceTask id="partial" name="List customers">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="endpoint">real</operaton:inputParameter>
+            <operaton:inputParameter name="query">{ customers { id name email } }</operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorOn"><operaton:list/></operaton:inputParameter>
+            <operaton:outputParameter name="hadErrors">${hasErrors}</operaton:outputParameter>
+            <operaton:outputParameter name="errorCount">${errors.size()}</operaton:outputParameter>
+            <operaton:outputParameter name="firstError">${errors[0].message}</operaton:outputParameter>
+            <operaton:outputParameter name="customerCount">${data.customers.size()}</operaton:outputParameter>
+            <operaton:outputParameter name="firstEmail">${data.customers[0].email}</operaton:outputParameter>
+            <operaton:outputParameter name="secondEmail">${data.customers[1].email}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>graphql</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-pa"/>
+    <bpmn:sequenceFlow id="pa1" sourceRef="start-pa" targetRef="partial"/>
+    <bpmn:sequenceFlow id="pa2" sourceRef="partial" targetRef="end-pa"/>
+  </bpmn:process>
+
+  <bpmn:process id="graphql-delegate" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-de"/>
+    <bpmn:serviceTask id="query-de" name="Find customer" operaton:class="io.github.kthoms.operaton.connector.graphql.delegate.GraphqlDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="endpoint">real</operaton:inputParameter>
+          <operaton:inputParameter name="query">query($id: ID!) { customer(id: $id) { id name tier } }</operaton:inputParameter>
+          <operaton:inputParameter name="variables">
+            <operaton:map>
+              <operaton:entry key="id">${customerId}</operaton:entry>
+            </operaton:map>
+          </operaton:inputParameter>
+          <operaton:inputParameter name="mappings">
+            <operaton:map>
+              <operaton:entry key="name">/customer/name</operaton:entry>
+              <operaton:entry key="customer">/customer</operaton:entry>
+            </operaton:map>
+          </operaton:inputParameter>
+          <operaton:inputParameter name="resultPointer">/customer/tier</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">cust</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="wait-de"/>
+    <bpmn:endEvent id="end-de"/>
+    <bpmn:sequenceFlow id="de1" sourceRef="start-de" targetRef="query-de"/>
+    <bpmn:sequenceFlow id="de2" sourceRef="query-de" targetRef="wait-de"/>
+    <bpmn:sequenceFlow id="de3" sourceRef="wait-de" targetRef="end-de"/>
+  </bpmn:process>
+
+  <bpmn:process id="graphql-delegate-unrelated-locals" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-ul"/>
+    <bpmn:serviceTask id="query-ul" name="Find customer" operaton:class="io.github.kthoms.operaton.connector.graphql.delegate.GraphqlDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="endpoint">real</operaton:inputParameter>
+          <operaton:inputParameter name="query">{ customer(id: "C-1") { name } }</operaton:inputParameter>
+          <operaton:inputParameter name="count">a local variable of the modeller that means nothing here</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="wait-ul"/>
+    <bpmn:endEvent id="end-ul"/>
+    <bpmn:sequenceFlow id="ul1" sourceRef="start-ul" targetRef="query-ul"/>
+    <bpmn:sequenceFlow id="ul2" sourceRef="query-ul" targetRef="wait-ul"/>
+    <bpmn:sequenceFlow id="ul3" sourceRef="wait-ul" targetRef="end-ul"/>
+  </bpmn:process>
+
+  <bpmn:process id="graphql-delegate-credential-local" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-cl"/>
+    <bpmn:serviceTask id="query-cl" name="Find customer" operaton:class="io.github.kthoms.operaton.connector.graphql.delegate.GraphqlDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="endpoint">real</operaton:inputParameter>
+          <operaton:inputParameter name="query">{ customer(id: "C-1") { name } }</operaton:inputParameter>
+          <operaton:inputParameter name="token">hunter2-must-never-be-echoed</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-cl"/>
+    <bpmn:sequenceFlow id="cl1" sourceRef="start-cl" targetRef="query-cl"/>
+    <bpmn:sequenceFlow id="cl2" sourceRef="query-cl" targetRef="end-cl"/>
+  </bpmn:process>
+
+  <bpmn:process id="graphql-http-error" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-he"/>
+    <bpmn:serviceTask id="call-he" name="Call endpoint">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="query">{ ping }</operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorOn">${bpmnErrorOn}</operaton:inputParameter>
+            <operaton:outputParameter name="pong">${data.ping}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>graphql</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="failed" attachedToRef="call-he">
+      <bpmn:errorEventDefinition operaton:errorCodeVariable="errorCode" operaton:errorMessageVariable="errorMessage"/>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="end-ok"/>
+    <bpmn:endEvent id="end-failed"/>
+    <bpmn:sequenceFlow id="he1" sourceRef="start-he" targetRef="call-he"/>
+    <bpmn:sequenceFlow id="he2" sourceRef="call-he" targetRef="end-ok"/>
+    <bpmn:sequenceFlow id="he3" sourceRef="failed" targetRef="end-failed"/>
+  </bpmn:process>
+
+  <bpmn:process id="graphql-long-delegate" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-ld"/>
+    <bpmn:serviceTask id="query-ld" name="Query" operaton:class="io.github.kthoms.operaton.connector.graphql.delegate.GraphqlDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="endpoint">${endpointName}</operaton:inputParameter>
+          <operaton:inputParameter name="query">{ ping }</operaton:inputParameter>
+          <operaton:inputParameter name="resultPointer">/text</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="wait-ld"/>
+    <bpmn:endEvent id="end-ld"/>
+    <bpmn:sequenceFlow id="ld1" sourceRef="start-ld" targetRef="query-ld"/>
+    <bpmn:sequenceFlow id="ld2" sourceRef="query-ld" targetRef="wait-ld"/>
+    <bpmn:sequenceFlow id="ld3" sourceRef="wait-ld" targetRef="end-ld"/>
+  </bpmn:process>
+
+  <bpmn:process id="graphql-long-spin" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-ls"/>
+    <bpmn:serviceTask id="query-ls" name="Query">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="query">{ ping }</operaton:inputParameter>
+            <operaton:outputParameter name="dataDocument">${S(dataJson)}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>graphql</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="wait-ls"/>
+    <bpmn:endEvent id="end-ls"/>
+    <bpmn:sequenceFlow id="ls1" sourceRef="start-ls" targetRef="query-ls"/>
+    <bpmn:sequenceFlow id="ls2" sourceRef="query-ls" targetRef="wait-ls"/>
+    <bpmn:sequenceFlow id="ls3" sourceRef="wait-ls" targetRef="end-ls"/>
+  </bpmn:process>
+
+  <bpmn:process id="graphql-unknown-parameter" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-up"/>
+    <bpmn:serviceTask id="call-up" name="Call">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="query">{ ping }</operaton:inputParameter>
+            <operaton:inputParameter name="pointer">/x</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>graphql</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-up"/>
+    <bpmn:sequenceFlow id="up1" sourceRef="start-up" targetRef="call-up"/>
+    <bpmn:sequenceFlow id="up2" sourceRef="call-up" targetRef="end-up"/>
+  </bpmn:process>
+</bpmn:definitions>
