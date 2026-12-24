@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.neo4j;
 
 import io.github.kthoms.operaton.connector.neo4j.internal.LongText;
+import io.github.kthoms.operaton.connector.neo4j.internal.RedactedCause;
 import java.io.File;
 import java.net.URI;
 import java.nio.file.Files;
@@ -210,7 +211,7 @@ public final class Neo4jDriverRegistry implements AutoCloseable {
         try {
             LongText.checkLimit(p.getStringVariableLimit());
         } catch (Neo4jConnectorException e) {
-            throw new Neo4jConnectorException("Connection '" + name + "': " + e.getMessage());
+            throw new Neo4jConnectorException("Connection '" + name + "': " + e.getMessage(), e);
         }
         if (p.getMaxPoolSize() != null && p.getMaxPoolSize() < 1) {
             throw new Neo4jConnectorException("Connection '" + name + "': max-pool-size must be at least 1");
@@ -235,7 +236,8 @@ public final class Neo4jDriverRegistry implements AutoCloseable {
             uri = new URI(p.getUri().trim());
         } catch (java.net.URISyntaxException e) {
             // the message of the exception quotes the URI, which can carry a secret: leave it out
-            throw new Neo4jConnectorException("Connection '" + name + "': the uri is not a valid URI");
+            throw new Neo4jConnectorException(
+                    "Connection '" + name + "': the uri is not a valid URI", new RedactedCause(e));
         }
         String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
         if (!SCHEMES.contains(scheme)) {
@@ -320,7 +322,7 @@ public final class Neo4jDriverRegistry implements AutoCloseable {
             throw new Neo4jConnectorException(
                     "Connection '" + name + "': cannot create the driver ("
                             + e.getClass().getSimpleName() + ")",
-                    new Neo4jDriverFailure(e));
+                    new RedactedCause(e));
         }
         LOG.info(
                 "Neo4j connection '{}' configured (scheme {}, database {})",

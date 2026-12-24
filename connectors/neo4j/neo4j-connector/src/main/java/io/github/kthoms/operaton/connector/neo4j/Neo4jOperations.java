@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.connector.neo4j;
 
 import io.github.kthoms.operaton.connector.neo4j.internal.LongText;
 import io.github.kthoms.operaton.connector.neo4j.internal.ParameterConverter;
+import io.github.kthoms.operaton.connector.neo4j.internal.RedactedCause;
 import io.github.kthoms.operaton.connector.neo4j.internal.ValueConverter;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -182,16 +183,18 @@ public final class Neo4jOperations {
                 if (operation == Neo4jOperation.WRITE) {
                     message.append(", so the write may or may not have been committed");
                 }
-                throw new Neo4jConnectorException(message.toString());
+                throw new Neo4jConnectorException(message.toString(), e);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 future.cancel(true);
                 close();
-                throw new Neo4jConnectorException(operation.connectorId() + " on connection '" + connection.name()
-                        + "' was interrupted"
-                        + (operation == Neo4jOperation.WRITE
-                                ? ", so the write may or may not have been committed"
-                                : ""));
+                throw new Neo4jConnectorException(
+                        operation.connectorId() + " on connection '" + connection.name()
+                                + "' was interrupted"
+                                + (operation == Neo4jOperation.WRITE
+                                        ? ", so the write may or may not have been committed"
+                                        : ""),
+                        e);
             } catch (ExecutionException e) {
                 Throwable cause = e.getCause();
                 while (cause instanceof CompletionException && cause.getCause() != null) {
@@ -205,7 +208,7 @@ public final class Neo4jOperations {
                 }
                 throw new Neo4jConnectorException(
                         operation.connectorId() + " on connection '" + connection.name() + "' failed",
-                        new Neo4jDriverFailure(cause));
+                        new RedactedCause(cause));
             }
         }
 
@@ -435,7 +438,7 @@ public final class Neo4jOperations {
     /**
      * The failure for a database error. The message holds the status code only: the database's own message can quote
      * property values (a constraint violation names the duplicate value), and a message lands in the engine history.
-     * The driver exception is logged at DEBUG and chained as a {@link Neo4jDriverFailure}: its stack trace and its
+     * The driver exception is logged at DEBUG and chained as a {@link RedactedCause}: its stack trace and its
      * class and status code, without its message.
      */
     private static Neo4jConnectorException failure(
@@ -456,6 +459,6 @@ public final class Neo4jOperations {
                         || e instanceof ConnectionReadTimeoutException)) {
             message.append(": the connection was lost, so the write may or may not have been committed");
         }
-        return new Neo4jConnectorException(message.toString(), code, new Neo4jDriverFailure(e));
+        return new Neo4jConnectorException(message.toString(), code, new RedactedCause(e));
     }
 }

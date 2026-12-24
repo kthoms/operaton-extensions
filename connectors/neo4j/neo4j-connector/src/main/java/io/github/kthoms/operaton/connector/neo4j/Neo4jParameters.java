@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.neo4j;
 
+import io.github.kthoms.operaton.connector.neo4j.internal.RedactedCause;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -116,7 +117,7 @@ public final class Neo4jParameters {
             }
             return parsed;
         } catch (NumberFormatException e) {
-            throw new Neo4jConnectorException("'" + what + "' must be an integer");
+            throw new Neo4jConnectorException("'" + what + "' must be an integer", new RedactedCause(e));
         }
     }
 
@@ -138,14 +139,16 @@ public final class Neo4jParameters {
                 return nonNegative(java.time.Duration.parse(text.toString().trim()));
             } catch (java.time.format.DateTimeParseException e) {
                 throw new Neo4jConnectorException(
-                        "'" + TIMEOUT + "' is not an ISO-8601 duration (like PT10S) or a number of seconds");
+                        "'" + TIMEOUT + "' is not an ISO-8601 duration (like PT10S) or a number of seconds",
+                        new RedactedCause(e));
             }
         }
         try {
             return java.time.Duration.ofSeconds(integer(TIMEOUT, value));
         } catch (Neo4jConnectorException e) {
             throw new Neo4jConnectorException(
-                    "'" + TIMEOUT + "' must be an ISO-8601 duration (like PT10S) or a number of seconds, not negative");
+                    "'" + TIMEOUT + "' must be an ISO-8601 duration (like PT10S) or a number of seconds, not negative",
+                    e);
         }
     }
 

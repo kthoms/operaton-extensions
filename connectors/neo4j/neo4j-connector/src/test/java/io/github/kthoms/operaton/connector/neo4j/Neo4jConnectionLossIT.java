@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.neo4j;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
 import java.time.Duration;
@@ -180,24 +181,21 @@ class Neo4jConnectionLossIT {
             neo4j.getDockerClient().pauseContainerCmd(neo4j.getContainerId()).exec();
             try {
                 long start = System.nanoTime();
-                Throwable failure = null;
-                try {
-                    new Neo4jOperations(small)
-                            .execute(Neo4jOperation.VALUE, AbstractNeo4jIT.in("query", "RETURN 1"), Map.of());
-                } catch (Neo4jConnectorException e) {
-                    failure = e;
-                }
-                assertThat(failure).as("the second call fails").isNotNull();
-                assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(15));
+                assertThatThrownBy(() -> new Neo4jOperations(small)
+                                .execute(Neo4jOperation.VALUE, AbstractNeo4jIT.in("query", "RETURN 1"), Map.of()))
+                        .isInstanceOfSatisfying(
+                                Neo4jConnectorException.class,
+                                e -> assertThat(e.getMessage()).contains("neo4j-value on connection 'default'"));
+                assertThat(Duration.ofNanos(System.nanoTime() - start))
+                        .isGreaterThanOrEqualTo(Duration.ofMillis(2500))
+                        .isLessThan(Duration.ofSeconds(15));
             } finally {
                 neo4j.getDockerClient()
                         .unpauseContainerCmd(neo4j.getContainerId())
                         .exec();
-                try {
-                    holder.get(PAUSE_DEADLINE.plusSeconds(30).toSeconds(), TimeUnit.SECONDS);
-                } catch (ExecutionException expected) {
-                    // the held call fails at the call-timeout or finishes after the unpause: either ends it
-                }
+                // the held call fails at the call-timeout or finishes after the unpause: either ends it
+                holder.handle((result, error) -> null)
+                        .get(PAUSE_DEADLINE.plusSeconds(30).toSeconds(), TimeUnit.SECONDS);
             }
         }
     }

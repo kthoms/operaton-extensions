@@ -101,8 +101,10 @@ public final class ParameterConverter {
             try {
                 return big.longValueExact();
             } catch (ArithmeticException e) {
-                throw new Neo4jConnectorException("Parameter '" + path
-                        + "' is an integer too large for a Neo4j integer (64 bit); pass it as a String");
+                throw new Neo4jConnectorException(
+                        "Parameter '" + path
+                                + "' is an integer too large for a Neo4j integer (64 bit); pass it as a String",
+                        new RedactedCause(e));
             }
         }
         if (value instanceof BigDecimal) {
