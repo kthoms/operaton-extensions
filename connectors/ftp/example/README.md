@@ -23,6 +23,8 @@ JDK 21 (a JDK, not a JRE: `keytool` is used), Docker (PostgreSQL and the FTPS se
 
 ## Run it
 
+The credentials in this example (`partner` / `partner-demo-pw` for the FTPS server, `operaton` / `operaton` for PostgreSQL, `demo` / `demo` for Cockpit) are throwaway example values: use your own, from your secret store, anywhere else.
+
 ```bash
 cd connectors/ftp                                     # the extension's root, with its own Maven Wrapper
 ./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses

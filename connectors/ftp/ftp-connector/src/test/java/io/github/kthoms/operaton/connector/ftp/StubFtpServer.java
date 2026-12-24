@@ -49,6 +49,15 @@ final class StubFtpServer implements AutoCloseable {
             out.flush();
         }
 
+        /** Sends {@code text} one byte at a time with a pause after each: a server that never quite goes idle. */
+        void trickle(String text, long pauseMillis) throws IOException, InterruptedException {
+            for (byte b : text.getBytes(StandardCharsets.ISO_8859_1)) {
+                out.write(b);
+                out.flush();
+                Thread.sleep(pauseMillis);
+            }
+        }
+
         /** Waits for the client's data connection of the last {@code PASV}. */
         Socket acceptData() throws IOException {
             if (passive == null) {

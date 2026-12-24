@@ -108,12 +108,20 @@ public final class FtpSession implements AutoCloseable {
     private final FTPClient client;
     private final DataChannel channel;
     private Boolean mlsx;
-    private boolean unusable;
+    private volatile boolean unusable;
+    private final CallDeadline deadline;
 
-    FtpSession(FtpServer server, FTPClient client, DataChannel channel) {
+    FtpSession(FtpServer server, FTPClient client, DataChannel channel, CallDeadline deadline) {
         this.server = server;
         this.client = client;
         this.channel = channel;
+        // the whole call, not only the idle time between two bytes: see CallDeadline
+        this.deadline = deadline;
+    }
+
+    private FtpConnectorException expired(String base) {
+        return new FtpConnectorException(base + ": the call exceeded the call-timeout of " + deadline.limit()
+                + " and its connection was closed");
     }
 
     /** The server this session is connected to. */
@@ -610,6 +618,7 @@ public final class FtpSession implements AutoCloseable {
     /** Ends the connection. Never throws: see the class description. */
     @Override
     public void close() {
+        deadline.cancel();
         try {
             if (client.isConnected() && !unusable) {
                 client.logout();
@@ -905,7 +914,7 @@ public final class FtpSession implements AutoCloseable {
      * in an unknown state, and a late reply would be read as the answer to the next command. Open a new session.
      */
     public boolean isUsable() {
-        return !unusable && client.isConnected();
+        return !unusable && !deadline.expired() && client.isConnected();
     }
 
     /** Marks the session unusable for a failure that is not a reply of the server; see {@link #isUsable()}. */
@@ -920,6 +929,9 @@ public final class FtpSession implements AutoCloseable {
     }
 
     private void requireUsable() {
+        if (deadline.expired()) {
+            throw expired("Cannot use the connection to FTP server '" + server.name() + "'");
+        }
         if (unusable) {
             throw new FtpConnectorException(
                     "The connection to FTP server '" + server.name()
@@ -972,6 +984,9 @@ public final class FtpSession implements AutoCloseable {
 
     private FtpConnectorException failure(String operation, String path, IOException cause) {
         String base = operation(operation, path);
+        if (deadline.expired()) {
+            return expired(base);
+        }
         if (cause instanceof FtpReplyException reply) {
             // the message is ours and carries the code only
             return new FtpConnectorException(base + ": " + reply.getMessage());

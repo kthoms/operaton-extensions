@@ -7,10 +7,38 @@ package io.github.kthoms.operaton.connector.ftp;
 import java.io.IOException;
 import java.io.Reader;
 import java.net.Socket;
+import java.util.function.Consumer;
 import org.apache.commons.net.ftp.FTPClient;
 
 /** An {@link FTPClient} without encryption. */
 class PlainFtpClient extends FTPClient implements DataChannel {
+
+    private volatile Consumer<Socket> dataSockets = socket -> {};
+
+    @Override
+    public void trackDataSockets(Consumer<Socket> listener) {
+        dataSockets = listener;
+    }
+
+    @Override
+    public void closeControlConnection() {
+        try {
+            if (_socket_ != null) {
+                _socket_.close();
+            }
+        } catch (IOException e) {
+            // the connection is being torn down on purpose; the blocked read fails either way
+        }
+    }
+
+    @Override
+    protected Socket _openDataConnection_(String command, String argument) throws IOException {
+        Socket socket = super._openDataConnection_(command, argument);
+        if (socket != null) {
+            dataSockets.accept(socket);
+        }
+        return socket;
+    }
 
     @Override
     protected void _connectAction_(Reader socketIsReader) throws IOException {

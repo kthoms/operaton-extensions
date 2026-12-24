@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.io.Reader;
 import java.net.Socket;
 import java.security.GeneralSecurityException;
+import java.util.function.Consumer;
 import javax.net.ssl.TrustManager;
 import org.apache.commons.net.ftp.FTPSClient;
 
@@ -34,6 +35,33 @@ class TlsFtpClient extends FTPSClient implements DataChannel {
                 TlsSessionReuse.context(trustManager, host, () -> holder[0] == null ? 0 : holder[0].getRemotePort()));
         holder[0] = client;
         return client;
+    }
+
+    private volatile Consumer<Socket> dataSockets = socket -> {};
+
+    @Override
+    public void trackDataSockets(Consumer<Socket> listener) {
+        dataSockets = listener;
+    }
+
+    @Override
+    public void closeControlConnection() {
+        try {
+            if (_socket_ != null) {
+                _socket_.close();
+            }
+        } catch (IOException e) {
+            // the connection is being torn down on purpose; the blocked read fails either way
+        }
+    }
+
+    @Override
+    protected Socket _openDataConnection_(String command, String argument) throws IOException {
+        Socket socket = super._openDataConnection_(command, argument);
+        if (socket != null) {
+            dataSockets.accept(socket);
+        }
+        return socket;
     }
 
     @Override

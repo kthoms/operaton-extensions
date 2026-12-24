@@ -68,6 +68,8 @@ public class FtpServerConfig {
     private String controlEncoding = "UTF-8";
     private Duration connectTimeout = Duration.ofSeconds(10);
     private Duration operationTimeout = Duration.ofSeconds(60);
+    private static final Duration MAX_CALL_TIMEOUT = Duration.ofHours(24);
+    private Duration callTimeout = Duration.ofMinutes(10);
     private long maxDownloadBytes = DEFAULT_MAX_DOWNLOAD_BYTES;
     private int maxListEntries = DEFAULT_MAX_LIST_ENTRIES;
     private int maxDirectoryEntries = DEFAULT_MAX_DIRECTORY_ENTRIES;
@@ -273,6 +275,15 @@ public class FtpServerConfig {
         this.operationTimeout = operationTimeout;
     }
 
+    /** The longest a whole call (one session) may take, default {@code PT10M}; at least {@code operation-timeout}, at most {@code PT24H}. */
+    public Duration getCallTimeout() {
+        return callTimeout;
+    }
+
+    public void setCallTimeout(Duration callTimeout) {
+        this.callTimeout = callTimeout;
+    }
+
     /** Largest file {@code ftp-get} loads, in bytes; larger files fail the call. */
     public long getMaxDownloadBytes() {
         return maxDownloadBytes;
@@ -336,6 +347,7 @@ public class FtpServerConfig {
         copy.setControlEncoding(getControlEncoding());
         copy.setConnectTimeout(getConnectTimeout());
         copy.setOperationTimeout(getOperationTimeout());
+        copy.setCallTimeout(getCallTimeout());
         copy.setMaxDownloadBytes(getMaxDownloadBytes());
         copy.setMaxListEntries(getMaxListEntries());
         copy.setMaxDirectoryEntries(getMaxDirectoryEntries());
@@ -429,6 +441,12 @@ public class FtpServerConfig {
         }
         checkPositive(where, "connect-timeout", getConnectTimeout());
         checkPositive(where, "operation-timeout", getOperationTimeout());
+        checkPositive(where, "call-timeout", getCallTimeout());
+        if (getCallTimeout().compareTo(getOperationTimeout()) < 0
+                || getCallTimeout().compareTo(MAX_CALL_TIMEOUT) > 0) {
+            throw new FtpConnectorException(
+                    where + "call-timeout must be at least operation-timeout and at most " + MAX_CALL_TIMEOUT);
+        }
     }
 
     private static void checkPositive(String where, String property, Duration value) {

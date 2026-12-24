@@ -159,6 +159,9 @@ public final class FtpServer implements AutoCloseable {
                             + e.getClass().getSimpleName(),
                     e);
         }
+        // the call deadline starts with the connection: a login reply that trickles in is bounded too
+        CallDeadline deadline = new CallDeadline(config.getCallTimeout(), channel::closeControlConnection);
+        channel.trackDataSockets(deadline::track);
         try {
             configure(client);
             client.connect(config.getHost(), config.effectivePort());
@@ -185,9 +188,17 @@ public final class FtpServer implements AutoCloseable {
                 client.enterLocalActiveMode();
             }
             LOG.debug("Connected to FTP server '{}' ({})", name, target);
-            return new FtpSession(this, client, channel);
+            return new FtpSession(this, client, channel, deadline);
         } catch (IOException | RuntimeException e) {
+            boolean expired = deadline.expired();
+            deadline.cancel();
             disconnectQuietly(client, e);
+            if (expired) {
+                // not retried: the time of the call is used up
+                throw new Permanent("Cannot connect to FTP server '" + name + "' (" + target
+                        + "): the call exceeded the call-timeout of " + deadline.limit()
+                        + " and its connection was closed");
+            }
             throw connectFailure(target, client.getReplyCode(), e);
         }
     }

@@ -83,6 +83,7 @@ class FtpConnectorAutoConfigurationTest {
                         P + "servers.partner.control-encoding=ISO-8859-1",
                         P + "servers.partner.connect-timeout=PT3S",
                         P + "servers.partner.operation-timeout=PT4S",
+                        P + "servers.partner.call-timeout=PT20M",
                         P + "servers.partner.max-download-bytes=2048",
                         P + "servers.partner.max-list-entries=7",
                         P + "servers.partner.max-directory-entries=8")
@@ -105,6 +106,7 @@ class FtpConnectorAutoConfigurationTest {
                     assertThat(config.getControlEncoding()).isEqualTo("ISO-8859-1");
                     assertThat(config.getConnectTimeout()).isEqualTo(Duration.ofSeconds(3));
                     assertThat(config.getOperationTimeout()).isEqualTo(Duration.ofSeconds(4));
+                    assertThat(config.getCallTimeout()).isEqualTo(Duration.ofMinutes(20));
                     assertThat(config.getMaxDownloadBytes()).isEqualTo(2048);
                     assertThat(config.getMaxListEntries()).isEqualTo(7);
                     assertThat(config.getMaxDirectoryEntries()).isEqualTo(8);

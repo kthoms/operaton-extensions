@@ -65,6 +65,23 @@ class FtpServerConfigTest {
     }
 
     @Test
+    void theCallTimeoutIsCheckedAgainstTheOperationTimeoutAndTheCeiling() {
+        assertThat(valid().getCallTimeout()).isEqualTo(Duration.ofMinutes(10));
+        rejects(c -> c.setCallTimeout(null), "call-timeout must be a positive duration");
+        rejects(c -> c.setCallTimeout(Duration.ZERO), "call-timeout must be a positive duration");
+        rejects(
+                c -> {
+                    c.setOperationTimeout(Duration.ofMinutes(5));
+                    c.setCallTimeout(Duration.ofMinutes(1));
+                },
+                "call-timeout must be at least operation-timeout and at most PT24H");
+        rejects(c -> c.setCallTimeout(Duration.ofHours(25)), "call-timeout must be at least operation-timeout");
+        FtpServerConfig config = valid();
+        config.setCallTimeout(Duration.ofMinutes(60));
+        assertThat(config.copy().getCallTimeout()).isEqualTo(Duration.ofMinutes(60));
+    }
+
+    @Test
     void thePortDefaultsToTheProtocolsPort() {
         FtpServerConfig config = valid();
         assertThat(config.effectivePort()).isEqualTo(21);
