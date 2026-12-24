@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**28 plugins · 62 connectors · 11 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
+**29 plugins · 62 connectors · 11 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -120,6 +120,7 @@ yet shows its status, "Incubating".
 |---|---|---|---|
 | [Audit Export Plugin](plugins/audit-export/README.md) | Exports the user operation log, authorization changes included, to a SIEM as syslog RFC 5424, CEF or JSON over HTTP; at least once with a dedupe key, acknowledged end to end only over HTTP. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 | [BPMN Lint Plugin](plugins/bpmn-lint/README.md) | Validates BPMN models at deployment time against configurable lint rules and rejects or warns with a precise report, also usable standalone. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [Bridge for Camunda 7 extensions](plugins/camunda-bridge/README.md) | Verified with the listed Camunda 7 Community Hub extensions (keycloak, mail, mockito, process-test-coverage, custom-batch, bpmn-driven-testing, bpm-data): runs them unchanged on Operaton 2.0, 2.1 and 2.2. | 2.0, 2.1, 2.2 | Incubating |
 | [Bridge for CIB seven extensions](plugins/cibseven-bridge/README.md) | Compatible with all Java extensions of the CIB seven Community Hub (except the engine API artifacts cibseven-bpm-engine-api and cibseven-dmn-engine-api): runs them unchanged on Operaton 2.0, 2.1 and 2.2. | 2.0, 2.1, 2.2 | Incubating |
 | [Business Calendar Plugin](plugins/business-calendar/README.md) | Makes ISO 8601 durations of Operaton timers and task due dates count working time, with holidays, split shifts and time zones. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Correlation Inbox](plugins/correlation-inbox/README.md) | Persistent correlation inbox for Operaton: messages that arrive before the process waits for them are stored in the engine database and delivered by the job executor with retry, backoff, expiry and idempotency. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
