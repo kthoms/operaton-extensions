@@ -18,7 +18,7 @@ The connectors are registered through the Operaton Connect SPI (`META-INF/servic
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.stripe-billing</groupId>
   <artifactId>stripe-billing-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 <dependency>
   <groupId>org.operaton.bpm</groupId>
@@ -34,7 +34,7 @@ Configure at least one account (see Configuration); the application refuses to s
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.stripe-billing</groupId>
   <artifactId>stripe-billing-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -47,7 +47,7 @@ configuration.getProcessEnginePlugins().add(new ConnectProcessEnginePlugin());
 configuration.getProcessEnginePlugins().add(stripe);
 ```
 
-**Shared engine / distribution**: put `stripe-billing-connector-VERSION.jar` into the engine's `lib/`. The plugin's `accounts` are objects, which the `bpm-platform.xml` property mapping (text, int, long, float, boolean only) cannot set, so a shared engine needs a small subclass of `StripeBillingPlugin` that builds its accounts in the constructor from environment variables, registered in `bpm-platform.xml` by its class name.
+**Shared engine / distribution**: put `stripe-billing-connector-0.1.0.jar` into the engine's `lib/`. The plugin's `accounts` are objects, which the `bpm-platform.xml` property mapping (text, int, long, float, boolean only) cannot set, so a shared engine needs a small subclass of `StripeBillingPlugin` that builds its accounts in the constructor from environment variables, registered in `bpm-platform.xml` by its class name.
 
 ```java
 public class EnvStripeBillingPlugin extends StripeBillingPlugin {
@@ -268,7 +268,7 @@ Best guesses, recorded for review:
 
 ### Internal API
 
-Internal types used by the production code (`src/main`), per [internal-api.md](../../docs/conventions/internal-api.md). The table lists every one, as found by `grep 'import org.operaton.*impl' src/main`: `internal/CallContext.java` and `internal/CallPasses.java` derive the idempotency key of a write from the job the call runs in; the plugin, the registry, the delegate base class and the connector base classes use the rest. Every Operaton minor this extension declares (2.0, 2.1, 2.2) runs the engine tests that exercise this code (`StripeBillingEngineTest`, `StripeBillingLongTextEngineTest`: a connector and a delegate in a job, the same key on a job retry; `StripeBillingKeyDerivationTest`: multi-instance, loops, call activities, a signal throw and a timer start in one job, distinct keys and the same keys on a retry). Verified on 2.0.0, 2.1.6 and 2.2.2 (`StripeBillingKeyDerivationTest` and the engine tests); CI verifies every declared minor.
+Internal types used by the production code (`src/main`), per [internal-api.md](../../docs/conventions/internal-api.md). The table lists every one, as found by `grep 'import org.operaton.*impl' src/main`: `internal/CallContext.java` and `internal/CallPasses.java` derive the idempotency key of a write from the job the call runs in; the plugin, the registry, the delegate base class and the connector base classes use the rest. Every Operaton minor this extension declares (2.0, 2.1, 2.2) runs the engine tests that exercise this code (`StripeBillingEngineTest`, `StripeBillingLongTextEngineTest`: a connector and a delegate in a job, the same key on a job retry; `StripeBillingKeyDerivationTest`: multi-instance, loops, call activities, a signal throw and a timer start in one job, distinct keys and the same keys on a retry). Verified on 2.0.0, 2.1.6 and 2.2.3 (`StripeBillingKeyDerivationTest` and the engine tests); CI verifies every declared minor.
 
 | Type | Used for | Public alternative considered | Whitelisted |
 |---|---|---|---|
@@ -277,7 +277,7 @@ Internal types used by the production code (`src/main`), per [internal-api.md](.
 | `org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity` | `getCurrentActivityId()`, `getProcessInstance()`, `getSuperExecution()`, `getParent()`, `getVariableLocal("loopCounter")`, `getProcessDefinition().getKey()` and `getId()`: the path from the calling execution up to the root process instance and its multi-instance counters | `DelegateExecution#getCurrentActivityId` for a delegate (used there); none for a connector | n/a (the whitelist rule covers plugins; same use as connectors/stripe) |
 | `org.operaton.bpm.engine.impl.interceptor.CommandContext` | `getCurrentJob()` (the job id of the key) and the per-run counter that numbers the calls of one anchor and path in one run of the job | `DelegateExecution` exposes no job; the `Job` API has no "current job" | n/a (the whitelist rule covers plugins; same use as connectors/stripe) |
 | `org.operaton.bpm.engine.impl.persistence.entity.JobEntity` | the process instance id, the process definition key and the id of the current job, which stays the same on a job retry and so makes the key repeat | `Job` (public) is the same data, but only `CommandContext#getCurrentJob` returns it for the running command | n/a (the whitelist rule covers plugins; same use as connectors/stripe) |
-| `org.operaton.bpm.engine.impl.db.entitymanager.DbEntityManager` (`CommandContext#getDbEntityManager`) and `org.operaton.bpm.engine.impl.db.entitymanager.cache.DbEntityCache` | `DbEntityCache#isTransient(root process instance)`: tells a root instance that existed before the job from one the job created, whose id is new on every run and so cannot be part of the key | none: the public API cannot tell whether an instance was created in the running command | no (not required: the per-use approval in `docs/conventions/internal-api.md` covers plugins only). Verified on 2.0.0, 2.1.6 and 2.2.2 (`StripeBillingKeyDerivationTest`) |
+| `org.operaton.bpm.engine.impl.db.entitymanager.DbEntityManager` (`CommandContext#getDbEntityManager`) and `org.operaton.bpm.engine.impl.db.entitymanager.cache.DbEntityCache` | `DbEntityCache#isTransient(root process instance)`: tells a root instance that existed before the job from one the job created, whose id is new on every run and so cannot be part of the key | none: the public API cannot tell whether an instance was created in the running command | no (not required: the per-use approval in `docs/conventions/internal-api.md` covers plugins only). Verified on 2.0.0, 2.1.6 and 2.2.3 (`StripeBillingKeyDerivationTest`) |
 | `org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl` and `org.operaton.bpm.engine.impl.context.Context#getProcessEngineConfiguration` | `StripeAccountRegistry.current()` finds the plugin of the running engine; `AbstractStripeDelegate` and `LongText` read the engine's serializers and string variable limit | none: a delegate or connector gets no handle on the engine configuration | n/a (the whitelist rule covers plugins; same use as connectors/stripe) |
 | `org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin`, `ProcessEnginePlugin` and `CompositeProcessEnginePlugin` | `StripeBillingPlugin` is the engine plugin; the registry looks through the composite that Spring Boot wraps plugins in | none: the plugin API is the impl API | n/a (the whitelist rule covers plugins; same use as connectors/stripe) |
 | `org.operaton.bpm.engine.impl.jobexecutor.JobExecutor` | `StripeBillingPlugin.postInit` reads the job lock time to warn when a call can outlast it | none: the lock time is not in the public API | n/a (the whitelist rule covers plugins; same use as connectors/stripe) |

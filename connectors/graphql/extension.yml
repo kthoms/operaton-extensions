@@ -1,0 +1,25 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+id: graphql
+kind: connector
+title: "GraphQL connector"
+shortDescription: "Sends GraphQL queries and mutations with variables to GraphQL endpoints from BPMN service tasks, maps the data to process variables with JSON pointers and turns GraphQL errors, partial data included, into BPMN errors."
+icon: "🔌"
+buildSystem: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating
+operatonVersion: "2.2"
+technologies:
+  - { name: "GraphQL over HTTP" }
+tags:
+  - { label: "Java", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.graphql", artifactId: graphql-connector }
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.graphql", artifactId: graphql-connector-spring-boot-starter, label: "Spring Boot starter" }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/HEAD/connectors/graphql/README.md"

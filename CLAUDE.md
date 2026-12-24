@@ -644,8 +644,10 @@ inside, recent edits, uncommitted changes or commits not in the base branch is s
 - CI: `build.yml` builds only the changed extensions (none for documentation or metadata only),
   each against every Operaton minor it declares; only pull requests into `main` build just the
   newest declared minor plus any minor the change adds or re-pins (every pull request into
-  `release`, every push to `main` or `release`, and manual runs build them all). `build-result` is
-  the single required check.
+  `release`, every push to `main` or `release`, and manual runs build them all). A change that
+  selects more than 10 extensions builds 3 of them (`changed-extensions.sh --cap 10 3`, a gap the
+  user accepted to stay below GitHub's 256 jobs per matrix): the others are named in a warning and
+  stay unbuilt until a later change selects them. `build-result` is the single required check.
 - **A red deploy or CI run is reproduced locally before any fix is pushed:**
   `docs/claude-details.md#when-deploy-or-ci-fails`.
 

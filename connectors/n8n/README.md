@@ -45,7 +45,7 @@ Maven (embedded engine):
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.n8n</groupId>
   <artifactId>n8n-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -78,7 +78,7 @@ N8nCallbackHandler.Response response = handler.handle(
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.n8n</groupId>
   <artifactId>n8n-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -97,7 +97,7 @@ operaton:
           allowed-messages: n8n-result
 ```
 
-**Shared engine / distribution**: put `n8n-connector-VERSION.jar` into the engine's `lib/` folder and register the plugin in `bpm-platform.xml`. Plugin `<properties>` there are plain values and cannot describe an `N8nConfig` (it holds a map and durations), so register a small subclass of `N8nPlugin` whose constructor sets the configuration, reading the secrets from the environment:
+**Shared engine / distribution**: put `n8n-connector-0.1.0.jar` into the engine's `lib/` folder and register the plugin in `bpm-platform.xml`. Plugin `<properties>` there are plain values and cannot describe an `N8nConfig` (it holds a map and durations), so register a small subclass of `N8nPlugin` whose constructor sets the configuration, reading the secrets from the environment:
 
 ```java
 public class EnvN8nPlugin extends N8nPlugin {

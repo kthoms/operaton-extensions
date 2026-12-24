@@ -21,7 +21,7 @@ Maven (embedded engine):
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.push-notifications</groupId>
   <artifactId>push-notifications-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -50,11 +50,11 @@ processEngineConfiguration.getProcessEnginePlugins().add(plugin);
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.push-notifications</groupId>
   <artifactId>push-notifications-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
-**Shared engine / distribution**: put `push-notifications-connector-VERSION.jar` in the container's `lib/` folder and register the plugin in `bpm-platform.xml`. Plugin `<properties>` there are plain values and cannot describe the provider map, so register `EnvPushNotificationsPlugin`, whose no-arg constructor builds **one** provider configuration from environment variables:
+**Shared engine / distribution**: put `push-notifications-connector-0.1.0.jar` in the container's `lib/` folder and register the plugin in `bpm-platform.xml`. Plugin `<properties>` there are plain values and cannot describe the provider map, so register `EnvPushNotificationsPlugin`, whose no-arg constructor builds **one** provider configuration from environment variables:
 
 ```xml
 <plugin>
@@ -225,7 +225,7 @@ FCM_TEST_BASE_URL=http://localhost:8091 ./mvnw -pl example spring-boot:run
 
 ```bash
 cd connectors/push-notifications   # the extension's root, with its own Maven Wrapper
-./mvnw -B -pl push-notifications-connector -am verify -Doperaton.version=2.0.0   # one Operaton version (2.0.0, 2.1.6 or 2.2.2)
+./mvnw -B -pl push-notifications-connector -am verify -Doperaton.version=2.0.0   # one Operaton version (2.0.0, 2.1.6 or 2.2.3)
 ./mvnw -B verify                                                                  # everything, the example included (Docker needed)
 ```
 

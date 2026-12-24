@@ -25,7 +25,7 @@ Python 3.10+, Docker.
 ## Run it
 
 ```bash
-docker compose up -d --wait        # Operaton 2.2.2 on http://localhost:8080 (demo / demo)
+docker compose up -d --wait        # Operaton 2.2.3 on http://localhost:8080 (demo / demo)
 python3 -m venv .venv && . .venv/bin/activate
 pip install -e ..                  # or: pip install -r requirements.txt
 python deploy_and_start.py         # deploys the BPMN, starts INV-1001 (small) and INV-1002 (large)
