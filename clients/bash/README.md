@@ -286,7 +286,7 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 | Operaton | Verified with |
 |---|---|
-| 2.2 | `operaton/operaton` latest 2.2.x (2.2.2) |
+| 2.2 | `operaton/operaton` latest 2.2.x (2.2.3) |
 | 2.1 | `operaton/operaton` latest 2.1.x (2.1.6) |
 | 2.0 | `operaton/operaton` 2.0.0 |
 
@@ -308,7 +308,7 @@ extension's path relative to the repository's root and change to the root themse
 ../../.github/scripts/client-build.sh clients/bash install       # checks bash 4.3+, curl, jq, shellcheck; unpacks bats-core 1.11.1 into .bats/
 ../../.github/scripts/client-build.sh clients/bash lint          # shellcheck -x on the library, tests and example
 ../../.github/scripts/client-build.sh clients/bash unit          # bats tests/unit on this Bash, then in a bash:4.3 container (needs Docker); no engine
-../../.github/scripts/operaton-engine.sh start 2.2.2             # Operaton 2.2.2 on http://localhost:8080, container operaton-engine
+../../.github/scripts/operaton-engine.sh start 2.2.3             # Operaton 2.2.3 on http://localhost:8080, container operaton-engine
 OPERATON_URL=http://localhost:8080/engine-rest \
   ../../.github/scripts/client-build.sh clients/bash integration # bats tests/integration, needs the running engine
 ../../.github/scripts/operaton-engine.sh stop

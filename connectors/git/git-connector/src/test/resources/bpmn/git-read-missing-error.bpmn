@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_git-read-missing-error" targetNamespace="http://operaton.org/extensions/git/test">
+  <bpmn:error id="gitError" errorCode="GIT_FILE_NOT_FOUND"/>
+  <bpmn:process id="git-read-missing-error" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="clone" name="Clone">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:outputParameter name="workspace">${workspace}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>git-clone</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="read" name="Read">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="workspace">${workspace}</operaton:inputParameter>
+            <operaton:inputParameter name="path">missing.yaml</operaton:inputParameter>
+            <operaton:inputParameter name="onMissing">bpmn-error</operaton:inputParameter>
+            <operaton:outputParameter name="content">${content}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>git-read-file</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="failed" attachedToRef="read">
+      <bpmn:errorEventDefinition errorRef="gitError" operaton:errorCodeVariable="failureCode" operaton:errorMessageVariable="failureMessage"/>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="f_failed" sourceRef="failed" targetRef="investigate"/>
+    <bpmn:userTask id="investigate" name="Investigate"/>
+    <bpmn:sequenceFlow id="f_start_clone" sourceRef="start" targetRef="clone"/>
+    <bpmn:sequenceFlow id="f_clone_read" sourceRef="clone" targetRef="read"/>
+    <bpmn:sequenceFlow id="f_read_end" sourceRef="read" targetRef="end"/>
+    <bpmn:endEvent id="end"/>
+  </bpmn:process>
+</bpmn:definitions>

@@ -1,0 +1,25 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+id: confluence
+kind: connector
+title: "Confluence connector"
+shortDescription: "Creates, reads, updates and searches Confluence pages, adds comments and attachments from BPMN processes (Confluence Cloud and Data Center)."
+icon: "🔌"
+buildSystem: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating
+operatonVersion: "2.2"
+technologies:
+  - { name: "Confluence REST API" }
+tags:
+  - { label: "Java", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.confluence", artifactId: confluence-connector }
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.confluence", artifactId: confluence-connector-spring-boot-starter, label: "Spring Boot starter" }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/HEAD/connectors/confluence/README.md"

@@ -1,0 +1,16 @@
+{
+  "priority": 10,
+  "request": {
+    "method": "POST",
+    "url": "/graphql",
+    "headers": { "Authorization": { "equalTo": "Bearer demo-token" } },
+    "bodyPatterns": [
+      { "equalToJson": "{\"operationName\": \"FindCustomer\"}", "ignoreExtraElements": true }
+    ]
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/graphql-response+json" },
+    "jsonBody": { "data": { "customerByEmail": null } }
+  }
+}

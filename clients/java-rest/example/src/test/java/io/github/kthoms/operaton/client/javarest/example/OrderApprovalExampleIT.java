@@ -26,7 +26,7 @@ class OrderApprovalExampleIT {
 
     @Container
     static final GenericContainer<?> ENGINE = new GenericContainer<>(
-                    DockerImageName.parse("operaton/operaton:" + System.getProperty("operaton.version", "2.2.2")))
+                    DockerImageName.parse("operaton/operaton:" + System.getProperty("operaton.version", "2.2.3")))
             .withExposedPorts(8080)
             .withTmpFs(java.util.Map.of(
                     "/tmp", "rw,mode=1777",

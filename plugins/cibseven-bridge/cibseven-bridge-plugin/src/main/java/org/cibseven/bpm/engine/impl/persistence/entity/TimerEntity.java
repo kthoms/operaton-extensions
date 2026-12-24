@@ -5,6 +5,7 @@ package org.cibseven.bpm.engine.impl.persistence.entity;
 
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.FacadeConstruction;
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.NotImplemented;
+import java.text.SimpleDateFormat;
 import java.util.Date;
 import org.cibseven.bpm.engine.impl.interceptor.CommandContext;
 
@@ -12,6 +13,14 @@ import org.cibseven.bpm.engine.impl.interceptor.CommandContext;
  * Not generated (hand-write them): CYCLE_EXPRESSION_START_TYPE_1 (java.lang.String, static, not a compile-time constant), CYCLE_EXPRESSION_START_TYPE_2 (java.lang.String, static, not a compile-time constant), SIMPLE_DATE_FORMAT (java.text.SimpleDateFormat, static, not a compile-time constant).
  */
 public class TimerEntity extends JobEntity {
+    /** CIB seven's {@code TimerDeclarationType.CYCLE + ": #"}: that type is outside the bridge's closure, its text is {@code CYCLE}. */
+    protected static final String CYCLE_EXPRESSION_START_TYPE_1 = "CYCLE: #";
+
+    /** CIB seven's {@code TimerDeclarationType.CYCLE + ": $"}. */
+    protected static final String CYCLE_EXPRESSION_START_TYPE_2 = "CYCLE: $";
+
+    public static final SimpleDateFormat SIMPLE_DATE_FORMAT = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss");
+
     public static final String TYPE = "timer";
 
     protected String repeat;

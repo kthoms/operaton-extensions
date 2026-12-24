@@ -7,6 +7,8 @@ import io.github.kthoms.operaton.plugin.cibsevenbridge.core.Bridge;
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.Exceptions;
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.NotImplemented;
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -16,6 +18,21 @@ import java.util.Map;
  * name Operaton does not know yields {@code null}.
  */
 public abstract class ProcessEngines {
+    /** Declared as in CIB seven 2.2; unused: the registry is Operaton's {@code ProcessEngines}, behind the static methods. */
+    protected static boolean isInitialized;
+
+    /** Declared as in CIB seven 2.2; unused: the registry is Operaton's {@code ProcessEngines}, behind the static methods. */
+    protected static Map<String, ProcessEngine> processEngines = new HashMap<>();
+
+    /** Declared as in CIB seven 2.2; unused: the registry is Operaton's {@code ProcessEngines}, behind the static methods. */
+    protected static Map<String, ProcessEngineInfo> processEngineInfosByName = new HashMap<>();
+
+    /** Declared as in CIB seven 2.2; unused: the registry is Operaton's {@code ProcessEngines}, behind the static methods. */
+    protected static Map<String, ProcessEngineInfo> processEngineInfosByResourceUrl = new HashMap<>();
+
+    /** Declared as in CIB seven 2.2; unused: the registry is Operaton's {@code ProcessEngines}, behind the static methods. */
+    protected static List<ProcessEngineInfo> processEngineInfos = new ArrayList<>();
+
     public static final String NAME_DEFAULT = "default";
 
     public ProcessEngines() {

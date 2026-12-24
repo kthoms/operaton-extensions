@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_git-push-rejected-error" targetNamespace="http://operaton.org/extensions/git/test">
+  <bpmn:error id="gitError" errorCode="GIT_PUSH_REJECTED"/>
+  <bpmn:process id="git-push-rejected-error" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="clone" name="Clone">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:outputParameter name="workspace">${workspace}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>git-clone</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="write" name="Write">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="workspace">${workspace}</operaton:inputParameter>
+            <operaton:inputParameter name="path">mine.txt</operaton:inputParameter>
+            <operaton:inputParameter name="content">mine</operaton:inputParameter>
+            <operaton:inputParameter name="commitMessage">Mine</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>git-write-file</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="wait" name="Wait for the other writer"/>
+    <bpmn:serviceTask id="push" name="Push" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="workspace">${workspace}</operaton:inputParameter>
+            <operaton:inputParameter name="onRejected">bpmn-error</operaton:inputParameter>
+            <operaton:inputParameter name="errorCode">GIT_PUSH_REJECTED</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>git-push</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="failed" attachedToRef="push">
+      <bpmn:errorEventDefinition errorRef="gitError" operaton:errorCodeVariable="failureCode" operaton:errorMessageVariable="failureMessage"/>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="f_failed" sourceRef="failed" targetRef="investigate"/>
+    <bpmn:userTask id="investigate" name="Investigate"/>
+    <bpmn:sequenceFlow id="f_start_clone" sourceRef="start" targetRef="clone"/>
+    <bpmn:sequenceFlow id="f_clone_write" sourceRef="clone" targetRef="write"/>
+    <bpmn:sequenceFlow id="f_write_wait" sourceRef="write" targetRef="wait"/>
+    <bpmn:sequenceFlow id="f_wait_push" sourceRef="wait" targetRef="push"/>
+    <bpmn:sequenceFlow id="f_push_end" sourceRef="push" targetRef="end"/>
+    <bpmn:endEvent id="end"/>
+  </bpmn:process>
+</bpmn:definitions>

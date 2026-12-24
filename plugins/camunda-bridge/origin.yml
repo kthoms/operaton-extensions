@@ -1,0 +1,8 @@
+# Upstream source of this port; read by tools/backport/backport_check.py.
+# See docs/conventions/licensing-and-attribution.md#ports-and-direct-copies.
+repo: camunda/camunda-bpm-platform
+license: Apache-2.0
+track: commits
+ported: 43f5c7f41c46af2e2b7e35ed85290b117400b939
+reviewed: 43f5c7f41c46af2e2b7e35ed85290b117400b939
+archived: true

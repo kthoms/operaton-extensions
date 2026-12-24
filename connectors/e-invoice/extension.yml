@@ -1,0 +1,28 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+id: e-invoice
+kind: connector
+title: "E-Invoice connector"
+shortDescription: "Read, create and validate ZUGFeRD, Factur-X and XRechnung electronic invoices (EN 16931) from BPMN processes: parse a PDF or XML invoice into a map, create XRechnung XML or a ZUGFeRD PDF/A-3 from data, and check an invoice against the EN 16931 and XRechnung rules."
+icon: "🔌"
+buildSystem: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating
+operatonVersion: "2.2"
+technologies:
+  - { name: "EN 16931" }
+  - { name: "ZUGFeRD / Factur-X" }
+  - { name: "XRechnung" }
+  - { name: "Mustang", version: "2.27", property: "mustang.version" }
+tags:
+  - { label: "Java", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.e-invoice", artifactId: e-invoice-connector }
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.e-invoice", artifactId: e-invoice-connector-spring-boot-starter, label: "Spring Boot starter" }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/HEAD/connectors/e-invoice/README.md"
