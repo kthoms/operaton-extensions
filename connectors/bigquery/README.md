@@ -20,7 +20,7 @@ Maven (embedded engine):
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.bigquery</groupId>
   <artifactId>bigquery-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -43,11 +43,11 @@ processEngineConfiguration.getProcessEnginePlugins().add(plugin);
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.bigquery</groupId>
   <artifactId>bigquery-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
-**Shared engine / distribution**: put `bigquery-connector-VERSION.jar` and its dependencies into the engine's `lib/`. The plugin's `connections` are objects, which the `bpm-platform.xml` property mapping (text, int, long, float, boolean only) cannot set, so a shared engine needs a small subclass of `BigqueryPlugin` that builds its connections in the constructor from environment variables, registered in `bpm-platform.xml` by its class name. The connector needs the plugin of the engine it runs in; the subclass is that plugin.
+**Shared engine / distribution**: put `bigquery-connector-0.1.0.jar` and its dependencies into the engine's `lib/`. The plugin's `connections` are objects, which the `bpm-platform.xml` property mapping (text, int, long, float, boolean only) cannot set, so a shared engine needs a small subclass of `BigqueryPlugin` that builds its connections in the constructor from environment variables, registered in `bpm-platform.xml` by its class name. The connector needs the plugin of the engine it runs in; the subclass is that plugin.
 
 ```java
 public class EnvBigqueryPlugin extends BigqueryPlugin {
