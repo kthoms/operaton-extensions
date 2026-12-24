@@ -125,11 +125,6 @@ public class AzureStorageQueuePlugin extends AbstractProcessEnginePlugin impleme
         this.stringVariableLimitSet = true;
     }
 
-    /** The {@code string-variable-limit} set on the plugin, default 2000. */
-    public int getStringVariableLimit() {
-        return stringVariableLimit;
-    }
-
     public void setSubscriptions(List<InboundSubscription> subscriptions) {
         this.subscriptions = List.copyOf(subscriptions);
     }
@@ -273,7 +268,7 @@ public class AzureStorageQueuePlugin extends AbstractProcessEnginePlugin impleme
             for (InboundSubscription subscription : subscriptions) {
                 QueueProcessConsumer consumer = QueueProcessConsumer.create(
                         subscription,
-                        connectionRegistry.connection(subscription.connection()),
+                        connectionOf(connectionRegistry, subscription),
                         processEngine.getRuntimeService(),
                         connectionRegistry.stringVariableLimit(),
                         engineConfiguration,
@@ -299,6 +294,14 @@ public class AzureStorageQueuePlugin extends AbstractProcessEnginePlugin impleme
             synchronized (lifecycleLock) {
                 starting = false;
             }
+        }
+    }
+
+    private static QueueConnection connectionOf(QueueConnectionRegistry registry, InboundSubscription subscription) {
+        try {
+            return registry.connection(subscription.connection());
+        } catch (AzureStorageQueueException e) {
+            throw new AzureStorageQueueException("Queue subscription '" + subscription.name() + "': " + e.getMessage());
         }
     }
 

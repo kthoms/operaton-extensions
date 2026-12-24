@@ -73,6 +73,9 @@ public final class QueueConnection implements AutoCloseable {
     private final TokenCredential tokenCredential;
     private final ConcurrentMap<String, Clients> queues = new ConcurrentHashMap<>();
     private final Set<String> ensured = ConcurrentHashMap.newKeySet();
+    /** The most distinct queue names one connection serves; names are a fixed set, not process data. */
+    public static final int MAX_QUEUES = 256;
+
     private volatile boolean closed;
     private final AtomicBoolean closeStarted = new AtomicBoolean();
     /** After-commit sends in flight, with the failure each is completed with when closing cuts it off. */
@@ -96,6 +99,28 @@ public final class QueueConnection implements AutoCloseable {
                 callMillis,
                 null);
         this.tokenCredential = usesIdentity(config) ? tokenCredentialOf(name, config) : null;
+        LOG.info("Azure Queue Storage connection '{}' authenticates with {}", name, credentialKind(config));
+    }
+
+    /** Which credential a connection uses, for the log (never a value). */
+    private static String credentialKind(QueueConnectionConfig config) {
+        if (config.getConnectionString() != null) {
+            return "the connection string";
+        }
+        if (config.getAccountKey() != null) {
+            return "the shared account key";
+        }
+        if (config.getSasToken() != null) {
+            return "a SAS token";
+        }
+        if (config.getClientSecret() != null) {
+            return "a Microsoft Entra ID client secret";
+        }
+        if (config.isManagedIdentity()) {
+            return "a managed identity";
+        }
+        return "the DefaultAzureCredential chain of the host (environment, workload identity, managed identity, developer"
+                + " sign-in)";
     }
 
     private static boolean usesIdentity(QueueConnectionConfig config) {
@@ -180,6 +205,11 @@ public final class QueueConnection implements AutoCloseable {
             throw new AzureStorageQueueException("Azure Queue Storage connection '" + name + "' is closed");
         }
         QueueNames.check(queue);
+        if (queues.size() >= MAX_QUEUES && !queues.containsKey(queue)) {
+            throw new AzureStorageQueueException(
+                    "Azure Queue Storage connection '" + name + "' already serves " + MAX_QUEUES
+                            + " distinct queue names: queue names must be a fixed set, not values from process data");
+        }
         Clients clients = queues.computeIfAbsent(queue, this::createClients);
         if (closed) {
             queues.remove(queue, clients);
@@ -242,9 +272,11 @@ public final class QueueConnection implements AutoCloseable {
     private <T> T call(String operation, Supplier<T> call) {
         try {
             return call.get();
-        } catch (AzureStorageQueueException | IllegalArgumentException e) {
+        } catch (AzureStorageQueueException e) {
             throw e;
         } catch (RuntimeException e) {
+            // an IllegalArgumentException of the library is sanitized as well: the connector's own argument checks
+            // run before the call (checkArguments)
             throw failure(operation, e);
         }
     }
@@ -261,6 +293,7 @@ public final class QueueConnection implements AutoCloseable {
      * @throws AzureStorageQueueException when the call fails; an empty queue is an empty list
      */
     public List<ReceivedMessage> receive(String queue, int max, Duration visibility) {
+        QueueNames.check(queue);
         checkMax(max);
         ensureQueue(queue);
         return call("receive", () -> {
@@ -290,6 +323,7 @@ public final class QueueConnection implements AutoCloseable {
      * @throws AzureStorageQueueException when the call fails; an empty queue is an empty list
      */
     public List<ReceivedMessage> peek(String queue, int max) {
+        QueueNames.check(queue);
         checkMax(max);
         ensureQueue(queue);
         return call("peek", () -> {
@@ -320,13 +354,14 @@ public final class QueueConnection implements AutoCloseable {
      * @throws AzureStorageQueueException for any other failure
      */
     public boolean delete(String queue, String messageId, String popReceipt) {
+        QueueNames.check(queue);
         ensureQueue(queue);
         try {
             clients(queue)
                     .sync()
                     .deleteMessageWithResponse(messageId, popReceipt, config.getCallTimeout(), Context.NONE);
             return true;
-        } catch (AzureStorageQueueException | IllegalArgumentException e) {
+        } catch (AzureStorageQueueException e) {
             throw e;
         } catch (RuntimeException e) {
             if (isGone(e)) {
@@ -342,13 +377,14 @@ public final class QueueConnection implements AutoCloseable {
      * @return {@code true} when changed; {@code false} when the service no longer knows the message or the pop receipt
      */
     public boolean setVisibility(String queue, String messageId, String popReceipt, Duration visibility) {
+        QueueNames.check(queue);
         try {
             clients(queue)
                     .sync()
                     .updateMessageWithResponse(
                             messageId, popReceipt, null, visibility, config.getCallTimeout(), Context.NONE);
             return true;
-        } catch (AzureStorageQueueException | IllegalArgumentException e) {
+        } catch (AzureStorageQueueException e) {
             throw e;
         } catch (RuntimeException e) {
             if (isGone(e)) {
@@ -364,6 +400,7 @@ public final class QueueConnection implements AutoCloseable {
      * @return the id the service assigned
      */
     public String send(String queue, String wireText) {
+        QueueNames.check(queue);
         ensureQueue(queue);
         return call("send", () -> {
             SendMessageResult result = clients(queue)
@@ -381,6 +418,7 @@ public final class QueueConnection implements AutoCloseable {
      * @throws AzureStorageQueueException when the queue does not exist, access is denied or the account is unreachable
      */
     public void requireReadable(String queue, Duration timeout) {
+        QueueNames.check(queue);
         ensureQueue(queue);
         try {
             clients(queue)
@@ -388,7 +426,7 @@ public final class QueueConnection implements AutoCloseable {
                     .peekMessages(1, timeout, Context.NONE)
                     .iterator()
                     .hasNext();
-        } catch (AzureStorageQueueException | IllegalArgumentException e) {
+        } catch (AzureStorageQueueException e) {
             throw e;
         } catch (RuntimeException e) {
             throw failure("check the queue", e);
@@ -396,9 +434,13 @@ public final class QueueConnection implements AutoCloseable {
     }
 
     private static boolean isGone(Throwable e) {
+        // a 404 QueueNotFound is the queue missing, not the message: that stays a failure
         int status = Failures.status(e);
         String code = Failures.errorCode(e);
-        return status == 404 || "PopReceiptMismatch".equals(code) || "MessageNotFound".equals(code);
+        if (code == null) {
+            return status == 404;
+        }
+        return "PopReceiptMismatch".equals(code) || "MessageNotFound".equals(code);
     }
 
     private void checkMax(int max) {
@@ -419,11 +461,6 @@ public final class QueueConnection implements AutoCloseable {
     public void track(CompletableFuture<?> send, Supplier<? extends Throwable> failureOnClose) {
         pending.put(send, failureOnClose);
         send.whenComplete((result, failure) -> pending.remove(send));
-    }
-
-    /** The number of after-commit sends in flight, for tests. */
-    int pendingSends() {
-        return pending.size();
     }
 
     @Override

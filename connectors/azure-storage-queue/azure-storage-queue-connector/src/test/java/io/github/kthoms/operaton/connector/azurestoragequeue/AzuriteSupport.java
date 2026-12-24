@@ -18,8 +18,8 @@ import org.testcontainers.containers.wait.strategy.Wait;
 public final class AzuriteSupport {
 
     static final String IMAGE = "mcr.microsoft.com/azure-storage/azurite:3.38.0";
-    static final String ACCOUNT = "devstoreaccount1";
-    static final String KEY =
+    public static final String ACCOUNT = "devstoreaccount1";
+    public static final String KEY =
             "Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==";
 
     /** Starts the queue service only: the default command also starts blob and table. */
@@ -38,6 +38,23 @@ public final class AzuriteSupport {
     }
 
     static final AzuriteContainer CONTAINER = new QueueOnlyAzurite();
+
+    /** A container of its own (not started), for tests that pause or stop the service. */
+    public static AzuriteContainer newContainer() {
+        return new QueueOnlyAzurite();
+    }
+
+    /** The endpoint of a container of its own. */
+    static String endpointOf(AzuriteContainer container) {
+        return "http://" + container.getHost() + ":" + container.getMappedPort(10001) + "/" + ACCOUNT;
+    }
+
+    /** A queue and the poison queue a subscription defaults to. */
+    public static String newQueueWithPoison() {
+        String queue = newQueue();
+        admin(queue + "-poison").create();
+        return queue;
+    }
 
     static {
         CONTAINER.start();

@@ -324,6 +324,14 @@ public class QueueConnectionConfig {
             throw new AzureStorageQueueException(where
                     + "account-name must be the bare storage account name (3 to 24 lower-case letters and digits)");
         }
+        if (connectionString != null) {
+            try {
+                ConnectionStrings.requireUniqueSettings(connectionString);
+            } catch (IllegalArgumentException e) {
+                throw new AzureStorageQueueException(
+                        where + "connection-string repeats a setting; each setting may" + " occur once");
+            }
+        }
         checkTransport(where);
         boolean identityProperties = tenantId != null
                 || clientId != null

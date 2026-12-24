@@ -179,6 +179,20 @@ class ReceiveEngineTest {
     }
 
     @Test
+    @Deployment(resources = "bpmn/receive-connector.bpmn")
+    void theReceiveConnectorOutputsAreNullForAnEmptyQueueAndNeverUnknownNames() {
+        String queue = AzuriteSupport.newQueue();
+        String id = engine.getRuntimeService()
+                .startProcessInstanceByKey("receive-connector", vars(queue))
+                .getId();
+        assertThat(variable(id, "count")).isEqualTo(0L);
+        assertThat(variable(id, "messageId")).isNull();
+        assertThat(variable(id, "popReceipt")).isNull();
+        assertThat(variable(id, "body")).isNull();
+        assertThat(variable(id, "dequeueCount")).isNull();
+    }
+
+    @Test
     @Deployment(resources = "bpmn/receive-delegate.bpmn")
     void aMissingQueueFailsTheStepWithStatusAndCode() {
         assertThatThrownBy(() -> engine.getRuntimeService()
@@ -188,7 +202,7 @@ class ReceiveEngineTest {
 
     @Test
     @Deployment(resources = "bpmn/receive-delegate.bpmn")
-    void aBase64MessageFromAnotherClientIsReadAsTextWhenTheConnectionEncodesTextAndTheStoredFormIsUnchanged() {
+    void aBase64LookingMessageIsReturnedAsStoredWhenTheConnectionEncodesText() {
         String queue = AzuriteSupport.newQueue();
         String stored =
                 java.util.Base64.getEncoder().encodeToString("plain".getBytes(java.nio.charset.StandardCharsets.UTF_8));

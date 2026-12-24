@@ -8,6 +8,7 @@ import io.github.kthoms.operaton.connector.azurestoragequeue.AzureStorageQueueEx
 import io.github.kthoms.operaton.connector.azurestoragequeue.QueueConnection;
 import io.github.kthoms.operaton.connector.azurestoragequeue.QueueConnectionConfig;
 import io.github.kthoms.operaton.connector.azurestoragequeue.ReceivedMessage;
+import io.github.kthoms.operaton.connector.azurestoragequeue.internal.Failures;
 import io.github.kthoms.operaton.connector.azurestoragequeue.internal.LongText;
 import io.github.kthoms.operaton.connector.azurestoragequeue.internal.MessageCodec;
 import java.time.Duration;
@@ -123,7 +124,7 @@ public final class QueueProcessConsumer implements AutoCloseable {
             }
         } catch (RuntimeException e) {
             throw new AzureStorageQueueException("Queue subscription '" + subscription.name() + "' (queue "
-                    + subscription.queue() + "): " + e.getMessage());
+                    + subscription.queue() + "): " + safe(e));
         }
         return new QueueProcessConsumer(subscription, connection, handler, shutdownTimeout);
     }
@@ -171,7 +172,7 @@ public final class QueueProcessConsumer implements AutoCloseable {
                         "Receiving from queue {} (subscription '{}') failed: {}",
                         subscription.queue(),
                         subscription.name(),
-                        e.getMessage());
+                        safe(e));
                 pause(errorPause(failures));
                 continue;
             }
@@ -188,18 +189,47 @@ public final class QueueProcessConsumer implements AutoCloseable {
                     process(batch.get(i), receivedAt);
                 } catch (Throwable t) {
                     // the poller must survive anything but a dying JVM; the message comes back by itself
-                    LOG.error(
-                            "Handling message {} of queue {} (subscription '{}') threw {}",
-                            batch.get(i).messageId(),
-                            subscription.queue(),
-                            subscription.name(),
-                            t.getClass().getName());
                     if (t instanceof VirtualMachineError error) {
                         throw error;
                     }
+                    logUnexpected(batch.get(i), t);
                 }
             }
         }
+    }
+
+    /**
+     * An exception that process() did not handle: a bug or a broken classpath. Logged at ERROR with its stack trace (that
+     * names the place), unless the chain holds a type of the Azure library, whose text is replaced by the safe reason
+     * (it quotes request URLs and responses).
+     */
+    private void logUnexpected(ReceivedMessage message, Throwable thrown) {
+        boolean azure = false;
+        for (Throwable t = thrown; t != null && !azure; t = t.getCause() == t ? null : t.getCause()) {
+            azure = t.getClass().getName().startsWith("com.azure.");
+        }
+        if (azure) {
+            LOG.error(
+                    "Handling message {} of queue {} (subscription '{}') failed: {}",
+                    message.messageId(),
+                    subscription.queue(),
+                    subscription.name(),
+                    Failures.reason(thrown));
+        } else {
+            LOG.error(
+                    "Handling message {} of queue {} (subscription '{}') threw an unexpected {}; the message comes back"
+                            + " when its visibility timeout ends",
+                    message.messageId(),
+                    subscription.queue(),
+                    subscription.name(),
+                    thrown.getClass().getName(),
+                    thrown);
+        }
+    }
+
+    /** The text of one of this connector's own exceptions, or the safe reason of anything else. */
+    private static String safe(Throwable e) {
+        return e instanceof AzureStorageQueueException ? e.getMessage() : Failures.reason(e);
     }
 
     private Duration errorPause(int failures) {
@@ -222,11 +252,14 @@ public final class QueueProcessConsumer implements AutoCloseable {
                 ? visibility.dividedBy(10)
                 : Duration.ofSeconds(2);
         if (System.nanoTime() - receivedAt >= visibility.minus(margin).toNanos()) {
-            LOG.debug(
-                    "Message {} of queue {} waited in its batch until its visibility timeout was about to end; it is"
-                            + " left to come back",
+            LOG.warn(
+                    "Message {} of queue {} (subscription '{}') waited in its batch until its visibility timeout was"
+                            + " about to end; it is made visible again at once (this receive counts as a delivery: lower"
+                            + " batch-size or raise visibility-timeout)",
                     message.messageId(),
-                    subscription.queue());
+                    subscription.queue(),
+                    subscription.name());
+            release(List.of(message));
             return;
         }
         if (message.dequeueCount() > subscription.maxDequeueCount()) {
@@ -264,6 +297,18 @@ public final class QueueProcessConsumer implements AutoCloseable {
         } catch (RuntimeException e) {
             engineFailure(message, e);
             return;
+        } catch (LinkageError e) {
+            // a NoSuchMethodError or NoClassDefFoundError of a delegate or of an engine minor mismatch: not the
+            // message's fault, so it is retried like an engine failure, and loud (with its stack) because it repeats
+            LOG.error(
+                    "The engine call for message {} of queue {} (subscription '{}') failed with the linkage error {}",
+                    message.messageId(),
+                    subscription.queue(),
+                    subscription.name(),
+                    e.getClass().getName(),
+                    e);
+            engineFailure(message, e);
+            return;
         }
         complete(message);
     }
@@ -286,11 +331,11 @@ public final class QueueProcessConsumer implements AutoCloseable {
                     message.messageId(),
                     subscription.queue(),
                     subscription.name(),
-                    e.getMessage());
+                    safe(e));
         }
     }
 
-    private void engineFailure(ReceivedMessage message, RuntimeException failure) {
+    private void engineFailure(ReceivedMessage message, Throwable failure) {
         LOG.warn(
                 "The engine call for message {} of queue {} (subscription '{}', receive {}) failed with {}; it is visible"
                         + " again after {}",
@@ -315,7 +360,7 @@ public final class QueueProcessConsumer implements AutoCloseable {
                     "Message {} of queue {} could not be rescheduled ({}); it comes back when its visibility timeout ends",
                     message.messageId(),
                     subscription.queue(),
-                    e.getMessage());
+                    safe(e));
         }
     }
 
@@ -337,7 +382,7 @@ public final class QueueProcessConsumer implements AutoCloseable {
                         message.messageId(),
                         subscription.queue(),
                         subscription.poisonQueue(),
-                        e.getMessage());
+                        safe(e));
                 return;
             }
         }
@@ -354,7 +399,7 @@ public final class QueueProcessConsumer implements AutoCloseable {
                     "Poison message {} of queue {} could not be deleted ({}); it may be handled as poison again",
                     message.messageId(),
                     subscription.queue(),
-                    e.getMessage());
+                    safe(e));
         }
     }
 
@@ -369,7 +414,7 @@ public final class QueueProcessConsumer implements AutoCloseable {
                                 + " visibility timeout ends",
                         message.messageId(),
                         subscription.queue(),
-                        e.getMessage());
+                        safe(e));
             }
         }
     }

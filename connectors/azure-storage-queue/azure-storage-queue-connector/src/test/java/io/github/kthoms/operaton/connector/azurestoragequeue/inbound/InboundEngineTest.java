@@ -252,14 +252,18 @@ class InboundEngineTest {
     }
 
     @Test
-    void jsonNestingDeeperThanTheLimitIsPoisonAndShallowerPasses() {
+    @Deployment(resources = "bpmn/wait-task.bpmn")
+    void jsonNestingDeeperThanTheLimitIsPoisonAndNestingAtTheLimitPasses() {
+        // the limit is 5 levels of objects: five pass, six are poison
+        send(DEEP, "{\"a\":\"ok-1\",\"b\":{\"c\":{\"d\":{\"e\":{\"f\":1}}}}}");
+        await().atMost(Duration.ofSeconds(20)).until(() -> instance("ok-1") != null);
         send(DEEP, "{\"a\":{\"b\":{\"c\":{\"d\":{\"e\":{\"f\":1}}}}}}");
         await().atMost(Duration.ofSeconds(20)).until(() -> count(DEEP_POISON) == 1);
     }
 
     @Test
     @Deployment(resources = "bpmn/wait-task.bpmn")
-    void aBodyAtTheLimitIsHandledAndOneByteAboveIsPoison() {
+    void aBodyAtTheServicesLimitIsHandled() {
         int cap = AzuriteSupport.config().getMaxBodyBytes();
         String prefix = "{\"orderId\":\"big-1\",\"pad\":\"";
         String suffix = "\"}";
@@ -267,8 +271,9 @@ class InboundEngineTest {
         assertThat(atCap.length()).isEqualTo(cap);
         send(BIG, atCap);
         await().atMost(Duration.ofSeconds(30)).until(() -> instance("big-1") != null);
-        // one byte above the service limit cannot even be stored, so the connection cap is tested on a lowered cap
-        // in QueueProcessConsumerCapTest
+        // one byte above the service limit cannot even be stored: the over-cap case is ConsumerBodyCapTest, on a
+        // lowered
+        // cap
         assertThat(count(BIG_POISON)).isZero();
     }
 }

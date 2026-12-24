@@ -87,21 +87,6 @@ public final class Params {
         }
     }
 
-    public boolean bool(String name, boolean fallback) {
-        Object raw = values.get(name);
-        if (raw == null) {
-            return fallback;
-        }
-        if (raw instanceof Boolean b) {
-            return b;
-        }
-        String text = raw.toString().trim();
-        if (text.equalsIgnoreCase("true") || text.equalsIgnoreCase("false")) {
-            return Boolean.parseBoolean(text);
-        }
-        throw new IllegalArgumentException("%s: parameter '%s' must be true or false".formatted(action, name));
-    }
-
     /**
      * An ISO-8601 duration parameter ({@code PT30S}), {@code null} when absent.
      *

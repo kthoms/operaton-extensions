@@ -13,7 +13,8 @@ final class QueueResponse extends AbstractConnectorResponse {
     private final Map<String, Object> response;
 
     QueueResponse(Map<String, Object> response) {
-        this.response = Map.copyOf(response);
+        // not Map.copyOf: the first message's fields are null for an empty queue
+        this.response = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(response));
     }
 
     @Override

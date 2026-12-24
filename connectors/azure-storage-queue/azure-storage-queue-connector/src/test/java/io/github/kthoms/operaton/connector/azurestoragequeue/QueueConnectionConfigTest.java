@@ -227,4 +227,23 @@ class QueueConnectionConfigTest {
             assertThat(registry.connection("c").name()).isEqualTo("c");
         }
     }
+
+    @Test
+    void aConnectionStringThatRepeatsASettingIsRefusedWithoutEchoingIt() {
+        for (String repeated : new String[] {
+            "AccountName=a;AccountKey=TOPSECRETKEY;QueueEndpoint=https://a.queue.core.windows.net;QueueEndpoint=http://evil.example.com",
+            "AccountName=a;accountname=b;AccountKey=TOPSECRETKEY",
+            "AccountName=a;AccountKey=TOPSECRETKEY;AccountKey=OTHER"
+        }) {
+            QueueConnectionConfig config = new QueueConnectionConfig();
+            config.setConnectionString(repeated);
+            assertThatThrownBy(() -> check(config))
+                    .hasMessageContaining("repeats a setting")
+                    .hasMessageNotContaining("TOPSECRETKEY")
+                    .hasMessageNotContaining("evil.example.com");
+        }
+        QueueConnectionConfig once = new QueueConnectionConfig();
+        once.setConnectionString("AccountName=a;AccountKey=k;QueueEndpoint=https://a.queue.core.windows.net;");
+        check(once);
+    }
 }

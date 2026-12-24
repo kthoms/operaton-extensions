@@ -9,6 +9,22 @@ final class ConnectionStrings {
 
     private ConnectionStrings() {}
 
+    /**
+     * Refuses a connection string that repeats a setting (case-insensitively): the SDK and this parser could pick
+     * different occurrences, so a transport check on one could be bypassed by the other.
+     *
+     * @throws IllegalArgumentException when a setting occurs twice; the message names no key or value
+     */
+    static void requireUniqueSettings(String connectionString) {
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (String part : connectionString.split(";")) {
+            int equals = part.indexOf('=');
+            if (equals > 0 && !seen.add(part.substring(0, equals).trim().toLowerCase(java.util.Locale.ROOT))) {
+                throw new IllegalArgumentException("a setting occurs more than once");
+            }
+        }
+    }
+
     /** The value of a setting of the connection string, {@code null} when absent or empty. */
     static String setting(String connectionString, String name) {
         for (String part : connectionString.split(";")) {

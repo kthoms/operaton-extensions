@@ -102,42 +102,6 @@ public final class LongText {
         return value;
     }
 
-    /**
-     * Refuses, before the call, an operation that changes the remote system when the engine has no JSON
-     * serializer: its result may need one to be stored, and a failure after the change would make every job
-     * retry repeat it.
-     *
-     * @param operation what is refused, for the message
-     * @param reason why the result may not fit a string variable, for the message
-     * @param resultLength the length of the longest result text; the limit can be raised to it when it is at
-     *     most {@value #MAX_STRING_VARIABLE_LIMIT}
-     */
-    public static void requireStorable(
-            ProcessEngineConfigurationImpl configuration, String operation, String reason, int resultLength) {
-        ObjectValue probe = Variables.objectValue("probe")
-                .serializationDataFormat(Variables.SerializationDataFormats.JSON)
-                .create();
-        String refusal = "Refused the Azure Queue Storage operation '" + operation + "' before the call: " + reason
-                + ", and a failure to store the result after the remote system changed something would make every"
-                + " retry repeat the change, so this operation needs the Spin JSON serializer in the engine. Add"
-                + " operaton-engine-plugin-spin and operaton-spin-dataformat-json-jackson"
-                + (resultLength <= MAX_STRING_VARIABLE_LIMIT
-                        ? ", or raise the string-variable-limit to at least " + resultLength + " (at most "
-                                + MAX_STRING_VARIABLE_LIMIT + ")"
-                        : "")
-                + ".";
-        if (configuration == null) {
-            throw new AzureStorageQueueException(refusal + " (no process engine configuration is active)");
-        }
-        try {
-            if (configuration.getVariableSerializers().findSerializerForValue(probe) == null) {
-                throw new AzureStorageQueueException(refusal);
-            }
-        } catch (ProcessEngineException e) {
-            throw new AzureStorageQueueException(refusal, e);
-        }
-    }
-
     private static void requireSerializer(
             ObjectValue value, ProcessEngineConfigurationImpl configuration, String what) {
         if (configuration == null) {

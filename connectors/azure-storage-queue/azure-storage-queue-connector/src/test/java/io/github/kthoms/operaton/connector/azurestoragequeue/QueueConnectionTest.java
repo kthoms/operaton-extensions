@@ -251,4 +251,61 @@ class QueueConnectionTest {
                     .hasMessageContaining("the limit of connection 's' is 10");
         }
     }
+
+    @Test
+    void aDeletedQueueIsAFailureNotAGoneMessage() {
+        String queue = AzuriteSupport.newQueue();
+        connection.send(queue, "x");
+        ReceivedMessage received =
+                connection.receive(queue, 1, Duration.ofSeconds(30)).get(0);
+        AzuriteSupport.admin(queue).delete();
+        assertThatThrownBy(() -> connection.delete(queue, received.messageId(), received.popReceipt()))
+                .isInstanceOf(AzureStorageQueueException.class)
+                .hasMessageContaining("HTTP 404 QueueNotFound");
+        assertThatThrownBy(() ->
+                        connection.setVisibility(queue, received.messageId(), received.popReceipt(), Duration.ZERO))
+                .isInstanceOf(AzureStorageQueueException.class)
+                .hasMessageContaining("HTTP 404 QueueNotFound");
+    }
+
+    @Test
+    void aMessageThatIsGoneIsReportedAsGoneWhileTheQueueExists() {
+        String queue = AzuriteSupport.newQueue();
+        connection.send(queue, "x");
+        ReceivedMessage received =
+                connection.receive(queue, 1, Duration.ofSeconds(30)).get(0);
+        assertThat(connection.delete(queue, received.messageId(), received.popReceipt()))
+                .isTrue();
+        // the message is deleted now: the queue is there, the message is not
+        assertThat(connection.delete(queue, received.messageId(), received.popReceipt()))
+                .isFalse();
+    }
+
+    @Test
+    void aValueTheLibraryRefusesBecomesAnAzureStorageQueueExceptionWithoutTheLibrariesText() {
+        String queue = AzuriteSupport.newQueue();
+        connection.send(queue, "x");
+        // 30 days: refused by the client or by the service, never passed on as the library's own text
+        assertThatThrownBy(() -> connection.receive(queue, 1, Duration.ofDays(30)))
+                .isInstanceOf(AzureStorageQueueException.class)
+                .hasMessageContaining("receive failed:")
+                .hasNoCause();
+    }
+
+    @Test
+    void oneConnectionServesAtMostAFixedNumberOfQueueNames() {
+        try (QueueConnectionRegistry capped = new QueueConnectionRegistry(
+                Map.of("c", AzuriteSupport.config()), null, DeliveryFailureHandler.logging())) {
+            QueueConnection capConnection = capped.connection("c");
+            for (int i = 0; i < QueueConnection.MAX_QUEUES; i++) {
+                capConnection.asyncClient("fixed-" + i);
+            }
+            // a name already served still works; one more is refused
+            capConnection.asyncClient("fixed-0");
+            assertThatThrownBy(() -> capConnection.asyncClient("one-too-many"))
+                    .isInstanceOf(AzureStorageQueueException.class)
+                    .hasMessageContaining("256 distinct queue names")
+                    .hasMessageNotContaining("one-too-many");
+        }
+    }
 }

@@ -186,5 +186,17 @@ class ClaimProcessIT {
                                 .finished()
                                 .count()
                         == 1);
+        String instanceId = historyService
+                .createHistoricProcessInstanceQuery()
+                .processInstanceBusinessKey(claimId)
+                .singleResult()
+                .getId();
+        assertThat(historyService
+                        .createHistoricVariableInstanceQuery()
+                        .processInstanceId(instanceId)
+                        .variableName("verdict")
+                        .singleResult()
+                        .getValue())
+                .isEqualTo("approved");
     }
 }

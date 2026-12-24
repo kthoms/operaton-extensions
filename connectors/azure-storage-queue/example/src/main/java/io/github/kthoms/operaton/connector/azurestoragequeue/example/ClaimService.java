@@ -21,7 +21,7 @@ public class ClaimService {
     public Map<String, Object> assessmentRequest(DelegateExecution execution) {
         Map<String, Object> request = new LinkedHashMap<>();
         request.put("claimId", execution.getVariable("claimId"));
-        request.put("amount", new BigDecimal(execution.getVariable("amount").toString()));
+        request.put("amount", new BigDecimal(required(execution, "amount").toString()));
         request.put("customer", execution.getVariable("customer"));
         return request;
     }
@@ -36,5 +36,13 @@ public class ClaimService {
             notification.put("payout", execution.getVariable("payout"));
         }
         return notification;
+    }
+
+    private static Object required(DelegateExecution execution, String name) {
+        Object value = execution.getVariable(name);
+        if (value == null) {
+            throw new IllegalStateException("The claim has no variable '" + name + "'");
+        }
+        return value;
     }
 }

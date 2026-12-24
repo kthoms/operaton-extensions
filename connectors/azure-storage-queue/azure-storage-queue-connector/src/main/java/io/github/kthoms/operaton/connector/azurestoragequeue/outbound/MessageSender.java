@@ -100,11 +100,6 @@ public final class MessageSender {
     /** The batches of commands that run now; removed when the command closes or fails, and when it commits. */
     private final ConcurrentMap<BatchKey, List<OutboundMessage>> batches = new ConcurrentHashMap<>();
 
-    /** The number of commands with collected, not yet sent messages, for tests. */
-    int pendingBatches() {
-        return batches.size();
-    }
-
     public MessageSender(DeliveryFailureHandler failureHandler) {
         this.failureHandler = Objects.requireNonNull(failureHandler, "failureHandler");
     }

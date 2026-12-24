@@ -102,19 +102,23 @@ public class QueueReceiveDelegate extends AbstractQueueDelegate {
                 body = LongText.textValue(first.body(), limit, configuration);
                 dequeueCount = first.dequeueCount();
             }
+            execution.setVariable(prefix + "Count", (long) result.messages().size());
+            execution.setVariable(prefix + "Messages", messages);
+            execution.setVariable(prefix + "MessageId", messageId);
+            execution.setVariable(prefix + "PopReceipt", popReceipt);
+            execution.setVariable(prefix + "Body", body);
+            execution.setVariable(prefix + "DequeueCount", dequeueCount);
         } catch (AzureStorageQueueException e) {
             release(result);
             throw e;
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
             release(result);
             throw new AzureStorageQueueException("Cannot write the messages as JSON");
+        } catch (RuntimeException e) {
+            // storing a variable failed: the messages were taken, give them back
+            release(result);
+            throw e;
         }
-        execution.setVariable(prefix + "Count", (long) result.messages().size());
-        execution.setVariable(prefix + "Messages", messages);
-        execution.setVariable(prefix + "MessageId", messageId);
-        execution.setVariable(prefix + "PopReceipt", popReceipt);
-        execution.setVariable(prefix + "Body", body);
-        execution.setVariable(prefix + "DequeueCount", dequeueCount);
     }
 
     private void release(ReceiveAction.Result result) {
