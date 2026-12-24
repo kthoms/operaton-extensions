@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
+             targetNamespace="http://operaton.org/test">
+  <!-- 3 flow nodes and 2 sequence flows: 5 elements; the call activity runs coverageChild -->
+  <process id="coverageParent" isExecutable="true" camunda:historyTimeToLive="180">
+    <startEvent id="parentStart"/>
+    <sequenceFlow id="parentToCall" sourceRef="parentStart" targetRef="callChild"/>
+    <callActivity id="callChild" calledElement="coverageChild"/>
+    <sequenceFlow id="parentToEnd" sourceRef="callChild" targetRef="parentEnd"/>
+    <endEvent id="parentEnd"/>
+  </process>
+</definitions>

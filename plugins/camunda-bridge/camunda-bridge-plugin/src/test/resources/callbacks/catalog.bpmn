@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Every BPMN element kind a parse listener has a callback for, in two runnable processes. -->
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
+             targetNamespace="http://operaton.org/test">
+  <message id="paid" name="paid"/>
+  <signal id="shipped" name="shipped"/>
+  <escalation id="late" escalationCode="late"/>
+  <error id="failed" errorCode="failed"/>
+
+  <process id="catalog" isExecutable="true">
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="send"/>
+    <sendTask id="send" camunda:expression="${true}">
+      <extensionElements>
+        <camunda:inputOutput>
+          <camunda:inputParameter name="amount">42</camunda:inputParameter>
+        </camunda:inputOutput>
+      </extensionElements>
+    </sendTask>
+    <sequenceFlow id="f2" sourceRef="send" targetRef="rule"/>
+    <businessRuleTask id="rule" camunda:expression="${true}"/>
+    <sequenceFlow id="f3" sourceRef="rule" targetRef="plain"/>
+    <task id="plain">
+      <multiInstanceLoopCharacteristics isSequential="true">
+        <loopCardinality>2</loopCardinality>
+      </multiInstanceLoopCharacteristics>
+    </task>
+    <sequenceFlow id="f4" sourceRef="plain" targetRef="manual"/>
+    <manualTask id="manual"/>
+    <sequenceFlow id="f5" sourceRef="manual" targetRef="exclusive"/>
+    <exclusiveGateway id="exclusive" default="f6"/>
+    <sequenceFlow id="f6" sourceRef="exclusive" targetRef="inclusive"/>
+    <inclusiveGateway id="inclusive" default="f7"/>
+    <sequenceFlow id="f7" sourceRef="inclusive" targetRef="fork"/>
+    <parallelGateway id="fork"/>
+    <sequenceFlow id="f8" sourceRef="fork" targetRef="join"/>
+    <sequenceFlow id="f9" sourceRef="fork" targetRef="join"/>
+    <parallelGateway id="join"/>
+    <sequenceFlow id="f10" sourceRef="join" targetRef="none"/>
+    <intermediateThrowEvent id="none"/>
+    <sequenceFlow id="f11" sourceRef="none" targetRef="compensate"/>
+    <intermediateThrowEvent id="compensate">
+      <compensateEventDefinition/>
+    </intermediateThrowEvent>
+    <sequenceFlow id="f12" sourceRef="compensate" targetRef="transaction"/>
+    <transaction id="transaction">
+      <startEvent id="transactionStart"/>
+      <sequenceFlow id="t1" sourceRef="transactionStart" targetRef="transactionEnd"/>
+      <endEvent id="transactionEnd"/>
+    </transaction>
+    <sequenceFlow id="f13" sourceRef="transaction" targetRef="sub"/>
+    <subProcess id="sub">
+      <startEvent id="subStart"/>
+      <sequenceFlow id="s1" sourceRef="subStart" targetRef="subEnd"/>
+      <endEvent id="subEnd"/>
+    </subProcess>
+    <boundaryEvent id="subFailed" attachedToRef="sub">
+      <errorEventDefinition errorRef="failed"/>
+    </boundaryEvent>
+    <sequenceFlow id="f14" sourceRef="subFailed" targetRef="failedEnd"/>
+    <endEvent id="failedEnd"/>
+    <sequenceFlow id="f15" sourceRef="sub" targetRef="call"/>
+    <callActivity id="call" calledElement="helper"/>
+    <sequenceFlow id="f16" sourceRef="call" targetRef="approve"/>
+    <userTask id="approve">
+      <property id="amountProperty" name="amount"/>
+    </userTask>
+    <boundaryEvent id="approveTimeout" attachedToRef="approve">
+      <timerEventDefinition><timeDuration>PT1H</timeDuration></timerEventDefinition>
+    </boundaryEvent>
+    <boundaryEvent id="approveSignal" attachedToRef="approve" cancelActivity="false">
+      <signalEventDefinition signalRef="shipped"/>
+    </boundaryEvent>
+    <boundaryEvent id="approveMessage" attachedToRef="approve" cancelActivity="false">
+      <messageEventDefinition messageRef="paid"/>
+    </boundaryEvent>
+    <boundaryEvent id="approveEscalation" attachedToRef="approve" cancelActivity="false">
+      <escalationEventDefinition escalationRef="late"/>
+    </boundaryEvent>
+    <boundaryEvent id="approveConditional" attachedToRef="approve">
+      <conditionalEventDefinition>
+        <condition xsi:type="tFormalExpression">${execution.getVariable('cancel') == true}</condition>
+      </conditionalEventDefinition>
+    </boundaryEvent>
+    <sequenceFlow id="b1" sourceRef="approveTimeout" targetRef="boundaryEnd"/>
+    <sequenceFlow id="b2" sourceRef="approveSignal" targetRef="boundaryEnd"/>
+    <sequenceFlow id="b3" sourceRef="approveMessage" targetRef="boundaryEnd"/>
+    <sequenceFlow id="b4" sourceRef="approveEscalation" targetRef="boundaryEnd"/>
+    <sequenceFlow id="b5" sourceRef="approveConditional" targetRef="boundaryEnd"/>
+    <endEvent id="boundaryEnd"/>
+    <sequenceFlow id="f17" sourceRef="approve" targetRef="receive"/>
+    <receiveTask id="receive"/>
+    <sequenceFlow id="f18" sourceRef="receive" targetRef="choice"/>
+    <eventBasedGateway id="choice"/>
+    <sequenceFlow id="f19" sourceRef="choice" targetRef="paidCatch"/>
+    <sequenceFlow id="f20" sourceRef="choice" targetRef="timerCatch"/>
+    <intermediateCatchEvent id="paidCatch">
+      <messageEventDefinition messageRef="paid"/>
+    </intermediateCatchEvent>
+    <intermediateCatchEvent id="timerCatch">
+      <timerEventDefinition><timeDuration>PT1H</timeDuration></timerEventDefinition>
+    </intermediateCatchEvent>
+    <sequenceFlow id="f21" sourceRef="timerCatch" targetRef="timedOut"/>
+    <endEvent id="timedOut"/>
+    <sequenceFlow id="f22" sourceRef="paidCatch" targetRef="shippedCatch"/>
+    <intermediateCatchEvent id="shippedCatch">
+      <signalEventDefinition signalRef="shipped"/>
+    </intermediateCatchEvent>
+    <sequenceFlow id="f23" sourceRef="shippedCatch" targetRef="goCatch"/>
+    <intermediateCatchEvent id="goCatch">
+      <conditionalEventDefinition camunda:variableName="go">
+        <condition xsi:type="tFormalExpression">${execution.getVariable('go') == true}</condition>
+      </conditionalEventDefinition>
+    </intermediateCatchEvent>
+    <sequenceFlow id="f24" sourceRef="goCatch" targetRef="script"/>
+    <scriptTask id="script" scriptFormat="juel" camunda:resultVariable="scripted">
+      <script>${'done'}</script>
+    </scriptTask>
+    <sequenceFlow id="f25" sourceRef="script" targetRef="end"/>
+    <endEvent id="end"/>
+    <subProcess id="onEscalate" triggeredByEvent="true">
+      <startEvent id="escalateStart" isInterrupting="false">
+        <conditionalEventDefinition>
+          <condition xsi:type="tFormalExpression">${execution.getVariable('escalate') == true}</condition>
+        </conditionalEventDefinition>
+      </startEvent>
+      <sequenceFlow id="e1" sourceRef="escalateStart" targetRef="escalateEnd"/>
+      <endEvent id="escalateEnd"/>
+    </subProcess>
+  </process>
+
+  <process id="helper" isExecutable="true">
+    <startEvent id="helperStart"/>
+    <sequenceFlow id="h1" sourceRef="helperStart" targetRef="helperTask"/>
+    <serviceTask id="helperTask" camunda:expression="${true}"/>
+    <sequenceFlow id="h2" sourceRef="helperTask" targetRef="helperEnd"/>
+    <endEvent id="helperEnd"/>
+  </process>
+</definitions>
