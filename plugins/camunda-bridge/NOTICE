@@ -14,8 +14,8 @@ Derived from Camunda (camunda-bpm-platform, Camunda 7 Community Edition)
   Tag: 7.24.0 (commit 43f5c7f41c46af2e2b7e35ed85290b117400b939)
   License: Apache-2.0
   Files: the Camunda API declarations in the bridge jars (org.camunda.bpm.engine.**,
-  org.camunda.bpm.application.**, org.camunda.bpm.dmn.**, org.camunda.bpm.spring.boot.**,
-  org.camunda.bpm.extension.junit5.**), API signatures only; generated files say so in their header.
+  org.camunda.bpm.application.**, org.camunda.bpm.dmn.**, org.camunda.bpm.spring.boot.**;
+  the JUnit 5 extension is org.camunda.bpm.engine.test.junit5.**), API signatures only; generated files say so in their header.
   Copyright Camunda Services GmbH; modifications for Operaton by the operaton-extensions authors.
 
 The upstream NOTICE of Camunda at that tag follows verbatim.

@@ -117,4 +117,4 @@ see docs/conventions/licensing-and-attribution.md.
 - camunda/camunda-bpm-platform
   https://github.com/camunda/camunda-bpm-platform
   Apache-2.0, tag 7.24.0 (commit 43f5c7f41c46af2e2b7e35ed85290b117400b939), Copyright Camunda Services GmbH; upstream NOTICE reproduced verbatim in plugins/camunda-bridge/NOTICE
-  Used in: plugins/camunda-bridge (the Camunda API declarations in the bridge jars: org.camunda.bpm.engine.**, org.camunda.bpm.application.**, org.camunda.bpm.dmn.**, org.camunda.bpm.spring.boot.**, org.camunda.bpm.extension.junit5.**; API signatures only); see plugins/camunda-bridge/NOTICE
+  Used in: plugins/camunda-bridge (the Camunda API declarations in the bridge jars: org.camunda.bpm.engine.**, org.camunda.bpm.application.**, org.camunda.bpm.dmn.**, org.camunda.bpm.spring.boot.**; API signatures only); see plugins/camunda-bridge/NOTICE

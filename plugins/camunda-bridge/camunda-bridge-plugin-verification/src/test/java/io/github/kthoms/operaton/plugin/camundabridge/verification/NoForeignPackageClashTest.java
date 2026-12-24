@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.jar.JarOutputStream;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -35,7 +36,15 @@ class NoForeignPackageClashTest {
 
     /** The packages the bridge declares. */
     private static final List<String> MIRRORED =
-            List.of("org/camunda/bpm/engine/", "org/camunda/bpm/spring/boot/", "org/camunda/bpm/extension/junit5/");
+            List.of("org/camunda/bpm/engine/", "org/camunda/bpm/spring/boot/", "org/camunda/bpm/engine/test/junit5/");
+
+    /** The published modules of the bridge: the only jars and reactor class folders that may hold mirrored packages. */
+    private static final List<String> BRIDGE_ARTIFACTS = List.of(
+            "camunda-bridge-plugin",
+            "camunda-bridge-plugin-connect",
+            "camunda-bridge-plugin-spring",
+            "camunda-bridge-plugin-spring-boot-starter",
+            "camunda-bridge-plugin-test");
 
     /**
      * The released libraries that legally own a package below a mirrored one, as {jar file name prefix, entry prefix}:
@@ -67,13 +76,21 @@ class NoForeignPackageClashTest {
     void aForeignJarWithAMirroredEntryIsReported(@TempDir Path dir) throws IOException {
         Path engine = jar(dir, "camunda-engine-7.24.0.jar", "org/camunda/bpm/engine/impl/ProcessEngineImpl.class");
         Path starter = jar(dir, "camunda-bpm-spring-boot-starter-7.24.0.jar", "org/camunda/bpm/spring/boot/Foo.class");
-        Path junit5 = jar(dir, "camunda-bpm-junit5-7.24.0.jar", "org/camunda/bpm/extension/junit5/Bar.class");
+        Path junit5 = jar(dir, "camunda-bpm-junit5-7.24.0.jar", "org/camunda/bpm/engine/test/junit5/Bar.class");
 
         assertThat(clashes(List.of(engine, starter, junit5)))
                 .containsExactly(
                         "camunda-engine-7.24.0.jar: org/camunda/bpm/engine/impl/ProcessEngineImpl.class",
                         "camunda-bpm-spring-boot-starter-7.24.0.jar: org/camunda/bpm/spring/boot/Foo.class",
-                        "camunda-bpm-junit5-7.24.0.jar: org/camunda/bpm/extension/junit5/Bar.class");
+                        "camunda-bpm-junit5-7.24.0.jar: org/camunda/bpm/engine/test/junit5/Bar.class");
+    }
+
+    @Test
+    void aJarThatOnlyLooksLikeABridgeJarIsReported(@TempDir Path dir) throws IOException {
+        Path evil = jar(dir, "camunda-bridge-plugin-evil-1.0.jar", "org/camunda/bpm/engine/X.class");
+
+        assertThat(clashes(List.of(evil)))
+                .containsExactly("camunda-bridge-plugin-evil-1.0.jar: org/camunda/bpm/engine/X.class");
     }
 
     @Test
@@ -137,17 +154,21 @@ class NoForeignPackageClashTest {
         return found;
     }
 
-    /** A bridge jar is {@code camunda-bridge-plugin*.jar}; in a reactor build, a class folder below a bridge module. */
+    /**
+     * A bridge entry is a jar {@code <artifactId>-<version>.jar} of a published bridge module, or in a reactor build the
+     * {@code target/classes} or {@code target/test-classes} folder of one.
+     */
     private static boolean isBridge(Path entry) {
+        String name = entry.getFileName().toString();
         if (Files.isDirectory(entry)) {
-            for (Path segment : entry) {
-                if (segment.toString().startsWith("camunda-bridge-plugin")) {
-                    return true;
-                }
-            }
-            return false;
+            Path target = entry.getParent();
+            Path module = target == null ? null : target.getParent();
+            return (name.equals("classes") || name.equals("test-classes"))
+                    && target.getFileName().toString().equals("target")
+                    && module != null
+                    && BRIDGE_ARTIFACTS.contains(module.getFileName().toString());
         }
-        return entry.getFileName().toString().startsWith("camunda-bridge-plugin");
+        return BRIDGE_ARTIFACTS.stream().anyMatch(artifact -> name.matches(Pattern.quote(artifact) + "-\\d.*\\.jar"));
     }
 
     private static void scanJar(Path jar, String name, List<String> found) {
