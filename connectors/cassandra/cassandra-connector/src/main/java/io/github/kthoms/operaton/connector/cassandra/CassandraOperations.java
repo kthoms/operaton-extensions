@@ -21,6 +21,8 @@ import com.datastax.oss.driver.api.core.CqlIdentifier;
 import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.DefaultConsistencyLevel;
 import com.datastax.oss.driver.api.core.DriverException;
+import com.datastax.oss.driver.api.core.config.DefaultDriverOption;
+import com.datastax.oss.driver.api.core.config.DriverExecutionProfile;
 import com.datastax.oss.driver.api.core.cql.BatchStatementBuilder;
 import com.datastax.oss.driver.api.core.cql.BatchType;
 import com.datastax.oss.driver.api.core.cql.BatchableStatement;
@@ -195,7 +197,7 @@ public final class CassandraOperations {
             Map<String, Object> in,
             CassandraParameters.Lookup parameters,
             Settings settings) {
-        ResultSet rs = connection.session().execute(single(connection, in, parameters, settings));
+        ResultSet rs = connection.session().execute(single(connection, in, parameters, settings, false));
         boolean conditional = hasAppliedColumn(rs);
         if (!conditional && rs.getColumnDefinitions().size() > 0) {
             throw new CassandraConnectorException(
@@ -212,11 +214,13 @@ public final class CassandraOperations {
             Map<String, Object> in,
             CassandraParameters.Lookup parameters,
             Settings settings) {
-        ResultSet rs = connection.session().execute(single(connection, in, parameters, settings));
+        // a statement without an IF clause is refused before anything is sent (see statement())
+        ResultSet rs = connection.session().execute(single(connection, in, parameters, settings, true));
         Map<String, Object> out = new LinkedHashMap<>();
         if (!hasAppliedColumn(rs)) {
-            // the write was already sent and confirmed: failing the job now would make a retry repeat it, so the
-            // outputs stay unset and the cause is logged (a statement without an IF clause is a model error)
+            // an IF clause was found, yet the server answered without [applied] (not expected, for example a DDL
+            // statement that carries IF NOT EXISTS): the statement already ran, failing the job now would make a retry
+            // repeat it, so the outputs stay unset and the cause is logged
             LOG.warn(
                     "cassandra-lwt on connection '{}': the statement is not a lightweight transaction (its result has"
                             + " no {} column) and was executed; the outputs 'applied' and 'existing' are not set."
@@ -264,14 +268,17 @@ public final class CassandraOperations {
             CassandraSessionRegistry.Connection connection,
             Map<String, Object> in,
             CassandraParameters.Lookup parameters,
-            Settings settings) {
+            Settings settings,
+            boolean conditional) {
         return statement(
                 connection.session(),
                 CassandraParameters.STATEMENT,
                 CassandraParameters.text(in.get(CassandraParameters.STATEMENT)),
                 parameters,
                 values(in.get(CassandraParameters.VALUES)),
-                settings);
+                settings,
+                true,
+                conditional);
     }
 
     // ------------------------------------------------------------------ select
@@ -288,6 +295,11 @@ public final class CassandraOperations {
         Object state = in.get(CassandraParameters.PAGING_STATE);
         Integer maxRows =
                 CassandraParameters.positiveInteger(CassandraParameters.MAX_ROWS, in.get(CassandraParameters.MAX_ROWS));
+        if (maxRows != null && maxRows > connection.maxRowsLimit()) {
+            throw new CassandraConnectorException("Input 'maxRows' is above the limit of " + connection.maxRowsLimit()
+                    + " (max-rows-limit of connection '" + connection.name() + "'); read more rows page by page with"
+                    + " paged=true");
+        }
         if (format == ResultFormat.SINGLE_ROW && (paged || maxRows != null || state != null)) {
             throw new CassandraConnectorException(
                     "Inputs paged, pagingState and maxRows apply to resultFormat LIST, not SINGLE_ROW");
@@ -300,8 +312,8 @@ public final class CassandraOperations {
         String errorCode = CassandraParameters.text(in.get(CassandraParameters.EMPTY_RESULT_ERROR_CODE));
 
         int limit = format == ResultFormat.SINGLE_ROW ? 1 : (maxRows != null ? maxRows : connection.defaultMaxRows());
-        int pageSize = paged ? limit : (limit == Integer.MAX_VALUE ? limit : limit + 1);
-        Statement<?> statement = single(connection, in, parameters, settings.withPageSize(pageSize));
+        int pageSize = paged ? limit : limit + 1;
+        Statement<?> statement = single(connection, in, parameters, settings.withPageSize(pageSize), false);
         if (state != null) {
             statement = statement.setPagingState(pagingState(state), connection.session());
         }
@@ -385,9 +397,10 @@ public final class CassandraOperations {
     }
 
     private static CassandraConnectorException invalidPagingState(RuntimeException cause) {
+        LOG.debug("Input 'pagingState' is not a valid paging state", cause);
+        // not chained: the parser's message can quote the input
         return new CassandraConnectorException(
-                "Input 'pagingState' is not a valid paging state; pass the pagingState output of the previous page",
-                cause);
+                "Input 'pagingState' is not a valid paging state; pass the pagingState output of the previous page");
     }
 
     // ------------------------------------------------------------------ batch
@@ -440,7 +453,9 @@ public final class CassandraOperations {
                     CassandraParameters.text(map.get(CassandraParameters.STATEMENT)),
                     CassandraParameters.Lookup.of(named),
                     values(map.get(CassandraParameters.VALUES)),
-                    null);
+                    settings,
+                    false,
+                    false);
             batch.addStatement(statement);
         }
         ResultSet rs = connection.session().execute(batch.build());
@@ -460,8 +475,9 @@ public final class CassandraOperations {
         try {
             return DefaultBatchType.valueOf(value.toString().trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
+            // the exception is not chained: its text quotes the value
             throw new CassandraConnectorException(
-                    "Unknown batchType '" + value + "'; supported: " + Arrays.toString(DefaultBatchType.values()), e);
+                    "Unknown batchType; supported: " + Arrays.toString(DefaultBatchType.values()));
         }
     }
 
@@ -493,7 +509,12 @@ public final class CassandraOperations {
 
     /**
      * Builds the statement: a simple statement when the text has no bind markers, else the prepared statement with its
-     * variables bound to the converted values.
+     * variables bound to the converted values. The call's time limit also applies to preparing the statement.
+     *
+     * @param applySettings whether the settings go on the statement itself (not for the entries of a batch, which carry
+     *     them on the batch)
+     * @param conditional the statement must be a lightweight transaction (have an {@code IF} clause); otherwise it is
+     *     refused before anything is sent
      */
     private static BatchableStatement<?> statement(
             CqlSession session,
@@ -501,7 +522,9 @@ public final class CassandraOperations {
             String cql,
             CassandraParameters.Lookup parameters,
             List<?> values,
-            Settings settings) {
+            Settings settings,
+            boolean applySettings,
+            boolean conditional) {
         if (cql == null || cql.isBlank()) {
             throw new CassandraConnectorException("Input '" + what + "' is required");
         }
@@ -527,14 +550,19 @@ public final class CassandraOperations {
             throw new CassandraConnectorException(
                     "Parameters " + explicit.keySet() + " are given, but the statement has no :name marker");
         }
+        if (conditional && !CqlMarkers.hasConditionClause(cql)) {
+            throw new CassandraConnectorException("cassandra-lwt needs a conditional statement (IF NOT EXISTS, IF"
+                    + " EXISTS or IF <condition>); the statement has no IF clause and was not executed. Use"
+                    + " cassandra-execute for an unconditional statement");
+        }
         if (!markers.positional() && markers.named().isEmpty()) {
             SimpleStatementBuilder builder = SimpleStatement.builder(cql);
-            if (settings != null) {
+            if (applySettings) {
                 settings.apply(builder);
             }
             return builder.build();
         }
-        PreparedStatement prepared = session.prepare(cql);
+        PreparedStatement prepared = prepare(session, cql, settings.timeout());
         ColumnDefinitions variables = prepared.getVariableDefinitions();
         CodecRegistry codecs = session.getContext().getCodecRegistry();
         BoundStatementBuilder builder = prepared.boundStatementBuilder();
@@ -594,10 +622,20 @@ public final class CassandraOperations {
                         i, converted, CqlValues.codec(codecs, variables.get(i).getType()));
             }
         }
-        if (settings != null) {
+        if (applySettings) {
             settings.apply(builder);
         }
         return builder.build();
+    }
+
+    /** Prepares {@code cql} under the time limit of the call (the driver otherwise uses the session's own). */
+    private static PreparedStatement prepare(CqlSession session, String cql, Duration timeout) {
+        DriverExecutionProfile profile = session.getContext()
+                .getConfig()
+                .getDefaultProfile()
+                .withDuration(DefaultDriverOption.REQUEST_TIMEOUT, timeout);
+        return session.prepare(
+                SimpleStatement.builder(cql).setExecutionProfile(profile).build());
     }
 
     private static String internalName(String written) {

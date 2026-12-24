@@ -154,10 +154,11 @@ class ExampleApplicationIT {
                 .one();
         assertThat(latest.getInstant("ts")).isEqualTo(Instant.parse("2026-12-24T10:15:30Z"));
         assertThat(latest.getDouble("reading")).isEqualTo(4.5);
-        assertThat(admin.execute("SELECT device_id FROM sensors.events_seen WHERE event_id = '" + eventId + "'")
-                        .one()
-                        .getString(0))
-                .isEqualTo("d-100");
+        var claim = admin.execute(
+                        "SELECT device_id, status FROM sensors.events_seen WHERE event_id = '" + eventId + "'")
+                .one();
+        assertThat(claim.getString("device_id")).isEqualTo("d-100");
+        assertThat(claim.getString("status")).isEqualTo("STORED");
     }
 
     @Test
@@ -185,6 +186,28 @@ class ExampleApplicationIT {
         ProcessInstance again = receive(eventId, "d-100", "2026-12-24T10:15:30Z", 4.5);
 
         assertThat(endEvent(again)).isEqualTo("duplicateIgnored");
+        assertThat(readings("d-100")).isEqualTo(1);
+    }
+
+    @Test
+    void aClaimedButUnfinishedEventIsCompletedByItsRedelivery() {
+        // an earlier attempt claimed the event and then failed before it wrote the reading
+        String eventId = "evt-" + UUID.randomUUID();
+        admin.execute("INSERT INTO sensors.events_seen (event_id, device_id, status) VALUES ('" + eventId
+                + "', 'd-100', 'RECEIVED')");
+        assertThat(readings("d-100")).isZero();
+
+        ProcessInstance retry = receive(eventId, "d-100", "2026-12-24T10:15:30Z", 4.5);
+
+        assertThat(endEvent(retry)).isEqualTo("readingStored");
+        assertThat(readings("d-100")).isEqualTo(1);
+        assertThat(admin.execute("SELECT status FROM sensors.events_seen WHERE event_id = '" + eventId + "'")
+                        .one()
+                        .getString(0))
+                .isEqualTo("STORED");
+        // and now it is a duplicate
+        assertThat(endEvent(receive(eventId, "d-100", "2026-12-24T10:15:30Z", 4.5)))
+                .isEqualTo("duplicateIgnored");
         assertThat(readings("d-100")).isEqualTo(1);
     }
 

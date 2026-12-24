@@ -68,6 +68,7 @@ public final class CassandraSessionRegistry implements AutoCloseable {
             String name,
             CqlSession session,
             int defaultMaxRows,
+            int maxRowsLimit,
             int maxBatchStatements,
             Duration defaultTimeout,
             ConsistencyLevel defaultConsistencyLevel) {}
@@ -120,12 +121,17 @@ public final class CassandraSessionRegistry implements AutoCloseable {
                                 name,
                                 session,
                                 p.getDefaultMaxRows(),
+                                p.getMaxRowsLimit(),
                                 p.getMaxBatchStatements(),
                                 p.getDefaultTimeout(),
                                 level));
             }
         } catch (RuntimeException e) {
-            close();
+            try {
+                close();
+            } catch (RuntimeException closing) {
+                e.addSuppressed(closing);
+            }
             throw e;
         }
     }
@@ -181,19 +187,49 @@ public final class CassandraSessionRegistry implements AutoCloseable {
         return connection;
     }
 
-    /** Closes the sessions this registry built. Idempotent. */
+    /**
+     * Closes the sessions this registry built, every one even if another fails to close; the first failure is rethrown
+     * with the later ones suppressed. Idempotent.
+     */
     @Override
     public void close() {
-        for (CqlSession session : owned) {
-            session.close();
-        }
+        List<CqlSession> sessions = List.copyOf(owned);
         owned.clear();
+        closeAll(sessions);
+    }
+
+    /** Closes every session; the first failure is rethrown after the last one, with the others suppressed. */
+    static void closeAll(List<CqlSession> sessions) {
+        RuntimeException failure = null;
+        for (CqlSession session : sessions) {
+            try {
+                session.close();
+            } catch (RuntimeException e) {
+                if (failure == null) {
+                    failure = e;
+                } else {
+                    failure.addSuppressed(e);
+                }
+            }
+        }
+        if (failure != null) {
+            throw failure;
+        }
     }
 
     private static void validateLimits(String name, CassandraConnectionProperties p) {
         if (p.getDefaultMaxRows() < 1) {
             throw new CassandraConnectorException(
                     "Connection '" + name + "': default-max-rows must be at least 1, but is " + p.getDefaultMaxRows());
+        }
+        if (p.getMaxRowsLimit() < 1 || p.getMaxRowsLimit() == Integer.MAX_VALUE) {
+            throw new CassandraConnectorException("Connection '" + name
+                    + "': max-rows-limit must be at least 1 and below " + Integer.MAX_VALUE + ", but is "
+                    + p.getMaxRowsLimit());
+        }
+        if (p.getDefaultMaxRows() > p.getMaxRowsLimit()) {
+            throw new CassandraConnectorException("Connection '" + name + "': default-max-rows ("
+                    + p.getDefaultMaxRows() + ") is above max-rows-limit (" + p.getMaxRowsLimit() + ")");
         }
         if (p.getMaxBatchStatements() < 1) {
             throw new CassandraConnectorException("Connection '" + name
@@ -219,10 +255,9 @@ public final class CassandraSessionRegistry implements AutoCloseable {
             return DefaultConsistencyLevel.valueOf(
                     value.trim().toUpperCase(Locale.ROOT).replace('-', '_'));
         } catch (IllegalArgumentException e) {
-            throw new CassandraConnectorException(
-                    what + ": unknown consistency level '" + value + "'; supported: "
-                            + Arrays.toString(DefaultConsistencyLevel.values()),
-                    e);
+            // the exception is not chained: its text quotes the value
+            throw new CassandraConnectorException(what + ": unknown consistency level; supported: "
+                    + Arrays.toString(DefaultConsistencyLevel.values()));
         }
     }
 
@@ -296,8 +331,11 @@ public final class CassandraSessionRegistry implements AutoCloseable {
                     p.getKeyspace() == null ? "per statement" : p.getKeyspace());
             return session;
         } catch (RuntimeException e) {
-            throw new CassandraConnectorException(
-                    "Connection '" + name + "': cannot create the session: " + e.getMessage(), e);
+            // the driver's text lists node addresses and what the server answered: log it, keep it out of the message
+            LOG.error("Cassandra connection '{}': cannot create the session", name, e);
+            throw new CassandraConnectorException("Connection '" + name + "': cannot create the session ("
+                    + e.getClass().getSimpleName() + "); the cause is in the log of "
+                    + CassandraSessionRegistry.class.getName());
         }
     }
 

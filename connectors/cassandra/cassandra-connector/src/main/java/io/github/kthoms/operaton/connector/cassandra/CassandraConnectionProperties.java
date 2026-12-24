@@ -28,6 +28,7 @@ import java.util.List;
 public class CassandraConnectionProperties {
 
     public static final int DEFAULT_MAX_ROWS = 1000;
+    public static final int DEFAULT_MAX_ROWS_LIMIT = 10_000;
     public static final int DEFAULT_MAX_BATCH_STATEMENTS = 100;
     public static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(30);
 
@@ -43,6 +44,7 @@ public class CassandraConnectionProperties {
     private Duration connectTimeout;
     private String defaultConsistencyLevel;
     private int defaultMaxRows = DEFAULT_MAX_ROWS;
+    private int maxRowsLimit = DEFAULT_MAX_ROWS_LIMIT;
     private Duration defaultTimeout = DEFAULT_TIMEOUT;
     private int maxBatchStatements = DEFAULT_MAX_BATCH_STATEMENTS;
     private String beanName;
@@ -150,7 +152,6 @@ public class CassandraConnectionProperties {
         this.defaultConsistencyLevel = defaultConsistencyLevel;
     }
 
-    /** Row limit of {@code cassandra-select} when a call sets none; at least 1. */
     /** Most statements one {@code cassandra-batch} call may carry; a larger list fails before anything is sent. */
     public int getMaxBatchStatements() {
         return maxBatchStatements;
@@ -160,12 +161,25 @@ public class CassandraConnectionProperties {
         this.maxBatchStatements = maxBatchStatements;
     }
 
+    /** Row limit of {@code cassandra-select} when a call sets none; at least 1, at most {@link #getMaxRowsLimit()}. */
     public int getDefaultMaxRows() {
         return defaultMaxRows;
     }
 
     public void setDefaultMaxRows(int defaultMaxRows) {
         this.defaultMaxRows = defaultMaxRows;
+    }
+
+    /**
+     * Ceiling for the {@code maxRows} input of a call: a larger value fails the call. Bounds what one select can load
+     * into a process variable. Default 10000; at least 1 and below {@link Integer#MAX_VALUE}.
+     */
+    public int getMaxRowsLimit() {
+        return maxRowsLimit;
+    }
+
+    public void setMaxRowsLimit(int maxRowsLimit) {
+        this.maxRowsLimit = maxRowsLimit;
     }
 
     /** Client-side time limit of one call when it sets none; must be positive. */
@@ -205,6 +219,7 @@ public class CassandraConnectionProperties {
         copy.connectTimeout = connectTimeout;
         copy.defaultConsistencyLevel = defaultConsistencyLevel;
         copy.defaultMaxRows = defaultMaxRows;
+        copy.maxRowsLimit = maxRowsLimit;
         copy.defaultTimeout = defaultTimeout;
         copy.beanName = beanName;
         return copy;

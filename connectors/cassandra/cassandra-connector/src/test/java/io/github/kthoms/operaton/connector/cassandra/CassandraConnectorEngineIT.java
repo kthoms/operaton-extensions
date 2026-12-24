@@ -73,9 +73,15 @@ class CassandraConnectorEngineIT {
 
     @AfterAll
     static void close() {
-        plugin.close();
-        ADMIN.execute("DROP KEYSPACE " + KEYSPACE);
-        ADMIN.close();
+        try {
+            plugin.close();
+        } finally {
+            try {
+                ADMIN.execute("DROP KEYSPACE " + KEYSPACE);
+            } finally {
+                ADMIN.close();
+            }
+        }
     }
 
     private ProcessInstance start(String key, Map<String, Object> variables) {
@@ -223,20 +229,36 @@ class CassandraConnectorEngineIT {
     }
 
     @Test
+    @Deployment(resources = "bpmn/cassandra-rollback.bpmn")
+    void aWriteIsNotPartOfTheEngineTransactionAndSurvivesItsRollback() {
+        ADMIN.execute("CREATE TABLE IF NOT EXISTS " + KEYSPACE + ".rollback_probe (id text PRIMARY KEY, note text)");
+
+        assertThatThrownBy(() -> start("write-then-fail", Map.of("probeId", "p-1")))
+                .hasStackTraceContaining("noSuchBean");
+
+        assertThat(engine.getRuntimeService()
+                        .createProcessInstanceQuery()
+                        .processDefinitionKey("write-then-fail")
+                        .count())
+                .as("the engine rolled the instance back")
+                .isZero();
+        assertThat(ADMIN.execute("SELECT note FROM " + KEYSPACE + ".rollback_probe WHERE id = 'p-1'")
+                        .one())
+                .as("what Cassandra acknowledged stays, as the README states")
+                .isNotNull()
+                .extracting(row -> row.getString("note"))
+                .isEqualTo("written");
+    }
+
+    @Test
     @Deployment(resources = "bpmn/cassandra-delegate.bpmn")
     @SuppressWarnings("unchecked")
     void everyDelegateRunsInAProcess() {
         ProcessInstance instance = start(
                 "delegates",
                 Map.of(
-                        "entries",
-                        List.of(
-                                Map.of(
-                                        "statement",
-                                        "INSERT INTO delegate_rows (id, label) VALUES (:id, :label)",
-                                        "parameters",
-                                        Map.of("id", 1, "label", "first")),
-                                Map.of("statement", "DELETE FROM delegate_rows WHERE id = 99")),
+                        "batchParameters",
+                        Map.of("id", 1, "label", "first"),
                         "claimParameters",
                         Map.of("id", "c-1", "owner", "ann"),
                         "updateParameters",
@@ -263,6 +285,34 @@ class CassandraConnectorEngineIT {
         assertThatThrownBy(() -> start("delegate-computed-statement", Map.of("userInput", "x' OR id > 0 --")))
                 .isInstanceOf(CassandraConnectorException.class)
                 .hasMessageContaining("Field 'statement' must be literal CQL text, not an expression");
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/cassandra-delegate.bpmn")
+    void theBatchDelegateRefusesStatementsBuiltFromProcessData() {
+        // a list of statements assembled in the process (the shape the connector takes) is CQL text from an expression
+        Map<String, Object> entries = Map.of(
+                "entries", List.of(Map.of("statement", "INSERT INTO delegate_rows (id, label) VALUES (1, 'x')")));
+        assertThatThrownBy(() -> start("delegate-computed-batch", entries))
+                .isInstanceOf(CassandraConnectorException.class)
+                .hasMessageContaining("Field 'statements' must be literal CQL text, not an expression");
+        // and so is text spliced into a statement
+        assertThatThrownBy(() -> start("delegate-computed-batch-text", Map.of("userInput", "x'); DROP TABLE t; --")))
+                .isInstanceOf(CassandraConnectorException.class)
+                .hasMessageContaining("Field 'statements' must be literal CQL text, not an expression");
+        assertThat(ADMIN.execute("SELECT id FROM " + KEYSPACE + ".delegate_rows WHERE id = 1")
+                        .all())
+                .isEmpty();
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/cassandra-delegate.bpmn")
+    void theBatchDelegateFailsOnAParameterNoStatementUses() {
+        assertThatThrownBy(() -> start(
+                        "delegate-batch-unused-parameter", Map.of("batchParameters", Map.of("id", 1, "other", 2))))
+                .isInstanceOf(CassandraConnectorException.class)
+                .hasMessageContaining(
+                        "Parameters [other] are given, but no statement of the batch has such a :name marker");
     }
 
     @Test

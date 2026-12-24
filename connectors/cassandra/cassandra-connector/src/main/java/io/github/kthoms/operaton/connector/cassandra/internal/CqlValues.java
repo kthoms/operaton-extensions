@@ -101,10 +101,10 @@ public final class CqlValues {
             return bigInteger(type, value, what);
         }
         if (type.equals(DataTypes.FLOAT)) {
-            return number(type, value, what).floatValue();
+            return floating(type, value, what, true);
         }
         if (type.equals(DataTypes.DOUBLE)) {
-            return number(type, value, what).doubleValue();
+            return floating(type, value, what, false);
         }
         if (type.equals(DataTypes.DECIMAL)) {
             return bigDecimal(type, value, what);
@@ -167,8 +167,10 @@ public final class CqlValues {
                 throw mismatch(what, type, value);
             }
             Map<Object, Object> result = new LinkedHashMap<>();
+            int i = 0;
             for (Map.Entry<?, ?> entry : source.entrySet()) {
-                String key = what + "{" + entry.getKey() + "}";
+                // the position, never the key: a key is data and messages end up in the process history
+                String key = what + "{entry " + i++ + "}";
                 result.put(
                         toCql(map.getKeyType(), entry.getKey(), key, codecs),
                         toCql(map.getValueType(), entry.getValue(), key, codecs));
@@ -184,12 +186,15 @@ public final class CqlValues {
             }
             UdtValue result = udt.newValue();
             for (Map.Entry<?, ?> entry : source.entrySet()) {
-                String field = String.valueOf(entry.getKey());
-                int index = fieldIndex(udt, field, what);
+                int index = fieldIndex(udt, String.valueOf(entry.getKey()), what);
                 DataType fieldType = udt.getFieldTypes().get(index);
                 result = result.set(
                         index,
-                        toCql(fieldType, entry.getValue(), what + "." + field, codecs),
+                        toCql(
+                                fieldType,
+                                entry.getValue(),
+                                what + "." + udt.getFieldNames().get(index).asInternal(),
+                                codecs),
                         codecs.<Object>codecFor(fieldType));
             }
             return result;
@@ -299,8 +304,8 @@ public final class CqlValues {
                 return i;
             }
         }
-        throw new CassandraConnectorException("'" + what + "' has the field '" + field + "', which the CQL type "
-                + udt.asCql(false, false) + " does not have; fields: " + udt.getFieldNames());
+        throw new CassandraConnectorException("'" + what + "' has a field that the CQL type " + udt.asCql(false, false)
+                + " does not have; fields: " + udt.getFieldNames());
     }
 
     private static Boolean bool(DataType type, Object value, String what) {
@@ -318,27 +323,35 @@ public final class CqlValues {
         throw mismatch(what, type, value);
     }
 
-    private static Number number(DataType type, Object value, String what) {
-        if (value instanceof Number n) {
-            return n;
+    /**
+     * A {@code float} or {@code double}. The conversion must not change the number: the result, written in its shortest
+     * decimal form, has to equal the value that was given (so {@code 0.1} is accepted and {@code 16777217} for a
+     * {@code float} is not), and a number too large or too small for the type fails instead of becoming infinity or
+     * zero. A {@code Float} or {@code Double} that is itself NaN or infinite is passed on as it is.
+     */
+    private static Object floating(DataType type, Object value, String what, boolean single) {
+        if ((value instanceof Float || value instanceof Double) && !Double.isFinite(((Number) value).doubleValue())) {
+            double special = ((Number) value).doubleValue();
+            return single ? (Object) (float) special : (Object) special;
         }
-        if (value instanceof CharSequence text) {
-            try {
-                return new BigDecimal(text.toString().trim());
-            } catch (NumberFormatException e) {
-                throw new CassandraConnectorException(
-                        "'" + what + "' is not a number for the CQL type " + type.asCql(false, false));
-            }
+        BigDecimal exact = bigDecimal(type, value, what);
+        double result = single ? exact.floatValue() : exact.doubleValue();
+        BigDecimal back = Double.isFinite(result)
+                ? new BigDecimal(single ? Float.toString((float) result) : Double.toString(result))
+                : null;
+        if (back == null || back.compareTo(exact) != 0) {
+            throw new CassandraConnectorException("'" + what + "' cannot be stored as the CQL type "
+                    + type.asCql(false, false) + " without changing it (out of range or more precision than the type"
+                    + " holds); use decimal for exact numbers");
         }
-        throw mismatch(what, type, value);
+        return single ? (Object) (float) result : (Object) result;
     }
 
     private static long integral(DataType type, Object value, String what, long min, long max) {
         BigInteger integer = bigInteger(type, value, what);
         if (integer.compareTo(BigInteger.valueOf(min)) < 0 || integer.compareTo(BigInteger.valueOf(max)) > 0) {
-            throw new CassandraConnectorException(
-                    "'" + what + "' is " + integer + ", outside the range of the CQL type " + type.asCql(false, false)
-                            + " (" + min + " to " + max + ")");
+            throw new CassandraConnectorException("'" + what + "' is outside the range of the CQL type "
+                    + type.asCql(false, false) + " (" + min + " to " + max + ")");
         }
         return integer.longValueExact();
     }

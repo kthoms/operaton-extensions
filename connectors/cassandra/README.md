@@ -119,7 +119,9 @@ plugin per engine, a second one for the same engine name fails. `CassandraShared
 subclass by its class name, with no properties, in an embedded engine against a real Cassandra.
 
 **Jackson.** The driver depends on Jackson 2 and Operaton's FEEL engine needs a recent Jackson 2 (2.22 for Operaton
-2.2). The connector does not pin Jackson; use the version the engine needs and let the driver use it too.
+2.2). The connector does not pin Jackson in its published dependencies (only the tests of this module pin one, through the properties `jackson.version` and `jackson-annotations.version`
+of the extension's POM, which names `jackson-annotations` separately because it is released as x.y only); use the
+version the engine needs and let the driver use it too.
 
 **Start-up.** The session is built when the engine starts (the driver connects eagerly), so an unreachable cluster, a
 wrong data center name or a missing keyspace stops the engine start with a message that names the connection. To start
@@ -164,11 +166,14 @@ caused the condition to fail, `null` when applied):
 </operaton:inputOutput>
 ```
 
-A statement without an `IF` clause that is sent to `cassandra-lwt` is a model error, but its write has already been
-confirmed by then, so the call does **not** fail (a retry would repeat the write): it logs a WARN naming the connection and
-returns `applied` and `existing` unset (`null`). Fix the model; use `cassandra-execute` for unconditional statements.
-The same holds when the condition failed and the current row cannot be converted: `existing` is `null` and a WARN says why. `cassandra-execute` also reports `applied` for a conditional statement. LWTs run Paxos and cost
-several round trips; use them for the guard, not for every write.
+A statement without an `IF` clause that is sent to `cassandra-lwt` is a model error and is refused **before anything
+is sent**: the statement text is checked for the word `IF` (outside string literals, quoted names, comments and marker
+names; the driver offers no test for a lightweight transaction before it runs), and an unconditional one fails with
+"needs a conditional statement ... was not executed". Use
+`cassandra-execute` for unconditional statements. When the condition failed and the current row cannot be converted,
+`existing` is `null` and a WARN says why (nothing was written, so no retry repeats anything). `cassandra-execute` also
+reports `applied` for a conditional statement. LWTs run Paxos and cost several round trips; use them for the guard, not
+for every write.
 
 ### Batch
 
@@ -199,7 +204,8 @@ several round trips; use them for the guard, not for every write.
 ```
 
 `statements` is a non-empty list of maps with `statement` and either `parameters` (a map, for `:name` markers) or
-`values` (a list, for `?` markers). `batchType` is `LOGGED` (default: all statements are applied or none, eventually),
+`values` (a list, for `?` markers). The connector trusts its model: the statement texts are as safe as the process model
+that holds them (see "Delegates" for the variant that refuses statement text from process data). `batchType` is `LOGGED` (default: all statements are applied or none, eventually),
 `UNLOGGED` or `COUNTER`. A logged batch is for keeping several tables of one partition-key family consistent, not for
 bulk loading: a large batch across partitions loads the coordinator, and Cassandra rejects batches above its size
 limit. Outputs are `applied` and `statementCount`. Conditional statements in a batch must all be in one partition.
@@ -225,6 +231,27 @@ output variable field for an output the operation does not have, fail the delega
 **The `statement` field must be literal text.** A delegate refuses a statement that comes from an expression (such as
 `'${userInput}'`), because process data in CQL text is injection; pass values as parameters.
 
+**The batch delegate** (`CassandraBatchDelegate`) follows the same rule: its `statements` field is literal text with
+the statements of the batch separated by `;` (a `;` inside a string literal, a quoted name or a comment does not
+separate), and an expression there is refused:
+
+```xml
+<serviceTask id="store" operaton:class="io.github.kthoms.operaton.connector.cassandra.delegate.CassandraBatchDelegate">
+  <extensionElements>
+    <operaton:field name="statements"><operaton:string>
+      INSERT INTO readings (device_id, ts, reading) VALUES (:deviceId, :ts, :reading);
+      INSERT INTO latest_readings (device_id, ts, reading) VALUES (:deviceId, :ts, :reading)
+    </operaton:string></operaton:field>
+    <operaton:field name="parameters"><operaton:expression>${readingParameters}</operaton:expression></operaton:field>
+  </extensionElements>
+</serviceTask>
+```
+
+The values reach the statements through `:name` markers only, taken from the `parameters` map first and else from the
+process variable of the same name, shared by all statements of the batch; a marker without a value, and a parameter no
+statement uses, fail the delegate. Positional `?` markers are not available in the delegate. To assemble statements from
+data, use the connector (and accept that its model is trusted).
+
 ### Parameters
 
 - **Markers.** A statement uses `?` (positional, bound from `values`) or `:name` / `:"Name"` (named, bound from the
@@ -238,14 +265,18 @@ output variable field for an output the operation does not have, fail the delega
   `statement`; put a value for a reserved name in the `parameters` map.
 - **Types.** A value is converted to the CQL type the prepared statement declares for its marker, exactly: a number
   that does not fit the column type, a text that is no UUID or a value of the wrong kind fails and names the parameter.
-  Nothing is rounded, truncated or guessed.
+  Nothing is rounded, truncated or guessed: a `float` or `double` is accepted only when the number written in the
+  shortest decimal form of the stored value equals the number given (`0.1` is accepted, `16777217` for a `float` is
+  refused, so is a `BigDecimal` of `1e400` for a `double`, which would become infinity); use `decimal` for exact values.
+  A `Float` or `Double` that is itself NaN or infinite is passed on as it is; the text `NaN` or `Infinity` is no number.
 
   | CQL type | Accepted values |
   |---|---|
   | `text`, `ascii`, `varchar` | text |
   | `boolean` | `Boolean`, `"true"`/`"false"` |
   | `tinyint`, `smallint`, `int`, `bigint`, `counter`, `varint` | integral number within range; integral `BigDecimal`/`Double`; integer text |
-  | `float`, `double`, `decimal` | any number or numeric text (`decimal`: `BigDecimal` keeps its scale) |
+  | `float`, `double` | any number or numeric text, if the type holds it without changing it (see below) |
+  | `decimal` | any number or numeric text (`BigDecimal` keeps its scale) |
   | `uuid`, `timeuuid` | `UUID` or its text |
   | `timestamp` | `Instant`, `Date`, `OffsetDateTime`, `ZonedDateTime`, or ISO-8601 instant text (`2026-12-24T10:15:30Z`) |
   | `date`, `time` | `LocalDate`/`LocalTime` or ISO text |
@@ -265,7 +296,8 @@ output variable field for an output the operation does not have, fail the delega
 | `LIST` (default) | list of rows, each a map of column name to value; an empty result is an empty list |
 | `SINGLE_ROW` | the row (a map); zero rows fail unless `allowEmpty` (then `null`), several rows always fail |
 
-More rows than the limit (`maxRows`, default 1000, at least 1) fail unless `paged` is `true`: then the first `maxRows`
+More rows than the limit (`maxRows`, default 1000, at least 1, at most the connection's `max-rows-limit`, default 10000: a
+larger `maxRows` fails the call) fail unless `paged` is `true`: then the first `maxRows`
 rows are returned with `hasMore=true` and a `pagingState` (a `byte[]`, so it does not count against the string variable
 limit) that you pass as the `pagingState` input of the next call with the same statement and parameters. A paging state
 from another statement, or one that is not a paging state, is refused. `emptyResultErrorCode` raises a BPMN error with
@@ -307,13 +339,13 @@ Per operation:
 | execute, select, lwt | `parameters` | | Map of named parameter values. |
 | execute, select, lwt | `values` | | List of positional values. |
 | execute, lwt, batch | `serialConsistencyLevel` | | `SERIAL` or `LOCAL_SERIAL`. |
-| select | `maxRows` | connection `default-max-rows` | Row limit (at least 1). |
+| select | `maxRows` | connection `default-max-rows` | Row limit (at least 1, at most `max-rows-limit`). |
 | select | `paged` | `false` | See "Result shapes". |
 | select | `pagingState` | | `byte[]` from the previous page's output. |
 | select | `resultFormat` | `LIST` | `LIST` or `SINGLE_ROW` (`maxRows`, `paged` and `pagingState` do not apply). |
 | select | `allowEmpty` | `false` | `SINGLE_ROW`: zero rows give `null`. |
 | select | `emptyResultErrorCode` | | An empty result throws a BPMN error with this code. |
-| batch | `statements` | required | List of `{statement, parameters \| values}`. |
+| batch | `statements` | required | Connector: list of `{statement, parameters \| values}`. Delegate: literal CQL text, statements separated by `;`. |
 | batch | `batchType` | `LOGGED` | `LOGGED`, `UNLOGGED` or `COUNTER`. |
 
 An input that the operation does not read fails the call.
@@ -330,7 +362,9 @@ An input that the operation does not read fails the call.
 ### Errors
 
 Every failure is thrown as `CassandraConnectorException` (a `RuntimeException`) and reaches the engine as an incident
-(or a failed job to retry). Invalid input fails the same way and names the input, never its value. A Cassandra error
+(or a failed job to retry). Invalid input fails the same way and names the input, never its value: no message and no
+chained exception quotes a value from the process (a test feeds hostile values to every input and every CQL type and
+checks the whole cause chain). A Cassandra error
 names the operation, the connection and the kind of the driver exception (`cassandra-execute on connection 'default'
 failed (InvalidQueryException)`), plus the numbers of the server's verdict for availability and timeouts (consistency,
 required, alive, received). **The driver's own message is not part of the exception**: it can quote statement values and
@@ -339,8 +373,10 @@ DEBUG log of `io.github.kthoms.operaton.connector.cassandra.CassandraOperations`
 `emptyResultErrorCode` is set and the result is empty.
 
 Once Cassandra confirmed a write, no later step of the call fails the job, because a retry would repeat the write. The
-only such step is reading the confirmation of a conditional statement (see "Execute and lightweight transactions"): the
-outputs `applied` and `existing` stay unset and a WARN is logged.
+only such step is converting the current row after a failed condition (see "Execute and lightweight transactions"):
+`existing` stays unset and a WARN is logged; nothing was written in that case. A statement sent to `cassandra-lwt`
+without an `IF` clause is refused before the write, so it does not belong here. A startup failure of a connection names
+the connection and the kind of the driver error; the driver's own text (node addresses, server answers) is in the log.
 
 ## Configuration
 
@@ -360,13 +396,14 @@ Java).
 | `connections.<name>.allow-insecure-transport` | boolean | `false` | Accept clear text to a non-loopback host (without `tls`). |
 | `connections.<name>.connect-timeout` | duration | driver default | Timeout to open a connection. |
 | `connections.<name>.default-consistency-level` | string | driver default | Consistency level of calls that set none. |
-| `connections.<name>.default-max-rows` | int | `1000` | Row limit of a select when a call sets none (at least 1). |
+| `connections.<name>.default-max-rows` | int | `1000` | Row limit of a select when a call sets none (at least 1, at most `max-rows-limit`). |
+| `connections.<name>.max-rows-limit` | int | `10000` | Ceiling for the `maxRows` input of a call: a larger value fails the call. Bounds what one select loads into a process variable. |
 | `connections.<name>.default-timeout` | duration | `30s` | Client-side time limit of a call when it sets none (positive). |
 | `connections.<name>.max-batch-statements` | int | `100` | Most statements one `cassandra-batch` call may carry (at least 1); a longer list fails before anything is sent. |
 | `connections.<name>.bean-name` | string | | Use an existing Spring `CqlSession` bean instead (explicit; no bean is reachable unless named here). |
 
 Either `contact-points` or `bean-name` per connection; invalid settings stop the startup. With `bean-name`, only the
-`default-*` limits and `max-batch-statements` apply: any property that would configure the session (`local-datacenter`, `keyspace`, `username`,
+`default-*` limits, `max-rows-limit` and `max-batch-statements` apply: any property that would configure the session (`local-datacenter`, `keyspace`, `username`,
 `password`, `tls`, `tls-ca-file`, `tls-allow-invalid-hostnames`, `allow-insecure-transport`, `connect-timeout`) fails
 the startup instead of being ignored. A shared session keeps the keyspace it was built with. The connection used by a
 call is its `connection` input, default `default`.
@@ -374,8 +411,10 @@ call is its `connection` input, default `default`.
 **Secrets.** Keep credentials in the engine or environment configuration (environment variables, a secret store), not
 in the model. The connector never logs the password and its `toString` hides it; the only log lines name the
 connection. Clear text to a host other than loopback is refused unless `allow-insecure-transport` is set, and then
-logs a warning. Every network call has an explicit time limit: `default-timeout` per call and `connect-timeout` for
-the session.
+logs a warning. Every network call has an explicit time limit: the call's `timeout` (default `default-timeout`) covers
+preparing the statement and running it, and `connect-timeout` covers opening a connection. Client certificates (mutual
+TLS) are not supported by the session the connector builds; for a cluster that requires them, pass a `CqlSession` the
+application builds (`bean-name`).
 
 ## Compatibility
 
@@ -388,8 +427,14 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 | 2.2 | 2.2.x (latest patch) |
 
 The tests run against Apache Cassandra 5 (Testcontainers, image `cassandra:5`) with the 4.19 Java driver. Other
-Cassandra versions, and Cassandra-compatible servers such as ScyllaDB, are not tested. TLS and password authentication
-are covered by unit tests of the configuration, not against a server with them switched on.
+Cassandra versions, and Cassandra-compatible servers such as ScyllaDB, are not tested. Password authentication is tested
+against a Cassandra 5 with the `PasswordAuthenticator` (correct, wrong and missing credentials), and request time limits
+against a server that stops answering mid-call. TLS is covered by unit tests of the configuration only, not against a
+server with TLS switched on.
+
+**Third-party licenses.** The driver brings `jnr-posix` (and `jnr-ffi`, `jnr-constants`), which is available under
+EPL-2.0, GPL-2.0 or LGPL-2.1; this extension uses it under the **EPL-2.0** option, which the repository's licensing
+conventions allow as a binary dependency. Nothing is ported or copied: there is no NOTICE for this extension.
 
 ## Example
 
@@ -413,12 +458,12 @@ cd connectors/cassandra   # the extension's root, with its own Maven Wrapper
 ./mvnw -B -pl cassandra-connector -am verify -Doperaton.version=2.1.6
 ```
 
-Tested against: a real Apache Cassandra 5 server (Testcontainers) for every operation, the engine integration and the example; no stub or fake stands in for the server. TLS and authentication are not tested against a secured server (see Compatibility).
+Tested against: a real Apache Cassandra 5 server (Testcontainers) for every operation, the engine integration, password authentication, a server that stops answering mid-call and the example; no stub or fake stands in for the server (the one exception: a test of `close()` failing uses a proxy session, because a real session cannot be made to fail to close). TLS is not tested against a server with TLS on (see Compatibility).
 
 Tests: marker scanner, value converter, registry and plugin unit tests; every operation against a real Cassandra 5
 (Testcontainers; one container per test JVM, one keyspace per test class, started with a 512 MB heap); engine tests with
 `ProcessEngineExtension` (connectors, delegates, LWT guard, batch, paging as process variables, empty-result error
-event, failed job with incident, injection refusal); a shared-engine test (a plugin subclass registered by class name, no properties); a Spring Boot starter test and the example's end-to-end test.
+event, failed job with incident, injection refusal by the delegates including the batch delegate, a rolled back engine transaction that leaves the write in place); a test that no error message or chained exception quotes a hostile input; a test against a server with password authentication on and one against a server that stops answering; a shared-engine test (a plugin subclass registered by class name, no properties); a Spring Boot starter test and the example's end-to-end test.
 
 Design notes and best-guess decisions:
 
@@ -437,14 +482,15 @@ Design notes and best-guess decisions:
 - `maxRows` is always at least 1 and exceeding it fails loudly; paging (`paged`) is an explicit opt-in. The paging state
   is a `byte[]`, so no text variable (and no string variable limit) is involved.
 - No Spin or JSON result format: rows are maps, convertible with the engine's own variable tooling.
-- Everything read from outside is bounded: rows by `maxRows` (connection default 1000), batch entries by `max-batch-statements`
-  (default 100), calls by timeouts; nothing is parsed from text except typed values the statement declares.
-- Delegates require a literal `statement` (an expression is refused), connectors cannot tell and trust the model.
+- Everything read from outside is bounded: rows by `maxRows` (connection default 1000, ceiling `max-rows-limit` 10000), batch
+  entries by `max-batch-statements` (default 100), calls by timeouts; nothing is parsed from text except typed values the statement declares.
+- Delegates require literal statement text (`statement`, and `statements` of the batch delegate: an expression is refused),
+  connectors cannot tell and trust the model (as the JDBC connector does).
 - `allow-insecure-transport` and `tls-allow-invalid-hostnames` are explicit opt-ins; clear text to loopback is allowed.
 - Writes are outside the engine transaction (see "Write semantics"); the LWT guard is the idempotency tool.
 - Known limits, with mitigations:
   - no automatic retry or speculative execution: use the job's retry configuration;
   - a failure of a timed out write leaves the outcome unknown: write idempotently, check with a select;
-  - TLS and authentication are not exercised against a secured server in the tests: verify them against your cluster
-    before relying on them;
+  - TLS is not exercised against a server with TLS on in the tests (password authentication is): verify it against your
+    cluster before relying on it; no client certificate (mutual TLS) support, use a `CqlSession` bean for that;
   - no change data capture or inbound triggers: start processes from a message of the system that writes to Cassandra.

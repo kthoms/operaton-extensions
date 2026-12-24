@@ -15,12 +15,18 @@
  */
 package io.github.kthoms.operaton.connector.cassandra.delegate;
 
+import com.datastax.oss.driver.api.core.CqlIdentifier;
 import io.github.kthoms.operaton.connector.cassandra.CassandraConnectorException;
 import io.github.kthoms.operaton.connector.cassandra.CassandraOperation;
 import io.github.kthoms.operaton.connector.cassandra.CassandraOperations;
 import io.github.kthoms.operaton.connector.cassandra.CassandraParameters;
+import io.github.kthoms.operaton.connector.cassandra.internal.CqlMarkers;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.Expression;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
@@ -36,6 +42,12 @@ import org.operaton.bpm.engine.delegate.JavaDelegate;
  * variables for the {@code :name} markers of the statement, taken from the {@code parameters} field (an expression
  * returning a map) and otherwise from the process variable of the same name; a marker found in neither fails the
  * delegate.
+ *
+ * <p>The batch delegate follows the same rule for its {@code statements} field: literal text holding the statements of
+ * the batch separated by {@code ;}. Each statement takes its values from the {@code :name} markers like any other
+ * statement (positional {@code ?} markers are not available in the delegate); the {@code parameters} map and the process
+ * variables are shared by all statements of the batch. Use the connector when the statements must be assembled from
+ * data.
  *
  * <p>The engine creates one delegate instance per activity and the instance keeps only its field expressions, so it is
  * safe under the job executor.
@@ -91,6 +103,13 @@ abstract class AbstractCassandraDelegate implements JavaDelegate {
         if (map != null) {
             explicit.putAll(CassandraParameters.asMap(CassandraParameters.PARAMETERS, map));
         }
+        if (operation == CassandraOperation.BATCH && inputs.get(CassandraParameters.STATEMENTS) != null) {
+            inputs.put(
+                    CassandraParameters.STATEMENTS,
+                    batchEntries(inputs.get(CassandraParameters.STATEMENTS), explicit, execution));
+            // the values now sit in the entries
+            explicit = new LinkedHashMap<>();
+        }
         Map<String, Object> outputs = CassandraOperations.current()
                 .execute(
                         operation,
@@ -117,9 +136,74 @@ abstract class AbstractCassandraDelegate implements JavaDelegate {
         put(inputs, CassandraParameters.RESULT_FORMAT, resultFormat, false, execution);
         put(inputs, CassandraParameters.ALLOW_EMPTY, allowEmpty, false, execution);
         put(inputs, CassandraParameters.EMPTY_RESULT_ERROR_CODE, emptyResultErrorCode, false, execution);
-        put(inputs, CassandraParameters.STATEMENTS, statements, false, execution);
+        put(inputs, CassandraParameters.STATEMENTS, statements, true, execution);
         put(inputs, CassandraParameters.BATCH_TYPE, batchType, false, execution);
         return inputs;
+    }
+
+    /**
+     * The entries of the batch from its literal text: one per statement, each with the values of its markers, taken from
+     * the {@code parameters} map first and else from the process variable of the same name.
+     */
+    private static List<Map<String, Object>> batchEntries(
+            Object text, Map<String, Object> explicit, DelegateExecution execution) {
+        if (!(text instanceof String cql)) {
+            throw new CassandraConnectorException("Field 'statements' must be literal CQL text with the statements"
+                    + " of the batch separated by ';'");
+        }
+        Map<String, Object> byInternal = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> e : explicit.entrySet()) {
+            if (byInternal.put(internalName(e.getKey()), e.getValue()) != null) {
+                throw new CassandraConnectorException(
+                        "Parameter '" + e.getKey() + "' is given twice (CQL names are case-insensitive)");
+            }
+        }
+        Set<String> used = new LinkedHashSet<>();
+        List<Map<String, Object>> entries = new ArrayList<>();
+        for (String statement : CqlMarkers.split(cql)) {
+            Map<String, Object> values = new LinkedHashMap<>();
+            Set<String> own = new LinkedHashSet<>();
+            for (String written : CqlMarkers.scan(statement).named()) {
+                String internal = internalName(written);
+                used.add(internal);
+                if (!own.add(internal)) {
+                    continue;
+                }
+                if (byInternal.containsKey(internal)) {
+                    values.put(written, byInternal.get(internal));
+                } else if (execution.hasVariable(written)) {
+                    values.put(written, execution.getVariable(written));
+                } else {
+                    throw new CassandraConnectorException("Parameter '" + written + "' (marker :" + written
+                            + ") has no value; give it in 'parameters' or as a process variable");
+                }
+            }
+            Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put(CassandraParameters.STATEMENT, statement);
+            if (!values.isEmpty()) {
+                entry.put(CassandraParameters.PARAMETERS, values);
+            }
+            entries.add(entry);
+        }
+        List<String> unused = new ArrayList<>();
+        for (String key : explicit.keySet()) {
+            if (!used.contains(internalName(key))) {
+                unused.add(key);
+            }
+        }
+        if (!unused.isEmpty()) {
+            throw new CassandraConnectorException(
+                    "Parameters " + unused + " are given, but no statement of the batch has such a :name marker");
+        }
+        return entries;
+    }
+
+    private static String internalName(String written) {
+        try {
+            return CqlIdentifier.fromCql(written).asInternal();
+        } catch (IllegalArgumentException e) {
+            throw new CassandraConnectorException("A parameter or marker name is not a valid CQL identifier");
+        }
     }
 
     private void put(

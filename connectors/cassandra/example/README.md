@@ -1,16 +1,18 @@
 # Apache Cassandra connector - example
 
 A temperature sensor in a cold room sends a reading: the process looks the device up, claims the event so that a
-redelivered message is ignored, stores the reading in two query tables with one logged batch and raises an alert when
-the reading is above the device's limit, using `cassandra-select`, `cassandra-lwt` and `cassandra-batch`. The engine's
+redelivered message is ignored, stores the reading in two query tables with one logged batch, marks the event as stored
+and raises an alert when the reading is above the device's limit, using `cassandra-select`, `cassandra-lwt`,
+`cassandra-batch` and `cassandra-execute`. The engine's
 own data lives in PostgreSQL, the sensor data in Cassandra.
 
 ## What it shows
 
 - `cassandra-select` with `SINGLE_ROW` and `emptyResultErrorCode` (an unknown device is a business outcome caught by an
   error boundary event, not an incident)
-- `cassandra-lwt` with `INSERT ... IF NOT EXISTS` as an idempotency guard: the event id is claimed once, and a
-  redelivery branches to "Duplicate ignored" without writing again
+- `cassandra-lwt` with `INSERT ... IF NOT EXISTS` as an idempotency guard: the event id is claimed once with the status
+  `RECEIVED` and set to `STORED` after the readings are written; a redelivery of a stored event branches to "Duplicate
+  ignored" without writing again, a redelivery of a claimed but unfinished event stores the reading
 - `cassandra-batch` writing the reading to a time series table and to a latest-value table together, with named
   parameters taken from process variables
 - the connection configured with `operaton.extensions.connector.cassandra.connections.default.*`
@@ -22,8 +24,8 @@ own data lives in PostgreSQL, the sensor data in Cassandra.
 
 Source: [`src/main/resources/bpmn/sensor-reading-intake.bpmn`](src/main/resources/bpmn/sensor-reading-intake.bpmn) (open
 it in bpmn.io or the Operaton Modeler). The model has full diagram information, so Cockpit also shows it. Reading
-received, *Look up device* (unknown device: Device rejected), *Claim event (once only)*, gateway *First delivery?* (no:
-Duplicate ignored), *Store reading*, gateway *Over limit?* (yes: Alert raised, no: Reading stored).
+received, *Look up device* (unknown device: Device rejected), *Claim event (once only)*, gateway *Reading still to
+store?* (no: Duplicate ignored), *Store reading*, *Mark event stored*, gateway *Over limit?* (yes: Alert raised, no: Reading stored).
 
 ## Prerequisites
 
@@ -57,11 +59,13 @@ Start the process `sensor-reading-intake` in Tasklist ("Start process") with the
 
 ## Retry safety
 
-The batch writes by primary key (`device_id`, `ts`), so running it again with the same inputs overwrites the same rows.
-The LWT claim is the guard for effects that are not idempotent: it runs before the writes, so a retry of the whole
-process for the same event ends in "Duplicate ignored". A claim whose process then fails before the batch leaves the
-event claimed without a stored reading; a design that must not lose the reading claims after the write instead, or
-claims with a status and updates it (`IF status = 'RECEIVED'`).
+The batch writes by primary key (`device_id`, `ts`), so running it again with the same inputs overwrites the same rows:
+the writes are idempotent. The claim carries a status. `INSERT ... IF NOT EXISTS` stores `RECEIVED`; when the claim is
+not applied, the `existing` row says how far the earlier attempt got. `STORED` (set by *Mark event stored* after the
+batch) means the reading is safe: "Duplicate ignored". `RECEIVED` means an earlier attempt claimed the event and failed
+before it finished, so the process stores the reading again (idempotent) and marks the event. No failure between the
+steps loses a reading or stores it twice; a retry of any step is safe. The test `aClaimedButUnfinishedEventIsCompletedByItsRedelivery`
+simulates the failed attempt.
 
 ## Test it
 

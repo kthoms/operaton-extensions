@@ -59,6 +59,7 @@ class CassandraConnectorAutoConfigurationTest {
                         P + "connections.default.connect-timeout=7s",
                         P + "connections.default.default-consistency-level=LOCAL_QUORUM",
                         P + "connections.default.default-max-rows=50",
+                        P + "connections.default.max-rows-limit=75",
                         P + "connections.default.default-timeout=5s",
                         P + "connections.default.max-batch-statements=25",
                         P + "connections.shared.bean-name=appSession")
@@ -81,6 +82,7 @@ class CassandraConnectorAutoConfigurationTest {
                     assertThat(connection.getConnectTimeout()).isEqualTo(Duration.ofSeconds(7));
                     assertThat(connection.getDefaultConsistencyLevel()).isEqualTo("LOCAL_QUORUM");
                     assertThat(connection.getDefaultMaxRows()).isEqualTo(50);
+                    assertThat(connection.getMaxRowsLimit()).isEqualTo(75);
                     assertThat(connection.getDefaultTimeout()).isEqualTo(Duration.ofSeconds(5));
                     assertThat(connection.getMaxBatchStatements()).isEqualTo(25);
                     assertThat(properties.getConnections().get("shared").getBeanName())
@@ -102,6 +104,7 @@ class CassandraConnectorAutoConfigurationTest {
                     assertThat(connection.isTlsAllowInvalidHostnames()).isFalse();
                     assertThat(connection.isAllowInsecureTransport()).isFalse();
                     assertThat(connection.getDefaultMaxRows()).isEqualTo(1000);
+                    assertThat(connection.getMaxRowsLimit()).isEqualTo(10_000);
                     assertThat(connection.getMaxBatchStatements()).isEqualTo(100);
                     assertThat(connection.getDefaultTimeout()).isEqualTo(Duration.ofSeconds(30));
                     assertThat(connection.getConnectTimeout()).isNull();

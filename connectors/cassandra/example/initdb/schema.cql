@@ -12,7 +12,8 @@ CREATE TABLE IF NOT EXISTS sensors.devices (
 
 CREATE TABLE IF NOT EXISTS sensors.events_seen (
     event_id text PRIMARY KEY,
-    device_id text
+    device_id text,
+    status text
 );
 
 CREATE TABLE IF NOT EXISTS sensors.readings (

@@ -125,7 +125,7 @@ public final class CassandraParameters {
         if (text.equalsIgnoreCase("false")) {
             return false;
         }
-        throw new CassandraConnectorException("'" + what + "' must be true or false, but is '" + value + "'");
+        throw new CassandraConnectorException("'" + what + "' must be true or false");
     }
 
     /** A positive integer, or null if {@code value} is null. */
@@ -136,18 +136,19 @@ public final class CassandraParameters {
         int parsed;
         if (value instanceof Number n) {
             if (n.doubleValue() != n.longValue() || n.longValue() > Integer.MAX_VALUE) {
-                throw new CassandraConnectorException("'" + what + "' must be a positive integer, but is " + value);
+                throw new CassandraConnectorException("'" + what + "' must be a positive integer that fits an int");
             }
             parsed = n.intValue();
         } else {
             try {
                 parsed = Integer.parseInt(value.toString().trim());
             } catch (NumberFormatException e) {
-                throw new CassandraConnectorException("'" + what + "' must be an integer, but is '" + value + "'", e);
+                // the NumberFormatException quotes the text, so it is not chained
+                throw new CassandraConnectorException("'" + what + "' must be an integer");
             }
         }
         if (parsed < 1) {
-            throw new CassandraConnectorException("'" + what + "' must be at least 1, but is " + parsed);
+            throw new CassandraConnectorException("'" + what + "' must be at least 1");
         }
         return parsed;
     }

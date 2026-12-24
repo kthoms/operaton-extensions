@@ -67,6 +67,44 @@ class CqlMarkersTest {
     }
 
     @Test
+    void splitsStatementsAtSemicolonsOutsideLiteralsAndComments() {
+        assertThat(CqlMarkers.split("""
+                INSERT INTO a (x) VALUES ('1;2');  -- first; one
+                INSERT INTO "b;c" (x) VALUES ($$;$$) /* ; */ ;
+                DELETE FROM d WHERE x = :x;
+                """))
+                .containsExactly(
+                        "INSERT INTO a (x) VALUES ('1;2')",
+                        "-- first; one\nINSERT INTO \"b;c\" (x) VALUES ($$;$$) /* ; */",
+                        "DELETE FROM d WHERE x = :x");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '~', textBlock = """
+            INSERT INTO t (a) VALUES (1) IF NOT EXISTS         | true
+            update t set v = 2 where k = 1 if v = 1            | true
+            DELETE FROM t WHERE k = 1 IF EXISTS                | true
+            INSERT INTO t (a) VALUES (1)                       | false
+            INSERT INTO t (a) VALUES ('IF NOT EXISTS')         | false
+            INSERT INTO t ("if", b) VALUES (1, 2)              | false
+            INSERT INTO t (a) VALUES (:if)                     | false
+            INSERT INTO t (a) VALUES (1) -- IF NOT EXISTS      | false
+            INSERT INTO t (a) VALUES (1) /* IF EXISTS */       | false
+            INSERT INTO t (a) VALUES ($$ IF $$)                | false
+            INSERT INTO t (iffy, a_if, ifx) VALUES (1, 2, 3)   | false
+            """)
+    void findsAConditionOnlyAsTheKeywordOutsideLiteralsAndComments(String cql, boolean expected) {
+        assertThat(CqlMarkers.hasConditionClause(cql)).as(cql).isEqualTo(expected);
+    }
+
+    @Test
+    void aTextWithoutSemicolonIsOneStatementAndABlankOneIsNone() {
+        assertThat(CqlMarkers.split(" SELECT 1 ")).containsExactly("SELECT 1");
+        assertThat(CqlMarkers.split(" ; ;; ")).isEmpty();
+        assertThat(CqlMarkers.split("")).isEmpty();
+    }
+
+    @Test
     void markersAfterAnUnterminatedLiteralAreNotSeen() {
         assertThat(CqlMarkers.scan("SELECT 'open :x").named()).isEmpty();
     }

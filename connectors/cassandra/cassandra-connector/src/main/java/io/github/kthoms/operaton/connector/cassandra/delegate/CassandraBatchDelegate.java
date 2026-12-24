@@ -18,8 +18,11 @@ package io.github.kthoms.operaton.connector.cassandra.delegate;
 import io.github.kthoms.operaton.connector.cassandra.CassandraOperation;
 
 /**
- * Java delegate alternative to the {@code cassandra-batch} connector. Fields: {@code connection}, {@code statements} (required), {@code batchType}, {@code consistencyLevel}, {@code serialConsistencyLevel}, {@code timeout}; outputs {@code appliedVariable}, {@code statementCountVariable}. Same semantics as the connector inputs; see
- * {@link AbstractCassandraDelegate} for the output variable fields and the rules for the statement.
+ * Java delegate alternative to the {@code cassandra-batch} connector. Fields: {@code connection}, {@code statements} (required, literal CQL text: the statements separated by
+ * {@code ;}), {@code parameters}, {@code batchType}, {@code consistencyLevel}, {@code serialConsistencyLevel},
+ * {@code timeout}; outputs {@code appliedVariable}, {@code statementCountVariable}. Same semantics as the connector
+ * inputs, except that the statement texts are literal; see {@link AbstractCassandraDelegate} for the output variable
+ * fields and the rules for the statements.
  */
 public class CassandraBatchDelegate extends AbstractCassandraDelegate {
 

@@ -163,6 +163,50 @@ class CqlValuesTest {
                 .hasMessage("'p' must be an IP address, not a host name");
     }
 
+    @ParameterizedTest(name = "float {0} -> {1}")
+    @CsvSource({"0.1, 0.1", "16777216, 1.6777216E7", "-3.5, -3.5", "1e38, 1.0E38", "0, 0.0"})
+    void floatsAcceptWhatTheTypeHoldsWithoutChangingIt(String given, float expected) {
+        assertThat(toCql(DataTypes.FLOAT, new BigDecimal(given))).isEqualTo(expected);
+        assertThat(toCql(DataTypes.FLOAT, given)).isEqualTo(expected);
+    }
+
+    @Test
+    void floatsRefuseALossyOrOverflowingConversion() {
+        // 2^24 + 1 is the first integer a float cannot hold; a double with more digits than a float keeps is rounded
+        for (Object lossy :
+                new Object[] {16_777_217L, 0.1234567890123, new BigDecimal("1e39"), "1e-50", 3.4028236e38}) {
+            assertThatThrownBy(() -> toCql(DataTypes.FLOAT, lossy))
+                    .isInstanceOf(CassandraConnectorException.class)
+                    .hasMessageContaining("cannot be stored as the CQL type float without changing it");
+        }
+        // but a double that is a float's shortest form is the same number
+        assertThat(toCql(DataTypes.FLOAT, 0.1)).isEqualTo(0.1f);
+        assertThat(toCql(DataTypes.FLOAT, 2.5f)).isEqualTo(2.5f);
+    }
+
+    @Test
+    void doublesRefuseAnOverflowAndMoreDigitsThanTheyHold() {
+        assertThat(toCql(DataTypes.DOUBLE, "0.1")).isEqualTo(0.1);
+        assertThat(toCql(DataTypes.DOUBLE, 9007199254740992L)).isEqualTo(9007199254740992.0);
+        assertThat(toCql(DataTypes.DOUBLE, new BigDecimal("1.7976931348623157E308")))
+                .isEqualTo(Double.MAX_VALUE);
+        for (Object lossy : new Object[] {
+            9007199254740993L, new BigDecimal("1e400"), new BigDecimal("-1e400"), "1e-400", "0.1234567890123456789"
+        }) {
+            assertThatThrownBy(() -> toCql(DataTypes.DOUBLE, lossy))
+                    .isInstanceOf(CassandraConnectorException.class)
+                    .hasMessageContaining("cannot be stored as the CQL type double without changing it");
+        }
+    }
+
+    @Test
+    void anInfiniteOrNotANumberFloatingPointValueIsPassedOnAndNumericTextThatIsNoNumberFails() {
+        assertThat(toCql(DataTypes.DOUBLE, Double.POSITIVE_INFINITY)).isEqualTo(Double.POSITIVE_INFINITY);
+        assertThat((Double) toCql(DataTypes.DOUBLE, Double.NaN)).isNaN();
+        assertThat(toCql(DataTypes.FLOAT, Double.NEGATIVE_INFINITY)).isEqualTo(Float.NEGATIVE_INFINITY);
+        assertThatThrownBy(() -> toCql(DataTypes.DOUBLE, "Infinity")).hasMessageContaining("is not a number");
+    }
+
     @Test
     void collectionsConvertTheirElements() {
         assertThat(toCql(DataTypes.listOf(DataTypes.BIGINT), List.of(1, 2))).isEqualTo(List.of(1L, 2L));
@@ -171,9 +215,9 @@ class CqlValuesTest {
         assertThat(toCql(DataTypes.mapOf(DataTypes.TEXT, DataTypes.INT), Map.of("a", 1L)))
                 .isEqualTo(Map.of("a", 1));
         assertThatThrownBy(() -> toCql(DataTypes.listOf(DataTypes.TINYINT), List.of(1, 300)))
-                .hasMessageContaining("'p[1]' is 300");
+                .hasMessageContaining("'p[1]' is outside the range of the CQL type tinyint");
         assertThatThrownBy(() -> toCql(DataTypes.mapOf(DataTypes.TEXT, DataTypes.INT), Map.of("k", "x")))
-                .hasMessageContaining("'p{k}'");
+                .hasMessageContaining("'p{entry 0}'");
         assertThatThrownBy(() -> toCql(DataTypes.listOf(DataTypes.INT), "not a list"))
                 .hasMessageContaining("cannot be bound to the CQL type list<int>");
     }

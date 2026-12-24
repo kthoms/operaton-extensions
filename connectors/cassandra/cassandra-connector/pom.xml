@@ -16,7 +16,7 @@
   <packaging>jar</packaging>
 
   <name>Operaton Apache Cassandra connector</name>
-  <description>Run parameterised CQL statements, lightweight transactions and batches against Apache Cassandra and ScyllaDB from BPMN processes.</description>
+  <description>Run parameterised CQL statements, lightweight transactions and batches against Apache Cassandra from BPMN processes.</description>
   <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/cassandra</url>
 
   <dependencies>
@@ -64,7 +64,7 @@
     <dependency>
       <groupId>com.fasterxml.jackson.core</groupId>
       <artifactId>jackson-annotations</artifactId>
-      <version>2.22</version>
+      <version>${jackson-annotations.version}</version>
       <scope>test</scope>
     </dependency>
     <dependency>

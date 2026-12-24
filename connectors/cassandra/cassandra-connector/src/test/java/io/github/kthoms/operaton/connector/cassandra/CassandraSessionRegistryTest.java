@@ -121,7 +121,7 @@ class CassandraSessionRegistryTest {
         CassandraConnectionProperties properties = valid();
         properties.setDefaultConsistencyLevel("MOST");
 
-        assertRejected(properties, "default-consistency-level: unknown consistency level 'MOST'; supported: [ANY, ONE");
+        assertRejected(properties, "default-consistency-level: unknown consistency level; supported: [ANY, ONE");
     }
 
     @Test
@@ -175,6 +175,57 @@ class CassandraSessionRegistryTest {
                 .isExactlyInstanceOf(CassandraConnectorException.class)
                 .hasMessageStartingWith("Connection 'events': cannot create the session")
                 .satisfies(e -> assertThat(e.getMessage()).doesNotContain("s3cr3t-value"));
+    }
+
+    @Test
+    void closingClosesEverySessionEvenWhenOneFailsAndRethrowsTheFirstFailureWithTheOthersSuppressed() {
+        // a session that fails to close cannot be provoked on a real one: these stand in for it, the registry's own
+        // behaviour (closing the rest, the failure order) is what is checked
+        List<String> closed = new java.util.ArrayList<>();
+        List<com.datastax.oss.driver.api.core.CqlSession> sessions = List.of(
+                session("one", closed, new IllegalStateException("first")),
+                session("two", closed, null),
+                session("three", closed, new IllegalArgumentException("third")));
+
+        assertThatThrownBy(() -> CassandraSessionRegistry.closeAll(sessions))
+                .isExactlyInstanceOf(IllegalStateException.class)
+                .hasMessage("first")
+                .satisfies(e ->
+                        assertThat(e.getSuppressed()).singleElement().isInstanceOf(IllegalArgumentException.class));
+        assertThat(closed).containsExactly("one", "two", "three");
+    }
+
+    private static com.datastax.oss.driver.api.core.CqlSession session(
+            String name, List<String> closed, RuntimeException failure) {
+        return (com.datastax.oss.driver.api.core.CqlSession) java.lang.reflect.Proxy.newProxyInstance(
+                CassandraSessionRegistryTest.class.getClassLoader(),
+                new Class<?>[] {com.datastax.oss.driver.api.core.CqlSession.class},
+                (proxy, method, args) -> {
+                    if (method.getName().equals("close")) {
+                        closed.add(name);
+                        if (failure != null) {
+                            throw failure;
+                        }
+                        return null;
+                    }
+                    throw new UnsupportedOperationException("not implemented: " + method.getName());
+                });
+    }
+
+    @Test
+    void theRowLimitCeilingIsValidatedAndBoundsTheDefault() {
+        CassandraConnectionProperties zero = valid();
+        zero.setMaxRowsLimit(0);
+        assertRejected(zero, "max-rows-limit must be at least 1 and below");
+
+        CassandraConnectionProperties unbounded = valid();
+        unbounded.setMaxRowsLimit(Integer.MAX_VALUE);
+        assertRejected(unbounded, "max-rows-limit must be at least 1 and below");
+
+        CassandraConnectionProperties below = valid();
+        below.setMaxRowsLimit(50);
+        below.setDefaultMaxRows(51);
+        assertRejected(below, "default-max-rows (51) is above max-rows-limit (50)");
     }
 
     @Test

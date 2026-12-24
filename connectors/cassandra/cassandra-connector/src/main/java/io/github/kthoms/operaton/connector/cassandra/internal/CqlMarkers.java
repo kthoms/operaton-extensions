@@ -15,7 +15,9 @@
  */
 package io.github.kthoms.operaton.connector.cassandra.internal;
 
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -37,17 +39,9 @@ public final class CqlMarkers {
         while (i < n) {
             char c = cql.charAt(i);
             char next = i + 1 < n ? cql.charAt(i + 1) : '\0';
-            if (c == '\'' || c == '"') {
-                i = skipQuoted(cql, i, c);
-            } else if (c == '$' && next == '$') {
-                int end = cql.indexOf("$$", i + 2);
-                i = end < 0 ? n : end + 2;
-            } else if ((c == '-' && next == '-') || (c == '/' && next == '/')) {
-                int end = cql.indexOf('\n', i);
-                i = end < 0 ? n : end + 1;
-            } else if (c == '/' && next == '*') {
-                int end = cql.indexOf("*/", i + 2);
-                i = end < 0 ? n : end + 2;
+            int skipped = skipNonCode(cql, i);
+            if (skipped != i) {
+                i = skipped;
             } else if (c == '?') {
                 positional = true;
                 i++;
@@ -67,6 +61,98 @@ public final class CqlMarkers {
             }
         }
         return new Markers(positional, named);
+    }
+
+    /**
+     * The statements of a text that holds several, split at every {@code ;} outside string literals, quoted identifiers
+     * and comments; each is trimmed, empty ones (a trailing {@code ;}) are dropped.
+     */
+    public static List<String> split(String cql) {
+        List<String> statements = new ArrayList<>();
+        int n = cql.length();
+        int start = 0;
+        int i = 0;
+        while (i < n) {
+            int skipped = skipNonCode(cql, i);
+            if (skipped != i) {
+                i = skipped;
+            } else if (cql.charAt(i) == ';') {
+                add(statements, cql.substring(start, i));
+                i++;
+                start = i;
+            } else {
+                i++;
+            }
+        }
+        add(statements, cql.substring(start));
+        return statements;
+    }
+
+    /**
+     * Whether the statement has a condition: the word {@code IF} outside string literals, quoted identifiers, comments
+     * and marker names ({@code IF NOT EXISTS}, {@code IF EXISTS}, {@code IF column = ...}). The driver has no test for a
+     * lightweight transaction before the statement runs (the prepared statement carries no {@code [applied]} column),
+     * so the text is what there is to look at.
+     */
+    public static boolean hasConditionClause(String cql) {
+        int n = cql.length();
+        int i = 0;
+        while (i < n) {
+            int skipped = skipNonCode(cql, i);
+            if (skipped != i) {
+                i = skipped;
+                continue;
+            }
+            char c = cql.charAt(i);
+            if (isWordChar(c)) {
+                int end = i;
+                while (end < n && isWordChar(cql.charAt(end))) {
+                    end++;
+                }
+                boolean afterColon = i > 0 && cql.charAt(i - 1) == ':';
+                if (!afterColon && cql.substring(i, end).equalsIgnoreCase("IF")) {
+                    return true;
+                }
+                i = end;
+            } else {
+                i++;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isWordChar(char c) {
+        return Character.isLetterOrDigit(c) || c == '_';
+    }
+
+    private static void add(List<String> statements, String statement) {
+        String trimmed = statement.trim();
+        if (!trimmed.isEmpty()) {
+            statements.add(trimmed);
+        }
+    }
+
+    /** The index after the string literal, quoted identifier or comment that starts at {@code i}; {@code i} if none. */
+    private static int skipNonCode(String cql, int i) {
+        int n = cql.length();
+        char c = cql.charAt(i);
+        char next = i + 1 < n ? cql.charAt(i + 1) : '\0';
+        if (c == '\'' || c == '"') {
+            return skipQuoted(cql, i, c);
+        }
+        if (c == '$' && next == '$') {
+            int end = cql.indexOf("$$", i + 2);
+            return end < 0 ? n : end + 2;
+        }
+        if ((c == '-' && next == '-') || (c == '/' && next == '/')) {
+            int end = cql.indexOf('\n', i);
+            return end < 0 ? n : end + 1;
+        }
+        if (c == '/' && next == '*') {
+            int end = cql.indexOf("*/", i + 2);
+            return end < 0 ? n : end + 2;
+        }
+        return i;
     }
 
     /** The index after the literal that opens at {@code start}; a doubled quote is an escaped quote. */

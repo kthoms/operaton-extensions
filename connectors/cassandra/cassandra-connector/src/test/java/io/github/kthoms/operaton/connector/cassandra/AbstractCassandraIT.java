@@ -47,9 +47,15 @@ abstract class AbstractCassandraIT {
 
     @AfterAll
     void disconnect() {
-        registry.close();
-        admin.execute("DROP KEYSPACE " + keyspace);
-        admin.close();
+        try {
+            registry.close();
+        } finally {
+            try {
+                admin.execute("DROP KEYSPACE " + keyspace);
+            } finally {
+                admin.close();
+            }
+        }
     }
 
     static Map<String, Object> in(Object... keysAndValues) {

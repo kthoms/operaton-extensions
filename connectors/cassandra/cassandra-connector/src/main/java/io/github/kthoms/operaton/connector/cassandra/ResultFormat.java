@@ -36,8 +36,8 @@ public enum ResultFormat {
         try {
             return valueOf(text);
         } catch (IllegalArgumentException e) {
-            throw new CassandraConnectorException(
-                    "Unknown resultFormat '" + value + "'; supported: " + Arrays.toString(values()), e);
+            // the exception is not chained: its text quotes the value
+            throw new CassandraConnectorException("Unknown resultFormat; supported: " + Arrays.toString(values()));
         }
     }
 }

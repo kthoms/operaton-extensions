@@ -69,8 +69,7 @@ class CassandraParametersTest {
     void booleansAreStrict() {
         assertThat(CassandraParameters.bool("b", null, true)).isTrue();
         assertThat(CassandraParameters.bool("b", "FALSE", true)).isFalse();
-        assertThatThrownBy(() -> CassandraParameters.bool("b", "yes", false))
-                .hasMessage("'b' must be true or false, but is 'yes'");
+        assertThatThrownBy(() -> CassandraParameters.bool("b", "yes", false)).hasMessage("'b' must be true or false");
     }
 
     @Test

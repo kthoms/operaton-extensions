@@ -38,19 +38,20 @@
         <operaton:connector>
           <operaton:connectorId>cassandra-lwt</operaton:connectorId>
           <operaton:inputOutput>
-            <operaton:inputParameter name="statement">INSERT INTO events_seen (event_id, device_id) VALUES (:eventId, :deviceId) IF NOT EXISTS</operaton:inputParameter>
+            <operaton:inputParameter name="statement">INSERT INTO events_seen (event_id, device_id, status) VALUES (:eventId, :deviceId, 'RECEIVED') IF NOT EXISTS</operaton:inputParameter>
             <operaton:inputParameter name="eventId">${eventId}</operaton:inputParameter>
             <operaton:inputParameter name="deviceId">${deviceId}</operaton:inputParameter>
             <operaton:inputParameter name="serialConsistencyLevel">LOCAL_SERIAL</operaton:inputParameter>
             <operaton:outputParameter name="firstDelivery">${applied}</operaton:outputParameter>
+            <operaton:outputParameter name="earlierClaim">${existing}</operaton:outputParameter>
           </operaton:inputOutput>
         </operaton:connector>
       </bpmn:extensionElements>
     </bpmn:serviceTask>
     <bpmn:sequenceFlow id="f3" sourceRef="claimEvent" targetRef="firstDelivery"/>
-    <bpmn:exclusiveGateway id="firstDelivery" name="First delivery?" default="f5"/>
+    <bpmn:exclusiveGateway id="firstDelivery" name="Reading still to store?" default="f5"/>
     <bpmn:sequenceFlow id="f4" name="yes" sourceRef="firstDelivery" targetRef="storeReading">
-      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${firstDelivery}</bpmn:conditionExpression>
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${firstDelivery || earlierClaim.status == 'RECEIVED'}</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="f5" name="no" sourceRef="firstDelivery" targetRef="duplicateIgnored"/>
     <bpmn:endEvent id="duplicateIgnored" name="Duplicate ignored"/>
@@ -88,7 +89,20 @@
         </operaton:connector>
       </bpmn:extensionElements>
     </bpmn:serviceTask>
-    <bpmn:sequenceFlow id="f6" sourceRef="storeReading" targetRef="overLimit"/>
+    <bpmn:sequenceFlow id="f10" sourceRef="storeReading" targetRef="markStored"/>
+    <bpmn:serviceTask id="markStored" name="Mark event stored">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>cassandra-execute</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="statement">UPDATE events_seen SET status = 'STORED' WHERE event_id = :eventId</operaton:inputParameter>
+            <operaton:inputParameter name="eventId">${eventId}</operaton:inputParameter>
+            <operaton:inputParameter name="consistencyLevel">LOCAL_QUORUM</operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f6" sourceRef="markStored" targetRef="overLimit"/>
     <bpmn:exclusiveGateway id="overLimit" name="Over limit?" default="f7"/>
     <bpmn:sequenceFlow id="f7" name="no" sourceRef="overLimit" targetRef="readingStored"/>
     <bpmn:sequenceFlow id="f8" name="yes" sourceRef="overLimit" targetRef="alertRaised">
@@ -120,17 +134,20 @@
       <bpmndi:BPMNShape id="store_di" bpmnElement="storeReading">
         <dc:Bounds x="670" y="160" width="100" height="80"/>
       </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="mark_di" bpmnElement="markStored">
+        <dc:Bounds x="830" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="over_di" bpmnElement="overLimit" isMarkerVisible="true">
-        <dc:Bounds x="830" y="175" width="50" height="50"/>
-        <bpmndi:BPMNLabel><dc:Bounds x="815" y="139" width="80" height="27"/></bpmndi:BPMNLabel>
+        <dc:Bounds x="990" y="175" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="975" y="139" width="80" height="27"/></bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="stored_di" bpmnElement="readingStored">
-        <dc:Bounds x="942" y="182" width="36" height="36"/>
-        <bpmndi:BPMNLabel><dc:Bounds x="922" y="225" width="76" height="14"/></bpmndi:BPMNLabel>
+        <dc:Bounds x="1102" y="182" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1082" y="225" width="76" height="14"/></bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="alert_di" bpmnElement="alertRaised">
-        <dc:Bounds x="837" y="322" width="36" height="36"/>
-        <bpmndi:BPMNLabel><dc:Bounds x="822" y="365" width="66" height="14"/></bpmndi:BPMNLabel>
+        <dc:Bounds x="997" y="322" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="982" y="365" width="66" height="14"/></bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="dup_di" bpmnElement="duplicateIgnored">
         <dc:Bounds x="567" y="322" width="36" height="36"/>
@@ -162,19 +179,23 @@
         <di:waypoint x="585" y="322"/>
         <bpmndi:BPMNLabel><dc:Bounds x="592" y="265" width="15" height="14"/></bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="f6_di" bpmnElement="f6">
+      <bpmndi:BPMNEdge id="f10_di" bpmnElement="f10">
         <di:waypoint x="770" y="200"/>
         <di:waypoint x="830" y="200"/>
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f6_di" bpmnElement="f6">
+        <di:waypoint x="930" y="200"/>
+        <di:waypoint x="990" y="200"/>
+      </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="f7_di" bpmnElement="f7">
-        <di:waypoint x="880" y="200"/>
-        <di:waypoint x="942" y="200"/>
-        <bpmndi:BPMNLabel><dc:Bounds x="902" y="182" width="20" height="14"/></bpmndi:BPMNLabel>
+        <di:waypoint x="1040" y="200"/>
+        <di:waypoint x="1102" y="200"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1062" y="182" width="20" height="14"/></bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="f8_di" bpmnElement="f8">
-        <di:waypoint x="855" y="225"/>
-        <di:waypoint x="855" y="322"/>
-        <bpmndi:BPMNLabel><dc:Bounds x="862" y="265" width="20" height="14"/></bpmndi:BPMNLabel>
+        <di:waypoint x="1015" y="225"/>
+        <di:waypoint x="1015" y="322"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1022" y="265" width="20" height="14"/></bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="f9_di" bpmnElement="f9">
         <di:waypoint x="290" y="258"/>

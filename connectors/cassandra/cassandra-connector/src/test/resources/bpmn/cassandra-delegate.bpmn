@@ -11,7 +11,9 @@
     <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="batch"/>
     <bpmn:serviceTask id="batch" operaton:class="io.github.kthoms.operaton.connector.cassandra.delegate.CassandraBatchDelegate">
       <bpmn:extensionElements>
-        <operaton:field name="statements"><operaton:expression>${entries}</operaton:expression></operaton:field>
+        <operaton:field name="statements"><operaton:string>INSERT INTO delegate_rows (id, label) VALUES (:id, :label);
+DELETE FROM delegate_rows WHERE id = 99;</operaton:string></operaton:field>
+        <operaton:field name="parameters"><operaton:expression>${batchParameters}</operaton:expression></operaton:field>
         <operaton:field name="appliedVariable"><operaton:string>batchApplied</operaton:string></operaton:field>
         <operaton:field name="statementCountVariable"><operaton:string>batchSize</operaton:string></operaton:field>
       </bpmn:extensionElements>
@@ -59,6 +61,43 @@
     </bpmn:serviceTask>
     <bpmn:sequenceFlow id="c2" sourceRef="computed" targetRef="computedEnd"/>
     <bpmn:endEvent id="computedEnd"/>
+  </bpmn:process>
+
+  <bpmn:process id="delegate-computed-batch" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="computedBatchStart"/>
+    <bpmn:sequenceFlow id="cb1" sourceRef="computedBatchStart" targetRef="computedBatch"/>
+    <bpmn:serviceTask id="computedBatch" operaton:class="io.github.kthoms.operaton.connector.cassandra.delegate.CassandraBatchDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="statements"><operaton:expression>${entries}</operaton:expression></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="cb2" sourceRef="computedBatch" targetRef="computedBatchEnd"/>
+    <bpmn:endEvent id="computedBatchEnd"/>
+  </bpmn:process>
+
+  <bpmn:process id="delegate-computed-batch-text" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="computedTextStart"/>
+    <bpmn:sequenceFlow id="ct1" sourceRef="computedTextStart" targetRef="computedText"/>
+    <bpmn:serviceTask id="computedText" operaton:class="io.github.kthoms.operaton.connector.cassandra.delegate.CassandraBatchDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="statements"><operaton:expression>INSERT INTO delegate_rows (id, label) VALUES (1, '${userInput}')</operaton:expression></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="ct2" sourceRef="computedText" targetRef="computedTextEnd"/>
+    <bpmn:endEvent id="computedTextEnd"/>
+  </bpmn:process>
+
+  <bpmn:process id="delegate-batch-unused-parameter" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="unusedStart"/>
+    <bpmn:sequenceFlow id="u1" sourceRef="unusedStart" targetRef="unused"/>
+    <bpmn:serviceTask id="unused" operaton:class="io.github.kthoms.operaton.connector.cassandra.delegate.CassandraBatchDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="statements"><operaton:string>DELETE FROM delegate_rows WHERE id = :id</operaton:string></operaton:field>
+        <operaton:field name="parameters"><operaton:expression>${batchParameters}</operaton:expression></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="u2" sourceRef="unused" targetRef="unusedEnd"/>
+    <bpmn:endEvent id="unusedEnd"/>
   </bpmn:process>
 
   <bpmn:process id="delegate-bad-output" isExecutable="true" operaton:historyTimeToLive="P1D">

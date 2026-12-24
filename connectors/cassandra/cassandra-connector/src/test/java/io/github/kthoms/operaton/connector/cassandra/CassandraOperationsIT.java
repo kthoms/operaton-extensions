@@ -211,7 +211,7 @@ class CassandraOperationsIT extends AbstractCassandraIT {
                 .hasMessageContaining("'id' is not a number for the CQL type int");
         assertThatThrownBy(
                         () -> call(CassandraOperation.EXECUTE, in("statement", insert, "id", 1L << 40, "label", "x")))
-                .hasMessageContaining("'id' is 1099511627776, outside the range of the CQL type int");
+                .hasMessageContaining("'id' is outside the range of the CQL type int");
         assertThatThrownBy(() -> call(
                         CassandraOperation.EXECUTE,
                         in("statement", "INSERT INTO errs (id, label) VALUES (?, ?)", "values", list(1))))
@@ -436,7 +436,7 @@ class CassandraOperationsIT extends AbstractCassandraIT {
                         in("statement", one, "n", 1, "resultFormat", "SINGLE_ROW", "maxRows", 5)))
                 .hasMessageContaining("apply to resultFormat LIST, not SINGLE_ROW");
         assertThatThrownBy(() -> call(CassandraOperation.SELECT, in("statement", one, "n", 1, "resultFormat", "TABLE")))
-                .hasMessageContaining("Unknown resultFormat 'TABLE'; supported: [LIST, SINGLE_ROW]");
+                .hasMessageContaining("Unknown resultFormat; supported: [LIST, SINGLE_ROW]");
     }
 
     @Test
@@ -532,19 +532,38 @@ class CassandraOperationsIT extends AbstractCassandraIT {
     }
 
     @Test
-    void aStatementWithoutAnIfClauseIsExecutedAndLeavesTheOutputsUnsetInsteadOfFailingAfterTheWrite() {
+    void aStatementWithoutAnIfClauseIsRefusedBeforeAnythingIsWritten() {
         ddl("CREATE TABLE IF NOT EXISTS not_lwt (key text PRIMARY KEY, v int)");
 
-        Map<String, Object> out =
-                call(CassandraOperation.LWT, in("statement", "INSERT INTO not_lwt (key, v) VALUES ('k', 1)"));
+        // without markers, with named markers and with positional markers: all are checked before they are sent
+        assertThatThrownBy(() ->
+                        call(CassandraOperation.LWT, in("statement", "INSERT INTO not_lwt (key, v) VALUES ('k', 1)")))
+                .isExactlyInstanceOf(CassandraConnectorException.class)
+                .hasMessageContaining("needs a conditional statement")
+                .hasMessageContaining("was not executed");
+        assertThatThrownBy(() -> call(
+                        CassandraOperation.LWT,
+                        in("statement", "INSERT INTO not_lwt (key, v) VALUES ('k', :v)", "v", 1)))
+                .hasMessageContaining("needs a conditional statement");
+        assertThatThrownBy(() -> call(
+                        CassandraOperation.LWT,
+                        in("statement", "UPDATE not_lwt SET v = ? WHERE key = ?", "values", list(1, "k"))))
+                .hasMessageContaining("needs a conditional statement");
 
-        // the write was sent and confirmed; failing the job would make a retry repeat it
-        assertThat(out).containsOnlyKeys("applied", "existing");
-        assertThat(out.get("applied")).isNull();
-        assertThat(out.get("existing")).isNull();
         assertThat(admin.execute("SELECT v FROM " + keyspace + ".not_lwt WHERE key = 'k'")
                         .all())
-                .hasSize(1);
+                .isEmpty();
+        // the conditional forms still work, with and without markers
+        assertThat(call(
+                        CassandraOperation.LWT,
+                        in("statement", "INSERT INTO not_lwt (key, v) VALUES ('k', 1) IF NOT EXISTS")))
+                .containsEntry("applied", true);
+        assertThat(call(
+                        CassandraOperation.LWT,
+                        in("statement", "UPDATE not_lwt SET v = :v WHERE key = 'k' IF v = 1", "v", 2)))
+                .containsEntry("applied", true);
+        assertThat(call(CassandraOperation.LWT, in("statement", "DELETE FROM not_lwt WHERE key = 'k' IF EXISTS")))
+                .containsEntry("applied", true);
     }
 
     @Test
@@ -682,7 +701,7 @@ class CassandraOperationsIT extends AbstractCassandraIT {
         assertThatThrownBy(() -> call(
                         CassandraOperation.BATCH,
                         in("statements", list(entry(insert, in("id", 1))), "batchType", "SOME")))
-                .hasMessageContaining("Unknown batchType 'SOME'; supported: [LOGGED, UNLOGGED, COUNTER]");
+                .hasMessageContaining("Unknown batchType; supported: [LOGGED, UNLOGGED, COUNTER]");
         assertThatThrownBy(() -> call(
                         CassandraOperation.BATCH,
                         in("statements", list(in("statement", "SELECT 1")), "values", list())))
@@ -700,53 +719,56 @@ class CassandraOperationsIT extends AbstractCassandraIT {
         // one node, replication factor 3: ONE can be served, QUORUM (2 replicas) cannot
         try (CqlSession session = TestCluster.admin()) {
             String ks = TestCluster.newKeyspace(session, 3);
-            session.execute("CREATE TABLE " + ks + ".levels (id int PRIMARY KEY)");
-            CassandraConnectionProperties properties = TestCluster.properties();
-            properties.setKeyspace(ks);
-            try (CassandraSessionRegistry replicated =
-                    new CassandraSessionRegistry(Map.of("default", properties), Map.of())) {
-                CassandraOperations replicatedOperations = new CassandraOperations(replicated);
-                String insert = "INSERT INTO levels (id) VALUES (:id)";
+            try {
+                session.execute("CREATE TABLE " + ks + ".levels (id int PRIMARY KEY)");
+                CassandraConnectionProperties properties = TestCluster.properties();
+                properties.setKeyspace(ks);
+                try (CassandraSessionRegistry replicated =
+                        new CassandraSessionRegistry(Map.of("default", properties), Map.of())) {
+                    CassandraOperations replicatedOperations = new CassandraOperations(replicated);
+                    String insert = "INSERT INTO levels (id) VALUES (:id)";
 
-                call(
-                        replicatedOperations,
-                        CassandraOperation.EXECUTE,
-                        in("statement", insert, "id", 1, "consistencyLevel", "ONE"));
-                call(
-                        replicatedOperations,
-                        CassandraOperation.EXECUTE,
-                        in("statement", insert, "id", 2, "consistencyLevel", "local-one"));
-                assertThatThrownBy(() -> call(
-                                replicatedOperations,
-                                CassandraOperation.EXECUTE,
-                                in("statement", insert, "id", 3, "consistencyLevel", "QUORUM")))
-                        .isExactlyInstanceOf(CassandraConnectorException.class)
-                        .hasMessageContaining(
-                                "UnavailableException: Not enough replicas available for query at consistency")
-                        .hasMessageContaining(
-                                "cassandra-execute on connection 'default' failed (AllNodesFailedException)");
-                assertThatThrownBy(() -> call(
-                                replicatedOperations,
-                                CassandraOperation.BATCH,
-                                in(
-                                        "consistencyLevel",
-                                        "ALL",
-                                        "statements",
-                                        list(in("statement", "INSERT INTO levels (id) VALUES (4)")))))
-                        .hasMessageContaining(
-                                "UnavailableException: Not enough replicas available for query at consistency");
-                assertThatThrownBy(() -> call(
-                                replicatedOperations,
-                                CassandraOperation.SELECT,
-                                in("statement", "SELECT id FROM levels", "consistencyLevel", "QUORUM")))
-                        .hasMessageContaining(
-                                "UnavailableException: Not enough replicas available for query at consistency");
-                assertThat(session.execute("SELECT count(*) FROM " + ks + ".levels")
-                                .one()
-                                .getLong(0))
-                        .isEqualTo(2L);
+                    call(
+                            replicatedOperations,
+                            CassandraOperation.EXECUTE,
+                            in("statement", insert, "id", 1, "consistencyLevel", "ONE"));
+                    call(
+                            replicatedOperations,
+                            CassandraOperation.EXECUTE,
+                            in("statement", insert, "id", 2, "consistencyLevel", "local-one"));
+                    assertThatThrownBy(() -> call(
+                                    replicatedOperations,
+                                    CassandraOperation.EXECUTE,
+                                    in("statement", insert, "id", 3, "consistencyLevel", "QUORUM")))
+                            .isExactlyInstanceOf(CassandraConnectorException.class)
+                            .hasMessageContaining(
+                                    "UnavailableException: Not enough replicas available for query at consistency")
+                            .hasMessageContaining(
+                                    "cassandra-execute on connection 'default' failed (AllNodesFailedException)");
+                    assertThatThrownBy(() -> call(
+                                    replicatedOperations,
+                                    CassandraOperation.BATCH,
+                                    in(
+                                            "consistencyLevel",
+                                            "ALL",
+                                            "statements",
+                                            list(in("statement", "INSERT INTO levels (id) VALUES (4)")))))
+                            .hasMessageContaining(
+                                    "UnavailableException: Not enough replicas available for query at consistency");
+                    assertThatThrownBy(() -> call(
+                                    replicatedOperations,
+                                    CassandraOperation.SELECT,
+                                    in("statement", "SELECT id FROM levels", "consistencyLevel", "QUORUM")))
+                            .hasMessageContaining(
+                                    "UnavailableException: Not enough replicas available for query at consistency");
+                    assertThat(session.execute("SELECT count(*) FROM " + ks + ".levels")
+                                    .one()
+                                    .getLong(0))
+                            .isEqualTo(2L);
+                }
+            } finally {
+                session.execute("DROP KEYSPACE " + ks);
             }
-            session.execute("DROP KEYSPACE " + ks);
         }
     }
 
@@ -754,26 +776,29 @@ class CassandraOperationsIT extends AbstractCassandraIT {
     void theDefaultConsistencyLevelOfTheConnectionAppliesUnlessTheCallSetsOne() {
         try (CqlSession session = TestCluster.admin()) {
             String ks = TestCluster.newKeyspace(session, 3);
-            session.execute("CREATE TABLE " + ks + ".default_levels (id int PRIMARY KEY)");
-            CassandraConnectionProperties properties = TestCluster.properties();
-            properties.setKeyspace(ks);
-            properties.setDefaultConsistencyLevel("QUORUM");
-            try (CassandraSessionRegistry replicated =
-                    new CassandraSessionRegistry(Map.of("default", properties), Map.of())) {
-                CassandraOperations replicatedOperations = new CassandraOperations(replicated);
-                String insert = "INSERT INTO default_levels (id) VALUES (:id)";
+            try {
+                session.execute("CREATE TABLE " + ks + ".default_levels (id int PRIMARY KEY)");
+                CassandraConnectionProperties properties = TestCluster.properties();
+                properties.setKeyspace(ks);
+                properties.setDefaultConsistencyLevel("QUORUM");
+                try (CassandraSessionRegistry replicated =
+                        new CassandraSessionRegistry(Map.of("default", properties), Map.of())) {
+                    CassandraOperations replicatedOperations = new CassandraOperations(replicated);
+                    String insert = "INSERT INTO default_levels (id) VALUES (:id)";
 
-                assertThatThrownBy(() -> call(
-                                replicatedOperations, CassandraOperation.EXECUTE, in("statement", insert, "id", 1)))
-                        .hasMessageContaining(
-                                "UnavailableException: Not enough replicas available for query at consistency");
-                assertThat(call(
-                                replicatedOperations,
-                                CassandraOperation.EXECUTE,
-                                in("statement", insert, "id", 2, "consistencyLevel", "ONE")))
-                        .containsEntry("applied", true);
+                    assertThatThrownBy(() -> call(
+                                    replicatedOperations, CassandraOperation.EXECUTE, in("statement", insert, "id", 1)))
+                            .hasMessageContaining(
+                                    "UnavailableException: Not enough replicas available for query at consistency");
+                    assertThat(call(
+                                    replicatedOperations,
+                                    CassandraOperation.EXECUTE,
+                                    in("statement", insert, "id", 2, "consistencyLevel", "ONE")))
+                            .containsEntry("applied", true);
+                }
+            } finally {
+                session.execute("DROP KEYSPACE " + ks);
             }
-            session.execute("DROP KEYSPACE " + ks);
         }
     }
 
@@ -781,7 +806,7 @@ class CassandraOperationsIT extends AbstractCassandraIT {
     void anUnknownConsistencyLevelNamesTheInput() {
         assertThatThrownBy(
                         () -> call(CassandraOperation.EXECUTE, in("statement", "SELECT 1", "consistencyLevel", "MOST")))
-                .hasMessageContaining("Input 'consistencyLevel': unknown consistency level 'MOST'");
+                .hasMessageContaining("Input 'consistencyLevel': unknown consistency level; supported");
     }
 
     // ------------------------------------------------------------------ timeouts and keyspaces
@@ -808,6 +833,67 @@ class CassandraOperationsIT extends AbstractCassandraIT {
                         "SINGLE_ROW"));
 
         assertThat((Map<String, Object>) out.get("result")).containsEntry("keyspace_name", keyspace);
+    }
+
+    @Test
+    void aCallCannotAskForMoreRowsThanTheCeilingOfTheConnection() {
+        assertThat(new CassandraConnectionProperties().getMaxRowsLimit()).isEqualTo(10_000);
+        ddl("CREATE TABLE IF NOT EXISTS ceiling_rows (id int PRIMARY KEY)");
+        for (int i = 0; i < 8; i++) {
+            ddl("INSERT INTO ceiling_rows (id) VALUES (" + i + ")");
+        }
+        CassandraConnectionProperties properties = TestCluster.properties();
+        properties.setKeyspace(keyspace);
+        properties.setDefaultMaxRows(3);
+        properties.setMaxRowsLimit(5);
+        try (CassandraSessionRegistry limited = new CassandraSessionRegistry(Map.of("default", properties), Map.of())) {
+            CassandraOperations limitedOperations = new CassandraOperations(limited);
+            String select = "SELECT id FROM ceiling_rows";
+
+            assertThatThrownBy(() ->
+                            call(limitedOperations, CassandraOperation.SELECT, in("statement", select, "maxRows", 6)))
+                    .isExactlyInstanceOf(CassandraConnectorException.class)
+                    .hasMessageContaining("Input 'maxRows' is above the limit of 5")
+                    .hasMessageContaining("max-rows-limit")
+                    .hasMessageContaining("paged=true");
+            assertThatThrownBy(() -> call(
+                            limitedOperations,
+                            CassandraOperation.SELECT,
+                            in("statement", select, "maxRows", Integer.MAX_VALUE)))
+                    .hasMessageContaining("is above the limit of 5");
+            // at the ceiling it works, and 8 rows are more than 5: paging is the way past it
+            Map<String, Object> page = call(
+                    limitedOperations, CassandraOperation.SELECT, in("statement", select, "maxRows", 5, "paged", true));
+            assertThat(page).containsEntry("count", 5).containsEntry("hasMore", true);
+            // the default applies when the call sets none
+            assertThatThrownBy(() -> call(limitedOperations, CassandraOperation.SELECT, in("statement", select)))
+                    .hasMessageContaining("returned more than 3 rows");
+        }
+    }
+
+    @Test
+    void aPluginGivenReadySessionsServesCallsFromThemAndLeavesThemOpen() {
+        CassandraConnectorPlugin plugin = new CassandraConnectorPlugin();
+        plugin.setSessions(Map.of("default", admin));
+        org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration configuration =
+                new org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration();
+        configuration.setProcessEngineName("plugin-sessions-it");
+        plugin.postInit(configuration);
+        org.operaton.bpm.engine.impl.context.Context.setProcessEngineConfiguration(configuration);
+        try {
+            Map<String, Object> out = CassandraOperations.current()
+                    .execute(
+                            CassandraOperation.SELECT,
+                            in("statement", "SELECT release_version FROM system.local", "resultFormat", "SINGLE_ROW"),
+                            CassandraParameters.Lookup.of(Map.of()));
+
+            assertThat(out).containsEntry("count", 1);
+        } finally {
+            org.operaton.bpm.engine.impl.context.Context.removeProcessEngineConfiguration();
+            plugin.close();
+        }
+        // borrowed: the plugin never closes what it was given
+        assertThat(admin.isClosed()).isFalse();
     }
 
     @Test
