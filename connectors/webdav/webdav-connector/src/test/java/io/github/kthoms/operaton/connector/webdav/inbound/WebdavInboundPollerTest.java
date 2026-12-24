@@ -461,6 +461,22 @@ class WebdavInboundPollerTest {
         assertThatThrownBy(() -> settings(d).stablePolls(0).build()).hasMessageContaining("'stablePolls'");
         assertThatThrownBy(() -> settings(d).maxAttempts(0).build()).hasMessageContaining("'maxAttempts'");
         assertThatThrownBy(() -> settings(d).batchSize(0).build()).hasMessageContaining("'batchSize'");
+        assertThatThrownBy(() -> settings(d).processedDirectory(d.in()).build())
+                .hasMessageContaining("'processedDirectory' must not be the watched 'directory' or a directory above")
+                .satisfies(e -> assertThat(e.getMessage()).doesNotContain(d.in()));
+        assertThatThrownBy(() -> settings(d).processedDirectory("/").build())
+                .hasMessageContaining("'processedDirectory' must not be the watched");
+        assertThatThrownBy(() -> settings(d).failedDirectory(d.in() + "/").build())
+                .hasMessageContaining("'failedDirectory' must not be the watched");
+        assertThatThrownBy(() -> settings(d).failedDirectory("/").build())
+                .hasMessageContaining("'failedDirectory' must not be the watched");
+        assertThatThrownBy(
+                        () -> settings(d).ignoreSuffixes(List.of(".part", "")).build())
+                .hasMessageContaining("'ignoreSuffixes' must not contain a blank entry");
+        assertThatThrownBy(() -> settings(d).ignoreSuffixes(List.of(" ")).build())
+                .hasMessageContaining("'ignoreSuffixes'");
+        assertThatCode(() -> settings(d).processedDirectory(d.in() + "/done").build())
+                .doesNotThrowAnyException();
         assertThatThrownBy(() -> settings(d).depth(0).build()).hasMessageContaining("'depth'");
         assertThatThrownBy(() -> settings(d).depth(33).build()).hasMessageContaining("'depth'");
         assertThatThrownBy(() -> settings(d).processDefinitionKey(null).build())

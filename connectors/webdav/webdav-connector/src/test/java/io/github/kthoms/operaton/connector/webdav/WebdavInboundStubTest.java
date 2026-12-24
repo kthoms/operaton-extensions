@@ -11,11 +11,22 @@ import static io.github.kthoms.operaton.connector.webdav.StubWebdavServer.multis
 import static io.github.kthoms.operaton.connector.webdav.StubWebdavServer.respond;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import io.github.kthoms.operaton.connector.webdav.inbound.WebdavInboundPoller;
 import io.github.kthoms.operaton.connector.webdav.inbound.WebdavInboundSettings;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
+import java.time.Duration;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.history.HistoricVariableInstance;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
 import org.operaton.bpm.engine.test.Deployment;
@@ -163,6 +174,215 @@ class WebdavInboundStubTest {
                     .filteredOn(r -> r.method().equals("GET"))
                     .extracting(StubWebdavServer.Request::path)
                     .containsExactly("/dav/in/z-take.csv");
+        }
+    }
+
+    private static RuntimeService throwingOnce(String method, AtomicInteger calls, int throwOnCall, Throwable error) {
+        RuntimeService real = engine.getRuntimeService();
+        return (RuntimeService) Proxy.newProxyInstance(
+                WebdavInboundStubTest.class.getClassLoader(),
+                new Class<?>[] {RuntimeService.class},
+                (proxy, m, args) -> {
+                    if (m.getName().equals(method) && calls.incrementAndGet() == throwOnCall) {
+                        throw error;
+                    }
+                    try {
+                        return m.invoke(real, args);
+                    } catch (InvocationTargetException e) {
+                        throw e.getCause();
+                    }
+                });
+    }
+
+    private static StubWebdavServer listing(String... names) {
+        return new StubWebdavServer(exchange -> {
+            String path = exchange.getRequestURI().getPath();
+            switch (exchange.getRequestMethod()) {
+                case "PROPFIND" -> {
+                    if (path.equals("/dav/in/")) {
+                        StringBuilder files = new StringBuilder(collectionEntry("/dav/in/"));
+                        for (String name : names) {
+                            files.append(fileEntry("/dav/in/" + name, 1));
+                        }
+                        multistatus(exchange, files.toString());
+                    } else {
+                        multistatus(exchange, fileEntry(path, 1));
+                    }
+                }
+                case "GET" -> respond(exchange, 200, "text/plain", "x");
+                default -> respond(exchange, 204, null, "");
+            }
+        });
+    }
+
+    @Test
+    void aStackOverflowWhileAFileIsHandledIsAFailedAttemptOfThatFileAndThePollerGoesOn() {
+        try (StubWebdavServer stub = listing("a.csv");
+                WebdavServerRegistry registry = new WebdavServerRegistry(Map.of("stub", stub.config()), "stub")) {
+            AtomicInteger calls = new AtomicInteger();
+            WebdavInboundPoller poller = new WebdavInboundPoller(
+                    registry,
+                    "stub",
+                    settings().processDefinitionKey("order-file").maxAttempts(5).build(),
+                    throwingOnce("startProcessInstanceByKey", calls, 1, new StackOverflowError()));
+
+            assertThat(poller.pollOnce()).isZero();
+            assertThat(poller.failedCount()).isEqualTo(1);
+            assertThat(poller.pollOnce()).as("the next poll handles the file").isEqualTo(1);
+        }
+    }
+
+    @Test
+    void aStackOverflowOutsideAFileHandlingIsLoggedAndTheScheduleKeepsPolling() {
+        Logger logger = (Logger) org.slf4j.LoggerFactory.getLogger(WebdavInboundPoller.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try (StubWebdavServer stub = listing("late-1");
+                WebdavServerRegistry registry = new WebdavServerRegistry(Map.of("stub", stub.config()), "stub")) {
+            AtomicInteger calls = new AtomicInteger();
+            // call 1: the file is looked up and parked; call 2 (the parked check of poll 2) overflows the stack
+            WebdavInboundPoller poller = new WebdavInboundPoller(
+                    registry,
+                    "stub",
+                    settings()
+                            .processDefinitionKey(null)
+                            .messageName("file-update")
+                            .pollInterval(Duration.ofMillis(50))
+                            .build(),
+                    throwingOnce("createExecutionQuery", calls, 2, new StackOverflowError("test")));
+            poller.start();
+            try {
+                Awaitility.await()
+                        .atMost(Duration.ofSeconds(20))
+                        .untilAsserted(() -> assertThat(appender.list)
+                                .anyMatch(event -> event.getLevel() == Level.ERROR
+                                        && event.getThrowableProxy() != null
+                                        && event.getThrowableProxy()
+                                                .getClassName()
+                                                .equals("java.lang.StackOverflowError")));
+                int before = calls.get();
+                engine.getRuntimeService().startProcessInstanceByKey("order-waiting", "late-1");
+                Awaitility.await()
+                        .atMost(Duration.ofSeconds(20))
+                        .untilAsserted(() -> assertThat(calls.get())
+                                .as("polls go on after the error")
+                                .isGreaterThan(before));
+                Awaitility.await()
+                        .atMost(Duration.ofSeconds(20))
+                        .untilAsserted(() -> assertThat(engine.getRuntimeService()
+                                        .createProcessInstanceQuery()
+                                        .processDefinitionKey("order-waiting")
+                                        .count())
+                                .as("the file reached the waiting instance")
+                                .isZero());
+            } finally {
+                poller.close();
+            }
+        } finally {
+            logger.detachAppender(appender);
+        }
+    }
+
+    @Test
+    void aTransientServerFailureWhileAFileIsReadCountsNoAttemptAndEndsThePoll() {
+        AtomicBoolean healthy = new AtomicBoolean();
+        try (StubWebdavServer stub = new StubWebdavServer(exchange -> {
+                    String path = exchange.getRequestURI().getPath();
+                    switch (exchange.getRequestMethod()) {
+                        case "PROPFIND" -> {
+                            if (path.equals("/dav/in/")) {
+                                multistatus(
+                                        exchange,
+                                        collectionEntry("/dav/in/")
+                                                + fileEntry("/dav/in/a.csv", 1)
+                                                + fileEntry("/dav/in/b.csv", 1));
+                            } else {
+                                multistatus(exchange, fileEntry(path, 1));
+                            }
+                        }
+                        case "GET" -> {
+                            if (healthy.get()) {
+                                respond(exchange, 200, "text/plain", "x");
+                            } else {
+                                respond(exchange, 503, null, "");
+                            }
+                        }
+                        default -> respond(exchange, 204, null, "");
+                    }
+                });
+                WebdavServerRegistry registry = new WebdavServerRegistry(Map.of("stub", stub.config()), "stub")) {
+            WebdavInboundPoller poller = new WebdavInboundPoller(
+                    registry,
+                    "stub",
+                    settings()
+                            .processDefinitionKey("order-file")
+                            .content(WebdavInboundSettings.Content.FILE)
+                            .maxAttempts(1)
+                            .build(),
+                    engine.getRuntimeService());
+
+            for (int i = 0; i < 3; i++) {
+                assertThat(poller.pollOnce()).isZero();
+            }
+
+            assertThat(poller.failedCount())
+                    .as("a 503 is the server's failure, not the file's")
+                    .isZero();
+            assertThat(stub.requests())
+                    .as("nothing was moved, renamed or deleted, and b.csv was never tried: the poll ended at a.csv")
+                    .allSatisfy(r -> assertThat(r.method()).isIn("PROPFIND", "GET"))
+                    .filteredOn(r -> r.method().equals("GET"))
+                    .extracting(StubWebdavServer.Request::path)
+                    .containsOnly("/dav/in/a.csv");
+
+            healthy.set(true);
+
+            assertThat(poller.pollOnce()).isEqualTo(2);
+        }
+    }
+
+    private static String etagEntry(String href, String etag) {
+        return "<d:response><d:href>" + href + "</d:href><d:propstat><d:prop><d:resourcetype/>"
+                + "<d:getcontentlength>1</d:getcontentlength>"
+                + "<d:getlastmodified>Thu, 24 Dec 2026 10:00:00 GMT</d:getlastmodified>"
+                + "<d:getetag>" + etag + "</d:getetag></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat>"
+                + "</d:response>";
+    }
+
+    @Test
+    void aWeakTagThatTurnsStrongWhenTheFileGetsOlderIsTheSameFileAndIsCompletedOnce() {
+        // Apache sends W/"x" for a file written within the last second and "x" later; the file did not change
+        try (StubWebdavServer stub = new StubWebdavServer(exchange -> {
+                    String path = exchange.getRequestURI().getPath();
+                    switch (exchange.getRequestMethod()) {
+                        case "PROPFIND" -> {
+                            if (path.equals("/dav/in/")) {
+                                multistatus(
+                                        exchange,
+                                        collectionEntry("/dav/in/") + etagEntry("/dav/in/a.csv", "W/\"1-abc\""));
+                            } else {
+                                multistatus(exchange, etagEntry(path, "\"1-abc\""));
+                            }
+                        }
+                        default -> respond(exchange, 204, null, "");
+                    }
+                });
+                WebdavServerRegistry registry = new WebdavServerRegistry(Map.of("stub", stub.config()), "stub")) {
+            WebdavInboundPoller poller = new WebdavInboundPoller(
+                    registry,
+                    "stub",
+                    settings().processDefinitionKey("order-file").build(),
+                    engine.getRuntimeService());
+
+            assertThat(poller.pollOnce()).isEqualTo(1);
+
+            assertThat(stub.requests()).anyMatch(r -> r.method().equals("DELETE"));
+            assertThat(engine.getRuntimeService()
+                            .createProcessInstanceQuery()
+                            .processDefinitionKey("order-file")
+                            .count())
+                    .isEqualTo(1);
         }
     }
 }

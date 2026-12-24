@@ -358,8 +358,7 @@ public class WebdavServerConfig {
 
     private static void checkRange(String where, String property, long value, long min, long max) {
         if (value < min || value > max) {
-            throw new WebdavConnectorException(
-                    where + property + " must be between " + min + " and " + max + ", was " + value);
+            throw new WebdavConnectorException(where + property + " must be between " + min + " and " + max);
         }
     }
 

@@ -73,7 +73,7 @@ public final class WebdavServer implements AutoCloseable {
 
     /**
      * Starts one operation. The session's deadline ({@code max-call-duration}) starts now; use one
-     * session per operation (a session is cheap and carries the deadline of one call) and close it.
+     * session per operation (a session is cheap and carries the deadline of one call).
      *
      * @throws WebdavConnectorException when the server was closed
      */

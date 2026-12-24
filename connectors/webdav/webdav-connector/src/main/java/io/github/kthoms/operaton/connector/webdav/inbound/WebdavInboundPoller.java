@@ -175,8 +175,10 @@ public final class WebdavInboundPoller implements AutoCloseable {
     private void pollScheduled() {
         try {
             pollOnce();
-        } catch (RuntimeException e) {
-            // the schedule must survive a server outage; the failure is reported at ERROR
+        } catch (Throwable e) {
+            // The schedule must survive a server outage and a bad file (a StackOverflowError from a pathological
+            // regex is one): a task of a scheduled executor that throws is never run again, and the stop would be
+            // silent. The failure is reported at ERROR; only the errors of the JVM itself are rethrown.
             LOG.error(
                     "WebDAV inbound poll '{}' of '{}' on server '{}' failed: {}",
                     settings.name(),
@@ -184,6 +186,9 @@ public final class WebdavInboundPoller implements AutoCloseable {
                     server.name(),
                     e.getMessage(),
                     e);
+            if (e instanceof VirtualMachineError && !(e instanceof StackOverflowError)) {
+                throw (VirtualMachineError) e;
+            }
         }
     }
 
@@ -264,8 +269,18 @@ public final class WebdavInboundPoller implements AutoCloseable {
             ready.add(entry);
         }
         for (Entry entry : ready.stream().limit(settings.batchSize()).toList()) {
-            if (handle(entry)) {
-                routed++;
+            try {
+                if (handle(entry)) {
+                    routed++;
+                }
+            } catch (ServerTrouble trouble) {
+                LOG.warn(
+                        "WebDAV inbound '{}': the server did not answer properly while {} was handled ({}); no attempt "
+                                + "is counted, this poll ends and the file is tried again on the next poll",
+                        settings.name(),
+                        entry.path(),
+                        trouble.getCause().getMessage());
+                break;
             }
         }
         return routed;
@@ -304,7 +319,12 @@ public final class WebdavInboundPoller implements AutoCloseable {
     }
 
     private static String signature(Entry entry) {
-        return entry.size() + "@" + entry.modifiedTime() + "@" + entry.etag();
+        // Weak comparison of entity tags (RFC 7232 2.3.2): Apache sends a weak tag (W/"x") while a file is younger than
+        // a second and the same tag without W/ afterwards; that is the same file, not a replaced one.
+        String etag = entry.etag() != null && entry.etag().startsWith("W/")
+                ? entry.etag().substring(2)
+                : entry.etag();
+        return entry.size() + "@" + entry.modifiedTime() + "@" + etag;
     }
 
     /** Handles one stable file; returns whether it was routed and completed. */
@@ -324,7 +344,13 @@ public final class WebdavInboundPoller implements AutoCloseable {
                 return false;
             }
             dispatch(session, entry);
-        } catch (RuntimeException e) {
+        } catch (WebdavConnectorException e) {
+            if (e.isTransient()) {
+                // the server or the network, not the file: no attempt is counted, the poll ends, the file is retried
+                throw new ServerTrouble(e);
+            }
+            return fileFailed(entry, e);
+        } catch (RuntimeException | StackOverflowError e) {
             return fileFailed(entry, e);
         }
         pending.put(path, entry);
@@ -369,7 +395,17 @@ public final class WebdavInboundPoller implements AutoCloseable {
         return true;
     }
 
-    private boolean fileFailed(Entry entry, RuntimeException e) {
+    /** The server or the network failed while one file was handled; ends the poll, counts no attempt. */
+    private static final class ServerTrouble extends RuntimeException {
+
+        private static final long serialVersionUID = 1L;
+
+        ServerTrouble(WebdavConnectorException cause) {
+            super("server trouble", cause, false, false);
+        }
+    }
+
+    private boolean fileFailed(Entry entry, Throwable e) {
         if (e instanceof NoWaitingInstanceException) {
             parked.put(entry.path(), signature(entry));
             // not the file's fault: it stays, is offered again on every poll and never reaches maxAttempts

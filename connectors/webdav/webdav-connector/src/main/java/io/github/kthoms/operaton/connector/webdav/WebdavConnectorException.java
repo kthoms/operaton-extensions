@@ -17,6 +17,7 @@ public class WebdavConnectorException extends ConnectorException {
     private static final long serialVersionUID = 1L;
 
     private final int statusCode;
+    private final boolean transientFailure;
 
     public WebdavConnectorException(String message) {
         this(message, 0, null);
@@ -30,8 +31,26 @@ public class WebdavConnectorException extends ConnectorException {
      * @param statusCode the HTTP status the server answered with, 0 when the failure is not an HTTP answer
      */
     public WebdavConnectorException(String message, int statusCode, Throwable cause) {
+        this(message, statusCode, cause, false);
+    }
+
+    private WebdavConnectorException(String message, int statusCode, Throwable cause, boolean transientFailure) {
         super(message, cause);
         this.statusCode = statusCode;
+        this.transientFailure = transientFailure;
+    }
+
+    /** A failure of the connection itself (no answer, a timeout, a broken transport), which a retry may cure. */
+    public static WebdavConnectorException transientFailure(String message, Throwable cause) {
+        return new WebdavConnectorException(message, 0, cause, true);
+    }
+
+    /**
+     * Whether the failure is the server's or the network's and not the request's: a transport failure, a timeout or
+     * an HTTP status of 500 or more. Repeating the same request later may succeed.
+     */
+    public boolean isTransient() {
+        return transientFailure || statusCode >= 500;
     }
 
     /** The HTTP status code of the answer that caused the failure, or 0 if there was none. */

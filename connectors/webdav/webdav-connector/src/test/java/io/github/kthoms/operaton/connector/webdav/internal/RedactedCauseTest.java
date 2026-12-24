@@ -6,7 +6,10 @@ package io.github.kthoms.operaton.connector.webdav.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.kthoms.operaton.connector.webdav.WebdavConnectorException;
 import java.io.IOException;
+import java.io.InputStream;
+import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 class RedactedCauseTest {
@@ -32,5 +35,25 @@ class RedactedCauseTest {
         a.initCause(b);
 
         assertThat(new RedactedCause(a)).isNotNull();
+    }
+
+    @Test
+    void anUnreadableUploadStreamIsChainedWithoutItsMessage() {
+        InputStream broken = new InputStream() {
+            @Override
+            public int read() throws IOException {
+                throw new IOException("SECRET-STREAM-MESSAGE");
+            }
+        };
+
+        Assertions.assertThatThrownBy(() -> WebdavContent.of("webdav-put", broken, 100))
+                .isInstanceOf(WebdavConnectorException.class)
+                .satisfies(e -> {
+                    assertThat(e.getCause()).isInstanceOf(RedactedCause.class);
+                    assertThat(e.getCause().getMessage()).isEqualTo("java.io.IOException");
+                    for (Throwable t = e; t != null; t = t.getCause()) {
+                        assertThat(String.valueOf(t.getMessage())).doesNotContain("SECRET");
+                    }
+                });
     }
 }

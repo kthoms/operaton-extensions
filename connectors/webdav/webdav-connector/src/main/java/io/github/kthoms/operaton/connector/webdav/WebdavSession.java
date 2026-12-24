@@ -658,7 +658,7 @@ public final class WebdavSession {
         }
         LOG.warn(
                 "{} on server '{}': the change was confirmed with HTTP {}, which does not say whether the target was "
-                        + "created; result 'created' is left unset",
+                        + "created; result 'created' is set to null",
                 op,
                 server.name(),
                 response.status);
@@ -674,7 +674,7 @@ public final class WebdavSession {
         if (etag == null) {
             LOG.warn(
                     "{} on server '{}': the change was confirmed but its ETag header cannot be read (longer than {} "
-                            + "characters or not printable ASCII); result 'etag' is left unset",
+                            + "characters or not printable ASCII); result 'etag' is set to null",
                     op,
                     server.name(),
                     MAX_ETAG_LENGTH);
@@ -752,8 +752,8 @@ public final class WebdavSession {
     private Response send(String op, String method, URI uri, Map<String, String> headers, byte[] body, long maxBody) {
         long remaining = deadlineNanos - System.nanoTime();
         if (remaining <= 0) {
-            throw new WebdavConnectorException(
-                    op + " on server '" + server.name() + "': the operation exceeded max-call-duration");
+            throw WebdavConnectorException.transientFailure(
+                    op + " on server '" + server.name() + "': the operation exceeded max-call-duration", null);
         }
         Duration timeout =
                 Duration.ofNanos(Math.min(remaining, server.requestTimeout().toNanos()));
@@ -773,8 +773,10 @@ public final class WebdavSession {
             return new Response(response.statusCode(), response.headers(), response.body());
         } catch (TimeoutException e) {
             future.cancel(true);
-            throw new WebdavConnectorException(op + " on server '" + server.name()
-                    + "': no complete answer within request-timeout or max-call-duration");
+            throw WebdavConnectorException.transientFailure(
+                    op + " on server '" + server.name()
+                            + "': no complete answer within request-timeout or max-call-duration",
+                    null);
         } catch (InterruptedException e) {
             future.cancel(true);
             Thread.currentThread().interrupt();
@@ -787,11 +789,13 @@ public final class WebdavSession {
                         + "max-response-bytes), nothing was read beyond it");
             }
             if (cause instanceof HttpTimeoutException) {
-                throw new WebdavConnectorException(op + " on server '" + server.name()
-                        + "': no complete answer within request-timeout or max-call-duration");
+                throw WebdavConnectorException.transientFailure(
+                        op + " on server '" + server.name()
+                                + "': no complete answer within request-timeout or max-call-duration",
+                        null);
             }
             // the cause's message can carry the URL or text of the answer: only its class and stack trace are chained
-            throw new WebdavConnectorException(
+            throw WebdavConnectorException.transientFailure(
                     op + " on server '" + server.name() + "': the request failed ("
                             + (cause == null ? "unknown" : cause.getClass().getSimpleName()) + ")",
                     new RedactedCause(cause));

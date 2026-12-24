@@ -219,6 +219,27 @@ class WebdavAutoConfigurationTest {
     }
 
     @Test
+    void refusesToStartWithAProcessedDirectoryThatIsTheWatchedDirectoryOrAboveIt() {
+        for (String directory : new String[] {"/in", "/"}) {
+            String[] props = Stream.concat(
+                            Arrays.stream(server()),
+                            Stream.of(
+                                    P + "inbound.orders.directory=/in",
+                                    P + "inbound.orders.process-definition-key=order-import",
+                                    P + "inbound.orders.completion=move",
+                                    P + "inbound.orders.processed-directory=" + directory))
+                    .toArray(String[]::new);
+            runner.withPropertyValues(props)
+                    .run(
+                            context -> assertThat(context)
+                                    .hasFailed()
+                                    .getFailure()
+                                    .hasStackTraceContaining(
+                                            "'processedDirectory' must not be the watched 'directory' or a directory above it"));
+        }
+    }
+
+    @Test
     void canBeDisabled() {
         runner.withPropertyValues(P + "enabled=false")
                 .run(context -> assertThat(context).doesNotHaveBean(WebdavPlugin.class));

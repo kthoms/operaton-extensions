@@ -9,6 +9,8 @@ import io.github.kthoms.operaton.connector.webdav.WebdavServerConfig;
 import io.github.kthoms.operaton.connector.webdav.internal.NameFilters;
 import io.github.kthoms.operaton.connector.webdav.internal.WebdavPaths;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -88,7 +90,7 @@ public final class WebdavInboundSettings {
         this.failedDirectory = normalizeDirectory(b.failedDirectory, "failedDirectory");
         this.markSuffix = b.markSuffix;
         this.failedSuffix = b.failedSuffix;
-        this.ignoreSuffixes = List.copyOf(b.ignoreSuffixes);
+        this.ignoreSuffixes = Collections.unmodifiableList(new ArrayList<>(b.ignoreSuffixes));
         this.maxAttempts = b.maxAttempts;
         this.content = b.content;
         this.maxFileSize = b.maxFileSize;
@@ -126,6 +128,19 @@ public final class WebdavInboundSettings {
         }
         if (completion == Completion.MOVE && processedDirectory == null) {
             throw new WebdavConnectorException(where + "completion MOVE needs 'processedDirectory'");
+        }
+        if (processedDirectory != null && isSameOrAbove(processedDirectory, directory)) {
+            throw new WebdavConnectorException(
+                    where + "'processedDirectory' must not be the watched 'directory' or a directory above it");
+        }
+        if (failedDirectory != null && isSameOrAbove(failedDirectory, directory)) {
+            throw new WebdavConnectorException(
+                    where + "'failedDirectory' must not be the watched 'directory' or a directory above it");
+        }
+        for (String suffix : ignoreSuffixes) {
+            if (suffix == null || suffix.isBlank()) {
+                throw new WebdavConnectorException(where + "'ignoreSuffixes' must not contain a blank entry");
+            }
         }
         if (markSuffix == null || markSuffix.isBlank() || failedSuffix == null || failedSuffix.isBlank()) {
             throw new WebdavConnectorException(where + "'markSuffix' and 'failedSuffix' must not be blank");
@@ -246,6 +261,11 @@ public final class WebdavInboundSettings {
     /** The business key pattern, or {@code null} when the file name is the business key. */
     public Pattern businessKeyPattern() {
         return businessKeyPattern;
+    }
+
+    /** Whether {@code candidate} is {@code directory} or one of its ancestors (both without trailing slash). */
+    private static boolean isSameOrAbove(String candidate, String directory) {
+        return candidate.equals(directory) || candidate.equals("/") || directory.startsWith(candidate + "/");
     }
 
     private static String normalizeDirectory(String path, String parameter) {

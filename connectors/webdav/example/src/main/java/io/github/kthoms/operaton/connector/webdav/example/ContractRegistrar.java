@@ -4,6 +4,10 @@
  */
 package io.github.kthoms.operaton.connector.webdav.example;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -42,7 +46,9 @@ public class ContractRegistrar implements JavaDelegate {
         FileValue file = execution.getVariableTyped("webdavFile");
         String customer = name.group(1).toUpperCase(Locale.ROOT);
         String contractNo = customer + "-" + name.group(2) + "-" + name.group(3);
-        long size = (Long) execution.getVariable("webdavSize");
+        // the server may report no size (webdavSize is then null): the size is taken from the file itself
+        Long reported = (Long) execution.getVariable("webdavSize");
+        long size = reported != null ? reported : sizeOf(file);
         jdbc.update(
                 "INSERT INTO contracts (contract_no, customer, source_file, size_bytes) VALUES (?, ?, ?, ?) "
                         + "ON CONFLICT (contract_no) DO NOTHING",
@@ -52,5 +58,16 @@ public class ContractRegistrar implements JavaDelegate {
                 size);
         execution.setVariable("customer", customer);
         execution.setVariable("contractNo", contractNo);
+    }
+
+    private static long sizeOf(FileValue file) {
+        try (InputStream stream = file.getValue()) {
+            if (stream == null) {
+                throw new IllegalStateException("the file variable webdavFile has no content, the size is unknown");
+            }
+            return stream.transferTo(OutputStream.nullOutputStream());
+        } catch (IOException e) {
+            throw new UncheckedIOException("cannot read webdavFile to find its size", e);
+        }
     }
 }

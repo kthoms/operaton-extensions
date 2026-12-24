@@ -61,8 +61,10 @@ public record WebdavContent(byte[] bytes) {
             }
             rejectHostFile(operation, value);
         } catch (IOException e) {
-            throw new WebdavConnectorException(operation + ": cannot read the content to upload ("
-                    + e.getClass().getSimpleName() + ")");
+            throw new WebdavConnectorException(
+                    operation + ": cannot read the content to upload ("
+                            + e.getClass().getSimpleName() + ")",
+                    new RedactedCause(e));
         }
         throw new WebdavConnectorException(
                 operation + ": 'content' must be a byte[], String, InputStream or file variable");
