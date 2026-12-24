@@ -10,6 +10,7 @@ import org.camunda.bpm.engine.impl.cmmn.model.CmmnActivity;
 import org.camunda.bpm.engine.impl.cmmn.model.CmmnCaseDefinition;
 import org.camunda.bpm.engine.impl.core.instance.CoreExecution;
 import org.camunda.bpm.engine.impl.core.variable.scope.AbstractVariableScope;
+import org.camunda.bpm.engine.impl.pvm.PvmProcessDefinition;
 import org.camunda.bpm.engine.impl.pvm.runtime.PvmExecutionImpl;
 import org.camunda.bpm.engine.task.Task;
 
@@ -397,4 +398,10 @@ public abstract class CmmnExecution extends CoreExecution {
     public void triggerChildExecutionsLifecycle(List<CmmnExecution> children) {
         throw NotImplemented.of(CmmnExecution.class, "triggerChildExecutionsLifecycle");
     }
+
+    public abstract PvmExecutionImpl createSubProcessInstance(PvmProcessDefinition arg0);
+
+    public abstract PvmExecutionImpl createSubProcessInstance(PvmProcessDefinition arg0, String arg1);
+
+    public abstract PvmExecutionImpl createSubProcessInstance(PvmProcessDefinition arg0, String arg1, String arg2);
 }

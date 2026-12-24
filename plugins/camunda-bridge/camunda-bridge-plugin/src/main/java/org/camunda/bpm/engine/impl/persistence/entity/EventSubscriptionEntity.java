@@ -9,10 +9,12 @@ import java.io.Serializable;
 import java.util.Date;
 import java.util.Map;
 import java.util.Set;
+import org.camunda.bpm.engine.impl.db.DbEntity;
+import org.camunda.bpm.engine.impl.event.EventType;
 import org.camunda.bpm.engine.impl.pvm.process.ActivityImpl;
 import org.camunda.bpm.engine.runtime.EventSubscription;
 
-public class EventSubscriptionEntity implements EventSubscription, Serializable {
+public class EventSubscriptionEntity implements EventSubscription, Serializable, DbEntity {
     protected ActivityImpl activity;
 
     protected String activityId;
@@ -218,5 +220,27 @@ public class EventSubscriptionEntity implements EventSubscription, Serializable 
 
     public String toString() {
         throw NotImplemented.of(EventSubscriptionEntity.class, "toString");
+    }
+
+    public static EventSubscriptionEntity createAndInsert(
+            ExecutionEntity executionEntity, EventType eventType, ActivityImpl activity) {
+        throw NotImplemented.of(EventSubscriptionEntity.class, "createAndInsert");
+    }
+
+    public static EventSubscriptionEntity createAndInsert(
+            ExecutionEntity executionEntity, EventType eventType, ActivityImpl activity, String configuration) {
+        throw NotImplemented.of(EventSubscriptionEntity.class, "createAndInsert");
+    }
+
+    public boolean isSubscriptionForEventType(EventType eventType) {
+        throw NotImplemented.of(EventSubscriptionEntity.class, "isSubscriptionForEventType");
+    }
+
+    public EventSubscriptionEntity(EventType eventType) {
+        throw NotImplemented.of(EventSubscriptionEntity.class, "<init>");
+    }
+
+    public EventSubscriptionEntity(ExecutionEntity executionEntity, EventType eventType) {
+        throw NotImplemented.of(EventSubscriptionEntity.class, "<init>");
     }
 }

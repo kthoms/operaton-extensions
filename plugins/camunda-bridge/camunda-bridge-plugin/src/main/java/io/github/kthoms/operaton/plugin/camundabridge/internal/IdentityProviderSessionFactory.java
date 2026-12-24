@@ -45,8 +45,7 @@ public final class IdentityProviderSessionFactory
             throw Exceptions.toOperaton(foreignError);
         }
         if (foreignType == null
-                || !org.camunda.bpm.engine.impl.identity.ReadOnlyIdentityProvider.class.isAssignableFrom(
-                        foreignType)) {
+                || !org.camunda.bpm.engine.impl.identity.ReadOnlyIdentityProvider.class.isAssignableFrom(foreignType)) {
             throw new IllegalStateException("Camunda 7 bridge: the identity provider session factory " + delegate
                     + " declares the session type " + (foreignType == null ? "null" : foreignType.getName())
                     + ", not a Camunda 7 ReadOnlyIdentityProvider");

@@ -146,7 +146,8 @@ class CamundaBridgePluginTest {
                 callbackNames(org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener.class);
         bpmnCallbacks.remove("parseCompensateEventDefinition");
         assertThat(plugin.bpmnCallbacks()).isEqualTo(bpmnCallbacks);
-        // transformEventListener is declared but never reached: no event listener item handler is registered, in Camunda
+        // transformEventListener is declared but never reached: no event listener item handler is registered, in
+        // Camunda
         //  7 2.2.0's DefaultCmmnElementHandlerRegistry as in Operaton's, so an event listener plan item is skipped
         java.util.Set<String> cmmnCallbacks =
                 callbackNames(org.camunda.bpm.engine.impl.cmmn.transformer.CmmnTransformListener.class);

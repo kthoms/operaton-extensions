@@ -82,9 +82,8 @@ class EngineFacadesTest {
             // the executor runs a Camunda 7 command as an Operaton command, handing it the Camunda 7 command context
             Object operatonContext = configuration
                     .getCommandExecutorTxRequired()
-                    .execute(commandContext -> ((io.github.kthoms.operaton.plugin.camundabridge.core.Adapter<?>)
-                                    commandContext)
-                            .unwrap());
+                    .execute(commandContext ->
+                            ((io.github.kthoms.operaton.plugin.camundabridge.core.Adapter<?>) commandContext).unwrap());
             assertThat(operatonContext).isInstanceOf(org.operaton.bpm.engine.impl.interceptor.CommandContext.class);
             assertThatThrownBy(
                             () -> configuration.getCommandExecutorTxRequired().execute(commandContext -> {

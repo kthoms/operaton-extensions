@@ -296,18 +296,17 @@ class IdentityProviderBridgeTest {
         bridge.setForeignPlugins(List.of(new org.camunda.bpm.engine.impl.cfg.AbstractProcessEnginePlugin() {
             @Override
             public void preInit(org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl foreign) {
-                foreign.setIdentityProviderSessionFactory(
-                        new org.camunda.bpm.engine.impl.interceptor.SessionFactory() {
-                            @Override
-                            public Class<?> getSessionType() {
-                                return String.class;
-                            }
+                foreign.setIdentityProviderSessionFactory(new org.camunda.bpm.engine.impl.interceptor.SessionFactory() {
+                    @Override
+                    public Class<?> getSessionType() {
+                        return String.class;
+                    }
 
-                            @Override
-                            public org.camunda.bpm.engine.impl.interceptor.Session openSession() {
-                                throw new AssertionError("never opened");
-                            }
-                        });
+                    @Override
+                    public org.camunda.bpm.engine.impl.interceptor.Session openSession() {
+                        throw new AssertionError("never opened");
+                    }
+                });
             }
         }));
         StandaloneInMemProcessEngineConfiguration cfg = new StandaloneInMemProcessEngineConfiguration();
@@ -329,18 +328,17 @@ class IdentityProviderBridgeTest {
         bridge.setForeignPlugins(List.of(new org.camunda.bpm.engine.impl.cfg.AbstractProcessEnginePlugin() {
             @Override
             public void preInit(org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl foreign) {
-                foreign.setIdentityProviderSessionFactory(
-                        new org.camunda.bpm.engine.impl.interceptor.SessionFactory() {
-                            @Override
-                            public Class<?> getSessionType() {
-                                return WritableSession.class;
-                            }
+                foreign.setIdentityProviderSessionFactory(new org.camunda.bpm.engine.impl.interceptor.SessionFactory() {
+                    @Override
+                    public Class<?> getSessionType() {
+                        return WritableSession.class;
+                    }
 
-                            @Override
-                            public org.camunda.bpm.engine.impl.interceptor.Session openSession() {
-                                throw new AssertionError("never opened");
-                            }
-                        });
+                    @Override
+                    public org.camunda.bpm.engine.impl.interceptor.Session openSession() {
+                        throw new AssertionError("never opened");
+                    }
+                });
             }
         }));
         StandaloneInMemProcessEngineConfiguration cfg = new StandaloneInMemProcessEngineConfiguration();

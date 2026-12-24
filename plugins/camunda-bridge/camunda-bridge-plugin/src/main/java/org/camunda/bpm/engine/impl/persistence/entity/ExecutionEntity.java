@@ -18,6 +18,8 @@ import org.camunda.bpm.engine.impl.core.variable.scope.AbstractVariableScope;
 import org.camunda.bpm.engine.impl.core.variable.scope.VariableInstanceFactory;
 import org.camunda.bpm.engine.impl.core.variable.scope.VariableInstanceLifecycleListener;
 import org.camunda.bpm.engine.impl.core.variable.scope.VariableStore;
+import org.camunda.bpm.engine.impl.db.DbEntity;
+import org.camunda.bpm.engine.impl.pvm.PvmProcessDefinition;
 import org.camunda.bpm.engine.impl.pvm.process.ActivityImpl;
 import org.camunda.bpm.engine.impl.pvm.process.ProcessDefinitionImpl;
 import org.camunda.bpm.engine.impl.pvm.runtime.PvmExecutionImpl;
@@ -30,7 +32,7 @@ import org.camunda.bpm.model.bpmn.instance.FlowElement;
 /**
  * Not generated (hand-write them): LOG (org.camunda.bpm.engine.impl.db.EnginePersistenceLogger, static, not a compile-time constant).
  */
-public class ExecutionEntity extends PvmExecutionImpl implements Execution, ProcessInstance {
+public class ExecutionEntity extends PvmExecutionImpl implements Execution, ProcessInstance, DbEntity {
     public static final int EVENT_SUBSCRIPTIONS_STATE_BIT = 1;
 
     public static final int EXTERNAL_TASKS_BIT = 8;
@@ -646,5 +648,28 @@ public class ExecutionEntity extends PvmExecutionImpl implements Execution, Proc
 
     public AbstractVariableScope getParentVariableScope() {
         throw NotImplemented.of(ExecutionEntity.class, "getParentVariableScope");
+    }
+
+    protected transient List<ExternalTaskEntity> externalTasks;
+
+    public ExecutionEntity createSubProcessInstance(
+            PvmProcessDefinition processDefinition, String businessKey, String caseInstanceId) {
+        throw NotImplemented.of(ExecutionEntity.class, "createSubProcessInstance");
+    }
+
+    protected List<ExternalTaskEntity> getExternalTasksInternal() {
+        throw NotImplemented.of(ExecutionEntity.class, "getExternalTasksInternal");
+    }
+
+    public void addExternalTask(ExternalTaskEntity externalTask) {
+        throw NotImplemented.of(ExecutionEntity.class, "addExternalTask");
+    }
+
+    public void removeExternalTask(ExternalTaskEntity externalTask) {
+        throw NotImplemented.of(ExecutionEntity.class, "removeExternalTask");
+    }
+
+    public List<ExternalTaskEntity> getExternalTasks() {
+        throw NotImplemented.of(ExecutionEntity.class, "getExternalTasks");
     }
 }

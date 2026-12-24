@@ -130,8 +130,7 @@ final class ModelElements {
                 dom = dom.getParentElement()) {
             path.add(0, dom.getParentElement().getChildElements().indexOf(dom));
         }
-        org.camunda.bpm.model.xml.instance.DomElement dom =
-                target.getDocument().getRootElement();
+        org.camunda.bpm.model.xml.instance.DomElement dom = target.getDocument().getRootElement();
         for (int index : path) {
             dom = dom.getChildElements().get(index);
         }

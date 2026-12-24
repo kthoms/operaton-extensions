@@ -38,7 +38,9 @@ import org.objectweb.asm.tree.MethodNode;
  * whether it is static. Exempt from "the bridge has it": a Camunda member that {@code bridge-name-map.txt} records as
  * {@code OMITTED (needs <type>)} (the type is outside the bridge's closure, so no extension can name the member).
  * Exempt from "Camunda has it": a bridge member whose signature names a bridge or an Operaton type, or a constructor
- * that takes the facade marker: infrastructure that has no Camunda counterpart.
+ * that takes the facade marker, or a member whose name starts with {@code bridge} (the convention for the bridge's own
+ * members in a foreign type): infrastructure that has no Camunda counterpart. A member that Camunda's type inherits is
+ * Camunda's too (the bridge re-declares it where it cuts the hierarchy).
  */
 final class ApiComparison {
 
@@ -48,6 +50,8 @@ final class ApiComparison {
     private static final Path NAME_MAP = Path.of("..", "bridge-name-map.txt");
 
     private final Set<String> omitted = new LinkedHashSet<>();
+    /** Per type named in foreign-references.txt: the members the extensions reference ({@code name+desc}, {@code FIELD n:d}). */
+    private final java.util.Map<String, Set<String>> referenced = new java.util.TreeMap<>();
     private final List<JarFile> jars = new ArrayList<>();
 
     ApiComparison() throws IOException {
@@ -60,6 +64,23 @@ final class ApiComparison {
         }
         if (jars.isEmpty()) {
             throw new IllegalStateException("no camunda-*.jar in " + INPUT.toAbsolutePath());
+        }
+        for (String line : Files.readAllLines(Path.of("..", "foreign-references.txt"), StandardCharsets.UTF_8)) {
+            String entry = line.strip();
+            if (entry.isEmpty() || entry.startsWith("#")) {
+                continue;
+            }
+            int space = entry.indexOf(' ');
+            if (space > 0) {
+                entry = entry.substring(0, space); // a trailing marker such as "override"
+            }
+            int hash = entry.indexOf('#');
+            String owner = hash < 0 ? entry : entry.substring(0, hash);
+            Set<String> members = referenced.computeIfAbsent(owner, k -> new TreeSet<>());
+            if (hash >= 0) {
+                String member = entry.substring(hash + 1);
+                members.add(member.startsWith("FIELD ") ? member : member);
+            }
         }
         for (String line : Files.readAllLines(NAME_MAP, StandardCharsets.UTF_8)) {
             int arrow = line.indexOf(" -> OMITTED (needs ");
@@ -185,11 +206,79 @@ final class ApiComparison {
         inherited(bridge, ApiComparison.this::bridgeQuietly).forEach(m -> have.add(m.key() + "|" + m.isStatic()));
         List<String> missing = new ArrayList<>();
         for (Member m : members(foreign)) {
-            if (!have.contains(m.key() + "|" + m.isStatic()) && !omitted.contains(m.display())) {
+            if (!have.contains(m.key() + "|" + m.isStatic()) && !omitted.contains(m.display()) && required(foreign, m)) {
                 missing.add(m.display() + (m.isStatic() ? " [static]" : ""));
             }
         }
         return missing;
+    }
+
+    /**
+     * Whether the bridge type must have the Camunda member, by the rule the generator writes the skeletons with: a
+     * member an extension references (foreign-references.txt) always; every other member only when the type itself is
+     * named there (the generator's "referenced" level) and the member's signature uses only types the bridge has
+     * (the JDK, the bridge's own foreign types and the standalone libraries). A hand-written type that no extension
+     * names is declared with the members it needs for its subtypes and callers, no more.
+     */
+    private boolean required(ClassNode foreign, Member m) {
+        Set<String> refs = referenced.get(dotted(foreign.name));
+        if (refs == null) {
+            return false;
+        }
+        String key = m.key().startsWith("FIELD ") ? "FIELD " + m.key().substring(6) : m.key();
+        if (refs.contains(key.startsWith("FIELD ") ? key : key)) {
+            return true;
+        }
+        String desc = m.key().startsWith("FIELD ")
+                ? m.key().substring(m.key().indexOf(':') + 1)
+                : m.key().substring(m.key().indexOf('('));
+        return usesOnlyKnownTypes(desc);
+    }
+
+    private boolean usesOnlyKnownTypes(String desc) {
+        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("L([^;<]+);").matcher(desc);
+        while (matcher.find()) {
+            String internal = matcher.group(1);
+            if (internal.startsWith("java/") || internal.startsWith("javax/") || internal.startsWith("jakarta/")) {
+                continue;
+            }
+            if (!knownType(internal)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private final java.util.Map<String, Boolean> known = new java.util.HashMap<>();
+
+    private boolean knownType(String internal) {
+        return known.computeIfAbsent(internal, name -> {
+            try {
+                if (name.startsWith("org/camunda/") && bridgeQuietly(name) != null) {
+                    return true;
+                }
+                // a standalone library the bridge leaves on the class path as released (not the engine API itself)
+                return name.startsWith("org/camunda/")
+                        && foreignQuietly(name) != null
+                        && !isEngineJarType(name);
+            } catch (RuntimeException e) {
+                throw new IllegalStateException("cannot resolve " + name, e);
+            }
+        });
+    }
+
+    private boolean isEngineJarType(String internal) {
+        String entry = internal + ".class";
+        for (JarFile jar : jars) {
+            if (jar.getEntry(entry) != null) {
+                String file = new java.io.File(jar.getName()).getName();
+                return file.equals("camunda-engine.jar")
+                        || file.equals("camunda-engine-dmn.jar")
+                        || file.equals("camunda-engine-feel-api.jar")
+                        || file.equals("camunda-bpm-junit5.jar");
+            }
+        }
+        return false;
     }
 
     /** The bridge members of the type that Camunda lacks and that are not bridge infrastructure. */
@@ -253,6 +342,9 @@ final class ApiComparison {
     }
 
     private static boolean infrastructure(Member m) {
+        if (m.key().startsWith("FIELD bridge") || m.key().startsWith("bridge")) {
+            return true; // the naming convention of the bridge's own members in a foreign type
+        }
         String desc = m.key().startsWith("FIELD ")
                 ? m.key().substring(m.key().indexOf(':') + 1)
                 : m.key().substring(m.key().indexOf('('));

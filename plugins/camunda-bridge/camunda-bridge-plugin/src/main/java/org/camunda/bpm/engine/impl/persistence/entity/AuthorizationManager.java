@@ -14,7 +14,10 @@ import org.camunda.bpm.engine.authorization.Resource;
 import org.camunda.bpm.engine.authorization.Resources;
 import org.camunda.bpm.engine.impl.AbstractQuery;
 import org.camunda.bpm.engine.impl.ProcessDefinitionQueryImpl;
+import org.camunda.bpm.engine.impl.db.DbEntity;
+import org.camunda.bpm.engine.impl.db.ListQueryParameterObject;
 import org.camunda.bpm.engine.impl.identity.Authentication;
+import org.camunda.bpm.engine.impl.persistence.AbstractManager;
 
 /**
  * Not generated (hand-write them): EMPTY_LIST (java.util.List, static, not a compile-time constant), LOG (org.camunda.bpm.engine.impl.db.EnginePersistenceLogger, static, not a compile-time constant).
@@ -25,7 +28,7 @@ import org.camunda.bpm.engine.impl.identity.Authentication;
  * {@code NotImplemented}). Backed: {@code isAuthorized(Permission, Resource, String)}; every other member throws
  * {@code NotImplemented}.
  */
-public class AuthorizationManager {
+public class AuthorizationManager extends AbstractManager {
     protected Set<String> availableAuthorizedGroupIds;
 
     protected Boolean isRevokeAuthCheckUsed;
@@ -121,10 +124,6 @@ public class AuthorizationManager {
         throw NotImplemented.of(AuthorizationManager.class, "getAllGroups");
     }
 
-    protected int getAuthGroupFilterThreshold() {
-        throw NotImplemented.of(AuthorizationManager.class, "getAuthGroupFilterThreshold");
-    }
-
     protected boolean isAuthCheckExecuted() {
         throw NotImplemented.of(AuthorizationManager.class, "isAuthCheckExecuted");
     }
@@ -164,5 +163,29 @@ public class AuthorizationManager {
 
     public void validateResourceCompatibility(AuthorizationEntity authorization) {
         throw NotImplemented.of(AuthorizationManager.class, "validateResourceCompatibility");
+    }
+
+    public void insert(DbEntity authorization) {
+        throw NotImplemented.of(AuthorizationManager.class, "insert");
+    }
+
+    public void delete(DbEntity authorization) {
+        throw NotImplemented.of(AuthorizationManager.class, "delete");
+    }
+
+    public void configureQuery(ListQueryParameterObject query) {
+        throw NotImplemented.of(AuthorizationManager.class, "configureQuery");
+    }
+
+    public void configureQueryHistoricFinishedInstanceReport(ListQueryParameterObject query, Resource resource) {
+        throw NotImplemented.of(AuthorizationManager.class, "configureQueryHistoricFinishedInstanceReport");
+    }
+
+    public void configureConditionalEventSubscriptionQuery(ListQueryParameterObject query) {
+        throw NotImplemented.of(AuthorizationManager.class, "configureConditionalEventSubscriptionQuery");
+    }
+
+    public void configureExternalTaskFetch(ListQueryParameterObject parameter) {
+        throw NotImplemented.of(AuthorizationManager.class, "configureExternalTaskFetch");
     }
 }

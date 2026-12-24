@@ -36,12 +36,18 @@ import org.camunda.bpm.engine.RuntimeService;
 import org.camunda.bpm.engine.TaskService;
 import org.camunda.bpm.engine.authorization.Permission;
 import org.camunda.bpm.engine.impl.ProcessEngineImpl;
+import org.camunda.bpm.engine.impl.batch.BatchJobHandler;
 import org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener;
 import org.camunda.bpm.engine.impl.cfg.bridge.ProcessEngineConfigurationImplFacade;
 import org.camunda.bpm.engine.impl.cmmn.transformer.CmmnTransformListener;
+import org.camunda.bpm.engine.impl.db.sql.DbSqlSessionFactory;
+import org.camunda.bpm.engine.impl.el.ExpressionManager;
 import org.camunda.bpm.engine.impl.event.EventHandler;
+import org.camunda.bpm.engine.impl.history.HistoryLevel;
 import org.camunda.bpm.engine.impl.interceptor.CommandExecutor;
 import org.camunda.bpm.engine.impl.interceptor.SessionFactory;
+import org.camunda.bpm.engine.impl.jobexecutor.JobHandler;
+import org.camunda.bpm.engine.impl.persistence.deploy.cache.DeploymentCache;
 import org.camunda.bpm.engine.repository.DeploymentHandlerFactory;
 
 /**
@@ -61,8 +67,6 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
     public static final String DEFAULT_WS_SYNC_FACTORY =
             "org.camunda.bpm.engine.impl.webservice.CxfWebServiceClientFactory";
 
-    protected static final String MARIA_DB_PRODUCT_NAME = "MariaDB";
-
     protected static final String MY_SQL_PRODUCT_NAME = "MySQL";
 
     protected static final String POSTGRES_DB_PRODUCT_NAME = "PostgreSQL";
@@ -74,8 +78,6 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
     protected List<String> adminUsers;
 
     protected ArtifactFactory artifactFactory;
-
-    protected int authGroupFilterThreshold;
 
     protected AuthorizationService authorizationService;
 
@@ -96,8 +98,6 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
     protected int cacheCapacity;
 
     protected CaseService caseService;
-
-    protected boolean checkVariableTaskId;
 
     protected boolean cmmnEnabled;
 
@@ -302,8 +302,6 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
     protected int loginMaxAttempts;
 
     protected ManagementService managementService;
-
-    protected boolean modelerEnabled;
 
     protected String mondayHistoryCleanupBatchWindowEndTime;
 
@@ -702,10 +700,6 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
         return Bridge.toForeign(engine, ProcessEngine.class);
     }
 
-    protected String checkForMariaDb(DatabaseMetaData databaseMetaData, String databaseName) {
-        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "checkForMariaDb");
-    }
-
     protected void checkTransactionIsolationLevel() {
         throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "checkTransactionIsolationLevel");
     }
@@ -734,10 +728,6 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
 
     public ArtifactFactory getArtifactFactory() {
         throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getArtifactFactory");
-    }
-
-    public int getAuthGroupFilterThreshold() {
-        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getAuthGroupFilterThreshold");
     }
 
     public AuthorizationService getAuthorizationService() {
@@ -785,10 +775,6 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
 
     public CommandExecutor getCommandExecutorTxRequiresNew() {
         throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getCommandExecutorTxRequiresNew");
-    }
-
-    public String getCronType() {
-        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getCronType");
     }
 
     protected Integer getCurrentTransactionIsolationLevel() {
@@ -1582,10 +1568,6 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
         throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "isBpmnStacktraceVerbose");
     }
 
-    public boolean isCheckVariableTaskId() {
-        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "isCheckVariableTaskId");
-    }
-
     public boolean isCmmnEnabled() {
         throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "isCmmnEnabled");
     }
@@ -1745,10 +1727,6 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
         throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "isMetricsEnabled");
     }
 
-    public boolean isModelerEnabled() {
-        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "isModelerEnabled");
-    }
-
     public boolean isReevaluateTimeCycleWhenDue() {
         throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "isReevaluateTimeCycleWhenDue");
     }
@@ -1759,10 +1737,6 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
 
     public boolean isStandaloneTasksEnabled() {
         throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "isStandaloneTasksEnabled");
-    }
-
-    public boolean isSupportLegacyQuartzSyntax() {
-        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "isSupportLegacyQuartzSyntax");
     }
 
     public boolean isTaskMetricsEnabled() {
@@ -1795,10 +1769,6 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
 
     public ProcessEngineConfiguration setArtifactFactory(ArtifactFactory artifactFactory) {
         throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setArtifactFactory");
-    }
-
-    public ProcessEngineConfiguration setAuthGroupFilterThreshold(int authGroupFilterThreshold) {
-        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setAuthGroupFilterThreshold");
     }
 
     public void setAuthorizationService(AuthorizationService authorizationService) {
@@ -1845,10 +1815,6 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
         throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCaseService");
     }
 
-    public ProcessEngineConfigurationImpl setCheckVariableTaskId(boolean checkVariableTaskId) {
-        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCheckVariableTaskId");
-    }
-
     public ProcessEngineConfigurationImpl setClassLoader(ClassLoader classLoader) {
         throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setClassLoader");
     }
@@ -1881,10 +1847,6 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
 
     public ProcessEngineConfiguration setCreateDiagramOnDeploy(boolean createDiagramOnDeploy) {
         throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCreateDiagramOnDeploy");
-    }
-
-    public void setCronType(String cronType) {
-        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCronType");
     }
 
     public void setCustomEventHandlers(List<EventHandler> customEventHandlers) {
@@ -2453,10 +2415,6 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
         throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setMetricsEnabled");
     }
 
-    public void setModelerEnabled(boolean modelerEnabled) {
-        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setModelerEnabled");
-    }
-
     public void setMondayHistoryCleanupBatchWindowEndTime(String mondayHistoryCleanupBatchWindowEndTime) {
         throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setMondayHistoryCleanupBatchWindowEndTime");
     }
@@ -2568,10 +2526,6 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
         throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setSundayHistoryCleanupBatchWindowStartTime");
     }
 
-    public void setSupportLegacyQuartzSyntax(boolean supportLegacyQuartzSyntax) {
-        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setSupportLegacyQuartzSyntax");
-    }
-
     public ProcessEngineConfigurationImpl setTaskMetricsEnabled(boolean isTaskMetricsEnabled) {
         throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setTaskMetricsEnabled");
     }
@@ -2622,5 +2576,105 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
 
     public ProcessEngineConfigurationImpl setWsSyncFactoryClassName(String wsSyncFactoryClassName) {
         throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setWsSyncFactoryClassName");
+    }
+
+    protected DbSqlSessionFactory dbSqlSessionFactory;
+
+    protected DeploymentCache deploymentCache;
+
+    protected List<JobHandler> customJobHandlers;
+
+    protected Map<String, JobHandler> jobHandlers;
+
+    protected Map<String, BatchJobHandler<?>> batchHandlers;
+
+    protected List<BatchJobHandler<?>> customBatchJobHandlers;
+
+    protected ExpressionManager expressionManager;
+
+    protected HistoryLevel historyLevel;
+
+    protected List<HistoryLevel> historyLevels;
+
+    protected List<HistoryLevel> customHistoryLevels;
+
+    public HistoryLevel getHistoryLevel() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getHistoryLevel");
+    }
+
+    public void setHistoryLevel(HistoryLevel historyLevel) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setHistoryLevel");
+    }
+
+    public HistoryLevel getDefaultHistoryLevel() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getDefaultHistoryLevel");
+    }
+
+    public ExpressionManager getExpressionManager() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getExpressionManager");
+    }
+
+    public ProcessEngineConfigurationImpl setExpressionManager(ExpressionManager expressionManager) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setExpressionManager");
+    }
+
+    public Map<String, JobHandler> getJobHandlers() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getJobHandlers");
+    }
+
+    public ProcessEngineConfigurationImpl setJobHandlers(Map<String, JobHandler> jobHandlers) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setJobHandlers");
+    }
+
+    public DbSqlSessionFactory getDbSqlSessionFactory() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getDbSqlSessionFactory");
+    }
+
+    public ProcessEngineConfigurationImpl setDbSqlSessionFactory(DbSqlSessionFactory dbSqlSessionFactory) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setDbSqlSessionFactory");
+    }
+
+    public List<JobHandler> getCustomJobHandlers() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getCustomJobHandlers");
+    }
+
+    public ProcessEngineConfigurationImpl setCustomJobHandlers(List<JobHandler> customJobHandlers) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCustomJobHandlers");
+    }
+
+    public DeploymentCache getDeploymentCache() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getDeploymentCache");
+    }
+
+    public void setDeploymentCache(DeploymentCache deploymentCache) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setDeploymentCache");
+    }
+
+    public Map<String, BatchJobHandler<?>> getBatchHandlers() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getBatchHandlers");
+    }
+
+    public void setBatchHandlers(Map<String, BatchJobHandler<?>> batchHandlers) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setBatchHandlers");
+    }
+
+    public List<BatchJobHandler<?>> getCustomBatchJobHandlers() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getCustomBatchJobHandlers");
+    }
+
+    public void setCustomBatchJobHandlers(List<BatchJobHandler<?>> customBatchJobHandlers) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCustomBatchJobHandlers");
+    }
+
+    public ProcessEngineConfigurationImpl setCustomHistoryLevels(List<HistoryLevel> customHistoryLevels) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCustomHistoryLevels");
+    }
+
+    public List<HistoryLevel> getHistoryLevels() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getHistoryLevels");
+    }
+
+    public List<HistoryLevel> getCustomHistoryLevels() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getCustomHistoryLevels");
     }
 }

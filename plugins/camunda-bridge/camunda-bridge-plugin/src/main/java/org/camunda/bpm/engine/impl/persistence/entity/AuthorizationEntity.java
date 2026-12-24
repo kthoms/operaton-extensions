@@ -14,6 +14,7 @@ import java.util.Set;
 import org.camunda.bpm.engine.authorization.Authorization;
 import org.camunda.bpm.engine.authorization.Permission;
 import org.camunda.bpm.engine.authorization.Resource;
+import org.camunda.bpm.engine.impl.db.DbEntity;
 
 /**
  * Not generated (hand-write them): LOG (org.camunda.bpm.engine.impl.db.EnginePersistenceLogger, static, not a compile-time constant).
@@ -33,7 +34,8 @@ import org.camunda.bpm.engine.authorization.Resource;
 public class AuthorizationEntity
         implements Authorization,
                 Serializable,
-                Adapter<org.operaton.bpm.engine.impl.persistence.entity.AuthorizationEntity> {
+                Adapter<org.operaton.bpm.engine.impl.persistence.entity.AuthorizationEntity>,
+                DbEntity {
     private static final long serialVersionUID = 1L;
 
     private final org.operaton.bpm.engine.impl.persistence.entity.AuthorizationEntity delegate;

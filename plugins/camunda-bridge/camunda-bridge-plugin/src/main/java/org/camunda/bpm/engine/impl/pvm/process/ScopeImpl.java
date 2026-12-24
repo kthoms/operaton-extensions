@@ -31,6 +31,7 @@ public abstract class ScopeImpl extends CoreActivity {
     }
 
     public ScopeImpl(String id, ProcessDefinitionImpl processDefinition) {
+        super(FacadeConstruction.INSTANCE);
         throw NotImplemented.of(ScopeImpl.class, "<init>");
     }
 

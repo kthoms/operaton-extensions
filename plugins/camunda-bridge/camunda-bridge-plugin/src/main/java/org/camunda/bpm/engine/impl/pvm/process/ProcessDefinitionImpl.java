@@ -7,9 +7,13 @@ import io.github.kthoms.operaton.plugin.camundabridge.core.FacadeConstruction;
 import io.github.kthoms.operaton.plugin.camundabridge.core.NotImplemented;
 import java.util.List;
 import java.util.Map;
+import org.camunda.bpm.engine.delegate.BaseDelegateExecution;
+import org.camunda.bpm.engine.impl.core.delegate.CoreActivityBehavior;
+import org.camunda.bpm.engine.impl.pvm.PvmProcessDefinition;
+import org.camunda.bpm.engine.impl.pvm.PvmProcessInstance;
 import org.camunda.bpm.engine.impl.pvm.runtime.PvmExecutionImpl;
 
-public class ProcessDefinitionImpl extends ScopeImpl {
+public class ProcessDefinitionImpl extends ScopeImpl implements PvmProcessDefinition {
     protected String description;
 
     protected ActivityImpl initial;
@@ -85,5 +89,33 @@ public class ProcessDefinitionImpl extends ScopeImpl {
 
     private static <T> T bridgeNotImplemented(String member) {
         throw NotImplemented.of(ProcessDefinitionImpl.class, member);
+    }
+
+    public PvmProcessInstance createProcessInstance() {
+        throw NotImplemented.of(ProcessDefinitionImpl.class, "createProcessInstance");
+    }
+
+    public PvmProcessInstance createProcessInstance(String businessKey) {
+        throw NotImplemented.of(ProcessDefinitionImpl.class, "createProcessInstance");
+    }
+
+    public PvmProcessInstance createProcessInstance(String businessKey, String caseInstanceId) {
+        throw NotImplemented.of(ProcessDefinitionImpl.class, "createProcessInstance");
+    }
+
+    public PvmProcessInstance createProcessInstance(String businessKey, ActivityImpl initial) {
+        throw NotImplemented.of(ProcessDefinitionImpl.class, "createProcessInstance");
+    }
+
+    public PvmProcessInstance createProcessInstance(String businessKey, String caseInstanceId, ActivityImpl initial) {
+        throw NotImplemented.of(ProcessDefinitionImpl.class, "createProcessInstance");
+    }
+
+    public PvmProcessInstance createProcessInstanceForInitial(ActivityImpl initial) {
+        throw NotImplemented.of(ProcessDefinitionImpl.class, "createProcessInstanceForInitial");
+    }
+
+    public CoreActivityBehavior<? extends BaseDelegateExecution> getActivityBehavior() {
+        throw NotImplemented.of(ProcessDefinitionImpl.class, "getActivityBehavior");
     }
 }

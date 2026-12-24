@@ -9,6 +9,7 @@ import io.github.kthoms.operaton.plugin.camundabridge.core.NotImplemented;
 import java.io.Serializable;
 import java.util.Date;
 import org.camunda.bpm.engine.identity.User;
+import org.camunda.bpm.engine.impl.db.DbEntity;
 
 /**
  * Camunda 7's user entity, for an identity provider that builds its users ({@code new UserEntity()}): an instance holds
@@ -21,7 +22,7 @@ import org.camunda.bpm.engine.identity.User;
  * fields.
  */
 public class UserEntity
-        implements User, Serializable, Adapter<org.operaton.bpm.engine.impl.persistence.entity.UserEntity> {
+        implements User, Serializable, Adapter<org.operaton.bpm.engine.impl.persistence.entity.UserEntity>, DbEntity {
     private static final long serialVersionUID = 1L;
 
     private final org.operaton.bpm.engine.impl.persistence.entity.UserEntity delegate;

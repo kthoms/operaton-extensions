@@ -6,8 +6,10 @@ package org.camunda.bpm.engine.impl.pvm.runtime;
 import io.github.kthoms.operaton.plugin.camundabridge.core.FacadeConstruction;
 import io.github.kthoms.operaton.plugin.camundabridge.core.NotImplemented;
 import org.camunda.bpm.engine.impl.core.instance.CoreExecution;
+import org.camunda.bpm.engine.impl.pvm.PvmProcessInstance;
+import org.camunda.bpm.engine.impl.pvm.delegate.ActivityExecution;
 
-public abstract class PvmExecutionImpl extends CoreExecution {
+public abstract class PvmExecutionImpl extends CoreExecution implements ActivityExecution, PvmProcessInstance {
     protected PvmExecutionImpl() {
         throw NotImplemented.of(PvmExecutionImpl.class, "<init>");
     }

@@ -8,6 +8,7 @@ import io.github.kthoms.operaton.plugin.camundabridge.core.NotImplemented;
 import java.util.List;
 import org.camunda.bpm.engine.delegate.ExecutionListener;
 import org.camunda.bpm.engine.impl.core.model.CoreModelElement;
+import org.camunda.bpm.engine.impl.pvm.PvmProcessDefinition;
 
 public class TransitionImpl extends CoreModelElement {
     protected ActivityImpl destination;
@@ -69,5 +70,9 @@ public class TransitionImpl extends CoreModelElement {
 
     private static <T> T bridgeNotImplemented(String member) {
         throw NotImplemented.of(TransitionImpl.class, member);
+    }
+
+    public PvmProcessDefinition getProcessDefinition() {
+        throw NotImplemented.of(TransitionImpl.class, "getProcessDefinition");
     }
 }

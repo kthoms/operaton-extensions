@@ -22,10 +22,6 @@ public class VariableDeclaration implements Serializable {
         java.util.Objects.requireNonNull(facadeConstruction, "facadeConstruction");
     }
 
-    protected VariableDeclaration() {
-        throw NotImplemented.of(VariableDeclaration.class, "<init>");
-    }
-
     public String getName() {
         throw NotImplemented.of(VariableDeclaration.class, "getName");
     }

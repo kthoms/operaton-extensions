@@ -41,7 +41,6 @@ import org.junit.runners.model.Statement;
  * bridge), {@code setHistoricDataService} and the {@code protected} extension points of the original.
  */
 public class ProcessEngineRule extends TestWatcher implements ProcessEngineServices {
-
     protected String configurationResource;
     protected String deploymentId;
     protected List<String> additionalDeployments = new ArrayList<>();

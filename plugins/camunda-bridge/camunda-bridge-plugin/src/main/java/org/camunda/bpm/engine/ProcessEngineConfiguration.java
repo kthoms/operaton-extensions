@@ -177,10 +177,6 @@ public abstract class ProcessEngineConfiguration {
 
     protected boolean transactionsExternallyManaged;
 
-    protected boolean useCamundaNamespaceInReflection;
-
-    protected boolean useCamundaNamespaceInScripting;
-
     protected boolean useTLS;
 
     protected String userResourceWhitelistPattern;
@@ -500,14 +496,6 @@ public abstract class ProcessEngineConfiguration {
         throw NotImplemented.of(ProcessEngineConfiguration.class, "isTransactionsExternallyManaged");
     }
 
-    public boolean isUseCamundaNamespaceInReflection() {
-        throw NotImplemented.of(ProcessEngineConfiguration.class, "isUseCamundaNamespaceInReflection");
-    }
-
-    public boolean isUseCamundaNamespaceInScripting() {
-        throw NotImplemented.of(ProcessEngineConfiguration.class, "isUseCamundaNamespaceInScripting");
-    }
-
     public void setAuthorizationCheckRevokes(String authorizationCheckRevokes) {
         throw NotImplemented.of(ProcessEngineConfiguration.class, "setAuthorizationCheckRevokes");
     }
@@ -769,14 +757,6 @@ public abstract class ProcessEngineConfiguration {
 
     public ProcessEngineConfiguration setTransactionsExternallyManaged(boolean transactionsExternallyManaged) {
         throw NotImplemented.of(ProcessEngineConfiguration.class, "setTransactionsExternallyManaged");
-    }
-
-    public void setUseCamundaNamespaceInReflection(boolean useCamundaNamespaceInReflection) {
-        throw NotImplemented.of(ProcessEngineConfiguration.class, "setUseCamundaNamespaceInReflection");
-    }
-
-    public void setUseCamundaNamespaceInScripting(boolean useCamundaNamespaceInScripting) {
-        throw NotImplemented.of(ProcessEngineConfiguration.class, "setUseCamundaNamespaceInScripting");
     }
 
     public void setUserResourceWhitelistPattern(String userResourceWhitelistPattern) {

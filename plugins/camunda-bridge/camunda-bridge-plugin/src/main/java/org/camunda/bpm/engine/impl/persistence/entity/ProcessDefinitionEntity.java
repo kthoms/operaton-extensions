@@ -8,6 +8,7 @@ import io.github.kthoms.operaton.plugin.camundabridge.core.NotImplemented;
 import java.util.Map;
 import java.util.Set;
 import org.camunda.bpm.engine.delegate.Expression;
+import org.camunda.bpm.engine.impl.db.DbEntity;
 import org.camunda.bpm.engine.impl.pvm.process.ActivityImpl;
 import org.camunda.bpm.engine.impl.pvm.process.ProcessDefinitionImpl;
 import org.camunda.bpm.engine.impl.pvm.runtime.PvmExecutionImpl;
@@ -17,7 +18,7 @@ import org.camunda.bpm.engine.repository.ProcessDefinition;
 /**
  * Not generated (hand-write them): LOG (org.camunda.bpm.engine.impl.db.EnginePersistenceLogger, static, not a compile-time constant).
  */
-public class ProcessDefinitionEntity extends ProcessDefinitionImpl implements ProcessDefinition {
+public class ProcessDefinitionEntity extends ProcessDefinitionImpl implements ProcessDefinition, DbEntity {
     protected Set<Expression> candidateStarterGroupIdExpressions;
 
     protected Set<Expression> candidateStarterUserIdExpressions;

@@ -12,10 +12,14 @@ import java.util.concurrent.Callable;
 import org.camunda.bpm.application.ProcessApplicationReference;
 import org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.camunda.bpm.engine.impl.cmmn.entity.runtime.CaseExecutionEntity;
+import org.camunda.bpm.engine.impl.db.entitymanager.DbEntityManager;
 import org.camunda.bpm.engine.impl.identity.Authentication;
 import org.camunda.bpm.engine.impl.identity.ReadOnlyIdentityProvider;
 import org.camunda.bpm.engine.impl.persistence.entity.AuthorizationManager;
+import org.camunda.bpm.engine.impl.persistence.entity.BatchManager;
+import org.camunda.bpm.engine.impl.persistence.entity.ByteArrayManager;
 import org.camunda.bpm.engine.impl.persistence.entity.JobEntity;
+import org.camunda.bpm.engine.impl.persistence.entity.JobManager;
 
 /**
  * The Camunda 7 view of the command context Operaton runs a command in: an instance is always the bridge's
@@ -211,5 +215,21 @@ public class CommandContext {
 
     protected boolean shouldLogInfo(Throwable exception) {
         throw NotImplemented.of(CommandContext.class, "shouldLogInfo");
+    }
+
+    public DbEntityManager getDbEntityManager() {
+        throw NotImplemented.of(CommandContext.class, "getDbEntityManager");
+    }
+
+    public ByteArrayManager getByteArrayManager() {
+        throw NotImplemented.of(CommandContext.class, "getByteArrayManager");
+    }
+
+    public JobManager getJobManager() {
+        throw NotImplemented.of(CommandContext.class, "getJobManager");
+    }
+
+    public BatchManager getBatchManager() {
+        throw NotImplemented.of(CommandContext.class, "getBatchManager");
     }
 }

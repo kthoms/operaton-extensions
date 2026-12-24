@@ -7,7 +7,6 @@ import io.github.kthoms.operaton.plugin.camundabridge.core.FacadeConstruction;
 import io.github.kthoms.operaton.plugin.camundabridge.core.NotImplemented;
 
 public abstract class CoreActivity extends CoreModelElement {
-
     /**
      * The constructor of the bridge facades ({@code ActivityImplFacade}, {@code CmmnActivityFacade},
      * {@code CmmnCaseDefinitionFacade}, {@code ProcessDefinitionEntityFacade}): the fields stay unset, the facade
@@ -15,11 +14,6 @@ public abstract class CoreActivity extends CoreModelElement {
      */
     protected CoreActivity(FacadeConstruction facadeConstruction) {
         super(facadeConstruction);
-    }
-
-    protected CoreActivity() {
-        super((String) bridgeNotImplemented("<init>"));
-        throw NotImplemented.of(CoreActivity.class, "<init>");
     }
 
     private static <T> T bridgeNotImplemented(String member) {

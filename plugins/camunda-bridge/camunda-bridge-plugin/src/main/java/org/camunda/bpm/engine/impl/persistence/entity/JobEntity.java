@@ -9,11 +9,14 @@ import java.io.Serializable;
 import java.util.Date;
 import java.util.Map;
 import java.util.Set;
+import org.camunda.bpm.engine.impl.db.DbEntity;
 import org.camunda.bpm.engine.impl.interceptor.CommandContext;
+import org.camunda.bpm.engine.impl.jobexecutor.JobHandler;
+import org.camunda.bpm.engine.impl.jobexecutor.JobHandlerConfiguration;
 import org.camunda.bpm.engine.management.JobDefinition;
 import org.camunda.bpm.engine.runtime.Job;
 
-public abstract class JobEntity extends AcquirableJobEntity implements Serializable, Job {
+public abstract class JobEntity extends AcquirableJobEntity implements Serializable, Job, DbEntity {
     public static final int DEFAULT_RETRIES = 3;
 
     protected String activityId;
@@ -358,5 +361,23 @@ public abstract class JobEntity extends AcquirableJobEntity implements Serializa
 
     public void unlock() {
         throw NotImplemented.of(JobEntity.class, "unlock");
+    }
+
+    protected ByteArrayEntity exceptionByteArray;
+
+    protected JobHandler getJobHandler() {
+        throw NotImplemented.of(JobEntity.class, "getJobHandler");
+    }
+
+    public JobHandlerConfiguration getJobHandlerConfiguration() {
+        throw NotImplemented.of(JobEntity.class, "getJobHandlerConfiguration");
+    }
+
+    public void setJobHandlerConfiguration(JobHandlerConfiguration configuration) {
+        throw NotImplemented.of(JobEntity.class, "setJobHandlerConfiguration");
+    }
+
+    protected ByteArrayEntity getExceptionByteArray() {
+        throw NotImplemented.of(JobEntity.class, "getExceptionByteArray");
     }
 }

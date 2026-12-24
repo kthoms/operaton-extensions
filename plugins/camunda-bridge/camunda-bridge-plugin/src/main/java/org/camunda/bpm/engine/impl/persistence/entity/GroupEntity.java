@@ -8,6 +8,7 @@ import io.github.kthoms.operaton.plugin.camundabridge.core.Exceptions;
 import io.github.kthoms.operaton.plugin.camundabridge.core.NotImplemented;
 import java.io.Serializable;
 import org.camunda.bpm.engine.identity.Group;
+import org.camunda.bpm.engine.impl.db.DbEntity;
 
 /**
  * Camunda 7's group entity, for an identity provider that builds its groups ({@code new GroupEntity()}): an instance
@@ -20,7 +21,7 @@ import org.camunda.bpm.engine.identity.Group;
  * fields.
  */
 public class GroupEntity
-        implements Group, Serializable, Adapter<org.operaton.bpm.engine.impl.persistence.entity.GroupEntity> {
+        implements Group, Serializable, Adapter<org.operaton.bpm.engine.impl.persistence.entity.GroupEntity>, DbEntity {
     private static final long serialVersionUID = 1L;
 
     private final org.operaton.bpm.engine.impl.persistence.entity.GroupEntity delegate;
