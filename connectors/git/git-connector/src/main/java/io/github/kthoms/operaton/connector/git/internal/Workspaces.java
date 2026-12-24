@@ -193,8 +193,13 @@ public final class Workspaces implements AutoCloseable {
             throw new GitConnectorException(
                     "parameter 'workspace' is not a workspace id as returned by git-clone (ws- and 32 hex digits)");
         }
-        if (!Files.isDirectory(root.resolve(id), LinkOption.NOFOLLOW_LINKS)) {
+        Path dir = root.resolve(id);
+        if (!Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)) {
             return Optional.empty();
+        }
+        if (!Files.exists(dir.resolve(MARKER), LinkOption.NOFOLLOW_LINKS)) {
+            // a removal that was interrupted: the marker is removed last, so what is left can be removed again
+            return Optional.of(new Workspace(id, dir, ""));
         }
         return Optional.of(open(id));
     }
@@ -299,8 +304,11 @@ public final class Workspaces implements AutoCloseable {
         }
         try {
             Path marker = dir.resolve(MARKER);
-            FileTime used = Files.exists(marker) ? Files.getLastModifiedTime(marker) : Files.getLastModifiedTime(dir);
-            if (used.toInstant().isBefore(limit)) {
+            // a directory without marker is a partly removed workspace (create and sweep are synchronized, and the
+            // marker is removed last): it is expired whatever its age
+            boolean expired = !Files.exists(marker, LinkOption.NOFOLLOW_LINKS)
+                    || Files.getLastModifiedTime(marker).toInstant().isBefore(limit);
+            if (expired) {
                 try {
                     deleteTree(dir);
                 } catch (GitConnectorException e) {
@@ -356,10 +364,14 @@ public final class Workspaces implements AutoCloseable {
             return;
         }
         try {
+            Path marker = dir.resolve(MARKER);
             Files.walkFileTree(dir, new SimpleFileVisitor<>() {
                 @Override
                 public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
-                    Files.delete(file);
+                    // the marker goes last: a directory that is left behind without it is known to be partly removed
+                    if (!file.equals(marker)) {
+                        Files.delete(file);
+                    }
                     return FileVisitResult.CONTINUE;
                 }
 
@@ -367,6 +379,9 @@ public final class Workspaces implements AutoCloseable {
                 public FileVisitResult postVisitDirectory(Path directory, IOException exc) throws IOException {
                     if (exc != null) {
                         throw exc;
+                    }
+                    if (directory.equals(dir)) {
+                        Files.deleteIfExists(marker);
                     }
                     Files.delete(directory);
                     return FileVisitResult.CONTINUE;

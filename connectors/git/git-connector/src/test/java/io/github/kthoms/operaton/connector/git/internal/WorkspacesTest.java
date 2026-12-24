@@ -109,9 +109,33 @@ class WorkspacesTest {
                 assertThat(old.dir())
                         .as("the workspace that could not be removed is still there")
                         .exists();
+                assertThat(old.dir().resolve("repository"))
+                        .as("the marker goes last, so the leftover still counts as expired")
+                        .exists();
+                assertThatThrownBy(() -> workspaces.create("r"))
+                        .as("a second create fails the same way")
+                        .isInstanceOf(GitConnectorException.class)
+                        .hasMessageContaining("workspace-max-age");
             } finally {
                 Files.setPosixFilePermissions(locked, PosixFilePermissions.fromString("rwx------"));
             }
+            // writable again: git-cleanup (openIfExists + delete) removes the leftover
+            Workspaces.Workspace found = workspaces.openIfExists(old.id()).orElseThrow();
+            assertThat(workspaces.delete(found)).isTrue();
+            assertThat(old.dir()).doesNotExist();
+            assertThat(workspaces.create("r").dir()).exists();
+        }
+    }
+
+    @Test
+    void aDirectoryWithoutMarkerIsAPartlyRemovedWorkspaceThatIsSweptAndCanBeCleanedUp() throws IOException {
+        try (Workspaces workspaces = new Workspaces(tmp, 5, Duration.ofHours(1))) {
+            Workspaces.Workspace partly = workspaces.create("r");
+            Files.delete(partly.dir().resolve("repository"));
+
+            assertThat(workspaces.openIfExists(partly.id())).isPresent();
+            workspaces.sweep();
+            assertThat(partly.dir()).as("expired whatever its age").doesNotExist();
         }
     }
 

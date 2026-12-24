@@ -37,7 +37,7 @@ public class GitConnectorAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public GitConnectorPlugin gitPlugin(GitRepositories registry) {
+    public GitConnectorPlugin gitConnectorPlugin(GitRepositories registry) {
         return new GitConnectorPlugin(registry);
     }
 

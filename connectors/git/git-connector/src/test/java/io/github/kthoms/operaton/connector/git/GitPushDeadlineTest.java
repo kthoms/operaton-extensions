@@ -108,6 +108,61 @@ class GitPushDeadlineTest {
         }
     }
 
+    @Test
+    void aPullThatWaitedForTheWorkspaceLockFailsWithinOneOperationTimeout() throws Exception {
+        LocalRemote remote = LocalRemote.create(tmp);
+        Path workspaces = tmp.resolve("workspaces");
+        String workspace;
+        try (GitRepositories local = registry(remote, workspaces)) {
+            workspace = cloneWorkspace(local);
+        }
+        CountDownLatch release = new CountDownLatch(1);
+        HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/", exchange -> {
+            try {
+                release.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            exchange.close();
+        });
+        server.start();
+        try {
+            GitRepositoryConfig config = new GitRepositoryConfig();
+            config.setUrl("http://127.0.0.1:" + server.getAddress().getPort() + "/remote.git");
+            config.setTimeout(Duration.ofSeconds(4));
+            config.setOperationTimeout(Duration.ofSeconds(5));
+            try (GitRepositories pulling =
+                    new GitRepositories(Map.of("r", config), null, workspaces, 20, Duration.ofHours(1), 2000)) {
+                CountDownLatch held = new CountDownLatch(1);
+                Thread holder = new Thread(() -> pulling.workspaces()
+                        .locked(pulling.workspaces().open(workspace), Duration.ofSeconds(10), () -> {
+                            held.countDown();
+                            try {
+                                Thread.sleep(3000);
+                            } catch (InterruptedException e) {
+                                Thread.currentThread().interrupt();
+                            }
+                            return null;
+                        }));
+                holder.start();
+                assertThat(held.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+
+                long start = System.nanoTime();
+                assertThatThrownBy(() -> run(pulling, GitOperation.PULL, "workspace", workspace))
+                        .isInstanceOf(GitConnectorException.class);
+                Duration took = Duration.ofNanos(System.nanoTime() - start);
+                holder.join();
+
+                // 3 s of lock wait, then the fetch with the 2 s that are left; a fresh deadline would give 3 s + 4 s
+                assertThat(took).isLessThan(Duration.ofMillis(6500));
+            }
+        } finally {
+            release.countDown();
+            server.stop(0);
+        }
+    }
+
     private static void handle(HttpExchange exchange, Repository bare, AtomicInteger posts, CountDownLatch release)
             throws IOException {
         String path = exchange.getRequestURI().getPath();

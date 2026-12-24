@@ -112,6 +112,21 @@ public final class GitActions {
      */
     public static Map<String, Object> execute(
             GitOperation operation, GitRepositories registry, Map<String, Object> parameters, boolean strict) {
+        return execute(operation, registry, parameters, strict, 0);
+    }
+
+    /**
+     * Runs one operation like {@link #execute(GitOperation, GitRepositories, Map, boolean)} and fails when a text
+     * result is longer than {@code storableLimit} (0: no check), so that the failure carries the same lead as every
+     * other one.
+     */
+    public static Map<String, Object> execute(
+            GitOperation operation,
+            GitRepositories registry,
+            Map<String, Object> parameters,
+            boolean strict,
+            int storableLimit) {
+        long startNanos = System.nanoTime();
         GitParams params = new GitParams(operation.id(), parameters);
         params.rejectCredentials();
         if (strict) {
@@ -119,11 +134,15 @@ public final class GitActions {
         }
         String[] repositoryName = new String[1];
         try {
-            return switch (operation) {
-                case CLONE -> cloneRepository(registry, params, repositoryName);
+            Map<String, Object> result = switch (operation) {
+                case CLONE -> cloneRepository(registry, params, repositoryName, startNanos);
                 case CLEANUP -> cleanup(registry, params);
-                default -> onWorkspace(operation, registry, params, repositoryName);
+                default -> onWorkspace(operation, registry, params, repositoryName, startNanos);
             };
+            if (storableLimit > 0) {
+                requireStorable(operation, result, storableLimit);
+            }
+            return result;
         } catch (GitConnectorException e) {
             throw qualified(operation.id(), repositoryName[0], e);
         }
@@ -145,19 +164,39 @@ public final class GitActions {
             return e;
         }
         String lead = operationId + (repositoryName == null ? "" : " on repository '" + repositoryName + "'") + ": ";
-        return e instanceof GitLimitExceededException
+        GitConnectorException copy = e instanceof GitLimitExceededException
                 ? new GitLimitExceededException(lead + rest, e.getCause())
                 : new GitConnectorException(lead + rest, e.getCause());
+        copy.setStackTrace(e.getStackTrace());
+        return copy;
+    }
+
+    /**
+     * The connector maps its response through output parameters, which cannot convert a long text into a variable
+     * the database can hold: such a text fails the call, and the delegate stores it.
+     */
+    private static void requireStorable(GitOperation operation, Map<String, Object> result, int limit) {
+        for (String key : TEXT_RESULTS) {
+            if (result.get(key) instanceof String text && text.length() > limit) {
+                throw new GitLimitExceededException(operation.id() + ": the result '" + key + "' has " + text.length()
+                        + " characters, more than the string-variable-limit of " + limit
+                        + "; the connector cannot store it, use the delegate (it stores longer text as JSON) or lower the"
+                        + " limits that bound the text (max-file-bytes, max-log-entries, maxCount)");
+            }
+        }
     }
 
     private static Map<String, Object> onWorkspace(
-            GitOperation operation, GitRepositories registry, GitParams params, String[] repositoryName) {
-        long startNanos = System.nanoTime();
+            GitOperation operation,
+            GitRepositories registry,
+            GitParams params,
+            String[] repositoryName,
+            long startNanos) {
         Workspaces.Workspace workspace = registry.workspaces().open(params.requiredString("workspace"));
         GitRepository repository = repositoryOf(registry, workspace);
         repositoryName[0] = repository.name();
         Action action = switch (operation) {
-            case PULL -> (w, r) -> pull(w, r);
+            case PULL -> (w, r) -> pull(w, r, startNanos);
             case READ_FILE -> (w, r) -> readFile(params, w, r);
             case WRITE_FILE -> (w, r) -> writeFile(params, w, r);
             case COMMIT -> (w, r) -> commitChanges(params, w, r);
@@ -197,7 +236,7 @@ public final class GitActions {
     // ---------------------------------------------------------------- clone
 
     private static Map<String, Object> cloneRepository(
-            GitRepositories registry, GitParams params, String[] repositoryName) {
+            GitRepositories registry, GitParams params, String[] repositoryName, long startNanos) {
         GitRepository repository = registry.repository(params.string("repository"));
         repositoryName[0] = repository.name();
         GitRepository.Settings settings = repository.settings();
@@ -215,7 +254,7 @@ public final class GitActions {
         try {
             return registry.workspaces().locked(workspace, settings.operationTimeout(), () -> {
                 try {
-                    return doClone(repository, workspace, branch, depth);
+                    return doClone(repository, workspace, branch, depth, startNanos);
                 } catch (GitConnectorException e) {
                     throw e;
                 } catch (GitAPIException | IOException | JGitInternalException e) {
@@ -229,11 +268,11 @@ public final class GitActions {
     }
 
     private static Map<String, Object> doClone(
-            GitRepository repository, Workspaces.Workspace workspace, String branch, int depth)
+            GitRepository repository, Workspaces.Workspace workspace, String branch, int depth, long startNanos)
             throws GitAPIException, IOException {
         GitRepository.Settings settings = repository.settings();
         BoundedProgress progress =
-                new BoundedProgress(workspace.dir(), settings.maxCloneBytes(), settings.operationTimeout());
+                new BoundedProgress(workspace.dir(), settings.maxCloneBytes(), settings.operationTimeout(), startNanos);
         try (Git git = Git.init()
                 .setDirectory(workspace.work().toFile())
                 .setInitialBranch("main")
@@ -394,10 +433,14 @@ public final class GitActions {
             Git git, GitRepository repository, String refSpec, int depth, BoundedProgress progress, String operation)
             throws GitAPIException {
         GitRepository.Settings settings = repository.settings();
+        // the deadline of the whole call: a lock wait or an earlier step has already used part of it
+        if (progress.isCancelled()) {
+            throw progress.violation();
+        }
         FetchCommand fetch = git.fetch()
                 .setRemote("origin")
                 .setRefSpecs(new RefSpec(refSpec))
-                .setTimeout(seconds(settings))
+                .setTimeout(secondsLeft(settings, progress))
                 .setProgressMonitor(progress)
                 .setRemoveDeletedRefs(true)
                 .setCredentialsProvider(repository.credentials())
@@ -434,15 +477,15 @@ public final class GitActions {
 
     // ----------------------------------------------------------------- pull
 
-    private static Map<String, Object> pull(Workspaces.Workspace workspace, GitRepository repository)
+    private static Map<String, Object> pull(Workspaces.Workspace workspace, GitRepository repository, long startNanos)
             throws GitAPIException, IOException {
         GitRepository.Settings settings = repository.settings();
         try (Git git = openHardened(workspace, repository)) {
             Repository repo = git.getRepository();
             String branch = currentBranch(repo, "git-pull");
             ObjectId before = repo.resolve(Constants.HEAD);
-            BoundedProgress progress =
-                    new BoundedProgress(workspace.dir(), settings.maxCloneBytes(), settings.operationTimeout());
+            BoundedProgress progress = new BoundedProgress(
+                    workspace.dir(), settings.maxCloneBytes(), settings.operationTimeout(), startNanos);
             fetch(
                     git,
                     repository,
@@ -786,13 +829,12 @@ public final class GitActions {
                 if (progress.isCancelled()) {
                     throw progress.violation();
                 }
-                long left = Math.max(1, (progress.remaining().toMillis() + 999) / 1000);
                 PushCommand push = git.push()
                         .setRemote("origin")
                         .setRefSpecs(spec)
                         .setForce(false)
                         .setAtomic(false)
-                        .setTimeout((int) Math.min(seconds(settings), left))
+                        .setTimeout(secondsLeft(settings, progress))
                         .setProgressMonitor(progress)
                         .setCredentialsProvider(repository.credentials())
                         .setTransportConfigCallback(repository.transportCallback());
@@ -954,6 +996,12 @@ public final class GitActions {
                             + e.getClass().getSimpleName() + ")",
                     SanitisedCause.of(e));
         }
+    }
+
+    /** The per-exchange timeout, never more than what is left of the operation timeout. */
+    private static int secondsLeft(GitRepository.Settings settings, BoundedProgress progress) {
+        long left = Math.max(1, (progress.remaining().toMillis() + 999) / 1000);
+        return (int) Math.min(seconds(settings), left);
     }
 
     private static int seconds(GitRepository.Settings settings) {

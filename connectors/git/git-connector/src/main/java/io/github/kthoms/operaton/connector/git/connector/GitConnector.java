@@ -5,7 +5,6 @@
 package io.github.kthoms.operaton.connector.git.connector;
 
 import io.github.kthoms.operaton.connector.git.GitConnectorException;
-import io.github.kthoms.operaton.connector.git.GitLimitExceededException;
 import io.github.kthoms.operaton.connector.git.GitRepositories;
 import io.github.kthoms.operaton.connector.git.internal.GitActions;
 import io.github.kthoms.operaton.connector.git.internal.GitOperation;
@@ -39,10 +38,12 @@ public final class GitConnector extends AbstractConnector<GitRequest, GitRespons
                     @Override
                     public Object invokeTarget() {
                         GitRepositories registry = GitRepositories.current();
-                        Map<String, Object> result =
-                                GitActions.execute(operation, registry, request.getRequestParameters(), true);
-                        requireStorable(result, registry.stringVariableLimit());
-                        return result;
+                        return GitActions.execute(
+                                operation,
+                                registry,
+                                request.getRequestParameters(),
+                                true,
+                                registry.stringVariableLimit());
                     }
                 };
         try {
@@ -54,21 +55,6 @@ public final class GitConnector extends AbstractConnector<GitRequest, GitRespons
         } catch (Exception e) {
             throw new GitConnectorException(
                     "Connector '" + connectorId + "' failed (" + e.getClass().getSimpleName() + ")", e);
-        }
-    }
-
-    /**
-     * The connector maps its response through output parameters, which cannot convert a long text into
-     * a variable the database can hold: such a text fails the call, and the delegate stores it.
-     */
-    private void requireStorable(Map<String, Object> result, int limit) {
-        for (String key : GitActions.TEXT_RESULTS) {
-            if (result.get(key) instanceof String text && text.length() > limit) {
-                throw new GitLimitExceededException(operation.id() + ": the result '" + key + "' has " + text.length()
-                        + " characters, more than the string-variable-limit of " + limit
-                        + "; the connector cannot store it, use the delegate (it stores longer text as JSON) or lower the"
-                        + " limits that bound the text (max-file-bytes, max-log-entries, maxCount)");
-            }
         }
     }
 }
