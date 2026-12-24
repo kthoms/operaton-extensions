@@ -107,10 +107,7 @@ public enum ConfluenceAction {
                     title = PageView.text(page, "title", "the page");
                 }
                 if (body == null) {
-                    body = PageView.storageBody(page);
-                    if (body == null) {
-                        throw new ConfluenceException("Confluence answered the page without 'body.storage.value'");
-                    }
+                    body = PageView.requiredStorageBody(page);
                 }
             } else {
                 current = expected;

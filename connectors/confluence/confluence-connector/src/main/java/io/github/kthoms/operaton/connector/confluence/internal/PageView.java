@@ -30,11 +30,7 @@ final class PageView {
         view.put("status", text(page, "status", "the page"));
         view.put("version", version(page));
         view.put("pageUrl", url(client, page));
-        String body = storageBody(page);
-        if (body == null) {
-            throw new ConfluenceException("Confluence answered the page without 'body.storage.value'");
-        }
-        view.put("body", body);
+        view.put("body", requiredStorageBody(page));
         if (client.isCloud()) {
             view.put("spaceId", text(page, "spaceId", "the page"));
             view.put("parentId", page.get("parentId") instanceof String p ? p : null);
@@ -56,14 +52,14 @@ final class PageView {
         throw new ConfluenceException("Confluence answered the page without 'version.number'");
     }
 
-    /** The storage format body; {@code null} when the answer carries no body (a page that was not expanded). */
-    static String storageBody(Map<String, Object> page) {
+    /** The storage format body of the page; an answer without {@code body.storage.value} fails. */
+    static String requiredStorageBody(Map<String, Object> page) {
         if (page.get("body") instanceof Map<?, ?> body
                 && body.get("storage") instanceof Map<?, ?> storage
                 && storage.get("value") instanceof String value) {
             return value;
         }
-        return null;
+        throw new ConfluenceException("Confluence answered the page without 'body.storage.value'");
     }
 
     /** The web UI URL of the page: the configured base URL plus the {@code _links.webui} of the answer. */

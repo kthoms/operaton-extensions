@@ -168,7 +168,9 @@ class ReleaseNotesIT {
 
         wiremock.verifyThat(1, putRequestedFor(urlEqualTo(V2 + "/pages/4712")));
         assertThat(historyVariable(id, "pageErrorCode")).isEqualTo("CONFLUENCE_CONFLICT");
-        assertThat((String) historyVariable(id, "pageErrorMessage")).contains("version conflict (HTTP 409)");
+        assertThat((String) historyVariable(id, "pageErrorMessage"))
+                .startsWith(
+                        "confluence-update-page on Confluence instance 'ops' (page 4712): version conflict (HTTP 409)");
         wiremock.verifyThat(0, postRequestedFor(urlEqualTo(V1 + "/content/4712/child/attachment")));
         wiremock.verifyThat(0, postRequestedFor(urlEqualTo(V1 + "/content/4711/child/attachment")));
         assertThat(endedActivities(id)).contains("pageConflict").doesNotContain("released", "pageNotWritten");

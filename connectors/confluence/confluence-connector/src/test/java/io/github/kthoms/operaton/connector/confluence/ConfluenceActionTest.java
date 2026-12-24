@@ -326,6 +326,9 @@ class ConfluenceActionTest extends WireMockSupport {
                 .isInstanceOf(ConfluenceApiException.class)
                 .extracting(c -> ((ConfluenceApiException) c).getHttpStatus())
                 .isEqualTo(409);
+        assertThat(thrown.getCause())
+                .hasMessage("Confluence instance 'cloud': PUT page 4711 failed with HTTP 409 (error codes: CONFLICT)")
+                .hasMessageNotContaining("Secret-Corp");
     }
 
     @Test
