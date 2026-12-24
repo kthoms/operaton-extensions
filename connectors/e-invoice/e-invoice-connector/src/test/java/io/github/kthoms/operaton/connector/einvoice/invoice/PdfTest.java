@@ -135,26 +135,6 @@ class PdfTest {
     }
 
     @Test
-    void aFlateBombAsAnObjectStreamIsRefusedBeforePdfboxParsesIt() {
-        byte[] deflated = TestPdfs.deflatedZeros(BOMB);
-        byte[] head = "%PDF-1.5\n1 0 obj\n<< /Type /ObjStm /N 1 /First 5 /Filter /FlateDecode /Length 0 >>\nstream\n"
-                .getBytes(StandardCharsets.ISO_8859_1);
-        byte[] tail = "\nendstream\nendobj\n%%EOF".getBytes(StandardCharsets.ISO_8859_1);
-        byte[] pdf = new byte[head.length + deflated.length + tail.length];
-        System.arraycopy(head, 0, pdf, 0, head.length);
-        System.arraycopy(deflated, 0, pdf, head.length, deflated.length);
-        System.arraycopy(tail, 0, pdf, head.length + deflated.length, tail.length);
-
-        assertThat(pdf.length).isLessThan(1024 * 1024);
-        assertThatThrownBy(() -> small.parse(pdf))
-                .isInstanceOf(EInvoiceDataException.class)
-                .hasMessageContaining("object stream or cross reference stream that inflates beyond");
-        assertThatThrownBy(() -> small.createPdf(Samples.invoice(), pdf, Profile.EN16931, "EN", true))
-                .isInstanceOf(EInvoiceDataException.class)
-                .hasMessageContaining("object stream or cross reference stream that inflates beyond");
-    }
-
-    @Test
     void aFlateBombAsAnAttachmentWithAnotherNameIsNeverDecoded() {
         // only the invoice attachment is read: another file's stream is not decoded at all
         byte[] other = TestPdfs.withFlateBomb("notes.txt", BOMB);

@@ -50,7 +50,12 @@ class CreateXmlTest {
     @Test
     void everyCreatableProfileWritesItsOwnGuideline() {
         for (Profile profile : List.of(Profile.BASIC, Profile.EN16931, Profile.EXTENDED, Profile.XRECHNUNG)) {
-            byte[] xml = service.createXml(Samples.invoice(), profile, true).xml();
+            Map<String, Object> input = Samples.invoice();
+            if (profile == Profile.BASIC) {
+                // BASIC has no place for the BIC (see everyKeyOfTheInputIsWrittenOrTheCallFailsNamingTheKey...)
+                ((Map<?, ?>) input.get("payment")).remove("bic");
+            }
+            byte[] xml = service.createXml(input, profile, true).xml();
             assertThat(service.parse(xml).profile()).as(profile.name()).isEqualTo(profile);
         }
     }
@@ -145,5 +150,120 @@ class CreateXmlTest {
                 new EInvoiceService(new Settings(Settings.DEFAULT_MAX_DOCUMENT_BYTES, 32, 1_000_000, 2));
         assertThatThrownBy(() -> small.createXml(Samples.invoice(), Profile.EN16931, true))
                 .hasMessageContaining("maxLines");
+    }
+
+    /** Every key the mapper accepts, set on seller and buyer, payment, lines and the invoice. */
+    private static Map<String, Object> completeInput() {
+        Map<String, Object> invoice = Samples.invoice();
+        invoice.put("note", "Thank you for your order");
+        invoice.put("paymentTerms", "Net 30 days");
+        for (String role : List.of("seller", "buyer")) {
+            Map<String, Object> party = new LinkedHashMap<>();
+            party.put("name", role + " GmbH");
+            party.put("street", "Weg 1");
+            party.put("additionalStreet", "Hinterhaus");
+            party.put("postalCode", "50667");
+            party.put("city", "Koeln");
+            party.put("country", "DE");
+            party.put("vatId", "DE123456789");
+            party.put("taxNumber", "12/345/67890");
+            party.put("legalId", "HRB 12345");
+            party.put("endpointId", role + "@example.org");
+            party.put("endpointScheme", "EM");
+            party.put("contactName", "Erika");
+            party.put("contactPhone", "+49 221 1");
+            party.put("contactEmail", role + "-contact@example.org");
+            invoice.put(role, party);
+        }
+        Map<String, Object> payment = new LinkedHashMap<>();
+        payment.put("meansCode", "58");
+        payment.put("iban", "DE02120300000000202051");
+        payment.put("bic", "BYLADEM1001");
+        payment.put("accountName", "Muster Software GmbH");
+        invoice.put("payment", payment);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> firstLine = (Map<String, Object>) ((List<Object>) invoice.get("lines")).get(0);
+        firstLine.put("description", "Two days on site");
+        firstLine.put("id", "A-1");
+        return invoice;
+    }
+
+    /** Removes the dotted key from the input. */
+    @SuppressWarnings("unchecked")
+    private static void remove(Map<String, Object> input, String key) {
+        if (key.startsWith("lines[1].")) {
+            ((Map<String, Object>) ((List<Object>) input.get("lines")).get(0)).remove(key.substring(9));
+            return;
+        }
+        int dot = key.indexOf('.');
+        if (dot < 0) {
+            input.remove(key);
+        } else {
+            ((Map<String, Object>) input.get(key.substring(0, dot))).remove(key.substring(dot + 1));
+        }
+    }
+
+    /**
+     * What each profile cannot hold, found by writing the complete input again and again without the key the failure
+     * names: the keys that fail are exactly the ones the profile drops, and every other key is written.
+     */
+    private Map<Profile, List<String>> failedKeys() {
+        Map<Profile, List<String>> failed = new java.util.EnumMap<>(Profile.class);
+        for (Profile profile : List.of(Profile.BASIC, Profile.EN16931, Profile.EXTENDED, Profile.XRECHNUNG)) {
+            Map<String, Object> input = completeInput();
+            List<String> keys = new ArrayList<>();
+            while (true) {
+                try {
+                    service.createXml(input, profile, false);
+                    break;
+                } catch (EInvoiceDataException e) {
+                    java.util.regex.Matcher m = java.util.regex.Pattern.compile("cannot hold '([^']+)'")
+                            .matcher(e.getMessage());
+                    assertThat(m.find()).as(profile + ": " + e.getMessage()).isTrue();
+                    keys.add(m.group(1).replace("lines[1].", "lines[1]."));
+                    remove(input, m.group(1));
+                }
+            }
+            failed.put(profile, keys);
+        }
+        return failed;
+    }
+
+    @Test
+    void everyKeyOfTheInputIsWrittenOrTheCallFailsNamingTheKeyNeverTheValue() {
+        assertThat(failedKeys())
+                .containsEntry(
+                        Profile.BASIC,
+                        List.of("payment.bic", "buyer.contactName", "buyer.contactPhone", "buyer.contactEmail"))
+                .containsEntry(Profile.EN16931, List.of())
+                .containsEntry(Profile.EXTENDED, List.of())
+                .containsEntry(Profile.XRECHNUNG, List.of());
+    }
+
+    @Test
+    void theCompleteInputIsReadBackKeyForKeyFromTheProfilesThatHoldEverything() {
+        for (Profile profile : List.of(Profile.EN16931, Profile.EXTENDED, Profile.XRECHNUNG)) {
+            EInvoice written =
+                    service.createXml(completeInput(), profile, false).invoice();
+            assertThat(written.note()).as(profile.name()).isEqualTo("Thank you for your order");
+            assertThat(written.paymentTerms()).isEqualTo("Net 30 days");
+            assertThat(written.buyer().contactName()).isEqualTo("Erika");
+            assertThat(written.buyer().contactPhone()).isEqualTo("+49 221 1");
+            assertThat(written.buyer().contactEmail()).isEqualTo("buyer-contact@example.org");
+            assertThat(written.buyer().taxNumber()).isEqualTo("12/345/67890");
+            assertThat(written.buyer().additionalStreet()).isEqualTo("Hinterhaus");
+            assertThat(written.payment().bic()).isEqualTo("BYLADEM1001");
+            assertThat(written.payment().accountName()).isEqualTo("Muster Software GmbH");
+            assertThat(written.lines().get(0).description()).isEqualTo("Two days on site");
+        }
+    }
+
+    @Test
+    void theFailureOfAProfileNamesTheKeyAndNotItsValue() {
+        Map<String, Object> input = completeInput();
+        assertThatThrownBy(() -> service.createXml(input, Profile.BASIC, false))
+                .isInstanceOf(EInvoiceDataException.class)
+                .hasMessageContaining("The chosen profile cannot hold 'payment.bic'")
+                .satisfies(e -> assertThat(e.getMessage()).doesNotContain("BYLADEM1001"));
     }
 }

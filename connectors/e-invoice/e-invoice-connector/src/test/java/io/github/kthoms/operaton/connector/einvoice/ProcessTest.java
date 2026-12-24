@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.kthoms.operaton.connector.einvoice.invoice.EInvoiceDataException;
+import io.github.kthoms.operaton.connector.einvoice.invoice.EInvoiceOperationException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
@@ -171,6 +172,15 @@ class ProcessTest {
                                 "validate-delegate", incoming(notAnInvoice, "o.xml", "application/xml")))
                 .isInstanceOf(EInvoiceDataException.class)
                 .hasMessage("The invoice breaks 1 rule of EN 16931 or XRechnung: SYNTAX-1 (document)");
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/credential-delegate.bpmn")
+    void aLocalVariableNamedLikeACredentialIsRefusedByTheDelegateNamingTheVariableNotItsValue() {
+        assertThatThrownBy(() -> engine.getRuntimeService().startProcessInstanceByKey("credential-delegate", ubl()))
+                .isInstanceOf(EInvoiceOperationException.class)
+                .hasMessageContaining("The local variable 'Token' is refused")
+                .satisfies(e -> assertThat(e.getMessage()).doesNotContain("hunter2-not-for-the-log"));
     }
 
     @Test

@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.connector.einvoice.invoice;
 
 import io.github.kthoms.operaton.connector.einvoice.invoice.EInvoice.Line;
 import io.github.kthoms.operaton.connector.einvoice.invoice.EInvoice.Party;
+import io.github.kthoms.operaton.connector.einvoice.invoice.EInvoice.Payment;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -224,6 +225,13 @@ public final class EInvoiceService {
         same("deliveryDate", in.deliveryDate(), out.deliveryDate());
         same("currency", in.currency(), out.currency());
         same("buyerReference", in.buyerReference(), out.buyerReference());
+        same("note", in.note(), out.note());
+        if (in.paymentTerms() != null) {
+            // the writer derives payment terms text from the due date when none is given, so only a given text is
+            // compared
+            same("paymentTerms", in.paymentTerms(), out.paymentTerms());
+        }
+        payment(in.payment(), out.payment());
         same("lines", in.lines().size(), out.lines().size());
         for (int i = 0; i < in.lines().size(); i++) {
             Line a = in.lines().get(i);
@@ -231,6 +239,7 @@ public final class EInvoiceService {
             String at = "lines[" + (i + 1) + "].";
             same(at + "id", a.id(), b.id());
             same(at + "name", a.name(), b.name());
+            same(at + "description", a.description(), b.description());
             same(at + "quantity", a.quantity(), b.quantity());
             same(at + "unit", a.unitCode(), b.unitCode());
             same(at + "unitPrice", a.unitPrice(), b.unitPrice());
@@ -244,10 +253,32 @@ public final class EInvoiceService {
 
     private static void party(String role, Party a, Party b) {
         same(role + ".name", a.name(), b.name());
-        same(role + ".country", a.country(), b.country());
-        same(role + ".city", a.city(), b.city());
+        same(role + ".street", a.street(), b.street());
+        same(role + ".additionalStreet", a.additionalStreet(), b.additionalStreet());
         same(role + ".postalCode", a.postalCode(), b.postalCode());
+        same(role + ".city", a.city(), b.city());
+        same(role + ".country", a.country(), b.country());
         same(role + ".vatId", a.vatId(), b.vatId());
+        same(role + ".taxNumber", a.taxNumber(), b.taxNumber());
+        same(role + ".legalId", a.legalId(), b.legalId());
+        same(role + ".endpointId", a.endpointId(), b.endpointId());
+        same(role + ".endpointScheme", a.endpointScheme(), b.endpointScheme());
+        same(role + ".contactName", a.contactName(), b.contactName());
+        same(role + ".contactPhone", a.contactPhone(), b.contactPhone());
+        same(role + ".contactEmail", a.contactEmail(), b.contactEmail());
+    }
+
+    private static void payment(Payment a, Payment b) {
+        if (a == null) {
+            return;
+        }
+        if (b == null) {
+            same("payment", "given", null);
+        }
+        same("payment.meansCode", a.meansCode(), b.meansCode());
+        same("payment.iban", a.iban(), b.iban());
+        same("payment.bic", a.bic(), b.bic());
+        same("payment.accountName", a.accountName(), b.accountName());
     }
 
     private static void same(String field, Object in, Object out) {
@@ -256,6 +287,11 @@ public final class EInvoiceService {
             equal = a.compareTo(b) == 0;
         } else {
             equal = Objects.equals(in, out);
+        }
+        if (!equal && in != null && out == null) {
+            throw new EInvoiceDataException(
+                    "The chosen profile cannot hold '%s': it would be dropped from the written invoice; remove it from the input or choose a profile that holds it"
+                            .formatted(field));
         }
         if (!equal) {
             throw new EInvoiceDataException(

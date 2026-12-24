@@ -16,7 +16,7 @@
   <packaging>jar</packaging>
 
   <name>Operaton E-Invoice connector</name>
-  <description>Read, create and validate ZUGFeRD, Factur-X and XRechnung electronic invoices (EN 16931) from BPMN processes.</description>
+  <description>Read, create and validate ZUGFeRD, Factur-X and XRechnung electronic invoices (EN 16931) from BPMN processes: parse a PDF or XML invoice into a map, create XRechnung XML or a ZUGFeRD PDF/A-3 from data, and check an invoice against the EN 16931 and XRechnung rules.</description>
   <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/e-invoice</url>
 
   <dependencies>
@@ -48,6 +48,13 @@
         <exclusion>
           <groupId>com.fasterxml.jackson.core</groupId>
           <artifactId>jackson-databind</artifactId>
+        </exclusion>
+        <!-- xml-apis-ext (no declared licence) carries org.w3c.css.sac, org.w3c.dom.svg and org.w3c.dom.smil, which
+             Batik needs only for SVG and CSS rendering; the FOP layout of CREATE_PDF does not reach them (the
+             create-pdf engine tests run without the jar) -->
+        <exclusion>
+          <groupId>xml-apis</groupId>
+          <artifactId>xml-apis-ext</artifactId>
         </exclusion>
       </exclusions>
     </dependency>
@@ -83,4 +90,17 @@
       <scope>test</scope>
     </dependency>
   </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <!-- the PDF bomb tests (PdfStructureBombTest, PdfTest) must fail with the connector's error, not an OutOfMemoryError: a heap under 256 MB makes an unbounded decode of their 256 MiB streams fatal -->
+          <argLine>-Xmx255m</argLine>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
 </project>

@@ -35,12 +35,12 @@ docker compose -f example/compose.yaml up -d --wait   # PostgreSQL 5432 (operato
 
 ## Walkthrough
 
-Start `incoming-invoice` with the supplier's invoice as a file variable (the REST API is unauthenticated in this demo and listens on 127.0.0.1 only: use it for local runs only, and do not set `SERVER_ADDRESS` to a public address, because the seeded users have trivial passwords). `example/src/test/resources/supplier-invoice.xml` is a valid UBL XRechnung for 1190.00 EUR:
+Start `incoming-invoice` with the supplier's invoice as a file variable (the REST API is unauthenticated in this demo and listens on 127.0.0.1 only: use it for local runs only, and do not set `SERVER_ADDRESS` to a public address, because the seeded users have trivial passwords). `example/src/test/resources/supplier-invoice.xml` (the path is relative to `connectors/e-invoice`, run the command there) is a valid UBL XRechnung for 1190.00 EUR:
 
 ```bash
 curl -H 'Content-Type: application/json' \
   http://localhost:8080/engine-rest/process-definition/key/incoming-invoice/start \
-  -d "{\"variables\": {\"invoiceDocument\": {\"type\": \"File\", \"value\": \"$(base64 < connectors/e-invoice/example/src/test/resources/supplier-invoice.xml | tr -d '\n')\", \"valueInfo\": {\"filename\": \"invoice.xml\", \"mimetype\": \"application/xml\"}}}}"
+  -d "{\"variables\": {\"invoiceDocument\": {\"type\": \"File\", \"value\": \"$(base64 < example/src/test/resources/supplier-invoice.xml | tr -d '\n')\", \"valueInfo\": {\"filename\": \"invoice.xml\", \"mimetype\": \"application/xml\"}}}}"
 ```
 
 The instance waits at `Approve invoice` for the group `accounting`. Remove the `BuyerReference` element and start again: the XRechnung rule `BR-DE-15` fails, `valid` is `false` and the instance waits at `Return invoice to supplier`; `findings` lists the rule and where it applies. Make the quantity 80 (and the amounts ten times higher): the gross total is above 5000.00 and the task goes to the group `management`.

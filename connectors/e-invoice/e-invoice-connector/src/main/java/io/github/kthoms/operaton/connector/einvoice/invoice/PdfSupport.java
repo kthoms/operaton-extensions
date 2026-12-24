@@ -12,7 +12,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
-import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDDocumentNameDictionary;
 import org.apache.pdfbox.pdmodel.PDEmbeddedFilesNameTreeNode;
@@ -35,9 +34,9 @@ import org.slf4j.LoggerFactory;
  * is an exception (the Mustang importer logs and swallows PDF errors; this class does not use it). PDFBox decodes a
  * compressed stream completely into memory, whatever the stream cache, so reading is bounded here instead: the
  * embedded file and the XMP metadata are decoded by {@link BoundedStreams#decode} (a bomb fails with an
- * {@link EInvoiceDataException} at {@code maxDocumentBytes} after decompression), and the object streams and
- * cross reference streams that PDFBox itself decodes while parsing are checked first
- * ({@link BoundedStreams#checkParsedStreams}). An unchecked exception of PDFBox on a hostile file is reported like an
+ * {@link EInvoiceDataException} at {@code maxDocumentBytes} after decompression), and the object streams and cross
+ * reference streams that the PDFBox parser itself decodes are decoded by {@link BoundedPdfParser} against one budget
+ * for the whole document. An unchecked exception of PDFBox on a hostile file is reported like an
  * unreadable one. Stateless and thread-safe.
  */
 final class PdfSupport {
@@ -57,17 +56,16 @@ final class PdfSupport {
     private static final int MAX_ATTACHMENTS = 1_000;
 
     /**
-     * The most bytes an object stream or cross reference stream of a PDF may inflate to: twice
+     * The most bytes all object streams and cross reference streams of one PDF may inflate to together: twice
      * {@code maxDocumentBytes} plus a megabyte, which no real document comes near.
      */
     static long parsedStreamLimit(Settings settings) {
         return 2 * settings.maxDocumentBytes() + 1024 * 1024;
     }
 
-    /** Loads a PDF after the streams PDFBox decodes while parsing have been checked. */
-    private static PDDocument load(byte[] pdf, Settings settings) throws IOException {
-        BoundedStreams.checkParsedStreams(pdf, parsedStreamLimit(settings));
-        return Loader.loadPDF(pdf);
+    /** Loads a PDF with the bounded parser; the caller closes it and calls {@code parser().verify()} when done. */
+    private static BoundedPdfParser.Loaded load(byte[] pdf, Settings settings) throws IOException {
+        return BoundedPdfParser.load(pdf, parsedStreamLimit(settings));
     }
 
     /** Whether the bytes start with the PDF signature. */
@@ -95,26 +93,59 @@ final class PdfSupport {
      *     than one, or the attachment is over the limit
      */
     static Extracted extractXml(byte[] pdf, Settings settings) {
-        try (PDDocument document = load(pdf, settings)) {
-            PDDocumentNameDictionary names = new PDDocumentNameDictionary(document.getDocumentCatalog());
-            PDEmbeddedFilesNameTreeNode tree = names.getEmbeddedFiles();
-            if (tree == null) {
-                throw new EInvoiceDataException(
-                        "The PDF has no embedded files, so it holds no ZUGFeRD, Factur-X or XRechnung invoice");
-            }
-            Found found = new Found();
-            walk(tree, 0, found, settings);
-            if (found.xml == null) {
-                throw new EInvoiceDataException(
-                        "The PDF has embedded files, but none is named factur-x.xml, zugferd-invoice.xml or xrechnung.xml");
-            }
-            return new Extracted(found.xml, identifiesAsPdfA3(document));
+        BoundedPdfParser.Loaded loaded = null;
+        try {
+            loaded = load(pdf, settings);
+            Extracted extracted = readInvoice(loaded.document(), settings);
+            loaded.parser().verify();
+            return extracted;
         } catch (InvalidPasswordException e) {
             throw new EInvoiceDataException("The PDF is encrypted and cannot be read");
         } catch (EInvoiceOperationException e) {
-            throw e;
+            throw refusalOr(loaded, e);
         } catch (IOException | RuntimeException e) {
-            throw EInvoiceDataException.libraryFailure(UNREADABLE, e);
+            throw refusalOr(loaded, EInvoiceDataException.libraryFailure(UNREADABLE, e));
+        } finally {
+            close(loaded);
+        }
+    }
+
+    private static Extracted readInvoice(PDDocument document, Settings settings) throws IOException {
+        PDDocumentNameDictionary names = new PDDocumentNameDictionary(document.getDocumentCatalog());
+        PDEmbeddedFilesNameTreeNode tree = names.getEmbeddedFiles();
+        if (tree == null) {
+            throw new EInvoiceDataException(
+                    "The PDF has no embedded files, so it holds no ZUGFeRD, Factur-X or XRechnung invoice");
+        }
+        Found found = new Found();
+        walk(tree, 0, found, settings);
+        if (found.xml == null) {
+            throw new EInvoiceDataException(
+                    "The PDF has embedded files, but none is named factur-x.xml, zugferd-invoice.xml or xrechnung.xml");
+        }
+        return new Extracted(found.xml, identifiesAsPdfA3(document));
+    }
+
+    /** The bound that was exceeded while PDFBox read the file wins over whatever error its swallowing caused. */
+    private static EInvoiceOperationException refusalOr(BoundedPdfParser.Loaded loaded, EInvoiceOperationException e) {
+        if (loaded != null) {
+            try {
+                loaded.parser().verify();
+            } catch (EInvoiceDataException refusal) {
+                return refusal;
+            }
+        }
+        return e;
+    }
+
+    private static void close(BoundedPdfParser.Loaded loaded) {
+        if (loaded != null) {
+            try {
+                loaded.close();
+            } catch (IOException | RuntimeException e) {
+                // the result is complete or the call already failed; a failing close loses nothing
+                LOG.debug("closing the PDF failed: {}", e.getClass().getName());
+            }
         }
     }
 
@@ -124,7 +155,13 @@ final class PdfSupport {
             return false;
         }
         byte[] xmp = BoundedStreams.decode(metadata, MAX_XMP_BYTES, "XMP metadata of the PDF", "1 MiB");
-        return PDFA_PART_3.matcher(new String(xmp, StandardCharsets.UTF_8)).find();
+        // Mustang and xmpbox parse this XMP as XML: a document type declaration (entities) has no place in it
+        String text = new String(xmp, StandardCharsets.UTF_8);
+        if (text.contains("<!DOCTYPE") || text.contains("<!ENTITY")) {
+            throw new EInvoiceDataException(
+                    "The XMP metadata of the PDF has a document type declaration, which is not accepted");
+        }
+        return PDFA_PART_3.matcher(text).find();
     }
 
     private static final class Found {
@@ -206,22 +243,31 @@ final class PdfSupport {
      * parses that stream with an unbounded loader of its own, so a bomb there must fail here, before Mustang sees it.
      */
     private static boolean hasInvoiceXml(byte[] pdf, Settings settings) {
-        try (PDDocument document = load(pdf, settings)) {
+        BoundedPdfParser.Loaded loaded = null;
+        try {
+            loaded = load(pdf, settings);
+            // Mustang reads the whole base PDF with a loader of its own: decode all object streams here, in the bound
+            loaded.parser().loadAllObjectStreams();
+            PDDocument document = loaded.document();
             identifiesAsPdfA3(document);
             PDEmbeddedFilesNameTreeNode tree =
                     new PDDocumentNameDictionary(document.getDocumentCatalog()).getEmbeddedFiles();
-            if (tree == null) {
-                return false;
+            boolean has = false;
+            if (tree != null) {
+                Found found = new Found();
+                walk(tree, 0, found, settings);
+                has = found.xml != null;
             }
-            Found found = new Found();
-            walk(tree, 0, found, settings);
-            return found.xml != null;
+            loaded.parser().verify();
+            return has;
         } catch (InvalidPasswordException e) {
             throw new EInvoiceDataException("The base PDF is encrypted and cannot be read");
         } catch (EInvoiceOperationException e) {
-            throw e;
+            throw refusalOr(loaded, e);
         } catch (IOException | RuntimeException e) {
-            throw EInvoiceDataException.libraryFailure(UNREADABLE_BASE, e);
+            throw refusalOr(loaded, EInvoiceDataException.libraryFailure(UNREADABLE_BASE, e));
+        } finally {
+            close(loaded);
         }
     }
 
@@ -264,8 +310,10 @@ final class PdfSupport {
                 try {
                     loaded.close();
                 } catch (IOException e) {
-                    // the output is complete or the call already failed; a failing close loses nothing
-                    LOG.debug("closing the PDF exporter failed", e);
+                    // the output is complete or the call already failed; a failing close loses nothing, and the
+                    // exception may carry document content, so only its class is logged
+                    LOG.debug(
+                            "closing the PDF exporter failed: {}", e.getClass().getName());
                 }
             }
         }

@@ -12,6 +12,7 @@ import io.github.kthoms.operaton.connector.einvoice.operation.EInvoiceAction;
 import io.github.kthoms.operaton.connector.einvoice.operation.EInvoiceOperation;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -178,6 +179,72 @@ class HostileValuesTest {
     @Test
     void everyTextAndAttributeOfACiiInvoiceFromAnotherProducerIsKeptOutOfEveryMessage() throws Exception {
         everyPathIsClean("Mustang CII invoice", Samples.fixture("mustang-cii-en16931.xml"));
+    }
+
+    @Test
+    void everyTextAndAttributeOfTheXmlInsideAZugferdPdfWithAChargeIsKeptOutOfEveryMessage() throws Exception {
+        // a document level charge (SpecifiedTradeAllowanceCharge with its reason) in CII
+        everyPathIsClean(
+                "ZUGFeRD XML with a charge",
+                service.parse(Samples.fixture("mustang-zugferd.pdf")).xml());
+    }
+
+    /**
+     * A UBL credit note (CreditedQuantity, the due date under PaymentMeans) with a document level allowance and
+     * charge and a tax category that carries an exemption reason and its code: the paths of the reader that the other
+     * fixtures do not reach.
+     */
+    private static byte[] ublCreditNoteWithAllowanceChargeAndExemption() {
+        String xml = new String(Samples.fixture("xrechnung-ubl.xml"), StandardCharsets.UTF_8)
+                .replace(
+                        "urn:oasis:names:specification:ubl:schema:xsd:Invoice-2",
+                        "urn:oasis:names:specification:ubl:schema:xsd:CreditNote-2")
+                .replace("ubl:Invoice", "ubl:CreditNote")
+                .replace("<cbc:DueDate>2026-04-15</cbc:DueDate>\n", "")
+                .replace(
+                        "<cbc:InvoiceTypeCode>380</cbc:InvoiceTypeCode>",
+                        "<cbc:CreditNoteTypeCode>381</cbc:CreditNoteTypeCode>")
+                .replace(
+                        "<cbc:PaymentMeansCode>58</cbc:PaymentMeansCode>",
+                        "<cbc:PaymentMeansCode>58</cbc:PaymentMeansCode><cbc:PaymentDueDate>2026-04-15</cbc:PaymentDueDate>")
+                .replace("cac:InvoiceLine", "cac:CreditNoteLine")
+                .replace("cbc:InvoicedQuantity", "cbc:CreditedQuantity")
+                .replace(
+                        "  <cac:TaxTotal>",
+                        "  <cac:AllowanceCharge><cbc:ChargeIndicator>false</cbc:ChargeIndicator>"
+                                + "<cbc:AllowanceChargeReason>Discount</cbc:AllowanceChargeReason>"
+                                + "<cbc:Amount currencyID=\"EUR\">10.00</cbc:Amount>"
+                                + "<cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:AllowanceCharge>\n"
+                                + "  <cac:AllowanceCharge><cbc:ChargeIndicator>true</cbc:ChargeIndicator>"
+                                + "<cbc:AllowanceChargeReason>Freight</cbc:AllowanceChargeReason>"
+                                + "<cbc:Amount currencyID=\"EUR\">5.00</cbc:Amount>"
+                                + "<cac:TaxCategory><cbc:ID>S</cbc:ID><cbc:Percent>19</cbc:Percent><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:AllowanceCharge>\n"
+                                + "  <cac:TaxTotal>")
+                .replace(
+                        "<cac:TaxCategory>\n        <cbc:ID>S</cbc:ID>\n        <cbc:Percent>19</cbc:Percent>\n        <cac:TaxScheme>",
+                        "<cac:TaxCategory>\n        <cbc:ID>E</cbc:ID>\n        <cbc:Percent>0</cbc:Percent>\n"
+                                + "        <cbc:TaxExemptionReasonCode>VATEX-EU-132</cbc:TaxExemptionReasonCode>\n"
+                                + "        <cbc:TaxExemptionReason>Exempt for a hostile reason</cbc:TaxExemptionReason>\n        <cac:TaxScheme>");
+        return xml.getBytes(StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void theCreditNoteFixtureReallyHasTheShapesItIsMeantToReach() {
+        EInvoice invoice =
+                service.parse(ublCreditNoteWithAllowanceChargeAndExemption()).invoice();
+
+        assertThat(invoice.typeCode()).isEqualTo("381");
+        assertThat(invoice.allowancesCharges()).hasSize(2);
+        assertThat(invoice.allowancesCharges().get(0).reason()).isEqualTo("Discount");
+        assertThat(invoice.vatBreakdown().get(0).exemptionReason()).isEqualTo("Exempt for a hostile reason");
+        assertThat(invoice.vatBreakdown().get(0).exemptionReasonCode()).isEqualTo("VATEX-EU-132");
+        assertThat(invoice.dueDate()).isEqualTo(java.time.LocalDate.of(2026, 4, 15));
+    }
+
+    @Test
+    void everyTextAndAttributeOfAUblCreditNoteWithAllowancesChargesAndExemptionReasonsIsKeptOutOfEveryMessage()
+            throws Exception {
+        everyPathIsClean("UBL credit note", ublCreditNoteWithAllowanceChargeAndExemption());
     }
 
     @Test

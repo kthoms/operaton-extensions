@@ -18,7 +18,9 @@ import javax.xml.stream.XMLStreamReader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.w3c.dom.Document;
+import org.xml.sax.ErrorHandler;
 import org.xml.sax.SAXException;
+import org.xml.sax.SAXParseException;
 
 /**
  * Hardened parse of an incoming invoice XML, run on every document before anything else sees it: the JDK's own StAX
@@ -34,6 +36,27 @@ final class SecureXml {
 
     private static final Set<String> LINE_ELEMENTS =
             Set.of("IncludedSupplyChainTradeLineItem", "InvoiceLine", "CreditNoteLine");
+
+    /**
+     * Replaces the default handler of the JDK parser, which prints every error to the standard error stream (with the
+     * line of the document) and carries on: a warning is ignored, an error stops the parse.
+     */
+    static final ErrorHandler STRICT = new ErrorHandler() {
+        @Override
+        public void warning(SAXParseException exception) {
+            // a warning of the parser changes nothing about the document
+        }
+
+        @Override
+        public void error(SAXParseException exception) throws SAXException {
+            throw exception;
+        }
+
+        @Override
+        public void fatalError(SAXParseException exception) throws SAXException {
+            throw exception;
+        }
+    };
 
     private SecureXml() {}
 
@@ -61,7 +84,7 @@ final class SecureXml {
             factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
             factory.setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "");
             DocumentBuilder builder = factory.newDocumentBuilder();
-            builder.setErrorHandler(null);
+            builder.setErrorHandler(STRICT);
             return builder.parse(new ByteArrayInputStream(bytes));
         } catch (ParserConfigurationException e) {
             throw new IllegalStateException("The JDK XML parser cannot be configured securely", e);
