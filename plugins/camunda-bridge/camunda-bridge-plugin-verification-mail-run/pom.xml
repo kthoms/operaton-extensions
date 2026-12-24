@@ -13,13 +13,12 @@
   </parent>
 
   <!-- Test-only module of the Camunda 7 bridge: never deployed, and the foreign engine is allowed here
-       (the Enforcer rule ban-foreign-engine is skipped); every verified family is tested in its own module -->
+       (the Enforcer rule ban-foreign-engine is skipped); every released extension is verified in its own module -->
   <artifactId>camunda-bridge-plugin-verification-mail-run</artifactId>
   <packaging>jar</packaging>
 
   <name>Operaton Bridge for Camunda 7 extensions - Verification Mail Run</name>
-  <description>Test-only verification of the Camunda 7 bridge: the Camunda mail extension run starter.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/plugins/camunda-bridge</url>
+  <description>Test-only verification of the Camunda 7 bridge: the camunda-bpm-mail-extension-run jar of the Camunda 7 mail extension.</description>
 
   <properties>
     <camunda.ban.skip>true</camunda.ban.skip>
@@ -36,9 +35,64 @@
       <version>${project.version}</version>
     </dependency>
     <dependency>
+      <groupId>io.github.kthoms.operaton.plugin.camunda-bridge</groupId>
+      <artifactId>camunda-bridge-plugin-connect</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
       <groupId>org.operaton.bpm</groupId>
       <artifactId>operaton-engine</artifactId>
       <scope>provided</scope>
+    </dependency>
+    <!-- the runnable jar of the released Camunda 7 mail extension (connectors, mail core and Jakarta Mail in one jar) -->
+    <dependency>
+      <groupId>org.camunda.bpm.extension</groupId>
+      <artifactId>camunda-bpm-mail-extension-run</artifactId>
+      <version>${camunda-mail.version}</version>
+      <!-- a shaded drop-in: connectors, mail core and Jakarta Mail are in the jar, nothing else is taken from it -->
+      <exclusions>
+        <exclusion>
+          <groupId>*</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.operaton.bpm</groupId>
+      <artifactId>operaton-engine-plugin-connect</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.slf4j</groupId>
+      <artifactId>slf4j-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>ch.qos.logback</groupId>
+      <artifactId>logback-classic</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.h2database</groupId>
+      <artifactId>h2</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-junit-jupiter</artifactId>
+      <scope>test</scope>
+      <exclusions>
+        <!-- docker-java-api pins jackson-annotations 2.20, older than the engine's databind (the FEEL engine fails with
+             NoClassDefFoundError JsonSerializeAs): the engine's own annotations line must win, per Operaton minor -->
+        <exclusion>
+          <groupId>com.fasterxml.jackson.core</groupId>
+          <artifactId>jackson-annotations</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.awaitility</groupId>
+      <artifactId>awaitility</artifactId>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>
