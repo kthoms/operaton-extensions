@@ -129,12 +129,17 @@ public final class DemoSetup {
                                 .getEncoded())
                 + "\n-----END PRIVATE KEY-----\n";
         Files.writeString(privateKey, pem);
+        // the private key and the key store are for the owner only: vsftpd starts as root in the container and reads
+        // the mounted key whoever owns it
+        Files.setPosixFilePermissions(privateKey, PosixFilePermissions.fromString("rw-------"));
+        Files.setPosixFilePermissions(keyStore, PosixFilePermissions.fromString("rw-------"));
 
         Path config = directory.resolve("vsftpd.conf");
         Files.writeString(config, vsftpdConfig(passiveFrom, passiveTo));
 
-        // The partner's home directory is mounted into the container, where another user owns it: the folders
-        // must be writable for that user.
+        // The partner's home directory is mounted into the container, where the FTP user (a different uid than the
+        // owner on the host) must write to it: the folders are open for everyone, which is why this is a demo
+        // directory below target/ and never a place for real data.
         Path files = directory.resolve("files");
         Files.createDirectories(files);
         for (String folder : FOLDERS) {

@@ -20,11 +20,13 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.function.Function;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.slf4j.LoggerFactory;
 
 /**
@@ -295,22 +297,33 @@ class FtpSessionHostileServerTest {
         return config;
     }
 
+    private static FtpServerConfig tls(int port, FtpServerConfig.Security security, TestCertificates.Pki pki) {
+        FtpServerConfig config = plain(port);
+        config.setAllowPlainFtp(false);
+        config.setSecurity(security);
+        config.setTrustStore(pki.trustStore().toString());
+        config.setTrustStorePassword(TestCertificates.PASSWORD);
+        return config;
+    }
+
+    private static void assertBounded(FtpServer server, String limit) {
+        assertThatThrownBy(server::open)
+                .isInstanceOf(FtpConnectorException.class)
+                .satisfies(e -> {
+                    assertThat(e.getMessage())
+                            .contains("'scripted'")
+                            .contains(limit)
+                            .doesNotContain("SECRET");
+                    assertThat(stackTrace(e)).doesNotContain("SECRET");
+                });
+    }
+
+    private static final String ENDLESS_LINE = "SECRET".repeat(1024 * 1024 / 6);
+
     @Test
     void aReplyLineWithoutALineEndIsBoundedAndNeverEchoed() throws Exception {
-        String endless = "220 " + "SECRET".repeat(1024 * 1024 / 6);
-        try (ScriptedFtpServer scripted = new ScriptedFtpServer(endless, line -> "500 no\r\n")) {
-            FtpServer server = new FtpServer("scripted", plain(scripted.port()));
-            org.awaitility.Awaitility.await()
-                    .atMost(Duration.ofSeconds(30))
-                    .untilAsserted(() -> assertThatThrownBy(server::open)
-                            .isInstanceOf(FtpConnectorException.class)
-                            .satisfies(e -> {
-                                assertThat(e.getMessage())
-                                        .contains("'scripted'")
-                                        .contains("more than 8192 characters")
-                                        .doesNotContain("SECRET");
-                                assertThat(stackTrace(e)).doesNotContain("SECRET");
-                            }));
+        try (ScriptedFtpServer scripted = new ScriptedFtpServer("220 " + ENDLESS_LINE, line -> "500 no\r\n")) {
+            assertBounded(new FtpServer("scripted", plain(scripted.port())), "more than 8192 characters");
         }
     }
 
@@ -319,18 +332,62 @@ class FtpSessionHostileServerTest {
         try (ScriptedFtpServer scripted = new ScriptedFtpServer(
                 "220 ready\r\n",
                 line -> line.startsWith("USER") ? "331-SECRET more\r\n".repeat(50_000) : "500 no\r\n")) {
-            FtpServer server = new FtpServer("scripted", plain(scripted.port()));
-            org.awaitility.Awaitility.await()
-                    .atMost(Duration.ofSeconds(30))
-                    .untilAsserted(() -> assertThatThrownBy(server::open)
-                            .isInstanceOf(FtpConnectorException.class)
-                            .satisfies(e -> {
-                                assertThat(e.getMessage())
-                                        .contains("'scripted'")
-                                        .contains("more than 1000 lines")
-                                        .doesNotContain("SECRET");
-                                assertThat(stackTrace(e)).doesNotContain("SECRET");
-                            }));
+            assertBounded(new FtpServer("scripted", plain(scripted.port())), "more than 1000 lines");
+        }
+    }
+
+    @Test
+    void aBareLineFeedStreamAndNumberOnlyContinuationsAreBounded() throws Exception {
+        try (ScriptedFtpServer scripted = new ScriptedFtpServer("220 SECRET\n".repeat(100_000), line -> "500 no\r\n")) {
+            assertBounded(new FtpServer("scripted", plain(scripted.port())), "more than 8192 characters");
+        }
+        try (ScriptedFtpServer scripted =
+                new ScriptedFtpServer("220-SECRET\r\n" + "220\r\n".repeat(100_000), line -> "500 no\r\n")) {
+            assertBounded(new FtpServer("scripted", plain(scripted.port())), "more than 1000 lines");
+        }
+    }
+
+    @Test
+    void theBoundAlsoHoldsAfterAuthTlsOnExplicitFtps(@TempDir Path directory) throws Exception {
+        TestCertificates.Pki pki =
+                TestCertificates.create(directory, "hostile", "localhost", "dns:localhost,ip:127.0.0.1");
+        // the reply to PBSZ, the first command after the control connection was secured, has no line end
+        try (TlsScriptedFtpServer scripted =
+                new TlsScriptedFtpServer(pki.keyStore(), false, "220 ready\r\n", line -> "200 " + ENDLESS_LINE)) {
+            assertBounded(
+                    new FtpServer("scripted", tls(scripted.port(), FtpServerConfig.Security.EXPLICIT_TLS, pki)),
+                    "more than 8192 characters");
+        }
+        // and a reply that never ends, to a command after the TLS setup
+        try (TlsScriptedFtpServer scripted = new TlsScriptedFtpServer(
+                pki.keyStore(),
+                false,
+                "220 ready\r\n",
+                line -> line.startsWith("USER") ? "331-SECRET more\r\n".repeat(50_000) : "200 ok\r\n")) {
+            assertBounded(
+                    new FtpServer("scripted", tls(scripted.port(), FtpServerConfig.Security.EXPLICIT_TLS, pki)),
+                    "more than 1000 lines");
+        }
+    }
+
+    @Test
+    void theBoundHoldsOnImplicitFtps(@TempDir Path directory) throws Exception {
+        TestCertificates.Pki pki =
+                TestCertificates.create(directory, "hostile", "localhost", "dns:localhost,ip:127.0.0.1");
+        try (TlsScriptedFtpServer scripted =
+                new TlsScriptedFtpServer(pki.keyStore(), true, "220 " + ENDLESS_LINE, line -> "500 no\r\n")) {
+            assertBounded(
+                    new FtpServer("scripted", tls(scripted.port(), FtpServerConfig.Security.IMPLICIT_TLS, pki)),
+                    "more than 8192 characters");
+        }
+        try (TlsScriptedFtpServer scripted = new TlsScriptedFtpServer(
+                pki.keyStore(),
+                true,
+                "220 ready\r\n",
+                line -> line.startsWith("USER") ? "331-SECRET more\r\n".repeat(50_000) : "200 ok\r\n")) {
+            assertBounded(
+                    new FtpServer("scripted", tls(scripted.port(), FtpServerConfig.Security.IMPLICIT_TLS, pki)),
+                    "more than 1000 lines");
         }
     }
 }

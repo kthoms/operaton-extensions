@@ -9,7 +9,7 @@ A nightly order file import: a trading partner drops `orders-YYYYMMDD.csv` on an
 - a named server with **explicit TLS and certificate verification against a trust store** (the connector's default security)
 - an incident when the file is not an order file; invalid rows are reported, valid rows imported, rows seen before counted as duplicates (at-least-once delivery)
 
-The partner's FTPS server is a stand-in: a vsftpd container (the image `garethflowers/ftp-server`, pinned in `compose.yaml`) on `localhost:2121` with explicit FTPS required for logins and data connections, user `partner`, folders `/inbox /archive /rejected /reports` under `target/demo-ftps/files`. `DemoSetup` generates its throwaway certificate, private key, trust store and `vsftpd.conf` with the JDK's `keytool` (nothing secret is checked in). Against a real partner you drop the `ftps` service and `DemoSetup` and point `application.yaml` at the real host and trust store.
+The partner's FTPS server is a stand-in: a vsftpd container (the image `garethflowers/ftp-server`, pinned in `compose.yaml`) on `localhost:2121` with explicit FTPS required for logins and data connections, user `partner`, folders `/inbox /archive /rejected /reports` under `target/demo-ftps/files`. `DemoSetup` generates its throwaway certificate, private key, trust store and `vsftpd.conf` with the JDK's `keytool` (nothing secret is checked in). The private key is readable by its owner only; the partner's folders under `target/demo-ftps/files` are open for everyone because the FTP user in the container has another uid than you (a demo directory, never for real data). Against a real partner you drop the `ftps` service and `DemoSetup` and point `application.yaml` at the real host and trust store.
 
 ## Process model
 

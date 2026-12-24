@@ -232,6 +232,8 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 | 2.1 | 2.1.x (latest patch) |
 | 2.2 | 2.2.x (latest patch) |
 
+The tests run against vsftpd 3.0.5 (the image `garethflowers/ftp-server:0.10.0`, plain and explicit FTPS) and Apache MINA FtpServer 1.2.1 (plain, explicit and implicit TLS, `MLSD`); ProFTPD, Pure-FTPd, FileZilla Server and IIS are not part of the tests.
+
 ## Example
 
 [`example/`](example/): a nightly order file import. A CSV dropped in `/inbox` of an FTPS server (explicit TLS, certificate verified against a trust store) starts a process that imports the rows into PostgreSQL; the poller archives the file to `/archive` and the process uploads a result report to `/reports`. The partner's server is the vsftpd image of the tests (explicit FTPS required). From `connectors/ftp`: `./mvnw install -Dmaven.test.skip`, `java -cp example/target/classes io.github.kthoms.operaton.connector.ftp.example.DemoSetup` (writes a throwaway certificate and the vsftpd configuration), `docker compose -f example/compose.yaml up -d --wait` (PostgreSQL and the FTPS server), `./mvnw -pl example spring-boot:run`, `./mvnw verify` (Docker needed for PostgreSQL and the FTPS server).
