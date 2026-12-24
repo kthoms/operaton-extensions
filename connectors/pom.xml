@@ -88,6 +88,7 @@
     <module>confluence</module>
     <module>influxdb</module>
     <module>e-invoice</module>
+    <module>aws-eventbridge</module>
     <!-- extensions:end -->
   </modules>
 </project>
