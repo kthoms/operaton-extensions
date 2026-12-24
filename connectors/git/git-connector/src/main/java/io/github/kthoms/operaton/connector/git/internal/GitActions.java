@@ -262,7 +262,7 @@ public final class GitActions {
                 }
             });
         } catch (RuntimeException e) {
-            removeAfterFailure(registry, workspace);
+            removeAfterFailure(registry, workspace, settings.operationTimeout());
             throw e;
         }
     }
@@ -959,11 +959,16 @@ public final class GitActions {
         }
         Workspaces.Workspace workspace = found.get();
         // a workspace of a repository that is no longer configured must still be removable: it waits one minute
-        Duration wait;
-        try {
-            wait = registry.repository(workspace.repository()).settings().operationTimeout();
-        } catch (GitConnectorException e) {
-            wait = Duration.ofMinutes(1);
+        Duration wait = Duration.ofMinutes(1);
+        if (!workspace.repository().isEmpty()) {
+            try {
+                wait = registry.repository(workspace.repository()).settings().operationTimeout();
+            } catch (GitConnectorException e) {
+                LOG.debug(
+                        "the repository of workspace {} is no longer configured: git-cleanup waits {} for its lock",
+                        workspace.id(),
+                        wait);
+            }
         }
         boolean deleted = registry.workspaces()
                 .locked(workspace, wait, () -> registry.workspaces().delete(workspace));
@@ -973,9 +978,11 @@ public final class GitActions {
 
     // -------------------------------------------------------------- helpers
 
-    private static void removeAfterFailure(GitRepositories registry, Workspaces.Workspace workspace) {
+    private static void removeAfterFailure(GitRepositories registry, Workspaces.Workspace workspace, Duration wait) {
         try {
-            registry.workspaces().delete(workspace);
+            // under the workspace's lock like every other removal, so a sweep and this delete never overlap
+            registry.workspaces()
+                    .locked(workspace, wait, () -> registry.workspaces().delete(workspace));
         } catch (GitConnectorException e) {
             LOG.warn("the workspace of a failed git-clone could not be removed: {}", e.getMessage());
         }
@@ -1000,7 +1007,16 @@ public final class GitActions {
 
     /** The per-exchange timeout, never more than what is left of the operation timeout. */
     private static int secondsLeft(GitRepository.Settings settings, BoundedProgress progress) {
-        long left = Math.max(1, (progress.remaining().toMillis() + 999) / 1000);
+        // whole seconds, rounded down: a timeout never reaches past the deadline; with less than a second left the
+        // call fails with the deadline instead of passing the one second that is the smallest timeout
+        long left = progress.remaining().toMillis() / 1000;
+        if (left < 1) {
+            if (progress.isCancelled()) {
+                throw progress.violation();
+            }
+            throw new GitLimitExceededException("the operation exceeded its deadline of " + settings.operationTimeout()
+                    + " (property operation-timeout)");
+        }
         return (int) Math.min(seconds(settings), left);
     }
 

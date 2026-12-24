@@ -11,8 +11,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -45,6 +47,10 @@ public final class Workspaces implements AutoCloseable {
     private static final Logger LOG = LoggerFactory.getLogger(Workspaces.class);
 
     private static final Pattern ID = Pattern.compile("ws-[0-9a-f]{32}");
+    /** A workspace that is being made; only a crash leaves one behind. */
+    private static final String NEW_PREFIX = ".new-";
+
+    private static final Pattern BUILDING = Pattern.compile("\\.new-ws-[0-9a-f]{32}");
     private static final String MARKER = "repository";
 
     /** One workspace of a configured repository. */
@@ -139,15 +145,19 @@ public final class Workspaces implements AutoCloseable {
         }
         String id = "ws-" + UUID.randomUUID().toString().replace("-", "");
         Path dir = root.resolve(id);
+        // built under a name the workspace id pattern does not match and moved into place in one step, so that a
+        // directory with an id is never seen half made (a sweep would take it for a partly removed one)
+        Path building = root.resolve(NEW_PREFIX + id);
         try {
-            Files.createDirectory(dir);
+            Files.createDirectory(building);
             if (posix) {
-                restrict(dir);
+                restrict(building);
             }
-            Files.writeString(dir.resolve(MARKER), repository, StandardCharsets.UTF_8);
-            Files.createDirectory(dir.resolve("work"));
+            Files.writeString(building.resolve(MARKER), repository, StandardCharsets.UTF_8);
+            Files.createDirectory(building.resolve("work"));
+            Files.move(building, dir, StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException e) {
-            deleteQuietly(dir);
+            deleteQuietly(building);
             throw new GitConnectorException(
                     "the workspace could not be created (" + e.getClass().getSimpleName() + ")", SanitisedCause.of(e));
         }
@@ -276,7 +286,8 @@ public final class Workspaces implements AutoCloseable {
         Instant limit = Instant.now().minus(maxAge);
         List<GitConnectorException> failures = new ArrayList<>();
         try (Stream<Path> children = Files.list(root)) {
-            children.filter(path -> ID.matcher(path.getFileName().toString()).matches())
+            children.filter(path -> ID.matcher(path.getFileName().toString()).matches()
+                            || BUILDING.matcher(path.getFileName().toString()).matches())
                     .forEach(path -> {
                         try {
                             sweepOne(path, limit);
@@ -297,6 +308,10 @@ public final class Workspaces implements AutoCloseable {
 
     private void sweepOne(Path dir, Instant limit) {
         String id = dir.getFileName().toString();
+        if (BUILDING.matcher(id).matches()) {
+            sweepBuilding(dir, id, limit);
+            return;
+        }
         LockEntry entry = acquire(id);
         if (!entry.lock.tryLock()) {
             release(id);
@@ -318,6 +333,9 @@ public final class Workspaces implements AutoCloseable {
                 }
                 LOG.info("removed the expired workspace {}", id);
             }
+        } catch (NoSuchFileException e) {
+            // removed by another thread between the listing and the check: nothing left to sweep
+            LOG.debug("the workspace {} was removed while it was swept", id);
         } catch (IOException e) {
             throw new GitConnectorException(
                     "the age of the workspace " + id + " (property workspace-max-age) could not be checked ("
@@ -326,6 +344,23 @@ public final class Workspaces implements AutoCloseable {
         } finally {
             entry.lock.unlock();
             release(id);
+        }
+    }
+
+    /** A {@code .new-*} directory is a crash leftover (creation and sweep are synchronized): removed by its age. */
+    private void sweepBuilding(Path dir, String id, Instant limit) {
+        try {
+            if (Files.getLastModifiedTime(dir).toInstant().isBefore(limit)) {
+                deleteTree(dir);
+                LOG.info("removed the unfinished workspace {}", id);
+            }
+        } catch (NoSuchFileException e) {
+            LOG.debug("the unfinished workspace {} was removed while it was swept", id);
+        } catch (IOException e) {
+            throw new GitConnectorException(
+                    "the unfinished workspace " + id + " (property workspace-max-age) could not be checked ("
+                            + e.getClass().getSimpleName() + ")",
+                    SanitisedCause.of(e));
         }
     }
 
@@ -370,20 +405,29 @@ public final class Workspaces implements AutoCloseable {
                 public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
                     // the marker goes last: a directory that is left behind without it is known to be partly removed
                     if (!file.equals(marker)) {
-                        Files.delete(file);
+                        Files.deleteIfExists(file);
                     }
                     return FileVisitResult.CONTINUE;
                 }
 
                 @Override
+                public FileVisitResult visitFileFailed(Path file, IOException exc) throws IOException {
+                    // another thread removed it first: that is the end state wanted
+                    if (exc instanceof NoSuchFileException) {
+                        return FileVisitResult.CONTINUE;
+                    }
+                    throw exc;
+                }
+
+                @Override
                 public FileVisitResult postVisitDirectory(Path directory, IOException exc) throws IOException {
-                    if (exc != null) {
+                    if (exc != null && !(exc instanceof NoSuchFileException)) {
                         throw exc;
                     }
                     if (directory.equals(dir)) {
                         Files.deleteIfExists(marker);
                     }
-                    Files.delete(directory);
+                    Files.deleteIfExists(directory);
                     return FileVisitResult.CONTINUE;
                 }
             });

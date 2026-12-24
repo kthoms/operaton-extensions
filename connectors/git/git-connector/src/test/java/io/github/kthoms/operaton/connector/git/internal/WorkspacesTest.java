@@ -128,6 +128,54 @@ class WorkspacesTest {
     }
 
     @Test
+    void twoThreadsRemovingTheSameWorkspaceBothReturnWithoutAnException() throws Exception {
+        try (Workspaces workspaces = new Workspaces(tmp, 5, Duration.ofHours(1))) {
+            for (int round = 0; round < 20; round++) {
+                Workspaces.Workspace workspace = workspaces.create("r");
+                for (int i = 0; i < 30; i++) {
+                    Path sub = Files.createDirectories(workspace.work().resolve("d" + i));
+                    Files.writeString(sub.resolve("f"), "x");
+                }
+                CountDownLatch start = new CountDownLatch(1);
+                java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+                try {
+                    var first = pool.submit(() -> {
+                        start.await();
+                        Workspaces.deleteTree(workspace.dir());
+                        return null;
+                    });
+                    var second = pool.submit(() -> {
+                        start.await();
+                        Workspaces.deleteTree(workspace.dir());
+                        return null;
+                    });
+                    start.countDown();
+                    first.get(30, java.util.concurrent.TimeUnit.SECONDS);
+                    second.get(30, java.util.concurrent.TimeUnit.SECONDS);
+                } finally {
+                    pool.shutdownNow();
+                }
+                assertThat(workspace.dir()).doesNotExist();
+            }
+        }
+    }
+
+    @Test
+    void anUnfinishedWorkspaceOfACrashIsSweptByItsAgeAndAFreshOneIsNot() throws IOException {
+        Path old = Files.createDirectory(tmp.resolve(".new-ws-" + "a".repeat(32)));
+        Files.writeString(old.resolve("repository"), "r");
+        Files.setLastModifiedTime(old, FileTime.from(Instant.now().minus(Duration.ofHours(3))));
+        Path fresh = Files.createDirectory(tmp.resolve(".new-ws-" + "b".repeat(32)));
+        try (Workspaces workspaces = new Workspaces(tmp, 5, Duration.ofHours(1))) {
+            assertThat(old).doesNotExist();
+            assertThat(fresh).exists();
+            assertThat(workspaces.create("r").dir())
+                    .as("a made workspace has its id as name")
+                    .exists();
+        }
+    }
+
+    @Test
     void aDirectoryWithoutMarkerIsAPartlyRemovedWorkspaceThatIsSweptAndCanBeCleanedUp() throws IOException {
         try (Workspaces workspaces = new Workspaces(tmp, 5, Duration.ofHours(1))) {
             Workspaces.Workspace partly = workspaces.create("r");

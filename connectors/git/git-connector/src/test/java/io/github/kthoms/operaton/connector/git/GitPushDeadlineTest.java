@@ -139,7 +139,7 @@ class GitPushDeadlineTest {
                         .locked(pulling.workspaces().open(workspace), Duration.ofSeconds(10), () -> {
                             held.countDown();
                             try {
-                                Thread.sleep(3000);
+                                Thread.sleep(3500);
                             } catch (InterruptedException e) {
                                 Thread.currentThread().interrupt();
                             }
@@ -154,7 +154,9 @@ class GitPushDeadlineTest {
                 Duration took = Duration.ofNanos(System.nanoTime() - start);
                 holder.join();
 
-                // 3 s of lock wait, then the fetch with the 2 s that are left; a fresh deadline would give 3 s + 4 s
+                // 3.5 s of lock wait, then the fetch with the 1 s that is left (rounded down); a fresh deadline would
+                // give
+                // 3.5 s + 4 s = 7.5 s
                 assertThat(took).isLessThan(Duration.ofMillis(6500));
             }
         } finally {
