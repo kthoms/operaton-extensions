@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_neo4j_delegate" targetNamespace="http://operaton.org/extensions/neo4j/test">
+  <bpmn:process id="delegates" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="delegates-start"/>
+    <bpmn:sequenceFlow id="delegates-f0" sourceRef="delegates-start" targetRef="write"/>
+    <bpmn:sequenceFlow id="delegates-f1" sourceRef="write" targetRef="query"/>
+    <bpmn:sequenceFlow id="delegates-f2" sourceRef="query" targetRef="value"/>
+    <bpmn:sequenceFlow id="delegates-f3" sourceRef="value" targetRef="delegates-end"/>
+    <bpmn:serviceTask id="write" operaton:class="io.github.kthoms.operaton.connector.neo4j.delegate.Neo4jWriteDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="query"><operaton:string>MERGE (c:Customer {id: $id}) SET c.name = $name, c.score = $score RETURN c.id AS id</operaton:string></operaton:field>
+        <operaton:field name="parameters"><operaton:expression>${customer}</operaton:expression></operaton:field>
+        <operaton:field name="countersVariable"><operaton:string>written</operaton:string></operaton:field>
+        <operaton:field name="resultVariable"><operaton:string>created</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="query" operaton:class="io.github.kthoms.operaton.connector.neo4j.delegate.Neo4jQueryDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="query"><operaton:string>MATCH (c:Customer) WHERE c.score >= $min RETURN c.id AS id ORDER BY id</operaton:string></operaton:field>
+        <operaton:field name="parameters"><operaton:expression>${filter}</operaton:expression></operaton:field>
+        <operaton:field name="resultVariable"><operaton:string>rows</operaton:string></operaton:field>
+        <operaton:field name="countVariable"><operaton:string>rowCount</operaton:string></operaton:field>
+        <operaton:field name="truncatedVariable"><operaton:string>cut</operaton:string></operaton:field>
+        <operaton:field name="columnsVariable"><operaton:string>cols</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="value" operaton:class="io.github.kthoms.operaton.connector.neo4j.delegate.Neo4jValueDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="query"><operaton:string>MATCH (c:Customer) RETURN count(c)</operaton:string></operaton:field>
+        <operaton:field name="valueVariable"><operaton:string>total</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="delegates-end"/>
+  </bpmn:process>
+  <bpmn:process id="delegate-unreadable" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="delegate-unreadable-start"/>
+    <bpmn:sequenceFlow id="delegate-unreadable-f0" sourceRef="delegate-unreadable-start" targetRef="create"/>
+    <bpmn:sequenceFlow id="delegate-unreadable-f1" sourceRef="create" targetRef="delegate-unreadable-end"/>
+    <bpmn:serviceTask id="create" operaton:class="io.github.kthoms.operaton.connector.neo4j.delegate.Neo4jWriteDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="connection"><operaton:string>tight</operaton:string></operaton:field>
+        <operaton:field name="query"><operaton:string>CREATE (c:Customer {id: 'u1'}) RETURN range(1, 10) AS numbers</operaton:string></operaton:field>
+        <operaton:field name="countersVariable"><operaton:string>written</operaton:string></operaton:field>
+        <operaton:field name="resultVariable"><operaton:string>rows</operaton:string></operaton:field>
+        <operaton:field name="countVariable"><operaton:string>rowCount</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="delegate-unreadable-end"/>
+  </bpmn:process>
+  <bpmn:process id="delegate-injection" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="delegate-injection-start"/>
+    <bpmn:sequenceFlow id="delegate-injection-f0" sourceRef="delegate-injection-start" targetRef="inj"/>
+    <bpmn:sequenceFlow id="delegate-injection-f1" sourceRef="inj" targetRef="delegate-injection-end"/>
+    <bpmn:serviceTask id="inj" operaton:class="io.github.kthoms.operaton.connector.neo4j.delegate.Neo4jQueryDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="query"><operaton:expression>MATCH (c:Customer) WHERE c.name = '${name}' RETURN c.id AS id</operaton:expression></operaton:field>
+        <operaton:field name="resultVariable"><operaton:string>rows</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="delegate-injection-end"/>
+  </bpmn:process>
+  <bpmn:process id="delegate-no-result-variable" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="delegate-no-result-variable-start"/>
+    <bpmn:sequenceFlow id="delegate-no-result-variable-f0" sourceRef="delegate-no-result-variable-start" targetRef="q1"/>
+    <bpmn:sequenceFlow id="delegate-no-result-variable-f1" sourceRef="q1" targetRef="delegate-no-result-variable-end"/>
+    <bpmn:serviceTask id="q1" operaton:class="io.github.kthoms.operaton.connector.neo4j.delegate.Neo4jQueryDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="query"><operaton:string>RETURN 1 AS x</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="delegate-no-result-variable-end"/>
+  </bpmn:process>
+  <bpmn:process id="delegate-wrong-output" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="delegate-wrong-output-start"/>
+    <bpmn:sequenceFlow id="delegate-wrong-output-f0" sourceRef="delegate-wrong-output-start" targetRef="q2"/>
+    <bpmn:sequenceFlow id="delegate-wrong-output-f1" sourceRef="q2" targetRef="delegate-wrong-output-end"/>
+    <bpmn:serviceTask id="q2" operaton:class="io.github.kthoms.operaton.connector.neo4j.delegate.Neo4jQueryDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="query"><operaton:string>RETURN 1 AS x</operaton:string></operaton:field>
+        <operaton:field name="resultVariable"><operaton:string>rows</operaton:string></operaton:field>
+        <operaton:field name="valueVariable"><operaton:string>v</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="delegate-wrong-output-end"/>
+  </bpmn:process>
+  <bpmn:process id="delegate-failure" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="delegate-failure-start"/>
+    <bpmn:sequenceFlow id="delegate-failure-f0" sourceRef="delegate-failure-start" targetRef="q3"/>
+    <bpmn:sequenceFlow id="delegate-failure-f1" sourceRef="q3" targetRef="delegate-failure-end"/>
+    <bpmn:serviceTask id="q3" operaton:class="io.github.kthoms.operaton.connector.neo4j.delegate.Neo4jQueryDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="query"><operaton:string>MATCH (n RETURN secretword</operaton:string></operaton:field>
+        <operaton:field name="resultVariable"><operaton:string>rows</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="delegate-failure-end"/>
+  </bpmn:process>
+  <bpmn:process id="delegate-long-text" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="delegate-long-text-start"/>
+    <bpmn:sequenceFlow id="delegate-long-text-f0" sourceRef="delegate-long-text-start" targetRef="read"/>
+    <bpmn:serviceTask id="read" operaton:class="io.github.kthoms.operaton.connector.neo4j.delegate.Neo4jValueDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="query"><operaton:string>RETURN $text</operaton:string></operaton:field>
+        <operaton:field name="parameters"><operaton:expression>${params}</operaton:expression></operaton:field>
+        <operaton:field name="valueVariable"><operaton:string>text2</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="delegate-long-text-f1" sourceRef="read" targetRef="hold"/>
+    <bpmn:userTask id="hold" name="Hold"/>
+  </bpmn:process>
+</bpmn:definitions>
