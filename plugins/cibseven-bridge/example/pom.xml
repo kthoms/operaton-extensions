@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>io.github.kthoms.operaton.plugin.cibseven-bridge</groupId>
+    <artifactId>cibseven-bridge-plugin-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+
+  <!-- Runnable example of the extension. Never released. See docs/conventions/examples.md.
+       The released CIB seven mail and reactor extensions run on Operaton through the bridge; the foreign engine is
+       excluded from both, as the README's Installation section shows. -->
+  <artifactId>cibseven-bridge-plugin-example</artifactId>
+  <packaging>jar</packaging>
+  <name>Operaton Bridge for CIB seven extensions - Example</name>
+
+  <properties>
+    <maven.deploy.skip>true</maven.deploy.skip>
+    <maven.install.skip>true</maven.install.skip>
+    <maven.javadoc.skip>true</maven.javadoc.skip>
+    <maven.source.skip>true</maven.source.skip>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-dependencies</artifactId>
+        <version>${spring-boot.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <dependencies>
+    <dependency>
+      <groupId>io.github.kthoms.operaton.plugin.cibseven-bridge</groupId>
+      <artifactId>cibseven-bridge-plugin-spring-boot-starter</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <!-- the CIB seven connectors (the mail extension's mail-send) in Operaton's connector registry -->
+    <dependency>
+      <groupId>io.github.kthoms.operaton.plugin.cibseven-bridge</groupId>
+      <artifactId>cibseven-bridge-plugin-connect</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.operaton.bpm.springboot</groupId>
+      <artifactId>operaton-bpm-spring-boot-starter-webapp</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.operaton.bpm</groupId>
+      <artifactId>operaton-engine-plugin-connect</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-jdbc</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.postgresql</groupId>
+      <artifactId>postgresql</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+    <!-- the released CIB seven extensions, without the CIB seven engine -->
+    <dependency>
+      <groupId>org.cibseven.community.mail</groupId>
+      <artifactId>cibseven-mail-core</artifactId>
+      <version>${cibseven-mail.version}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>org.cibseven.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.cibseven.bpm.springboot</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.cibseven.community.mail</groupId>
+      <artifactId>cibseven-mail-spring-boot-starter</artifactId>
+      <version>${cibseven-mail.version}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>org.cibseven.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.cibseven.bpm.springboot</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.cibseven.community.reactor</groupId>
+      <artifactId>cibseven-reactor-core</artifactId>
+      <version>${cibseven-reactor.version}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>org.cibseven.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.cibseven.bpm.springboot</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.cibseven.community.reactor</groupId>
+      <artifactId>cibseven-reactor-spring-starter</artifactId>
+      <version>${cibseven-reactor.version}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>org.cibseven.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.cibseven.bpm.springboot</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-testcontainers</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-postgresql</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-junit-jupiter</artifactId>
+      <scope>test</scope>
+      <exclusions>
+        <!-- docker-java-api pins jackson-annotations 2.20, older than the engine's databind (the FEEL engine fails with
+             NoClassDefFoundError JsonSerializeAs): the engine's own annotations line must win -->
+        <exclusion>
+          <groupId>com.fasterxml.jackson.core</groupId>
+          <artifactId>jackson-annotations</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.awaitility</groupId>
+      <artifactId>awaitility</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
+      <!-- The mail extension keeps its configuration in static singletons: each IT class configures its own mail
+           server, so each runs in its own JVM -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+        <configuration>
+          <reuseForks>false</reuseForks>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

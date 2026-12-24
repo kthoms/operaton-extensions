@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_bigquery-query-delegate-bare" targetNamespace="http://operaton.org/extensions/bigquery/test">
+  <bpmn:process id="bigquery-query-delegate-bare" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="query" name="run query" operaton:class="io.github.kthoms.operaton.connector.bigquery.delegate.BigqueryQueryDelegate"/>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="query"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="query" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

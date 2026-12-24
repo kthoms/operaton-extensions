@@ -1,0 +1,116 @@
+# Hand-written foreign types: the generator writes a skeleton once (src/main/java), then they are edited by hand.
+# Public API classes the generator cannot generate (concrete or abstract classes, enums with logic, exceptions
+# with logic in a constructor), as the generator reports them:
+org.cibseven.bpm.engine.ActivityTypes
+org.cibseven.bpm.engine.AuthenticationException
+org.cibseven.bpm.engine.AuthorizationException
+org.cibseven.bpm.engine.BpmnParseException
+org.cibseven.bpm.engine.ClassLoadingException
+org.cibseven.bpm.engine.EntityTypes
+org.cibseven.bpm.engine.MismatchingMessageCorrelationException
+org.cibseven.bpm.engine.ParseException
+org.cibseven.bpm.engine.ProcessEngineConfiguration
+org.cibseven.bpm.engine.ProcessEngineException
+org.cibseven.bpm.engine.ProcessEngines
+org.cibseven.bpm.engine.TaskAlreadyClaimedException
+org.cibseven.bpm.engine.WrongDbException
+org.cibseven.bpm.engine.authorization.BatchPermissions
+org.cibseven.bpm.engine.authorization.HistoricProcessInstancePermissions
+org.cibseven.bpm.engine.authorization.HistoricTaskPermissions
+org.cibseven.bpm.engine.authorization.MissingAuthorization
+org.cibseven.bpm.engine.authorization.OptimizePermissions
+org.cibseven.bpm.engine.authorization.Permissions
+org.cibseven.bpm.engine.authorization.ProcessDefinitionPermissions
+org.cibseven.bpm.engine.authorization.ProcessInstancePermissions
+org.cibseven.bpm.engine.authorization.Resources
+org.cibseven.bpm.engine.authorization.SystemPermissions
+org.cibseven.bpm.engine.authorization.TaskPermissions
+org.cibseven.bpm.engine.authorization.UserOperationLogCategoryPermissions
+org.cibseven.bpm.engine.context.DelegateExecutionContext
+org.cibseven.bpm.engine.context.ProcessEngineContext
+org.cibseven.bpm.engine.delegate.BpmnError
+org.cibseven.bpm.engine.history.ExternalTaskState
+org.cibseven.bpm.engine.history.IncidentState
+org.cibseven.bpm.engine.history.JobState
+org.cibseven.bpm.engine.identity.Picture
+org.cibseven.bpm.engine.management.Metrics
+org.cibseven.bpm.engine.management.TableMetaData
+org.cibseven.bpm.engine.management.TablePage
+org.cibseven.bpm.engine.migration.MigratingProcessInstanceValidationException
+org.cibseven.bpm.engine.migration.MigrationPlanValidationException
+org.cibseven.bpm.engine.repository.DiagramEdge
+org.cibseven.bpm.engine.repository.DiagramEdgeWaypoint
+org.cibseven.bpm.engine.repository.DiagramElement
+org.cibseven.bpm.engine.repository.DiagramLayout
+org.cibseven.bpm.engine.repository.DiagramNode
+org.cibseven.bpm.engine.repository.ResourceTypes
+org.cibseven.bpm.engine.task.IdentityLinkType
+# Engine-internal types the extensions extend or call, implemented by later tasks (plan Tasks 5-11):
+# Task 5: engine wiring
+org.cibseven.bpm.engine.impl.ProcessEngineImpl
+org.cibseven.bpm.engine.impl.cfg.AbstractProcessEnginePlugin
+org.cibseven.bpm.engine.impl.cfg.CompositeProcessEnginePlugin
+org.cibseven.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl
+org.cibseven.bpm.engine.impl.context.BpmnExecutionContext
+org.cibseven.bpm.engine.impl.context.Context
+# Task 7: bpm-data, mockito
+org.cibseven.bpm.engine.impl.cmmn.entity.runtime.CaseExecutionEntity
+org.cibseven.bpm.engine.impl.cmmn.execution.CaseExecutionState
+org.cibseven.bpm.engine.impl.cmmn.execution.CmmnExecution
+org.cibseven.bpm.engine.impl.core.instance.CoreExecution
+org.cibseven.bpm.engine.impl.core.variable.scope.AbstractVariableScope
+org.cibseven.bpm.engine.impl.core.variable.scope.SimpleVariableInstance
+org.cibseven.bpm.engine.impl.core.variable.scope.VariableStore
+# Task 8: platform-scenario, jgiven
+org.cibseven.bpm.engine.impl.calendar.DurationHelper
+org.cibseven.bpm.engine.impl.persistence.entity.JobEntity
+org.cibseven.bpm.engine.impl.persistence.entity.TimerEntity
+org.cibseven.bpm.engine.impl.util.ClockUtil
+# Task 9: reactor (the pvm and core model classes up to CoreModelElement: their facades need a constructor that does
+# not throw)
+org.cibseven.bpm.engine.impl.cmmn.model.CmmnCaseDefinition
+org.cibseven.bpm.engine.impl.cmmn.model.CmmnSentryDeclaration
+org.cibseven.bpm.engine.impl.core.variable.mapping.IoMapping
+org.cibseven.bpm.engine.impl.core.model.CoreActivity
+org.cibseven.bpm.engine.impl.core.model.CoreModelElement
+org.cibseven.bpm.engine.impl.pvm.process.ProcessDefinitionImpl
+org.cibseven.bpm.engine.impl.variable.VariableDeclaration
+org.cibseven.bpm.engine.impl.bpmn.behavior.UserTaskActivityBehavior
+org.cibseven.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener
+org.cibseven.bpm.engine.impl.cmmn.behavior.HumanTaskActivityBehavior
+org.cibseven.bpm.engine.impl.cmmn.model.CmmnActivity
+org.cibseven.bpm.engine.impl.cmmn.transformer.AbstractCmmnTransformListener
+org.cibseven.bpm.engine.impl.pvm.process.ActivityImpl
+org.cibseven.bpm.engine.impl.pvm.process.ScopeImpl
+org.cibseven.bpm.engine.impl.pvm.process.TransitionImpl
+org.cibseven.bpm.engine.impl.task.TaskDefinition
+org.cibseven.bpm.engine.impl.util.xml.Element
+# Task 10: process-test-coverage
+org.cibseven.bpm.engine.impl.bpmn.helper.BpmnProperties
+org.cibseven.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration
+org.cibseven.bpm.engine.impl.cfg.StandaloneProcessEngineConfiguration
+org.cibseven.bpm.engine.impl.context.CoreExecutionContext
+org.cibseven.bpm.engine.impl.context.ExecutionContext
+org.cibseven.bpm.engine.impl.core.model.PropertyKey
+org.cibseven.bpm.engine.impl.event.CompensationEventHandler
+org.cibseven.bpm.engine.impl.interceptor.CommandContext
+org.cibseven.bpm.engine.impl.persistence.entity.EventSubscriptionEntity
+org.cibseven.bpm.engine.impl.persistence.entity.ExecutionEntity
+org.cibseven.bpm.engine.impl.persistence.entity.ProcessDefinitionEntity
+org.cibseven.bpm.engine.impl.pvm.runtime.PvmExecutionImpl
+# Task 11: keycloak
+org.cibseven.bpm.engine.impl.AbstractQuery
+org.cibseven.bpm.engine.impl.Direction
+org.cibseven.bpm.engine.impl.GroupQueryImpl
+org.cibseven.bpm.engine.impl.GroupQueryProperty
+org.cibseven.bpm.engine.impl.Page
+org.cibseven.bpm.engine.impl.QueryOrderingProperty
+org.cibseven.bpm.engine.impl.TenantQueryImpl
+org.cibseven.bpm.engine.impl.UserQueryImpl
+org.cibseven.bpm.engine.impl.UserQueryProperty
+org.cibseven.bpm.engine.impl.db.ListQueryParameterObject
+org.cibseven.bpm.engine.impl.identity.IdentityProviderException
+org.cibseven.bpm.engine.impl.persistence.entity.AuthorizationEntity
+org.cibseven.bpm.engine.impl.persistence.entity.AuthorizationManager
+org.cibseven.bpm.engine.impl.persistence.entity.GroupEntity
+org.cibseven.bpm.engine.impl.persistence.entity.UserEntity

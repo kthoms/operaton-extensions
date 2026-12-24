@@ -19,5 +19,6 @@
     <module>plugins</module>
     <module>connectors</module>
     <module>clients</module>
+    <module>tools/bridge-generator</module>
   </modules>
 </project>

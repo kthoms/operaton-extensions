@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 import unittest
 import zipfile
 from pathlib import Path
@@ -534,6 +535,34 @@ echo "not the pinned file" > "$out"
         self.assertEqual(left, [])
 
 
+class PublishNpmChoiceTest(unittest.TestCase):
+    """The extension dropdown of publish-npm.yml is a static list: it must offer exactly the npm extensions."""
+
+    PLACEHOLDER = "choose a client"
+
+    def test_the_dropdown_lists_every_npm_extension(self):
+        workflow = (ROOT / ".github/workflows/publish-npm.yml").read_text(encoding="utf-8")
+        block = re.search(r"(?m)^      extension:\n((?:        .*\n)+)", workflow).group(1)
+        options = re.findall(r"(?m)^          - (\S+)$", block)
+        npm = [str(m.parent.relative_to(ROOT)) for m in ROOT.glob("*/*/extension.yml")
+               if re.search(r"(?m)^buildSystem: npm\b", m.read_text(encoding="utf-8"))]
+        self.assertEqual(sorted(options), sorted(npm))
+        self.assertIn(f"        default: '{self.PLACEHOLDER}'\n", block)
+        self.assertIn(f"        options:\n          - '{self.PLACEHOLDER}'\n", block)
+
+    def test_the_run_rejects_the_placeholder(self):
+        workflow = (ROOT / ".github/workflows/publish-npm.yml").read_text(encoding="utf-8")
+        script = re.search(r"(?ms)- name: Check the inputs\n.*?        run: \|\n(.*?)\n\n", workflow).group(1)
+        env = {"PATH": os.environ["PATH"], "EXT": self.PLACEHOLDER, "VERSION": "1.0.0", "RELEASE_RUN": "1",
+               "REF_NAME": "main", "DRY_RUN": "true", "OTP": "", "GITHUB_OUTPUT": os.devnull}
+        out = subprocess.run(["bash", "-e", "-c", textwrap.dedent(script)], env=env, capture_output=True, text=True)
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("choose a client in the extension input", out.stdout)
+        env["EXT"] = "clients/js-rest"
+        out = subprocess.run(["bash", "-e", "-c", textwrap.dedent(script)], env=env, capture_output=True, text=True)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+
+
 class ReleaseInfoTest(unittest.TestCase):
     def test_released_version_at_ref(self):
         out = subprocess.run([sys.executable, str(ROOT / ".github/scripts/ext.py"), "released-version",
@@ -791,6 +820,20 @@ class BuildSelectionTest(unittest.TestCase):
             ("origin.yml next to a source change",
              {"connectors/s3/origin.yml": append("x: y\n"), "connectors/s3/s3-connector/pom.xml": append("\n")},
              ["connectors/s3"]),
+            # the module line together with the new extension's manifest, as tools/new-extension.sh writes them: only
+            # the new extension is built (a module line with no extension fails, see the aggregator test below)
+            ("a module added to connectors/pom.xml (module list only, as tools/new-extension.sh does)",
+             {"connectors/pom.xml": lambda t: t.replace("<module>s3</module>", "<module>s3</module>\n    <module>zz-test</module>"),
+              "connectors/zz-test/extension.yml": lambda t: "id: zz-test\nkind: connector\nbuildSystem: maven\ncompatibility: [2.2]\n"},
+             ["connectors/zz-test"]),
+            ("a module added to plugins/pom.xml (module list only)",
+             {"plugins/pom.xml": lambda t: t.replace("  </modules>", "    <module>zz-test</module>\n  </modules>"),
+              "plugins/zz-test/extension.yml": lambda t: "id: zz-test\nkind: plugin\nbuildSystem: maven\ncompatibility: [2.2]\n"},
+             ["plugins/zz-test"]),
+            ("a module added to clients/pom.xml (module list only)",
+             {"clients/pom.xml": lambda t: t.replace("  </modules>", "    <module>zz-test</module>\n  </modules>"),
+              "clients/zz-test/extension.yml": lambda t: "id: zz-test\nkind: client-sdk\nbuildSystem: maven\ncompatibility: [2.2]\n"},
+             ["clients/zz-test"]),
         ]
         for name, edits, expected in cases:
             with self.subTest(name):
@@ -804,6 +847,15 @@ class BuildSelectionTest(unittest.TestCase):
             with self.subTest(script):
                 self.change({f".github/scripts/{script}": append("# x\n")})
                 self.assertEqual(sorted(self.selected()), every)
+                self.tearDown()
+        # a non-module edit to an aggregator POM (a property, a comment) still selects the whole kind,
+        # even together with a module-list edit in the same diff
+        for file, prefix in (("connectors/pom.xml", "connectors/"), ("plugins/pom.xml", "plugins/")):
+            with self.subTest(file):
+                self.change({file: lambda t: t.replace("<maven.deploy.skip>true</maven.deploy.skip>",
+                                                       "<maven.deploy.skip>true</maven.deploy.skip>\n  <!-- x -->")
+                             .replace("  </modules>", "    <module>zz-test</module>\n  </modules>")})
+                self.assertEqual(sorted(self.selected()), [e for e in every if e.startswith(prefix)])
                 self.tearDown()
         # a client built with Maven (clients/java-rest) goes with the Maven scripts, not the client scripts
         self.add_rest_clients()
@@ -821,6 +873,129 @@ class BuildSelectionTest(unittest.TestCase):
                 self.change({file: append("# x\n")})
                 self.assertEqual(sorted(self.selected(base)), expected)
                 self.git("reset", "-q", "--hard", base)
+
+    def test_aggregator_module_lines_select_only_those_extensions(self):
+        # registering or unregistering an extension changes only <module> lines of its kind's aggregator: that
+        # selects the extension alone (a deleted one: nothing), never every extension of the kind; any other change
+        # to an aggregator still selects every extension it builds
+        end = "    <!-- extensions:end -->\n"
+        for aggregator, kind in (("plugins/pom.xml", "plugin"), ("connectors/pom.xml", "connector"),
+                                 ("clients/pom.xml", "client-sdk")):
+            kinds = aggregator.split("/")[0]
+            text = (self.dir / aggregator).read_text(encoding="utf-8")
+            self.assertEqual(text.count(end), 1, aggregator)
+            registered = re.findall(r"(?m)^\s*<module>([^<]+)</module>\s*$", text)
+            self.assertTrue(registered, aggregator)
+            every = sorted(str(m.parent.relative_to(self.dir)) for m in self.dir.glob(f"{kinds}/*/extension.yml"))
+            if kinds == "clients":  # only the clients built with Maven are in clients/pom.xml
+                every = [e for e in every if ext.parse_manifest(self.dir / e / "extension.yml")["buildSystem"] == "maven"]
+            new_manifest = f"id: demo-new\nkind: {kind}\nbuildSystem: maven\ncompatibility: [2.2]\n"
+            gone = registered[0]
+            cases = [
+                ("register", {aggregator: lambda t: t.replace(end, "    <module>demo-new</module>\n" + end),
+                              f"{kinds}/demo-new/extension.yml": lambda t: new_manifest}, [f"{kinds}/demo-new"]),
+                ("unregister and delete", {aggregator: lambda t: t.replace(f"    <module>{gone}</module>\n", "")},
+                 []),
+                ("a blank line", {aggregator: lambda t: t.replace(end, "\n" + end)}, []),
+                ("a module line and a comment", {aggregator: lambda t: t.replace(
+                    end, "    <!-- x -->\n    <module>demo-new</module>\n" + end),
+                    f"{kinds}/demo-new/extension.yml": lambda t: new_manifest}, sorted(every + [f"{kinds}/demo-new"])),
+                ("a module outside the kind folder", {aggregator: lambda t: t.replace(
+                    end, "    <module>../demo-new</module>\n" + end)}, every),
+                ("anything else", {aggregator: lambda t: t + "\n<!-- x -->\n"}, every),
+                ("a commented-out module", {aggregator: lambda t: t.replace(
+                    end, "    <!-- <module>demo-new</module> -->\n" + end)}, every),
+                # a content line that looks like a diff header (---, +++) is a change like any other
+                ("a module line next to a header-like line", {aggregator: lambda t: t.replace(
+                    end, "    <module>demo-new</module>\n-- x\n" + end),
+                    f"{kinds}/demo-new/extension.yml": lambda t: new_manifest}, sorted(every + [f"{kinds}/demo-new"])),
+            ]
+            with self.subTest(aggregator=aggregator, case="a module of no extension fails the selection"):
+                try:
+                    self.change({aggregator: lambda t: t.replace(end, "    <module>demo-missing</module>\n" + end)})
+                    with self.assertRaises(subprocess.CalledProcessError) as raised:
+                        self.selected()
+                    self.assertIn("demo-missing/extension.yml does not exist", raised.exception.stderr)
+                finally:
+                    self.tearDown()
+            for name, edits, expected in cases:
+                with self.subTest(aggregator=aggregator, case=name):
+                    try:
+                        if name == "unregister and delete":
+                            shutil.rmtree(self.dir / kinds / gone)
+                        self.change(edits)
+                        self.assertEqual(sorted(self.selected()), expected)
+                    finally:  # a failing case must not leave its commit for the next one
+                        self.tearDown()
+
+    def test_bridge_generator_selects_the_bridge_plugins(self):
+        # tools/bridge-generator/ generates code of every plugins/*-bridge: a code change selects them all
+        # (and nothing else), a Markdown-only change selects nothing
+        for name in ("demo-bridge", "other-bridge"):
+            manifest = self.dir / "plugins" / name / "extension.yml"
+            manifest.parent.mkdir(parents=True)
+            manifest.write_text(f"id: {name}\nkind: plugin\nbuildSystem: maven\ncompatibility: [2.2]\n", encoding="utf-8")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "bridge plugins")
+        base = self.git("rev-parse", "HEAD").strip()
+        # every plugins/*-bridge of the clone (the repository's own bridges and the two added above), not a list of
+        # main's: a bridge added to the repository must not break this test
+        bridges = sorted(str(m.parent.relative_to(self.dir)) for m in self.dir.glob("plugins/*-bridge/extension.yml"))
+        self.assertIn("plugins/demo-bridge", bridges)
+        self.assertIn("plugins/other-bridge", bridges)
+        cases = [
+            ("a source file", {"tools/bridge-generator/src/main/java/Generator.java": lambda t: t + "// x\n"}, bridges),
+            ("a POM", {"tools/bridge-generator/pom.xml": lambda t: t + "\n"}, bridges),
+            ("Markdown only", {"tools/bridge-generator/scan/README.md": lambda t: t + "x\n",
+                               "tools/bridge-generator/docs/design.md": lambda t: t + "x\n"}, []),
+            ("Markdown under src/ (a build input)",
+             {"tools/bridge-generator/src/main/resources/template.md": lambda t: t + "x\n"}, bridges),
+            ("Markdown and code", {"tools/bridge-generator/README.md": lambda t: t + "x\n",
+                                   "tools/bridge-generator/Generator.java": lambda t: t + "// x\n"}, bridges),
+        ]
+        for name, edits, expected in cases:
+            with self.subTest(name):
+                self.change(edits)
+                self.assertEqual(sorted(self.selected(base)), expected)
+                self.git("reset", "-q", "--hard", base)
+
+    def test_root_pom_tool_module_lines_select_nothing(self):
+        # registering a tool (tools/<name>) in the root reactor selects nothing by itself: the tool's own path rules
+        # decide what it builds; any other change to the root POM still selects every extension
+        every = sorted(str(m.parent.relative_to(self.dir)) for m in self.dir.glob("*/*/extension.yml"))
+        modules_end = "  </modules>\n"
+        self.assertEqual((self.dir / "pom.xml").read_text(encoding="utf-8").count(modules_end), 1)
+        with self.subTest("a tool module to nowhere fails the selection"):
+            try:
+                self.change({"pom.xml": lambda t: t.replace(modules_end, "    <module>tools/demo-tool</module>\n" + modules_end)})
+                with self.assertRaises(subprocess.CalledProcessError) as raised:
+                    self.selected()
+                self.assertIn("tools/demo-tool/pom.xml does not exist", raised.exception.stderr)
+            finally:
+                self.tearDown()
+        self.change({"tools/demo-tool/pom.xml": lambda t: "<project/>\n"})
+        base = self.git("rev-parse", "HEAD").strip()
+        cases = [
+            ("a tool module", lambda t: t.replace(modules_end, "    <module>tools/demo-tool</module>\n" + modules_end), []),
+            ("a tool module and a comment", lambda t: t.replace(
+                modules_end, "    <!-- x -->\n    <module>tools/demo-tool</module>\n" + modules_end), every),
+            ("an extension kind module", lambda t: t.replace(modules_end, "    <module>demo</module>\n" + modules_end),
+             every),
+            ("a module outside tools/", lambda t: t.replace(
+                modules_end, "    <module>tools/../parent</module>\n" + modules_end), every),
+        ]
+        for name, edit, expected in cases:
+            with self.subTest(name):
+                try:
+                    self.change({"pom.xml": edit})
+                    self.assertEqual(sorted(self.selected(base)), expected)
+                finally:
+                    self.git("reset", "-q", "--hard", base)
+        # removing the tool again selects nothing either
+        self.change({"pom.xml": lambda t: t.replace(modules_end, "    <module>tools/demo-tool</module>\n" + modules_end)})
+        registered = self.git("rev-parse", "HEAD").strip()
+        self.change({"pom.xml": lambda t: t.replace("    <module>tools/demo-tool</module>\n", "")})
+        self.assertEqual(self.selected(registered), [])
 
     def add_rest_clients(self):
         """Commits a Java and a Python REST API client (manifests only) where the repository has none."""
@@ -1073,6 +1248,41 @@ class BuildSelectionTest(unittest.TestCase):
         out = subprocess.run(["bash", ".github/scripts/changed-extensions.sh", base, "HEAD"], cwd=self.dir,
                              check=True, capture_output=True, text=True).stdout
         self.assertEqual(json.loads(out), ["connectors/s3"])
+
+    def test_the_skip_build_marker(self):
+        """--skip-build-marker ([skip-build] in build.yml): no build only for leading comment blocks."""
+        def run(*args):
+            return subprocess.run(["bash", ".github/scripts/changed-extensions.sh", *args, self.base, "HEAD"],
+                                  cwd=self.dir, check=True, capture_output=True, text=True)
+        every = sorted(str(m.parent.relative_to(self.dir)) for m in self.dir.glob("*/*/extension.yml"))
+        pom = "connectors/s3/s3-connector/pom.xml"
+        def header(text):  # a comment after the XML declaration (first, when there is none)
+            return text.replace("?>\n", "?>\n<!-- Copyright x -->\n", 1) if "?>\n" in text else "<!-- Copyright x -->\n" + text
+        cases = [
+            # name, edits, selection without the marker, selection with it
+            ("a header in a pom", {pom: header}, ["connectors/s3"], []),
+            ("a header in the parent POM (selects all)", {"parent/pom.xml": header}, every, []),
+            ("a header next to a code change", {pom: header,
+                                                "connectors/s3/s3-connector/src/main/java/X.java": lambda t: "class X {}\n"},
+             ["connectors/s3"], ["connectors/s3"]),
+            ("a header next to a shared code change", {pom: header, "parent/pom.xml": lambda t: t + "\n<x/>\n"},
+             every, every),
+            # a module-only aggregator edit that selects an existing extension is a build input the marker must see
+            ("a header next to a re-registered module", {pom: header, "connectors/pom.xml": lambda t: t.replace(
+                "    <module>s3</module>\n", "").replace("    <!-- extensions:end -->", "    <module>s3</module>\n    <!-- extensions:end -->")},
+             ["connectors/s3"], ["connectors/s3"]),
+        ]
+        for name, edits, without, with_marker in cases:
+            with self.subTest(name):
+                self.change(edits)
+                self.assertEqual(sorted(json.loads(run().stdout)), sorted(without))
+                out = run("--skip-build-marker")
+                self.assertEqual(sorted(json.loads(out.stdout)), sorted(with_marker), out.stderr)
+                if with_marker:
+                    self.assertIn("[skip-build] ignored", out.stderr)
+                else:
+                    self.assertIn("[skip-build] honoured", out.stderr)
+                self.tearDown()
 
     def test_unknown_base_builds_every_minor(self):
         self.assertEqual(self.compat("--newest-only", "--since", "0" * 40), ["2.0", "2.1", "2.2"])

@@ -1,0 +1,67 @@
+Operaton Bridge for CIB seven extensions
+Copyright 2026 the Operaton Extensions contributors
+
+Licensed under the Apache License, Version 2.0.
+
+Not affiliated with, endorsed or sponsored by CIB software GmbH. CIB seven and Camunda are
+trademarks of their respective owners, named only to describe compatibility.
+
+Third-party code
+================
+
+Derived from CIB seven
+  https://github.com/cibseven/cibseven
+  Tag: v2.2.0 (commit 834a9874760de8a0107f7c1b32806e37f17fb017)
+  License: Apache-2.0
+  Files: the CIB seven API declarations in the bridge jars (org.cibseven.bpm.engine.**,
+  org.cibseven.bpm.application.**, org.cibseven.bpm.dmn.**, org.cibseven.bpm.spring.boot.starter.**),
+  API signatures only; generated files say so in their header.
+  Copyright Camunda Services GmbH and CIB seven contributors; modifications for Operaton by the
+  operaton-extensions authors.
+
+The upstream NOTICE of CIB seven at that tag follows verbatim.
+
+----------------------------------------------------------------------------------------------
+
+Camunda
+Copyright 2013-2025 Camunda Services GmbH
+
+This product includes software developed by The Apache Software
+Foundation (http://www.apache.org/).
+
+This product includes software developed by Odysseus Software GmbH
+(http://www.odysseus.de/).
+
+This product includes software developed by Quartz 
+(http://www.quartz-scheduler.org/)
+
+========================================================
+
+Third Party Libraries contained within this distribution
+can be reviewed in the License Book (LicenseBook.txt)
+
+========================================================
+
+----------------------------------------------------------------------------------------------
+
+Third-party libraries used as released (compile dependencies, not copied)
+=========================================================================
+
+Their POMs on Maven Central (version 2.2.0, checked 2026-12-23) declare
+"The Apache Software License, Version 2.0" for each of them:
+
+  org.cibseven.bpm.model:cibseven-bpmn-model
+  org.cibseven.bpm.model:cibseven-cmmn-model
+  org.cibseven.bpm.model:cibseven-dmn-model
+  org.cibseven.commons:cibseven-commons-typed-values
+  org.cibseven.commons:cibseven-commons-logging
+  org.cibseven.connect:cibseven-connect-core
+  org.cibseven.spin:cibseven-spin-core
+  org.cibseven.spin:cibseven-spin-dataformat-json-jackson
+
+Optional third-party dependency (not copied, not pulled in transitively)
+========================================================================
+
+  junit:junit (JUnit 4, EPL-1.0): an optional dependency of cibseven-bridge-plugin, for CIB seven's
+  JUnit 4 test API (org.cibseven.bpm.engine.test.ProcessEngineRule). A user's tests that use the
+  rule have JUnit 4 already; the bridge does not distribute it.

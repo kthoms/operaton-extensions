@@ -1,0 +1,92 @@
+// Ported from https://github.com/cibseven/cibseven (Apache-2.0), tag v2.2.0: API signatures only.
+// Copyright Camunda Services GmbH and CIB seven contributors; modifications for Operaton by the operaton-extensions
+// authors.
+// HAND-WRITTEN
+package org.cibseven.bpm.engine.spring;
+
+import io.github.kthoms.operaton.plugin.cibsevenbridge.core.ConfigurationHost;
+import io.github.kthoms.operaton.plugin.cibsevenbridge.core.Exceptions;
+import io.github.kthoms.operaton.plugin.cibsevenbridge.core.FacadeConstruction;
+import org.cibseven.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.springframework.beans.BeansException;
+import org.springframework.context.ApplicationContext;
+import org.springframework.context.ApplicationContextAware;
+
+/**
+ * CIB seven's Spring configuration, over Operaton's {@code SpringProcessEngineConfiguration}. Instantiated (or
+ * subclassed, as CIB seven's process-test-coverage does) it is built over a new Operaton Spring configuration (the
+ * host): an {@code init()} the subclass overrides runs when Operaton initializes the engine, and
+ * {@code buildProcessEngine()} builds the Operaton engine (see {@link ProcessEngineConfigurationImpl}). The bridge's
+ * view of an Operaton Spring configuration (the one of Operaton's Spring Boot starter, as a CIB seven plugin's
+ * {@code preInit} receives it) is a {@code SpringProcessEngineConfigurationFacade}. CIB seven's protected
+ * {@code applicationContext} field is not declared.
+ */
+public class SpringProcessEngineConfiguration extends SpringTransactionsProcessEngineConfiguration
+        implements ApplicationContextAware {
+
+    public SpringProcessEngineConfiguration() {
+        super(FacadeConstruction.INSTANCE, new Host());
+    }
+
+    /** The constructor of the bridge's view of an Operaton Spring configuration. */
+    protected SpringProcessEngineConfiguration(
+            FacadeConstruction facadeConstruction,
+            org.operaton.bpm.engine.spring.SpringProcessEngineConfiguration view) {
+        super(facadeConstruction, view);
+    }
+
+    public void setApplicationContext(ApplicationContext applicationContext) throws BeansException {
+        try {
+            ((org.operaton.bpm.engine.spring.SpringProcessEngineConfiguration)
+                            ProcessEngineConfigurationImpl.operatonOf(this))
+                    .setApplicationContext(applicationContext);
+        } catch (RuntimeException e) {
+            throw Exceptions.toForeign(e);
+        }
+    }
+
+    /** The Operaton configuration the engine is built from; its {@code init()} runs the CIB seven object's. */
+    private static final class Host extends org.operaton.bpm.engine.spring.SpringProcessEngineConfiguration
+            implements ConfigurationHost {
+
+        private SpringProcessEngineConfiguration foreign;
+
+        @Override
+        public void bindForeign(ProcessEngineConfigurationImpl foreign) {
+            if (this.foreign != null) {
+                throw new IllegalStateException("the configuration host is bound already");
+            }
+            this.foreign = (SpringProcessEngineConfiguration) java.util.Objects.requireNonNull(foreign, "foreign");
+        }
+
+        @Override
+        public ProcessEngineConfigurationImpl unwrap() {
+            if (foreign == null) {
+                throw new IllegalStateException("the configuration host is not bound yet");
+            }
+            return foreign;
+        }
+
+        @Override
+        protected void init() {
+            unwrap();
+            try {
+                foreign.init();
+                // a subclass may write a field after its super.init() returned
+                bridgeCheckUnbackedFields(foreign);
+            } catch (RuntimeException e) {
+                throw Exceptions.toOperaton(e);
+            }
+        }
+
+        @Override
+        public Class<SpringProcessEngineConfiguration> hostedClass() {
+            return SpringProcessEngineConfiguration.class;
+        }
+
+        @Override
+        public void initOperaton() {
+            super.init();
+        }
+    }
+}

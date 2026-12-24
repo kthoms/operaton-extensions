@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_consent-create-tink-connector" targetNamespace="http://operaton.org/extensions/open-banking/test">
+  <!-- Creates the consent link: Tink needs the reference: it is the external user id -->
+  <bpmn:process id="consent-create-tink-connector" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="askConsent" name="Create consent link" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="connection">${connection}</operaton:inputParameter>
+            <operaton:inputParameter name="institution">${institution}</operaton:inputParameter>
+            <operaton:inputParameter name="reference">${reference}</operaton:inputParameter>
+            <operaton:inputParameter name="redirect">https://app.example.com/consent/done</operaton:inputParameter>
+            <operaton:outputParameter name="consentId">${consentId}</operaton:outputParameter>
+            <!-- the link is a credential for a short time: a transient variable, passed on in this transaction -->
+            <operaton:outputParameter name="consentLink">
+              <operaton:script scriptFormat="groovy">org.operaton.bpm.engine.variable.Variables.stringValue(link, true)</operaton:script>
+            </operaton:outputParameter>
+            <operaton:outputParameter name="consentReference">${reference}</operaton:outputParameter>
+            <operaton:outputParameter name="replayed">${idempotentReplayed}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>open-banking-consent-create</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="sendLink" name="Send the link to the applicant" operaton:class="io.github.kthoms.operaton.connector.openbanking.LinkCapture"/>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="askConsent"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="askConsent" targetRef="sendLink"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="sendLink" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

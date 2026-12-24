@@ -229,7 +229,18 @@ below.
 - `.github/scripts/changed-extensions.sh <base> <head>` lists the extensions whose tree changed.
   A change to `parent/`, `compatibility/`, the root `pom.xml`, the Maven wrapper, the build
   workflow or a script the build runs (`lib.sh`, `mvn-retry.sh`, `client-build.sh`,
-  `operaton-engine.sh` and the three matrix scripts) selects **all** extensions. A change of
+  `operaton-engine.sh` and the three matrix scripts) selects **all** extensions. A change to an
+  aggregator (`plugins/pom.xml`, `connectors/pom.xml`, `clients/pom.xml`) that only adds or removes
+  `<module>` lines, as registering a new extension does, selects just those extensions; any other
+  change to one selects every extension it builds. A change to the root `pom.xml` that only adds or
+  removes `<module>tools/<name></module>` lines (a shared tool joining the reactor) selects nothing by
+  itself (a tool that no extension depends on is then built by no job). A registered module whose folder
+  (or, for an extension, its `extension.yml`) does not exist fails the selection. A change to
+  `tools/bridge-generator/` selects the bridge plugins (`plugins/*-bridge`), a
+  change to `tools/rest-client/` the REST API clients it generates (Markdown there selects nothing,
+  except under `src/`). The bridges' shared generator is registered once in the root `pom.xml`; a
+  bridge's build job builds, tests and installs it first (`-pl tools/bridge-generator -am install`), then
+  builds the bridge alone, so no job builds another bridge. A change of
   documentation or metadata only selects none: Markdown files and an extension's `docs/` folder
   (outside `src/`), `extension.yml` when `id`, `kind`, `buildSystem` and `compatibility` are
   unchanged, and the release, manifest and catalog tooling.
@@ -253,6 +264,36 @@ below.
   the default version: the full extension including `example/` (Testcontainers ITs, Docker
   available on the runner).
 - A final `build-result` job is the single required check.
+- **`[skip-build]`** in a pull request's title (or in a pushed head commit's message, so the squash
+  commit of such a pull request skips too) asks to skip the extension builds (`compat`, `full`) of a
+  license-header change. It is honoured only when every changed file that would select a build
+  qualifies under `.github/scripts/comment_only.py`, an allowlist: the file is modified (not added,
+  deleted, renamed, a mode change, binary, non-UTF-8, a symlink or generated REST client code), of
+  an allowlisted type (Java, Kotlin, Groovy, C#, Go, Rust, JS/TS: `//` and `/* */`; XML, BPMN, DMN,
+  POMs, `.csproj`, XSL, SVG: `<!-- -->`; YAML, TOML, GraphQL, properties,
+  shell, Python, ServiceLoader and Spring `.imports` files: `#`; any other type does not qualify),
+  its prologue (byte order mark, shebang or XML declaration line) is unchanged, every line of its
+  leading comment block holds only printable ASCII and tabs (no hidden line terminator, no Unicode
+  whitespace), and everything from
+  its first line that is neither blank nor a whole-line comment to the end of the file is
+  byte-identical, so only the leading comment block changed. Comment-like code ends that block and
+  so cannot change: doc comments (`/**`; Rust `///` `//!` `/*!`; C# `///`), Go `//go:` and
+  `// +build`, TypeScript `/// <reference>` and `// @ts-`, MySQL `/*!` and Oracle `/*+`. The block
+  itself must have no line ending in a backslash, no nested block comment or XML comment holding
+  `--`, no `\u` escape (Java, Kotlin, Groovy), the same tool directives (`eslint`, `noqa`,
+  `shellcheck`, `Code generated`, an encoding cookie, …: a denylist) in the same order, a Python
+  encoding declaration on the same line, in Go a blank line before the package clause, and no added
+  line with trailing whitespace. Any other file, or a failure of the check itself, makes the marker
+  be ignored (a `::warning::[skip-build] ignored: <file> <reason>` per file, or one error line when
+  the check fails) and the run builds as without it. What the check does not guarantee: that no
+  tool reads the header text. An HTML template copies a leading comment into its rendered output, a
+  test that compares a resource byte for byte sees the new header, and the linters and formatters
+  the skipped build would run (Spotless, gofmt, ruff, clippy, a header-format or line-length check)
+  are not run, so a header one of them rejects surfaces in the next build of that extension, after
+  the merge. Manual runs build everything regardless. The `changes` job (catalog, script tests,
+  structure check) always runs and `build-result` stays the required check: it is green with the
+  builds skipped and red when detecting the changes fails. Set the marker before the run starts:
+  editing the title does not start a run, and a re-run sees the title it started with.
 
 ## Release
 
@@ -380,7 +421,7 @@ An npm account with two-factor authentication needs a one-time code for every pu
 lives about 30 seconds: it cannot be typed when a release starts, because the build, the tests and
 the tag come first. So a release of an npm client (`release.yml`) builds, tests, tags and creates the
 GitHub release, and publishes nothing to npm (its `publish-npm` job is a dry run). The package is
-published afterwards by `publish-npm.yml`, started by hand from `main` (or `release`) with the extension, the released version, the id of the release run and a fresh code from the
+published afterwards by `publish-npm.yml`, started by hand from `main` (or `release`) with the extension (chosen from a list with nothing preselected: a new npm client is added to the workflow's `options`), the released version, the id of the release run and a fresh code from the
 authenticator app. It builds nothing: it downloads the package the release run built, tested and tagged
 (its artifact, kept 30 days), checks it against the tag's GitHub release, and runs
 `npm publish --access public --ignore-scripts --provenance` with the code, so no repository code runs

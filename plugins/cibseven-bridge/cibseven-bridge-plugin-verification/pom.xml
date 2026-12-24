@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>io.github.kthoms.operaton.plugin.cibseven-bridge</groupId>
+    <artifactId>cibseven-bridge-plugin-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+
+  <!-- Test-only module of the CIB seven bridge: never deployed, and the foreign engine is allowed here
+       (the Enforcer rule ban-foreign-engine is skipped); every released extension is verified in its own module -->
+  <artifactId>cibseven-bridge-plugin-verification</artifactId>
+  <packaging>jar</packaging>
+
+  <name>Operaton Bridge for CIB seven extensions - Verification</name>
+  <description>Test-only verification of the CIB seven bridge: wiring canary, foreign engine absence and the claim check.</description>
+
+  <properties>
+    <cibseven.ban.skip>true</cibseven.ban.skip>
+    <maven.deploy.skip>true</maven.deploy.skip>
+    <maven.install.skip>true</maven.install.skip>
+    <maven.javadoc.skip>true</maven.javadoc.skip>
+    <maven.source.skip>true</maven.source.skip>
+    <!-- The generation baseline: the lowest declared Operaton minor's x.0 release, independent of operaton.version
+         (generatedSourcesAreUpToDate regenerates from these pinned inputs) -->
+    <bridge.generation.operaton.version>2.0.0</bridge.generation.operaton.version>
+    <maven-dependency-plugin.version>3.10.0</maven-dependency-plugin.version>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>io.github.kthoms.operaton.plugin.cibseven-bridge</groupId>
+      <artifactId>cibseven-bridge-plugin</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.operaton.bpm</groupId>
+      <artifactId>operaton-engine</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <!-- the shared generator (deploy skipped, never in a published POM): -pl ... -am builds and tests it with the
+         bridge, and the drift test here regenerates the bridge sources with it -->
+    <dependency>
+      <groupId>io.github.kthoms.operaton.tools</groupId>
+      <artifactId>bridge-generator</artifactId>
+      <version>1-SNAPSHOT</version>
+      <scope>test</scope>
+    </dependency>
+    <!-- the bridge modules whose compiled classes ReadmeInternalApiTest scans (test scope: built before this module) -->
+    <dependency>
+      <groupId>io.github.kthoms.operaton.plugin.cibseven-bridge</groupId>
+      <artifactId>cibseven-bridge-plugin-connect</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.github.kthoms.operaton.plugin.cibseven-bridge</groupId>
+      <artifactId>cibseven-bridge-plugin-spring</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.github.kthoms.operaton.plugin.cibseven-bridge</groupId>
+      <artifactId>cibseven-bridge-plugin-spring-boot-starter</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.github.kthoms.operaton.plugin.cibseven-bridge</groupId>
+      <artifactId>cibseven-bridge-plugin-test</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.assertj</groupId>
+      <artifactId>assertj-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <!-- The bridge generator's pinned inputs (version-less file names), for generate.sh and the drift test
+           generatedSourcesAreUpToDate. Copied, never on a class path. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <version>${maven-dependency-plugin.version}</version>
+        <executions>
+          <execution>
+            <id>generator-input</id>
+            <goals>
+              <goal>copy</goal>
+            </goals>
+            <phase>generate-test-resources</phase>
+            <configuration>
+              <outputDirectory>${project.build.directory}/generator-input</outputDirectory>
+              <stripVersion>true</stripVersion>
+              <artifactItems>
+                <artifactItem>
+                  <groupId>org.cibseven.bpm</groupId>
+                  <artifactId>cibseven-engine</artifactId>
+                  <version>${cibseven.version}</version>
+                </artifactItem>
+                <artifactItem>
+                  <groupId>org.cibseven.bpm.dmn</groupId>
+                  <artifactId>cibseven-engine-dmn</artifactId>
+                  <version>${cibseven.version}</version>
+                </artifactItem>
+                <artifactItem>
+                  <groupId>org.cibseven.bpm.dmn</groupId>
+                  <artifactId>cibseven-engine-feel-api</artifactId>
+                  <version>${cibseven.version}</version>
+                </artifactItem>
+                <artifactItem>
+                  <groupId>org.cibseven.commons</groupId>
+                  <artifactId>cibseven-commons-typed-values</artifactId>
+                  <version>${cibseven.version}</version>
+                </artifactItem>
+                <artifactItem>
+                  <groupId>org.cibseven.commons</groupId>
+                  <artifactId>cibseven-commons-logging</artifactId>
+                  <version>${cibseven.version}</version>
+                </artifactItem>
+                <artifactItem>
+                  <groupId>org.cibseven.connect</groupId>
+                  <artifactId>cibseven-connect-core</artifactId>
+                  <version>${cibseven.version}</version>
+                </artifactItem>
+                <artifactItem>
+                  <groupId>org.cibseven.bpm.model</groupId>
+                  <artifactId>cibseven-xml-model</artifactId>
+                  <version>${cibseven.version}</version>
+                </artifactItem>
+                <artifactItem>
+                  <groupId>org.cibseven.bpm.model</groupId>
+                  <artifactId>cibseven-bpmn-model</artifactId>
+                  <version>${cibseven.version}</version>
+                </artifactItem>
+                <artifactItem>
+                  <groupId>org.cibseven.bpm.model</groupId>
+                  <artifactId>cibseven-cmmn-model</artifactId>
+                  <version>${cibseven.version}</version>
+                </artifactItem>
+                <artifactItem>
+                  <groupId>org.cibseven.bpm.model</groupId>
+                  <artifactId>cibseven-dmn-model</artifactId>
+                  <version>${cibseven.version}</version>
+                </artifactItem>
+                <artifactItem>
+                  <groupId>org.operaton.bpm</groupId>
+                  <artifactId>operaton-engine</artifactId>
+                  <version>${bridge.generation.operaton.version}</version>
+                </artifactItem>
+                <artifactItem>
+                  <groupId>org.operaton.commons</groupId>
+                  <artifactId>operaton-commons-typed-values</artifactId>
+                  <version>${bridge.generation.operaton.version}</version>
+                </artifactItem>
+              </artifactItems>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

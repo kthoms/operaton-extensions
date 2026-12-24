@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
@@ -69,6 +73,15 @@
     <module>zendesk</module>
     <module>kubernetes-job</module>
     <module>tika</module>
+    <module>whatsapp-business</module>
+    <module>bigquery</module>
+    <module>docusign</module>
+    <module>stripe-billing</module>
+    <module>open-banking</module>
+    <module>n8n</module>
+    <module>push-notifications</module>
+    <module>iso20022</module>
+    <module>azure-eventhubs</module>
     <!-- extensions:end -->
   </modules>
 </project>

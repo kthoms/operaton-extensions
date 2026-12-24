@@ -1,0 +1,250 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.plugin.cibsevenbridge.verification;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import io.github.kthoms.operaton.plugin.cibsevenbridge.CibsevenBridgePlugin;
+import io.github.kthoms.operaton.plugin.cibsevenbridge.core.Bridge;
+import java.time.Duration;
+import java.util.List;
+import java.util.UUID;
+import org.cibseven.community.keycloak.plugin.KeycloakIdentityProviderPlugin;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestMethodOrder;
+import org.operaton.bpm.engine.IdentityService;
+import org.operaton.bpm.engine.ProcessEngine;
+import org.operaton.bpm.engine.authorization.Permissions;
+import org.operaton.bpm.engine.authorization.Resources;
+import org.operaton.bpm.engine.identity.Group;
+import org.operaton.bpm.engine.identity.User;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin;
+import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.utility.MountableFile;
+
+/**
+ * The released CIB seven Keycloak identity provider as the jar for CIB seven Run (cibseven-keycloak-run) on an Operaton engine, wired the way its README
+ * does it: the {@code KeycloakIdentityProviderPlugin} in the engine's plugin list (here: given to the bridge), with the
+ * issuer and admin URLs of the realm and a client whose service account may view users and query groups.
+ *
+ * <p>The realm ({@code keycloak/bridge-realm.json}): {@code ada} "Ada Lovelace" in {@code operators}, {@code grace}
+ * "Grace Hopper" in {@code camunda-admin}, the administrator group of the plugin. Users and groups are read through
+ * Operaton's {@link IdentityService}, as Operaton's REST API and web applications do; the identity provider, its
+ * queries and its exceptions are the extension's own CIB seven classes.
+ */
+@Testcontainers
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+class KeycloakRunVerificationTest {
+
+    private static final String REALM = "bridge";
+    private static final String ADMIN_GROUP = "camunda-admin";
+
+    /**
+     * Pinned on purpose: the Keycloak line cibseven-keycloak 2.2.1 is built and tested against (its root POM pins
+     * testcontainers-keycloak 4.1.1, which runs Keycloak 26.5). Keycloak 26.8 answers a wrong password with 400
+     * instead of 401, which the extension reports as an {@code IdentityProviderException} instead of {@code false},
+     * on CIB seven as on the bridge: a newer tag fails {@link #wrongPasswordRejected()} for that reason, not the
+     * bridge's. Move it together with the extension's own tested Keycloak line.
+     */
+    static final String KEYCLOAK_IMAGE = "quay.io/keycloak/keycloak:26.5.0";
+
+    @Container
+    static final GenericContainer<?> KEYCLOAK = new GenericContainer<>(KEYCLOAK_IMAGE)
+            .withExposedPorts(8080)
+            .withEnv("KC_BOOTSTRAP_ADMIN_USERNAME", "admin")
+            .withEnv("KC_BOOTSTRAP_ADMIN_PASSWORD", "admin")
+            .withCopyFileToContainer(
+                    MountableFile.forClasspathResource("keycloak/bridge-realm.json"),
+                    "/opt/keycloak/data/import/bridge-realm.json")
+            // dev-mem: the realm lives in memory, the image writes no database files
+            .withCommand("start-dev", "--import-realm", "--db=dev-mem")
+            .waitingFor(Wait.forHttp("/realms/" + REALM).forPort(8080).withStartupTimeout(Duration.ofMinutes(3)));
+
+    static ProcessEngine engine;
+    static IdentityService identityService;
+
+    @BeforeAll
+    static void startEngine() {
+        String keycloak = "http://" + KEYCLOAK.getHost() + ":" + KEYCLOAK.getMappedPort(8080);
+        KeycloakIdentityProviderPlugin keycloakPlugin = new KeycloakIdentityProviderPlugin();
+        keycloakPlugin.setKeycloakIssuerUrl(keycloak + "/realms/" + REALM);
+        keycloakPlugin.setKeycloakAdminUrl(keycloak + "/admin/realms/" + REALM);
+        keycloakPlugin.setClientId("operaton-engine");
+        keycloakPlugin.setClientSecret("engine-secret");
+        keycloakPlugin.setUseUsernameAsCamundaUserId(true);
+        keycloakPlugin.setUseGroupPathAsCamundaGroupId(true);
+        keycloakPlugin.setAdministratorGroupName(ADMIN_GROUP);
+
+        CibsevenBridgePlugin bridge = new CibsevenBridgePlugin();
+        bridge.setForeignPlugins(List.of(keycloakPlugin));
+
+        StandaloneInMemProcessEngineConfiguration cfg = new StandaloneInMemProcessEngineConfiguration();
+        String name = "keycloak-" + UUID.randomUUID();
+        cfg.setProcessEngineName(name);
+        cfg.setJdbcUrl("jdbc:h2:mem:" + name + ";DB_CLOSE_DELAY=1000");
+        cfg.setDatabaseSchemaUpdate("true");
+        cfg.setJobExecutorActivate(false);
+        cfg.setHistory("none");
+        cfg.setEnforceHistoryTimeToLive(false);
+        cfg.setAuthorizationEnabled(true);
+        cfg.setProcessEnginePlugins(List.<ProcessEnginePlugin>of(bridge));
+        engine = cfg.buildProcessEngine();
+        identityService = engine.getIdentityService();
+    }
+
+    @AfterAll
+    static void stopEngine() {
+        engine.close();
+    }
+
+    @BeforeEach
+    void keycloakIsUp() {
+        // the container is stopped only by the last test (keycloakDownYieldsIdentityProviderException), after its own
+        // BeforeEach: a stopped container here is a broken test setup, not something to skip
+        assertThat(KEYCLOAK.isRunning()).as("Keycloak container is running").isTrue();
+    }
+
+    /** The extension's classes come from the cibseven-keycloak-run jar this module declares, not from another artifact. */
+    @Test
+    @Order(0)
+    void theExtensionClassesComeFromTheJar() {
+        assertThat(jarOf(KeycloakIdentityProviderPlugin.class)).startsWith("cibseven-keycloak-run-");
+    }
+
+    @Test
+    @Order(1)
+    void userQueryById() {
+        User ada = identityService.createUserQuery().userId("ada").singleResult();
+
+        assertThat(ada.getId()).isEqualTo("ada");
+        assertThat(ada.getFirstName()).isEqualTo("Ada");
+        assertThat(ada.getLastName()).isEqualTo("Lovelace");
+        assertThat(ada.getEmail()).isEqualTo("ada@example.org");
+        assertThat(identityService.createUserQuery().userId("ada").count()).isEqualTo(1);
+
+        // the same provider through the CIB seven API of the bridge: the engine a CIB seven caller is handed
+        org.cibseven.bpm.engine.ProcessEngine foreign =
+                Bridge.toForeign(engine, org.cibseven.bpm.engine.ProcessEngine.class);
+        org.cibseven.bpm.engine.identity.User viaForeign =
+                foreign.getIdentityService().createUserQuery().userId("ada").singleResult();
+        assertThat(viaForeign.getFirstName()).isEqualTo("Ada");
+    }
+
+    @Test
+    @Order(2)
+    void groupsOfUser() {
+        List<Group> groups =
+                identityService.createGroupQuery().groupMember("ada").list();
+
+        assertThat(groups).extracting(Group::getId).containsExactly("operators");
+        assertThat(identityService
+                        .createGroupQuery()
+                        .groupId(ADMIN_GROUP)
+                        .singleResult()
+                        .getName())
+                .isEqualTo(ADMIN_GROUP);
+    }
+
+    @Test
+    @Order(3)
+    void listPageAndOrderByLastName() {
+        List<User> all =
+                identityService.createUserQuery().orderByUserLastName().asc().list();
+        assertThat(all).extracting(User::getLastName).containsExactly("Hopper", "Lovelace");
+
+        List<User> second =
+                identityService.createUserQuery().orderByUserLastName().asc().listPage(1, 1);
+
+        assertThat(second).extracting(User::getId).containsExactly("ada");
+        assertThat(identityService
+                        .createUserQuery()
+                        .orderByUserLastName()
+                        .desc()
+                        .listPage(0, 1))
+                .extracting(User::getId)
+                .containsExactly("ada");
+    }
+
+    @Test
+    @Order(4)
+    void adminGroupGrantsAuthorization() {
+        // postProcessEngineBuild of the plugin made the administrator group an Operaton admin group and granted it ALL
+        // on every resource, through the CIB seven AuthorizationService of the bridge
+        assertThat(((ProcessEngineConfigurationImpl) engine.getProcessEngineConfiguration()).getAdminGroups())
+                .contains(ADMIN_GROUP);
+        // grace is the realm's member of /camunda-admin: her groups, resolved through the identity provider
+        List<String> gracesGroups = identityService.createGroupQuery().groupMember("grace").list().stream()
+                .map(Group::getId)
+                .toList();
+        assertThat(gracesGroups).containsExactly(ADMIN_GROUP);
+        assertThat(engine.getAuthorizationService()
+                        .isUserAuthorized("grace", gracesGroups, Permissions.ALL, Resources.PROCESS_DEFINITION, "*"))
+                .isTrue();
+
+        List<String> adasGroups = identityService.createGroupQuery().groupMember("ada").list().stream()
+                .map(Group::getId)
+                .toList();
+        assertThat(adasGroups).containsExactly("operators");
+        assertThat(engine.getAuthorizationService()
+                        .isUserAuthorized("ada", adasGroups, Permissions.ALL, Resources.PROCESS_DEFINITION, "*"))
+                .isFalse();
+    }
+
+    @Test
+    @Order(5)
+    void unknownUserIsNull() {
+        assertThat(identityService.createUserQuery().userId("nobody").singleResult())
+                .isNull();
+        assertThat(identityService.createUserQuery().userId("nobody").count()).isZero();
+        assertThat(identityService.createGroupQuery().groupId("nobody").singleResult())
+                .isNull();
+    }
+
+    @Test
+    @Order(6)
+    void wrongPasswordRejected() {
+        assertThat(identityService.checkPassword("ada", "wrong")).isFalse();
+        assertThat(identityService.checkPassword("ada", "ada-secret")).isTrue();
+    }
+
+    @Test
+    @Order(7)
+    void keycloakDownYieldsIdentityProviderException() {
+        KEYCLOAK.stop();
+
+        assertThatThrownBy(
+                        () -> identityService.createUserQuery().userId("grace").singleResult())
+                .isInstanceOf(org.operaton.bpm.engine.impl.identity.IdentityProviderException.class)
+                .hasMessage("Unable to query users");
+
+        org.cibseven.bpm.engine.ProcessEngine foreign =
+                Bridge.toForeign(engine, org.cibseven.bpm.engine.ProcessEngine.class);
+        assertThatThrownBy(() -> foreign.getIdentityService()
+                        .createGroupQuery()
+                        .groupMember("grace")
+                        .list())
+                .isInstanceOf(org.cibseven.bpm.engine.impl.identity.IdentityProviderException.class)
+                .hasMessage("Unable to query groups of user grace");
+    }
+
+    /** The file name of the jar a class was loaded from. */
+    private static String jarOf(Class<?> type) {
+        return java.nio.file.Path.of(java.net.URI.create(
+                        type.getProtectionDomain().getCodeSource().getLocation().toString()))
+                .getFileName()
+                .toString();
+    }
+}

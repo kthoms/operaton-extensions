@@ -3,6 +3,10 @@
 # structure check of every extension covers) and verifies each against the Operaton minors it
 # declares: the newest one (and those a change adds or re-pins) on pull requests into main;
 # every one on pull requests into release, on every push and on manual runs.
+# [skip-build] in a pull request's title (or in the message of a pushed head commit, such as the
+# squash commit of that pull request) builds no extension when every changed build input changes
+# only its leading comment block (a license header, comment_only.py); otherwise it is ignored with a warning.
+# build-result stays the required check either way.
 # See docs/conventions/repository-design.md#ci-buildyml and .github/workflows/README.md.
 name: Build
 
@@ -43,10 +47,16 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: The catalog is up to date, the manifest and release-metadata scripts pass their tests
+      - name: The catalog is up to date, the manifest, release-metadata and bridge-generator scan scripts pass their tests
         run: |
           python3 tools/generate-catalog.py --check
           python3 -m unittest discover -s .github/scripts -p 'test_*.py'
+          # the platform bridges' shared generator (tools/bridge-generator) brings its scan scripts' tests with it
+          if [ -d tools/bridge-generator/scan ]; then
+            python3 -m unittest discover -s tools/bridge-generator/scan -p 'test_*.py'
+          else
+            echo "tools/bridge-generator/scan is not in this tree: no bridge-generator scan tests to run"
+          fi
 
       - name: The backport check's unit tests pass
         run: python3 -m unittest discover -s tools/backport/tests
@@ -85,11 +95,19 @@ jobs:
           PR_BASE_REF: ${{ github.base_ref }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
+          # untrusted text: read from the environment only, never expanded into the script
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          HEAD_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
           case "$EVENT_NAME" in
-            pull_request) BASE="$PR_BASE_SHA" ;;
-            push) BASE="$PUSH_BEFORE" ;;
-            *) BASE="" ;; # workflow_dispatch: everything
+            pull_request) BASE="$PR_BASE_SHA"; MARKER_TEXT="$PR_TITLE" ;;
+            push) BASE="$PUSH_BEFORE"; MARKER_TEXT="$HEAD_COMMIT_MESSAGE" ;;
+            *) BASE=""; MARKER_TEXT="" ;; # workflow_dispatch: everything
+          esac
+          # [skip-build]: changed-extensions.sh honours it only for a change of leading comment blocks
+          MARKER=()
+          case "$MARKER_TEXT" in
+            *"[skip-build]"*) MARKER=(--skip-build-marker); echo "[skip-build] requested" ;;
           esac
           # Pull requests into main: the newest declared minor (plus the minors a pull request adds or
           # whose pin it moves). Everything else (pull requests into release, the gate before a patch
@@ -98,7 +116,7 @@ jobs:
           case "$EVENT_NAME:$PR_BASE_REF" in
             pull_request:main) SCOPE=--newest-only ;;
           esac
-          EXTENSIONS="$(.github/scripts/changed-extensions.sh "$BASE" HEAD)"
+          EXTENSIONS="$(.github/scripts/changed-extensions.sh ${MARKER[@]+"${MARKER[@]}"} "$BASE" HEAD)"
           if [ -n "$SCOPE" ] && [ -n "$BASE" ]; then
             # a pull request that adds a minor to an extension's compatibility verifies that minor too
             COMPAT="$(.github/scripts/compat-matrix.sh --newest-only --since "$BASE" "$EXTENSIONS")"
@@ -114,6 +132,10 @@ jobs:
           {
             echo "### Changed extensions"
             echo
+            if [ ${#MARKER[@]} -gt 0 ]; then
+              echo "\`[skip-build]\` requested: honoured only when every changed build input changes only its leading comment block (see the log)."
+              echo
+            fi
             echo "$EXTENSIONS" | jq -r 'if length == 0 then "_none_" else .[] | "- `\(.)`" end'
             echo
             echo "### Compatibility matrix"
@@ -288,7 +310,15 @@ jobs:
       # ITs; Docker is available on the runner) at the default Operaton version of the parent POM
       - name: Build the extension
         if: matrix.build == 'maven'
-        run: .github/scripts/mvn-retry.sh -B -ntp -pl "$EXT" -am -amd verify
+        run: |
+          if [[ "$EXT" == plugins/*-bridge ]]; then
+            # the bridges' shared generator (tools/bridge-generator, in the root reactor) is a test dependency of the
+            # bridge's verification module: build, test and install it first. -am does not add it (it applies to the
+            # -pl projects only, not to what -amd adds), and -pl <extension>,tools/bridge-generator -amd would pull in
+            # every other bridge as well
+            .github/scripts/mvn-retry.sh -B -ntp -pl tools/bridge-generator -am install
+          fi
+          .github/scripts/mvn-retry.sh -B -ntp -pl "$EXT" -am -amd verify
 
       # Clients: lint, unit tests and integration tests at the newest declared Operaton version
       - name: Install dependencies

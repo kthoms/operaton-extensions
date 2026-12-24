@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_key-mi-call" targetNamespace="http://operaton.org/extensions/stripe-billing/test">
+  <!-- Parallel multi-instance call activity, 3 children -->
+  <bpmn:process id="key-mi-call" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start" operaton:asyncBefore="true"/>
+    <bpmn:callActivity id="call" calledElement="key-child-send">
+      <bpmn:multiInstanceLoopCharacteristics><bpmn:loopCardinality>3</bpmn:loopCardinality></bpmn:multiInstanceLoopCharacteristics>
+    </bpmn:callActivity>
+    <bpmn:serviceTask id="fail" operaton:class="io.github.kthoms.operaton.connector.stripebilling.KeyProbe$Fail"/>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="call"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="call" targetRef="fail"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="fail" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

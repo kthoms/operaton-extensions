@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_balances-delegate" targetNamespace="http://operaton.org/extensions/open-banking/test">
+  <bpmn:process id="balances-delegate" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="readBalances" name="Read balances" operaton:asyncBefore="true"
+                      operaton:class="io.github.kthoms.operaton.connector.openbanking.delegate.BalancesReadDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="connection">${connection}</operaton:inputParameter>
+          <operaton:inputParameter name="consentId">${consentId}</operaton:inputParameter>
+          <operaton:inputParameter name="accountId">${accountId}</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">bal</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="readBalances"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="readBalances" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

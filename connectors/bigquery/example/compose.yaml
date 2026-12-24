@@ -1,0 +1,29 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+# Local services for running the example: docker compose up -d --wait
+# The BigQuery emulator (goccy/bigquery-emulator) on http://127.0.0.1:9050; the application creates the dataset
+# "sales" and its tables at startup (DemoData).
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: operaton
+      POSTGRES_USER: operaton
+      POSTGRES_PASSWORD: operaton
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U operaton"]
+      interval: 5s
+      retries: 10
+  bigquery-emulator:
+    image: ghcr.io/goccy/bigquery-emulator:0.6.6
+    command: ["--project=example-project", "--port=9050"]
+    ports:
+      - "127.0.0.1:9050:9050"
+    # the image has bash but no curl or wget: a plain HTTP request over bash's /dev/tcp, listing the datasets (200)
+    healthcheck:
+      test: ["CMD", "bash", "-c", 'exec 3<>/dev/tcp/127.0.0.1/9050 && printf "GET /projects/example-project/datasets HTTP/1.0\r\n\r\n" >&3 && head -n 1 <&3 | grep -q " 200 "']
+      interval: 5s
+      retries: 10

@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_employee-onboarding" targetNamespace="http://operaton.org/extensions/n8n/example">
+  <bpmn:message id="Message_n8n-result" name="n8n-result"/>
+  <bpmn:process id="employee-onboarding" name="Employee onboarding" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="start" name="New employee">
+      <bpmn:outgoing>flow-1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="trigger-workflow" name="Start account workflow in n8n">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">trigger</operaton:inputParameter>
+            <operaton:inputParameter name="webhook">${workflow}</operaton:inputParameter>
+            <operaton:inputParameter name="payload"><operaton:map><operaton:entry key="employee">${employee}</operaton:entry><operaton:entry key="department">${department}</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:outputParameter name="n8nExecutionId">${executionId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>n8n</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow-1</bpmn:incoming>
+      <bpmn:outgoing>flow-2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:intermediateCatchEvent id="wait-for-n8n" name="n8n reports the result">
+      <bpmn:incoming>flow-2</bpmn:incoming>
+      <bpmn:outgoing>flow-3</bpmn:outgoing>
+      <bpmn:messageEventDefinition messageRef="Message_n8n-result"/>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:endEvent id="end" name="Employee onboarded">
+      <bpmn:incoming>flow-3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="flow-1" sourceRef="start" targetRef="trigger-workflow"/>
+    <bpmn:sequenceFlow id="flow-2" sourceRef="trigger-workflow" targetRef="wait-for-n8n"/>
+    <bpmn:sequenceFlow id="flow-3" sourceRef="wait-for-n8n" targetRef="end"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_employee-onboarding">
+    <bpmndi:BPMNPlane bpmnElement="employee-onboarding" id="Plane_employee-onboarding">
+      <bpmndi:BPMNShape bpmnElement="start" id="Shape_start">
+        <dc:Bounds x="100" y="160" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="82" y="203" width="73" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="trigger-workflow" id="Shape_trigger-workflow">
+        <dc:Bounds x="180" y="138" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="wait-for-n8n" id="Shape_wait-for-n8n">
+        <dc:Bounds x="350" y="160" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="327" y="203" width="82" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="end" id="Shape_end">
+        <dc:Bounds x="440" y="160" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="417" y="203" width="82" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge bpmnElement="flow-1" id="Edge_flow-1">
+        <di:waypoint x="136" y="178"/>
+        <di:waypoint x="180" y="178"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="flow-2" id="Edge_flow-2">
+        <di:waypoint x="300" y="178"/>
+        <di:waypoint x="350" y="178"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="flow-3" id="Edge_flow-3">
+        <di:waypoint x="386" y="178"/>
+        <di:waypoint x="440" y="178"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
