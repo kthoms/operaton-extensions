@@ -22,7 +22,9 @@ import java.util.TreeMap;
  * Builds InfluxDB line protocol from points given as maps. Every name and value is escaped for the
  * position it lands in; a value that the line protocol cannot carry faithfully (a backslash in a
  * name or tag, a newline in a name, a lone surrogate) is refused instead of being written in a
- * form that stores something else or lets the value end its own token. Not API.
+ * form that stores something else or lets the value end its own token. One documented exception: a
+ * carriage return in field text is written as given and is not returned faithfully by InfluxDB's CSV
+ * answer (README, "Carriage returns"), because the stored value itself is kept. Not API.
  */
 final class LineProtocol {
 

@@ -242,6 +242,8 @@ class InfluxdbEngineIT {
         variables.put("url", "a business value");
         variables.put("org", "a business value");
         variables.put("Token", "a business value");
+        // not declared as an input parameter: never read, so the write goes to the default bucket
+        variables.put("bucket", "no-such-bucket");
         variables.put("connection", "default");
         variables.put("points", "[{\"measurement\":\"m\",\"fields\":{\"v\":1}}]");
         variables.put("resultPrefix", "flat");
@@ -256,6 +258,7 @@ class InfluxdbEngineIT {
     @Deployment(resources = "bpmn/influxdb-delegate-flat.bpmn")
     void aBlankResultPrefixFailsTheDelegateNamingTheParameterBeforeAnyWrite() {
         Map<String, Object> variables = new HashMap<>();
+        variables.put("connection", "default");
         variables.put("points", "[{\"measurement\":\"m\",\"fields\":{\"v\":1}}]");
         variables.put("resultPrefix", "  ");
 

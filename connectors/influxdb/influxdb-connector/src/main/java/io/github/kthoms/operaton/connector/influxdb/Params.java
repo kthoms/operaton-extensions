@@ -131,12 +131,18 @@ final class Params {
                 operation + ": parameter '" + name + "' must be true or false, was " + typeName(value));
     }
 
-    /** An integer in {@code [min, max]}, or {@code null} when absent or blank. */
+    private InfluxdbException blank(String name) {
+        return new InfluxdbException(operation + ": parameter '" + name + "' must not be blank");
+    }
+
+    /** An integer in {@code [min, max]}, or {@code null} when absent; a blank text is an error. */
     Integer integer(String name, int min, int max) {
         Object value = values.get(name);
-        if (value == null
-                || value instanceof CharSequence text && text.toString().isBlank()) {
+        if (value == null) {
             return null;
+        }
+        if (value instanceof CharSequence text && text.toString().isBlank()) {
+            throw blank(name);
         }
         long number;
         if (value instanceof Number n
@@ -164,7 +170,7 @@ final class Params {
         return (int) number;
     }
 
-    /** A map given as a map or as a JSON object text; {@code null} when absent or blank. */
+    /** A map given as a map or as a JSON object text; {@code null} when absent, an error when blank. */
     Map<String, Object> map(String name) {
         Object value = values.get(name);
         if (value == null) {
@@ -174,9 +180,6 @@ final class Params {
             return textKeys(name, map);
         }
         String text = jsonText(name, value);
-        if (text == null) {
-            return null;
-        }
         try {
             return Json.readObject(text);
         } catch (InfluxdbException e) {
@@ -185,7 +188,7 @@ final class Params {
         }
     }
 
-    /** A list of maps given as a list or as a JSON array text; {@code null} when absent or blank. */
+    /** A list of maps given as a list or as a JSON array text; {@code null} when absent, an error when blank. */
     List<Map<String, Object>> mapList(String name) {
         Object value = values.get(name);
         if (value == null) {
@@ -196,9 +199,6 @@ final class Params {
             items = list;
         } else {
             String text = jsonText(name, value);
-            if (text == null) {
-                return null;
-            }
             Object parsed;
             try {
                 parsed = Json.read(text);
@@ -225,13 +225,16 @@ final class Params {
         return result;
     }
 
-    /** The text of a JSON-carrying value (text, or an object such as a Spin JSON node); {@code null} when blank. */
+    /** The text of a JSON-carrying value (text, or an object such as a Spin JSON node); a blank text is an error. */
     private String jsonText(String name, Object value) {
         if (value instanceof byte[]) {
             throw new InfluxdbException(operation + ": parameter '" + name + "' must not be binary");
         }
         String text = value.toString().trim();
-        return text.isEmpty() ? null : text;
+        if (text.isEmpty()) {
+            throw blank(name);
+        }
+        return text;
     }
 
     private Map<String, Object> textKeys(String name, Map<?, ?> map) {

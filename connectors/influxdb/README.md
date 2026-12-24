@@ -186,7 +186,7 @@ Result: `serverVersion`.
 
 ### Delegates
 
-`InfluxdbWriteDelegate`, `InfluxdbQueryDelegate` and `InfluxdbDeleteDelegate` take the same parameters as local variables (input parameters of the task) and write their results as process variables with a prefix: default `influxdb`, set with `resultPrefix`.
+`InfluxdbWriteDelegate`, `InfluxdbQueryDelegate` and `InfluxdbDeleteDelegate` take the same parameters, read only from the task's declared input parameters (`operaton:inputOutput`; a process variable of the same name is not read, so map it with `${...}`) and write their results as process variables with a prefix: default `influxdb`, set with `resultPrefix`.
 
 | Delegate | Variables |
 |---|---|
@@ -194,7 +194,7 @@ Result: `serverVersion`.
 | query | `influxdbRowsJson` (the rows as a JSON text), `influxdbRowCount`, `influxdbTruncated` |
 | delete | `influxdbServerVersion` |
 
-An input parameter of the task named like a credential (`token`, `url`, `org`, `headers`, `password`, ...) fails the task and names the parameter, never its value; other variables, also a process variable named `url` or `org`, are ignored. A blank parameter (`bucket`, `connection`, `precision`, `resultPrefix`, ...) fails the task naming the parameter instead of falling back to the default; a parameter that is not set at all uses the default. A `RowsJson` longer than the string-variable-limit is stored as a JSON value (Spin needed).
+An input parameter of the task named like a credential (`token`, `url`, `org`, `headers`, `password`, ...) fails the task and names the parameter, never its value; other variables, also a process variable named `url` or `org`, are ignored. A blank parameter (`bucket`, `connection`, `precision`, `resultPrefix`, `maxRows`, `params`, `tags`, `points`, ...) fails the task naming the parameter instead of falling back to the default; a parameter that is not set at all uses the default. A `RowsJson` longer than the string-variable-limit is stored as a JSON value (Spin needed).
 
 ```xml
 <serviceTask id="query" operaton:class="io.github.kthoms.operaton.connector.influxdb.delegate.InfluxdbQueryDelegate">
@@ -228,7 +228,7 @@ Connections are named; `default` is used when a call names none. Properties unde
 | `connections.<name>.org` | | Required. Organisation name or id. |
 | `connections.<name>.bucket` | | Default bucket of writes and deletes; a call can name another with `bucket`. Not used by queries: pass the bucket via `params`. |
 | `connections.<name>.connect-timeout` | `10s` | Connection timeout. |
-| `connections.<name>.request-timeout` | `30s` | One deadline for the whole call, including reading the body. The connection is timed apart: the worst case of a call is `connect-timeout` plus `request-timeout`. |
+| `connections.<name>.request-timeout` | `30s` | One deadline for the whole call, including reading the body. On Java 21 and newer, closing the plugin waits for running requests, which end within this deadline. The connection is timed apart: the worst case of a call is `connect-timeout` plus `request-timeout`. |
 | `connections.<name>.max-response-bytes` | `16777216` | Largest answer read (1024 to 256 MiB); a bigger query answer fails. |
 | `connections.<name>.max-rows` | `10000` | Row limit of a query, 1 to 1,000,000. |
 | `connections.<name>.max-points` | `10000` | Points per write, 1 to 1,000,000. |

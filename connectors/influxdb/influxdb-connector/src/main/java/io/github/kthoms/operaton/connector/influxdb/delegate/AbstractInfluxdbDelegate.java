@@ -23,14 +23,16 @@ import org.operaton.bpm.model.bpmn.instance.operaton.OperatonInputParameter;
 
 /**
  * The shared behaviour of the InfluxDB delegates: the {@link JavaDelegate} alternative to an {@code
- * influxdb-*} connector. It takes the same parameters, read from the service task's <em>input
- * parameters</em> ({@code operaton:inputOutput}) and the local variables, and writes the results as
+ * influxdb-*} connector. It takes the same parameters, read only from the service task's declared <em>input
+ * parameters</em> ({@code operaton:inputOutput}), and writes the results as
  * process variables named {@code <resultPrefix><Name>} (default prefix {@code influxdb}).
  *
- * <p>Only the documented parameter names are read from the local variables; any other variable is
- * ignored, also a process variable named {@code url} or {@code org}. An <em>input parameter of the
+ * <p>Only the documented parameter names, and only when the task declares them as input parameters, are
+ * read; any other variable is ignored, also a process variable named {@code url} or {@code org}. An <em>input parameter of the
  * task</em> named like a credential or an endpoint ({@code token}, {@code url}, {@code org} ... compared
- * case-insensitively) fails the task, because those are configuration, never call input. Result texts pass through {@link LongText}: a text longer than
+ * case-insensitively) fails the task, because those are configuration, never call input.
+ *
+ * <p>Result texts pass through {@link LongText}: a text longer than
  * the {@code string-variable-limit} (default 2000) is stored as a JSON object value, which needs Spin
  * JSON in the engine and reads back as the same {@code String}.
  *
@@ -58,17 +60,19 @@ public abstract class AbstractInfluxdbDelegate implements JavaDelegate {
     @Override
     public void execute(DelegateExecution execution) {
         Map<String, Object> locals = execution.getVariablesLocal();
-        // an input parameter of the task named like a credential or an endpoint fails the task, as it does for the
-        // connector; every other variable, also a process variable named url or org, is ignored
-        InfluxdbRegistry.rejectForbiddenParameters(inputParameterNames(execution), operation.connectorId());
+        // only the input parameters the task declares are read; one named like a credential or an endpoint fails the
+        // task, as it does for the connector; every other variable, also a process variable named url or org, is
+        // ignored
+        Set<String> declared = inputParameterNames(execution);
+        InfluxdbRegistry.rejectForbiddenParameters(declared, operation.connectorId());
         Map<String, Object> input = new LinkedHashMap<>();
         for (String name : parameters) {
-            if (locals.containsKey(name)) {
+            if (declared.contains(name) && locals.containsKey(name)) {
                 input.put(name, locals.get(name));
             }
         }
         input.remove(RESULT_PREFIX);
-        Object configured = locals.get(RESULT_PREFIX);
+        Object configured = declared.contains(RESULT_PREFIX) ? locals.get(RESULT_PREFIX) : null;
         if (configured != null && configured.toString().isBlank()) {
             throw new InfluxdbException(
                     operation.connectorId() + ": parameter '" + RESULT_PREFIX + "' must not be blank");

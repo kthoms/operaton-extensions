@@ -368,6 +368,81 @@ class InfluxdbClientStubTest {
     }
 
     @Test
+    void blankNumbersAndMapsAndListsFailNamingTheParameterAndSendNothing() {
+        InfluxdbRegistry registry =
+                registry(new StubServer(exchange -> StubServer.reply(exchange, 204, "text/plain", "")));
+
+        for (String name : List.of("maxRows", "params", "tags", "points")) {
+            InfluxdbOperation operation = switch (name) {
+                case "maxRows", "params" -> InfluxdbOperation.QUERY;
+                case "tags" -> InfluxdbOperation.DELETE;
+                default -> InfluxdbOperation.WRITE;
+            };
+            Map<String, Object> call = switch (operation) {
+                case QUERY -> in("query", "x");
+                case DELETE -> in("start", "2026-01-01T00:00:00Z", "stop", "2026-01-02T00:00:00Z");
+                case WRITE -> in();
+            };
+            call.put(name, "  ");
+            assertThatThrownBy(() -> registry.execute(operation, call))
+                    .isInstanceOf(InfluxdbException.class)
+                    .hasMessageContaining("parameter '" + name + "' must not be blank");
+        }
+        assertThat(stub.requests()).isEmpty();
+    }
+
+    @Test
+    void emptyTagsNeverBecomeAnEmptyPredicateAndSendNothing() {
+        InfluxdbRegistry registry =
+                registry(new StubServer(exchange -> StubServer.reply(exchange, 204, "text/plain", "")));
+
+        for (Object tags : List.of(Map.of(), "{}", "")) {
+            for (boolean withMeasurement : List.of(false, true)) {
+                Map<String, Object> call = in("start", "2026-01-01T00:00:00Z", "stop", "2026-01-02T00:00:00Z");
+                call.put("tags", tags);
+                if (withMeasurement) {
+                    call.put("measurement", "cpu");
+                }
+                assertThatThrownBy(() -> registry.execute(InfluxdbOperation.DELETE, call))
+                        .isInstanceOf(InfluxdbException.class)
+                        .hasMessageContaining("parameter 'tags'");
+            }
+        }
+        assertThat(stub.requests()).isEmpty();
+    }
+
+    @Test
+    void anInterruptAfterAConfirmedWriteCompletesTheCallAndKeepsTheInterruptFlag() throws Exception {
+        InfluxdbRegistry registry = registry(confirmedThenStalled());
+        java.util.concurrent.atomic.AtomicReference<Object> outcome =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicBoolean flag = new java.util.concurrent.atomic.AtomicBoolean();
+        Thread caller = new Thread(() -> {
+            try {
+                outcome.set(registry.execute(InfluxdbOperation.WRITE, in("points", List.of(POINT))));
+            } catch (RuntimeException e) {
+                outcome.set(e);
+            }
+            flag.set(Thread.currentThread().isInterrupted());
+        });
+        caller.start();
+        long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
+        while (stub.requests().isEmpty() && System.nanoTime() < deadline) {
+            Thread.sleep(20);
+        }
+        // let the client read the status line of the stalled answer
+        Thread.sleep(500);
+        caller.interrupt();
+        caller.join(10_000);
+
+        assertThat(outcome.get()).isInstanceOf(Map.class);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> result = (Map<String, Object>) outcome.get();
+        assertThat(result).containsEntry("pointCount", 1).containsEntry("serverVersion", null);
+        assertThat(flag.get()).isTrue();
+    }
+
+    @Test
     void aServerVersionThatIsNoPlainIdentifierIsDroppedWithAWarning() {
         InfluxdbRegistry registry = registry(new StubServer(exchange -> {
             exchange.getResponseHeaders().add("X-Influxdb-Version", "not a version!");

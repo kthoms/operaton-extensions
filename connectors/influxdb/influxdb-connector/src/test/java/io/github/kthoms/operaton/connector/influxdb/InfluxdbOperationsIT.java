@@ -264,6 +264,27 @@ class InfluxdbOperationsIT {
     }
 
     @Test
+    void emptyTagsNeverWidenADeleteAndTheDataStays() {
+        Instant day = Instant.parse("2003-03-04T10:00:00Z");
+        String m = uniqueMeasurement();
+        write(List.of(point(m, in("host", "a"), in("v", 1L), day)));
+
+        for (Object tags : List.of(Map.of(), "{}", " ")) {
+            for (boolean withMeasurement : List.of(false, true)) {
+                Map<String, Object> call = in("start", "2003-03-04T00:00:00Z", "stop", "2003-03-05T00:00:00Z");
+                call.put("tags", tags);
+                if (withMeasurement) {
+                    call.put("measurement", m);
+                }
+                assertThatThrownBy(() -> registry.execute(InfluxdbOperation.DELETE, call))
+                        .isInstanceOf(InfluxdbException.class)
+                        .hasMessageContaining("parameter 'tags'");
+            }
+        }
+        assertThat(rows(registry, m)).hasSize(1);
+    }
+
+    @Test
     void aWrongTokenIsAnUnauthorizedErrorWithoutTheBody() {
         InfluxdbInstance wrong = InfluxdbSupport.instance();
         wrong.setToken("a-wrong-throwaway-token-0000");

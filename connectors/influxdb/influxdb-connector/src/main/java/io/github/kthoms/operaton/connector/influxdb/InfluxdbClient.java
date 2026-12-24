@@ -132,7 +132,8 @@ final class InfluxdbClient {
 
     /**
      * Closes the HTTP client where the JDK has it closeable (Java 21 and newer); older JDKs hold nothing to close.
-     * A failure is logged, never silent.
+     * A failure is logged, never silent. On Java 21 and newer {@code HttpClient.close()} waits for running requests,
+     * and none runs longer than {@code request-timeout} (plus the connect timeout), so closing is bounded by that.
      */
     void close() {
         if (http instanceof AutoCloseable closeable) {
@@ -347,6 +348,11 @@ final class InfluxdbClient {
         String measurement = params.string("measurement");
         Map<String, Object> tags = params.map("tags");
         boolean deleteAll = params.bool("deleteAll");
+        if (tags != null && tags.isEmpty()) {
+            // an empty map would widen the delete to the whole measurement or, alone, to a predicate-less delete
+            // that only deleteAll may ask for
+            throw new InfluxdbException(params.operation() + ": parameter 'tags' must not be empty");
+        }
         boolean structured = measurement != null || tags != null;
         if (raw != null && structured) {
             throw new InfluxdbException(
@@ -383,6 +389,9 @@ final class InfluxdbClient {
                 }
                 clauses.add(tag.getKey() + "=" + literal(params.operation(), "a tag value", value.toString()));
             }
+        }
+        if (clauses.isEmpty()) {
+            throw new InfluxdbException(params.operation() + ": the delete predicate would be empty");
         }
         return String.join(" AND ", clauses);
     }
@@ -487,17 +496,9 @@ final class InfluxdbClient {
             response = future.get(settings.getRequestTimeout().toNanos(), TimeUnit.NANOSECONDS);
         } catch (TimeoutException e) {
             future.cancel(true);
-            HttpResponse.ResponseInfo info = seen.get();
-            if (okLimit == 0 && info != null && info.statusCode() / 100 == 2) {
-                LOG.warn(
-                        "{} on connection '{}' was confirmed by InfluxDB (status {}), but its answer did not finish"
-                                + " within request-timeout ({}); the step completes and the result 'serverVersion'"
-                                + " is null",
-                        operation,
-                        name,
-                        info.statusCode(),
-                        settings.getRequestTimeout());
-                return new Reply(info.statusCode(), info.headers(), null);
+            Reply confirmed = confirmedEarly(operation, okLimit, seen.get(), "did not finish within request-timeout");
+            if (confirmed != null) {
+                return confirmed;
             }
             throw new InfluxdbException(
                     operation + " on connection '" + name + "': no complete answer within" + " request-timeout ("
@@ -506,6 +507,10 @@ final class InfluxdbClient {
         } catch (InterruptedException e) {
             future.cancel(true);
             Thread.currentThread().interrupt();
+            Reply confirmed = confirmedEarly(operation, okLimit, seen.get(), "was interrupted");
+            if (confirmed != null) {
+                return confirmed;
+            }
             throw new InfluxdbException(operation + " on connection '" + name + "' was interrupted", e);
         } catch (CancellationException e) {
             throw new InfluxdbException(operation + " on connection '" + name + "' was cancelled", e);
@@ -531,6 +536,24 @@ final class InfluxdbClient {
                     code);
         }
         return new Reply(status, response.headers(), response.body());
+    }
+
+    /**
+     * The reply of a write or delete whose 2xx status was seen before its answer could be finished (a stall or an
+     * interrupt), or {@code null} when nothing was confirmed: a retry would repeat the accepted change (ERR-9).
+     */
+    private Reply confirmedEarly(String operation, int okLimit, HttpResponse.ResponseInfo info, String reason) {
+        if (okLimit != 0 || info == null || info.statusCode() / 100 != 2) {
+            return null;
+        }
+        LOG.warn(
+                "{} on connection '{}' was confirmed by InfluxDB (status {}), but its answer {}; the step completes"
+                        + " and the result 'serverVersion' is null",
+                operation,
+                name,
+                info.statusCode(),
+                reason);
+        return new Reply(info.statusCode(), info.headers(), null);
     }
 
     private static String errorCode(BoundedBody.Body body) {
