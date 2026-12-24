@@ -41,8 +41,14 @@ public final class SftpContainerSupport {
     private static final String FINGERPRINT_MD5;
     private static final Path KNOWN_HOSTS;
 
+    // atmoz/sftp:debian (Debian 13, OpenSSH 10.0p2) pinned by digest: the floating :alpine tag moved to
+    // OpenSSH 10.6, whose pre-auth seccomp sandbox is fatal since 10.4, so its amd64-only image fails
+    // every login when emulated on arm64 hosts (prctl(PR_SET_SECCOMP): Invalid argument [preauth])
+    private static final String IMAGE =
+            "atmoz/sftp@sha256:c460b4d1e358a5eb7a7be41f9f66f8dea86bc39e66f3b0747d054df18d6a33ce";
+
     static {
-        CONTAINER = new GenericContainer<>(DockerImageName.parse("atmoz/sftp:alpine"))
+        CONTAINER = new GenericContainer<>(DockerImageName.parse(IMAGE))
                 .withExposedPorts(22)
                 .withCommand("demo:" + PASSWORD + ":::data,in,archive", "keyuser:unused:::data")
                 .waitingFor(Wait.forLogMessage(".*Server listening on 0\\.0\\.0\\.0 port 22.*\\n", 1));

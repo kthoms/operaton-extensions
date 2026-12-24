@@ -47,6 +47,7 @@ public class CmmnActivity extends CoreActivity {
     }
 
     public CmmnActivity(String id, CmmnCaseDefinition caseDefinition) {
+        super(FacadeConstruction.INSTANCE);
         throw NotImplemented.of(CmmnActivity.class, "<init>");
     }
 

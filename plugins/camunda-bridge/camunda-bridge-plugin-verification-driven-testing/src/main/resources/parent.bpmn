@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:bpmndt="http://camunda.org/schema/extension/bpmn-driven-testing" id="Definitions_parent" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="parent" name="Parent" isExecutable="true" camunda:historyTimeToLive="1">
+    <bpmn:extensionElements>
+      <bpmndt:testCases>
+        <bpmndt:testCase>
+          <bpmndt:name>callsOrder</bpmndt:name>
+          <bpmndt:description>The parent calls the order process</bpmndt:description>
+          <bpmndt:path>
+            <bpmndt:node>ParentStarted</bpmndt:node>
+            <bpmndt:node>CallOrder</bpmndt:node>
+            <bpmndt:node>ParentDone</bpmndt:node>
+          </bpmndt:path>
+        </bpmndt:testCase>
+      </bpmndt:testCases>
+    </bpmn:extensionElements>
+    <bpmn:startEvent id="ParentStarted">
+      <bpmn:outgoing>Flow_p1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:callActivity id="CallOrder" name="Call order" calledElement="order">
+      <bpmn:incoming>Flow_p1</bpmn:incoming>
+      <bpmn:outgoing>Flow_p2</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:endEvent id="ParentDone">
+      <bpmn:incoming>Flow_p2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_p1" sourceRef="ParentStarted" targetRef="CallOrder" />
+    <bpmn:sequenceFlow id="Flow_p2" sourceRef="CallOrder" targetRef="ParentDone" />
+  </bpmn:process>
+</bpmn:definitions>

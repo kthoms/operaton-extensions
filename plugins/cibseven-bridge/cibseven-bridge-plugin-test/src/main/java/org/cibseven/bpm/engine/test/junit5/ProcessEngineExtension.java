@@ -205,7 +205,7 @@ public class ProcessEngineExtension
     }
 
     @Override
-    public void afterAll(ExtensionContext context) {
+    public void afterAll(ExtensionContext context) throws Exception {
         clearServiceReferences();
     }
 

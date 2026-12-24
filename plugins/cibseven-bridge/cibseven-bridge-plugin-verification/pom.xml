@@ -109,6 +109,11 @@
                   <version>${cibseven.version}</version>
                 </artifactItem>
                 <artifactItem>
+                  <groupId>org.cibseven.bpm</groupId>
+                  <artifactId>cibseven-bpm-junit5</artifactId>
+                  <version>${cibseven.version}</version>
+                </artifactItem>
+                <artifactItem>
                   <groupId>org.cibseven.bpm.dmn</groupId>
                   <artifactId>cibseven-engine-dmn</artifactId>
                   <version>${cibseven.version}</version>

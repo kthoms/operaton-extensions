@@ -221,7 +221,7 @@ cd connectors/sftp   # the extension's root, with its own Maven Wrapper
 ./mvnw -B -pl sftp-connector -am verify -Doperaton.version=<x.y.z>   # one Operaton version
 ```
 
-Docker is required for the tests: a real OpenSSH server (`atmoz/sftp:alpine`) via Testcontainers, no mocks. On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. The tests generate ed25519 keys (plain and passphrase-protected) with the server's own `ssh-keygen` and read its real host key and fingerprint. `SftpUserSshConfigTest` points MINA's home folder at a temporary `~/.ssh/config` and runs in its own surefire execution, because MINA reads that path once per JVM.
+Docker is required for the tests: a real OpenSSH server (`atmoz/sftp:debian`, OpenSSH 10.0, pinned by digest) via Testcontainers, no mocks. The image is amd64 only and runs emulated on Apple silicon; the floating `:alpine` tag is not used because its OpenSSH 10.6 aborts every login when emulated (the pre-auth seccomp sandbox is fatal since OpenSSH 10.4). On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. The tests generate ed25519 keys (plain and passphrase-protected) with the server's own `ssh-keygen` and read its real host key and fingerprint. `SftpUserSshConfigTest` points MINA's home folder at a temporary `~/.ssh/config` and runs in its own surefire execution, because MINA reads that path once per JVM.
 
 Design decisions and guesses:
 
