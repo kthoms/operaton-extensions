@@ -23,11 +23,14 @@ public enum EInvoiceOperation {
      * @throws EInvoiceOperationException for an unknown operation
      */
     public static EInvoiceOperation parse(String text) {
-        try {
-            return valueOf(text.trim().toUpperCase(Locale.ROOT));
-        } catch (IllegalArgumentException e) {
-            throw new EInvoiceOperationException(
-                    "Unknown operation '%s'; known: %s".formatted(text, Arrays.toString(values())), e);
+        String name = text.trim().toUpperCase(Locale.ROOT);
+        for (EInvoiceOperation operation : values()) {
+            if (operation.name().equals(name)) {
+                return operation;
+            }
         }
+        // no cause: the message of Enum.valueOf quotes the value, and a cause ends up in the stored stack trace
+        throw new EInvoiceOperationException("Unknown operation '%s'; known: %s"
+                .formatted(EInvoiceOperationException.name(text), Arrays.toString(values())));
     }
 }

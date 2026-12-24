@@ -210,8 +210,10 @@ final class InvoiceReader {
         }
         String format = Dom.attribute(element, "format");
         if (format != null && !"102".equals(format)) {
+            // the attribute value is part of the document: it is not quoted
             throw new EInvoiceDataException(
-                    "The %s has the date format %s; only format 102 (YYYYMMDD) is supported".formatted(what, format));
+                    "The %s has a date format other than 102 (YYYYMMDD), which is the only one supported"
+                            .formatted(what));
         }
         try {
             return LocalDate.parse(text, DateTimeFormatter.BASIC_ISO_DATE);

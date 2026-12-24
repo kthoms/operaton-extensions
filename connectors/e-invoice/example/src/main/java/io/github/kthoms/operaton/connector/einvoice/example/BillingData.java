@@ -40,16 +40,32 @@ public class BillingData implements JavaDelegate {
         }
         Map<String, Object> invoice = new LinkedHashMap<>();
         invoice.put("number", "RE-" + orderNumber);
-        invoice.put("issueDate", String.valueOf(execution.getVariable("invoiceDate")));
-        invoice.put("dueDate", String.valueOf(execution.getVariable("dueDate")));
+        invoice.put("issueDate", requiredDate(execution, "invoiceDate"));
+        // the due date is optional: without one the key is absent (a null would be the text "null")
+        Object dueDate = execution.getVariable("dueDate");
+        if (dueDate != null) {
+            invoice.put("dueDate", String.valueOf(dueDate));
+        }
         invoice.put("currency", "EUR");
         Map<String, Object> buyer = new LinkedHashMap<>(customer);
-        invoice.put("buyerReference", buyer.remove("buyerReference"));
+        // a public sector customer has a buyer reference (the Leitweg-ID); the process routes on its presence
+        Object buyerReference = buyer.remove("buyerReference");
+        if (buyerReference != null) {
+            invoice.put("buyerReference", buyerReference);
+        }
         invoice.put("seller", seller());
         invoice.put("buyer", buyer);
         invoice.put("payment", Map.of("iban", "DE02120300000000202051", "accountName", "Muster Software GmbH"));
         invoice.put("lines", lines);
         execution.setVariable("invoiceData", invoice);
+    }
+
+    private static String requiredDate(DelegateExecution execution, String name) {
+        Object value = execution.getVariable(name);
+        if (value == null) {
+            throw new IllegalStateException("The order needs the variable " + name + " (a date such as 2026-03-15)");
+        }
+        return String.valueOf(value);
     }
 
     private static Map<String, Object> seller() {

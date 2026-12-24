@@ -6,7 +6,6 @@ package io.github.kthoms.operaton.connector.einvoice.invoice;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
@@ -33,9 +32,13 @@ import org.slf4j.LoggerFactory;
 /**
  * The PDF side of ZUGFeRD and Factur-X: reads the embedded invoice XML out of a PDF with PDFBox, renders an invoice
  * as a PDF/A-3 document and embeds the XML in a PDF/A-1 or PDF/A-3 document with the Mustang library. Every failure
- * is an exception (the Mustang importer logs and swallows PDF errors; this class does not use it). Reading is bounded:
- * the embedded file is read through a bounded stream, so a compression bomb stops at {@code maxDocumentBytes}.
- * Stateless and thread-safe.
+ * is an exception (the Mustang importer logs and swallows PDF errors; this class does not use it). PDFBox decodes a
+ * compressed stream completely into memory, whatever the stream cache, so reading is bounded here instead: the
+ * embedded file and the XMP metadata are decoded by {@link BoundedStreams#decode} (a bomb fails with an
+ * {@link EInvoiceDataException} at {@code maxDocumentBytes} after decompression), and the object streams and
+ * cross reference streams that PDFBox itself decodes while parsing are checked first
+ * ({@link BoundedStreams#checkParsedStreams}). An unchecked exception of PDFBox on a hostile file is reported like an
+ * unreadable one. Stateless and thread-safe.
  */
 final class PdfSupport {
 
@@ -45,12 +48,27 @@ final class PdfSupport {
 
     private static final Logger LOG = LoggerFactory.getLogger(PdfSupport.class);
 
+    private static final String UNREADABLE = "The PDF cannot be read (it is damaged or not a supported PDF)";
+    private static final String UNREADABLE_BASE = "The base PDF cannot be read (it is damaged or not a supported PDF)";
+
     private static final int MAX_XMP_BYTES = 1024 * 1024;
     private static final Pattern PDFA_PART_3 = Pattern.compile("pdfaid:part\\s*(=\\s*\"3\"|>\\s*3\\s*<)");
     private static final int MAX_TREE_DEPTH = 16;
     private static final int MAX_ATTACHMENTS = 1_000;
 
-    private PdfSupport() {}
+    /**
+     * The most bytes an object stream or cross reference stream of a PDF may inflate to: twice
+     * {@code maxDocumentBytes} plus a megabyte, which no real document comes near.
+     */
+    static long parsedStreamLimit(Settings settings) {
+        return 2 * settings.maxDocumentBytes() + 1024 * 1024;
+    }
+
+    /** Loads a PDF after the streams PDFBox decodes while parsing have been checked. */
+    private static PDDocument load(byte[] pdf, Settings settings) throws IOException {
+        BoundedStreams.checkParsedStreams(pdf, parsedStreamLimit(settings));
+        return Loader.loadPDF(pdf);
+    }
 
     /** Whether the bytes start with the PDF signature. */
     static boolean isPdf(byte[] bytes) {
@@ -77,7 +95,7 @@ final class PdfSupport {
      *     than one, or the attachment is over the limit
      */
     static Extracted extractXml(byte[] pdf, Settings settings) {
-        try (PDDocument document = Loader.loadPDF(pdf)) {
+        try (PDDocument document = load(pdf, settings)) {
             PDDocumentNameDictionary names = new PDDocumentNameDictionary(document.getDocumentCatalog());
             PDEmbeddedFilesNameTreeNode tree = names.getEmbeddedFiles();
             if (tree == null) {
@@ -93,8 +111,10 @@ final class PdfSupport {
             return new Extracted(found.xml, identifiesAsPdfA3(document));
         } catch (InvalidPasswordException e) {
             throw new EInvoiceDataException("The PDF is encrypted and cannot be read");
-        } catch (IOException e) {
-            throw EInvoiceDataException.libraryFailure("The PDF cannot be read", e);
+        } catch (EInvoiceOperationException e) {
+            throw e;
+        } catch (IOException | RuntimeException e) {
+            throw EInvoiceDataException.libraryFailure(UNREADABLE, e);
         }
     }
 
@@ -103,11 +123,8 @@ final class PdfSupport {
         if (metadata == null) {
             return false;
         }
-        try (InputStream in = metadata.createInputStream()) {
-            // the XMP packet of a PDF is small; a larger one is read only as far as the limit
-            String xmp = new String(in.readNBytes(MAX_XMP_BYTES), StandardCharsets.UTF_8);
-            return PDFA_PART_3.matcher(xmp).find();
-        }
+        byte[] xmp = BoundedStreams.decode(metadata, MAX_XMP_BYTES, "XMP metadata of the PDF", "1 MiB");
+        return PDFA_PART_3.matcher(new String(xmp, StandardCharsets.UTF_8)).find();
     }
 
     private static final class Found {
@@ -151,15 +168,7 @@ final class PdfSupport {
     }
 
     private static byte[] readBounded(PDEmbeddedFile file, long limit) throws IOException {
-        try (InputStream in = file.createInputStream()) {
-            byte[] bytes = in.readNBytes((int) Math.min(limit + 1, Integer.MAX_VALUE - 8));
-            if (bytes.length > limit) {
-                throw new EInvoiceDataException(
-                        "The embedded invoice XML is larger than the limit of %d bytes (maxDocumentBytes)"
-                                .formatted(limit));
-            }
-            return bytes;
-        }
+        return BoundedStreams.decode(file, limit, "embedded invoice XML", "maxDocumentBytes");
     }
 
     /**
@@ -174,7 +183,9 @@ final class PdfSupport {
         try {
             lang = ZUGFeRDVisualizer.Language.valueOf(language.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
-            throw new EInvoiceOperationException("Unknown language '%s'; known: EN, DE, FR".formatted(language), e);
+            // no cause: the message of Enum.valueOf quotes the value, and a cause ends up in the stored stack trace
+            throw new EInvoiceOperationException(
+                    "Unknown language '%s'; known: EN, DE, FR".formatted(EInvoiceOperationException.name(language)));
         }
         byte[] pdf;
         try {
@@ -190,8 +201,13 @@ final class PdfSupport {
         return pdf;
     }
 
+    /**
+     * Whether the base PDF already holds an invoice. Also reads its XMP metadata through the bounded cache: Mustang
+     * parses that stream with an unbounded loader of its own, so a bomb there must fail here, before Mustang sees it.
+     */
     private static boolean hasInvoiceXml(byte[] pdf, Settings settings) {
-        try (PDDocument document = Loader.loadPDF(pdf)) {
+        try (PDDocument document = load(pdf, settings)) {
+            identifiesAsPdfA3(document);
             PDEmbeddedFilesNameTreeNode tree =
                     new PDDocumentNameDictionary(document.getDocumentCatalog()).getEmbeddedFiles();
             if (tree == null) {
@@ -202,8 +218,10 @@ final class PdfSupport {
             return found.xml != null;
         } catch (InvalidPasswordException e) {
             throw new EInvoiceDataException("The base PDF is encrypted and cannot be read");
-        } catch (IOException e) {
-            throw EInvoiceDataException.libraryFailure("The base PDF cannot be read", e);
+        } catch (EInvoiceOperationException e) {
+            throw e;
+        } catch (IOException | RuntimeException e) {
+            throw EInvoiceDataException.libraryFailure(UNREADABLE_BASE, e);
         }
     }
 

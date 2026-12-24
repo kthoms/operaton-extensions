@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.einvoice.example;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -146,8 +147,7 @@ class InvoiceProcessesIT {
         assertThat(task(instance).getName()).isEqualTo("Return invoice to supplier");
     }
 
-    @Test
-    void anOrderBecomesAZugferdPdfThatReadsBack() throws Exception {
+    private static Map<String, Object> customer(boolean publicSector) {
         Map<String, Object> customer = new java.util.LinkedHashMap<>();
         customer.put("name", "Stadtverwaltung Beispielstadt");
         customer.put("street", "Rathausplatz 2");
@@ -155,34 +155,72 @@ class InvoiceProcessesIT {
         customer.put("city", "Berlin");
         customer.put("country", "DE");
         customer.put("endpointId", "rechnung@beispielstadt.example");
-        customer.put("buyerReference", "04011000-12345-34");
+        if (publicSector) {
+            customer.put("buyerReference", "04011000-12345-34");
+        }
+        return customer;
+    }
+
+    private String startOutgoing(Map<String, Object> customer, String dueDate) {
         Map<String, Object> line =
                 Map.of("product", "Consulting day", "quantity", "3", "price", "1000.00", "vatRate", "19");
-
-        String instance = runtimeService
-                .startProcessInstanceByKey(
-                        "outgoing-invoice",
-                        Variables.createVariables()
-                                .putValue("orderNumber", "2026-0815")
-                                .putValue("invoiceDate", "2026-03-15")
-                                .putValue("dueDate", "2026-04-14")
-                                .putValue("customer", customer)
-                                .putValue("orderLines", List.of(line)))
+        var variables = Variables.createVariables()
+                .putValue("orderNumber", "2026-0815")
+                .putValue("invoiceDate", "2026-03-15")
+                .putValue("customer", customer)
+                .putValue("orderLines", List.of(line));
+        if (dueDate != null) {
+            variables.putValue("dueDate", dueDate);
+        }
+        return runtimeService
+                .startProcessInstanceByKey("outgoing-invoice", variables)
                 .getId();
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void anOrderOfAPublicSectorCustomerBecomesAnXRechnungThatReadsBack() {
+        String instance = startOutgoing(customer(true), "2026-04-14");
+
+        FileValue xml = runtimeService.getVariableTyped(instance, "invoiceFile");
+        assertThat(xml.getFilename()).isEqualTo("RE-2026-0815.xml");
+        assertThat(xml.getMimeType()).isEqualTo("application/xml");
+        Map<String, Object> totals = (Map<String, Object>) runtimeService.getVariable(instance, "invoiceTotals");
+        assertThat((BigDecimal) totals.get("grandTotal")).isEqualByComparingTo("3570.00");
+        assertThat(task(instance).getName()).isEqualTo("Send invoice to customer");
+        // the XML is what the incoming process accepts: validate it with the same connector
+        String check = runtimeService
+                .startProcessInstanceByKey(
+                        "incoming-invoice", Variables.createVariables().putValueTyped("invoiceDocument", xml))
+                .getId();
+        assertThat(runtimeService.getVariable(check, "valid")).isEqualTo(true);
+        assertThat(runtimeService.getVariable(check, "profile")).isEqualTo("XRECHNUNG");
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void anOrderOfAnotherCustomerBecomesAZugferdPdfThatReadsBack() {
+        String instance = startOutgoing(customer(false), "2026-04-14");
 
         FileValue pdf = runtimeService.getVariableTyped(instance, "invoiceFile");
         assertThat(pdf.getFilename()).isEqualTo("RE-2026-0815.pdf");
         assertThat(pdf.getMimeType()).isEqualTo("application/pdf");
-        @SuppressWarnings("unchecked")
         Map<String, Object> totals = (Map<String, Object>) runtimeService.getVariable(instance, "invoiceTotals");
         assertThat((BigDecimal) totals.get("grandTotal")).isEqualByComparingTo("3570.00");
         assertThat(task(instance).getName()).isEqualTo("Send invoice to customer");
-        // the PDF is what the incoming process accepts: validate it with the same connector
         String check = runtimeService
                 .startProcessInstanceByKey(
                         "incoming-invoice", Variables.createVariables().putValueTyped("invoiceDocument", pdf))
                 .getId();
         assertThat(runtimeService.getVariable(check, "valid")).isEqualTo(true);
         assertThat(runtimeService.getVariable(check, "profile")).isEqualTo("EN16931");
+    }
+
+    @Test
+    void anOrderWithoutADueDateFailsNamingTheRuleInsteadOfWritingTheTextNull() {
+        // no due date and no payment terms: BR-CO-25 of the connector, not a date error about the text "null"
+        assertThatThrownBy(() -> startOutgoing(customer(true), null))
+                .hasMessageContaining("BR-CO-25")
+                .satisfies(e -> assertThat(e.getMessage()).doesNotContain("yyyy-MM-dd"));
     }
 }

@@ -29,25 +29,27 @@ public final class Documents {
      * @throws EInvoiceOperationException for another type or a missing value
      */
     public static byte[] bytes(String name, Object value, long limit) {
+        // a variable name is the author's, but it can come from an expression: it is never put into a message unchecked
+        String shown = EInvoiceOperationException.name(name);
         if (value == null) {
-            throw new EInvoiceOperationException("'%s' is null: pass a file variable or a byte array".formatted(name));
+            throw new EInvoiceOperationException("'%s' is null: pass a file variable or a byte array".formatted(shown));
         }
         if (value instanceof ObjectValue objectValue) {
             // read without deserialization (getVariableTyped(name, false)): never turn it into an object
             throw new EInvoiceOperationException(
                     "'%s' has the unsupported type %s: pass a file variable or a byte array"
                             .formatted(
-                                    name,
+                                    shown,
                                     objectValue.getObjectTypeName() == null
                                             ? "object"
-                                            : objectValue.getObjectTypeName()));
+                                            : EInvoiceOperationException.name(objectValue.getObjectTypeName())));
         }
         if (value instanceof TypedValue typed) {
             return bytes(name, typed.getValue(), limit);
         }
         if (value instanceof byte[] bytes) {
             if (bytes.length > limit) {
-                throw tooLarge(name, limit);
+                throw tooLarge(shown, limit);
             }
             return bytes;
         }
@@ -55,16 +57,17 @@ public final class Documents {
             try (in) {
                 byte[] bytes = in.readNBytes((int) Math.min(limit + 1, Integer.MAX_VALUE - 8));
                 if (bytes.length > limit) {
-                    throw tooLarge(name, limit);
+                    throw tooLarge(shown, limit);
                 }
                 return bytes;
             } catch (IOException e) {
+                // no cause: the message of an I/O failure can quote a path or content
                 throw new EInvoiceOperationException(
-                        "'%s' cannot be read (%s)".formatted(name, e.getClass().getSimpleName()), e);
+                        "'%s' cannot be read (%s)".formatted(shown, e.getClass().getSimpleName()));
             }
         }
         throw new EInvoiceOperationException("'%s' has the unsupported type %s: pass a file variable or a byte array"
-                .formatted(name, value.getClass().getName()));
+                .formatted(shown, value.getClass().getName()));
     }
 
     private static EInvoiceDataException tooLarge(String name, long limit) {

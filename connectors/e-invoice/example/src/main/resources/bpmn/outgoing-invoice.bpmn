@@ -8,13 +8,35 @@
                   xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
                   xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
                   xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
                   id="Definitions_outgoing" targetNamespace="http://operaton.org/extensions/example">
   <bpmn:process id="outgoing-invoice" name="Outgoing invoice" isExecutable="true" operaton:historyTimeToLive="P30D">
     <bpmn:startEvent id="start" name="Order shipped"/>
     <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="prepare"/>
     <bpmn:serviceTask id="prepare" name="Prepare invoice data" operaton:delegateExpression="${billingData}"/>
-    <bpmn:sequenceFlow id="f2" sourceRef="prepare" targetRef="create"/>
-    <bpmn:serviceTask id="create" name="Create ZUGFeRD invoice">
+    <bpmn:sequenceFlow id="f2" sourceRef="prepare" targetRef="publicSector"/>
+    <bpmn:exclusiveGateway id="publicSector" name="Public sector customer?" default="fPrivate"/>
+    <bpmn:sequenceFlow id="fPublic" name="yes: has a buyer reference" sourceRef="publicSector" targetRef="createXRechnung">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${not empty invoiceData.buyerReference}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="fPrivate" name="no" sourceRef="publicSector" targetRef="createZugferd"/>
+    <bpmn:serviceTask id="createXRechnung" name="Create XRechnung invoice">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">CREATE_XML</operaton:inputParameter>
+            <operaton:inputParameter name="invoice">${invoiceData}</operaton:inputParameter>
+            <operaton:inputParameter name="profile">XRECHNUNG</operaton:inputParameter>
+            <operaton:inputParameter name="version">3.0</operaton:inputParameter>
+            <operaton:inputParameter name="fileName">${invoiceData.number}.xml</operaton:inputParameter>
+            <operaton:inputParameter name="resultVariable">invoiceFile</operaton:inputParameter>
+            <operaton:outputParameter name="invoiceTotals">${invoice.totals}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>e-invoice</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="createZugferd" name="Create ZUGFeRD invoice">
       <bpmn:extensionElements>
         <operaton:connector>
           <operaton:inputOutput>
@@ -30,7 +52,10 @@
         </operaton:connector>
       </bpmn:extensionElements>
     </bpmn:serviceTask>
-    <bpmn:sequenceFlow id="f3" sourceRef="create" targetRef="send"/>
+    <bpmn:sequenceFlow id="fX" sourceRef="createXRechnung" targetRef="merge"/>
+    <bpmn:sequenceFlow id="fZ" sourceRef="createZugferd" targetRef="merge"/>
+    <bpmn:exclusiveGateway id="merge"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="merge" targetRef="send"/>
     <bpmn:userTask id="send" name="Send invoice to customer" operaton:candidateGroups="accounting"/>
     <bpmn:sequenceFlow id="f4" sourceRef="send" targetRef="sent"/>
     <bpmn:endEvent id="sent" name="Invoice sent"/>
@@ -44,15 +69,25 @@
       <bpmndi:BPMNShape id="prepare_di" bpmnElement="prepare">
         <dc:Bounds x="240" y="80" width="100" height="80"/>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="create_di" bpmnElement="create">
-        <dc:Bounds x="390" y="80" width="100" height="80"/>
+      <bpmndi:BPMNShape id="publicSector_di" bpmnElement="publicSector" isMarkerVisible="true">
+        <dc:Bounds x="390" y="95" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="372" y="152" width="86" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="createXRechnung_di" bpmnElement="createXRechnung">
+        <dc:Bounds x="500" y="0" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="createZugferd_di" bpmnElement="createZugferd">
+        <dc:Bounds x="500" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="merge_di" bpmnElement="merge" isMarkerVisible="true">
+        <dc:Bounds x="650" y="95" width="50" height="50"/>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="send_di" bpmnElement="send">
-        <dc:Bounds x="540" y="80" width="100" height="80"/>
+        <dc:Bounds x="750" y="80" width="100" height="80"/>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="sent_di" bpmnElement="sent">
-        <dc:Bounds x="692" y="102" width="36" height="36"/>
-        <bpmndi:BPMNLabel><dc:Bounds x="678" y="145" width="64" height="14"/></bpmndi:BPMNLabel>
+        <dc:Bounds x="902" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="888" y="145" width="64" height="14"/></bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1">
         <di:waypoint x="188" y="120"/>
@@ -62,13 +97,35 @@
         <di:waypoint x="340" y="120"/>
         <di:waypoint x="390" y="120"/>
       </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fPublic_di" bpmnElement="fPublic">
+        <di:waypoint x="415" y="95"/>
+        <di:waypoint x="415" y="40"/>
+        <di:waypoint x="500" y="40"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="425" y="2" width="70" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fPrivate_di" bpmnElement="fPrivate">
+        <di:waypoint x="415" y="145"/>
+        <di:waypoint x="415" y="200"/>
+        <di:waypoint x="500" y="200"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="425" y="203" width="15" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fX_di" bpmnElement="fX">
+        <di:waypoint x="600" y="40"/>
+        <di:waypoint x="675" y="40"/>
+        <di:waypoint x="675" y="95"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fZ_di" bpmnElement="fZ">
+        <di:waypoint x="600" y="200"/>
+        <di:waypoint x="675" y="200"/>
+        <di:waypoint x="675" y="145"/>
+      </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3">
-        <di:waypoint x="490" y="120"/>
-        <di:waypoint x="540" y="120"/>
+        <di:waypoint x="700" y="120"/>
+        <di:waypoint x="750" y="120"/>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="f4_di" bpmnElement="f4">
-        <di:waypoint x="640" y="120"/>
-        <di:waypoint x="692" y="120"/>
+        <di:waypoint x="850" y="120"/>
+        <di:waypoint x="902" y="120"/>
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

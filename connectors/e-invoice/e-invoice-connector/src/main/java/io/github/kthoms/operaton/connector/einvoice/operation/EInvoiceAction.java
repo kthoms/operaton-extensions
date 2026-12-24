@@ -42,7 +42,8 @@ import org.operaton.bpm.engine.variable.value.FileValue;
  *   <li>{@code CREATE_XML} and {@code CREATE_PDF}: {@value #INVOICE} (required map: {@code number},
  *       {@code issueDate}, {@code currency}, {@code seller}, {@code buyer}, {@code lines} and the optional
  *       keys listed in the README); {@value #PROFILE} (default {@code EN16931}; {@code BASIC}, {@code EN16931},
- *       {@code EXTENDED} or {@code XRECHNUNG}); {@value #VALIDATE_RESULT} (default {@code true}: an invoice that breaks a
+ *       {@code EXTENDED} or {@code XRECHNUNG}); {@value #VERSION} (optional, only with {@code XRECHNUNG}: the
+ *       XRechnung version, {@value #XRECHNUNG_VERSION}, which is the only one supported); {@value #VALIDATE_RESULT} (default {@code true}: an invoice that breaks a
  *       rule is an {@link EInvoiceDataException}); {@value #FILE_NAME} (default {@code invoice.xml} or
  *       {@code invoice.pdf}); {@value #RESULT_VARIABLE} (store the file under this variable name)
  *   <li>{@code CREATE_PDF}: {@value #PDF} (a PDF/A-1 or PDF/A-3 document to embed the XML in) or
@@ -75,6 +76,11 @@ public final class EInvoiceAction {
     public static final String DOCUMENT_VARIABLE = "documentVariable";
     public static final String INVOICE = "invoice";
     public static final String PROFILE = "profile";
+    /** The XRechnung version of the {@code XRECHNUNG} profile; only {@value #XRECHNUNG_VERSION} is written. */
+    public static final String VERSION = "version";
+
+    /** The one XRechnung version this connector writes and checks the rules of (the guideline of {@code Profile.XRECHNUNG}). */
+    public static final String XRECHNUNG_VERSION = "3.0";
     /** The parameter {@code validate} of the create operations. */
     public static final String VALIDATE_RESULT = "validate";
 
@@ -90,7 +96,8 @@ public final class EInvoiceAction {
 
     private static final Set<String> COMMON = Set.of(OPERATION, BPMN_ERROR_CODE);
     private static final Set<String> READ = Set.of(DOCUMENT, DOCUMENT_VARIABLE);
-    private static final Set<String> CREATE = Set.of(INVOICE, PROFILE, VALIDATE_RESULT, FILE_NAME, RESULT_VARIABLE);
+    private static final Set<String> CREATE =
+            Set.of(INVOICE, PROFILE, VERSION, VALIDATE_RESULT, FILE_NAME, RESULT_VARIABLE);
 
     /** Every parameter name; an unknown name is rejected. */
     public static final List<String> PARAMETERS = List.of(
@@ -100,6 +107,7 @@ public final class EInvoiceAction {
             DOCUMENT_VARIABLE,
             INVOICE,
             PROFILE,
+            VERSION,
             VALIDATE_RESULT,
             FAIL_ON_INVALID,
             PDF,
@@ -123,8 +131,8 @@ public final class EInvoiceAction {
             EInvoiceService service, Map<String, Object> parameters, VariableScope scope) {
         for (String name : parameters.keySet()) {
             if (!PARAMETERS.contains(name)) {
-                throw new EInvoiceOperationException(
-                        "Unknown parameter '%s' for the e-invoice connector; known: %s".formatted(name, PARAMETERS));
+                throw new EInvoiceOperationException("Unknown parameter '%s' for the e-invoice connector; known: %s"
+                        .formatted(EInvoiceOperationException.name(name), PARAMETERS));
             }
         }
         EInvoiceOperation operation = EInvoiceOperation.parse(Values.requireString(parameters, OPERATION));
@@ -201,7 +209,8 @@ public final class EInvoiceAction {
             }
             input = scope.getVariableTyped(variable, false);
             if (input == null) {
-                throw new EInvoiceOperationException("The process variable '%s' does not exist".formatted(variable));
+                throw new EInvoiceOperationException("The process variable '%s' does not exist"
+                        .formatted(EInvoiceOperationException.name(variable)));
             }
         }
         return Documents.bytes(byValue ? valueName : variable, input, limit);
@@ -258,6 +267,7 @@ public final class EInvoiceAction {
         boolean pdf = operation == EInvoiceOperation.CREATE_PDF;
         String profileName = Values.string(parameters, PROFILE);
         Profile profile = profileName == null ? Profile.EN16931 : Profile.parse(profileName);
+        checkVersion(Values.string(parameters, VERSION), profile);
         Boolean validate = Values.bool(parameters, VALIDATE_RESULT);
         String fileName = fileName(parameters, pdf ? "invoice.pdf" : "invoice.xml");
         String resultVariable = Values.string(parameters, RESULT_VARIABLE);
@@ -292,6 +302,21 @@ public final class EInvoiceAction {
         findings(outputs, created.findings());
         if (pdf) {
             outputs.put("xml", file("invoice.xml", created.xml(), "application/xml"));
+        }
+    }
+
+    /** The version is a setting that can only be honoured as it is: anything else fails the call, nothing is guessed. */
+    private static void checkVersion(String version, Profile profile) {
+        if (version == null) {
+            return;
+        }
+        if (profile != Profile.XRECHNUNG) {
+            throw new EInvoiceOperationException("Parameter 'version' applies only to the profile XRECHNUNG");
+        }
+        if (!XRECHNUNG_VERSION.equals(version.strip())) {
+            throw new EInvoiceOperationException(
+                    "Unsupported XRechnung version; this connector writes and checks XRechnung %s only"
+                            .formatted(XRECHNUNG_VERSION));
         }
     }
 

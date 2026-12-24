@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
 /**
  * The business rules of EN 16931 that can be checked on the semantic model, and the mandatory fields of XRechnung. This
  * is a subset of the Schematron rule set of the standard, written in Java on {@link BigDecimal} arithmetic: the
- * mandatory fields (BR-1 to BR-27), the arithmetic of the totals (BR-CO-10 to BR-CO-17), the decimals of amounts
+ * mandatory fields (BR-01 to BR-27), the arithmetic of the totals (BR-CO-10 to BR-CO-17), the decimals of amounts
  * (BR-DEC), the consistency of the VAT breakdown per category (BR-S, BR-Z, BR-E, BR-AE, BR-IC, BR-G, BR-O) and, for the
  * XRechnung profile, BR-DE-1 to BR-DE-9, BR-DE-15, BR-DE-17 and BR-DE-23. It does not check code lists beyond ISO 4217
  * and ISO 3166, nor the syntax binding (the XML schema) of a document. A document that passes is not certified: the
@@ -120,11 +120,11 @@ final class InvoiceRules {
         }
 
         void header() {
-            require(inv.guidelineId(), "BR-1", "BT-24", "The invoice has no specification identifier");
-            require(inv.number(), "BR-2", "BT-1", "The invoice has no invoice number");
-            require(inv.issueDate(), "BR-3", "BT-2", "The invoice has no issue date");
-            require(inv.typeCode(), "BR-4", "BT-3", "The invoice has no invoice type code");
-            require(inv.currency(), "BR-5", "BT-5", "The invoice has no currency code");
+            require(inv.guidelineId(), "BR-01", "BT-24", "The invoice has no specification identifier");
+            require(inv.number(), "BR-02", "BT-1", "The invoice has no invoice number");
+            require(inv.issueDate(), "BR-03", "BT-2", "The invoice has no issue date");
+            require(inv.typeCode(), "BR-04", "BT-3", "The invoice has no invoice type code");
+            require(inv.currency(), "BR-05", "BT-5", "The invoice has no currency code");
             if (inv.currency() != null && !validCurrency(inv.currency())) {
                 error("BR-CL-04", "BT-5", "The currency code is not an ISO 4217 code");
             }
@@ -139,8 +139,8 @@ final class InvoiceRules {
         }
 
         void parties() {
-            party(inv.seller(), "seller", "BT-27", "BR-6", "BR-8", "BR-9", "BT-40", "BT-31");
-            party(inv.buyer(), "buyer", "BT-44", "BR-7", "BR-10", "BR-11", "BT-55", "BT-48");
+            party(inv.seller(), "seller", "BT-27", "BR-06", "BR-08", "BR-09", "BT-40", "BT-31");
+            party(inv.buyer(), "buyer", "BT-44", "BR-07", "BR-10", "BR-11", "BT-55", "BT-48");
             Party seller = inv.seller();
             if (seller == null || (blank(seller.legalId()) && blank(seller.vatId()))) {
                 error(
@@ -182,7 +182,7 @@ final class InvoiceRules {
                 error("BR-CL-14", countryBt, "The " + role + " country code is not an ISO 3166-1 alpha-2 code");
             }
             if (!blank(p.vatId()) && !VAT_PREFIX.matcher(p.vatId()).matches()) {
-                error("BR-CO-9", vatBt, "The " + role + " VAT identifier does not start with a country code");
+                error("BR-CO-09", vatBt, "The " + role + " VAT identifier does not start with a country code");
             }
         }
 
@@ -207,8 +207,9 @@ final class InvoiceRules {
                 if (line.unitPrice() != null && line.unitPrice().signum() < 0) {
                     error("BR-27", at + "/BT-146", "The item net price is negative");
                 }
-                require(line.vatCategory(), "BR-CO-4", at + "/BT-151", "The invoice line has no VAT category code");
-                String rule = CATEGORY_RULE.get(line.vatCategory());
+                require(line.vatCategory(), "BR-CO-04", at + "/BT-151", "The invoice line has no VAT category code");
+                // Map.of refuses a null key: a line without a category is BR-CO-04 above, not a crash
+                String rule = line.vatCategory() == null ? null : CATEGORY_RULE.get(line.vatCategory());
                 if (rule != null && line.vatRate() != null) {
                     boolean standard = "S".equals(line.vatCategory());
                     if (standard && line.vatRate().signum() <= 0) {
@@ -362,13 +363,14 @@ final class InvoiceRules {
                 }
             }
             Set<String> present = new java.util.HashSet<>();
+            int breakdownIndex = 0;
             for (VatBreakdown vat : inv.vatBreakdown()) {
+                breakdownIndex++;
                 String category = vat.category();
                 String rule = category == null ? null : CATEGORY_RULE.get(category);
-                String at = "vatBreakdown[" + category
-                        + (vat.rate() == null
-                                ? ""
-                                : " " + vat.rate().stripTrailingZeros().toPlainString()) + "]";
+                // the location is the position, never the category code or rate of the document: it would put a
+                // value of the document, of any length, into the messages of the exception and the BPMN error
+                String at = "vatBreakdown[" + breakdownIndex + "]";
                 require(category, "BR-CO-18", at + "/BT-118", "A VAT breakdown line has no category code");
                 require(vat.basisAmount(), "BR-45", at + "/BT-116", "A VAT breakdown line has no taxable amount");
                 require(vat.taxAmount(), "BR-46", at + "/BT-117", "A VAT breakdown line has no tax amount");
@@ -423,10 +425,11 @@ final class InvoiceRules {
                 if (!present.contains(needed)) {
                     String category = needed.substring(0, needed.indexOf('|'));
                     String rule = CATEGORY_RULE.get(category);
+                    // only a category of the closed set is named; any other is a value of the document
                     error(
                             rule == null ? "BR-CO-18" : "BR-" + rule + "-01",
                             "BG-23",
-                            "The invoice uses the VAT category " + category
+                            "The invoice uses the VAT category " + (rule == null ? "(unknown)" : category)
                                     + " but has no VAT breakdown for it and its rate");
                 }
             }
@@ -446,8 +449,9 @@ final class InvoiceRules {
                 decimals(t.taxBasisTotal(), "BR-DEC-12", "BT-109");
                 decimals(t.taxTotal(), "BR-DEC-13", "BT-110");
                 decimals(t.grandTotal(), "BR-DEC-14", "BT-112");
-                decimals(t.prepaid(), "BR-DEC-15", "BT-113");
-                decimals(t.rounding(), "BR-DEC-16", "BT-114");
+                // BR-DEC-15 is BT-111, the VAT total in the accounting currency, which this connector does not read
+                decimals(t.prepaid(), "BR-DEC-16", "BT-113");
+                decimals(t.rounding(), "BR-DEC-17", "BT-114");
                 decimals(t.duePayable(), "BR-DEC-18", "BT-115");
             }
             for (VatBreakdown vat : inv.vatBreakdown()) {

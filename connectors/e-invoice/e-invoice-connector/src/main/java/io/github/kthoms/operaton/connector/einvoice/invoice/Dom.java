@@ -47,26 +47,6 @@ final class Dom {
         return (Element) current;
     }
 
-    /** All elements at the end of the path; a path step with several matches is followed through each. */
-    static List<Element> all(Node parent, String... path) {
-        List<Node> current = new ArrayList<>();
-        current.add(parent);
-        for (String name : path) {
-            List<Node> next = new ArrayList<>();
-            for (Node node : current) {
-                next.addAll(children(node, name));
-            }
-            current = next;
-        }
-        List<Element> result = new ArrayList<>();
-        for (Node node : current) {
-            if (node != parent && node instanceof Element element) {
-                result.add(element);
-            }
-        }
-        return result;
-    }
-
     /** The trimmed text of the element at the path; {@code null} when absent or blank. */
     static String text(Node parent, String... path) {
         Element element = first(parent, path);

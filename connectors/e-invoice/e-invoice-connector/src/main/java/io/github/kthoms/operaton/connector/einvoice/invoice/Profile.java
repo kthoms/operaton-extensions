@@ -85,6 +85,7 @@ public enum Profile {
             }
         }
         throw new EInvoiceOperationException(
-                "Unknown profile '%s'; known: MINIMUM, BASIC_WL, BASIC, EN16931, EXTENDED, XRECHNUNG".formatted(text));
+                "Unknown profile '%s'; known: MINIMUM, BASIC_WL, BASIC, EN16931, EXTENDED, XRECHNUNG"
+                        .formatted(EInvoiceOperationException.name(text)));
     }
 }

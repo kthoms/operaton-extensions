@@ -23,7 +23,7 @@ class PluginConfigurationTest {
     static final EInvoiceConnectorPlugin PLUGIN = new EInvoiceConnectorPlugin();
 
     static {
-        PLUGIN.setMaxLines(0 + 1);
+        PLUGIN.setMaxLines(1);
         PLUGIN.setMaxXmlElements(50);
     }
 

@@ -342,11 +342,14 @@ public final class InvoiceMapper {
             if (DERIVED_KEYS.contains(key) && at.equals("invoice")) {
                 throw new EInvoiceOperationException(
                         "'%s.%s' is derived from the document and cannot be given to a create operation; remove it"
-                                .formatted(at, key));
+                                .formatted(at, EInvoiceOperationException.name(key)));
             }
             if (!allowed.contains(key)) {
                 throw new EInvoiceOperationException("Unknown key '%s.%s'; known: %s"
-                        .formatted(at, key, allowed.stream().sorted().toList()));
+                        .formatted(
+                                at,
+                                EInvoiceOperationException.name(key),
+                                allowed.stream().sorted().toList()));
             }
         }
     }

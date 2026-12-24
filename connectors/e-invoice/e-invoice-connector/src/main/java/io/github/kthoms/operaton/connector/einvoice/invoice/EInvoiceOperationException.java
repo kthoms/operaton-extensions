@@ -29,6 +29,38 @@ public class EInvoiceOperationException extends RuntimeException {
         super(message, cause);
     }
 
+    private static final int MAX_NAME_LENGTH = 100;
+
+    /**
+     * A name that came from a caller or a document (a parameter, a map key, an operation, a profile), made safe to put
+     * into a message: returned as it is when it is a short identifier (letters, digits, {@code _ - . $ :}), else a
+     * placeholder that says so. A message must never carry a value of unbounded length or with line breaks: it is
+     * stored with the job, shown in Cockpit and written to the log.
+     */
+    public static String name(String value) {
+        if (value == null) {
+            return "(null)";
+        }
+        if (value.isEmpty() || value.length() > MAX_NAME_LENGTH) {
+            return "(a name of " + (value.isEmpty() ? "no" : "more than " + MAX_NAME_LENGTH) + " characters)";
+        }
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            boolean plain = (c >= 'a' && c <= 'z')
+                    || (c >= 'A' && c <= 'Z')
+                    || (c >= '0' && c <= '9')
+                    || c == '_'
+                    || c == '-'
+                    || c == '.'
+                    || c == '$'
+                    || c == ':';
+            if (!plain) {
+                return "(a name with characters other than letters, digits and _ - . $ :)";
+            }
+        }
+        return value;
+    }
+
     /**
      * A failure of a library that parsed or wrote a message: the message names the operation and the original
      * exception class only, and the cause is a {@link LibraryFailure} that keeps the original class name and stack

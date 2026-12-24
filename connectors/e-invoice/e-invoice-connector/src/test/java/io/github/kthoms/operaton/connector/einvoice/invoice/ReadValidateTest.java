@@ -121,18 +121,20 @@ class ReadValidateTest {
         String broken = ublText()
                 .replaceAll("(?s)<cbc:ID>RE-2026-0043</cbc:ID>", "")
                 .replaceAll("(?s)<cbc:IssueDate>.*?</cbc:IssueDate>", "");
-        assertThat(errors(bytes(broken))).extracting(Finding::rule).contains("BR-2", "BR-3");
+        assertThat(errors(bytes(broken))).extracting(Finding::rule).contains("BR-02", "BR-03");
     }
 
     @Test
-    void theRulesAreCheckedAtTheirBoundaries() {
-        // BR-CO-15 allows a one-cent rounding difference per document? no: the totals must match exactly
-        String off = ublText()
-                .replace(
-                        "<cbc:PayableAmount currencyID=\"EUR\">1190.00",
-                        "<cbc:PayableAmount currencyID=\"EUR\">1190.01");
-        assertThat(errors(bytes(off))).extracting(Finding::rule).contains("BR-CO-16");
+    void theTotalsMustMatchExactlyOneCentOffEitherWayIsABreak() {
+        // BR-CO-16 has no tolerance: 1190.00 is valid, one cent more or less is not
         assertThat(errors(ubl())).isEmpty();
+        for (String payable : new String[] {"1190.01", "1189.99"}) {
+            String off = ublText()
+                    .replace(
+                            "<cbc:PayableAmount currencyID=\"EUR\">1190.00",
+                            "<cbc:PayableAmount currencyID=\"EUR\">" + payable);
+            assertThat(errors(bytes(off))).as(payable).extracting(Finding::rule).contains("BR-CO-16");
+        }
     }
 
     @Test

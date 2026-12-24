@@ -7,6 +7,7 @@ package io.github.kthoms.operaton.connector.einvoice;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.kthoms.operaton.connector.einvoice.invoice.EInvoiceDataException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
@@ -161,12 +162,15 @@ class ProcessTest {
 
     @Test
     @Deployment(resources = "bpmn/validate-delegate.bpmn")
-    void validateWithFailOnInvalidFailsTheJobAndLeavesAnIncident() {
-        byte[] notAnInvoice = "<order/>".getBytes(StandardCharsets.UTF_8);
+    void validateWithFailOnInvalidFailsTheTaskNamingTheRuleAndNotTheDocument() {
+        // synchronous task: the exception reaches the caller of the start; the incident of a failing job is asserted
+        // by aFailingAsyncJobIsRetriedAndLeavesAnIncidentWhenTheRetriesAreUsedUp
+        byte[] notAnInvoice = "<order>secret-partner-data</order>".getBytes(StandardCharsets.UTF_8);
         assertThatThrownBy(() -> engine.getRuntimeService()
                         .startProcessInstanceByKey(
                                 "validate-delegate", incoming(notAnInvoice, "o.xml", "application/xml")))
-                .hasMessageContaining("rule");
+                .isInstanceOf(EInvoiceDataException.class)
+                .hasMessage("The invoice breaks 1 rule of EN 16931 or XRechnung: SYNTAX-1 (document)");
     }
 
     @Test
