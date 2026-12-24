@@ -20,7 +20,7 @@ The delegates are plain `JavaDelegate` classes, so the host needs nothing beyond
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.docusign</groupId>
   <artifactId>docusign-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -47,7 +47,7 @@ Configure the account (see [Configuration](#configuration)); the engine refuses 
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.docusign</groupId>
   <artifactId>docusign-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -76,7 +76,7 @@ SecurityFilterChain docusignConnect(HttpSecurity http) throws Exception {
 
 Without Spring Boot, route the Connect webhook yourself: call `plugin.connectHandler().handle(headers, rawBodyBytes)` from your servlet or router and answer with the status and body it returns. Read at most `handler.maxBodyBytes() + 1` bytes and pass the bytes unchanged: the signature covers the exact bytes.
 
-**Shared engine / distribution**: put `docusign-connector-VERSION.jar` into the engine's `lib/` folder (it has no runtime dependencies) and register the plugin in `bpm-platform.xml`. Plugin `<properties>` there are plain values and cannot describe a `DocusignConfig`, so register a small subclass of `DocusignPlugin` whose no-argument constructor sets the configuration, reading the secrets from the environment:
+**Shared engine / distribution**: put `docusign-connector-0.1.0.jar` into the engine's `lib/` folder (it has no runtime dependencies) and register the plugin in `bpm-platform.xml`. Plugin `<properties>` there are plain values and cannot describe a `DocusignConfig`, so register a small subclass of `DocusignPlugin` whose no-argument constructor sets the configuration, reading the secrets from the environment:
 
 ```java
 public class EnvDocusignPlugin extends DocusignPlugin {
