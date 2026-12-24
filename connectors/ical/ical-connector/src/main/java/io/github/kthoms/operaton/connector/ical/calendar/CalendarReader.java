@@ -11,7 +11,6 @@ import java.io.InputStreamReader;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.DateTimeException;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.Temporal;
@@ -40,6 +39,9 @@ import net.fortuna.ical4j.model.property.RecurrenceId;
  * built per call because iCal4j's builder keeps state.
  */
 final class CalendarReader {
+
+    /** The deepest nesting of BEGIN/END components accepted; a deeper calendar overflows the parser's stack. */
+    static final int MAX_DEPTH = 64;
 
     private CalendarReader() {}
 
@@ -90,6 +92,7 @@ final class CalendarReader {
      * @throws IcalOperationException when the text is not a valid calendar, or has more than {@code maxEvents} events
      */
     static Parsed read(byte[] bytes, int maxEvents) {
+        scan(bytes);
         Calendar calendar;
         try (InputStreamReader reader =
                 new InputStreamReader(new ByteArrayInputStream(bytes), StandardCharsets.UTF_8)) {
@@ -111,6 +114,104 @@ final class CalendarReader {
         String method =
                 calendar.getProperty(Property.METHOD).map(Property::getValue).orElse(null);
         return new Parsed(method, events);
+    }
+
+    /**
+     * Scans the unfolded content lines before the parser runs and fails when
+     *
+     * <ul>
+     *   <li>the components nest deeper than {@link #MAX_DEPTH}: a hostile calendar of a few hundred thousand BEGIN
+     *       lines must be refused by this class, whatever the parser does with it;
+     *   <li>an ATTENDEE of an event has an RSVP parameter that is neither TRUE nor FALSE: iCal4j turns any other value
+     *       into FALSE when it parses, so the object model can no longer tell.
+     * </ul>
+     */
+    private static void scan(byte[] bytes) {
+        String text = new String(bytes, StandardCharsets.UTF_8);
+        Scan state = new Scan();
+        StringBuilder line = new StringBuilder();
+        int length = text.length();
+        int position = 0;
+        while (position < length) {
+            int end = position;
+            while (end < length && text.charAt(end) != '\n' && text.charAt(end) != '\r') {
+                end++;
+            }
+            if (end > position && (text.charAt(position) == ' ' || text.charAt(position) == '\t')) {
+                // a folded continuation (RFC 5545, section 3.1) belongs to the previous content line
+                line.append(text, position + 1, end);
+            } else {
+                state.accept(line);
+                line.setLength(0);
+                line.append(text, position, end);
+            }
+            position = end;
+            while (position < length && (text.charAt(position) == '\n' || text.charAt(position) == '\r')) {
+                position++;
+            }
+        }
+        state.accept(line);
+    }
+
+    /** The state of {@link #scan}: the depth, and the UID and a bad RSVP of the event being read. */
+    private static final class Scan {
+        private int depth;
+        private String uid;
+        private boolean badRsvp;
+
+        void accept(CharSequence content) {
+            String line = content.toString();
+            if (line.regionMatches(true, 0, "BEGIN:", 0, 6)) {
+                if (++depth > MAX_DEPTH) {
+                    throw new IcalOperationException(
+                            "The calendar nests components deeper than %d levels".formatted(MAX_DEPTH));
+                }
+                if (line.regionMatches(true, 6, "VEVENT", 0, 6)) {
+                    uid = null;
+                    badRsvp = false;
+                }
+            } else if (line.regionMatches(true, 0, "END:", 0, 4)) {
+                depth--;
+                if (badRsvp && line.regionMatches(true, 4, "VEVENT", 0, 6)) {
+                    throw new IcalOperationException(
+                            "An attendee of the event '%s' has an RSVP that is neither TRUE nor FALSE"
+                                    .formatted(label(uid == null ? "" : uid)));
+                }
+            } else if (line.regionMatches(true, 0, "UID", 0, 3)
+                    && line.length() > 3
+                    && ":;".indexOf(line.charAt(3)) >= 0) {
+                int colon = line.indexOf(':');
+                uid = colon < 0 ? null : line.substring(colon + 1).trim();
+            } else if (line.regionMatches(true, 0, "ATTENDEE", 0, 8) && rsvpIsInvalid(line)) {
+                badRsvp = true;
+            }
+        }
+    }
+
+    private static boolean rsvpIsInvalid(String line) {
+        boolean quoted = false;
+        int start = -1;
+        for (int i = 8; i < line.length(); i++) {
+            char c = line.charAt(i);
+            if (c == '"') {
+                quoted = !quoted;
+            } else if (!quoted && (c == ';' || c == ':')) {
+                if (start >= 0) {
+                    String parameter = line.substring(start, i);
+                    if (parameter.regionMatches(true, 0, "RSVP=", 0, 5)) {
+                        String value = parameter.substring(5).replace("\"", "");
+                        if (!"TRUE".equalsIgnoreCase(value) && !"FALSE".equalsIgnoreCase(value)) {
+                            return true;
+                        }
+                    }
+                }
+                if (c == ':') {
+                    return false;
+                }
+                start = i + 1;
+            }
+        }
+        return false;
     }
 
     private static Event event(VEvent component) {
@@ -154,9 +255,7 @@ final class CalendarReader {
                     attendee.getParameter(Parameter.PARTSTAT)
                             .map(Parameter::getValue)
                             .orElse(null),
-                    attendee.getParameter(Parameter.RSVP)
-                            .map(parameter -> Boolean.parseBoolean(parameter.getValue()))
-                            .orElse(null)));
+                    rsvp(attendee, uid)));
         }
         Integer sequence = null;
         String sequenceText = text(component, Property.SEQUENCE);
@@ -223,6 +322,22 @@ final class CalendarReader {
                             .formatted(label(uid)),
                     e);
         }
+    }
+
+    private static Boolean rsvp(Property attendee, String uid) {
+        Optional<Parameter> parameter = attendee.getParameter(Parameter.RSVP);
+        if (parameter.isEmpty()) {
+            return null;
+        }
+        String value = parameter.get().getValue();
+        if ("TRUE".equalsIgnoreCase(value)) {
+            return Boolean.TRUE;
+        }
+        if ("FALSE".equalsIgnoreCase(value)) {
+            return Boolean.FALSE;
+        }
+        throw new IcalOperationException(
+                "An attendee of the event '%s' has an RSVP that is neither TRUE nor FALSE".formatted(label(uid)));
     }
 
     private static String text(VEvent component, String name) {
@@ -302,10 +417,5 @@ final class CalendarReader {
         if (value != null) {
             map.put(key, value);
         }
-    }
-
-    /** The instant a value stands for; kept here so the other classes of the package need no time zone logic. */
-    static Instant instant(Temporal value, ZoneId zone) {
-        return Times.toInstant(value, zone);
     }
 }

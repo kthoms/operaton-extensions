@@ -8,7 +8,6 @@ import io.github.kthoms.operaton.connector.ical.calendar.CalendarReader.Parsed;
 import io.github.kthoms.operaton.connector.ical.calendar.FreeBusy.Interval;
 import io.github.kthoms.operaton.connector.ical.calendar.FreeBusy.WorkingHours;
 import io.github.kthoms.operaton.connector.ical.calendar.Occurrences.Occurrence;
-import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Duration;
@@ -221,16 +220,6 @@ public final class IcalService {
             }
         }
         return new ParseResult(events, null);
-    }
-
-    /** The text of a calendar for a parameter that carries text: UTF-8 bytes, limited by {@code maxDocumentBytes}. */
-    public byte[] bytesOf(String text) {
-        byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
-        if (bytes.length > settings.maxDocumentBytes()) {
-            throw new IcalOperationException("'text' is larger than the limit of %d bytes (maxDocumentBytes)"
-                    .formatted(settings.maxDocumentBytes()));
-        }
-        return bytes;
     }
 
     private Parsed read(byte[] calendar) {

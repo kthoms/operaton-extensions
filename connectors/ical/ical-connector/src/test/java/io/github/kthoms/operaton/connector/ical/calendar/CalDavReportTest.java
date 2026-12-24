@@ -182,6 +182,18 @@ class CalDavReportTest {
     }
 
     @Test
+    void anEmptyCalendarDataInASuccessfulPropstatFailsInsteadOfBeingSkipped() {
+        answer(207, """
+                <D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:response><D:propstat><D:prop>
+                <C:calendar-data>  </C:calendar-data></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response></D:multistatus>
+                """);
+
+        assertThatThrownBy(() -> service().report("work", FROM, TO, ZoneOffset.UTC))
+                .isInstanceOf(IcalOperationException.class)
+                .hasMessage("The CalDAV answer has an empty calendar-data for a resource with status 200");
+    }
+
+    @Test
     void timesWithoutAZoneAreReadInTheGivenZone() {
         answer(207, """
                 <D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:response><D:propstat><D:prop>

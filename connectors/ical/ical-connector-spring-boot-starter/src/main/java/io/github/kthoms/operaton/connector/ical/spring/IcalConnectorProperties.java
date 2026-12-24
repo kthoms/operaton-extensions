@@ -4,6 +4,9 @@
  */
 package io.github.kthoms.operaton.connector.ical.spring;
 
+import io.github.kthoms.operaton.connector.ical.IcalConnectorPlugin;
+import io.github.kthoms.operaton.connector.ical.calendar.CalendarSource;
+import io.github.kthoms.operaton.connector.ical.calendar.IcalOperationException;
 import io.github.kthoms.operaton.connector.ical.calendar.Settings;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -14,8 +17,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.util.unit.DataSize;
 
 /** Properties under {@code operaton.extensions.connector.ical}. */
-@ConfigurationProperties("operaton.extensions.connector.ical")
+@ConfigurationProperties(IcalConnectorProperties.PREFIX)
 public class IcalConnectorProperties {
+
+    /** The property prefix of the connector. */
+    public static final String PREFIX = "operaton.extensions.connector.ical";
 
     /** Whether the iCalendar connector is configured. */
     private boolean enabled = true;
@@ -117,6 +123,15 @@ public class IcalConnectorProperties {
             this.token = token;
         }
 
+        CalendarSource toCalendarSource(String name) {
+            if (password != null && token != null) {
+                throw new IcalOperationException(
+                        "The calendar source '%s' has both a password and a token".formatted(name));
+            }
+            return new CalendarSource(
+                    name, url, CalendarSource.Auth.parse(auth), username, password != null ? password : token);
+        }
+
         @Override
         public String toString() {
             return "Source[auth=%s, url=<hidden>, username=%s, password=%s, token=%s]"
@@ -126,6 +141,27 @@ public class IcalConnectorProperties {
                             password == null ? "none" : "***",
                             token == null ? "none" : "***");
         }
+    }
+
+    /**
+     * The plugin these properties configure.
+     *
+     * @throws IcalOperationException when a calendar source has both a password and a token, or is otherwise invalid
+     */
+    public IcalConnectorPlugin toPlugin() {
+        IcalConnectorPlugin plugin = new IcalConnectorPlugin();
+        plugin.setMaxDocumentBytes(maxDocumentSize.toBytes());
+        plugin.setMaxEvents(maxEvents);
+        plugin.setMaxOccurrences(maxOccurrences);
+        plugin.setMaxWindowDays(maxWindowDays);
+        plugin.setConnectTimeoutMillis(connectTimeout.toMillis());
+        plugin.setRequestTimeoutMillis(requestTimeout.toMillis());
+        plugin.setAllowedHosts(String.join(",", allowedHosts));
+        plugin.setAllowInsecureHttp(allowInsecureHttp);
+        plugin.setStringVariableLimit(stringVariableLimit);
+        plugin.setProdId(prodId);
+        calendarSources.forEach((name, source) -> plugin.addCalendarSource(source.toCalendarSource(name)));
+        return plugin;
     }
 
     public Map<String, Source> getCalendarSources() {

@@ -96,9 +96,11 @@ final class CalDav {
                     for (Node data = prop.getFirstChild(); data != null; data = data.getNextSibling()) {
                         if (is(data, CALDAV, "calendar-data")) {
                             String text = textOf((Element) data);
-                            if (text != null && !text.isBlank()) {
-                                result.add(text.getBytes(StandardCharsets.UTF_8));
+                            if (text == null || text.isBlank()) {
+                                throw new IcalOperationException(
+                                        "The CalDAV answer has an empty calendar-data for a resource with status 200");
                             }
+                            result.add(text.getBytes(StandardCharsets.UTF_8));
                         }
                     }
                 }

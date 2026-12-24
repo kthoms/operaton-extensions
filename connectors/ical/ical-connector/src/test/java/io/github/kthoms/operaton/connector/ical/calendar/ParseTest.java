@@ -229,6 +229,53 @@ class ParseTest {
                 .hasMessageContaining("larger than the limit of " + (size - 1) + " bytes (maxDocumentBytes)");
     }
 
+    private static String nested(int levels) {
+        StringBuilder text = new StringBuilder("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//T//T//EN\r\n");
+        for (int i = 0; i < levels - 1; i++) {
+            text.append("BEGIN:X-A\r\n");
+        }
+        for (int i = 0; i < levels - 1; i++) {
+            text.append("END:X-A\r\n");
+        }
+        return text.append("END:VCALENDAR\r\n").toString();
+    }
+
+    @Test
+    void nestingBeyondSixtyFourLevelsIsRefusedWithoutAStackOverflow() {
+        // iCal4j itself refuses more than 12 nested components ("Components nested too deep"); the connector's own
+        // limit of 64 is checked first, so it names the cause for deeper input and holds whatever the parser does
+        assertThat(parse(nested(12)).events()).isEmpty();
+        assertThatThrownBy(() -> parse(nested(64)))
+                .isInstanceOf(IcalOperationException.class)
+                .hasMessageNotContaining("nests components deeper");
+        assertThatThrownBy(() -> parse(nested(65)))
+                .isInstanceOf(IcalOperationException.class)
+                .hasMessage("The calendar nests components deeper than 64 levels");
+        // lower-case lines count, and the scan does not need the closing lines
+        String hostile = "BEGIN:VCALENDAR\r\n" + "begin:X-A\r\n".repeat(200_000);
+        assertThatThrownBy(() -> parse(hostile))
+                .isInstanceOf(IcalOperationException.class)
+                .hasMessage("The calendar nests components deeper than 64 levels");
+        String closed = nested(200_000);
+        assertThatThrownBy(() -> parse(closed))
+                .isInstanceOf(IcalOperationException.class)
+                .hasMessage("The calendar nests components deeper than 64 levels");
+    }
+
+    @Test
+    void anRsvpThatIsNeitherTrueNorFalseFailsNamingTheEvent() {
+        String yes = calendar(
+                lines(event("rsvp@example.com", "DTSTART:20260306T100000Z", "ATTENDEE;RSVP=yes:mailto:a@example.com")));
+        String upper = calendar(lines(
+                event("rsvp2@example.com", "DTSTART:20260306T100000Z", "ATTENDEE;RSVP=true:mailto:a@example.com")));
+
+        assertThatThrownBy(() -> parse(yes))
+                .isInstanceOf(IcalOperationException.class)
+                .hasMessageContaining("RSVP")
+                .hasMessageContaining("rsvp@example.com");
+        assertThat(parse(upper).events().get(0).get("attendees").toString()).contains("rsvp=true");
+    }
+
     @Test
     void aTimeZoneWithoutADefinitionFailsNamingTheEventButNotTheZoneValue() {
         String ics = calendar(lines(event("nozone@example.com", "DTSTART;TZID=Mars/Secret-Olympus:20260302T090000")));

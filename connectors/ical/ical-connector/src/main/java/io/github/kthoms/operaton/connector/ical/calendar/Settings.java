@@ -129,7 +129,7 @@ public record Settings(
                 }
             } catch (IcalOperationException e) {
                 throw new IcalOperationException(
-                        "The calendar source '%s' is not usable: %s".formatted(source.name(), e.getMessage()));
+                        "The calendar source '%s' is not usable: %s".formatted(source.name(), e.getMessage()), e);
             }
         }
     }

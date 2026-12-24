@@ -44,7 +44,7 @@ public record CalendarSource(String name, String url, Auth auth, String username
             try {
                 return valueOf(text.trim().toUpperCase(Locale.ROOT));
             } catch (IllegalArgumentException e) {
-                throw new IcalOperationException("The auth of a calendar source must be none, basic or bearer");
+                throw new IcalOperationException("The auth of a calendar source must be none, basic or bearer", e);
             }
         }
     }

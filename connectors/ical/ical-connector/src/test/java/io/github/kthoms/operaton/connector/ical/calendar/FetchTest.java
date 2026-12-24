@@ -165,6 +165,20 @@ class FetchTest {
     }
 
     @Test
+    void aRedirectToAnInvalidLocationChainsTheCauseButNotTheLocation() {
+        server.stubFor(
+                get(urlEqualTo("/bad")).willReturn(aResponse().withStatus(302).withHeader("Location", "http://[bad")));
+
+        assertThatThrownBy(() -> service().fetch(url("/bad")))
+                .isInstanceOf(IcalOperationException.class)
+                .hasMessageContaining("redirected the calendar download to an invalid location")
+                .hasMessageNotContaining("[bad")
+                .satisfies(e -> assertThat(e.getCause()).isNotNull())
+                .satisfies(e -> assertThat(org.apache.commons.lang3.exception.ExceptionUtils.getStackTrace(e))
+                        .doesNotContain("[bad"));
+    }
+
+    @Test
     void aRedirectToAnHostOnTheListButNotTheSameIsStillRefused() {
         server.stubFor(get(urlEqualTo("/away"))
                 .willReturn(aResponse()

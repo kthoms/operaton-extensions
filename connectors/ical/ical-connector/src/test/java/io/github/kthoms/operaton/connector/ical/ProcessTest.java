@@ -293,4 +293,17 @@ class ProcessTest {
                 .satisfies(e -> assertThat(org.apache.commons.lang3.exception.ExceptionUtils.getStackTrace(e))
                         .doesNotContain("Secret-Olympus"));
     }
+
+    @Test
+    @Deployment(resources = "bpmn/parse-connector.bpmn")
+    void aCalendarThatNestsComponentsTooDeepFailsTheTask() {
+        FileValue hostile = Variables.fileValue("x.ics")
+                .file(("BEGIN:VCALENDAR\r\n" + "BEGIN:X-A\r\n".repeat(200_000)).getBytes(StandardCharsets.UTF_8))
+                .create();
+
+        assertThatThrownBy(() -> engine.getRuntimeService()
+                        .startProcessInstanceByKey("parse-connector", Variables.putValueTyped("invite", hostile)))
+                .isInstanceOf(ConnectorRequestException.class)
+                .hasStackTraceContaining("nests components deeper than 64 levels");
+    }
 }

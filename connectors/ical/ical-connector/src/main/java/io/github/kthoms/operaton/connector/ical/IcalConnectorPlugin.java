@@ -70,7 +70,7 @@ public class IcalConnectorPlugin extends AbstractProcessEnginePlugin {
     private IcalService service;
     private IcalDelegate delegate;
 
-    /** The largest calendar accepted as input, downloaded or produced in bytes; default 5 MiB. */
+    /** The largest calendar accepted as input, downloaded or produced in bytes; default 5 MiB; at most 2047 MB (2^31-9 bytes). */
     public synchronized void setMaxDocumentBytes(long maxDocumentBytes) {
         checkNotFrozen();
         this.maxDocumentBytes = maxDocumentBytes;

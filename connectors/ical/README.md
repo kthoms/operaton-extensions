@@ -99,6 +99,25 @@ A variable that is not set stops the engine from starting (`CalendarSource` refu
 
 One connector id `ical` with an `operation` parameter (see [Development](#development) for why). The delegate `${ical}` takes the same parameters as input parameters of the service task and returns its outputs as local variables named `ical` plus the capitalized output name: `icalDocument`, `icalUid`, `icalMethod`, `icalSize`, `icalText`, `icalEvents`, `icalEventCount`, `icalOccurrences`, `icalOccurrenceCount`, `icalBusy`, `icalFree`, `icalBusyMinutes`, `icalFreeMinutes`. (Do not name a process variable `ical`: it would shadow the delegate bean in expressions.)
 
+Calling the delegate from a service task, here cancelling an invitation (the parameters are the ones of the connector; `uid`, `sequence`, `organizer` and `attendees` identify the event to cancel):
+
+```xml
+<serviceTask id="cancelInvitation" name="Cancel the invitation" operaton:delegateExpression="${ical}">
+  <extensionElements>
+    <operaton:inputOutput>
+      <operaton:inputParameter name="operation">CREATE_EVENT</operaton:inputParameter>
+      <operaton:inputParameter name="method">CANCEL</operaton:inputParameter>
+      <operaton:inputParameter name="uid">${invitationUid}</operaton:inputParameter>
+      <operaton:inputParameter name="sequence">${invitationSequence + 1}</operaton:inputParameter>
+      <operaton:inputParameter name="organizer">alice@example.com</operaton:inputParameter>
+      <operaton:inputParameter name="attendees">${attendees}</operaton:inputParameter>
+      <operaton:inputParameter name="resultVariable">cancellation</operaton:inputParameter>
+      <operaton:outputParameter name="cancelledUid">${icalUid}</operaton:outputParameter>
+    </operaton:inputOutput>
+  </extensionElements>
+</serviceTask>
+```
+
 ### Create an invitation (`CREATE_EVENT`)
 
 ```xml
@@ -251,7 +270,7 @@ Spring Boot properties under `operaton.extensions.connector.ical`; the plugin ha
 | Property | Type | Default | Meaning |
 |---|---|---|---|
 | `enabled` | boolean | `true` | Whether the starter configures the connector. |
-| `max-document-size` | data size | `5MB` | Largest calendar accepted as input, downloaded or produced. |
+| `max-document-size` | data size | `5MB` | Largest calendar accepted as input, downloaded or produced; at most 2047 MB (2^31-9 bytes). |
 | `max-events` | integer | `5000` | Largest number of events (`VEVENT`) of a calendar that is read; at most `1000000`. |
 | `max-occurrences` | integer | `5000` | Largest number of occurrences of one expansion or free/busy calculation; at most `1000000`. |
 | `max-window-days` | integer | `3660` | Longest window of an expansion or free/busy calculation in days; at most `36600`. |
@@ -303,7 +322,9 @@ On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. The 
 
 Design notes and best-guess decisions:
 
-- **Library.** iCal4j 4.5.2 (BSD-3-Clause, "iCal4j - License") parses and writes. Its transitive dependencies are `commons-lang3`, `commons-codec`, `threeten-extra` and `slf4j-api`; the optional ones (`caffeine`, `jparsec`, `groovy`) are not needed. iCal4j's time zone updater, which downloads definitions from a `TZURL`, is **off by default and is switched off explicitly**: the service sets `net.fortuna.ical4j.timezone.update.enabled=false` when it is created and **refuses to start** when an `ical4j.properties` or a system property switches it on (a calendar from outside could otherwise make the engine call any host named in a `TZURL`, past the allow-list); a test proves that a calendar with a `TZURL` causes no request. Fresh implementation; no code was ported from another calendar project.
+- **Undeclared credential-named locals are ignored, not refused, when `inputOutput` is present.** The delegate reads only the input parameters the service task declares; a local variable that the task does not declare (for example one set by an upstream listener, or a `password` of another task in the scope) is never read as a parameter, so it cannot reach the connector, and refusing it would fail tasks for variables that have nothing to do with the call. An input parameter named like a credential does fail the task. This deviates from CFG-12 (a credential-named name is refused wherever it is found); the credential-name check applies to all locals only for a service task without `inputOutput`.
+- **Hostile input is scanned before the parser.** The connector reads the unfolded lines first and refuses a calendar whose components nest deeper than 64 levels, and an `ATTENDEE` whose `RSVP` is neither `TRUE` nor `FALSE` (iCal4j would turn any other value into `FALSE`). iCal4j 4.5.2 itself already refuses more than 12 nested components; the connector's limit does not depend on that.
+- **Library.** iCal4j 4.5.2 (BSD-3-Clause, "iCal4j - License") parses and writes. Its transitive dependencies are `commons-lang3`, `commons-codec`, `threeten-extra` and `slf4j-api`; the optional ones (`caffeine`, `jparsec`, `groovy`) are not needed. iCal4j's time zone updater, which downloads definitions from a `TZURL`, is **off by default and is switched off explicitly**: the service sets `net.fortuna.ical4j.timezone.update.enabled=false` when it is created and **refuses to start** when an `ical4j.properties` or a system property switches it on (a calendar from outside could otherwise make the engine call any host named in a `TZURL`, past the allow-list); a test proves that a calendar with a `TZURL` causes no request. The connector sets `net.fortuna.ical4j.timezone.update.enabled=false` JVM-wide when the property is unset, and refuses to start when it is set to anything else. Fresh implementation; no code was ported from another calendar project.
 - **Test fixtures.** The `Ics` test helper writes calendars by hand in the shapes RFC 5545 and RFC 5546 describe (including the kind of `VTIMEZONE` Outlook writes), because no calendar server is needed to read or write a file. The CalDAV `REPORT` is tested against Radicale in a container and, for error shapes, against WireMock; the plain download against WireMock; there is no hosted vendor API behind them.
 - **One connector id `ical` with an `operation` parameter**, like the spreadsheet, PDF and Redis connectors, plus a delegate with the same parameters, and a starter. The convention `CODE-7` suggests an id per operation; one id keeps the parameter validation (unknown and inapplicable parameters fail) in one place, and the operations share the calendar source, time zone and window parameters.
 - **CalDAV is read-only and by `REPORT`.** `CALDAV_REPORT` is a calendar-query `REPORT` against a configured collection, with Basic or Bearer authentication. Discovery (`PROPFIND`, `.well-known`), paging, `ETag` and `sync-token` handling, free-busy-query reports and writing (`PUT`, `DELETE`) are not implemented. The multistatus is parsed with the JDK's XML parser with DTDs disabled (no new dependency); the answer is bounded by `max-document-size`. The multistatus is read with a depth limit of 64 elements and `calendar-data` and `status` must hold text only (an element inside is refused), so hostile nesting cannot overflow the stack. It is tested against Radicale in a container (`CalDavRadicaleIT`) and with WireMock answering like a CalDAV server (a realistic multistatus with ETag, escaped and CDATA calendar data, a 404 propstat, deep nesting).
@@ -317,4 +338,12 @@ Design notes and best-guess decisions:
 - **WireMock next to the CalDAV container.** A plain HTTPS download and the error shapes of a CalDAV `REPORT` (status codes, redirects, slow and oversized bodies, headers, deep nesting) are reproduced deterministically by WireMock; the happy path of the `REPORT` runs against Radicale. The example's `compose.yaml` serves the team calendar with `wiremock/wiremock:3.13.2`.
 - **Engine-internal API.** The connector uses `Context.getProcessEngineConfiguration()` and `Context.getBpmnExecutionContext()` (to find the plugin of the running engine, and the process variables for `documentVariable` and `resultVariable`), `CompositeProcessEnginePlugin` (to find the plugin inside the plugin list Spring Boot builds), `ProcessEngineConfigurationImpl` (`getBeans`, `setBeans`, `getProcessEnginePlugins`) and `AbstractProcessEnginePlugin`. The tests exercise all of them on every verified minor.
 - **`PUBLISH` needs an organizer.** RFC 5546 section 3.2.1 requires an `ORGANIZER` in a `PUBLISH`, so `CREATE_EVENT` fails without `organizer` for every method. Names (`organizerName`, an attendee's `name`) with `;`, `,` or `:` are written as quoted parameter values and read back unchanged (tested).
-- **Known limitations.** No CalDAV discovery, sync or writing; credentials only Basic or a configured Bearer token; to-do items, journals, alarms and free/busy components are ignored; one event per created calendar; no `RANGE=THISANDFUTURE`; the DNS rebinding case above; a `DTSTART`, `DTEND` or `RECURRENCE-ID` with a `TZID` that no `VTIMEZONE` of the calendar defines and that is not a known region fails the task, naming the event (by `UID`) and the property but not the `TZID` value; a `TZID` that has a `VTIMEZONE` (even a non-standard one) is read with that definition.
+- **Known limitations and their mitigations.**
+  - A `DTSTART`, `DTEND` or `RECURRENCE-ID` with a `TZID` that no `VTIMEZONE` of the calendar defines and that is not a known region fails the task, naming the event (by `UID`) and the property but not the `TZID` value. Mitigation: the task fails with an incident naming the event; fix the feed or add its VTIMEZONE. A `TZID` that has a `VTIMEZONE` (even a non-standard one) is read with that definition.
+  - No `RANGE=THISANDFUTURE`. Mitigation: the call fails instead of misreading; expand such a calendar outside the engine or ask the producer for single overrides.
+  - One event per created calendar. Mitigation: create one file per event.
+  - To-do items, journals, alarms and free/busy components are ignored. Mitigation: read them from the document file variable with your own code.
+  - No CalDAV discovery. Mitigation: configure the collection URL as a calendar source.
+  - Credentials are only Basic or a configured Bearer token. Mitigation: Basic or a Bearer token from a configured source; obtain OAuth tokens outside and set them through the environment subclass.
+  - No CalDAV sync or writing. Mitigation: use the CalDAV server's own client or API outside the engine.
+  - DNS rebinding: see above for the mitigation.

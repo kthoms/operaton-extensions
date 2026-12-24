@@ -224,6 +224,28 @@ class CalendarSourceTest {
     }
 
     @Test
+    void theCauseOfARefusedSourceIsChainedWithoutTheUrlOrTheSecret() {
+        CalendarSource source = new CalendarSource(
+                "team", "http://calendar.example.com/t.ics?key=urlsecret", CalendarSource.Auth.BEARER, null, TOKEN);
+
+        assertThatThrownBy(() -> insecureSettings(source))
+                .isInstanceOf(IcalOperationException.class)
+                .satisfies(e -> assertThat(e.getCause()).isNotNull())
+                .satisfies(e -> assertThat(org.apache.commons.lang3.exception.ExceptionUtils.getStackTrace(e))
+                        .doesNotContain(TOKEN)
+                        .doesNotContain("urlsecret"));
+    }
+
+    @Test
+    void anUnknownAuthChainsTheCauseButNotTheValue() {
+        assertThatThrownBy(() -> CalendarSource.Auth.parse("foo-secret"))
+                .isInstanceOf(IcalOperationException.class)
+                .satisfies(e -> assertThat(e.getCause()).isNotNull())
+                .satisfies(e -> assertThat(org.apache.commons.lang3.exception.ExceptionUtils.getStackTrace(e))
+                        .doesNotContain("foo-secret"));
+    }
+
+    @Test
     void onlyRealLoopbackNamesCountAsLoopback() {
         assertThat(HostPolicy.isLoopback("localhost")).isTrue();
         assertThat(HostPolicy.isLoopback("LOCALHOST")).isTrue();

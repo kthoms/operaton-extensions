@@ -144,8 +144,11 @@ final class CalendarFetcher {
         try {
             target = current.resolve(new URI(location.trim()));
         } catch (URISyntaxException | IllegalArgumentException e) {
-            throw new IcalOperationException("The server %s redirected the calendar download to an invalid location"
-                    .formatted(HostPolicy.clean(host)));
+            throw new IcalOperationException(
+                    "The server %s redirected the calendar download to an invalid location"
+                            .formatted(HostPolicy.clean(host)),
+                    // the original message quotes the Location, which may carry a token
+                    new IcalOperationException.LibraryFailure(e));
         }
         if ("https".equalsIgnoreCase(current.getScheme()) && !"https".equalsIgnoreCase(target.getScheme())) {
             throw new IcalOperationException(

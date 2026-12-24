@@ -8,7 +8,6 @@ import io.github.kthoms.operaton.connector.ical.calendar.IcalOperationException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import org.operaton.bpm.engine.variable.value.FileValue;
 import org.operaton.bpm.engine.variable.value.TypedValue;
 
 /** Reads the document input: file variables, typed values, byte arrays and streams. */
@@ -60,11 +59,6 @@ public final class Documents {
         throw new IcalOperationException(
                 "'%s' has the unsupported type %s: pass a file variable, a byte array or the calendar text"
                         .formatted(name, value.getClass().getName()));
-    }
-
-    /** The file name of a file value or a typed value wrapping one; {@code null} for any other value. */
-    public static String fileName(Object value) {
-        return value instanceof FileValue file ? file.getFilename() : null;
     }
 
     private static IcalOperationException tooLarge(String name, long limit) {
