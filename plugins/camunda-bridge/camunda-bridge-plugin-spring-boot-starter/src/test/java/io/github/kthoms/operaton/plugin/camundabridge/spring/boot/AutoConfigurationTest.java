@@ -25,6 +25,9 @@ class AutoConfigurationTest {
                 .withBean("second", StarterTest.CountingPlugin.class, () -> second)
                 .run(context -> {
                     assertThat(context).hasSingleBean(CamundaBridgePlugin.class);
+                    assertThat(context.getBean(CamundaBridgePlugin.class).getClass())
+                            .isEqualTo(CamundaBridgePlugin.class);
+                    assertThat(context).hasSingleBean(ForeignPluginBeans.class);
                     assertThat(context.getBean(CamundaBridgePlugin.class).getForeignPlugins())
                             .containsExactlyInAnyOrder(first, second);
                     assertThat(context).doesNotHaveBean(org.camunda.bpm.engine.ProcessEngine.class);
@@ -68,6 +71,13 @@ class AutoConfigurationTest {
     @Test
     void offWhenDisabled() {
         runner.withPropertyValues("operaton.extensions.plugin.camunda-bridge.enabled=false")
-                .run(context -> assertThat(context).doesNotHaveBean(CamundaBridgePlugin.class));
+                .withBean("engine", org.operaton.bpm.engine.ProcessEngine.class, () -> engine("starter-off"))
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).doesNotHaveBean(CamundaBridgePlugin.class);
+                    assertThat(context).doesNotHaveBean(ForeignPluginBeans.class);
+                    assertThat(context).doesNotHaveBean(org.camunda.bpm.engine.ProcessEngine.class);
+                    assertThat(context).doesNotHaveBean(org.camunda.bpm.engine.RuntimeService.class);
+                });
     }
 }

@@ -107,4 +107,29 @@ class StarterTest {
         assertThat(foreignIdentityService.createUserQuery().count())
                 .isEqualTo(processEngine.getIdentityService().createUserQuery().count());
     }
+
+    /** The Camunda-typed {@code RuntimeService} bean is a bridge facade over the engine and really starts a process. */
+    @Test
+    void foreignTypedServiceBeansAreExposed() {
+        assertThat(foreignRuntimeService).isInstanceOf(Adapter.class);
+        // starter-process.bpmn is deployed by Operaton's starter (classpath auto-deployment)
+        org.camunda.bpm.engine.runtime.ProcessInstance instance =
+                foreignRuntimeService.startProcessInstanceByKey("starterProcess");
+
+        assertThat(instance.getId()).isNotBlank();
+        assertThat(instance.getProcessDefinitionId()).startsWith("starterProcess:");
+        assertThat(processEngine
+                        .getRuntimeService()
+                        .createProcessInstanceQuery()
+                        .processInstanceId(instance.getId())
+                        .count())
+                .as("the Operaton side sees the instance the Camunda-typed bean started")
+                .isEqualTo(1);
+        assertThat(foreignRuntimeService
+                        .createProcessInstanceQuery()
+                        .processInstanceId(instance.getId())
+                        .singleResult()
+                        .getId())
+                .isEqualTo(instance.getId());
+    }
 }
