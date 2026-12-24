@@ -9,7 +9,7 @@ import static org.awaitility.Awaitility.await;
 
 import io.github.kthoms.operaton.connector.awskinesis.AwsConnectionConfig;
 import io.github.kthoms.operaton.connector.awskinesis.AwsConnectionRegistry;
-import io.github.kthoms.operaton.connector.awskinesis.AwsKinesisPlugin;
+import io.github.kthoms.operaton.connector.awskinesis.AwsKinesisConnectorPlugin;
 import io.github.kthoms.operaton.connector.awskinesis.EngineSupport;
 import io.github.kthoms.operaton.connector.awskinesis.LocalStackSupport;
 import io.github.kthoms.operaton.connector.awskinesis.LogCapture;
@@ -22,6 +22,8 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
 import org.operaton.bpm.engine.test.Deployment;
@@ -31,7 +33,7 @@ import org.operaton.bpm.engine.variable.Variables;
 /** The inbound side against an embedded engine and a real Kinesis and DynamoDB (LocalStack). */
 class InboundTest {
 
-    static final AwsKinesisPlugin PLUGIN = EngineSupport.plugin();
+    static final AwsKinesisConnectorPlugin PLUGIN = EngineSupport.plugin();
 
     @RegisterExtension
     static ProcessEngineExtension engine = EngineSupport.engine(PLUGIN);
@@ -536,6 +538,47 @@ class InboundTest {
             assertThat(consumer.handledCount()).isZero();
             assertThat(consumer.ownedShards()).isEmpty();
             assertThat(instances("dm-1")).isZero();
+        }
+    }
+
+    @ParameterizedTest(name = "checkpoint \"{0}\" under {1}")
+    @CsvSource({"abc, LATEST", "abc, EARLIEST", "'', LATEST", "'', EARLIEST"})
+    @Deployment(resources = "bpmn/wait-task.bpmn")
+    void anUnknownCheckpointIsNeitherReplacedNorReadFromAGuessedPosition(String stored, StartPosition position) {
+        String stream = LocalStackSupport.createStream("unknowncp", 1);
+        String shardId = LocalStackSupport.kinesis()
+                .listShards(b -> b.streamName(stream))
+                .shards()
+                .get(0)
+                .shardId();
+        String key = "orders#" + stream + "#" + shardId;
+        MemoryCheckpointStore store = new MemoryCheckpointStore();
+        store.tryAcquire(key, "earlier-node", Duration.ofSeconds(5));
+        store.checkpoint(key, "earlier-node", stored, Duration.ofSeconds(5));
+        store.release(key, "earlier-node");
+        // EARLIEST would replay this record, LATEST would skip the gap: neither may happen
+        LocalStackSupport.put(stream, "k", order("uc-before"));
+
+        try (LogCapture log = new LogCapture()) {
+            KinesisProcessConsumer consumer =
+                    start(orders(stream).startPosition(position).build(), store, PLUGIN.getRegistry());
+            await().atMost(Duration.ofSeconds(30)).until(() -> log.text().contains("is not read"));
+            LocalStackSupport.put(stream, "k", order("uc-after"));
+            await().pollDelay(Duration.ofSeconds(3)).until(() -> true);
+
+            assertThat(log.text())
+                    .contains("ERROR")
+                    .contains("shard " + shardId + " is not read")
+                    .contains("the value is not shown");
+            if (!stored.isEmpty()) {
+                assertThat(log.text()).doesNotContain(stored);
+            }
+            assertThat(store.read(key)).isEqualTo(stored);
+            assertThat(consumer.pollCount()).isZero();
+            assertThat(consumer.handledCount()).isZero();
+            assertThat(consumer.ownedShards()).isEmpty();
+            assertThat(instances("uc-before")).isZero();
+            assertThat(instances("uc-after")).isZero();
         }
     }
 

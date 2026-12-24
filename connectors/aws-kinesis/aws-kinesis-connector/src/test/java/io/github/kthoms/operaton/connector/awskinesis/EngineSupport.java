@@ -18,15 +18,15 @@ public final class EngineSupport {
     private EngineSupport() {}
 
     /** A plugin with the connection {@code aws} pointing at LocalStack; the consumers are started by the tests. */
-    public static AwsKinesisPlugin plugin() {
+    public static AwsKinesisConnectorPlugin plugin() {
         LocalStackSupport.ensureStarted();
-        AwsKinesisPlugin plugin = new AwsKinesisPlugin();
+        AwsKinesisConnectorPlugin plugin = new AwsKinesisConnectorPlugin();
         plugin.setConnections(Map.of("aws", LocalStackSupport.connectionConfig()));
         plugin.setAutoStartConsumers(false);
         return plugin;
     }
 
-    public static ProcessEngineExtension engine(AwsKinesisPlugin plugin) {
+    public static ProcessEngineExtension engine(AwsKinesisConnectorPlugin plugin) {
         return ProcessEngineExtension.builder()
                 .closeEngineAfterAllTests()
                 .configurator(configuration -> {

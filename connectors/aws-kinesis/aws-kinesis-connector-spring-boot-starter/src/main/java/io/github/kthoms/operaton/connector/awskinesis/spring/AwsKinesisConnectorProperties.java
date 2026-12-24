@@ -26,8 +26,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * Properties {@code operaton.extensions.connector.aws-kinesis.*}; they only map onto the plugin's configuration, which
  * validates them (CFG-2).
  */
-@ConfigurationProperties(prefix = AwsKinesisProperties.PREFIX)
-public class AwsKinesisProperties {
+@ConfigurationProperties(prefix = AwsKinesisConnectorProperties.PREFIX)
+public class AwsKinesisConnectorProperties {
 
     /** The property prefix. */
     public static final String PREFIX = "operaton.extensions.connector.aws-kinesis";

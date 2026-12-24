@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.connector.awskinesis.outbound;
 
 import io.github.kthoms.operaton.connector.awskinesis.AwsConnection;
 import io.github.kthoms.operaton.connector.awskinesis.internal.Failures;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -44,8 +45,9 @@ import software.amazon.awssdk.services.kinesis.model.PutRecordsResultEntry;
  *
  * <p><b>PutRecords.</b> A {@code PutRecords} call can store some records and reject others (the service reports
  * {@code FailedRecordCount}). Only the rejected records are sent again, up to {@code put-records-max-attempts} times,
- * with a short growing wait; when records are still rejected the call fails and the records that were stored stay
- * stored, so a retry of the job (or of the process step) puts them again.
+ * with a short growing wait, and never past {@code max-call-duration} (each attempt's api-call-timeout is cut to the
+ * time left); when records are still rejected the call fails and the records that were stored stay stored, so a retry
+ * of the job (or of the process step) puts them again.
  *
  * <p>{@link #close()} drains the queued sends (bounded by the dispatcher's shutdown timeout).
  */
@@ -231,6 +233,8 @@ public final class RecordSender implements AutoCloseable {
 
     private static PutResult putRecords(AwsConnection connection, OutboundMessage message) {
         int maxAttempts = connection.config().getPutRecordsMaxAttempts();
+        Duration maxCallDuration = connection.config().getMaxCallDuration();
+        long deadline = System.nanoTime() + maxCallDuration.toNanos();
         List<OutboundRecord> pending = message.records();
         // the position of each pending record in the original call, for the failure message
         List<Integer> pendingIndexes = new ArrayList<>();
@@ -248,6 +252,18 @@ public final class RecordSender implements AutoCloseable {
                 }
                 entries.add(entry.build());
             }
+            // each attempt (with the SDK's own retries) ends by the deadline of the whole call
+            Duration left = Duration.ofNanos(deadline - System.nanoTime());
+            if (attempt > 1 && (left.isZero() || left.isNegative())) {
+                throw stillRejected(
+                        connection,
+                        message,
+                        pendingIndexes,
+                        attempt - 1,
+                        "max-call-duration (" + maxCallDuration + ") ran out");
+            }
+            Duration callTimeout = min(connection.config().getApiCallTimeout(), left);
+            Duration attemptTimeout = min(connection.config().getApiCallAttemptTimeout(), callTimeout);
             PutRecordsResponse response;
             try {
                 response = connection
@@ -255,10 +271,28 @@ public final class RecordSender implements AutoCloseable {
                         .putRecords(PutRecordsRequest.builder()
                                 .streamName(message.stream())
                                 .records(entries)
+                                .overrideConfiguration(
+                                        o -> o.apiCallTimeout(callTimeout).apiCallAttemptTimeout(attemptTimeout))
                                 .build());
             } catch (SdkException e) {
+                if (attempt == 1) {
+                    throw new AwsDeliveryException(
+                            "PutRecords on AWS connection '%s' failed: %s"
+                                    .formatted(connection.name(), Failures.reason(e)),
+                            Failures.withoutMessages(e));
+                }
                 throw new AwsDeliveryException(
-                        "PutRecords on AWS connection '%s' failed: %s".formatted(connection.name(), Failures.reason(e)),
+                        ("PutRecords on AWS connection '%s' failed at attempt %d: %s; %d of %d record(s) rejected"
+                                        + " before were not confirmed (rejected record indexes %s, counted from 0 in"
+                                        + " this call); the other %d record(s) were stored and stay stored")
+                                .formatted(
+                                        connection.name(),
+                                        attempt,
+                                        Failures.reason(e),
+                                        pendingIndexes.size(),
+                                        message.records().size(),
+                                        indexes(pendingIndexes),
+                                        message.records().size() - pendingIndexes.size()),
                         Failures.withoutMessages(e));
             }
             Integer failed = response.failedRecordCount();
@@ -290,18 +324,17 @@ public final class RecordSender implements AutoCloseable {
                                 .formatted(connection.name(), failed));
             }
             if (attempt >= maxAttempts) {
-                throw new AwsDeliveryException(
-                        ("PutRecords on AWS connection '%s': %d of %d record(s) were still rejected after %d attempt(s)"
-                                        + " (error codes %s; rejected record indexes %s, counted from 0 in this call);"
-                                        + " the other %d record(s) were stored and stay stored")
-                                .formatted(
-                                        connection.name(),
-                                        rejected.size(),
-                                        message.records().size(),
-                                        attempt,
-                                        codes,
-                                        indexes(rejectedIndexes),
-                                        message.records().size() - rejected.size()));
+                throw stillRejected(connection, message, rejectedIndexes, attempt, "error codes " + codes);
+            }
+            long wait = retryWaitMillis(attempt);
+            if (deadline - System.nanoTime() <= TimeUnit.MILLISECONDS.toNanos(wait)) {
+                throw stillRejected(
+                        connection,
+                        message,
+                        rejectedIndexes,
+                        attempt,
+                        "error codes " + codes + "; max-call-duration (" + maxCallDuration
+                                + ") leaves no time for another attempt");
             }
             LOG.warn(
                     "PutRecords to stream '{}' (AWS connection '{}'): {} record(s) rejected (error codes {}), attempt {}"
@@ -314,8 +347,36 @@ public final class RecordSender implements AutoCloseable {
                     maxAttempts);
             pending = rejected;
             pendingIndexes = rejectedIndexes;
-            pause(connection, attempt);
+            pause(connection, wait);
         }
+    }
+
+    private static AwsDeliveryException stillRejected(
+            AwsConnection connection,
+            OutboundMessage message,
+            List<Integer> rejectedIndexes,
+            int attempts,
+            String why) {
+        return new AwsDeliveryException(
+                ("PutRecords on AWS connection '%s': %d of %d record(s) were still rejected after %d attempt(s)"
+                                + " (%s; rejected record indexes %s, counted from 0 in this call);"
+                                + " the other %d record(s) were stored and stay stored")
+                        .formatted(
+                                connection.name(),
+                                rejectedIndexes.size(),
+                                message.records().size(),
+                                attempts,
+                                why,
+                                indexes(rejectedIndexes),
+                                message.records().size() - rejectedIndexes.size()));
+    }
+
+    private static Duration min(Duration a, Duration b) {
+        return a.compareTo(b) <= 0 ? a : b;
+    }
+
+    private static long retryWaitMillis(int attempt) {
+        return Math.min(MAX_RETRY_WAIT_MILLIS, RETRY_WAIT_MILLIS << Math.min(attempt - 1, 10));
     }
 
     /** The indexes for a message: at most {@value #MAX_SHOWN_INDEXES}, then the count of the rest. */
@@ -326,8 +387,7 @@ public final class RecordSender implements AutoCloseable {
         return indexes.subList(0, MAX_SHOWN_INDEXES) + " and " + (indexes.size() - MAX_SHOWN_INDEXES) + " more";
     }
 
-    private static void pause(AwsConnection connection, int attempt) {
-        long wait = Math.min(MAX_RETRY_WAIT_MILLIS, RETRY_WAIT_MILLIS << Math.min(attempt - 1, 10));
+    private static void pause(AwsConnection connection, long wait) {
         try {
             TimeUnit.MILLISECONDS.sleep(wait);
         } catch (InterruptedException e) {

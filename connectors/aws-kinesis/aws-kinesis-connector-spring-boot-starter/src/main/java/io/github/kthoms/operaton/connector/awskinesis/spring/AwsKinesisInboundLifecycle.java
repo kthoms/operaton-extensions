@@ -4,7 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.awskinesis.spring;
 
-import io.github.kthoms.operaton.connector.awskinesis.AwsKinesisPlugin;
+import io.github.kthoms.operaton.connector.awskinesis.AwsKinesisConnectorPlugin;
 import org.operaton.bpm.engine.ProcessEngine;
 import org.springframework.context.SmartLifecycle;
 
@@ -14,11 +14,11 @@ import org.springframework.context.SmartLifecycle;
  */
 class AwsKinesisInboundLifecycle implements SmartLifecycle {
 
-    private final AwsKinesisPlugin plugin;
+    private final AwsKinesisConnectorPlugin plugin;
     private final ProcessEngine processEngine;
     private boolean running;
 
-    AwsKinesisInboundLifecycle(AwsKinesisPlugin plugin, ProcessEngine processEngine) {
+    AwsKinesisInboundLifecycle(AwsKinesisConnectorPlugin plugin, ProcessEngine processEngine) {
         this.plugin = plugin;
         this.processEngine = processEngine;
     }

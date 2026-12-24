@@ -50,17 +50,48 @@ public interface CheckpointStore {
             return null;
         }
         String millis = checkpoint.substring(START_MARKER_PREFIX.length());
-        if (millis.isEmpty() || millis.length() > 18 || !millis.chars().allMatch(Character::isDigit)) {
-            throw new AwsKinesisException(
+        if (millis.isEmpty() || millis.length() > 18 || !millis.chars().allMatch(c -> c >= '0' && c <= '9')) {
+            throw new UnknownCheckpointException(
                     "A start marker in the checkpoint store is damaged (expected " + START_MARKER_PREFIX
                             + "<epoch milliseconds>); delete the entry of the shard to start it from start-position");
         }
         return Instant.ofEpochMilli(Long.parseLong(millis));
     }
 
-    /** Whether the checkpoint is a sequence number (digits only; not the end marker, not a start marker). */
+    /**
+     * Whether the checkpoint is a sequence number: 1 to 129 digits ({@code 0|([1-9]\d{0,128})}, the pattern of
+     * https://docs.aws.amazon.com/kinesis/latest/APIReference/API_Record.html), not the end marker, not a start marker.
+     */
     static boolean isSequenceNumber(String checkpoint) {
-        return checkpoint != null && !checkpoint.isEmpty() && checkpoint.chars().allMatch(Character::isDigit);
+        return checkpoint != null
+                && !checkpoint.isEmpty()
+                && checkpoint.length() <= 129
+                && checkpoint.chars().allMatch(c -> c >= '0' && c <= '9');
+    }
+
+    /**
+     * Checks that a stored checkpoint is one of the values this connector writes: none, a sequence number,
+     * {@link #SHARD_END}, {@link #START_AT_OLDEST} or a well-formed {@link #startMarker start marker}. Anything else
+     * (edited by hand, written by another tool, damaged) must never be read as "no checkpoint": that would read a
+     * {@code LATEST} shard from now on and skip records, or replay an {@code EARLIEST} shard.
+     *
+     * @throws UnknownCheckpointException when it is none of these; the message never quotes the stored text
+     */
+    static void requireKnown(String checkpoint) {
+        if (checkpoint == null
+                || isSequenceNumber(checkpoint)
+                || SHARD_END.equals(checkpoint)
+                || START_AT_OLDEST.equals(checkpoint)) {
+            return;
+        }
+        if (checkpoint.startsWith(START_MARKER_PREFIX)) {
+            startOf(checkpoint);
+            return;
+        }
+        throw new UnknownCheckpointException(
+                "The checkpoint in the checkpoint store is not a sequence number, " + SHARD_END
+                        + " or a start marker (the value is not shown); delete the entry of the shard to start it from"
+                        + " start-position, or write a valid sequence number");
     }
 
     /**

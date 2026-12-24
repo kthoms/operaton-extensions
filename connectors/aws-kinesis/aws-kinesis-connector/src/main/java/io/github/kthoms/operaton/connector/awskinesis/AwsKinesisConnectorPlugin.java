@@ -30,7 +30,7 @@ import org.slf4j.LoggerFactory;
  * <pre>{@code
  * AwsConnectionConfig aws = new AwsConnectionConfig();
  * aws.setRegion("eu-central-1");   // credentials: the AWS default provider chain
- * AwsKinesisPlugin plugin = new AwsKinesisPlugin();
+ * AwsKinesisConnectorPlugin plugin = new AwsKinesisConnectorPlugin();
  * plugin.setConnections(Map.of("default", aws));
  * plugin.setSubscriptions(List.of(InboundSubscription.builder("alerts")
  *     .stream("alerts").startProcess("alert-process").businessKey("$.alertId").build()));
@@ -46,7 +46,7 @@ import org.slf4j.LoggerFactory;
  * secrets or a subscription needs a small subclass). The plugin must be {@link #close() closed} after the engine (the
  * Spring Boot starter does so; a plain engine has no hook for it). Thread-safe after configuration.
  */
-public class AwsKinesisPlugin extends AbstractProcessEnginePlugin implements AutoCloseable {
+public class AwsKinesisConnectorPlugin extends AbstractProcessEnginePlugin implements AutoCloseable {
 
     /** Name of the delegate bean of {@code kinesis-put-record} for {@code operaton:delegateExpression}. */
     public static final String PUT_RECORD_BEAN = "kinesisPutRecord";
@@ -54,7 +54,7 @@ public class AwsKinesisPlugin extends AbstractProcessEnginePlugin implements Aut
     /** Name of the delegate bean of {@code kinesis-put-records} for {@code operaton:delegateExpression}. */
     public static final String PUT_RECORDS_BEAN = "kinesisPutRecords";
 
-    private static final Logger LOG = LoggerFactory.getLogger(AwsKinesisPlugin.class);
+    private static final Logger LOG = LoggerFactory.getLogger(AwsKinesisConnectorPlugin.class);
 
     private Map<String, AwsConnectionConfig> connections = new LinkedHashMap<>();
     private String defaultConnection;
@@ -85,12 +85,12 @@ public class AwsKinesisPlugin extends AbstractProcessEnginePlugin implements Aut
     private boolean closing;
     private volatile boolean registryReleased;
 
-    public AwsKinesisPlugin() {
+    public AwsKinesisConnectorPlugin() {
         this.ownsRegistry = true;
     }
 
     /** Uses an existing registry (for example a Spring bean); the plugin does not own it and does not close it. */
-    public AwsKinesisPlugin(AwsConnectionRegistry registry) {
+    public AwsKinesisConnectorPlugin(AwsConnectionRegistry registry) {
         this.registry = registry;
         this.ownsRegistry = false;
     }

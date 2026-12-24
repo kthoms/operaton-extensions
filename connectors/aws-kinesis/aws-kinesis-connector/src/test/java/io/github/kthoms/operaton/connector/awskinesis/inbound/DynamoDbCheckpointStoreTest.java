@@ -5,12 +5,16 @@
 package io.github.kthoms.operaton.connector.awskinesis.inbound;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.kthoms.operaton.connector.awskinesis.AwsKinesisException;
 import io.github.kthoms.operaton.connector.awskinesis.LocalStackSupport;
 import java.time.Duration;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 /** The DynamoDB store against LocalStack: the lease protocol that keeps two nodes off one shard. */
 class DynamoDbCheckpointStoreTest {
@@ -44,6 +48,29 @@ class DynamoDbCheckpointStoreTest {
         assertThat(store.renew(key, "node-a", LEASE)).isFalse();
         assertThat(store.checkpoint(key, "node-a", "100", LEASE)).isFalse();
         assertThat(store.renew(key, "node-b", LEASE)).isTrue();
+    }
+
+    @Test
+    void aCheckpointAttributeThatIsNotAStringFailsAndIsNeverReadAsNoCheckpoint() {
+        store.tryAcquire(key, "node-a", LEASE);
+        store.release(key, "node-a");
+        // written by hand or by another tool as a number
+        LocalStackSupport.dynamo()
+                .updateItem(b -> b.tableName(table)
+                        .key(Map.of(DynamoDbCheckpointStore.KEY_ATTRIBUTE, AttributeValue.fromS(key)))
+                        .updateExpression("SET #c = :cp")
+                        .expressionAttributeNames(Map.of("#c", "checkpoint"))
+                        .expressionAttributeValues(Map.of(":cp", AttributeValue.fromN("4711"))));
+
+        assertThatThrownBy(() -> store.tryAcquire(key, "node-b", LEASE))
+                .isInstanceOf(AwsKinesisException.class)
+                .hasMessageContaining("is of type N")
+                .hasMessageNotContaining("4711");
+        assertThatThrownBy(() -> store.read(key))
+                .isInstanceOf(AwsKinesisException.class)
+                .hasMessageContaining("is of type N");
+        // the failed acquisition gave the lease back: another node can take it at once (and fails the same way)
+        assertThatThrownBy(() -> store.tryAcquire(key, "node-c", LEASE)).isInstanceOf(AwsKinesisException.class);
     }
 
     @Test

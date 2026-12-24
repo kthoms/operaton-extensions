@@ -131,7 +131,7 @@ public final class AwsConnectionRegistry implements AutoCloseable {
     /**
      * The registry of the engine that executes the current command.
      *
-     * @throws AwsKinesisException when called outside a command or when {@link AwsKinesisPlugin} is not
+     * @throws AwsKinesisException when called outside a command or when {@link AwsKinesisConnectorPlugin} is not
      *     registered with the engine
      */
     public static AwsConnectionRegistry current() {
@@ -146,22 +146,22 @@ public final class AwsConnectionRegistry implements AutoCloseable {
             throw new AwsKinesisException(
                     "No AWS connection registry: the connector must run inside a process engine command");
         }
-        AwsKinesisPlugin found = find(configuration.getProcessEnginePlugins());
+        AwsKinesisConnectorPlugin found = find(configuration.getProcessEnginePlugins());
         if (found != null) {
             return found.getRegistry();
         }
-        throw new AwsKinesisException("AwsKinesisPlugin is not registered with process engine '"
+        throw new AwsKinesisException("AwsKinesisConnectorPlugin is not registered with process engine '"
                 + configuration.getProcessEngineName() + "': add it to the engine's processEnginePlugins");
     }
 
     /** Finds the plugin, also inside the composite plugin that Spring Boot wraps plugins in. */
-    private static AwsKinesisPlugin find(List<ProcessEnginePlugin> plugins) {
+    private static AwsKinesisConnectorPlugin find(List<ProcessEnginePlugin> plugins) {
         for (ProcessEnginePlugin plugin : plugins) {
-            if (plugin instanceof AwsKinesisPlugin found) {
+            if (plugin instanceof AwsKinesisConnectorPlugin found) {
                 return found;
             }
             if (plugin instanceof CompositeProcessEnginePlugin composite) {
-                AwsKinesisPlugin nested = find(composite.getPlugins());
+                AwsKinesisConnectorPlugin nested = find(composite.getPlugins());
                 if (nested != null) {
                     return nested;
                 }

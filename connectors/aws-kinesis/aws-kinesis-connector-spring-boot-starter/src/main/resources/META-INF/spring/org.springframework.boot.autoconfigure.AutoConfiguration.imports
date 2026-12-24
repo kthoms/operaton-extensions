@@ -1,4 +1,4 @@
 # Copyright 2026 the Operaton Extensions contributors
 # SPDX-License-Identifier: Apache-2.0
 
-io.github.kthoms.operaton.connector.awskinesis.spring.AwsKinesisAutoConfiguration
+io.github.kthoms.operaton.connector.awskinesis.spring.AwsKinesisConnectorAutoConfiguration

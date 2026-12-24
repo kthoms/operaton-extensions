@@ -6,7 +6,7 @@ package io.github.kthoms.operaton.connector.awskinesis.spring;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.kthoms.operaton.connector.awskinesis.AwsKinesisPlugin;
+import io.github.kthoms.operaton.connector.awskinesis.AwsKinesisConnectorPlugin;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.operaton.bpm.engine.ProcessEngine;
@@ -21,24 +21,25 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * Property binding, the switch, the conditional bean and the plugin in a real engine (TEST-11). Add
- * a binding assertion for every property you add to {@link AwsKinesisProperties}.
+ * a binding assertion for every property you add to {@link AwsKinesisConnectorProperties}.
  */
-class AwsKinesisAutoConfigurationTest {
+class AwsKinesisConnectorAutoConfigurationTest {
 
-    private static final String PREFIX = AwsKinesisProperties.PREFIX + ".";
+    private static final String PREFIX = AwsKinesisConnectorProperties.PREFIX + ".";
 
     private static final String CONNECTION = PREFIX + "connections.aws.";
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withConfiguration(AutoConfigurations.of(AwsKinesisAutoConfiguration.class))
+            .withConfiguration(AutoConfigurations.of(AwsKinesisConnectorAutoConfiguration.class))
             .withPropertyValues(CONNECTION + "region=eu-west-1");
 
     @Test
     void registersThePluginByDefault() {
         runner.run(context -> {
             assertThat(context).hasNotFailed();
-            assertThat(context).hasSingleBean(AwsKinesisPlugin.class).hasBean("awsKinesisPlugin");
-            assertThat(context.getBean(AwsKinesisProperties.class).isEnabled()).isTrue();
+            assertThat(context).hasSingleBean(AwsKinesisConnectorPlugin.class).hasBean("awsKinesisConnectorPlugin");
+            assertThat(context.getBean(AwsKinesisConnectorProperties.class).isEnabled())
+                    .isTrue();
         });
     }
 
@@ -46,7 +47,7 @@ class AwsKinesisAutoConfigurationTest {
     void canBeSwitchedOff() {
         runner.withPropertyValues(PREFIX + "enabled=false").run(context -> {
             assertThat(context).hasNotFailed();
-            assertThat(context).doesNotHaveBean(AwsKinesisPlugin.class);
+            assertThat(context).doesNotHaveBean(AwsKinesisConnectorPlugin.class);
         });
     }
 
@@ -54,8 +55,9 @@ class AwsKinesisAutoConfigurationTest {
     void enabledTrueBindsExplicitly() {
         runner.withPropertyValues(PREFIX + "enabled=true").run(context -> {
             assertThat(context).hasNotFailed();
-            assertThat(context).hasSingleBean(AwsKinesisPlugin.class);
-            assertThat(context.getBean(AwsKinesisProperties.class).isEnabled()).isTrue();
+            assertThat(context).hasSingleBean(AwsKinesisConnectorPlugin.class);
+            assertThat(context.getBean(AwsKinesisConnectorProperties.class).isEnabled())
+                    .isTrue();
         });
     }
 
@@ -69,7 +71,7 @@ class AwsKinesisAutoConfigurationTest {
     @Test
     void noConnectionStopsTheStartupLoudly() {
         new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(AwsKinesisAutoConfiguration.class))
+                .withConfiguration(AutoConfigurations.of(AwsKinesisConnectorAutoConfiguration.class))
                 .run(context -> assertThat(context).hasFailed());
     }
 
@@ -91,6 +93,7 @@ class AwsKinesisAutoConfigurationTest {
                         CONNECTION + "socket-timeout=4s",
                         CONNECTION + "api-call-attempt-timeout=5s",
                         CONNECTION + "api-call-timeout=6s",
+                        CONNECTION + "max-call-duration=8s",
                         CONNECTION + "max-connections=7",
                         CONNECTION + "max-record-bytes=2048",
                         CONNECTION + "max-batch-records=20",
@@ -102,7 +105,7 @@ class AwsKinesisAutoConfigurationTest {
                         CONNECTION + "worker-id=node-1")
                 .run(context -> {
                     assertThat(context).hasNotFailed();
-                    AwsKinesisProperties properties = context.getBean(AwsKinesisProperties.class);
+                    AwsKinesisConnectorProperties properties = context.getBean(AwsKinesisConnectorProperties.class);
                     assertThat(properties.getDefaultConnection()).isEqualTo("aws");
                     assertThat(properties.getStringVariableLimit()).isEqualTo(4000);
                     assertThat(properties.getDelivery().getFailureMode().name()).isEqualTo("THROW");
@@ -124,6 +127,7 @@ class AwsKinesisAutoConfigurationTest {
                     assertThat(config.getSocketTimeout()).isEqualTo(java.time.Duration.ofSeconds(4));
                     assertThat(config.getApiCallAttemptTimeout()).isEqualTo(java.time.Duration.ofSeconds(5));
                     assertThat(config.getApiCallTimeout()).isEqualTo(java.time.Duration.ofSeconds(6));
+                    assertThat(config.getMaxCallDuration()).isEqualTo(java.time.Duration.ofSeconds(8));
                     assertThat(config.getMaxConnections()).isEqualTo(7);
                     assertThat(config.getMaxRecordBytes()).isEqualTo(2048);
                     assertThat(config.getMaxBatchRecords()).isEqualTo(20);
@@ -166,7 +170,7 @@ class AwsKinesisAutoConfigurationTest {
                         s + "max-shards=10")
                 .run(context -> {
                     assertThat(context).hasNotFailed();
-                    var subscription = context.getBean(AwsKinesisProperties.class)
+                    var subscription = context.getBean(AwsKinesisConnectorProperties.class)
                             .getSubscriptions()
                             .get(0)
                             .toSubscription();
@@ -215,15 +219,15 @@ class AwsKinesisAutoConfigurationTest {
     void aUserBeanReplacesTheDefault() {
         runner.withUserConfiguration(UserPluginConfiguration.class).run(context -> {
             assertThat(context).hasNotFailed();
-            assertThat(context).hasSingleBean(AwsKinesisPlugin.class);
-            assertThat(context.getBean(AwsKinesisPlugin.class)).isSameAs(UserPluginConfiguration.PLUGIN);
+            assertThat(context).hasSingleBean(AwsKinesisConnectorPlugin.class);
+            assertThat(context.getBean(AwsKinesisConnectorPlugin.class)).isSameAs(UserPluginConfiguration.PLUGIN);
         });
     }
 
     @Test
     void theAutoConfiguredPluginRunsInAnEngine() {
         runner.run(context -> {
-            AwsKinesisPlugin plugin = context.getBean(AwsKinesisPlugin.class);
+            AwsKinesisConnectorPlugin plugin = context.getBean(AwsKinesisConnectorPlugin.class);
             ProcessEngineConfigurationImpl configuration = new StandaloneInMemProcessEngineConfiguration();
             configuration.setProcessEngineName("aws-kinesis-" + UUID.randomUUID());
             configuration.setJdbcUrl("jdbc:h2:mem:" + UUID.randomUUID());
@@ -264,10 +268,10 @@ class AwsKinesisAutoConfigurationTest {
     @Configuration(proxyBeanMethods = false)
     static class UserPluginConfiguration {
 
-        static final AwsKinesisPlugin PLUGIN = new AwsKinesisPlugin();
+        static final AwsKinesisConnectorPlugin PLUGIN = new AwsKinesisConnectorPlugin();
 
         @Bean
-        AwsKinesisPlugin awsKinesisPlugin() {
+        AwsKinesisConnectorPlugin awsKinesisConnectorPlugin() {
             return PLUGIN;
         }
     }

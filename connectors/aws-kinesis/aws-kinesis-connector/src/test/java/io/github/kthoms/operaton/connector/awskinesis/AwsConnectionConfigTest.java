@@ -80,6 +80,34 @@ class AwsConnectionConfigTest {
     }
 
     @Test
+    void maxCallDurationCoversOneApiCallAndIsBounded() {
+        rejects(c -> c.setMaxCallDuration(null), "max-call-duration");
+        rejects(c -> c.setMaxCallDuration(Duration.ofMinutes(11)), "max-call-duration");
+        rejects(
+                c -> c.setMaxCallDuration(c.getApiCallTimeout().minusMillis(1)),
+                "max-call-duration (PT59.999S) must be at least api-call-timeout");
+        AwsConnectionConfig config = valid();
+        // the default leaves room for the default attempts at the full api-call-timeout plus the waits between them
+        assertThat(config.getMaxCallDuration())
+                .isGreaterThan(config.getApiCallTimeout()
+                        .multipliedBy(config.getPutRecordsMaxAttempts())
+                        .plusMillis(300));
+        config.setMaxCallDuration(config.getApiCallTimeout());
+        config.validate("aws");
+        config.setMaxCallDuration(AwsConnectionConfig.MAX_TIMEOUT);
+        config.validate("aws");
+        // the start fails: the registry validates every connection
+        AwsConnectionConfig tooShort = valid();
+        tooShort.setMaxCallDuration(Duration.ofSeconds(1));
+        assertThatThrownBy(() -> new AwsConnectionRegistry(
+                        Map.of("a", tooShort),
+                        null,
+                        io.github.kthoms.operaton.connector.awskinesis.outbound.DeliveryFailureMode.LOG.handler()))
+                .isInstanceOf(AwsKinesisException.class)
+                .hasMessageContaining("AWS connection 'a': max-call-duration");
+    }
+
+    @Test
     void credentialsComeInPairsAndExcludeAProfile() {
         rejects(c -> c.setAccessKey("a"), "together");
         rejects(c -> c.setSessionToken("t"), "session-token");

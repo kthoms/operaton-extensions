@@ -38,7 +38,7 @@ class StubEndpointTest {
     private static final List<String> REQUESTS = new CopyOnWriteArrayList<>();
 
     private static HttpServer server;
-    static AwsKinesisPlugin plugin;
+    static AwsKinesisConnectorPlugin plugin;
 
     @FunctionalInterface
     interface Handler {
@@ -49,7 +49,7 @@ class StubEndpointTest {
     static ProcessEngineExtension engine = ProcessEngineExtension.builder()
             .closeEngineAfterAllTests()
             .configurator(configuration -> {
-                plugin = new AwsKinesisPlugin();
+                plugin = new AwsKinesisConnectorPlugin();
                 AwsConnectionConfig config = new AwsConnectionConfig();
                 config.setEndpoint("http://127.0.0.1:" + server.getAddress().getPort());
                 config.setRegion("eu-west-1");
@@ -272,5 +272,135 @@ class StubEndpointTest {
                         .doesNotContain("rec-")
                         .doesNotContain("secret-detail-77"));
         assertThat(calls.get()).isEqualTo(3);
+    }
+
+    /**
+     * A PutRecords call against its own stub with a short max-call-duration: the stub answers on a thread pool, so a
+     * withheld answer does not hold up the stub of the other tests.
+     */
+    private static void withBoundedConnection(Handler handler, java.util.function.Consumer<Sender> test)
+            throws IOException {
+        HttpServer bounded = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        java.util.concurrent.ExecutorService threads = java.util.concurrent.Executors.newCachedThreadPool();
+        bounded.setExecutor(threads);
+        bounded.createContext("/", exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            handler.handle(exchange);
+            exchange.close();
+        });
+        bounded.start();
+        AwsConnectionConfig config = new AwsConnectionConfig();
+        config.setEndpoint("http://127.0.0.1:" + bounded.getAddress().getPort());
+        config.setRegion("eu-west-1");
+        config.setAccessKey("test");
+        config.setSecretKey("test");
+        config.setApiCallAttemptTimeout(Duration.ofSeconds(3));
+        config.setApiCallTimeout(Duration.ofSeconds(3));
+        config.setMaxCallDuration(MAX_CALL_DURATION);
+        config.setPutRecordsMaxAttempts(AwsConnectionConfig.MAX_PUT_ATTEMPTS_LIMIT);
+        config.setCheckpointStore(AwsConnectionConfig.CheckpointStoreType.MEMORY);
+        try (AwsConnectionRegistry registry = new AwsConnectionRegistry(
+                Map.of("bounded", config),
+                null,
+                io.github.kthoms.operaton.connector.awskinesis.outbound.DeliveryFailureMode.THROW.handler())) {
+            test.accept(() -> registry.sender()
+                    .sendNow(
+                            registry.connection("bounded"),
+                            new io.github.kthoms.operaton.connector.awskinesis.outbound.OutboundMessage(
+                                    io.github.kthoms.operaton.connector.awskinesis.outbound.OutboundMessage.Operation
+                                            .PUT_RECORDS,
+                                    "orders",
+                                    List.of(record("rec-A"), record("rec-B")),
+                                    io.github.kthoms.operaton.connector.awskinesis.outbound.OutboundMessage.Limits.of(
+                                            config))));
+        } finally {
+            bounded.stop(0);
+            threads.shutdownNow();
+        }
+    }
+
+    private static final Duration MAX_CALL_DURATION = Duration.ofSeconds(4);
+    /** Scheduling slack of the assertions on elapsed time; far below what a missing deadline would add. */
+    private static final Duration SLACK = Duration.ofMillis(800);
+
+    @FunctionalInterface
+    private interface Sender {
+        void send();
+    }
+
+    private static io.github.kthoms.operaton.connector.awskinesis.outbound.OutboundRecord record(String data) {
+        return new io.github.kthoms.operaton.connector.awskinesis.outbound.OutboundRecord(
+                "k", data.getBytes(StandardCharsets.UTF_8), null);
+    }
+
+    /** The remote side withholds its answer (not a wait of the test). */
+    private static void delay(Duration duration) {
+        try {
+            Thread.sleep(duration.toMillis());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    @Test
+    void aBatchThatIsRejectedAgainAndAgainWithSlowAnswersEndsWithinMaxCallDuration() throws IOException {
+        java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+        // every entry rejected, each answer after 0.7 s: ten attempts and their waits would take about 17.7 s
+        withBoundedConnection(
+                exchange -> {
+                    calls.incrementAndGet();
+                    delay(Duration.ofMillis(700));
+                    reply(
+                            exchange,
+                            200,
+                            null,
+                            Map.of("FailedRecordCount", 2, "Records", List.of(rejected(), rejected())));
+                },
+                sender -> {
+                    long start = System.nanoTime();
+
+                    assertThatThrownBy(sender::send)
+                            .isInstanceOf(
+                                    io.github.kthoms.operaton.connector.awskinesis.outbound.AwsDeliveryException.class)
+                            .hasMessageContaining("max-call-duration (PT4S)")
+                            .hasMessageContaining("rejected record indexes [0, 1]")
+                            .hasMessageNotContaining("rec-")
+                            .hasMessageNotContaining("secret-detail-77");
+
+                    assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(MAX_CALL_DURATION.plus(SLACK));
+                    assertThat(calls.get()).isBetween(2, AwsConnectionConfig.MAX_PUT_ATTEMPTS_LIMIT - 1);
+                });
+    }
+
+    @Test
+    void theLastAttemptGetsOnlyTheTimeLeftOfMaxCallDuration() throws IOException {
+        java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+        // the first answer comes after 2.5 s and rejects both records; the second never comes. With the full
+        // api-call-timeout of 3 s the call would end after about 5.6 s; cut to the time left it ends at about 4 s
+        withBoundedConnection(
+                exchange -> {
+                    if (calls.incrementAndGet() == 1) {
+                        delay(Duration.ofMillis(2500));
+                        reply(
+                                exchange,
+                                200,
+                                null,
+                                Map.of("FailedRecordCount", 2, "Records", List.of(rejected(), rejected())));
+                    } else {
+                        delay(Duration.ofSeconds(20));
+                    }
+                },
+                sender -> {
+                    long start = System.nanoTime();
+
+                    assertThatThrownBy(sender::send)
+                            .isInstanceOf(
+                                    io.github.kthoms.operaton.connector.awskinesis.outbound.AwsDeliveryException.class)
+                            .hasMessageContaining("failed at attempt 2")
+                            .hasMessageContaining("rejected record indexes [0, 1]")
+                            .hasMessageNotContaining("rec-");
+
+                    assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(MAX_CALL_DURATION.plus(SLACK));
+                });
     }
 }

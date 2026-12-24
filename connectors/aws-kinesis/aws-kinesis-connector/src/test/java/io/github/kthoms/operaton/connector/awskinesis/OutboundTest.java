@@ -22,7 +22,7 @@ import software.amazon.awssdk.services.kinesis.model.Record;
 /** The outbound side against an embedded engine and a real Kinesis (LocalStack). */
 class OutboundTest {
 
-    static final AwsKinesisPlugin PLUGIN = EngineSupport.plugin();
+    static final AwsKinesisConnectorPlugin PLUGIN = EngineSupport.plugin();
 
     @RegisterExtension
     static ProcessEngineExtension engine = EngineSupport.engine(PLUGIN);

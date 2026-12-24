@@ -5,7 +5,7 @@
 package io.github.kthoms.operaton.connector.awskinesis.spring;
 
 import io.github.kthoms.operaton.connector.awskinesis.AwsConnectionRegistry;
-import io.github.kthoms.operaton.connector.awskinesis.AwsKinesisPlugin;
+import io.github.kthoms.operaton.connector.awskinesis.AwsKinesisConnectorPlugin;
 import io.github.kthoms.operaton.connector.awskinesis.delegate.KinesisPutRecordDelegate;
 import io.github.kthoms.operaton.connector.awskinesis.delegate.KinesisPutRecordsDelegate;
 import io.github.kthoms.operaton.connector.awskinesis.inbound.InboundSubscription;
@@ -33,15 +33,16 @@ import org.springframework.context.annotation.Bean;
  * like every {@code ProcessEnginePlugin} bean, whatever the order.
  */
 @AutoConfiguration(afterName = "org.operaton.bpm.spring.boot.starter.OperatonBpmAutoConfiguration")
-@ConditionalOnClass(AwsKinesisPlugin.class)
-@ConditionalOnProperty(prefix = AwsKinesisProperties.PREFIX, name = "enabled", matchIfMissing = true)
-@EnableConfigurationProperties(AwsKinesisProperties.class)
-public class AwsKinesisAutoConfiguration {
+@ConditionalOnClass(AwsKinesisConnectorPlugin.class)
+@ConditionalOnProperty(prefix = AwsKinesisConnectorProperties.PREFIX, name = "enabled", matchIfMissing = true)
+@EnableConfigurationProperties(AwsKinesisConnectorProperties.class)
+public class AwsKinesisConnectorAutoConfiguration {
 
     @Bean(destroyMethod = "close")
     @ConditionalOnMissingBean
-    AwsConnectionRegistry awsConnectionRegistry(AwsKinesisProperties properties) {
-        AwsKinesisProperties.AfterCommit afterCommit = properties.getDelivery().getAfterCommit();
+    AwsConnectionRegistry awsConnectionRegistry(AwsKinesisConnectorProperties properties) {
+        AwsKinesisConnectorProperties.AfterCommit afterCommit =
+                properties.getDelivery().getAfterCommit();
         return new AwsConnectionRegistry(
                 properties.getConnections(),
                 properties.getDefaultConnection(),
@@ -59,10 +60,11 @@ public class AwsKinesisAutoConfiguration {
     // started, and the registry bean (destroyMethod "close") owns the AWS clients
     @Bean(destroyMethod = "")
     @ConditionalOnMissingBean
-    AwsKinesisPlugin awsKinesisPlugin(AwsConnectionRegistry registry, AwsKinesisProperties properties) {
-        AwsKinesisPlugin plugin = new AwsKinesisPlugin(registry);
+    AwsKinesisConnectorPlugin awsKinesisConnectorPlugin(
+            AwsConnectionRegistry registry, AwsKinesisConnectorProperties properties) {
+        AwsKinesisConnectorPlugin plugin = new AwsKinesisConnectorPlugin(registry);
         List<InboundSubscription> subscriptions = properties.getSubscriptions().stream()
-                .map(AwsKinesisProperties.Subscription::toSubscription)
+                .map(AwsKinesisConnectorProperties.Subscription::toSubscription)
                 .toList();
         plugin.setSubscriptions(subscriptions);
         Duration shutdownTimeout = properties.getConsumer().getShutdownTimeout();
@@ -70,8 +72,9 @@ public class AwsKinesisAutoConfiguration {
         if (shutdownTimeout == null
                 || shutdownTimeout.isNegative()
                 || shutdownTimeout.isZero()
-                || shutdownTimeout.compareTo(Duration.ofMillis(AwsKinesisPlugin.MAX_SHUTDOWN_TIMEOUT_MILLIS)) > 0) {
-            throw new IllegalArgumentException(AwsKinesisProperties.PREFIX
+                || shutdownTimeout.compareTo(Duration.ofMillis(AwsKinesisConnectorPlugin.MAX_SHUTDOWN_TIMEOUT_MILLIS))
+                        > 0) {
+            throw new IllegalArgumentException(AwsKinesisConnectorProperties.PREFIX
                     + ".consumer.shutdown-timeout must be between 1ms and 5m, was " + shutdownTimeout);
         }
         plugin.setShutdownTimeoutMillis(shutdownTimeout.toMillis());
@@ -81,14 +84,14 @@ public class AwsKinesisAutoConfiguration {
         return plugin;
     }
 
-    @Bean(name = AwsKinesisPlugin.PUT_RECORD_BEAN)
-    @ConditionalOnMissingBean(name = AwsKinesisPlugin.PUT_RECORD_BEAN)
+    @Bean(name = AwsKinesisConnectorPlugin.PUT_RECORD_BEAN)
+    @ConditionalOnMissingBean(name = AwsKinesisConnectorPlugin.PUT_RECORD_BEAN)
     KinesisPutRecordDelegate kinesisPutRecord(AwsConnectionRegistry registry) {
         return new KinesisPutRecordDelegate(registry);
     }
 
-    @Bean(name = AwsKinesisPlugin.PUT_RECORDS_BEAN)
-    @ConditionalOnMissingBean(name = AwsKinesisPlugin.PUT_RECORDS_BEAN)
+    @Bean(name = AwsKinesisConnectorPlugin.PUT_RECORDS_BEAN)
+    @ConditionalOnMissingBean(name = AwsKinesisConnectorPlugin.PUT_RECORDS_BEAN)
     KinesisPutRecordsDelegate kinesisPutRecords(AwsConnectionRegistry registry) {
         return new KinesisPutRecordsDelegate(registry);
     }
@@ -96,7 +99,8 @@ public class AwsKinesisAutoConfiguration {
     /** Only with an engine in the context: without one there is nothing to start the subscriptions on. */
     @Bean
     @ConditionalOnBean(ProcessEngine.class)
-    AwsKinesisInboundLifecycle awsKinesisInboundLifecycle(AwsKinesisPlugin plugin, ProcessEngine processEngine) {
+    AwsKinesisInboundLifecycle awsKinesisInboundLifecycle(
+            AwsKinesisConnectorPlugin plugin, ProcessEngine processEngine) {
         return new AwsKinesisInboundLifecycle(plugin, processEngine);
     }
 }

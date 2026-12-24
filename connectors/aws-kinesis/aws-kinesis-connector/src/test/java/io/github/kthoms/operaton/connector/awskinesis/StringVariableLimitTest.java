@@ -39,7 +39,7 @@ import org.operaton.spin.plugin.impl.SpinProcessEnginePlugin;
  */
 class StringVariableLimitTest {
 
-    private static ProcessEngine build(String name, AwsKinesisPlugin plugin, boolean spin) {
+    private static ProcessEngine build(String name, AwsKinesisConnectorPlugin plugin, boolean spin) {
         StandaloneInMemProcessEngineConfiguration configuration = new StandaloneInMemProcessEngineConfiguration();
         configuration.setProcessEngineName(name);
         configuration.setJdbcUrl("jdbc:h2:mem:" + name + ";DB_CLOSE_DELAY=1000");
@@ -88,7 +88,7 @@ class StringVariableLimitTest {
     void aMappedTextUpToTheLimitIsAStringAndOneCharacterMoreAJsonObjectValue(int limit, int length, boolean string) {
         String stream = LocalStackSupport.createStream("limit", 1);
         String body = "x".repeat(length);
-        AwsKinesisPlugin plugin = EngineSupport.plugin();
+        AwsKinesisConnectorPlugin plugin = EngineSupport.plugin();
         plugin.setStringVariableLimit(limit);
         plugin.setSubscriptions(List.of(bodies(stream).build()));
         ProcessEngine engine = build("kinesis-limit-" + limit + "-" + length, plugin, true);
@@ -128,7 +128,7 @@ class StringVariableLimitTest {
     @Test
     void withoutSpinALongerTextIsAMappingFailureThatBlocksTheShard() {
         String stream = LocalStackSupport.createStream("limit-block", 1);
-        AwsKinesisPlugin plugin = EngineSupport.plugin();
+        AwsKinesisConnectorPlugin plugin = EngineSupport.plugin();
         plugin.setSubscriptions(List.of(bodies(stream).build()));
         ProcessEngine engine = build("kinesis-limit-block", plugin, false);
         try (LogCapture log = new LogCapture()) {
@@ -151,7 +151,7 @@ class StringVariableLimitTest {
     @Test
     void withoutSpinALongerTextUnderSkipIsLoggedAsLostAndTheNextRecordRuns() {
         String stream = LocalStackSupport.createStream("limit-skip", 1);
-        AwsKinesisPlugin plugin = EngineSupport.plugin();
+        AwsKinesisConnectorPlugin plugin = EngineSupport.plugin();
         plugin.setSubscriptions(
                 List.of(bodies(stream).onFailure(FailureHandling.SKIP).build()));
         ProcessEngine engine = build("kinesis-limit-skip", plugin, false);
@@ -178,7 +178,7 @@ class StringVariableLimitTest {
     @Test
     void anImmediatePutIsRefusedBeforeTheCallWhenTheLimitIsBelowASequenceNumberAndTheEngineHasNoSpin() {
         String stream = LocalStackSupport.createStream("limit-refused", 1);
-        AwsKinesisPlugin plugin = EngineSupport.plugin();
+        AwsKinesisConnectorPlugin plugin = EngineSupport.plugin();
         plugin.setStringVariableLimit(20);
         ProcessEngine engine = build("kinesis-limit-refused", plugin, false);
         try {
@@ -204,7 +204,7 @@ class StringVariableLimitTest {
     @Test
     void anImmediatePutStoresTheSequenceNumberAsAJsonObjectValueWithSpin() {
         String stream = LocalStackSupport.createStream("limit-json", 1);
-        AwsKinesisPlugin plugin = EngineSupport.plugin();
+        AwsKinesisConnectorPlugin plugin = EngineSupport.plugin();
         plugin.setStringVariableLimit(20);
         ProcessEngine engine = build("kinesis-limit-json", plugin, true);
         try {

@@ -62,7 +62,7 @@ class AfterCommitFailureTest {
     }
 
     private final List<ProcessEngine> engines = new ArrayList<>();
-    private final List<AwsKinesisPlugin> plugins = new ArrayList<>();
+    private final List<AwsKinesisConnectorPlugin> plugins = new ArrayList<>();
     private final CountDownLatch release = new CountDownLatch(1);
     private final AtomicInteger requests = new AtomicInteger();
     private HttpServer silent;
@@ -88,12 +88,12 @@ class AfterCommitFailureTest {
     @AfterEach
     void stop() {
         release.countDown();
-        plugins.forEach(AwsKinesisPlugin::close);
+        plugins.forEach(AwsKinesisConnectorPlugin::close);
         engines.forEach(ProcessEngine::close);
         silent.stop(0);
     }
 
-    private ProcessEngine engine(String name, AwsKinesisPlugin plugin) {
+    private ProcessEngine engine(String name, AwsKinesisConnectorPlugin plugin) {
         StandaloneInMemProcessEngineConfiguration configuration = new StandaloneInMemProcessEngineConfiguration();
         configuration.setProcessEngineName(name);
         configuration.setJdbcUrl("jdbc:h2:mem:" + name + ";DB_CLOSE_DELAY=1000");
@@ -116,7 +116,7 @@ class AfterCommitFailureTest {
     }
 
     /** A plugin whose connection is the silent endpoint: one sender thread, one queue slot. */
-    private AwsKinesisPlugin silentPlugin(long shutdownTimeoutMillis) {
+    private AwsKinesisConnectorPlugin silentPlugin(long shutdownTimeoutMillis) {
         AwsConnectionConfig config = new AwsConnectionConfig();
         config.setEndpoint("http://127.0.0.1:" + silent.getAddress().getPort());
         config.setRegion("eu-west-1");
@@ -126,7 +126,7 @@ class AfterCommitFailureTest {
         config.setApiCallTimeout(Duration.ofSeconds(55));
         config.setSocketTimeout(Duration.ofSeconds(50));
         config.setCheckpointStore(AwsConnectionConfig.CheckpointStoreType.MEMORY);
-        AwsKinesisPlugin plugin = new AwsKinesisPlugin();
+        AwsKinesisConnectorPlugin plugin = new AwsKinesisConnectorPlugin();
         plugin.setConnections(Map.of("aws", config));
         plugin.setAutoStartConsumers(false);
         plugin.setAfterCommitThreads(1);
@@ -155,7 +155,7 @@ class AfterCommitFailureTest {
     void aPutKinesisRefusesAfterTheCommitGoesToTheFailureHandler() {
         LocalStackSupport.ensureStarted();
         Recording handler = new Recording();
-        AwsKinesisPlugin plugin = EngineSupport.plugin();
+        AwsKinesisConnectorPlugin plugin = EngineSupport.plugin();
         plugin.setDeliveryFailureHandler(handler);
         ProcessEngine engine = engine("kinesis-aftercommit-missing", plugin);
 
@@ -177,7 +177,7 @@ class AfterCommitFailureTest {
 
     @Test
     void aFullQueueIsLoggedAsNotDeliveredWithModeLogAndTheCommandCompletes() {
-        AwsKinesisPlugin plugin = silentPlugin(1000);
+        AwsKinesisConnectorPlugin plugin = silentPlugin(1000);
         plugin.setDeliveryFailureMode(DeliveryFailureMode.LOG);
         ProcessEngine engine = engine("kinesis-aftercommit-full-log", plugin);
         fillTheSender(engine);
@@ -194,7 +194,7 @@ class AfterCommitFailureTest {
 
     @Test
     void aFullQueueIsThrownToTheCommitterWithModeThrowAndTheCommitStays() {
-        AwsKinesisPlugin plugin = silentPlugin(1000);
+        AwsKinesisConnectorPlugin plugin = silentPlugin(1000);
         plugin.setDeliveryFailureMode(DeliveryFailureMode.THROW);
         ProcessEngine engine = engine("kinesis-aftercommit-full-throw", plugin);
         fillTheSender(engine);
@@ -213,7 +213,7 @@ class AfterCommitFailureTest {
     @Test
     void closeReportsAPutStillQueuedAfterTheShutdownTimeoutAsAbandoned() {
         Recording handler = new Recording();
-        AwsKinesisPlugin plugin = silentPlugin(500);
+        AwsKinesisConnectorPlugin plugin = silentPlugin(500);
         plugin.setDeliveryFailureHandler(handler);
         ProcessEngine engine = engine("kinesis-aftercommit-abandoned", plugin);
         fillTheSender(engine);

@@ -7,7 +7,7 @@ package io.github.kthoms.operaton.connector.awskinesis.inbound;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.github.kthoms.operaton.connector.awskinesis.AwsKinesisPlugin;
+import io.github.kthoms.operaton.connector.awskinesis.AwsKinesisConnectorPlugin;
 import io.github.kthoms.operaton.connector.awskinesis.EngineSupport;
 import io.github.kthoms.operaton.connector.awskinesis.LogCapture;
 import org.junit.jupiter.api.AfterAll;
@@ -20,7 +20,7 @@ import org.operaton.bpm.engine.test.junit5.ProcessEngineExtension;
 /** The duplicate check of the start routes against an embedded engine: running instances are found without history. */
 class MessageHandlerTest {
 
-    static final AwsKinesisPlugin PLUGIN = EngineSupport.plugin();
+    static final AwsKinesisConnectorPlugin PLUGIN = EngineSupport.plugin();
 
     @RegisterExtension
     static ProcessEngineExtension engine = EngineSupport.engine(PLUGIN);

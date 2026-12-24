@@ -23,7 +23,7 @@ import org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin;
 class SharedEnginePluginTest {
 
     /** The subclass a shared engine registers in {@code bpm-platform.xml}. */
-    public static class PartnerKinesisPlugin extends AwsKinesisPlugin {
+    public static class PartnerKinesisPlugin extends AwsKinesisConnectorPlugin {
         public PartnerKinesisPlugin() {
             AwsConnectionConfig config = new AwsConnectionConfig();
             config.setRegion("eu-central-1");
@@ -35,8 +35,8 @@ class SharedEnginePluginTest {
 
     @Test
     void bpmPlatformXmlCannotSetTheConnectionsProperty() {
-        assertThatThrownBy(
-                        () -> PropertyHelper.applyProperties(new AwsKinesisPlugin(), Map.of("connections", "partner")))
+        assertThatThrownBy(() -> PropertyHelper.applyProperties(
+                        new AwsKinesisConnectorPlugin(), Map.of("connections", "partner")))
                 .isInstanceOf(ProcessEngineException.class);
     }
 
@@ -62,7 +62,7 @@ class SharedEnginePluginTest {
             assertThat(registry.connection(null).name()).isEqualTo("partner");
         } finally {
             engine.close();
-            ((AwsKinesisPlugin) plugin).close();
+            ((AwsKinesisConnectorPlugin) plugin).close();
         }
     }
 }

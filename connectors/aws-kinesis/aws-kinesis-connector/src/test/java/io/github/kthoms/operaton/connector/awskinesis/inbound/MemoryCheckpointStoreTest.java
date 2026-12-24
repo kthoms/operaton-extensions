@@ -97,4 +97,28 @@ class MemoryCheckpointStoreTest {
                 .isFalse();
         assertThat(CheckpointStore.startOf(CheckpointStore.START_AT_OLDEST)).isNull();
     }
+
+    @Test
+    void onlyTheCheckpointsThisConnectorWritesAreRecognised() {
+        String[] known = {
+            null,
+            "0",
+            "49590338271490256608559692538361571095921575989136588898",
+            CheckpointStore.SHARD_END,
+            CheckpointStore.START_AT_OLDEST,
+            CheckpointStore.startMarker(java.time.Instant.ofEpochMilli(1_700_000_000_123L))
+        };
+        for (String value : known) {
+            CheckpointStore.requireKnown(value);
+        }
+        String[] unknown = {"", "abc", " 4711", "4711 ", "-1", "LATEST", "shard_end", "4".repeat(130), "AT_TIMESTAMP:x"
+        };
+        for (String value : unknown) {
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> CheckpointStore.requireKnown(value))
+                    .as("checkpoint '%s'", value)
+                    .isInstanceOf(io.github.kthoms.operaton.connector.awskinesis.AwsKinesisException.class);
+        }
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> CheckpointStore.requireKnown("secret-abc"))
+                .hasMessageNotContaining("secret-abc");
+    }
 }

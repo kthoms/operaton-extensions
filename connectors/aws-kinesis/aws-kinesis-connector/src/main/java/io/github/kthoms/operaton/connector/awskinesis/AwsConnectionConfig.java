@@ -40,6 +40,14 @@ public class AwsConnectionConfig {
     /** The default {@code maxBatchBytes}. */
     public static final long DEFAULT_MAX_BATCH_BYTES = 5L * 1024 * 1024;
 
+    /**
+     * The default {@code maxCallDuration}: 4 minutes. With the default timeouts the slowest {@code kinesis-put-records}
+     * call that still succeeds takes 3 attempts (put-records-max-attempts) of up to 60 s (api-call-timeout) plus 0.3 s
+     * of waits between them, 180.3 s; 4 minutes leaves that room and stays below the 5 minutes for which the job
+     * executor locks a job by default, so a job that sends is not run a second time by another node while it waits.
+     */
+    public static final Duration DEFAULT_MAX_CALL_DURATION = Duration.ofMinutes(4);
+
     /** The most attempts for the records of one PutRecords call that the service rejected. */
     public static final int MAX_PUT_ATTEMPTS_LIMIT = 10;
 
@@ -56,6 +64,7 @@ public class AwsConnectionConfig {
     private Duration socketTimeout = Duration.ofSeconds(30);
     private Duration apiCallAttemptTimeout = Duration.ofSeconds(30);
     private Duration apiCallTimeout = Duration.ofSeconds(60);
+    private Duration maxCallDuration = DEFAULT_MAX_CALL_DURATION;
     private int maxConnections = 50;
     private boolean allowInsecureHttp;
     private long maxRecordBytes = DEFAULT_MAX_RECORD_BYTES;
@@ -169,6 +178,20 @@ public class AwsConnectionConfig {
 
     public void setApiCallTimeout(Duration apiCallTimeout) {
         this.apiCallTimeout = apiCallTimeout;
+    }
+
+    /**
+     * Deadline of a whole outbound operation ({@code kinesis-put-record}, {@code kinesis-put-records}) including the
+     * attempts that send rejected records again and the waits between them; at least {@code apiCallTimeout}, at most
+     * {@link #MAX_TIMEOUT}, default {@link #DEFAULT_MAX_CALL_DURATION}. Each attempt's api-call-timeout is cut to the
+     * time left.
+     */
+    public Duration getMaxCallDuration() {
+        return maxCallDuration;
+    }
+
+    public void setMaxCallDuration(Duration maxCallDuration) {
+        this.maxCallDuration = maxCallDuration;
     }
 
     /** Size of the HTTP connection pool shared by Kinesis and DynamoDB, 1 to 1000. */
@@ -291,6 +314,11 @@ public class AwsConnectionConfig {
         if (apiCallTimeout.compareTo(apiCallAttemptTimeout) < 0) {
             throw new AwsKinesisException(where + "api-call-timeout (" + apiCallTimeout
                     + ") must be at least api-call-attempt-timeout (" + apiCallAttemptTimeout + ")");
+        }
+        checkDuration(where, "max-call-duration", maxCallDuration);
+        if (maxCallDuration.compareTo(apiCallTimeout) < 0) {
+            throw new AwsKinesisException(where + "max-call-duration (" + maxCallDuration
+                    + ") must be at least api-call-timeout (" + apiCallTimeout + ")");
         }
         if (maxConnections < 1 || maxConnections > 1000) {
             throw new AwsKinesisException(where + "max-connections must be between 1 and 1000, was " + maxConnections);
@@ -422,6 +450,7 @@ public class AwsConnectionConfig {
         copy.socketTimeout = socketTimeout;
         copy.apiCallAttemptTimeout = apiCallAttemptTimeout;
         copy.apiCallTimeout = apiCallTimeout;
+        copy.maxCallDuration = maxCallDuration;
         copy.maxConnections = maxConnections;
         copy.allowInsecureHttp = allowInsecureHttp;
         copy.maxRecordBytes = maxRecordBytes;

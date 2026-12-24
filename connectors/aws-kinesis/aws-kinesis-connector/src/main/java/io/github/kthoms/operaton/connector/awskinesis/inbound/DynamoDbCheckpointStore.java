@@ -133,8 +133,19 @@ public final class DynamoDbCheckpointStore implements CheckpointStore {
                             ":now", number(now)))
                     .returnValues(ReturnValue.ALL_NEW)
                     .build());
-            AttributeValue checkpoint = response.attributes().get("checkpoint");
-            return new Acquisition(true, checkpoint == null ? null : checkpoint.s());
+            String checkpoint;
+            try {
+                checkpoint = checkpointOf(response.attributes());
+            } catch (UnknownCheckpointException e) {
+                // the lease was taken: give it back before failing, the shard is not read
+                try {
+                    release(key, owner);
+                } catch (AwsKinesisException releaseFailure) {
+                    e.addSuppressed(releaseFailure);
+                }
+                throw e;
+            }
+            return new Acquisition(true, checkpoint);
         } catch (ConditionalCheckFailedException e) {
             return new Acquisition(false, null);
         } catch (SdkException e) {
@@ -186,11 +197,28 @@ public final class DynamoDbCheckpointStore implements CheckpointStore {
             if (!response.hasItem()) {
                 return null;
             }
-            AttributeValue checkpoint = response.item().get("checkpoint");
-            return checkpoint == null ? null : checkpoint.s();
+            return checkpointOf(response.item());
         } catch (SdkException e) {
             throw failure("Cannot read a checkpoint from the DynamoDB table '" + table + "'", e);
         }
+    }
+
+    /**
+     * The {@code checkpoint} attribute of an item, {@code null} when it has none.
+     *
+     * @throws UnknownCheckpointException when the attribute exists but is not a string (written by hand or by another tool):
+     *     reading it as "no checkpoint" would start the shard again from start-position
+     */
+    private String checkpointOf(Map<String, AttributeValue> item) {
+        AttributeValue checkpoint = item == null ? null : item.get("checkpoint");
+        if (checkpoint == null) {
+            return null;
+        }
+        if (checkpoint.type() != AttributeValue.Type.S) {
+            throw new UnknownCheckpointException("The checkpoint attribute in the DynamoDB checkpoint table '" + table
+                    + "' is of type " + checkpoint.type() + ", not a string (S); delete or fix the entry of the shard");
+        }
+        return checkpoint.s();
     }
 
     private boolean ownerUpdate(

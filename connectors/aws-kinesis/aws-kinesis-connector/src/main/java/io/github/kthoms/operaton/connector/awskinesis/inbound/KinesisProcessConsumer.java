@@ -466,17 +466,20 @@ public final class KinesisProcessConsumer implements AutoCloseable {
             if (now < shard.nextAcquireAt || !eligible(shard, now)) {
                 return false;
             }
-            CheckpointStore.Acquisition acquisition = store.tryAcquire(key(shard.id), owner, lease);
-            if (!acquisition.acquired()) {
-                shard.nextAcquireAt = now + lease.toNanos() / 3;
-                return false;
-            }
+            CheckpointStore.Acquisition acquisition;
             Instant storedStart;
             try {
+                acquisition = store.tryAcquire(key(shard.id), owner, lease);
+                if (!acquisition.acquired()) {
+                    shard.nextAcquireAt = now + lease.toNanos() / 3;
+                    return false;
+                }
+                CheckpointStore.requireKnown(acquisition.checkpoint());
                 storedStart = CheckpointStore.startOf(acquisition.checkpoint());
-            } catch (AwsKinesisException e) {
-                // a damaged start marker: never read from a guessed position and never write a new marker over it;
-                // the shard stays unread (and this line repeats) until an operator fixes or deletes the entry
+            } catch (UnknownCheckpointException e) {
+                // an unknown or damaged checkpoint: never read from a guessed position and never write over it; the
+                // shard stays unread (and this line repeats) until an operator fixes or deletes the entry. A failure
+                // of the store itself is not caught here: it takes the backoff of failShard
                 LOG.error(
                         "Kinesis subscription '{}': shard {} is not read: {}",
                         subscription.name(),

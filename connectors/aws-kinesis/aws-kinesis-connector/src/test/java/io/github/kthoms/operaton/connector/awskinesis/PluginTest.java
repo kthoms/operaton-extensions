@@ -17,7 +17,7 @@ import org.operaton.bpm.engine.test.junit5.ProcessEngineExtension;
 /** Startup failures are loud: nothing starts half way. */
 class PluginTest {
 
-    static final AwsKinesisPlugin PLUGIN = EngineSupport.plugin();
+    static final AwsKinesisConnectorPlugin PLUGIN = EngineSupport.plugin();
 
     @RegisterExtension
     static ProcessEngineExtension engine = EngineSupport.engine(PLUGIN);
@@ -35,7 +35,7 @@ class PluginTest {
 
     @Test
     void aMissingStreamStopsTheStartup() {
-        AwsKinesisPlugin plugin = EngineSupport.plugin();
+        AwsKinesisConnectorPlugin plugin = EngineSupport.plugin();
         plugin.setSubscriptions(List.of(subscription("orders", "no-such-stream")));
         try {
             assertThatThrownBy(() -> plugin.startConsumers(engine.getProcessEngine()))
@@ -48,7 +48,7 @@ class PluginTest {
 
     @Test
     void twoSubscriptionsWithOneNameAreRefused() {
-        AwsKinesisPlugin plugin = EngineSupport.plugin();
+        AwsKinesisConnectorPlugin plugin = EngineSupport.plugin();
         plugin.setSubscriptions(List.of(subscription("orders", "a"), subscription("orders", "b")));
         try {
             assertThatThrownBy(() -> plugin.startConsumers(engine.getProcessEngine()))
@@ -61,7 +61,7 @@ class PluginTest {
 
     @Test
     void aSubscriptionWithAnUnknownConnectionIsRefused() {
-        AwsKinesisPlugin plugin = EngineSupport.plugin();
+        AwsKinesisConnectorPlugin plugin = EngineSupport.plugin();
         plugin.setSubscriptions(List.of(InboundSubscription.builder("orders").connection("nope").stream("a")
                 .startProcess("p")
                 .build()));
@@ -78,7 +78,7 @@ class PluginTest {
     void anInvalidConnectionStopsTheEngineStartup() {
         AwsConnectionConfig bad = new AwsConnectionConfig();
         bad.setAccessKey("only-one");
-        AwsKinesisPlugin plugin = new AwsKinesisPlugin();
+        AwsKinesisConnectorPlugin plugin = new AwsKinesisConnectorPlugin();
         plugin.setConnections(Map.of("aws", bad));
         assertThatThrownBy(plugin::getRegistry).isInstanceOf(AwsKinesisException.class);
     }
@@ -86,7 +86,7 @@ class PluginTest {
     @Test
     void aSecondStartFailsAndASecondCloseIsANoOp() {
         String stream = LocalStackSupport.createStream("lifecycle", 1);
-        AwsKinesisPlugin plugin = EngineSupport.plugin();
+        AwsKinesisConnectorPlugin plugin = EngineSupport.plugin();
         plugin.setSubscriptions(List.of(subscription("lifecycle", stream)));
         try {
             plugin.startConsumers(engine.getProcessEngine());
