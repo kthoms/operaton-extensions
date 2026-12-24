@@ -215,12 +215,46 @@ public class DbSqlSessionFactory implements SessionFactory {
         return new java.util.AbstractMap<>() {
             @Override
             public java.util.Set<Map.Entry<String, V>> entrySet() {
-                return operaton.entrySet();
+                return new java.util.AbstractSet<>() {
+                    @Override
+                    public int size() {
+                        return operaton.size();
+                    }
+
+                    @Override
+                    public java.util.Iterator<Map.Entry<String, V>> iterator() {
+                        java.util.Iterator<Map.Entry<String, V>> entries =
+                                operaton.entrySet().iterator();
+                        return new java.util.Iterator<>() {
+                            @Override
+                            public boolean hasNext() {
+                                return entries.hasNext();
+                            }
+
+                            @Override
+                            public Map.Entry<String, V> next() {
+                                Map.Entry<String, V> entry = entries.next();
+                                return new java.util.AbstractMap.SimpleImmutableEntry<>(
+                                        entry.getKey(), nested(name, entry.getKey(), entry.getValue())) {
+                                    @Override
+                                    public V setValue(V value) {
+                                        throw writeRejected(name, "entry.setValue(" + describe(value) + ")");
+                                    }
+                                };
+                            }
+
+                            @Override
+                            public void remove() {
+                                throw writeRejected(name, "iterator.remove()");
+                            }
+                        };
+                    }
+                };
             }
 
             @Override
             public V get(Object key) {
-                return operaton.get(key);
+                return nested(name, key, operaton.get(key));
             }
 
             @Override
@@ -232,14 +266,42 @@ public class DbSqlSessionFactory implements SessionFactory {
             public V put(String key, V value) {
                 V current = operaton.get(key);
                 if (current != null && current.equals(value)) {
-                    return current;
+                    return nested(name, key, current);
                 }
                 throw NotImplemented.of(
                         DbSqlSessionFactory.class,
-                        name + ".put(\"" + key + "\", \"" + value + "\"): Operaton's value is "
-                                + (current == null ? "unset" : "\"" + current + "\""));
+                        name + ".put(\"" + key + "\", " + describe(value) + "): Operaton's value is "
+                                + (current == null ? "unset" : describe(current)));
+            }
+
+            @Override
+            public V remove(Object key) {
+                throw writeRejected(name, "remove(" + describe(key) + ")");
+            }
+
+            @Override
+            public void clear() {
+                throw writeRejected(name, "clear()");
             }
         };
+    }
+
+    /** A value of a nested fragment map is a guarded view too, so a write through it is as loud as a top-level one. */
+    @SuppressWarnings("unchecked")
+    private static <V> V nested(String name, Object key, V value) {
+        if (value instanceof Map<?, ?> map) {
+            return (V) operatonFragments(name + "[\"" + key + "\"]", (Map<String, Object>) map);
+        }
+        return value;
+    }
+
+    private static String describe(Object value) {
+        return value instanceof String ? "\"" + value + "\"" : String.valueOf(value);
+    }
+
+    private static UnsupportedOperationException writeRejected(String name, String operation) {
+        return NotImplemented.of(
+                DbSqlSessionFactory.class, name + "." + operation + ": the map is a read-only view of Operaton's");
     }
 
     protected boolean cmmnEnabled;

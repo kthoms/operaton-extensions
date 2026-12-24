@@ -298,7 +298,10 @@ class HostedConfigurationTest {
                     }
                 },
                 "cb-hosted-datasource-field");
-        assertThatThrownBy(field::buildProcessEngine).isInstanceOf(RuntimeException.class);
+        assertThatThrownBy(field::buildProcessEngine)
+                .isExactlyInstanceOf(NullPointerException.class)
+                .hasMessageContaining("\"connection\" is null")
+                .hasStackTraceContaining("ProcessEngineConfigurationImpl.initDataSource");
         assertThat(ProcessEngineConfigurationImpl.operatonOf(field).getDataSource())
                 .isSameAs(viaField);
     }
@@ -377,6 +380,203 @@ class HostedConfigurationTest {
             }
             assertThat(found).as("mirrored field " + name).isTrue();
         }
+    }
+
+    /**
+     * Class guard for the identity of a mirrored field: what an extension sets before the build is what the getter
+     * returns after it (Camunda 7 stores the object it is given). One row per entry of {@code BRIDGE_MIRRORED_FIELDS};
+     * a fresh mirrored field without a row fails {@link #everyMirroredFieldHasAnIdentityRow}.
+     */
+    private static final class IdentityRow {
+        final String field;
+        final java.util.function.Consumer<StandaloneInMemProcessEngineConfiguration> set;
+        final java.util.function.Function<StandaloneInMemProcessEngineConfiguration, Object> get;
+        final Object expected;
+
+        IdentityRow(
+                String field,
+                Object expected,
+                java.util.function.Consumer<StandaloneInMemProcessEngineConfiguration> set,
+                java.util.function.Function<StandaloneInMemProcessEngineConfiguration, Object> get) {
+            this.field = field;
+            this.expected = expected;
+            this.set = set;
+            this.get = get;
+        }
+    }
+
+    private static List<IdentityRow> identityRows() {
+        List<String> groups = new ArrayList<>(List.of("g"));
+        List<String> users = new ArrayList<>(List.of("u"));
+        List<org.camunda.bpm.engine.impl.batch.BatchJobHandler<?>> batch =
+                new ArrayList<>(List.of(handlerOfType("identity-batch")));
+        List<org.camunda.bpm.engine.impl.event.EventHandler> events = new ArrayList<>(
+                List.of(org.mockito.Mockito.mock(org.camunda.bpm.engine.impl.event.EventHandler.class)));
+        List<org.camunda.bpm.engine.impl.cmmn.transformer.CmmnTransformListener> cmmnPost = new ArrayList<>(List.of(
+                org.mockito.Mockito.mock(org.camunda.bpm.engine.impl.cmmn.transformer.CmmnTransformListener.class)));
+        List<org.camunda.bpm.engine.impl.cmmn.transformer.CmmnTransformListener> cmmnPre = new ArrayList<>(List.of(
+                org.mockito.Mockito.mock(org.camunda.bpm.engine.impl.cmmn.transformer.CmmnTransformListener.class)));
+        List<org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener> bpmnPost = new ArrayList<>(
+                List.of(org.mockito.Mockito.mock(org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener.class)));
+        List<org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener> bpmnPre = new ArrayList<>(
+                List.of(org.mockito.Mockito.mock(org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener.class)));
+        String schemaUpdate = new String("true");
+        String jdbcUrl = "jdbc:h2:mem:cb-identity;DB_CLOSE_DELAY=1000";
+        String name = new String("cb-identity");
+        String history = new String("full");
+        javax.sql.DataSource dataSource = new org.h2.jdbcx.JdbcDataSource();
+        ((org.h2.jdbcx.JdbcDataSource) dataSource).setURL(jdbcUrl);
+        org.camunda.bpm.engine.impl.history.HistoryLevel level =
+                org.camunda.bpm.engine.impl.history.HistoryLevel.HISTORY_LEVEL_ACTIVITY;
+        org.camunda.bpm.engine.impl.el.ExpressionManager manager =
+                io.github.kthoms.operaton.plugin.camundabridge.core.Bridge.toForeign(
+                        new org.operaton.bpm.engine.impl.el.JuelExpressionManager(),
+                        org.camunda.bpm.engine.impl.el.ExpressionManager.class);
+        AbstractProcessEnginePlugin plugin = new AbstractProcessEnginePlugin() {};
+        return List.of(
+                new IdentityRow("adminGroups", groups, c -> c.setAdminGroups(groups), c -> c.getAdminGroups()),
+                new IdentityRow("adminUsers", users, c -> c.setAdminUsers(users), c -> c.getAdminUsers()),
+                new IdentityRow(
+                        "authorizationEnabled",
+                        true,
+                        c -> c.setAuthorizationEnabled(true),
+                        c -> c.isAuthorizationEnabled()),
+                new IdentityRow("cmmnEnabled", false, c -> c.setCmmnEnabled(false), c -> c.isCmmnEnabled()),
+                new IdentityRow(
+                        "customBatchJobHandlers",
+                        batch,
+                        c -> c.setCustomBatchJobHandlers(batch),
+                        c -> c.getCustomBatchJobHandlers()),
+                new IdentityRow(
+                        "customEventHandlers",
+                        events,
+                        c -> c.setCustomEventHandlers(events),
+                        c -> c.getCustomEventHandlers()),
+                new IdentityRow(
+                        "customPostCmmnTransformListeners",
+                        cmmnPost,
+                        c -> c.setCustomPostCmmnTransformListeners(cmmnPost),
+                        c -> c.getCustomPostCmmnTransformListeners()),
+                new IdentityRow(
+                        "customPreCmmnTransformListeners",
+                        cmmnPre,
+                        c -> c.setCustomPreCmmnTransformListeners(cmmnPre),
+                        c -> c.getCustomPreCmmnTransformListeners()),
+                new IdentityRow(
+                        "databaseSchemaUpdate",
+                        schemaUpdate,
+                        c -> c.setDatabaseSchemaUpdate(schemaUpdate),
+                        c -> c.getDatabaseSchemaUpdate()),
+                new IdentityRow("dataSource", dataSource, c -> c.setDataSource(dataSource), c -> c.getDataSource()),
+                new IdentityRow(
+                        "enforceHistoryTimeToLive",
+                        false,
+                        c -> c.setEnforceHistoryTimeToLive(false),
+                        c -> c.isEnforceHistoryTimeToLive()),
+                new IdentityRow(
+                        "expressionManager",
+                        manager,
+                        c -> c.setExpressionManager(manager),
+                        c -> c.getExpressionManager()),
+                new IdentityRow("history", history, c -> c.setHistory(history), c -> c.getHistory()),
+                new IdentityRow("historyLevel", level, c -> c.setHistoryLevel(level), c -> c.getHistoryLevel()),
+                new IdentityRow("isMetricsEnabled", false, c -> c.setMetricsEnabled(false), c -> c.isMetricsEnabled()),
+                new IdentityRow("jdbcUrl", jdbcUrl, c -> c.setJdbcUrl(jdbcUrl), c -> c.getJdbcUrl()),
+                new IdentityRow(
+                        "jobExecutorActivate",
+                        true,
+                        c -> c.setJobExecutorActivate(true),
+                        c -> c.isJobExecutorActivate()),
+                new IdentityRow(
+                        "postParseListeners",
+                        bpmnPost,
+                        c -> c.setCustomPostBPMNParseListeners(bpmnPost),
+                        c -> c.getCustomPostBPMNParseListeners()),
+                new IdentityRow(
+                        "preParseListeners",
+                        bpmnPre,
+                        c -> c.setCustomPreBPMNParseListeners(bpmnPre),
+                        c -> c.getCustomPreBPMNParseListeners()),
+                new IdentityRow(
+                        "processEngineName", name, c -> c.setProcessEngineName(name), c -> c.getProcessEngineName()),
+                new IdentityRow(
+                        "processEnginePlugins",
+                        plugin,
+                        c -> c.getProcessEnginePlugins().add(plugin),
+                        // the Camunda 7 plugins run inside the bridge plugin, which Camunda 7 code sees as a composite
+                        // of them: the plugin is reached through it, as the very object that was added
+                        c -> c.getProcessEnginePlugins().stream()
+                                .filter(org.camunda.bpm.engine.impl.cfg.CompositeProcessEnginePlugin.class::isInstance)
+                                .map(org.camunda.bpm.engine.impl.cfg.CompositeProcessEnginePlugin.class::cast)
+                                .flatMap(composite -> composite.getPlugins().stream())
+                                .filter(p -> p == plugin)
+                                .findFirst()
+                                .orElse(null)));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void everyMirroredFieldHasAnIdentityRow() throws Exception {
+        java.lang.reflect.Field mirrored =
+                ProcessEngineConfigurationImpl.class.getDeclaredField("BRIDGE_MIRRORED_FIELDS");
+        mirrored.setAccessible(true);
+        assertThat(identityRows().stream().map(row -> row.field))
+                .containsExactlyInAnyOrderElementsOf((java.util.Set<String>) mirrored.get(null));
+    }
+
+    @Test
+    void aMirroredFieldSetBeforeTheBuildIsTheObjectTheGetterReturnsAfterIt() {
+        // `history` (a name) and `historyLevel` (an object) name the same setting, and the engine derives the name
+        // from the level: they are built apart
+        assertIdentityAfterBuild(identityRows().stream()
+                .filter(row -> !row.field.equals("historyLevel"))
+                .toList());
+        assertIdentityAfterBuild(identityRows().stream()
+                .filter(row -> row.field.equals("historyLevel"))
+                .toList());
+    }
+
+    private static void assertIdentityAfterBuild(List<IdentityRow> rows) {
+        StandaloneInMemProcessEngineConfiguration configuration = new StandaloneInMemProcessEngineConfiguration();
+        configuration.setJdbcUrl("jdbc:h2:mem:cb-identity-" + rows.size() + ";DB_CLOSE_DELAY=1000");
+        rows.forEach(row -> row.set.accept(configuration));
+
+        ProcessEngine engine = configuration.buildProcessEngine();
+        try {
+            org.assertj.core.api.SoftAssertions.assertSoftly(soft -> {
+                for (IdentityRow row : rows) {
+                    Object actual;
+                    try {
+                        actual = row.get.apply(configuration);
+                    } catch (UnsupportedOperationException unbackedGetter) {
+                        // a field Camunda 7 subclasses read directly: the protected field is the member
+                        actual = protectedField(configuration, row.field);
+                    }
+                    if (row.expected instanceof Boolean) {
+                        soft.assertThat(actual).as(row.field).isEqualTo(row.expected);
+                    } else {
+                        soft.assertThat(actual).as(row.field).isSameAs(row.expected);
+                    }
+                }
+            });
+        } finally {
+            engine.close();
+        }
+    }
+
+    private static Object protectedField(Object configuration, String name) {
+        for (Class<?> c = configuration.getClass(); c != null; c = c.getSuperclass()) {
+            try {
+                java.lang.reflect.Field field = c.getDeclaredField(name);
+                field.setAccessible(true);
+                return field.get(configuration);
+            } catch (NoSuchFieldException notHere) {
+                continue;
+            } catch (IllegalAccessException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+        throw new IllegalStateException("no field " + name);
     }
 
     private static org.camunda.bpm.engine.impl.batch.BatchJobHandler<?> handlerOfType(String type) {

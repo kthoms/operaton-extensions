@@ -720,8 +720,25 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
         cmmnEnabled = bridgeTarget.isCmmnEnabled();
         isMetricsEnabled = bridgeTarget.isMetricsEnabled();
         dataSource = bridgeTarget.getDataSource();
-        historyLevel = bridgeView().getHistoryLevel();
-        expressionManager = bridgeView().getExpressionManager();
+        historyLevel = bridgeKeepingIdentity(historyLevel, bridgeView().getHistoryLevel());
+        expressionManager =
+                bridgeKeepingIdentity(expressionManager, bridgeView().getExpressionManager());
+    }
+
+    /**
+     * Camunda 7 returns the very object an extension set (a history level, an expression manager); the host holds the
+     * Operaton counterpart, so the view hands out a facade. When the object the extension set stands for the same
+     * Operaton object as the live value, it is the one to return.
+     */
+    private static <T> T bridgeKeepingIdentity(T set, T live) {
+        if (set == null || live == null) {
+            return live;
+        }
+        Object setTarget =
+                set instanceof io.github.kthoms.operaton.plugin.camundabridge.core.Adapter<?> a ? a.unwrap() : set;
+        Object liveTarget =
+                live instanceof io.github.kthoms.operaton.plugin.camundabridge.core.Adapter<?> a ? a.unwrap() : live;
+        return setTarget == liveTarget ? set : live;
     }
 
     /**
@@ -2707,7 +2724,7 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
         if (bridgeTarget == null) {
             throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getHistoryLevel");
         }
-        return bridgeLive ? bridgeView().getHistoryLevel() : historyLevel;
+        return bridgeLive ? bridgeKeepingIdentity(historyLevel, bridgeView().getHistoryLevel()) : historyLevel;
     }
 
     public void setHistoryLevel(HistoryLevel historyLevel) {
@@ -2726,7 +2743,9 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
         if (bridgeTarget == null) {
             throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getExpressionManager");
         }
-        return bridgeLive ? bridgeView().getExpressionManager() : expressionManager;
+        return bridgeLive
+                ? bridgeKeepingIdentity(expressionManager, bridgeView().getExpressionManager())
+                : expressionManager;
     }
 
     public ProcessEngineConfigurationImpl setExpressionManager(ExpressionManager expressionManager) {

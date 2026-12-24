@@ -92,10 +92,13 @@ class SpringExpressionManagerTest {
                 new org.springframework.jdbc.datasource.DataSourceTransactionManager(dataSource));
         configuration.setDatabaseSchemaUpdate("true");
         configuration.setApplicationContext(context);
-        configuration.setExpressionManager(new SpringExpressionManager(context));
+        SpringExpressionManager manager = new SpringExpressionManager(context);
+        configuration.setExpressionManager(manager);
 
         ProcessEngine engine = configuration.buildProcessEngine();
         try {
+            // as in Camunda 7: the very object that was set, not a view of the engine's manager
+            assertThat(configuration.getExpressionManager()).isSameAs(manager);
             engine.getRepositoryService()
                     .createDeployment()
                     .addString("bean.bpmn", BEAN_PROCESS)

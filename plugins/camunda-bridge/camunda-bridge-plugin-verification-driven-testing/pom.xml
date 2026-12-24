@@ -122,9 +122,11 @@
 
   <build>
     <plugins>
-      <!-- generates the test cases of every BPMN file under src/test/resources: order.bpmn (a user task path and an
-           error boundary event path). The maven plugin runs in Maven's plugin class loader with its own copy of the
-           foreign engine (a build tool; it never reaches this module's classpath). failOnError is left at its default. -->
+      <!-- generates the test cases of every BPMN file under src/main/resources (the plugin reads that directory only):
+           order.bpmn (a user task path and an error boundary event path) and parent.bpmn (a call activity, a
+           limitation test). The maven plugin runs in Maven's plugin class loader with its own copy of the foreign
+           engine (a build tool; it never reaches this module's classpath). The goal has no failOnError parameter: a
+           missing directory or a malformed file fails the build (GeneratorFailsLoudlyTest). -->
       <plugin>
         <groupId>org.camunda.community</groupId>
         <artifactId>bpmn-driven-testing-maven-plugin</artifactId>
@@ -138,6 +140,31 @@
             <phase>generate-test-sources</phase>
             <configuration>
               <packageName>io.github.kthoms.operaton.plugin.camundabridge.verification.generated</packageName>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <!-- the released external task client jars, copied (not a dependency of the module: the generator would then
+           generate ExternalTaskClientHandler into the module) for KnownLimitationsTest, which compiles that handler -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>copy-external-task-client</id>
+            <goals>
+              <goal>copy</goal>
+            </goals>
+            <phase>generate-test-resources</phase>
+            <configuration>
+              <outputDirectory>${project.build.directory}/external-task-client</outputDirectory>
+              <artifactItems>
+                <artifactItem>
+                  <groupId>org.camunda.bpm</groupId>
+                  <artifactId>camunda-external-task-client</artifactId>
+                  <version>${camunda.version}</version>
+                </artifactItem>
+              </artifactItems>
             </configuration>
           </execution>
         </executions>

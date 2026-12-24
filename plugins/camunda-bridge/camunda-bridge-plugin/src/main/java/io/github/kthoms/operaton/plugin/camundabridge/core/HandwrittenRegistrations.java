@@ -91,8 +91,7 @@ public final class HandwrittenRegistrations {
         Bridge.registerValue(
                 org.camunda.bpm.engine.impl.history.HistoryLevel.class,
                 org.operaton.bpm.engine.impl.history.HistoryLevel.class,
-                o -> new org.camunda.bpm.engine.impl.history.bridge.HistoryLevelFacade(
-                        (org.operaton.bpm.engine.impl.history.HistoryLevel) o),
+                o -> builtInLevelOrFacade((org.operaton.bpm.engine.impl.history.HistoryLevel) o),
                 f -> {
                     if (f instanceof Adapter<?> adapter) {
                         return adapter.unwrap();
@@ -876,5 +875,23 @@ public final class HandwrittenRegistrations {
                 && result instanceof org.operaton.bpm.engine.ProcessEngineException operaton) {
             operaton.setCode(foreign.getCode());
         }
+    }
+
+    /**
+     * Operaton's history level as Camunda 7 code sees it: one of the four bridge constants for a built-in level (so
+     * {@code getHistoryLevel() == HistoryLevel.HISTORY_LEVEL_FULL}, as in Camunda 7), a facade for any other level.
+     */
+    private static org.camunda.bpm.engine.impl.history.HistoryLevel builtInLevelOrFacade(
+            org.operaton.bpm.engine.impl.history.HistoryLevel level) {
+        for (org.camunda.bpm.engine.impl.history.HistoryLevel constant : java.util.List.of(
+                org.camunda.bpm.engine.impl.history.HistoryLevel.HISTORY_LEVEL_NONE,
+                org.camunda.bpm.engine.impl.history.HistoryLevel.HISTORY_LEVEL_ACTIVITY,
+                org.camunda.bpm.engine.impl.history.HistoryLevel.HISTORY_LEVEL_AUDIT,
+                org.camunda.bpm.engine.impl.history.HistoryLevel.HISTORY_LEVEL_FULL)) {
+            if (((Adapter<?>) constant).unwrap() == level) {
+                return constant;
+            }
+        }
+        return new org.camunda.bpm.engine.impl.history.bridge.HistoryLevelFacade(level);
     }
 }

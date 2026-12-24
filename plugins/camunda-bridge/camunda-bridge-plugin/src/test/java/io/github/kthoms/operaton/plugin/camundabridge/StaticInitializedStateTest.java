@@ -154,4 +154,41 @@ class StaticInitializedStateTest {
                 .hasMessageContaining("Operaton's value is unset");
         assertThat(DbSqlSessionFactory.databaseSpecificTrueConstant.get("h2")).isEqualTo("true");
     }
+
+    @Test
+    void writesThroughNestedAndRemovingOperationsOfAFragmentMapAreAsLoudAsPuts() {
+        Map<String, Map<String, String>> constants = DbSqlSessionFactory.dbSpecificConstants;
+        assertThat(constants.get("h2")).containsEntry("constant_for_update", "for update");
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> constants.get("h2").put("constant_for_update", "1"))
+                .isExactlyInstanceOf(UnsupportedOperationException.class)
+                .hasMessage("not implemented in the Camunda 7 bridge: DbSqlSessionFactory#dbSpecificConstants[\"h2\"]"
+                        + ".put(\"constant_for_update\", \"1\"): Operaton's value is \"for update\"");
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> DbSqlSessionFactory.databaseSpecificTrueConstant.remove("h2"))
+                .isExactlyInstanceOf(UnsupportedOperationException.class)
+                .hasMessage("not implemented in the Camunda 7 bridge: DbSqlSessionFactory#databaseSpecificTrueConstant"
+                        + ".remove(\"h2\"): the map is a read-only view of Operaton's");
+        org.assertj.core.api.Assertions.assertThatThrownBy(DbSqlSessionFactory.databaseSpecificTrueConstant::clear)
+                .isExactlyInstanceOf(UnsupportedOperationException.class)
+                .hasMessage("not implemented in the Camunda 7 bridge: DbSqlSessionFactory#databaseSpecificTrueConstant"
+                        + ".clear(): the map is a read-only view of Operaton's");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> {
+                    var iterator = DbSqlSessionFactory.databaseSpecificTrueConstant
+                            .entrySet()
+                            .iterator();
+                    iterator.next();
+                    iterator.remove();
+                })
+                .isExactlyInstanceOf(UnsupportedOperationException.class)
+                .hasMessageContaining("databaseSpecificTrueConstant.iterator.remove()");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> DbSqlSessionFactory.databaseSpecificTrueConstant
+                        .entrySet()
+                        .iterator()
+                        .next()
+                        .setValue("x"))
+                .isExactlyInstanceOf(UnsupportedOperationException.class)
+                .hasMessageContaining("databaseSpecificTrueConstant.entry.setValue(\"x\")");
+    }
 }

@@ -95,7 +95,7 @@ class BatchSpringExpectedFailureTest {
     }
 
     @Test
-    void failsafeHandlerFailsOnSpring7WithAClassCastException() {
+    void failsafeHandlerDropsEveryItemBecauseItsProxyTargetClassProxyIsNoBiConsumer() {
         String jdbcUrl = "jdbc:h2:mem:failsafe-" + UUID.randomUUID() + ";DB_CLOSE_DELAY=1000";
         SpringHandler handler = new SpringHandler(new DriverManagerDataSource(jdbcUrl, "sa", ""));
         engine = BatchEngines.start("batch-spring", jdbcUrl, false, null, handler);
