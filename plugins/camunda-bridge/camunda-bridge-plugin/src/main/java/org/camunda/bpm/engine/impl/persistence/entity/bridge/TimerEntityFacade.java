@@ -205,6 +205,42 @@ public final class TimerEntityFacade extends TimerEntity
     }
 
     @Override
+    public boolean isExclusive() {
+        try {
+            return delegate.isExclusive();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public void setExclusive(boolean isExclusive) {
+        try {
+            delegate.setExclusive(isExclusive);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public void delete() {
+        try {
+            delegate.delete();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public void delete(boolean incidentResolved) {
+        try {
+            delegate.delete(incidentResolved);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
     public boolean equals(Object other) {
         return other instanceof Adapter<?> adapter && delegate.equals(adapter.unwrap());
     }

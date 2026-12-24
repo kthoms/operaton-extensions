@@ -8,13 +8,17 @@ import io.github.kthoms.operaton.plugin.camundabridge.core.Bridge;
 import io.github.kthoms.operaton.plugin.camundabridge.core.Exceptions;
 import io.github.kthoms.operaton.plugin.camundabridge.core.FacadeConstruction;
 import java.util.Objects;
+import org.camunda.bpm.engine.impl.db.entitymanager.DbEntityManager;
 import org.camunda.bpm.engine.impl.identity.ReadOnlyIdentityProvider;
 import org.camunda.bpm.engine.impl.interceptor.CommandContext;
 import org.camunda.bpm.engine.impl.persistence.entity.AuthorizationManager;
+import org.camunda.bpm.engine.impl.persistence.entity.BatchManager;
+import org.camunda.bpm.engine.impl.persistence.entity.ByteArrayManager;
+import org.camunda.bpm.engine.impl.persistence.entity.JobManager;
 
 /**
  * The Camunda 7 command context over Operaton's ({@code Bridge.toForeign(operatonContext, CommandContext.class)}).
- * Backed members: the authenticated user id, the authorization manager (the bridge's facade over Operaton's) and the
+ * Backed members: the authenticated user id, the database entity manager and the byte array, job and batch managers (what a custom batch handler uses), the authorization manager (the bridge's facade over Operaton's) and the
  * read-only identity provider: an identity provider a Camunda 7 plugin installed is handed back as itself, Operaton's
  * own provider as its Camunda 7 facade. Every other member is inherited and throws {@code NotImplemented}.
  */
@@ -55,6 +59,42 @@ public final class CommandContextFacade extends CommandContext
     public ReadOnlyIdentityProvider getReadOnlyIdentityProvider() {
         try {
             return Bridge.toForeign(delegate.getReadOnlyIdentityProvider(), ReadOnlyIdentityProvider.class);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public DbEntityManager getDbEntityManager() {
+        try {
+            return Bridge.toForeign(delegate.getDbEntityManager(), DbEntityManager.class);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public ByteArrayManager getByteArrayManager() {
+        try {
+            return Bridge.toForeign(delegate.getByteArrayManager(), ByteArrayManager.class);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public JobManager getJobManager() {
+        try {
+            return Bridge.toForeign(delegate.getJobManager(), JobManager.class);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public BatchManager getBatchManager() {
+        try {
+            return Bridge.toForeign(delegate.getBatchManager(), BatchManager.class);
         } catch (RuntimeException bridgeError) {
             throw Exceptions.toForeign(bridgeError);
         }

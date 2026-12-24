@@ -62,6 +62,7 @@ public final class HandwrittenRegistrations {
         registerJobFacades();
         registerParseObjectFacades();
         registerEntityFacades();
+        registerBatchFacades();
         registerOptionalModules();
         // last: a type mapped above (or by the generated registrations) and still listed fails here, naming the entry
         registerNotYetMapped();
@@ -123,6 +124,125 @@ public final class HandwrittenRegistrations {
                     throw new IllegalStateException("no bridge mapping from "
                             + f.getClass().getName() + " to an Operaton TimerEntity: only the bridge facade converts");
                 });
+    }
+
+    /**
+     * The batch types a Camunda 7 batch handler (the custom-batch extension) builds and reads: the batch, its byte
+     * array and job definitions, the message job a batch job declaration creates, the entity and job managers of the
+     * command context, and the batch job configuration. The entities map to their facades, each serving a request for
+     * its own type only (a {@code Batch} or {@code JobDefinition} slot keeps its full facade); a Camunda 7 object of
+     * these classes is an {@link Adapter} over its Operaton object ({@code new BatchEntity()} included), so the reverse
+     * direction is {@link Bridge}'s unwrap and the function is never reached. The batch job configuration is a plain
+     * value on both sides and converts by its byte array id.
+     */
+    private static void registerBatchFacades() {
+        Bridge.registerOwnTypeOnly(
+                org.camunda.bpm.engine.impl.batch.BatchEntity.class,
+                org.operaton.bpm.engine.impl.batch.BatchEntity.class,
+                o -> new org.camunda.bpm.engine.impl.batch.bridge.BatchEntityFacade(
+                        (org.operaton.bpm.engine.impl.batch.BatchEntity) o),
+                f -> {
+                    throw new IllegalStateException(
+                            "no bridge mapping from " + f.getClass().getName()
+                                    + " to an Operaton BatchEntity: only an object that holds one converts");
+                });
+        Bridge.registerOwnTypeOnly(
+                org.camunda.bpm.engine.impl.persistence.entity.ByteArrayEntity.class,
+                org.operaton.bpm.engine.impl.persistence.entity.ByteArrayEntity.class,
+                o -> new org.camunda.bpm.engine.impl.persistence.entity.bridge.ByteArrayEntityFacade(
+                        (org.operaton.bpm.engine.impl.persistence.entity.ByteArrayEntity) o),
+                f -> {
+                    throw new IllegalStateException(
+                            "no bridge mapping from " + f.getClass().getName()
+                                    + " to an Operaton ByteArrayEntity: only an object that holds one converts");
+                });
+        Bridge.registerOwnTypeOnly(
+                org.camunda.bpm.engine.impl.persistence.entity.JobDefinitionEntity.class,
+                org.operaton.bpm.engine.impl.persistence.entity.JobDefinitionEntity.class,
+                o -> new org.camunda.bpm.engine.impl.persistence.entity.bridge.JobDefinitionEntityFacade(
+                        (org.operaton.bpm.engine.impl.persistence.entity.JobDefinitionEntity) o),
+                f -> {
+                    throw new IllegalStateException(
+                            "no bridge mapping from " + f.getClass().getName()
+                                    + " to an Operaton JobDefinitionEntity: only an object that holds one converts");
+                });
+        Bridge.registerOwnTypeOnly(
+                org.camunda.bpm.engine.impl.persistence.entity.MessageEntity.class,
+                org.operaton.bpm.engine.impl.persistence.entity.MessageEntity.class,
+                o -> new org.camunda.bpm.engine.impl.persistence.entity.bridge.MessageEntityFacade(
+                        (org.operaton.bpm.engine.impl.persistence.entity.MessageEntity) o),
+                f -> {
+                    throw new IllegalStateException(
+                            "no bridge mapping from " + f.getClass().getName()
+                                    + " to an Operaton MessageEntity: only the bridge facade converts");
+                });
+        Bridge.register(
+                org.camunda.bpm.engine.impl.persistence.entity.ByteArrayManager.class,
+                org.operaton.bpm.engine.impl.persistence.entity.ByteArrayManager.class,
+                o -> new org.camunda.bpm.engine.impl.persistence.entity.bridge.ByteArrayManagerFacade(
+                        (org.operaton.bpm.engine.impl.persistence.entity.ByteArrayManager) o),
+                f -> {
+                    throw new IllegalStateException(
+                            "no bridge mapping from " + f.getClass().getName()
+                                    + " to an Operaton ByteArrayManager: only the bridge facade converts");
+                });
+        Bridge.register(
+                org.camunda.bpm.engine.impl.persistence.entity.BatchManager.class,
+                org.operaton.bpm.engine.impl.persistence.entity.BatchManager.class,
+                o -> new org.camunda.bpm.engine.impl.persistence.entity.bridge.BatchManagerFacade(
+                        (org.operaton.bpm.engine.impl.persistence.entity.BatchManager) o),
+                f -> {
+                    throw new IllegalStateException("no bridge mapping from "
+                            + f.getClass().getName() + " to an Operaton BatchManager: only the bridge facade converts");
+                });
+        Bridge.register(
+                org.camunda.bpm.engine.impl.persistence.entity.JobManager.class,
+                org.operaton.bpm.engine.impl.persistence.entity.JobManager.class,
+                o -> new org.camunda.bpm.engine.impl.persistence.entity.bridge.JobManagerFacade(
+                        (org.operaton.bpm.engine.impl.persistence.entity.JobManager) o),
+                f -> {
+                    throw new IllegalStateException("no bridge mapping from "
+                            + f.getClass().getName() + " to an Operaton JobManager: only the bridge facade converts");
+                });
+        Bridge.register(
+                org.camunda.bpm.engine.impl.db.entitymanager.DbEntityManager.class,
+                org.operaton.bpm.engine.impl.db.entitymanager.DbEntityManager.class,
+                o -> new org.camunda.bpm.engine.impl.db.entitymanager.bridge.DbEntityManagerFacade(
+                        (org.operaton.bpm.engine.impl.db.entitymanager.DbEntityManager) o),
+                f -> {
+                    throw new IllegalStateException(
+                            "no bridge mapping from " + f.getClass().getName()
+                                    + " to an Operaton DbEntityManager: only the bridge facade converts");
+                });
+        Bridge.register(
+                org.camunda.bpm.engine.impl.jobexecutor.JobDeclaration.class,
+                org.operaton.bpm.engine.impl.jobexecutor.JobDeclaration.class,
+                o -> {
+                    if (o instanceof org.operaton.bpm.engine.impl.batch.BatchJobDeclaration batchDeclaration) {
+                        return new org.camunda.bpm.engine.impl.batch.BatchJobDeclaration(
+                                FacadeConstruction.INSTANCE, batchDeclaration);
+                    }
+                    throw NotImplemented.of(
+                            org.camunda.bpm.engine.impl.jobexecutor.JobDeclaration.class,
+                            "a job declaration of " + o.getClass().getName());
+                },
+                f -> {
+                    if (f instanceof Adapter<?> adapter
+                            && adapter.unwrap()
+                                    instanceof org.operaton.bpm.engine.impl.jobexecutor.JobDeclaration<?, ?> d) {
+                        return d;
+                    }
+                    throw new IllegalStateException(
+                            "no bridge mapping from " + f.getClass().getName()
+                                    + " to an Operaton JobDeclaration: only the bridge's BatchJobDeclaration converts");
+                });
+        Bridge.registerValue(
+                org.camunda.bpm.engine.impl.batch.BatchJobConfiguration.class,
+                org.operaton.bpm.engine.impl.batch.BatchJobConfiguration.class,
+                o -> new org.camunda.bpm.engine.impl.batch.BatchJobConfiguration(
+                        ((org.operaton.bpm.engine.impl.batch.BatchJobConfiguration) o).getConfigurationByteArrayId()),
+                f -> new org.operaton.bpm.engine.impl.batch.BatchJobConfiguration(
+                        ((org.camunda.bpm.engine.impl.batch.BatchJobConfiguration) f).getConfigurationByteArrayId()));
     }
 
     /**

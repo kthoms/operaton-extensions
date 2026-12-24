@@ -32,9 +32,9 @@ import org.objectweb.asm.tree.ClassNode;
 class PortedTypesMatchCamundaApiTest {
 
     /** Pinned: the types and members {@code everyCamundaMemberExists} compares (a fresh count after each change). */
-    private static final int TYPES_COMPARED = 111;
+    private static final int TYPES_COMPARED = 124;
 
-    private static final int REQUIRED_MEMBERS_CHECKED = 2475;
+    private static final int REQUIRED_MEMBERS_CHECKED = 2786;
 
     private static ApiComparison api;
     private static List<String> types;

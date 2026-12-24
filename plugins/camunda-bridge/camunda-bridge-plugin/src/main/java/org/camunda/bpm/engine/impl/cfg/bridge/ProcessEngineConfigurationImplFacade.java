@@ -11,6 +11,7 @@ import io.github.kthoms.operaton.plugin.camundabridge.core.FacadeConstruction;
 import io.github.kthoms.operaton.plugin.camundabridge.internal.IdentityProviderSessionFactory;
 import java.util.List;
 import java.util.Objects;
+import org.camunda.bpm.engine.impl.batch.BatchJobHandler;
 import org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener;
 import org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.camunda.bpm.engine.impl.cfg.ProcessEnginePlugin;
@@ -188,6 +189,55 @@ public final class ProcessEngineConfigurationImplFacade extends ProcessEngineCon
         try {
             delegate.setCustomEventHandlers(operatonView(
                     customEventHandlers, EventHandler.class, org.operaton.bpm.engine.impl.event.EventHandler.class));
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public List<BatchJobHandler<?>> getCustomBatchJobHandlers() {
+        return (List) foreignView(
+                (List) delegate.getCustomBatchJobHandlers(),
+                BatchJobHandler.class,
+                org.operaton.bpm.engine.impl.batch.BatchJobHandler.class);
+    }
+
+    @Override
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public void setCustomBatchJobHandlers(List<BatchJobHandler<?>> customBatchJobHandlers) {
+        try {
+            delegate.setCustomBatchJobHandlers((List) operatonView(
+                    (List) customBatchJobHandlers,
+                    BatchJobHandler.class,
+                    org.operaton.bpm.engine.impl.batch.BatchJobHandler.class));
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public int getBatchJobsPerSeed() {
+        try {
+            return delegate.getBatchJobsPerSeed();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public int getInvocationsPerBatchJob() {
+        try {
+            return delegate.getInvocationsPerBatchJob();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public java.util.Map<String, Integer> getInvocationsPerBatchJobByBatchType() {
+        try {
+            return delegate.getInvocationsPerBatchJobByBatchType();
         } catch (RuntimeException bridgeError) {
             throw Exceptions.toForeign(bridgeError);
         }

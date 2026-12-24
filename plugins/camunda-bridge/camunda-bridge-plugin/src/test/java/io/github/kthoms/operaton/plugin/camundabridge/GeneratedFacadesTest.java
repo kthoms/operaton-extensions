@@ -178,6 +178,23 @@ class GeneratedFacadesTest {
             if (found != null) {
                 return found;
             }
+            // a method the facade specialises (a generic parameter fixed by the interface, as BatchJobHandler fixes
+            // JobHandler's) is keyed in the map by its erased declaration: the facade's bridge method carries it
+            for (Method candidate : facade.getDeclaredMethods()) {
+                if (candidate.isBridge()
+                        && candidate.getName().equals(method.getName())
+                        && candidate.getParameterCount() == method.getParameterCount()) {
+                    String erased = candidate.getName() + "("
+                            + Arrays.stream(candidate.getParameterTypes())
+                                    .map(Class::getTypeName)
+                                    .collect(java.util.stream.Collectors.joining(","))
+                            + ")";
+                    found = nameMap.get(type.getName() + "#" + erased);
+                    if (found != null) {
+                        return found;
+                    }
+                }
+            }
             todo.addAll(List.of(type.getInterfaces()));
         }
         return null;

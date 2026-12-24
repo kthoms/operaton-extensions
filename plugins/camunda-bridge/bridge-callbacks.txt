@@ -11,3 +11,5 @@ org.camunda.bpm.engine.impl.event.EventHandler
 org.camunda.bpm.engine.impl.interceptor.SessionFactory
 org.camunda.bpm.engine.impl.interceptor.Session
 org.camunda.bpm.engine.impl.identity.ReadOnlyIdentityProvider
+org.camunda.bpm.engine.impl.jobexecutor.JobHandler
+org.camunda.bpm.engine.impl.batch.BatchJobHandler

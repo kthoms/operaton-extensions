@@ -439,6 +439,7 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
             "adminGroups",
             "adminUsers",
             "authorizationEnabled",
+            "customBatchJobHandlers",
             "customEventHandlers",
             "customPostCmmnTransformListeners",
             "customPreCmmnTransformListeners",
@@ -672,6 +673,7 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
         bridgeView().setCustomPreCmmnTransformListeners(customPreCmmnTransformListeners);
         bridgeView().setCustomPostCmmnTransformListeners(customPostCmmnTransformListeners);
         bridgeView().setCustomEventHandlers(customEventHandlers);
+        bridgeView().setCustomBatchJobHandlers(customBatchJobHandlers);
         bridgeTarget.setProcessEngineName(processEngineName);
         bridgeTarget.setJdbcUrl(jdbcUrl);
         bridgeTarget.setDatabaseSchemaUpdate(databaseSchemaUpdate);
@@ -690,6 +692,7 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
         customPreCmmnTransformListeners = bridgeView().getCustomPreCmmnTransformListeners();
         customPostCmmnTransformListeners = bridgeView().getCustomPostCmmnTransformListeners();
         customEventHandlers = bridgeView().getCustomEventHandlers();
+        customBatchJobHandlers = bridgeView().getCustomBatchJobHandlers();
         processEngineName = bridgeTarget.getProcessEngineName();
         jdbcUrl = bridgeTarget.getJdbcUrl();
         databaseSchemaUpdate = bridgeTarget.getDatabaseSchemaUpdate();
@@ -770,7 +773,10 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
     }
 
     public int getBatchJobsPerSeed() {
-        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getBatchJobsPerSeed");
+        if (bridgeTarget == null) {
+            throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getBatchJobsPerSeed");
+        }
+        return bridgeView().getBatchJobsPerSeed();
     }
 
     public String getBatchOperationHistoryTimeToLive() {
@@ -1015,11 +1021,17 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
     }
 
     public int getInvocationsPerBatchJob() {
-        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getInvocationsPerBatchJob");
+        if (bridgeTarget == null) {
+            throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getInvocationsPerBatchJob");
+        }
+        return bridgeView().getInvocationsPerBatchJob();
     }
 
     public Map<String, Integer> getInvocationsPerBatchJobByBatchType() {
-        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getInvocationsPerBatchJobByBatchType");
+        if (bridgeTarget == null) {
+            throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getInvocationsPerBatchJobByBatchType");
+        }
+        return bridgeView().getInvocationsPerBatchJobByBatchType();
     }
 
     public long getJobExecutorPriorityRangeMax() {
@@ -2690,11 +2702,18 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
     }
 
     public List<BatchJobHandler<?>> getCustomBatchJobHandlers() {
-        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getCustomBatchJobHandlers");
+        if (bridgeTarget == null) {
+            throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getCustomBatchJobHandlers");
+        }
+        return bridgeLive ? bridgeView().getCustomBatchJobHandlers() : customBatchJobHandlers;
     }
 
     public void setCustomBatchJobHandlers(List<BatchJobHandler<?>> customBatchJobHandlers) {
-        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCustomBatchJobHandlers");
+        if (bridgeTarget == null) {
+            throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCustomBatchJobHandlers");
+        }
+        bridgeView().setCustomBatchJobHandlers(customBatchJobHandlers);
+        this.customBatchJobHandlers = customBatchJobHandlers;
     }
 
     public ProcessEngineConfigurationImpl setCustomHistoryLevels(List<HistoryLevel> customHistoryLevels) {

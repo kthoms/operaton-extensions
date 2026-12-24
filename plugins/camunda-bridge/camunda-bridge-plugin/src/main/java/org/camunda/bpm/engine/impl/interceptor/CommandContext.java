@@ -24,7 +24,7 @@ import org.camunda.bpm.engine.impl.persistence.entity.JobManager;
 /**
  * The Camunda 7 view of the command context Operaton runs a command in: an instance is always the bridge's
  * {@code CommandContextFacade} over Operaton's (the Camunda 7 engine's own constructor throws {@code NotImplemented}),
- * the same facade for the same Operaton context while it is held. Backed: {@code getAuthenticatedUserId},
+ * the same facade for the same Operaton context while it is held. Backed: {@code getAuthenticatedUserId}, {@code getDbEntityManager}, {@code getByteArrayManager}, {@code getJobManager}, {@code getBatchManager},
  * {@code getAuthorizationManager} and {@code getReadOnlyIdentityProvider}; every other member throws
  * {@code NotImplemented}.
  */
