@@ -113,3 +113,8 @@ see docs/conventions/licensing-and-attribution.md.
   https://github.com/cibseven/cibseven
   Apache-2.0, tag v2.2.0 (commit 834a9874760de8a0107f7c1b32806e37f17fb017), Copyright Camunda Services GmbH and CIB seven contributors; upstream NOTICE reproduced verbatim in plugins/cibseven-bridge/NOTICE
   Used in: plugins/cibseven-bridge (the CIB seven API declarations in the bridge jars: org.cibseven.bpm.engine.**, org.cibseven.bpm.application.**, org.cibseven.bpm.dmn.**, org.cibseven.bpm.spring.boot.starter.**; API signatures only); see plugins/cibseven-bridge/NOTICE
+
+- camunda/camunda-bpm-platform
+  https://github.com/camunda/camunda-bpm-platform
+  Apache-2.0, tag 7.24.0 (commit 43f5c7f41c46af2e2b7e35ed85290b117400b939), Copyright Camunda Services GmbH; upstream NOTICE reproduced verbatim in plugins/camunda-bridge/NOTICE
+  Used in: plugins/camunda-bridge (the Camunda API declarations in the bridge jars: org.camunda.bpm.engine.**, org.camunda.bpm.application.**, org.camunda.bpm.dmn.**, org.camunda.bpm.spring.boot.**, org.camunda.bpm.extension.junit5.**; API signatures only); see plugins/camunda-bridge/NOTICE
