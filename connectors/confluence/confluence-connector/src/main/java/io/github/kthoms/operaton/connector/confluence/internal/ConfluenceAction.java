@@ -95,7 +95,9 @@ public enum ConfluenceAction {
                 current = PageView.version(page);
                 if (expected != null && expected != current) {
                     throw new ConfluenceApiException(
-                            id + ": version conflict: the page is at version " + current + ", not at the expected "
+                            id + " on Confluence instance '" + client.name() + "' (page " + pageId
+                                    + "): version conflict: the page is at version " + current
+                                    + ", not at the expected "
                                     + expected + "; read it again and apply the change to the current version",
                             409,
                             List.of(),
@@ -139,11 +141,13 @@ public enum ConfluenceAction {
             } catch (ConfluenceApiException e) {
                 if (e.getHttpStatus() == 409) {
                     throw new ConfluenceApiException(
-                            id + ": version conflict (HTTP 409): the page was changed in the meantime;"
+                            id + " on Confluence instance '" + client.name() + "' (page " + pageId
+                                    + "): version conflict (HTTP 409): the page was changed in the meantime;"
                                     + " read the page again and retry with its current version",
                             409,
                             e.getErrorCodes(),
-                            e.getRetryAfter());
+                            e.getRetryAfter(),
+                            e);
                 }
                 throw e;
             }

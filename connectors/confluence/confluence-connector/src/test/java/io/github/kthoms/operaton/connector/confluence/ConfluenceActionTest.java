@@ -294,8 +294,9 @@ class ConfluenceActionTest extends WireMockSupport {
 
         assertThat(thrown)
                 .isInstanceOf(ConfluenceApiException.class)
-                .hasMessage("confluence-update-page: version conflict: the page is at version 9, not at the expected 7;"
-                        + " read it again and apply the change to the current version");
+                .hasMessage(
+                        "confluence-update-page on Confluence instance 'cloud' (page 4711): version conflict: the page is"
+                                + " at version 9, not at the expected 7; read it again and apply the change to the current version");
         assertThat(((ConfluenceApiException) thrown).errorKind()).isEqualTo("CONFLICT");
         assertThat(((ConfluenceApiException) thrown).bpmnErrorCode()).isEqualTo("CONFLUENCE_CONFLICT");
         WIREMOCK.verify(0, putRequestedFor(urlPathEqualTo(CLOUD_V2 + "/pages/4711")));
@@ -316,10 +317,15 @@ class ConfluenceActionTest extends WireMockSupport {
 
         assertThat(thrown)
                 .isInstanceOf(ConfluenceApiException.class)
-                .hasMessageStartingWith("confluence-update-page: version conflict (HTTP 409):")
+                .hasMessageStartingWith(
+                        "confluence-update-page on Confluence instance 'cloud' (page 4711): version conflict (HTTP 409):")
                 .hasMessageNotContaining("Secret-Corp");
         assertThat(((ConfluenceApiException) thrown).getHttpStatus()).isEqualTo(409);
         assertThat(((ConfluenceApiException) thrown).getErrorCodes()).containsExactly("CONFLICT");
+        assertThat(thrown.getCause())
+                .isInstanceOf(ConfluenceApiException.class)
+                .extracting(c -> ((ConfluenceApiException) c).getHttpStatus())
+                .isEqualTo(409);
     }
 
     @Test
@@ -897,5 +903,30 @@ class ConfluenceActionTest extends WireMockSupport {
                 .message()
                 .doesNotContain("s3cr3t-value");
         assertThat(WIREMOCK.getAllServeEvents()).isEmpty();
+    }
+
+    @Test
+    void getPageOnCloudWithoutABodyFailsLoudly() {
+        WIREMOCK.stubFor(get(urlPathEqualTo(CLOUD_V2 + "/pages/4711"))
+                .willReturn(okJson("{\"id\":\"4711\",\"status\":\"current\",\"title\":\"T\",\"spaceId\":\"98\","
+                        + "\"version\":{\"number\":1},\"_links\":{\"webui\":\"/spaces/DOC/pages/4711/T\"}}")));
+
+        assertThatThrownBy(() -> run(ConfluenceAction.GET_PAGE, "pageId", "4711"))
+                .isInstanceOf(ConfluenceException.class)
+                .hasMessage("confluence-get-page on Confluence instance 'cloud' (page 4711): Confluence answered the"
+                        + " page without 'body.storage.value'");
+    }
+
+    @Test
+    void getPageOnDataCenterWithoutASpaceKeyFailsLoudly() {
+        WIREMOCK.stubFor(get(urlPathEqualTo(DC + "/content/4711"))
+                .willReturn(okJson("{\"id\":\"4711\",\"type\":\"page\",\"status\":\"current\",\"title\":\"T\","
+                        + "\"version\":{\"number\":1},\"body\":{\"storage\":{\"value\":\"x\"}},"
+                        + "\"_links\":{\"webui\":\"/display/DOC/T\"}}")));
+
+        assertThatThrownBy(() -> run(ConfluenceAction.GET_PAGE, "instance", "dc", "pageId", "4711"))
+                .isInstanceOf(ConfluenceException.class)
+                .hasMessage("confluence-get-page on Confluence instance 'dc' (page 4711): Confluence answered the"
+                        + " page without 'space.key'");
     }
 }

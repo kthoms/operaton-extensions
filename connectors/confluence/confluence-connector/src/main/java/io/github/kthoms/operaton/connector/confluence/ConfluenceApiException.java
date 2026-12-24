@@ -26,7 +26,15 @@ public class ConfluenceApiException extends ConfluenceException {
      * @param retryAfter the wait the service asked for last; may be {@code null}
      */
     public ConfluenceApiException(String message, int httpStatus, List<String> errorCodes, Duration retryAfter) {
-        super(message);
+        this(message, httpStatus, errorCodes, retryAfter, null);
+    }
+
+    /**
+     * @param cause the failure this one is derived from, for example Confluence's own answer; may be {@code null}
+     */
+    public ConfluenceApiException(
+            String message, int httpStatus, List<String> errorCodes, Duration retryAfter, Throwable cause) {
+        super(message, cause);
         this.httpStatus = httpStatus;
         this.errorCodes = List.copyOf(errorCodes);
         this.retryAfter = retryAfter;

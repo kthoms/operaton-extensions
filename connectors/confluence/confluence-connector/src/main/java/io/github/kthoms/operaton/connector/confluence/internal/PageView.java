@@ -30,14 +30,19 @@ final class PageView {
         view.put("status", text(page, "status", "the page"));
         view.put("version", version(page));
         view.put("pageUrl", url(client, page));
-        view.put("body", storageBody(page));
+        String body = storageBody(page);
+        if (body == null) {
+            throw new ConfluenceException("Confluence answered the page without 'body.storage.value'");
+        }
+        view.put("body", body);
         if (client.isCloud()) {
             view.put("spaceId", text(page, "spaceId", "the page"));
             view.put("parentId", page.get("parentId") instanceof String p ? p : null);
         } else {
-            view.put(
-                    "spaceKey",
-                    member(page, "space") instanceof Map<?, ?> s && s.get("key") instanceof String k ? k : null);
+            if (!(member(page, "space") instanceof Map<?, ?> s && s.get("key") instanceof String k)) {
+                throw new ConfluenceException("Confluence answered the page without 'space.key'");
+            }
+            view.put("spaceKey", k);
             view.put("parentId", parentId(page));
         }
         return view;
