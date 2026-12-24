@@ -12,6 +12,7 @@ import java.net.Socket;
 import java.net.SocketAddress;
 import java.net.SocketException;
 import java.nio.channels.SocketChannel;
+import java.util.function.Consumer;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 import javax.net.ssl.HandshakeCompletedListener;
@@ -39,7 +40,11 @@ final class ResumingSslSocket extends SSLSocket {
     private final Socket plain;
     private SSLSocket tls;
 
-    ResumingSslSocket(SSLSocketFactory factory, Supplier<String> controlHost, IntSupplier controlPort) {
+    ResumingSslSocket(
+            SSLSocketFactory factory,
+            Supplier<String> controlHost,
+            IntSupplier controlPort,
+            Consumer<Socket> rawSockets) {
         this.factory = factory;
         this.controlHost = controlHost;
         this.controlPort = controlPort;
@@ -53,6 +58,8 @@ final class ResumingSslSocket extends SSLSocket {
                 return port > 0 ? port : super.getPort();
             }
         };
+        // reported before connect and handshake: the call deadline closes this raw socket, never the TLS layer
+        rawSockets.accept(plain);
     }
 
     private SSLSocket tls() {

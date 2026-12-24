@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.ftp;
 
+import java.net.ServerSocket;
 import java.net.Socket;
 import java.time.Duration;
 import java.util.Set;
@@ -11,16 +12,28 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
- * The overall time a call may take ({@code call-timeout}). The idle limit {@code operation-timeout} restarts with
- * every byte, so a server that trickles one byte per interval could hold a call (and an engine thread) forever;
- * this deadline does not restart. One watchdog task is scheduled per session on one shared daemon thread and is
- * cancelled when the session closes, so nothing accumulates per call. At the deadline the connections of the
- * session (control and data) are closed, which fails the blocked read, and the session is marked expired.
+ * The overall time a call may take ({@code call-timeout}), covering the connection attempts (retries included), the
+ * login and the transfer. The idle limit {@code operation-timeout} restarts with every byte, so a server that
+ * trickles one byte per interval could hold a call (and an engine thread) forever; this deadline does not restart.
+ *
+ * <p>One watchdog task per deadline runs on one shared daemon thread (a daemon thread does not keep the JVM alive; it
+ * holds the class loader of the connector until the JVM ends, as any static thread does) and is cancelled when the
+ * deadline is cancelled, so nothing accumulates per call. At the deadline the <em>raw TCP sockets</em> that were
+ * reported to it (control and data connections, also while a TLS handshake is still running) are closed, which fails
+ * a blocked read or write at once. The TLS layer is never closed from the watchdog: its {@code close} waits for the
+ * peer and for the write lock and could hold the shared thread, and with it the deadlines of every other call. A
+ * failure while closing a socket is logged and does not stop the others.
+ *
+ * <p>A deadline can be shared by several sessions of one unit of work (the inbound poller bounds a whole poll with
+ * one); whoever creates it cancels it.
  */
-final class CallDeadline {
+public final class CallDeadline {
 
+    private static final Logger LOG = LoggerFactory.getLogger(CallDeadline.class);
     private static final ScheduledThreadPoolExecutor SCHEDULER = scheduler();
 
     private static ScheduledThreadPoolExecutor scheduler() {
@@ -34,53 +47,108 @@ final class CallDeadline {
     }
 
     private final Duration limit;
-    private final Set<Socket> dataSockets = ConcurrentHashMap.newKeySet();
+    private final long endNanos;
+    private final Set<Socket> sockets = ConcurrentHashMap.newKeySet();
+    private final Set<ServerSocket> listeners = ConcurrentHashMap.newKeySet();
     private final ScheduledFuture<?> task;
     private volatile boolean expired;
 
-    /** @param abort closes the control connection; runs on the watchdog thread at the deadline */
-    CallDeadline(Duration limit, Runnable abort) {
+    /** Starts the clock: the call has {@code limit} from now on. */
+    public CallDeadline(Duration limit) {
         this.limit = limit;
-        this.task = SCHEDULER.schedule(
-                () -> {
-                    expired = true;
-                    abort.run();
-                    closeDataSockets();
-                },
-                limit.toMillis(),
-                TimeUnit.MILLISECONDS);
+        this.endNanos = System.nanoTime() + limit.toNanos();
+        this.task = SCHEDULER.schedule(this::expire, limit.toNanos(), TimeUnit.NANOSECONDS);
     }
 
-    Duration limit() {
+    /** The limit this deadline was created with. */
+    public Duration limit() {
         return limit;
     }
 
-    boolean expired() {
+    /** Whether the deadline has passed; the connections were closed. */
+    public boolean expired() {
         return expired;
     }
 
-    /** Remembers a data connection so that the deadline can close it; closed at once if the deadline has passed. */
-    void track(Socket socket) {
-        dataSockets.add(socket);
+    /** Expires the deadline now (tests). */
+    void expireNowForTest() {
+        expire();
+    }
+
+    /** Whether the watchdog was cancelled (the work ended in time). */
+    boolean cancelled() {
+        return task.isCancelled();
+    }
+
+    /** The time left, zero when the deadline has passed. */
+    Duration remaining() {
+        return expired ? Duration.ZERO : Duration.ofNanos(Math.max(0, endNanos - System.nanoTime()));
+    }
+
+    /** Stops the watchdog: the work finished in time. */
+    public void cancel() {
+        task.cancel(false);
+        sockets.clear();
+        listeners.clear();
+    }
+
+    /**
+     * Reports a raw TCP socket that the deadline must close; closed at once if the deadline has passed. A socket that
+     * a TLS layer sits on is reported with its raw socket, never the TLS one.
+     */
+    void track(Socket raw) {
+        if (raw == null) {
+            return;
+        }
+        sockets.removeIf(Socket::isClosed);
+        sockets.add(raw);
         if (expired) {
-            closeDataSockets();
+            closeAll();
         }
     }
 
-    private void closeDataSockets() {
-        for (Socket socket : dataSockets) {
+    /**
+     * Reports the listening socket of an active-mode data connection: a server that never connects back must not hold
+     * the call past the deadline either.
+     */
+    void track(ServerSocket listener) {
+        listeners.removeIf(ServerSocket::isClosed);
+        listeners.add(listener);
+        if (expired) {
+            closeAll();
+        }
+    }
+
+    private void expire() {
+        try {
+            expired = true;
+            closeAll();
+        } catch (Throwable t) {
+            // never let the shared thread die or stay silent about a failed abort
+            LOG.warn(
+                    "The call deadline could not close every connection ({})",
+                    t.getClass().getName());
+        }
+    }
+
+    private void closeAll() {
+        for (ServerSocket listener : listeners) {
             try {
-                socket.close();
-            } catch (java.io.IOException e) {
-                // the connection is being torn down on purpose; nothing is left to report
-                dataSockets.remove(socket);
+                listener.close();
+            } catch (Throwable t) {
+                LOG.warn(
+                        "The call deadline could not close a listening socket ({})",
+                        t.getClass().getName());
             }
         }
-    }
-
-    /** Called when the session closes: the watchdog is not needed any more. */
-    void cancel() {
-        task.cancel(false);
-        dataSockets.clear();
+        for (Socket socket : sockets) {
+            try {
+                socket.close();
+            } catch (Throwable t) {
+                LOG.warn(
+                        "The call deadline could not close a connection ({})",
+                        t.getClass().getName());
+            }
+        }
     }
 }

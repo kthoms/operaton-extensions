@@ -110,18 +110,25 @@ public final class FtpSession implements AutoCloseable {
     private Boolean mlsx;
     private volatile boolean unusable;
     private final CallDeadline deadline;
+    private final boolean ownsDeadline;
 
-    FtpSession(FtpServer server, FTPClient client, DataChannel channel, CallDeadline deadline) {
+    FtpSession(FtpServer server, FTPClient client, DataChannel channel, CallDeadline deadline, boolean ownsDeadline) {
         this.server = server;
         this.client = client;
         this.channel = channel;
         // the whole call, not only the idle time between two bytes: see CallDeadline
         this.deadline = deadline;
+        this.ownsDeadline = ownsDeadline;
     }
 
     private FtpConnectorException expired(String base) {
         return new FtpConnectorException(base + ": the call exceeded the call-timeout of " + deadline.limit()
                 + " and its connection was closed");
+    }
+
+    /** The deadline of the call this session belongs to. */
+    CallDeadline deadline() {
+        return deadline;
     }
 
     /** The server this session is connected to. */
@@ -618,9 +625,12 @@ public final class FtpSession implements AutoCloseable {
     /** Ends the connection. Never throws: see the class description. */
     @Override
     public void close() {
-        deadline.cancel();
+        if (ownsDeadline) {
+            deadline.cancel();
+        }
         try {
-            if (client.isConnected() && !unusable) {
+            // no QUIT on a connection the deadline closed
+            if (client.isConnected() && !unusable && !deadline.expired()) {
                 client.logout();
             }
         } catch (IOException | RuntimeException e) {
@@ -634,10 +644,14 @@ public final class FtpSession implements AutoCloseable {
                     client.disconnect();
                 }
             } catch (IOException | RuntimeException e) {
-                LOG.warn(
-                        "Could not close the connection to FTP server '{}' cleanly ({}); the operation itself completed",
-                        server.name(),
-                        FtpServer.describe(e));
+                if (deadline.expired()) {
+                    LOG.debug("The connection to FTP server '{}' was closed by the call deadline", server.name(), e);
+                } else {
+                    LOG.warn(
+                            "Could not close the connection to FTP server '{}' cleanly ({}); the operation itself completed",
+                            server.name(),
+                            FtpServer.describe(e));
+                }
             }
         }
     }

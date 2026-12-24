@@ -7,27 +7,23 @@ package io.github.kthoms.operaton.connector.ftp;
 import java.io.IOException;
 import java.io.Reader;
 import java.net.Socket;
-import java.util.function.Consumer;
 import org.apache.commons.net.ftp.FTPClient;
 
 /** An {@link FTPClient} without encryption. */
 class PlainFtpClient extends FTPClient implements DataChannel {
 
-    private volatile Consumer<Socket> dataSockets = socket -> {};
+    private volatile CallDeadline deadline;
 
     @Override
-    public void trackDataSockets(Consumer<Socket> listener) {
-        dataSockets = listener;
+    public void trackWith(CallDeadline deadline) {
+        this.deadline = deadline;
+        setServerSocketFactory(new TrackingServerSockets(deadline));
     }
 
-    @Override
-    public void closeControlConnection() {
-        try {
-            if (_socket_ != null) {
-                _socket_.close();
-            }
-        } catch (IOException e) {
-            // the connection is being torn down on purpose; the blocked read fails either way
+    private void track(Socket socket) {
+        CallDeadline current = deadline;
+        if (current != null) {
+            current.track(socket);
         }
     }
 
@@ -35,7 +31,7 @@ class PlainFtpClient extends FTPClient implements DataChannel {
     protected Socket _openDataConnection_(String command, String argument) throws IOException {
         Socket socket = super._openDataConnection_(command, argument);
         if (socket != null) {
-            dataSockets.accept(socket);
+            track(socket);
         }
         return socket;
     }
@@ -43,6 +39,7 @@ class PlainFtpClient extends FTPClient implements DataChannel {
     @Override
     protected void _connectAction_(Reader socketIsReader) throws IOException {
         // the welcome message is read in here: the limits apply from the first byte
+        track(_socket_);
         super._connectAction_(
                 socketIsReader != null
                         ? BoundedControlReader.bound(socketIsReader)

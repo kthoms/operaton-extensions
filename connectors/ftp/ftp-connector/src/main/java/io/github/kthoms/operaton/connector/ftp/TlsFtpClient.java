@@ -8,7 +8,7 @@ import java.io.IOException;
 import java.io.Reader;
 import java.net.Socket;
 import java.security.GeneralSecurityException;
-import java.util.function.Consumer;
+import javax.net.ssl.SSLSocket;
 import javax.net.ssl.TrustManager;
 import org.apache.commons.net.ftp.FTPSClient;
 
@@ -18,8 +18,11 @@ import org.apache.commons.net.ftp.FTPSClient;
  */
 class TlsFtpClient extends FTPSClient implements DataChannel {
 
+    private final javax.net.ssl.SSLContext context;
+
     private TlsFtpClient(boolean implicit, javax.net.ssl.SSLContext context) {
         super(implicit, context);
+        this.context = context;
     }
 
     /**
@@ -32,41 +35,66 @@ class TlsFtpClient extends FTPSClient implements DataChannel {
         TlsFtpClient[] holder = new TlsFtpClient[1];
         TlsFtpClient client = new TlsFtpClient(
                 implicit,
-                TlsSessionReuse.context(trustManager, host, () -> holder[0] == null ? 0 : holder[0].getRemotePort()));
+                TlsSessionReuse.context(
+                        trustManager, host, () -> holder[0] == null ? 0 : holder[0].getRemotePort(), raw -> {
+                            CallDeadline current = holder[0].deadline;
+                            if (current != null) {
+                                current.track(raw);
+                            }
+                        }));
         holder[0] = client;
         return client;
     }
 
-    private volatile Consumer<Socket> dataSockets = socket -> {};
+    private volatile CallDeadline deadline;
 
     @Override
-    public void trackDataSockets(Consumer<Socket> listener) {
-        dataSockets = listener;
+    public void trackWith(CallDeadline deadline) {
+        this.deadline = deadline;
+        setServerSocketFactory(new TrackingServerSockets(deadline));
+    }
+
+    /**
+     * Commons Net replaces the server socket factory when it sets up TLS: its factory hands out TLS server sockets,
+     * whose accepted sockets cannot be closed below the TLS layer. Active-mode data connections are listened for on a
+     * plain tracked server socket instead, and TLS (client mode, as for every FTPS data connection) is put on the
+     * accepted socket here.
+     */
+    private void installActiveModeTracking(boolean protectedData) {
+        CallDeadline current = deadline;
+        if (current != null) {
+            setServerSocketFactory(
+                    protectedData
+                            ? new TrackingServerSockets(
+                                    current,
+                                    raw -> context.getSocketFactory()
+                                            .createSocket(raw, _hostname_, raw.getPort(), true))
+                            : new TrackingServerSockets(current));
+        }
     }
 
     @Override
-    public void closeControlConnection() {
-        try {
-            if (_socket_ != null) {
-                _socket_.close();
+    public void execPROT(String level) throws IOException {
+        // PROT sets the server socket factory again, to Commons Net's TLS one: put ours back afterwards
+        super.execPROT(level);
+        installActiveModeTracking("P".equals(level));
+    }
+
+    /** Reports a socket only while it is the raw TCP socket: the TLS layer must never be closed by the deadline. */
+    private void trackRaw(Socket socket) {
+        if (!(socket instanceof SSLSocket)) {
+            CallDeadline current = deadline;
+            if (current != null) {
+                current.track(socket);
             }
-        } catch (IOException e) {
-            // the connection is being torn down on purpose; the blocked read fails either way
         }
-    }
-
-    @Override
-    protected Socket _openDataConnection_(String command, String argument) throws IOException {
-        Socket socket = super._openDataConnection_(command, argument);
-        if (socket != null) {
-            dataSockets.accept(socket);
-        }
-        return socket;
     }
 
     @Override
     protected void _connectAction_(Reader socketIsReader) throws IOException {
-        // the welcome message is read in here: the limits apply from the first byte
+        // the welcome message is read in here: the limits apply from the first byte; with implicit TLS the socket is
+        // the TLS one by now and was reported by sslNegotiation
+        trackRaw(_socket_);
         super._connectAction_(
                 socketIsReader != null
                         ? BoundedControlReader.bound(socketIsReader)
@@ -75,7 +103,10 @@ class TlsFtpClient extends FTPSClient implements DataChannel {
 
     @Override
     protected void sslNegotiation() throws IOException {
+        // the raw socket, before the TLS layer replaces it: the deadline reaches it during the handshake too
+        trackRaw(_socket_);
         super.sslNegotiation();
+        installActiveModeTracking(false);
         // the negotiation replaces the control streams
         _controlInput_ = BoundedControlReader.over(_socket_, getControlEncoding());
     }

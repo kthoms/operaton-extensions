@@ -109,13 +109,41 @@ public final class FtpServer implements AutoCloseable {
      * @throws FtpConnectorException when the server cannot be reached or refuses the credentials
      */
     public FtpSession open() {
+        // one deadline for the whole call, retries included; the session cancels it when it closes
+        CallDeadline deadline = new CallDeadline(config.getCallTimeout());
+        try {
+            return open(deadline, true);
+        } catch (RuntimeException e) {
+            deadline.cancel();
+            throw e;
+        }
+    }
+
+    /**
+     * Like {@link #open()}, but the call is bounded by {@code deadline}, which the caller created (and cancels): a
+     * unit of work with several sessions, such as one poll of the inbound poller, shares one. Nothing is retried
+     * once it has passed.
+     */
+    public FtpSession open(CallDeadline deadline) {
+        return open(Objects.requireNonNull(deadline, "deadline"), false);
+    }
+
+    private FtpConnectorException expiredWhileConnecting(CallDeadline deadline) {
+        return new Permanent("Cannot connect to FTP server '" + name + "' (" + target()
+                + "): the call exceeded the call-timeout of " + deadline.limit() + " and its connection was closed");
+    }
+
+    private FtpSession open(CallDeadline deadline, boolean ownsDeadline) {
         if (closed) {
             throw new FtpConnectorException("FTP server '" + name + "' is closed");
         }
         FtpConnectorException last = null;
         for (int attempt = 1; attempt <= CONNECT_ATTEMPTS; attempt++) {
+            if (deadline.expired()) {
+                throw expiredWhileConnecting(deadline);
+            }
             try {
-                return connectOnce();
+                return connectOnce(deadline, ownsDeadline);
             } catch (FtpConnectorException e) {
                 if (e instanceof FtpTlsException || e instanceof Permanent) {
                     throw e;
@@ -124,7 +152,10 @@ public final class FtpServer implements AutoCloseable {
                 LOG.debug("Connection attempt {} to FTP server '{}' failed: {}", attempt, name, e.getMessage());
                 if (attempt < CONNECT_ATTEMPTS) {
                     try {
-                        Thread.sleep(RETRY_PAUSE_MILLIS * attempt);
+                        // what is left of the call, no more
+                        Thread.sleep(Math.min(
+                                RETRY_PAUSE_MILLIS * attempt,
+                                deadline.remaining().toMillis()));
                     } catch (InterruptedException interrupted) {
                         Thread.currentThread().interrupt();
                         e.addSuppressed(interrupted);
@@ -136,7 +167,7 @@ public final class FtpServer implements AutoCloseable {
         throw last;
     }
 
-    private FtpSession connectOnce() {
+    private FtpSession connectOnce(CallDeadline deadline, boolean ownsDeadline) {
         String target = target();
         FTPClient client;
         DataChannel channel;
@@ -159,9 +190,8 @@ public final class FtpServer implements AutoCloseable {
                             + e.getClass().getSimpleName(),
                     e);
         }
-        // the call deadline starts with the connection: a login reply that trickles in is bounded too
-        CallDeadline deadline = new CallDeadline(config.getCallTimeout(), channel::closeControlConnection);
-        channel.trackDataSockets(deadline::track);
+        // every raw socket of this attempt is reported to the call deadline as soon as it exists
+        channel.trackWith(deadline);
         try {
             configure(client);
             client.connect(config.getHost(), config.effectivePort());
@@ -188,16 +218,13 @@ public final class FtpServer implements AutoCloseable {
                 client.enterLocalActiveMode();
             }
             LOG.debug("Connected to FTP server '{}' ({})", name, target);
-            return new FtpSession(this, client, channel, deadline);
+            return new FtpSession(this, client, channel, deadline, ownsDeadline);
         } catch (IOException | RuntimeException e) {
             boolean expired = deadline.expired();
-            deadline.cancel();
             disconnectQuietly(client, e);
             if (expired) {
                 // not retried: the time of the call is used up
-                throw new Permanent("Cannot connect to FTP server '" + name + "' (" + target
-                        + "): the call exceeded the call-timeout of " + deadline.limit()
-                        + " and its connection was closed");
+                throw expiredWhileConnecting(deadline);
             }
             throw connectFailure(target, client.getReplyCode(), e);
         }

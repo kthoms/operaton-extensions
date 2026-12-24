@@ -9,6 +9,7 @@ import java.net.InetAddress;
 import java.net.Socket;
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
+import java.util.function.Consumer;
 import java.util.function.IntSupplier;
 import javax.net.ssl.KeyManager;
 import javax.net.ssl.SSLContext;
@@ -43,16 +44,20 @@ final class TlsSessionReuse {
      * @param controlHost the host name the client connected to
      * @param controlPort the port of the control connection of the client that uses the context
      */
-    static SSLContext context(TrustManager trustManager, String controlHost, IntSupplier controlPort)
+    static SSLContext context(
+            TrustManager trustManager, String controlHost, IntSupplier controlPort, Consumer<Socket> rawSockets)
             throws GeneralSecurityException {
         SSLContext delegate = SSLContext.getInstance("TLS");
         delegate.init(null, new TrustManager[] {trustManager}, new SecureRandom());
-        return new Context(delegate, controlHost, controlPort);
+        return new Context(delegate, controlHost, controlPort, rawSockets);
     }
 
     private static final class Context extends SSLContext {
-        Context(SSLContext delegate, String controlHost, IntSupplier controlPort) {
-            super(new Spi(delegate, controlHost, controlPort), delegate.getProvider(), delegate.getProtocol());
+        Context(SSLContext delegate, String controlHost, IntSupplier controlPort, Consumer<Socket> rawSockets) {
+            super(
+                    new Spi(delegate, controlHost, controlPort, rawSockets),
+                    delegate.getProvider(),
+                    delegate.getProtocol());
         }
     }
 
@@ -60,13 +65,15 @@ final class TlsSessionReuse {
         private final SSLContext delegate;
         private final String controlHost;
         private final IntSupplier controlPort;
+        private final Consumer<Socket> rawSockets;
         private final SSLSocketFactory factory;
 
-        Spi(SSLContext delegate, String controlHost, IntSupplier controlPort) {
+        Spi(SSLContext delegate, String controlHost, IntSupplier controlPort, Consumer<Socket> rawSockets) {
             this.delegate = delegate;
             this.controlHost = controlHost;
             this.controlPort = controlPort;
-            this.factory = new Factory(delegate.getSocketFactory(), controlHost, controlPort);
+            this.rawSockets = rawSockets;
+            this.factory = new Factory(delegate.getSocketFactory(), controlHost, controlPort, rawSockets);
         }
 
         @Override
@@ -124,17 +131,20 @@ final class TlsSessionReuse {
         private final SSLSocketFactory delegate;
         private final String controlHost;
         private final IntSupplier controlPort;
+        private final Consumer<Socket> rawSockets;
         private volatile String lastHost;
 
-        Factory(SSLSocketFactory delegate, String controlHost, IntSupplier controlPort) {
+        Factory(SSLSocketFactory delegate, String controlHost, IntSupplier controlPort, Consumer<Socket> rawSockets) {
             this.delegate = delegate;
             this.controlHost = controlHost;
             this.controlPort = controlPort;
+            this.rawSockets = rawSockets;
         }
 
         @Override
         public Socket createSocket() {
-            return new ResumingSslSocket(delegate, () -> lastHost != null ? lastHost : controlHost, controlPort);
+            return new ResumingSslSocket(
+                    delegate, () -> lastHost != null ? lastHost : controlHost, controlPort, rawSockets);
         }
 
         @Override

@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.ftp.inbound;
 
+import io.github.kthoms.operaton.connector.ftp.CallDeadline;
 import io.github.kthoms.operaton.connector.ftp.FtpConnectorException;
 import io.github.kthoms.operaton.connector.ftp.FtpResults.Entry;
 import io.github.kthoms.operaton.connector.ftp.FtpResults.EntryType;
@@ -258,15 +259,27 @@ public final class FtpInboundPoller implements AutoCloseable {
      */
     private final class Link implements AutoCloseable {
         private FtpSession current;
+        // one deadline for the whole poll (call-timeout of the server), shared by every connection of the poll: a
+        // server that trickles cannot hold the poller for call-timeout per file
+        private final CallDeadline deadline = new CallDeadline(server.config().getCallTimeout());
+
+        boolean expired() {
+            return deadline.expired();
+        }
 
         private FtpSession session() {
+            if (deadline.expired()) {
+                throw new FtpConnectorException(
+                        "FTP server '" + server.name() + "': the poll exceeded the call-timeout of " + deadline.limit()
+                                + " and its connections were closed");
+            }
             if (current != null && !current.isUsable()) {
                 LOG.debug("FTP inbound '{}': the connection cannot be used any more, reconnecting", settings.name());
                 current.close();
                 current = null;
             }
             if (current == null) {
-                current = server.open();
+                current = server.open(deadline);
             }
             return current;
         }
@@ -301,8 +314,12 @@ public final class FtpInboundPoller implements AutoCloseable {
 
         @Override
         public void close() {
-            if (current != null) {
-                current.close();
+            try {
+                if (current != null) {
+                    current.close();
+                }
+            } finally {
+                deadline.cancel();
             }
         }
     }
@@ -350,6 +367,13 @@ public final class FtpInboundPoller implements AutoCloseable {
                 .limit(settings.batchSize())
                 .toList();
         for (Entry entry : ready) {
+            if (session.expired()) {
+                LOG.warn(
+                        "FTP inbound '{}': the poll exceeded the call-timeout of server '{}'; the remaining files wait for the next poll",
+                        settings.name(),
+                        server.name());
+                break;
+            }
             if (handle(session, entry)) {
                 routed++;
             }
@@ -635,6 +659,16 @@ public final class FtpInboundPoller implements AutoCloseable {
     }
 
     private boolean fileFailed(Link session, Entry entry, RuntimeException e) {
+        if (session.expired()) {
+            // the server was too slow for the whole poll: that is not the file's fault and does not count against it
+            LOG.error(
+                    "FTP inbound '{}': handling {} was cut off by the call-timeout of server '{}'; it is tried again in the next poll: {}",
+                    settings.name(),
+                    entry.path(),
+                    server.name(),
+                    e.getMessage());
+            return false;
+        }
         failed.incrementAndGet();
         int count = attempts.merge(entry.path(), 1, Integer::sum);
         LOG.error(

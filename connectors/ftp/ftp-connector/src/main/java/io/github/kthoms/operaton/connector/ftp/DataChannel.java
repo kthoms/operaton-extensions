@@ -6,7 +6,6 @@ package io.github.kthoms.operaton.connector.ftp;
 
 import java.io.IOException;
 import java.net.Socket;
-import java.util.function.Consumer;
 
 /**
  * Gives {@link FtpSession} the data connection of a command: Commons Net keeps that method protected,
@@ -22,9 +21,10 @@ interface DataChannel {
      */
     Socket openData(String command, String argument) throws IOException;
 
-    /** Reports every data connection that is opened, so that the call deadline can close it. */
-    void trackDataSockets(Consumer<Socket> listener);
-
-    /** Closes the control connection from another thread, which fails a read that is blocked on it. */
-    void closeControlConnection();
+    /**
+     * Reports every raw TCP socket of this client, control and data connections (passive, and active with its
+     * listening socket), as soon as it exists (before a TLS handshake) and never a TLS socket, so that the call
+     * deadline can close it without touching the TLS layer.
+     */
+    void trackWith(CallDeadline deadline);
 }
