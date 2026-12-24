@@ -18,7 +18,7 @@
   <packaging>jar</packaging>
 
   <name>Operaton Bridge for Camunda 7 extensions - Verification Keycloak Run</name>
-  <description>Test-only verification of the Camunda 7 bridge: the Camunda Keycloak run starter.</description>
+  <description>Test-only verification of the Camunda 7 bridge: the camunda-platform-7-keycloak-run jar of the Camunda Keycloak identity provider.</description>
   <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/plugins/camunda-bridge</url>
 
   <properties>
@@ -28,6 +28,18 @@
     <maven.javadoc.skip>true</maven.javadoc.skip>
     <maven.source.skip>true</maven.source.skip>
   </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-dependencies</artifactId>
+        <version>${spring-boot.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
 
   <dependencies>
     <dependency>
@@ -39,6 +51,78 @@
       <groupId>org.operaton.bpm</groupId>
       <artifactId>operaton-engine</artifactId>
       <scope>provided</scope>
+    </dependency>
+    <!-- the released Camunda 7 Keycloak identity provider; the foreign engine is excluded (the extension declares it
+         provided, its Spring Boot test starter test scope: neither reaches this module, the exclusions keep it so) -->
+    <dependency>
+      <groupId>org.camunda.bpm.extension</groupId>
+      <artifactId>camunda-platform-7-keycloak-run</artifactId>
+      <version>${camunda-keycloak.version}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>org.camunda.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.camunda.bpm.springboot</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <!-- the jar is the plugin for Camunda 7 Run, which is a Spring Boot application: it ships Spring's HTTP client
+         classes only through the application, so the Spring Boot (4) of such an application is added here -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework</groupId>
+      <artifactId>spring-web</artifactId>
+    </dependency>
+    <!-- the Spring Boot 4 application of KeycloakRunStarterVerificationTest: Operaton's starter, the bridge starter and a
+         datasource; the run jar's auto-configuration is picked up from its AutoConfiguration.imports -->
+    <dependency>
+      <groupId>io.github.kthoms.operaton.plugin.camunda-bridge</groupId>
+      <artifactId>camunda-bridge-plugin-spring-boot-starter</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.operaton.bpm.springboot</groupId>
+      <artifactId>operaton-bpm-spring-boot-starter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-jdbc</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.slf4j</groupId>
+      <artifactId>slf4j-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>ch.qos.logback</groupId>
+      <artifactId>logback-classic</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.h2database</groupId>
+      <artifactId>h2</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-junit-jupiter</artifactId>
+      <scope>test</scope>
+      <exclusions>
+        <!-- docker-java-api pins jackson-annotations 2.20, older than the engine's databind (the FEEL engine fails with
+             NoClassDefFoundError JsonSerializeAs): the engine's own annotations line must win, per Operaton minor -->
+        <exclusion>
+          <groupId>com.fasterxml.jackson.core</groupId>
+          <artifactId>jackson-annotations</artifactId>
+        </exclusion>
+      </exclusions>
     </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>

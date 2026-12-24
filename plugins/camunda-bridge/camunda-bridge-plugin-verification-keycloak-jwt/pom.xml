@@ -29,6 +29,18 @@
     <maven.source.skip>true</maven.source.skip>
   </properties>
 
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-dependencies</artifactId>
+        <version>${spring-boot.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
   <dependencies>
     <dependency>
       <groupId>io.github.kthoms.operaton.plugin.camunda-bridge</groupId>
@@ -39,6 +51,30 @@
       <groupId>org.operaton.bpm</groupId>
       <artifactId>operaton-engine</artifactId>
       <scope>provided</scope>
+    </dependency>
+    <!-- the released Camunda 7 Keycloak JWT filter; the foreign engine is excluded (the extension declares it provided).
+         It also declares camunda-webapp-jakarta, the Spring Boot OAuth2 resource server and the servlet API provided:
+         the first is what the bridge does not mirror, the test depends on none of them -->
+    <dependency>
+      <groupId>org.camunda.bpm.extension</groupId>
+      <artifactId>camunda-platform-7-keycloak-jwt</artifactId>
+      <version>${camunda-keycloak.version}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>org.camunda.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.camunda.bpm.springboot</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <!-- the servlet API the filter's interfaces need, so that loading it fails on the missing webapp class and not on this -->
+    <dependency>
+      <groupId>jakarta.servlet</groupId>
+      <artifactId>jakarta.servlet-api</artifactId>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>
