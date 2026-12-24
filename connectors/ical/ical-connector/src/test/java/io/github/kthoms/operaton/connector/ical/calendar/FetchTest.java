@@ -338,6 +338,69 @@ class FetchTest {
                         .doesNotContain("secret detail"));
     }
 
+    private static final String Z16 = "0".repeat(16);
+    private static final String Z20 = "0".repeat(20);
+
+    private static java.net.InetAddress v6(String hex) throws java.net.UnknownHostException {
+        // raw bytes, because getByName turns a mapped address into an IPv4 one and hides the case
+        byte[] bytes = new byte[16];
+        for (int i = 0; i < 16; i++) {
+            bytes[i] = (byte) Integer.parseInt(hex.substring(2 * i, 2 * i + 2), 16);
+        }
+        return java.net.Inet6Address.getByAddress(null, bytes, -1);
+    }
+
+    @Test
+    void ipv6FormsThatEmbedAnInternalIpv4AddressAreRefusedAndPublicOnesPass() throws Exception {
+        String[] internal = {
+            "00000000000000000000ffff7f000001", // ::ffff:127.0.0.1
+            "00000000000000000000ffffa9fea9fe", // ::ffff:169.254.169.254
+            "00000000000000000000ffff0a000001", // ::ffff:10.0.0.1
+            "0000000000000000000000007f000001", // ::127.0.0.1 (IPv4-compatible)
+            "0000000000000000000000000a000001", // ::10.0.0.1
+            "0064ff9b" + Z16 + "a9fea9fe", // 64:ff9b::169.254.169.254
+            "0064ff9b" + Z16 + "c0a80001", // 64:ff9b::192.168.0.1
+            "2002c0a80001" + Z20, // 2002:c0a8:1:: (6to4 of 192.168.0.1)
+            "2002a9fea9fe" + Z20, // 6to4 of 169.254.169.254
+            "00000000000000000000000000000001", // ::1
+            "00000000000000000000000000000000", // ::
+            "fe800000000000000000000000000001", // fe80::1
+            "febf0000000000000000000000000001", // febf::1 (fe80::/10 upper end)
+            "ff020000000000000000000000000001", // ff02::1
+            "fc000000000000000000000000000001", // fc00::1
+            "fd000000000000000000000000000001", // fd00::1
+        };
+        for (String hex : internal) {
+            HostPolicy policy =
+                    new HostPolicy(List.of("*.cal.example.org"), false, host -> new java.net.InetAddress[] {v6(hex)});
+            java.net.URI uri = policy.require("https://a.cal.example.org/t.ics");
+
+            assertThatThrownBy(() -> policy.requireRoutable(uri))
+                    .as(hex)
+                    .isInstanceOf(IcalOperationException.class)
+                    .hasMessageContaining("internal address");
+        }
+        String[] publicOnes = {
+            "00000000000000000000ffff5db8d822", // ::ffff:93.184.216.34
+            "0064ff9b" + Z16 + "5db8d822", // 64:ff9b::93.184.216.34
+            "20025db8d822" + Z20, // 6to4 of 93.184.216.34
+            "26062800022000010000000000000001", // 2606:2800:220:1::1
+        };
+        for (String hex : publicOnes) {
+            HostPolicy policy = new HostPolicy(
+                    List.of("calendar.example.com"), false, host -> new java.net.InetAddress[] {v6(hex)});
+            policy.requireRoutable(policy.require("https://calendar.example.com/t.ics"));
+        }
+    }
+
+    @Test
+    void c1ControlCharactersAreRemovedFromTextTakenFromProcessData() {
+        assertThat(HostPolicy.clean("a\u0085b\u009fc")).isEqualTo("a?b?c");
+        assertThat(io.github.kthoms.operaton.connector.ical.internal.Values.printable("a\u0085b\u007fc"))
+                .isEqualTo("a?b?c");
+        assertThat(CalendarReader.label("u\u0085id")).isEqualTo("u?id");
+    }
+
     @Test
     void aWebcalUrlIsReadAsHttps() {
         HostPolicy policy = new HostPolicy(List.of("calendar.example.com"), false);

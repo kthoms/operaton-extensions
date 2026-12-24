@@ -18,7 +18,7 @@ public final class Values {
      * process data cannot flood a log line or an incident message.
      */
     public static String printable(Object value) {
-        String text = String.valueOf(value).replaceAll("\\p{Cntrl}", "?");
+        String text = String.valueOf(value).replaceAll("\\p{Cc}", "?");
         return text.length() <= 40 ? text : text.substring(0, 37) + "...";
     }
 

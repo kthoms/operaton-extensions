@@ -249,7 +249,31 @@ class ExpandTest {
         assertThatThrownBy(() -> limited.expand(
                         bytes(ics), Instant.parse("2026-03-02T00:00:00Z"), Instant.parse("2026-05-01T00:00:00Z"), UTC))
                 .isInstanceOf(IcalOperationException.class)
-                .hasMessageContaining("characters of summary and location text (maxDocumentBytes)");
+                .hasMessageContaining("characters of text (maxDocumentBytes)");
+    }
+
+    @Test
+    void aHugeUidRepeatedInEveryOccurrenceIsBoundedToo() {
+        String uid = "U".repeat(100_000);
+        String ics = calendar(
+                lines(event(uid, "DTSTART:20260302T090000Z", "DTEND:20260302T093000Z", "RRULE:FREQ=DAILY;COUNT=60")));
+        Settings d = Settings.defaults();
+        IcalService limited = new IcalService(new Settings(
+                2_000_000L,
+                d.maxEvents(),
+                d.maxOccurrences(),
+                d.maxWindowDays(),
+                d.connectTimeout(),
+                d.requestTimeout(),
+                d.allowedHosts(),
+                d.allowInsecureHttp(),
+                d.stringVariableLimit(),
+                d.prodId()));
+
+        assertThatThrownBy(() -> limited.expand(
+                        bytes(ics), Instant.parse("2026-03-02T00:00:00Z"), Instant.parse("2026-05-01T00:00:00Z"), UTC))
+                .isInstanceOf(IcalOperationException.class)
+                .hasMessageContaining("characters of text (maxDocumentBytes)");
     }
 
     @Test

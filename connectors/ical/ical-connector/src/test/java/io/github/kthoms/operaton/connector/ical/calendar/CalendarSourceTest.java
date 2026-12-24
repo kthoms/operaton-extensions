@@ -241,8 +241,11 @@ class CalendarSourceTest {
         assertThatThrownBy(() -> CalendarSource.Auth.parse("foo-secret"))
                 .isInstanceOf(IcalOperationException.class)
                 .satisfies(e -> assertThat(e.getCause()).isNotNull())
-                .satisfies(e -> assertThat(org.apache.commons.lang3.exception.ExceptionUtils.getStackTrace(e))
-                        .doesNotContain("foo-secret"));
+                .satisfies(e -> assertThat(org.apache.commons.lang3.exception.ExceptionUtils.getStackTrace(e)
+                                .toLowerCase(java.util.Locale.ROOT))
+                        .doesNotContain("foo-secret")
+                        .doesNotContain("foo"))
+                .satisfies(e -> assertThat(e.getCause()).isInstanceOf(IcalOperationException.LibraryFailure.class));
     }
 
     @Test

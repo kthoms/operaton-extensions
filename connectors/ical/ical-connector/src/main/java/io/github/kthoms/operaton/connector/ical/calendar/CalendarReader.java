@@ -358,7 +358,7 @@ final class CalendarReader {
 
     /** A UID for messages: cut, so that a hostile calendar cannot flood a log line or an incident message. */
     static String label(String uid) {
-        String clean = uid.chars().anyMatch(Character::isISOControl) ? uid.replaceAll("\\p{Cntrl}", "?") : uid;
+        String clean = uid.chars().anyMatch(Character::isISOControl) ? uid.replaceAll("\\p{Cc}", "?") : uid;
         return clean.length() <= 80 ? clean : clean.substring(0, 77) + "...";
     }
 

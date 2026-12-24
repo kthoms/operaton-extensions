@@ -48,7 +48,9 @@ final class HostPolicy {
     /**
      * Refuses a host whose addresses are internal: loopback, link-local (which holds the cloud metadata address
      * 169.254.169.254), site-local, unique-local (fc00::/7), carrier-grade NAT (100.64.0.0/10), "this network",
-     * multicast. A name on the list that a DNS answer points to such an address would otherwise reach services behind
+     * multicast, reserved. An IPv6 address that embeds an IPv4 one (IPv4-mapped, IPv4-compatible, NAT64
+     * {@code 64:ff9b::/96}, 6to4 {@code 2002::/16}) is judged by the IPv4 rules on the embedded address. Other
+     * transition forms (Teredo and the like) are judged as plain IPv6 addresses. A name on the list that a DNS answer points to such an address would otherwise reach services behind
      * the firewall. Exempt is a host that the list names as an IPv4 address or as {@code localhost}, because then
      * calling it is the configured intent. The check resolves the name once; the connection resolves it again, so a
      * DNS answer that changes between the two is not caught (see the README).
@@ -88,21 +90,60 @@ final class HostPolicy {
         return false;
     }
 
+    /**
+     * Whether an address is internal, judged on its raw bytes. An IPv6 address that embeds an IPv4 address (IPv4-mapped
+     * {@code ::ffff:a.b.c.d}, IPv4-compatible {@code ::a.b.c.d}, NAT64 {@code 64:ff9b::/96}, 6to4 {@code 2002::/16})
+     * is judged by the IPv4 rules on the embedded address, so a name cannot reach an internal host through one of
+     * those forms.
+     */
     private static boolean internal(InetAddress address) {
-        if (address.isAnyLocalAddress()
-                || address.isLoopbackAddress()
-                || address.isLinkLocalAddress()
-                || address.isSiteLocalAddress()
-                || address.isMulticastAddress()) {
+        byte[] b = address.getAddress();
+        if (b.length == 4) {
+            return internalV4(b[0] & 0xff, b[1] & 0xff);
+        }
+        boolean zeroPrefix = true;
+        for (int i = 0; i < 10; i++) {
+            zeroPrefix &= b[i] == 0;
+        }
+        int embedded = -1;
+        if (zeroPrefix && (b[10] & 0xff) == 0xff && (b[11] & 0xff) == 0xff) {
+            embedded = 12; // IPv4-mapped
+        } else if (zeroPrefix && b[10] == 0 && b[11] == 0) {
+            if (b[12] == 0 && b[13] == 0 && b[14] == 0 && (b[15] == 0 || b[15] == 1)) {
+                return true; // unspecified and loopback
+            }
+            embedded = 12; // IPv4-compatible
+        } else if (b[0] == 0 && (b[1] & 0xff) == 0x64 && (b[2] & 0xff) == 0xff && (b[3] & 0xff) == 0x9b) {
+            boolean nat64 = true;
+            for (int i = 4; i < 12; i++) {
+                nat64 &= b[i] == 0;
+            }
+            if (nat64) {
+                embedded = 12;
+            }
+        } else if ((b[0] & 0xff) == 0x20 && b[1] == 0x02) {
+            embedded = 2; // 6to4
+        }
+        if (embedded >= 0 && internalV4(b[embedded] & 0xff, b[embedded + 1] & 0xff)) {
             return true;
         }
-        byte[] bytes = address.getAddress();
-        if (bytes.length == 16) {
-            return (bytes[0] & 0xfe) == 0xfc;
-        }
-        int first = bytes[0] & 0xff;
-        int second = bytes[1] & 0xff;
-        return first == 0 || (first == 100 && second >= 64 && second <= 127);
+        int first = b[0] & 0xff;
+        int second = b[1] & 0xff;
+        return first == 0xff // multicast
+                || (first & 0xfe) == 0xfc // unique-local fc00::/7
+                || (first == 0xfe && (second & 0xc0) == 0x80) // link-local fe80::/10
+                || (first == 0xfe && (second & 0xc0) == 0xc0); // site-local fec0::/10 (deprecated)
+    }
+
+    private static boolean internalV4(int first, int second) {
+        return first == 0 // this network
+                || first == 10
+                || first == 127
+                || (first == 169 && second == 254) // link-local, the metadata address
+                || (first == 172 && second >= 16 && second <= 31)
+                || (first == 192 && second == 168)
+                || (first == 100 && second >= 64 && second <= 127) // carrier-grade NAT
+                || first >= 224; // multicast and reserved
     }
 
     /**
@@ -257,7 +298,7 @@ final class HostPolicy {
 
     /** A host for a message: cut and without control characters. */
     static String clean(String host) {
-        String text = host.replaceAll("\\p{Cntrl}", "?");
+        String text = host.replaceAll("\\p{Cc}", "?");
         return text.length() <= 100 ? text : text.substring(0, 97) + "...";
     }
 }

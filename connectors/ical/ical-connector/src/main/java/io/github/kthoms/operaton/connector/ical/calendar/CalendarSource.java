@@ -46,7 +46,9 @@ public final class CalendarSource {
             try {
                 return valueOf(text.trim().toUpperCase(Locale.ROOT));
             } catch (IllegalArgumentException e) {
-                throw new IcalOperationException("The auth of a calendar source must be none, basic or bearer", e);
+                throw new IcalOperationException(
+                        "The auth of a calendar source must be none, basic or bearer",
+                        new IcalOperationException.LibraryFailure(e));
             }
         }
     }
