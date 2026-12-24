@@ -17,7 +17,10 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /** Writing: the envelope is computed, values are escaped and padded, and what is written is read back and checked. */
 class WriteTest {
@@ -312,6 +315,25 @@ class WriteTest {
         assertThatThrownBy(() -> write(interchange))
                 .isInstanceOf(EdiDataException.class)
                 .hasMessageContaining("controlNumber is required");
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidAgencies")
+    void anAgencyThatIsNotANonBlankStringIsRefusedWithItsLocation(Object agency) {
+        Map<String, Object> interchange = model(ORDERS);
+        transaction(interchange).remove("header");
+        transaction(interchange).put("controlNumber", "7");
+        transaction(interchange).put("type", "ORDRSP");
+        transaction(interchange).put("agency", agency);
+        assertThatThrownBy(() -> write(interchange))
+                .isInstanceOf(EdiDataException.class)
+                .hasMessageContaining("transactions[0].agency must be a non-blank string")
+                .message()
+                .doesNotContain("secret-agency");
+    }
+
+    static Stream<Object> invalidAgencies() {
+        return Stream.of(List.of("secret-agency"), "  ", Map.of("a", "secret-agency"), 42);
     }
 
     // ---- round 3: limits

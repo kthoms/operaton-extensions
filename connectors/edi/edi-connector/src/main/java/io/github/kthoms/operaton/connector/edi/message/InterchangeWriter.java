@@ -205,9 +205,9 @@ final class InterchangeWriter {
         if (version.length() < 2) {
             throw new EdiDataException("%s.version must be the directory, such as D96A".formatted(path));
         }
-        Object agency = transaction.get("agency");
+        String agency = text(transaction, "agency", path, false);
         List<Object> identifier =
-                List.of(type, version.substring(0, 1), version.substring(1), agency == null ? "UN" : agency.toString());
+                List.of(type, version.substring(0, 1), version.substring(1), agency == null ? "UN" : agency);
         return Map.of("tag", "UNH", "elements", List.of(reference, identifier));
     }
 
