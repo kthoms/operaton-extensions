@@ -4,9 +4,26 @@
 package org.cibseven.bpm.engine.identity;
 
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.NotImplemented;
+import java.io.InputStream;
 
 public class Picture {
-    protected Picture() {
+    protected byte[] bytes;
+
+    protected String mimeType;
+
+    public Picture(byte[] bytes, String mimeType) {
         throw NotImplemented.of(Picture.class, "<init>");
+    }
+
+    public byte[] getBytes() {
+        throw NotImplemented.of(Picture.class, "getBytes");
+    }
+
+    public InputStream getInputStream() {
+        throw NotImplemented.of(Picture.class, "getInputStream");
+    }
+
+    public String getMimeType() {
+        throw NotImplemented.of(Picture.class, "getMimeType");
     }
 }
