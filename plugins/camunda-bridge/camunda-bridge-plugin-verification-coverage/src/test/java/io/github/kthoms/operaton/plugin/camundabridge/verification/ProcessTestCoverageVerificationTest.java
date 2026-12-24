@@ -192,7 +192,8 @@ class ProcessTestCoverageVerificationTest {
      * The compensation boundary event is counted when the extension's handler overrides the method the engine calls.
      * The relocated jar's {@code CompensationEventCoverageHandler} overrides the six-argument
      * {@code handleEvent}, which Camunda 7.24 (and so the bridge) calls. The 3.0.1 jar's handler overrides the
-     * five-argument variant of Camunda 7.20, which 7.24 does not have and nothing calls: the compensation runs, the
+     * five-argument variant of the Camunda version the extension is compiled against (7.20.0, `camunda.compile.version` in the
+     * root POM of 3.0.1), which 7.24 does not have and nothing calls: the compensation runs, the
      * boundary event is not counted. {@link #compensationHandlerOverridesTheMethodTheEngineCalls} shows the cause.
      */
     @Test

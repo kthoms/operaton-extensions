@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.plugin.camundabridge.verification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Arrays;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -89,8 +90,7 @@ class CoverageStarterTest {
                 "operaton.bpm.job-execution.enabled", "false",
                 "operaton.bpm.auto-deployment-enabled", "false",
                 "operaton.bpm.generic-properties.properties.enforce-history-time-to-live", "false"));
-        String[] arguments =
-                java.util.Arrays.stream(properties).map(p -> "--" + p).toArray(String[]::new);
+        String[] arguments = Arrays.stream(properties).map(p -> "--" + p).toArray(String[]::new);
         return application.run(arguments);
     }
 }
