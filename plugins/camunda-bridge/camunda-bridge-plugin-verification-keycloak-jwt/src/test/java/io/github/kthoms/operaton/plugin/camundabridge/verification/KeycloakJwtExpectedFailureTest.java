@@ -29,23 +29,23 @@ class KeycloakJwtExpectedFailureTest {
     void theCamundaWebappAndRestClassesTheFilterExtendsAreNotOnTheClassPath() {
         assertThatThrownBy(() ->
                         Class.forName("org.camunda.bpm.webapp.impl.security.auth.ContainerBasedAuthenticationFilter"))
-                .isInstanceOf(ClassNotFoundException.class);
+                .isExactlyInstanceOf(ClassNotFoundException.class);
         assertThatThrownBy(() -> Class.forName(
                         "org.camunda.bpm.engine.rest.security.auth.impl.ContainerBasedAuthenticationProvider"))
-                .isInstanceOf(ClassNotFoundException.class);
+                .isExactlyInstanceOf(ClassNotFoundException.class);
     }
 
     @Test
     void filterFailsToLoadForTheMissingWebappSuperclass() {
         assertThatThrownBy(() -> Class.forName(FILTER))
-                .isInstanceOf(NoClassDefFoundError.class)
+                .isExactlyInstanceOf(NoClassDefFoundError.class)
                 .hasMessageContaining("org/camunda/bpm/webapp/impl/security/auth/ContainerBasedAuthenticationFilter");
     }
 
     @Test
     void providerFailsToLoadForTheMissingRestSuperclass() {
         assertThatThrownBy(() -> Class.forName(PROVIDER))
-                .isInstanceOf(NoClassDefFoundError.class)
+                .isExactlyInstanceOf(NoClassDefFoundError.class)
                 .hasMessageContaining(
                         "org/camunda/bpm/engine/rest/security/auth/impl/ContainerBasedAuthenticationProvider");
     }

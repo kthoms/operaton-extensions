@@ -236,7 +236,7 @@ class KeycloakVerificationTest {
                             .createUserQuery()
                             .userId("ada")
                             .singleResult())
-                    .isInstanceOf(org.camunda.bpm.engine.impl.identity.IdentityProviderException.class)
+                    .isExactlyInstanceOf(org.camunda.bpm.engine.impl.identity.IdentityProviderException.class)
                     .hasMessage("Unable to get access token from Keycloak server");
         } finally {
             wrongSecret.close();
@@ -249,7 +249,7 @@ class KeycloakVerificationTest {
         // postProcessEngineBuild of the plugin looks the administrator group up: the first query is the engine's own
         // build
         assertThatThrownBy(() -> buildEngine("not-the-secret", ADMIN_GROUP))
-                .isInstanceOf(org.operaton.bpm.engine.impl.identity.IdentityProviderException.class)
+                .isExactlyInstanceOf(org.operaton.bpm.engine.impl.identity.IdentityProviderException.class)
                 .hasMessage("Unable to get access token from Keycloak server")
                 .hasCauseInstanceOf(org.camunda.bpm.engine.impl.identity.IdentityProviderException.class);
     }
@@ -261,7 +261,7 @@ class KeycloakVerificationTest {
 
         assertThatThrownBy(
                         () -> identityService.createUserQuery().userId("grace").singleResult())
-                .isInstanceOf(org.operaton.bpm.engine.impl.identity.IdentityProviderException.class)
+                .isExactlyInstanceOf(org.operaton.bpm.engine.impl.identity.IdentityProviderException.class)
                 .hasMessage("Unable to query users");
 
         org.camunda.bpm.engine.ProcessEngine foreign =
@@ -270,7 +270,7 @@ class KeycloakVerificationTest {
                         .createGroupQuery()
                         .groupMember("grace")
                         .list())
-                .isInstanceOf(org.camunda.bpm.engine.impl.identity.IdentityProviderException.class)
+                .isExactlyInstanceOf(org.camunda.bpm.engine.impl.identity.IdentityProviderException.class)
                 .hasMessage("Unable to query groups of user grace");
     }
 }

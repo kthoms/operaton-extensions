@@ -227,7 +227,7 @@ class KeycloakRunVerificationTest {
 
         assertThatThrownBy(
                         () -> identityService.createUserQuery().userId("grace").singleResult())
-                .isInstanceOf(org.operaton.bpm.engine.impl.identity.IdentityProviderException.class)
+                .isExactlyInstanceOf(org.operaton.bpm.engine.impl.identity.IdentityProviderException.class)
                 .hasMessage("Unable to query users");
 
         org.camunda.bpm.engine.ProcessEngine foreign =
@@ -236,7 +236,7 @@ class KeycloakRunVerificationTest {
                         .createGroupQuery()
                         .groupMember("grace")
                         .list())
-                .isInstanceOf(org.camunda.bpm.engine.impl.identity.IdentityProviderException.class)
+                .isExactlyInstanceOf(org.camunda.bpm.engine.impl.identity.IdentityProviderException.class)
                 .hasMessage("Unable to query groups of user grace");
     }
 
