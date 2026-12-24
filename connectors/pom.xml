@@ -90,6 +90,9 @@
     <module>e-invoice</module>
     <module>aws-eventbridge</module>
     <module>azure-storage-queue</module>
+    <module>git</module>
+    <module>ftp</module>
+    <module>neo4j</module>
     <module>cassandra</module>
     <!-- extensions:end -->
   </modules>
