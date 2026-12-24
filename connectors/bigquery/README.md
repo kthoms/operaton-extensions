@@ -219,7 +219,7 @@ The tests run against the BigQuery emulator `ghcr.io/goccy/bigquery-emulator:0.6
 ```bash
 cd connectors/bigquery   # the extension's root, with its own Maven Wrapper
 ./mvnw -B verify
-./mvnw -B -pl bigquery-connector,bigquery-connector-spring-boot-starter -am verify -Doperaton.version=2.2.2   # one Operaton minor
+./mvnw -B -pl bigquery-connector,bigquery-connector-spring-boot-starter -am verify -Doperaton.version=2.2.3   # one Operaton minor
 ```
 
 Docker is required: the tests start the BigQuery emulator `ghcr.io/goccy/bigquery-emulator:0.6.6` (Apache-2.0, pinned) with Testcontainers on a random port.
