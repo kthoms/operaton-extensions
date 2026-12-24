@@ -1,0 +1,54 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+  sql:
+    init:
+      mode: always
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      ftp:
+        default-server: partner
+        servers:
+          partner:
+            # FTPS with explicit TLS (the default) and certificate verification against a trust store. The
+            # stand-in server of this example is the vsftpd container of compose.yaml, its throwaway certificate
+            # is in the trust store that DemoSetup writes; a real partner's certificate chain goes into a trust
+            # store of your own (or is signed by a CA the JVM already trusts: leave trust-store out)
+            host: localhost
+            port: 2121
+            username: partner
+            password: partner-demo-pw
+            trust-store: target/demo-ftps/trust.p12
+            trust-store-password: partner-demo-pw
+            # vsftpd resumes TLS 1.2 sessions (see OrderImportApplication); TLS 1.3 tickets are single-use in the JDK
+            tls-protocols: TLSv1.2
+            max-download-bytes: 5242880
+        inbound:
+          orders:
+            server: partner
+            directory: /inbox
+            glob: "orders-*.csv"
+            poll-interval: PT10S
+            stable-polls: 2
+            completion: move
+            processed-directory: /archive
+            failed-directory: /rejected
+            process-definition-key: order-file-import
+            business-key-pattern: "(orders-.*)\\.csv"
+
+# The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
+# Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

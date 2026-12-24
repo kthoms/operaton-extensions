@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_payment_check" targetNamespace="http://operaton.org/extensions/neo4j/example">
+  <bpmn:process id="payment-check" name="Payment fraud check" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="paymentReceived" name="Payment received">
+      <bpmn:outgoing>flowToRecord</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="recordPayment" name="Record payment (once per payment id)">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>neo4j-write</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="query">MERGE (c:Customer {id: $customerId})
+MERGE (m:Merchant {id: $merchantId})
+MERGE (p:Payment {id: $paymentId})
+  ON CREATE SET p.amountCents = $amountCents, p.status = 'RECEIVED'
+MERGE (c)-[:MADE]-&gt;(p)
+MERGE (p)-[:TO]-&gt;(m)</operaton:inputParameter>
+            <operaton:inputParameter name="customerId">${customerId}</operaton:inputParameter>
+            <operaton:inputParameter name="paymentId">${paymentId}</operaton:inputParameter>
+            <operaton:inputParameter name="merchantId">${merchantId}</operaton:inputParameter>
+            <operaton:inputParameter name="amountCents">${amountCents}</operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flowToRecord</bpmn:incoming>
+      <bpmn:outgoing>flowToCount</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="countPayments" name="Count the customer's payments">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>neo4j-value</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="query">MATCH (:Customer {id: $customerId})-[:MADE]-&gt;(p:Payment) RETURN count(p)</operaton:inputParameter>
+            <operaton:inputParameter name="customerId">${customerId}</operaton:inputParameter>
+            <operaton:outputParameter name="paymentCount">${value}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flowToCount</bpmn:incoming>
+      <bpmn:outgoing>flowToLinks</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="findLinks" name="Find links to flagged customers">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>neo4j-query</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="query">MATCH path = (c:Customer {id: $customerId})-[:USES]-&gt;(:Device)&lt;-[:USES]-(f:Customer {flagged: true})
+WHERE c &lt;&gt; f
+RETURN f.id AS flaggedCustomer, path</operaton:inputParameter>
+            <operaton:inputParameter name="customerId">${customerId}</operaton:inputParameter>
+            <operaton:inputParameter name="maxRows">5</operaton:inputParameter>
+            <operaton:inputParameter name="truncate">true</operaton:inputParameter>
+            <operaton:outputParameter name="links">${result}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flowToLinks</bpmn:incoming>
+      <bpmn:outgoing>flowToSuspicious</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="suspicious" name="Suspicious?" default="flowClean">
+      <bpmn:incoming>flowToSuspicious</bpmn:incoming>
+      <bpmn:outgoing>flowSuspicious</bpmn:outgoing>
+      <bpmn:outgoing>flowClean</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="markHeld" name="Mark payment held">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>neo4j-write</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="query">MATCH (p:Payment {id: $paymentId}) SET p.status = $status</operaton:inputParameter>
+            <operaton:inputParameter name="paymentId">${paymentId}</operaton:inputParameter>
+            <operaton:inputParameter name="status">HELD</operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flowSuspicious</bpmn:incoming>
+      <bpmn:outgoing>flowToHeld</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="markApproved" name="Mark payment approved">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>neo4j-write</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="query">MATCH (p:Payment {id: $paymentId}) SET p.status = $status</operaton:inputParameter>
+            <operaton:inputParameter name="paymentId">${paymentId}</operaton:inputParameter>
+            <operaton:inputParameter name="status">APPROVED</operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flowClean</bpmn:incoming>
+      <bpmn:outgoing>flowToApproved</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="paymentHeld" name="Payment held for review">
+      <bpmn:incoming>flowToHeld</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="paymentApproved" name="Payment approved">
+      <bpmn:incoming>flowToApproved</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="flowToRecord" sourceRef="paymentReceived" targetRef="recordPayment"/>
+    <bpmn:sequenceFlow id="flowToCount" sourceRef="recordPayment" targetRef="countPayments"/>
+    <bpmn:sequenceFlow id="flowToLinks" sourceRef="countPayments" targetRef="findLinks"/>
+    <bpmn:sequenceFlow id="flowToSuspicious" sourceRef="findLinks" targetRef="suspicious"/>
+    <bpmn:sequenceFlow id="flowSuspicious" name="more than 3 payments or linked to a flagged customer" sourceRef="suspicious" targetRef="markHeld">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${paymentCount &gt; 3 || !links.isEmpty()}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="flowClean" name="otherwise" sourceRef="suspicious" targetRef="markApproved"/>
+    <bpmn:sequenceFlow id="flowToHeld" sourceRef="markHeld" targetRef="paymentHeld"/>
+    <bpmn:sequenceFlow id="flowToApproved" sourceRef="markApproved" targetRef="paymentApproved"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_payment_check">
+    <bpmndi:BPMNPlane id="Plane_payment_check" bpmnElement="payment-check">
+      <bpmndi:BPMNShape id="paymentReceived_di" bpmnElement="paymentReceived">
+        <dc:Bounds x="152" y="122" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="130" y="165" width="80" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="recordPayment_di" bpmnElement="recordPayment">
+        <dc:Bounds x="240" y="100" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="countPayments_di" bpmnElement="countPayments">
+        <dc:Bounds x="390" y="100" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="findLinks_di" bpmnElement="findLinks">
+        <dc:Bounds x="540" y="100" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="suspicious_di" bpmnElement="suspicious" isMarkerVisible="true">
+        <dc:Bounds x="690" y="115" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="678" y="172" width="74" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="markHeld_di" bpmnElement="markHeld">
+        <dc:Bounds x="800" y="10" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="markApproved_di" bpmnElement="markApproved">
+        <dc:Bounds x="800" y="190" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="paymentHeld_di" bpmnElement="paymentHeld">
+        <dc:Bounds x="962" y="32" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="940" y="75" width="80" height="40"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="paymentApproved_di" bpmnElement="paymentApproved">
+        <dc:Bounds x="962" y="212" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="940" y="255" width="80" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="flowToRecord_di" bpmnElement="flowToRecord">
+        <di:waypoint x="188" y="140"/>
+        <di:waypoint x="240" y="140"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowToCount_di" bpmnElement="flowToCount">
+        <di:waypoint x="340" y="140"/>
+        <di:waypoint x="390" y="140"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowToLinks_di" bpmnElement="flowToLinks">
+        <di:waypoint x="490" y="140"/>
+        <di:waypoint x="540" y="140"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowToSuspicious_di" bpmnElement="flowToSuspicious">
+        <di:waypoint x="640" y="140"/>
+        <di:waypoint x="690" y="140"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowSuspicious_di" bpmnElement="flowSuspicious">
+        <di:waypoint x="715" y="115"/>
+        <di:waypoint x="715" y="50"/>
+        <di:waypoint x="800" y="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="722" y="5" width="70" height="60"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowClean_di" bpmnElement="flowClean">
+        <di:waypoint x="715" y="165"/>
+        <di:waypoint x="715" y="230"/>
+        <di:waypoint x="800" y="230"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="725" y="235" width="60" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowToHeld_di" bpmnElement="flowToHeld">
+        <di:waypoint x="900" y="50"/>
+        <di:waypoint x="962" y="50"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowToApproved_di" bpmnElement="flowToApproved">
+        <di:waypoint x="900" y="230"/>
+        <di:waypoint x="962" y="230"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
