@@ -105,6 +105,22 @@ abstract class AbstractCassandraDelegate implements JavaDelegate {
             throw new CassandraConnectorException("Field 'resultVariable' is required");
         }
 
+        // The names of the target variables are resolved (and checked) before anything is evaluated or sent: a write
+        // to Cassandra cannot be undone, so a bad name expression must fail the task before it, never after it (a
+        // retry of the job would repeat the write).
+        Map<String, String> targets = new LinkedHashMap<>();
+        for (Map.Entry<String, Expression> e : outputFields.entrySet()) {
+            if (e.getValue() == null) {
+                continue;
+            }
+            Object name = eval(e.getValue(), execution);
+            if (name == null || name.toString().isBlank()) {
+                throw new CassandraConnectorException(
+                        "Field '" + e.getKey() + "Variable' evaluated to no variable name; give it a name");
+            }
+            targets.put(e.getKey(), name.toString());
+        }
+
         Map<String, Object> inputs = inputs(execution);
         Map<String, Object> explicit = new LinkedHashMap<>();
         Object map = eval(parameters, execution);
@@ -124,10 +140,8 @@ abstract class AbstractCassandraDelegate implements JavaDelegate {
                         inputs,
                         new CassandraParameters.Lookup(
                                 explicit, name -> hasVariable(execution, name), execution::getVariable));
-        for (Map.Entry<String, Expression> e : outputFields.entrySet()) {
-            if (e.getValue() != null) {
-                execution.setVariable(CassandraParameters.text(eval(e.getValue(), execution)), outputs.get(e.getKey()));
-            }
+        for (Map.Entry<String, String> target : targets.entrySet()) {
+            execution.setVariable(target.getValue(), outputs.get(target.getKey()));
         }
     }
 
@@ -214,9 +228,9 @@ abstract class AbstractCassandraDelegate implements JavaDelegate {
      */
     private static boolean hasVariable(DelegateExecution execution, String name) {
         if (isSensitive(name)) {
-            throw new CassandraConnectorException(
-                    "Marker '" + name + "' is not read from a process variable (its name"
-                            + " contains token, password, secret, url, username or contactpoints); give its value in the 'parameters' field");
+            throw new CassandraConnectorException("Marker '" + name + "' is not read from a process variable (its name"
+                    + " contains token, password, secret, url, username or contactpoints);"
+                    + " give its value in the 'parameters' field");
         }
         return execution.hasVariable(name);
     }
@@ -255,8 +269,7 @@ abstract class AbstractCassandraDelegate implements JavaDelegate {
                     + " pass data through :name markers and 'parameters' instead of building the statement from it");
         }
         // a configured field is passed on even when its expression evaluates to null: the operation then refuses a
-        // field
-        // it does not read, and an empty value where one is required, instead of silently taking a default
+        // field it does not read, and an empty value where one is required, instead of silently taking a default
         inputs.put(name, eval(field, execution));
     }
 

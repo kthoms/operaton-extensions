@@ -235,10 +235,14 @@ its expression evaluates to `null`), and an output variable field for an output 
 delegate. A `:name` marker that is not in the `parameters` field is read from the process variable of the same name
 (`:"Name"` reads the variable `Name`, without the quotes); if there is none the delegate fails.
 
+The names of the output variables are resolved before anything is sent: an `<output>Variable` field that evaluates to
+`null` or blank fails the delegate ("Field '<output>Variable' evaluated to no variable name; give it a name") before the
+statement runs, so a bad name never fails a job after the write and a retry does not repeat it.
+
 **Credential-like markers are never read from a process variable.** A marker whose name contains `token`, `password`,
 `secret`, `url`, `username` or `contactpoints` (case-insensitive, ignoring `_`, `-` and `.`; for example `:apiToken`,
-`:db_password`, `:callbackUrl`, `:userName`, `:contact_points`) must be given in the `parameters` field; when it is not, the delegate fails with "Marker '<name>' is not
-read from a process variable". So a value of that kind is always named explicitly in the model, never picked up from
+`:db_password`, `:callbackUrl`, `:userName`, `:contact_points`) must be given in the `parameters` field; when it is
+not, the delegate fails with "Marker '<name>' is not read from a process variable". So a value of that kind is always named explicitly in the model, never picked up from
 whatever variable happens to carry the name.
 
 **The `statement` field must be literal text.** A delegate refuses a statement that comes from an expression (such as
@@ -385,13 +389,18 @@ that evaluated to nothing) fails the call with "Input '<name>' is empty; leave i
 Every failure is thrown as `CassandraConnectorException` (a `RuntimeException`) and reaches the engine as an incident
 (or a failed job to retry). Invalid input fails the same way and names the input, never its value: no message and no
 chained exception quotes a value from the process (a test feeds hostile values to every input and every CQL type and
-checks the whole cause chain). A Cassandra error
+checks the whole cause chain, and `RedactedCauseTest` checks the stack trace text of the two redacted causes below). A
+Cassandra error
 names the operation, the connection and the kind of the driver exception (`cassandra-execute on connection 'default'
 failed (InvalidQueryException)`), plus the numbers of the server's verdict for availability and timeouts (consistency,
 required, alive, received). **The driver's own message is not part of the exception**: it can quote statement values and
-rows, and exception messages land in the process history. The driver exception is not chained either; both are in the
-DEBUG log of `io.github.kthoms.operaton.connector.cassandra.CassandraOperations`. A BPMN error is thrown only when
-`emptyResultErrorCode` is set and the result is empty.
+rows, and exception messages land in the process history. The driver exception is not chained; it and its message are
+in the DEBUG log of `io.github.kthoms.operaton.connector.cassandra.CassandraOperations`. Any other failure (a codec, an
+unreadable variable, a request interceptor) is "<connectorId> on connection '<name>' failed (<Kind>)" (a connector
+interceptor's checked exception: "Connector <connectorId> failed (<Kind>)") with a redacted cause: the cause chain keeps
+only the class names as messages, plus the stack frames, so the root cause is visible in the incident without a value;
+the original exception is in the DEBUG log. A BPMN error is thrown only when `emptyResultErrorCode` is set and the
+result is empty.
 
 Once Cassandra confirmed a write, no later step of the call fails the job, because a retry would repeat the write. The
 one exception to the rule is safe: when the condition of an LWT failed, nothing was written, so a current row that

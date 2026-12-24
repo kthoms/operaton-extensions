@@ -201,4 +201,16 @@ DELETE FROM delegate_rows WHERE id = 99;</operaton:string></operaton:field>
     <bpmn:sequenceFlow id="n2" sourceRef="nullField" targetRef="nullFieldEnd"/>
     <bpmn:endEvent id="nullFieldEnd"/>
   </bpmn:process>
+  <bpmn:process id="delegate-null-output-name" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="nullNameStart"/>
+    <bpmn:sequenceFlow id="nn1" sourceRef="nullNameStart" targetRef="nullName"/>
+    <bpmn:serviceTask id="nullName" operaton:class="io.github.kthoms.operaton.connector.cassandra.delegate.CassandraExecuteDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="statement"><operaton:string>INSERT INTO delegate_claims (id, owner) VALUES ('null-name', 'm')</operaton:string></operaton:field>
+        <operaton:field name="appliedVariable"><operaton:expression>${noName}</operaton:expression></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="nn2" sourceRef="nullName" targetRef="nullNameEnd"/>
+    <bpmn:endEvent id="nullNameEnd"/>
+  </bpmn:process>
 </bpmn:definitions>

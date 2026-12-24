@@ -434,9 +434,9 @@ class CassandraConnectorEngineIT {
         variables.put("api_Token", "from-a-variable");
         assertThatThrownBy(() -> start("delegate-sensitive-marker", variables))
                 .isInstanceOf(CassandraConnectorException.class)
-                .hasMessage(
-                        "Marker 'api_Token' is not read from a process variable (its name contains token,"
-                                + " password, secret, url, username or contactpoints); give its value in the 'parameters' field");
+                .hasMessage("Marker 'api_Token' is not read from a process variable (its name contains token,"
+                        + " password, secret, url, username or contactpoints);"
+                        + " give its value in the 'parameters' field");
         assertThatThrownBy(() -> start("delegate-sensitive-batch-marker", Map.of("id", 9, "callbackUrl", "x")))
                 .isInstanceOf(CassandraConnectorException.class)
                 .hasMessageStartingWith("Marker 'callbackUrl' is not read from a process variable");
@@ -476,5 +476,19 @@ class CassandraConnectorEngineIT {
         assertThatThrownBy(() -> start("delegate-null-field", variables))
                 .isInstanceOf(CassandraConnectorException.class)
                 .hasMessage("Input 'maxRows' is not used by cassandra-execute");
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/cassandra-delegate.bpmn")
+    void anOutputNameThatEvaluatesToNothingFailsTheTaskBeforeTheWrite() {
+        Map<String, Object> variables = new HashMap<>();
+        variables.put("noName", null);
+
+        assertThatThrownBy(() -> start("delegate-null-output-name", variables))
+                .isInstanceOf(CassandraConnectorException.class)
+                .hasMessage("Field 'appliedVariable' evaluated to no variable name; give it a name");
+        assertThat(ADMIN.execute("SELECT id FROM " + KEYSPACE + ".delegate_claims WHERE id = 'null-name'")
+                        .all())
+                .isEmpty();
     }
 }
