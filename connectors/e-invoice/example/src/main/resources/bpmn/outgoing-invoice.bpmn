@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_outgoing" targetNamespace="http://operaton.org/extensions/example">
+  <bpmn:process id="outgoing-invoice" name="Outgoing invoice" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="start" name="Order shipped"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="prepare"/>
+    <bpmn:serviceTask id="prepare" name="Prepare invoice data" operaton:delegateExpression="${billingData}"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="prepare" targetRef="create"/>
+    <bpmn:serviceTask id="create" name="Create ZUGFeRD invoice">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">CREATE_PDF</operaton:inputParameter>
+            <operaton:inputParameter name="invoice">${invoiceData}</operaton:inputParameter>
+            <operaton:inputParameter name="profile">EN16931</operaton:inputParameter>
+            <operaton:inputParameter name="language">DE</operaton:inputParameter>
+            <operaton:inputParameter name="fileName">${invoiceData.number}.pdf</operaton:inputParameter>
+            <operaton:inputParameter name="resultVariable">invoiceFile</operaton:inputParameter>
+            <operaton:outputParameter name="invoiceTotals">${invoice.totals}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>e-invoice</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f3" sourceRef="create" targetRef="send"/>
+    <bpmn:userTask id="send" name="Send invoice to customer" operaton:candidateGroups="accounting"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="send" targetRef="sent"/>
+    <bpmn:endEvent id="sent" name="Invoice sent"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="outgoing-invoice">
+      <bpmndi:BPMNShape id="start_di" bpmnElement="start">
+        <dc:Bounds x="152" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="133" y="145" width="74" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="prepare_di" bpmnElement="prepare">
+        <dc:Bounds x="240" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="create_di" bpmnElement="create">
+        <dc:Bounds x="390" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="send_di" bpmnElement="send">
+        <dc:Bounds x="540" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sent_di" bpmnElement="sent">
+        <dc:Bounds x="692" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="678" y="145" width="64" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1">
+        <di:waypoint x="188" y="120"/>
+        <di:waypoint x="240" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2">
+        <di:waypoint x="340" y="120"/>
+        <di:waypoint x="390" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3">
+        <di:waypoint x="490" y="120"/>
+        <di:waypoint x="540" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f4_di" bpmnElement="f4">
+        <di:waypoint x="640" y="120"/>
+        <di:waypoint x="692" y="120"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

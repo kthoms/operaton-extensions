@@ -1,0 +1,188 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.einvoice.example;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.operaton.bpm.engine.HistoryService;
+import org.operaton.bpm.engine.RuntimeService;
+import org.operaton.bpm.engine.TaskService;
+import org.operaton.bpm.engine.task.Task;
+import org.operaton.bpm.engine.variable.Variables;
+import org.operaton.bpm.engine.variable.value.FileValue;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
+import org.springframework.test.annotation.DirtiesContext;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+/**
+ * Both processes end to end against PostgreSQL: a supplier invoice is validated, read and routed to its approver, and
+ * an order becomes a ZUGFeRD PDF. The job executor is off (every task runs synchronously), and the Spring context is
+ * closed before the container stops, so that nothing writes to a database that is gone.
+ */
+@SpringBootTest(properties = "operaton.bpm.job-execution.enabled=false")
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
+@Testcontainers
+class InvoiceProcessesIT {
+
+    @Container
+    @ServiceConnection
+    static PostgreSQLContainer postgres =
+            new PostgreSQLContainer("postgres:17-alpine").withTmpFs(Map.of("/var/lib/postgresql/data", "rw"));
+
+    @Autowired
+    RuntimeService runtimeService;
+
+    @Autowired
+    TaskService taskService;
+
+    @Autowired
+    HistoryService historyService;
+
+    private static byte[] supplierInvoice() throws IOException {
+        try (InputStream in = InvoiceProcessesIT.class.getResourceAsStream("/supplier-invoice.xml")) {
+            return in.readAllBytes();
+        }
+    }
+
+    private static FileValue file(byte[] content) {
+        return Variables.fileValue("invoice.xml")
+                .file(content)
+                .mimeType("application/xml")
+                .create();
+    }
+
+    private Task task(String instanceId) {
+        return taskService.createTaskQuery().processInstanceId(instanceId).singleResult();
+    }
+
+    @Test
+    void aValidInvoiceIsReadAndGoesToTheAccountingGroup() throws Exception {
+        String instance = runtimeService
+                .startProcessInstanceByKey(
+                        "incoming-invoice",
+                        Variables.createVariables().putValueTyped("invoiceDocument", file(supplierInvoice())))
+                .getId();
+
+        assertThat(runtimeService.getVariable(instance, "valid")).isEqualTo(true);
+        assertThat(runtimeService.getVariable(instance, "profile")).isEqualTo("XRECHNUNG");
+        assertThat((BigDecimal) runtimeService.getVariable(instance, "grossTotal"))
+                .isEqualByComparingTo("1190.00");
+        Task approve = task(instance);
+        assertThat(approve.getName()).isEqualTo("Approve invoice");
+        assertThat(taskService.getIdentityLinksForTask(approve.getId()))
+                .anySatisfy(link -> assertThat(link.getGroupId()).isEqualTo("accounting"));
+        taskService.complete(approve.getId());
+        assertThat(historyService
+                        .createHistoricProcessInstanceQuery()
+                        .processInstanceId(instance)
+                        .finished()
+                        .count())
+                .isEqualTo(1);
+    }
+
+    @Test
+    void anInvoiceOverTheLimitGoesToTheManagement() throws Exception {
+        String big = new String(supplierInvoice(), StandardCharsets.UTF_8)
+                .replace("<cbc:InvoicedQuantity unitCode=\"C62\">8", "<cbc:InvoicedQuantity unitCode=\"C62\">80")
+                .replace("1000.00", "10000.00")
+                .replace("190.00", "1900.00")
+                .replace("1190.00", "11900.00");
+        String instance = runtimeService
+                .startProcessInstanceByKey(
+                        "incoming-invoice",
+                        Variables.createVariables()
+                                .putValueTyped("invoiceDocument", file(big.getBytes(StandardCharsets.UTF_8))))
+                .getId();
+
+        assertThat(runtimeService.getVariable(instance, "approvalGroup")).isEqualTo("management");
+        assertThat(taskService.getIdentityLinksForTask(task(instance).getId()))
+                .anySatisfy(link -> assertThat(link.getGroupId()).isEqualTo("management"));
+    }
+
+    @SuppressWarnings("unchecked")
+    @Test
+    void anInvoiceThatBreaksARuleIsReturnedToTheSupplierWithTheFindings() throws Exception {
+        String broken = new String(supplierInvoice(), StandardCharsets.UTF_8)
+                .replaceAll("(?s)<cbc:BuyerReference>.*?</cbc:BuyerReference>", "");
+        String instance = runtimeService
+                .startProcessInstanceByKey(
+                        "incoming-invoice",
+                        Variables.createVariables()
+                                .putValueTyped("invoiceDocument", file(broken.getBytes(StandardCharsets.UTF_8))))
+                .getId();
+
+        assertThat(runtimeService.getVariable(instance, "valid")).isEqualTo(false);
+        assertThat(task(instance).getName()).isEqualTo("Return invoice to supplier");
+        List<Map<String, Object>> findings =
+                (List<Map<String, Object>>) runtimeService.getVariable(instance, "findings");
+        assertThat(findings).extracting(f -> f.get("rule")).containsExactly("BR-DE-15");
+    }
+
+    @Test
+    void aDocumentThatIsNoInvoiceIsReturnedToTheSupplierToo() {
+        String instance = runtimeService
+                .startProcessInstanceByKey(
+                        "incoming-invoice",
+                        Variables.createVariables()
+                                .putValueTyped(
+                                        "invoiceDocument",
+                                        file("<html>not an invoice</html>".getBytes(StandardCharsets.UTF_8))))
+                .getId();
+
+        assertThat(runtimeService.getVariable(instance, "valid")).isEqualTo(false);
+        assertThat(task(instance).getName()).isEqualTo("Return invoice to supplier");
+    }
+
+    @Test
+    void anOrderBecomesAZugferdPdfThatReadsBack() throws Exception {
+        Map<String, Object> customer = new java.util.LinkedHashMap<>();
+        customer.put("name", "Stadtverwaltung Beispielstadt");
+        customer.put("street", "Rathausplatz 2");
+        customer.put("postalCode", "10115");
+        customer.put("city", "Berlin");
+        customer.put("country", "DE");
+        customer.put("endpointId", "rechnung@beispielstadt.example");
+        customer.put("buyerReference", "04011000-12345-34");
+        Map<String, Object> line =
+                Map.of("product", "Consulting day", "quantity", "3", "price", "1000.00", "vatRate", "19");
+
+        String instance = runtimeService
+                .startProcessInstanceByKey(
+                        "outgoing-invoice",
+                        Variables.createVariables()
+                                .putValue("orderNumber", "2026-0815")
+                                .putValue("invoiceDate", "2026-03-15")
+                                .putValue("dueDate", "2026-04-14")
+                                .putValue("customer", customer)
+                                .putValue("orderLines", List.of(line)))
+                .getId();
+
+        FileValue pdf = runtimeService.getVariableTyped(instance, "invoiceFile");
+        assertThat(pdf.getFilename()).isEqualTo("RE-2026-0815.pdf");
+        assertThat(pdf.getMimeType()).isEqualTo("application/pdf");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> totals = (Map<String, Object>) runtimeService.getVariable(instance, "invoiceTotals");
+        assertThat((BigDecimal) totals.get("grandTotal")).isEqualByComparingTo("3570.00");
+        assertThat(task(instance).getName()).isEqualTo("Send invoice to customer");
+        // the PDF is what the incoming process accepts: validate it with the same connector
+        String check = runtimeService
+                .startProcessInstanceByKey(
+                        "incoming-invoice", Variables.createVariables().putValueTyped("invoiceDocument", pdf))
+                .getId();
+        assertThat(runtimeService.getVariable(check, "valid")).isEqualTo(true);
+        assertThat(runtimeService.getVariable(check, "profile")).isEqualTo("EN16931");
+    }
+}
