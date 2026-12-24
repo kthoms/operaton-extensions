@@ -44,6 +44,7 @@ import org.eclipse.jgit.api.errors.EmptyCommitException;
 import org.eclipse.jgit.api.errors.GitAPIException;
 import org.eclipse.jgit.api.errors.InvalidRemoteException;
 import org.eclipse.jgit.api.errors.JGitInternalException;
+import org.eclipse.jgit.errors.ConfigInvalidException;
 import org.eclipse.jgit.errors.NoRemoteRepositoryException;
 import org.eclipse.jgit.errors.TransportException;
 import org.eclipse.jgit.lib.Constants;
@@ -272,13 +273,16 @@ public final class GitActions {
         // set in the workspace's own configuration wins over the inherited one)
         config.setString("http", null, "followRedirects", "false");
         config.setBoolean("http", null, "sslVerify", true);
+        neutraliseHttpExtras(config, null);
         for (String subsection : config.getSubsections("http")) {
             config.setString("http", subsection, "followRedirects", "false");
             config.setBoolean("http", subsection, "sslVerify", true);
+            neutraliseHttpExtras(config, subsection);
         }
         // every received object is checked for a well-formed structure (no .git entries, no path tricks); the
         // connectivity check of setCheckFetchedObjects would fail every shallow fetch
         config.setBoolean("fetch", null, "fsckObjects", true);
+        neutraliseFsck(config);
         config.setString("remote", "origin", "url", repository.remoteUrl());
         // the push goes where the clone came from: no rewritten, separate push or proxied URL
         for (String rewrite : config.getSubsections("url")) {
@@ -286,16 +290,48 @@ public final class GitActions {
         }
         config.unset("remote", "origin", "pushurl");
         config.unset("remote", "origin", "pushInsteadOf");
-        config.unset("remote", "origin", "proxy");
-        config.unset("http", null, "proxy");
         // no external program serves the remote: the defaults override an inherited uploadpack or receivepack
         config.setString("remote", "origin", "uploadpack", "git-upload-pack");
         config.setString("remote", "origin", "receivepack", "git-receive-pack");
         // no program runs for a content filter, whatever a .gitattributes file of the remote selects
         FilterGuard.neutralise(config);
         config.save();
+        // an empty value is an empty-list marker (null) only once it is parsed from text, and that is what resets an
+        // inherited extraHeader: parse the saved text, so the configuration the transport reads is the file's
+        try {
+            config.fromText(config.toText());
+        } catch (ConfigInvalidException e) {
+            throw new IOException("the Git configuration of repository '" + repository.name() + "' cannot be read", e);
+        }
         requireConfiguredRemote(config, repository);
     }
+
+    /**
+     * An empty {@code extraHeader} resets the header list and an empty {@code cookieFile} is no cookie file (JGit's
+     * HttpConfig), so a header (an {@code Authorization} for another server) or a cookie jar of the engine user's
+     * Git configuration is never sent to or written by this repository's remote. Proxies are not a Git setting for
+     * JGit: the JVM's ProxySelector applies (see the README).
+     */
+    private static void neutraliseHttpExtras(StoredConfig config, String subsection) {
+        config.setString("http", subsection, "extraHeader", "");
+        config.setString("http", subsection, "cookieFile", "");
+        config.setBoolean("http", subsection, "saveCookies", false);
+    }
+
+    /** No inherited fsck setting weakens the check of received objects: no skip list, every message id an error. */
+    private static void neutraliseFsck(StoredConfig config) {
+        config.setString("fsck", null, "skipList", "");
+        config.setBoolean("fsck", null, "allowLeadingZeroFileMode", false);
+        config.setBoolean("fsck", null, "allowInvalidPersonIdent", false);
+        for (String name : config.getNames("fsck", true)) {
+            if (!FSCK_OPTIONS.contains(name.toLowerCase(Locale.ROOT))) {
+                config.setString("fsck", null, name, "error");
+            }
+        }
+    }
+
+    private static final Set<String> FSCK_OPTIONS =
+            Set.of("skiplist", "allowleadingzerofilemode", "allowinvalidpersonident", "safeforwindows", "safeformacos");
 
     /**
      * The inherited configuration (the engine user's and the system's) cannot be edited from here, so what it
@@ -1049,12 +1085,30 @@ public final class GitActions {
                 detail.append(detail.length() == 0 ? "" : " <- ")
                         .append(t.getClass().getName());
                 if (t.getMessage() != null) {
-                    detail.append(": ").append(t.getMessage().replace(repository.remoteUrl(), "<remote>"));
+                    detail.append(": ").append(escapeForLog(t.getMessage(), repository));
                 }
             }
             LOG.debug("{} failure detail: {}", operation, detail);
         }
         return new GitConnectorException(operation + " failed on repository '" + repository.name() + "': " + reason
                 + " (" + cause.getClass().getSimpleName() + ")");
+    }
+
+    /** Remote text for a debug log: no line breaks (log forging), and the remote's URL, as written or re-rendered, hidden. */
+    static String escapeForLog(String text, GitRepository repository) {
+        String hidden = text.replace(repository.remoteUrl(), "<remote>");
+        try {
+            hidden = hidden.replace(new URIish(repository.remoteUrl()).toString(), "<remote>")
+                    .replace(new URIish(repository.remoteUrl()).toPrivateString(), "<remote>");
+        } catch (URISyntaxException e) {
+            // the configured URL was validated at startup; the plain replacement above already ran
+            LOG.debug("the remote URL of repository '{}' cannot be re-rendered", repository.name());
+        }
+        StringBuilder out = new StringBuilder(hidden.length());
+        for (int i = 0; i < hidden.length(); i++) {
+            char c = hidden.charAt(i);
+            out.append(c < ' ' || c == 0x7f ? '?' : c);
+        }
+        return out.toString();
     }
 }

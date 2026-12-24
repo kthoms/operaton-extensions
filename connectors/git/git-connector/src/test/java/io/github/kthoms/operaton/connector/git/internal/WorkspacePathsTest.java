@@ -35,6 +35,9 @@ class WorkspacePathsTest {
                 "sub/.git/hooks/post-commit",
                 ".GIT/config",
                 "git~1/config",
+                ".git./config",
+                ".git /config",
+                ".GIT../x",
                 "a\u0000b",
                 "a\nb",
                 " "

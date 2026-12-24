@@ -10,14 +10,25 @@ import static io.github.kthoms.operaton.connector.git.GitTestSupport.run;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.sun.net.httpserver.HttpServer;
 import io.github.kthoms.operaton.connector.git.internal.GitOperation;
 import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.eclipse.jgit.api.Git;
 import org.eclipse.jgit.lib.Config;
 import org.eclipse.jgit.storage.file.FileBasedConfig;
+import org.eclipse.jgit.transport.CredentialItem;
+import org.eclipse.jgit.transport.CredentialsProvider;
+import org.eclipse.jgit.transport.URIish;
 import org.eclipse.jgit.util.FS;
 import org.eclipse.jgit.util.SystemReader;
 import org.junit.jupiter.api.AfterEach;
@@ -147,6 +158,88 @@ class GitBaseConfigTest {
                         .as("followRedirects of %s", subsection)
                         .isEqualTo("false");
             }
+        }
+    }
+
+    /** Planted headers, cookie jar and a JVM default credentials provider never reach a token-less http remote. */
+    @Test
+    void anExtraHeaderACookieFileAndTheDefaultCredentialsProviderNeverReachTheRemote() throws Exception {
+        Path cookies = tmp.resolve("cookies.txt");
+        Files.writeString(cookies, "127.0.0.1\tFALSE\t/\tFALSE\t4102444800\tplanted\tCOOKIE-" + HOSTILE + "\n");
+        List<Map<String, List<String>>> received = new CopyOnWriteArrayList<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/", exchange -> {
+            received.add(Map.copyOf(exchange.getRequestHeaders()));
+            exchange.getResponseHeaders().add("WWW-Authenticate", "Basic realm=\"test\"");
+            exchange.sendResponseHeaders(401, -1);
+            exchange.close();
+        });
+        server.start();
+        AtomicInteger asked = new AtomicInteger();
+        CredentialsProvider previous = CredentialsProvider.getDefault();
+        CredentialsProvider.setDefault(new CredentialsProvider() {
+            @Override
+            public boolean isInteractive() {
+                return false;
+            }
+
+            @Override
+            public boolean supports(CredentialItem... items) {
+                asked.incrementAndGet();
+                return true;
+            }
+
+            @Override
+            public boolean get(URIish uri, CredentialItem... items) {
+                asked.incrementAndGet();
+                return false;
+            }
+        });
+        try {
+            String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/org/repo.git";
+            String base = "[http]\n\textraHeader = X-Planted: " + HOSTILE + "\n\tcookieFile = " + cookies
+                    + "\n\tsaveCookies = true\n[http \"http://127.0.0.1/\"]\n\textraHeader = X-Planted-Url: "
+                    + HOSTILE + "\n";
+            Path file = tmp.resolve("user-gitconfig");
+            Files.writeString(file, base);
+            SystemReader.setInstance(new FileUserConfig(original, file));
+            GitRepositoryConfig config = new GitRepositoryConfig();
+            config.setUrl(url);
+            config.setAuthorName(GitTestSupport.AUTHOR_NAME);
+            config.setAuthorEmail(GitTestSupport.AUTHOR_EMAIL);
+            registry = new GitRepositories(
+                    Map.of("r", config), null, tmp.resolve("workspaces"), 20, Duration.ofHours(1), 2000);
+
+            assertThatThrownBy(() -> run(registry, GitOperation.CLONE)).isInstanceOf(GitConnectorException.class);
+
+            assertThat(received).as("the remote was contacted").isNotEmpty();
+            for (Map<String, List<String>> headers : received) {
+                assertThat(headers.keySet().stream().map(String::toLowerCase))
+                        .doesNotContain("x-planted", "x-planted-url", "cookie", "authorization");
+            }
+            assertThat(asked)
+                    .as("the JVM default credentials provider was asked")
+                    .hasValue(0);
+            assertThat(Files.readString(cookies))
+                    .as("the cookie jar is not written")
+                    .doesNotContain("Set-Cookie");
+        } finally {
+            CredentialsProvider.setDefault(previous);
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void anInheritedFsckSkipListOrSeverityDoesNotWeakenTheCheck() throws Exception {
+        userConfig(
+                "[fsck]\n\tskipList = /nonexistent/skip\n\tmissingEmail = ignore\n\tallowInvalidPersonIdent = true\n");
+        String workspace = cloneWorkspace(registry);
+        try (Git git = Git.open(registry.workspaces().open(workspace).work().toFile())) {
+            Config config = git.getRepository().getConfig();
+            assertThat(config.getString("fsck", null, "skipList")).isNull();
+            assertThat(config.getString("fsck", null, "missingEmail")).isEqualTo("error");
+            assertThat(config.getBoolean("fsck", "allowInvalidPersonIdent", true))
+                    .isFalse();
         }
     }
 

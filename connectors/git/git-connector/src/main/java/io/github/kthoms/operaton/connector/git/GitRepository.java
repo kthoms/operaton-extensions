@@ -7,6 +7,7 @@ package io.github.kthoms.operaton.connector.git;
 import io.github.kthoms.operaton.connector.git.internal.RemoteUrls;
 import io.github.kthoms.operaton.connector.git.internal.SshFactories;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -17,8 +18,10 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 import org.eclipse.jgit.api.TransportConfigCallback;
 import org.eclipse.jgit.lib.PersonIdent;
+import org.eclipse.jgit.transport.CredentialItem;
 import org.eclipse.jgit.transport.CredentialsProvider;
 import org.eclipse.jgit.transport.SshTransport;
+import org.eclipse.jgit.transport.URIish;
 import org.eclipse.jgit.transport.UsernamePasswordCredentialsProvider;
 import org.eclipse.jgit.transport.sshd.SshdSessionFactory;
 import org.slf4j.Logger;
@@ -166,7 +169,8 @@ public final class GitRepository implements AutoCloseable {
                 1,
                 GitRepositoryConfig.LIMIT_MAX_MESSAGE_LENGTH);
 
-        this.credentials = token == null ? null : new UsernamePasswordCredentialsProvider(username, token);
+        this.credentials =
+                token == null ? new NoCredentialsProvider() : new UsernamePasswordCredentialsProvider(username, token);
 
         Path home = null;
         SshdSessionFactory factory = null;
@@ -224,7 +228,7 @@ public final class GitRepository implements AutoCloseable {
         return remote.url();
     }
 
-    /** The credentials provider for HTTPS, or {@code null}. */
+    /** The credentials provider for HTTPS; never null, so JGit's JVM-wide default provider is never consulted. */
     public CredentialsProvider credentials() {
         return credentials;
     }
@@ -312,11 +316,35 @@ public final class GitRepository implements AutoCloseable {
             return;
         }
         try (var walk = Files.walk(dir)) {
-            walk.sorted(Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
-        } catch (IOException e) {
+            walk.sorted(Comparator.reverseOrder()).forEach(path -> {
+                try {
+                    Files.delete(path);
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            });
+        } catch (IOException | UncheckedIOException e) {
             LOG.warn(
                     "the SSH session directory could not be removed: {}",
                     e.getClass().getSimpleName());
+        }
+    }
+
+    /** Offers nothing and refuses every item: a remote that needs credentials fails instead of asking another provider. */
+    private static final class NoCredentialsProvider extends CredentialsProvider {
+        @Override
+        public boolean isInteractive() {
+            return false;
+        }
+
+        @Override
+        public boolean supports(CredentialItem... items) {
+            return false;
+        }
+
+        @Override
+        public boolean get(URIish uri, CredentialItem... items) {
+            return false;
         }
     }
 }

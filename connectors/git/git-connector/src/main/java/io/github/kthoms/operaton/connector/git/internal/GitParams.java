@@ -61,8 +61,15 @@ public final class GitParams {
             return true;
         }
         for (String word : name.split("(?<=[a-z0-9])(?=[A-Z])|[^A-Za-z0-9]+")) {
-            if (REFUSED_WORDS.contains(word.toLowerCase(Locale.ROOT))) {
+            String w = word.toLowerCase(Locale.ROOT);
+            if (REFUSED_WORDS.contains(w)) {
                 return true;
+            }
+            // a run-on word: APITOKEN, GITHUBTOKEN, mypassword
+            for (String refused : REFUSED_WORDS) {
+                if (w.length() > refused.length() && w.endsWith(refused)) {
+                    return true;
+                }
             }
         }
         return false;

@@ -7,6 +7,7 @@ package io.github.kthoms.operaton.connector.git.internal;
 import io.github.kthoms.operaton.connector.git.GitConnectorException;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.Locale;
@@ -58,6 +59,7 @@ public final class WorkspacePaths {
                         "parameter '" + parameter + "' must not have empty, '.' or '..' segments");
             }
             if (segment.toLowerCase(Locale.ROOT).equals(".git")
+                    || segment.toLowerCase(Locale.ROOT).replaceAll("[. ]+$", "").equals(".git")
                     || NTFS_SHORT_NAME.matcher(segment).matches()) {
                 throw new GitConnectorException("parameter '" + parameter + "' must not point into a .git directory");
             }
@@ -96,7 +98,7 @@ public final class WorkspacePaths {
             if (!current.normalize().startsWith(workTree)) {
                 throw new GitConnectorException("parameter '" + parameter + "' leaves the working tree");
             }
-        } catch (IOException e) {
+        } catch (IOException | InvalidPathException e) {
             throw new GitConnectorException("parameter '" + parameter + "' cannot be resolved ("
                     + e.getClass().getSimpleName() + ")");
         }
