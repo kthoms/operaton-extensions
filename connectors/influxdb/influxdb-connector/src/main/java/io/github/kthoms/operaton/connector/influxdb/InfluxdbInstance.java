@@ -8,6 +8,8 @@ import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The settings of one named InfluxDB instance: URL, token, organisation, default bucket, timeouts,
@@ -19,6 +21,8 @@ import java.time.Duration;
  * not appear in {@link #toString()}, logs or exception messages.
  */
 public class InfluxdbInstance {
+
+    private static final Logger LOG = LoggerFactory.getLogger(InfluxdbInstance.class);
 
     /** The default number of rows a query returns at most. */
     public static final int DEFAULT_MAX_ROWS = 10_000;
@@ -230,6 +234,10 @@ public class InfluxdbInstance {
             if (http && !loopback && !allowInsecureHttp) {
                 throw new InfluxdbException(where + "url uses http for a host that is not loopback: use https, or set"
                         + " allow-insecure-http=true to accept that the token and the data travel unencrypted");
+            }
+            if (http && !loopback) {
+                // the host only, never the URL
+                LOG.warn("{}allow-insecure-http is set: requests to {} are sent without TLS", where, host);
             }
         } catch (IllegalArgumentException e) {
             // not chained: the JDK puts the whole URL, user info included, into the message of the cause

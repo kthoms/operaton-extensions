@@ -231,8 +231,8 @@ Connections are named; `default` is used when a call names none. Properties unde
 | `connections.<name>.token` | | Required. The API token (secret): only from configuration or the environment, never from process data. |
 | `connections.<name>.org` | | Required. Organisation name or id. |
 | `connections.<name>.bucket` | | Default bucket of writes and deletes; a call can name another with `bucket`. Not used by queries: pass the bucket via `params`. |
-| `connections.<name>.connect-timeout` | `10s` | Connection timeout. |
-| `connections.<name>.request-timeout` | `30s` | One deadline for the whole call, including reading the body. On Java 21 and newer, closing the plugin waits for running requests, which end within this deadline. The connection is timed apart: the worst case of a call is `connect-timeout` plus `request-timeout`. |
+| `connections.<name>.connect-timeout` | `10s` | TCP connect timeout; a positive duration (`10s`, `PT10S`). |
+| `connections.<name>.request-timeout` | `30s` | One deadline for the whole call, including reading the body; a positive duration. Keep `connect-timeout` plus `request-timeout` below the engine's job lock time (5 minutes by default; not checked by the connector). On Java 21 and newer, closing the plugin waits for running requests, which end within this deadline. The connection is timed apart: the worst case of a call is `connect-timeout` plus `request-timeout`. |
 | `connections.<name>.max-response-bytes` | `16777216` | Largest answer read (1024 to 256 MiB); a bigger query answer fails. |
 | `connections.<name>.max-rows` | `10000` | Row limit of a query, 1 to 1,000,000. |
 | `connections.<name>.max-points` | `10000` | Points per write, 1 to 1,000,000. |

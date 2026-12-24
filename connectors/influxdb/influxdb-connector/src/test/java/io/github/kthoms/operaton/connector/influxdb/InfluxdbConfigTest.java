@@ -8,9 +8,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -21,6 +26,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.slf4j.LoggerFactory;
 
 /** Startup validation of every setting, the plugin lifecycle and the names a call may never carry. */
 class InfluxdbConfigTest {
@@ -133,15 +139,55 @@ class InfluxdbConfigTest {
 
     @Test
     void plainHttpIsAcceptedForLoopbackAndWithTheNamedOptIn() {
+        ListAppender<ILoggingEvent> logs = new ListAppender<>();
+        logs.start();
+        Logger logger = (Logger) LoggerFactory.getLogger(InfluxdbInstance.class);
+        logger.addAppender(logs);
+        try {
+            plainHttp(logs);
+        } finally {
+            logger.detachAppender(logs);
+        }
+    }
+
+    private void plainHttp(ListAppender<ILoggingEvent> logs) {
         InfluxdbInstance loopback = valid();
         loopback.setUrl("http://localhost:8086");
         assertThatCode(() -> new InfluxdbRegistry(connections(loopback), 2000)).doesNotThrowAnyException();
         loopback.setUrl("http://127.0.0.1:8086");
         assertThatCode(() -> new InfluxdbRegistry(connections(loopback), 2000)).doesNotThrowAnyException();
+        assertThat(warnings(logs)).isEmpty();
         InfluxdbInstance remote = valid();
         remote.setUrl("http://influx.example.org:8086");
         remote.setAllowInsecureHttp(true);
         assertThatCode(() -> new InfluxdbRegistry(connections(remote), 2000)).doesNotThrowAnyException();
+        assertThat(warnings(logs))
+                .hasSize(1)
+                .allSatisfy(message -> assertThat(message)
+                        .contains("allow-insecure-http", "influx.example.org")
+                        .doesNotContain("8086", "http://", TOKEN));
+    }
+
+    @Test
+    void aFailingSecondConnectionFailsTheStartupNamingItAfterTheFirstWasValidated() {
+        InfluxdbInstance broken = valid();
+        broken.setCaCertificateFile(null);
+        broken.setOrg(null);
+        Map<String, InfluxdbInstance> both = new LinkedHashMap<>();
+        both.put("default", valid());
+        both.put("second", broken);
+
+        assertThatThrownBy(() -> new InfluxdbRegistry(both, 2000))
+                .isInstanceOf(InfluxdbException.class)
+                .hasMessageContaining("connection 'second'")
+                .hasMessageContaining("org");
+    }
+
+    private static List<String> warnings(ListAppender<ILoggingEvent> logs) {
+        return logs.list.stream()
+                .filter(event -> event.getLevel() == Level.WARN)
+                .map(ILoggingEvent::getFormattedMessage)
+                .toList();
     }
 
     @Test

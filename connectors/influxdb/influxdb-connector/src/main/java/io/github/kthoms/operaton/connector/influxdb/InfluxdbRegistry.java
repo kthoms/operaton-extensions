@@ -51,6 +51,8 @@ public final class InfluxdbRegistry {
                     + " (2000 on Oracle, 4000 on the other databases), was " + stringVariableLimit);
         }
         this.stringVariableLimit = stringVariableLimit;
+        // every connection is validated before any client is built, so a failing one leaves nothing open
+        Map<String, InfluxdbInstance> snapshots = new LinkedHashMap<>();
         connections.forEach((name, instance) -> {
             if (name == null || name.isBlank()) {
                 throw new InfluxdbException("A connection name must not be blank");
@@ -60,8 +62,15 @@ public final class InfluxdbRegistry {
             }
             InfluxdbInstance snapshot = instance.copy();
             snapshot.validate(name);
-            clients.put(name, new InfluxdbClient(name, snapshot));
+            snapshots.put(name, snapshot);
         });
+        try {
+            snapshots.forEach((name, snapshot) -> clients.put(name, new InfluxdbClient(name, snapshot)));
+        } catch (RuntimeException e) {
+            // a client that cannot be built (an unreadable CA file): close the ones built so far, then fail
+            close();
+            throw e;
+        }
     }
 
     /**
