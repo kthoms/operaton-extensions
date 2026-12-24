@@ -15,11 +15,9 @@ import java.util.function.LongToIntFunction;
 /**
  * Writes the PDF 1.5 structure that PDFBox would not write for the tests: object streams and a cross reference
  * stream with whatever dictionary and data the test wants. Object 1 is the catalog, object 2 the (empty) page tree and
- * object 99 the cross reference stream.
+ * the highest object number plus one the cross reference stream.
  */
 final class StructuredPdf {
-
-    private static final int XREF_OBJECT = 99;
 
     private final Map<Integer, byte[]> fileObjects = new TreeMap<>();
     private final Map<Integer, int[]> compressed = new TreeMap<>();
@@ -42,6 +40,12 @@ final class StructuredPdf {
     /** The bytes after the {@code stream} keyword of every stream written from now on: {@code \n}, {@code \r\n}, {@code \r}. */
     StructuredPdf streamKeyword(String keywordAndEol) {
         this.stream = keywordAndEol;
+        return this;
+    }
+
+    /** A plain object, written to the file as {@code body} (a dictionary, an array). */
+    StructuredPdf object(int number, String body) {
+        fileObjects.put(number, body.getBytes(StandardCharsets.ISO_8859_1));
         return this;
     }
 
@@ -80,6 +84,16 @@ final class StructuredPdf {
     }
 
     byte[] build() {
+        int xrefObject = Math.max(
+                        fileObjects.keySet().stream()
+                                .mapToInt(Integer::intValue)
+                                .max()
+                                .orElse(0),
+                        compressed.keySet().stream()
+                                .mapToInt(Integer::intValue)
+                                .max()
+                                .orElse(0))
+                + 1;
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         write(out, "%PDF-1.5\n%\u00e2\u00e3\u00cf\u00d3\n");
         Map<Integer, Integer> offsets = new HashMap<>();
@@ -90,13 +104,13 @@ final class StructuredPdf {
             write(out, "\nendobj\n");
         }
         int xrefOffset = out.size();
-        offsets.put(XREF_OBJECT, xrefOffset);
+        offsets.put(xrefObject, xrefOffset);
         byte[] table;
         if (xrefData != null) {
             table = xrefData;
         } else {
             ByteArrayOutputStream rows = new ByteArrayOutputStream();
-            for (int number = 0; number <= XREF_OBJECT; number++) {
+            for (int number = 0; number <= xrefObject; number++) {
                 int[] inStream = compressed.get(number);
                 if (inStream != null) {
                     row(rows, 2, inStream[0], inStream[1]);
@@ -110,7 +124,7 @@ final class StructuredPdf {
         }
         write(
                 out,
-                XREF_OBJECT + " 0 obj\n<< " + xrefType + " /Size " + (XREF_OBJECT + 1) + " /W [1 4 2] /Root 1 0 R "
+                xrefObject + " 0 obj\n<< " + xrefType + " /Size " + (xrefObject + 1) + " /W [1 4 2] /Root 1 0 R "
                         + xrefFilter + " /Length " + table.length + " >>\n" + stream);
         out.writeBytes(table);
         write(out, "\nendstream\nendobj\nstartxref\n" + xrefOffset + "\n%%EOF\n");

@@ -152,14 +152,15 @@ final class BoundedPdfParser extends PDFParser {
         String message =
                 "The object streams and cross reference streams of the PDF inflate to more than %d bytes in total (the limit is derived from maxDocumentBytes), counted after decompression"
                         .formatted(total);
-        byte[] decoded;
+        BoundedStreams.Decoded result;
         try {
-            decoded = BoundedStreams.decodeWithMessage(new PDStream(original), remaining, message, what);
+            result = BoundedStreams.decodeWithMessage(new PDStream(original), remaining, message, what);
         } catch (EInvoiceDataException e) {
             refusal = e;
             throw e;
         }
-        remaining -= decoded.length;
+        byte[] decoded = result.bytes();
+        remaining -= result.charged();
         COSStream plain = new COSStream();
         plain.addAll(original);
         plain.removeItem(COSName.FILTER);

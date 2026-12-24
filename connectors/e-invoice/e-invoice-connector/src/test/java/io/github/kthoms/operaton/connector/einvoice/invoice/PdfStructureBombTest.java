@@ -188,12 +188,127 @@ class PdfStructureBombTest {
     @Test
     void aPredictorWithAHugeRowIsRefusedBeforeItAllocates() {
         byte[] pdf = objectStreamHolding5(
-                "/Filter /FlateDecode /DecodeParms << /Predictor 12 /Columns 2000000000 >>",
+                "/Filter /FlateDecode /DecodeParms << /Predictor 12 /Columns 200000000 >>",
                 deflate(StructuredPdf.objectStreamContent(5, "<< >>", 100)));
 
         assertThatThrownBy(() -> small.parse(pdf))
                 .isInstanceOf(EInvoiceDataException.class)
                 .hasMessageContaining("uses a predictor with a row longer than the limit");
+    }
+
+    @Test
+    void aPredictorThatOnlyPdfboxsIntArithmeticTurnsIntoAHugeRowIsRefused() {
+        // PDFBox: colors -1 x bits -8 = 8 bits a pixel, so a row of 268435455 bytes, twice, before it reads a byte
+        String negative =
+                "/Filter /FlateDecode /DecodeParms << /Predictor 12 /Colors -1 /BitsPerComponent -8 /Columns 268435455 >>";
+        // 32 x 16 x 2^22 is 2^31: it overflows int, which PDFBox turns into a negative or a wrapped row
+        String overflow =
+                "/Filter /FlateDecode /DecodeParms << /Predictor 12 /Colors 32 /BitsPerComponent 16 /Columns 4194304 >>";
+        String badDepth =
+                "/Filter /FlateDecode /DecodeParms << /Predictor 12 /Colors 32 /BitsPerComponent 536870913 /Columns 570425344 >>";
+        byte[] data = deflate(StructuredPdf.objectStreamContent(5, "<< >>", 100));
+
+        assertThatThrownBy(() -> small.parse(objectStreamHolding5(negative, data)))
+                .isInstanceOf(EInvoiceDataException.class)
+                .hasMessageContaining("predictor whose colors, bits per component or columns are not valid");
+        assertThatThrownBy(() -> small.parse(objectStreamHolding5(overflow, data)))
+                .isInstanceOf(EInvoiceDataException.class)
+                .hasMessageContaining("predictor whose row length overflows");
+        assertThatThrownBy(() -> small.parse(objectStreamHolding5(badDepth, data)))
+                .isInstanceOf(EInvoiceDataException.class)
+                .hasMessageContaining("not valid");
+    }
+
+    @Test
+    void aValidPredictorIsStillDecoded() {
+        // PNG up predictor over rows of 4 columns: the row length is 4, far below the limit
+        byte[] content = StructuredPdf.objectStreamContent(5, "<< /Names [] >>", 100);
+        ByteArrayOutputStream rows = new ByteArrayOutputStream();
+        for (int i = 0; i < content.length; i += 4) {
+            rows.write(0); // predictor byte: none
+            rows.write(content, i, Math.min(4, content.length - i));
+            for (int pad = Math.min(4, content.length - i); pad < 4; pad++) {
+                rows.write(0);
+            }
+        }
+        byte[] pdf = objectStreamHolding5(
+                "/Filter /FlateDecode /DecodeParms << /Predictor 12 /Colors 1 /BitsPerComponent 8 /Columns 4 >>",
+                deflate(rows.toByteArray()));
+
+        assertThatThrownBy(() -> small.parse(pdf)).hasMessage(NO_FILES);
+    }
+
+    @Test
+    void anIntermediateStepThatThrowsItsOutputAwayStillCountsAgainstTheBudget() {
+        // [/FlateDecode /ASCIIHexDecode]: flate inflates to 2 MB of white space that the hex filter skips, so the
+        // final output is a few bytes; six of them are 12 MB against a budget of 3 MiB
+        StructuredPdf builder = new StructuredPdf();
+        for (int i = 0; i < 6; i++) {
+            byte[] hexContent = hex(StructuredPdf.objectStreamContent(40 + i, "<< >>", 20));
+            byte[] spaced = new byte[hexContent.length + 2 * 1024 * 1024 + 1];
+            java.util.Arrays.fill(spaced, (byte) ' ');
+            System.arraycopy(hexContent, 0, spaced, 0, hexContent.length);
+            spaced[spaced.length - 1] = '>';
+            builder.objectStream(60 + i, "/Filter [/FlateDecode /ASCIIHexDecode]", deflate(spaced), 40 + i)
+                    .compressed(40 + i, 60 + i, 0);
+        }
+
+        assertThatThrownBy(() -> small.createPdf(Samples.invoice(), builder.build(), Profile.EN16931, "EN", true))
+                .isInstanceOf(EInvoiceDataException.class)
+                .hasMessageContaining(TOTAL);
+    }
+
+    // ------------------------------------------------------------ the name tree
+
+    @Test
+    void aNameTreeNodeThatIsItsOwnKidIsRefusedAtOnce() {
+        byte[] pdf = new StructuredPdf()
+                .object(5, "<< /EmbeddedFiles 6 0 R >>")
+                .object(6, "<< /Kids [6 0 R 6 0 R] >>")
+                .build();
+
+        org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(
+                java.time.Duration.ofSeconds(10),
+                () -> assertThatThrownBy(() -> small.parse(pdf))
+                        .isInstanceOf(EInvoiceDataException.class)
+                        .hasMessage("The PDF lists a node of its embedded file tree more than once"));
+    }
+
+    @Test
+    void sixteenNodesThatEachListTheNextOneHundredTimesAreRefusedAtOnce() {
+        // no cycle, a DAG: without a visited set it is 100^16 visits from a few kilobytes
+        StructuredPdf builder = new StructuredPdf().object(5, "<< /EmbeddedFiles 10 0 R >>");
+        for (int i = 0; i < 16; i++) {
+            String kids = ((i + 11) + " 0 R ").repeat(100);
+            builder.object(10 + i, i == 15 ? "<< /Names [] >>" : "<< /Kids [" + kids + "] >>");
+        }
+        byte[] pdf = builder.build();
+
+        assertThat(pdf.length).isLessThan(20_000);
+        org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(
+                java.time.Duration.ofSeconds(10),
+                () -> assertThatThrownBy(() -> small.parse(pdf))
+                        .isInstanceOf(EInvoiceDataException.class)
+                        .hasMessage("The PDF lists a node of its embedded file tree more than once"));
+    }
+
+    @Test
+    void aWideTreeOfDistinctNodesIsCappedByTheNodeCount() {
+        // 1500 distinct leaves under one node: no repeat, more nodes than the cap
+        StringBuilder kids = new StringBuilder();
+        StructuredPdf builder = new StructuredPdf().object(5, "<< /EmbeddedFiles 10 0 R >>");
+        for (int i = 0; i < 1500; i++) {
+            kids.append(1000 + i).append(" 0 R ");
+        }
+        builder.object(10, "<< /Kids [" + kids + "] >>");
+        for (int i = 0; i < 1500; i++) {
+            builder.object(1000 + i, "<< /Names [] >>");
+        }
+        byte[] pdf = builder.build();
+
+        assertThatThrownBy(() -> small.parse(pdf))
+                .isInstanceOf(EInvoiceDataException.class)
+                .hasMessage("The PDF has more than 1000 nodes in its embedded file tree");
     }
 
     // --------------------------------------------------------- cross reference

@@ -54,6 +54,7 @@ final class PdfSupport {
     private static final Pattern PDFA_PART_3 = Pattern.compile("pdfaid:part\\s*(=\\s*\"3\"|>\\s*3\\s*<)");
     private static final int MAX_TREE_DEPTH = 16;
     private static final int MAX_ATTACHMENTS = 1_000;
+    private static final int MAX_TREE_NODES = 1_000;
 
     /**
      * The most bytes all object streams and cross reference streams of one PDF may inflate to together: twice
@@ -167,6 +168,8 @@ final class PdfSupport {
     private static final class Found {
         byte[] xml;
         int attachments;
+        /** The nodes of the embedded file tree seen so far, by identity of their dictionary. */
+        final Set<Object> nodes = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
     }
 
     private static void walk(PDNameTreeNode<PDComplexFileSpecification> node, int depth, Found found, Settings settings)
@@ -174,6 +177,15 @@ final class PdfSupport {
         if (depth > MAX_TREE_DEPTH) {
             throw new EInvoiceDataException(
                     "The PDF nests its embedded file tree deeper than %d levels".formatted(MAX_TREE_DEPTH));
+        }
+        // a node that lists itself, or a node several parents list, would be visited again and again: a few
+        // kilobytes of /Kids that repeat the next node k times make k^16 visits
+        if (!found.nodes.add(node.getCOSObject())) {
+            throw new EInvoiceDataException("The PDF lists a node of its embedded file tree more than once");
+        }
+        if (found.nodes.size() > MAX_TREE_NODES) {
+            throw new EInvoiceDataException(
+                    "The PDF has more than %d nodes in its embedded file tree".formatted(MAX_TREE_NODES));
         }
         Map<String, PDComplexFileSpecification> files = node.getNames();
         if (files != null) {

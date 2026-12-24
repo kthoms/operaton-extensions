@@ -94,11 +94,18 @@ final class BoundedStreams {
      * @throws IOException when the stream or a filter is damaged
      */
     static byte[] decode(PDStream stream, long limit, String what, String limitName) throws IOException {
-        return decodeWithMessage(stream, limit, tooLarge(what, limit, limitName).getMessage(), what);
+        return decodeWithMessage(stream, limit, tooLarge(what, limit, limitName).getMessage(), what)
+                .bytes();
     }
 
+    /**
+     * The decoded bytes and what decoding them cost: the sum of the outputs of every filter step, which is what a
+     * budget has to be charged (a step may produce megabytes that the next one throws away).
+     */
+    record Decoded(byte[] bytes, long charged) {}
+
     /** As {@link #decode}, with the complete message for a stream over the limit. */
-    static byte[] decodeWithMessage(PDStream stream, long limit, String tooLargeMessage, String what)
+    static Decoded decodeWithMessage(PDStream stream, long limit, String tooLargeMessage, String what)
             throws IOException {
         COSStream cos = stream.getCOSObject();
         List<COSName> filters = new ArrayList<>(new LinkedHashSet<>(stream.getFilters()));
@@ -110,6 +117,7 @@ final class BoundedStreams {
             throw new EInvoiceDataException(tooLargeMessage);
         }
         int index = 0;
+        long used = 0;
         for (COSName name : filters) {
             if (!DECODABLE_FILTERS.contains(name.getName())) {
                 throw new EInvoiceDataException(
@@ -118,20 +126,24 @@ final class BoundedStreams {
             }
             checkPredictor(cos, index, limit, what);
             Filter filter = FilterFactory.INSTANCE.getFilter(name);
-            Limited out = new Limited(limit);
+            Limited out = new Limited(limit - used);
             try {
                 filter.decode(new ByteArrayInputStream(current), out, cos, index++);
             } catch (UncheckedLimit e) {
                 throw new EInvoiceDataException(tooLargeMessage);
             }
+            used += out.size();
             current = out.toByteArray();
         }
-        return current;
+        return new Decoded(current, used);
     }
 
     /**
      * PDFBox allocates two buffers of one predictor row each, sized from {@code /Colors}, {@code /BitsPerComponent}
-     * and {@code /Columns} of the stream, before it decodes anything: refuses a row longer than the limit.
+     * and {@code /Columns} of the stream in {@code int} arithmetic (Predictor.wrapPredictor, calculateRowLength), before
+     * it decodes anything. This computes the row the same way, with overflow detection, and refuses what is not a
+     * valid predictor (a color count below 1, a bit depth outside 1, 2, 4, 8 and 16, columns below 1) and a row longer
+     * than the limit.
      */
     private static void checkPredictor(COSStream cos, int index, long limit, String what) {
         COSBase parameters = cos.getDictionaryObject(COSName.DP, COSName.DECODE_PARMS);
@@ -144,10 +156,20 @@ final class BoundedStreams {
         if (dictionary == null || dictionary.getInt(COSName.PREDICTOR) <= 1) {
             return;
         }
-        long colors = Math.min(Math.max(dictionary.getInt(COSName.COLORS, 1), 0), 32);
-        long bits = Math.max(dictionary.getInt(COSName.BITS_PER_COMPONENT, 8), 0);
-        long columns = Math.max(dictionary.getInt(COSName.COLUMNS, 1), 0);
-        if ((colors * bits * columns + 7) / 8 > limit) {
+        int colors = Math.min(dictionary.getInt(COSName.COLORS, 1), 32);
+        int bits = dictionary.getInt(COSName.BITS_PER_COMPONENT, 8);
+        int columns = dictionary.getInt(COSName.COLUMNS, 1);
+        if (colors < 1 || columns < 1 || !(bits == 1 || bits == 2 || bits == 4 || bits == 8 || bits == 16)) {
+            throw new EInvoiceDataException(
+                    "The %s has a predictor whose colors, bits per component or columns are not valid".formatted(what));
+        }
+        long row;
+        try {
+            row = (Math.addExact(Math.multiplyExact(columns, Math.multiplyExact(colors, bits)), 7)) / 8;
+        } catch (ArithmeticException e) {
+            throw new EInvoiceDataException("The %s has a predictor whose row length overflows".formatted(what));
+        }
+        if (row > limit) {
             throw new EInvoiceDataException(
                     "The %s uses a predictor with a row longer than the limit of %d bytes".formatted(what, limit));
         }
