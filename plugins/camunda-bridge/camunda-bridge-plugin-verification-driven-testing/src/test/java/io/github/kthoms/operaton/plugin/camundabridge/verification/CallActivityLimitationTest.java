@@ -37,11 +37,11 @@ class CallActivityLimitationTest {
                 });
         assertThatThrownBy(() -> callsOrder.beforeEach(context))
                 .isExactlyInstanceOf(ProcessEngineException.class)
-                .hasMessage("ENGINE-01009 Error while parsing process. class"
+                // the JDK-formatted module/loader suffix of the ClassCastException text is left out: it differs
+                // between JDKs and launchers; the engine code, the two classes and the cause type are exact
+                .hasMessageStartingWith("ENGINE-01009 Error while parsing process. class"
                         + " org.camunda.bpm.engine.impl.pvm.delegate.bridge.ActivityBehaviorFacade cannot be cast to"
-                        + " class org.camunda.bpm.engine.impl.bpmn.behavior.CallActivityBehavior"
-                        + " (org.camunda.bpm.engine.impl.pvm.delegate.bridge.ActivityBehaviorFacade and"
-                        + " org.camunda.bpm.engine.impl.bpmn.behavior.CallActivityBehavior are in unnamed module of"
-                        + " loader 'app').");
+                        + " class org.camunda.bpm.engine.impl.bpmn.behavior.CallActivityBehavior")
+                .hasRootCauseExactlyInstanceOf(ClassCastException.class);
     }
 }

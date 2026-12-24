@@ -55,6 +55,16 @@ class ProcessEngineExtensionFailureTest {
         }
     }
 
+    /** Fixture: names a deployment resource that does not exist. Not run by Surefire (a nested class). */
+    @ExtendWith(ProcessEngineExtension.class)
+    static class MissingResourceTest {
+        @Test
+        @Deployment(resources = "no-such-process.bpmn")
+        void neverRuns(ProcessEngine engine) {
+            throw new AssertionError("the body must not run when the deployment fails");
+        }
+    }
+
     private static Events run(Class<?> fixture) {
         return EngineTestKit.engine("junit-jupiter")
                 .selectors(selectClass(fixture))
@@ -93,6 +103,22 @@ class ProcessEngineExtensionFailureTest {
         events.assertStatistics(stats -> stats.started(1).failed(1).succeeded(0));
         assertThat(ClockUtil.getCurrentTime()).isCloseTo(new Date(), 5_000);
         // the unmanaged deployment was removed by the clean-up check itself
+        assertThat(deployments()).isZero();
+    }
+
+    @Test
+    void aMissingDeploymentResourceFailsTheTestLoudlyAndLeavesNoDeployment() {
+        Events events = run(MissingResourceTest.class);
+
+        events.assertStatistics(stats -> stats.started(1).failed(1).succeeded(0));
+        Throwable failure = events.failed().stream()
+                .findFirst()
+                .orElseThrow()
+                .getRequiredPayload(org.junit.platform.engine.TestExecutionResult.class)
+                .getThrowable()
+                .orElseThrow();
+        assertThat(failure).isNotInstanceOf(AssertionError.class);
+        assertThat(failure).hasStackTraceContaining("no-such-process.bpmn");
         assertThat(deployments()).isZero();
     }
 }
