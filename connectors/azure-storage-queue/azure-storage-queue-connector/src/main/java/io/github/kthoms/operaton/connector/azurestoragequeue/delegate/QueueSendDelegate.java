@@ -4,7 +4,6 @@
  */
 package io.github.kthoms.operaton.connector.azurestoragequeue.delegate;
 
-import io.github.kthoms.operaton.connector.azurestoragequeue.AzureStorageQueueException;
 import io.github.kthoms.operaton.connector.azurestoragequeue.QueueConnectionRegistry;
 import io.github.kthoms.operaton.connector.azurestoragequeue.action.SendAction;
 import io.github.kthoms.operaton.connector.azurestoragequeue.internal.LongText;
@@ -92,12 +91,13 @@ public class QueueSendDelegate extends AbstractQueueDelegate {
         try {
             execution.setVariable(
                     prefix + "MessageId", LongText.textValue(id, connections.stringVariableLimit(), configuration));
-        } catch (AzureStorageQueueException e) {
+        } catch (RuntimeException e) {
+            // any failure of storing: the id and the message text are not logged (the id may be what failed)
             LOG.warn(
                     "The message to queue {} was sent, but its id cannot be stored ({}); {}MessageId stays unset"
                             + " (process instance {}, activity {})",
                     outcome.queue(),
-                    e.getMessage(),
+                    e.getClass().getSimpleName(),
                     prefix,
                     execution.getProcessInstanceId(),
                     execution.getCurrentActivityId());

@@ -4,7 +4,6 @@
  */
 package io.github.kthoms.operaton.connector.azurestoragequeue.spring;
 
-import io.github.kthoms.operaton.connector.azurestoragequeue.AzureStorageQueuePlugin;
 import io.github.kthoms.operaton.connector.azurestoragequeue.QueueConnectionConfig;
 import io.github.kthoms.operaton.connector.azurestoragequeue.QueueConnectionRegistry;
 import io.github.kthoms.operaton.connector.azurestoragequeue.inbound.BodyFormat;
@@ -23,8 +22,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * Properties {@code operaton.extensions.connector.azure-storage-queue.*}; they only map onto the plugin's settings, which
  * the plugin and the registry validate (CFG-2).
  */
-@ConfigurationProperties(prefix = AzureStorageQueueProperties.PREFIX)
-public class AzureStorageQueueProperties {
+@ConfigurationProperties(prefix = AzureStorageQueueConnectorProperties.PREFIX)
+public class AzureStorageQueueConnectorProperties {
 
     /** The property prefix. */
     public static final String PREFIX = "operaton.extensions.connector.azure-storage-queue";
@@ -92,23 +91,6 @@ public class AzureStorageQueueProperties {
 
     public void setSubscriptions(List<Subscription> subscriptions) {
         this.subscriptions = subscriptions;
-    }
-
-    /**
-     * Maps the properties onto a new plugin without a ready registry; the values are only copied, validation is the
-     * plugin's.
-     *
-     * @return the plugin
-     */
-    public AzureStorageQueuePlugin toPlugin() {
-        AzureStorageQueuePlugin plugin = new AzureStorageQueuePlugin();
-        plugin.setConnections(connections);
-        plugin.setDefaultConnection(defaultConnection);
-        plugin.setStringVariableLimit(stringVariableLimit);
-        plugin.setSubscriptions(
-                subscriptions.stream().map(Subscription::toSubscription).toList());
-        plugin.setShutdownTimeout(consumer.getShutdownTimeout());
-        return plugin;
     }
 
     /** Inbound side, common to all subscriptions. */

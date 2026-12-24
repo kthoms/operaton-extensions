@@ -9,7 +9,7 @@ import static org.awaitility.Awaitility.await;
 
 import com.azure.storage.queue.QueueClient;
 import com.azure.storage.queue.models.QueueMessageItem;
-import io.github.kthoms.operaton.connector.azurestoragequeue.AzureStorageQueuePlugin;
+import io.github.kthoms.operaton.connector.azurestoragequeue.AzureStorageQueueConnectorPlugin;
 import io.github.kthoms.operaton.connector.azurestoragequeue.AzuriteSupport;
 import io.github.kthoms.operaton.connector.azurestoragequeue.EngineSupport;
 import io.github.kthoms.operaton.connector.azurestoragequeue.FlakyDelegate;
@@ -47,13 +47,13 @@ class InboundEngineTest {
     static final String BIG = AzuriteSupport.newQueue();
     static final String BIG_POISON = AzuriteSupport.newQueue();
 
-    static final AzureStorageQueuePlugin PLUGIN = plugin();
+    static final AzureStorageQueueConnectorPlugin PLUGIN = plugin();
 
     @RegisterExtension
     static ProcessEngineExtension engine = EngineSupport.engine(PLUGIN);
 
-    private static AzureStorageQueuePlugin plugin() {
-        AzureStorageQueuePlugin plugin = EngineSupport.plugin();
+    private static AzureStorageQueueConnectorPlugin plugin() {
+        AzureStorageQueueConnectorPlugin plugin = EngineSupport.plugin();
         plugin.setAutoStartConsumers(true);
         Duration fast = Duration.ofMillis(100);
         List<InboundSubscription> subscriptions = new ArrayList<>();

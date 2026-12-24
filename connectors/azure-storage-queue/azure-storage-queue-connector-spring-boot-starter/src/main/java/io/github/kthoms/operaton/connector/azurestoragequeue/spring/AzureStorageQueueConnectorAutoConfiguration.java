@@ -4,7 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.azurestoragequeue.spring;
 
-import io.github.kthoms.operaton.connector.azurestoragequeue.AzureStorageQueuePlugin;
+import io.github.kthoms.operaton.connector.azurestoragequeue.AzureStorageQueueConnectorPlugin;
 import io.github.kthoms.operaton.connector.azurestoragequeue.QueueConnectionRegistry;
 import io.github.kthoms.operaton.connector.azurestoragequeue.delegate.QueueDeleteDelegate;
 import io.github.kthoms.operaton.connector.azurestoragequeue.delegate.QueueReceiveDelegate;
@@ -28,14 +28,14 @@ import org.springframework.context.annotation.Bean;
  * configuration (including no connection at all) stops the application at startup.
  */
 @AutoConfiguration
-@ConditionalOnClass(AzureStorageQueuePlugin.class)
-@ConditionalOnProperty(prefix = AzureStorageQueueProperties.PREFIX, name = "enabled", matchIfMissing = true)
-@EnableConfigurationProperties(AzureStorageQueueProperties.class)
-public class AzureStorageQueueAutoConfiguration {
+@ConditionalOnClass(AzureStorageQueueConnectorPlugin.class)
+@ConditionalOnProperty(prefix = AzureStorageQueueConnectorProperties.PREFIX, name = "enabled", matchIfMissing = true)
+@EnableConfigurationProperties(AzureStorageQueueConnectorProperties.class)
+public class AzureStorageQueueConnectorAutoConfiguration {
 
     @Bean(destroyMethod = "close")
     @ConditionalOnMissingBean
-    QueueConnectionRegistry queueConnectionRegistry(AzureStorageQueueProperties properties) {
+    QueueConnectionRegistry queueConnectionRegistry(AzureStorageQueueConnectorProperties properties) {
         return new QueueConnectionRegistry(
                 properties.getConnections(),
                 properties.getDefaultConnection(),
@@ -46,11 +46,11 @@ public class AzureStorageQueueAutoConfiguration {
     /** The registry is owned (and closed) by its own bean; the plugin only closes what it started. */
     @Bean(destroyMethod = "")
     @ConditionalOnMissingBean
-    AzureStorageQueuePlugin azureStorageQueuePlugin(
-            QueueConnectionRegistry registry, AzureStorageQueueProperties properties) {
-        AzureStorageQueuePlugin plugin = new AzureStorageQueuePlugin(registry);
+    AzureStorageQueueConnectorPlugin azureStorageQueuePlugin(
+            QueueConnectionRegistry registry, AzureStorageQueueConnectorProperties properties) {
+        AzureStorageQueueConnectorPlugin plugin = new AzureStorageQueueConnectorPlugin(registry);
         List<InboundSubscription> subscriptions = properties.getSubscriptions().stream()
-                .map(AzureStorageQueueProperties.Subscription::toSubscription)
+                .map(AzureStorageQueueConnectorProperties.Subscription::toSubscription)
                 .toList();
         plugin.setSubscriptions(subscriptions);
         // the Duration itself is checked (null, bounds, overflow), never converted to millis first
@@ -61,33 +61,33 @@ public class AzureStorageQueueAutoConfiguration {
         return plugin;
     }
 
-    @Bean(name = AzureStorageQueuePlugin.SEND_BEAN)
-    @ConditionalOnMissingBean(name = AzureStorageQueuePlugin.SEND_BEAN)
+    @Bean(name = AzureStorageQueueConnectorPlugin.SEND_BEAN)
+    @ConditionalOnMissingBean(name = AzureStorageQueueConnectorPlugin.SEND_BEAN)
     QueueSendDelegate azureStorageQueueSend(QueueConnectionRegistry registry) {
         return new QueueSendDelegate(registry);
     }
 
-    @Bean(name = AzureStorageQueuePlugin.RECEIVE_BEAN)
-    @ConditionalOnMissingBean(name = AzureStorageQueuePlugin.RECEIVE_BEAN)
+    @Bean(name = AzureStorageQueueConnectorPlugin.RECEIVE_BEAN)
+    @ConditionalOnMissingBean(name = AzureStorageQueueConnectorPlugin.RECEIVE_BEAN)
     QueueReceiveDelegate azureStorageQueueReceive(QueueConnectionRegistry registry) {
         return new QueueReceiveDelegate(registry, false);
     }
 
-    @Bean(name = AzureStorageQueuePlugin.PEEK_BEAN)
-    @ConditionalOnMissingBean(name = AzureStorageQueuePlugin.PEEK_BEAN)
+    @Bean(name = AzureStorageQueueConnectorPlugin.PEEK_BEAN)
+    @ConditionalOnMissingBean(name = AzureStorageQueueConnectorPlugin.PEEK_BEAN)
     QueueReceiveDelegate azureStorageQueuePeek(QueueConnectionRegistry registry) {
         return new QueueReceiveDelegate(registry, true);
     }
 
-    @Bean(name = AzureStorageQueuePlugin.DELETE_BEAN)
-    @ConditionalOnMissingBean(name = AzureStorageQueuePlugin.DELETE_BEAN)
+    @Bean(name = AzureStorageQueueConnectorPlugin.DELETE_BEAN)
+    @ConditionalOnMissingBean(name = AzureStorageQueueConnectorPlugin.DELETE_BEAN)
     QueueDeleteDelegate azureStorageQueueDelete(QueueConnectionRegistry registry) {
         return new QueueDeleteDelegate(registry);
     }
 
     @Bean
     AzureStorageQueueInboundLifecycle azureStorageQueueInboundLifecycle(
-            AzureStorageQueuePlugin plugin, ProcessEngine processEngine) {
+            AzureStorageQueueConnectorPlugin plugin, ProcessEngine processEngine) {
         return new AzureStorageQueueInboundLifecycle(plugin, processEngine);
     }
 }

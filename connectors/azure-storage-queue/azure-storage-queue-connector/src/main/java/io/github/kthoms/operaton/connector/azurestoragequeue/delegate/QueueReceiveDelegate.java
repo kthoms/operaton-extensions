@@ -113,7 +113,11 @@ public class QueueReceiveDelegate extends AbstractQueueDelegate {
             throw e;
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
             release(result);
-            throw new AzureStorageQueueException("Cannot write the messages as JSON");
+            // not chained: the message of the parser may quote the message text
+            throw new AzureStorageQueueException(
+                    "Azure Queue Storage connection '" + result.connection().name()
+                            + "', queue '" + result.queue() + "': cannot write the received messages as JSON ("
+                            + e.getClass().getSimpleName() + ")");
         } catch (RuntimeException e) {
             // storing a variable failed: the messages were taken, give them back
             release(result);

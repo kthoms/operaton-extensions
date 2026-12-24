@@ -257,4 +257,36 @@ class QueueConnectionConfigTest {
         assertThat(ConnectionStrings.setting(cs, "queueendpoint")).isEqualTo("http://evil.example.com");
         assertThat(ConnectionStrings.setting(cs, "DefaultEndpointsProtocol")).isEqualTo("https");
     }
+
+    @Test
+    void anEndpointIsAnHttpOrHttpsUrlWithoutUserInfoQueryOrFragment() {
+        String[][] bad = {
+            {"ftp://h", "http or https"},
+            {"https://u:SECRETPASS@h", "user information"},
+            {"https://h/?sig=SECRETSIG", "query or fragment"},
+            {"https://h/#SECRETFRAG", "query or fragment"},
+            {"not a url SECRETTEXT", "valid URL"}
+        };
+        for (String[] row : bad) {
+            QueueConnectionConfig config = valid();
+            config.setEndpoint(row[0]);
+            assertThatThrownBy(() -> check(config))
+                    .hasMessageContaining("endpoint")
+                    .hasMessageContaining(row[1])
+                    .hasMessageNotContaining("SECRET")
+                    .hasMessageNotContaining(row[0]);
+        }
+        QueueConnectionConfig authority = new QueueConnectionConfig();
+        authority.setAccountName("myaccount");
+        authority.setTenantId("t");
+        authority.setClientId("c");
+        authority.setClientSecret("s");
+        authority.setAuthorityHost("ftp://login.example.com");
+        assertThatThrownBy(() -> check(authority))
+                .hasMessageContaining("authority-host")
+                .hasMessageContaining("http or https");
+        QueueConnectionConfig ok = valid();
+        ok.setEndpoint("https://myaccount.queue.core.windows.net/");
+        check(ok);
+    }
 }

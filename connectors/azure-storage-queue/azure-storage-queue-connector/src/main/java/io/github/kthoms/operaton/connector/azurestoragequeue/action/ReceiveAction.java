@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.azurestoragequeue.action;
 
+import io.github.kthoms.operaton.connector.azurestoragequeue.CallDeadline;
 import io.github.kthoms.operaton.connector.azurestoragequeue.QueueConnection;
 import io.github.kthoms.operaton.connector.azurestoragequeue.QueueConnectionConfig;
 import io.github.kthoms.operaton.connector.azurestoragequeue.QueueConnectionRegistry;
@@ -17,6 +18,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Reads messages from a queue: {@code azure-storage-queue-receive} takes them (they are invisible to other consumers for
@@ -38,6 +41,8 @@ import java.util.Set;
  * and, for a receive, is made visible again at once together with the others of the call.
  */
 public final class ReceiveAction {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ReceiveAction.class);
 
     public static final String RECEIVE_ID = "azure-storage-queue-receive";
     public static final String PEEK_ID = "azure-storage-queue-peek";
@@ -67,8 +72,10 @@ public final class ReceiveAction {
      * @param connection the connection the messages were read through
      * @param queue the queue name
      * @param messages the messages, possibly none
+     * @param deadline the deadline of the action, shared by a later release of the messages
      */
-    public record Result(QueueConnection connection, String queue, List<QueueMessage> messages) {}
+    public record Result(
+            QueueConnection connection, String queue, List<QueueMessage> messages, CallDeadline deadline) {}
 
     /**
      * @param peek {@code true} for peek, {@code false} for receive
@@ -92,9 +99,10 @@ public final class ReceiveAction {
             throw new IllegalArgumentException("%s: parameter '%s' must be between 1 and %d (max-receive-messages)"
                     .formatted(id, MAX_MESSAGES, config.getMaxReceiveMessages()));
         }
+        CallDeadline deadline = connection.deadline();
         List<ReceivedMessage> raw;
         if (peek) {
-            raw = connection.peek(queue, count);
+            raw = connection.peek(queue, count, deadline);
         } else {
             Duration visibility = params.duration(VISIBILITY_TIMEOUT);
             if (visibility == null) {
@@ -104,7 +112,7 @@ public final class ReceiveAction {
                 throw new IllegalArgumentException(
                         "%s: parameter '%s' must be between 1 second and 7 days".formatted(id, VISIBILITY_TIMEOUT));
             }
-            raw = connection.receive(queue, count, visibility);
+            raw = connection.receive(queue, count, visibility, deadline);
         }
         List<QueueMessage> messages = new ArrayList<>();
         for (ReceivedMessage message : raw) {
@@ -112,32 +120,33 @@ public final class ReceiveAction {
                 messages.add(decode(message, config));
             } catch (IllegalArgumentException e) {
                 if (!peek) {
-                    release(connection, queue, raw);
+                    release(connection, queue, raw, deadline);
                 }
                 throw new IllegalArgumentException(
                         "%s: a message of the queue cannot be read: %s".formatted(id, e.getMessage()));
             }
         }
-        return new Result(connection, queue, List.copyOf(messages));
+        return new Result(connection, queue, List.copyOf(messages), deadline);
     }
 
     /**
      * Makes the messages of a receive visible again at once, for a caller that cannot use them. Failures are logged at
-     * WARN by the connection's caller; the messages then come back when their visibility timeout ends.
+     * WARN; the messages then come back when their visibility timeout ends. Every release gets the time that is left of
+     * {@code deadline}, so a hanging service cannot hold the caller for more than the call timeout of the action.
      */
-    public static void release(QueueConnection connection, String queue, List<ReceivedMessage> messages) {
+    public static void release(
+            QueueConnection connection, String queue, List<ReceivedMessage> messages, CallDeadline deadline) {
         for (ReceivedMessage message : messages) {
             if (message.popReceipt() == null) {
                 continue;
             }
             try {
-                connection.setVisibility(queue, message.messageId(), message.popReceipt(), Duration.ZERO);
+                connection.setVisibility(queue, message.messageId(), message.popReceipt(), Duration.ZERO, deadline);
             } catch (RuntimeException e) {
-                org.slf4j.LoggerFactory.getLogger(ReceiveAction.class)
-                        .warn(
-                                "Cannot make message {} visible again ({}); it comes back when its visibility timeout ends",
-                                message.messageId(),
-                                e.getClass().getSimpleName());
+                LOG.warn(
+                        "Cannot make message {} visible again ({}); it comes back when its visibility timeout ends",
+                        message.messageId(),
+                        e.getClass().getSimpleName());
             }
         }
     }
@@ -153,7 +162,7 @@ public final class ReceiveAction {
             raw.add(new ReceivedMessage(
                     message.messageId(), message.popReceipt(), null, message.dequeueCount(), null, null, null));
         }
-        release(result.connection(), result.queue(), raw);
+        release(result.connection(), result.queue(), raw, result.deadline());
     }
 
     private static QueueMessage decode(ReceivedMessage message, QueueConnectionConfig config) {

@@ -51,13 +51,13 @@ class AuthFailureTest {
         return config;
     }
 
-    static final AzureStorageQueuePlugin PLUGIN = plugin();
+    static final AzureStorageQueueConnectorPlugin PLUGIN = plugin();
 
     @RegisterExtension
     static ProcessEngineExtension engine = EngineSupport.engine(PLUGIN);
 
-    static AzureStorageQueuePlugin plugin() {
-        AzureStorageQueuePlugin plugin = EngineSupport.plugin();
+    static AzureStorageQueueConnectorPlugin plugin() {
+        AzureStorageQueueConnectorPlugin plugin = EngineSupport.plugin();
         plugin.setConnections(Map.of("azure", wrongKey(), "sas", badSas()));
         plugin.setDefaultConnection("azure");
         plugin.setDeliveryFailureHandler((message, failure) -> FAILURES.add(failure));
@@ -144,7 +144,7 @@ class AuthFailureTest {
         // a good key, a queue that exists at start and is deleted while the consumer polls
         QueueConnectionConfig good = AzuriteSupport.config();
         String queue = AzuriteSupport.newQueueWithPoison();
-        AzureStorageQueuePlugin plugin = new AzureStorageQueuePlugin();
+        AzureStorageQueueConnectorPlugin plugin = new AzureStorageQueueConnectorPlugin();
         plugin.setConnections(Map.of("g", good));
         plugin.setSubscriptions(List.of(InboundSubscription.builder("s")
                 .queue(queue)

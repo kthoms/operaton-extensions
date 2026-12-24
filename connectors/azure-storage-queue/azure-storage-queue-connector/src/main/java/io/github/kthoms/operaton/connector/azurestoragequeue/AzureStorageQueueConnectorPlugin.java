@@ -30,7 +30,7 @@ import org.slf4j.LoggerFactory;
  * <pre>{@code
  * QueueConnectionConfig account = new QueueConnectionConfig();
  * account.setConnectionString(System.getenv("STORAGE_QUEUE_CONNECTION_STRING"));
- * AzureStorageQueuePlugin plugin = new AzureStorageQueuePlugin();
+ * AzureStorageQueueConnectorPlugin plugin = new AzureStorageQueueConnectorPlugin();
  * plugin.setConnections(Map.of("default", account));
  * plugin.setSubscriptions(List.of(InboundSubscription.builder("results")
  *     .queue("results").correlateMessage("work-done").businessKey("$.orderId").build()));
@@ -45,7 +45,7 @@ import org.slf4j.LoggerFactory;
  * <p>Properties are plain setters for XML configuration. The plugin must be {@link #close() closed} after the engine (the
  * Spring Boot starter does so; a plain engine has no hook for it). Thread-safe after configuration.
  */
-public class AzureStorageQueuePlugin extends AbstractProcessEnginePlugin implements AutoCloseable {
+public class AzureStorageQueueConnectorPlugin extends AbstractProcessEnginePlugin implements AutoCloseable {
 
     /** Name of the send delegate bean for {@code operaton:delegateExpression}. */
     public static final String SEND_BEAN = "azureStorageQueueSend";
@@ -59,7 +59,7 @@ public class AzureStorageQueuePlugin extends AbstractProcessEnginePlugin impleme
     /** Name of the delete delegate bean. */
     public static final String DELETE_BEAN = "azureStorageQueueDelete";
 
-    private static final Logger LOG = LoggerFactory.getLogger(AzureStorageQueuePlugin.class);
+    private static final Logger LOG = LoggerFactory.getLogger(AzureStorageQueueConnectorPlugin.class);
 
     private Map<String, QueueConnectionConfig> connections = new LinkedHashMap<>();
     private String defaultConnection;
@@ -86,12 +86,12 @@ public class AzureStorageQueuePlugin extends AbstractProcessEnginePlugin impleme
     private boolean closing;
     private volatile boolean registryReleased;
 
-    public AzureStorageQueuePlugin() {
+    public AzureStorageQueueConnectorPlugin() {
         this.ownsRegistry = true;
     }
 
     /** Uses an existing registry (for example a Spring bean); the plugin does not own it and does not close it. */
-    public AzureStorageQueuePlugin(QueueConnectionRegistry registry) {
+    public AzureStorageQueueConnectorPlugin(QueueConnectionRegistry registry) {
         this.registry = registry;
         this.ownsRegistry = false;
     }
@@ -301,7 +301,8 @@ public class AzureStorageQueuePlugin extends AbstractProcessEnginePlugin impleme
         try {
             return registry.connection(subscription.connection());
         } catch (AzureStorageQueueException e) {
-            throw new AzureStorageQueueException("Queue subscription '" + subscription.name() + "': " + e.getMessage());
+            throw new AzureStorageQueueException(
+                    "Queue subscription '" + subscription.name() + "': " + e.getMessage(), e);
         }
     }
 

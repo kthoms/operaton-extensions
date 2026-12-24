@@ -5,8 +5,10 @@
 package io.github.kthoms.operaton.connector.azurestoragequeue.spring;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
-import io.github.kthoms.operaton.connector.azurestoragequeue.AzureStorageQueuePlugin;
+import com.azure.storage.queue.QueueClient;
+import io.github.kthoms.operaton.connector.azurestoragequeue.AzureStorageQueueConnectorPlugin;
 import io.github.kthoms.operaton.connector.azurestoragequeue.QueueConnectionConfig;
 import io.github.kthoms.operaton.connector.azurestoragequeue.QueueConnectionRegistry;
 import io.github.kthoms.operaton.connector.azurestoragequeue.delegate.QueueDeleteDelegate;
@@ -34,14 +36,14 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * Property binding, the switch, the conditional bean and the plugin in a real engine (TEST-11). Add
- * a binding assertion for every property you add to {@link AzureStorageQueueProperties}.
+ * a binding assertion for every property you add to {@link AzureStorageQueueConnectorProperties}.
  */
-class AzureStorageQueueAutoConfigurationTest {
+class AzureStorageQueueConnectorAutoConfigurationTest {
 
-    private static final String PREFIX = AzureStorageQueueProperties.PREFIX + ".";
+    private static final String PREFIX = AzureStorageQueueConnectorProperties.PREFIX + ".";
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withConfiguration(AutoConfigurations.of(AzureStorageQueueAutoConfiguration.class));
+            .withConfiguration(AutoConfigurations.of(AzureStorageQueueConnectorAutoConfiguration.class));
 
     private static final String ACCOUNT_KEY = "TOP-SECRET-ACCOUNT-KEY";
 
@@ -58,7 +60,7 @@ class AzureStorageQueueAutoConfigurationTest {
     }
 
     @Configuration(proxyBeanMethods = false)
-    @EnableConfigurationProperties(AzureStorageQueueProperties.class)
+    @EnableConfigurationProperties(AzureStorageQueueConnectorProperties.class)
     static class PropertiesOnly {}
 
     private final ApplicationContextRunner connected = runner.withUserConfiguration(EngineConfig.class)
@@ -71,7 +73,9 @@ class AzureStorageQueueAutoConfigurationTest {
         connected.run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context).hasSingleBean(QueueConnectionRegistry.class);
-            assertThat(context).hasSingleBean(AzureStorageQueuePlugin.class).hasBean("azureStorageQueuePlugin");
+            assertThat(context)
+                    .hasSingleBean(AzureStorageQueueConnectorPlugin.class)
+                    .hasBean("azureStorageQueuePlugin");
             assertThat(context.getBean("azureStorageQueueSend")).isInstanceOf(QueueSendDelegate.class);
             assertThat(context.getBean("azureStorageQueueReceive")).isInstanceOf(QueueReceiveDelegate.class);
             assertThat(context.getBean("azureStorageQueuePeek")).isInstanceOf(QueueReceiveDelegate.class);
@@ -80,9 +84,10 @@ class AzureStorageQueueAutoConfigurationTest {
                             .connection(null)
                             .name())
                     .isEqualTo("main");
-            assertThat(context.getBean(AzureStorageQueuePlugin.class).getConsumers())
+            assertThat(context.getBean(AzureStorageQueueConnectorPlugin.class).getConsumers())
                     .isEmpty();
-            assertThat(context.getBean(AzureStorageQueueProperties.class).isEnabled())
+            assertThat(context.getBean(AzureStorageQueueConnectorProperties.class)
+                            .isEnabled())
                     .isTrue();
         });
     }
@@ -220,7 +225,7 @@ class AzureStorageQueueAutoConfigurationTest {
                         PREFIX + "subscriptions[1].action=start-process",
                         PREFIX + "subscriptions[1].process-definition-key=p")
                 .run(context -> {
-                    var properties = context.getBean(AzureStorageQueueProperties.class);
+                    var properties = context.getBean(AzureStorageQueueConnectorProperties.class);
                     assertThat(properties.getDefaultConnection()).isEqualTo("main");
                     assertThat(properties.getConsumer().getShutdownTimeout()).isEqualTo(Duration.ofSeconds(45));
                     InboundSubscription s = properties.getSubscriptions().get(0).toSubscription();
@@ -265,7 +270,7 @@ class AzureStorageQueueAutoConfigurationTest {
                         PREFIX + "subscriptions[0].body-format=TEXT",
                         PREFIX + "subscriptions[0].on-poison=DROP")
                 .run(context -> {
-                    InboundSubscription s = context.getBean(AzureStorageQueueProperties.class)
+                    InboundSubscription s = context.getBean(AzureStorageQueueConnectorProperties.class)
                             .getSubscriptions()
                             .get(0)
                             .toSubscription();
@@ -291,8 +296,11 @@ class AzureStorageQueueAutoConfigurationTest {
     void registersThePluginByDefault() {
         connected.run(context -> {
             assertThat(context).hasNotFailed();
-            assertThat(context).hasSingleBean(AzureStorageQueuePlugin.class).hasBean("azureStorageQueuePlugin");
-            assertThat(context.getBean(AzureStorageQueueProperties.class).isEnabled())
+            assertThat(context)
+                    .hasSingleBean(AzureStorageQueueConnectorPlugin.class)
+                    .hasBean("azureStorageQueuePlugin");
+            assertThat(context.getBean(AzureStorageQueueConnectorProperties.class)
+                            .isEnabled())
                     .isTrue();
         });
     }
@@ -301,7 +309,7 @@ class AzureStorageQueueAutoConfigurationTest {
     void canBeSwitchedOff() {
         runner.withPropertyValues(PREFIX + "enabled=false").run(context -> {
             assertThat(context).hasNotFailed();
-            assertThat(context).doesNotHaveBean(AzureStorageQueuePlugin.class);
+            assertThat(context).doesNotHaveBean(AzureStorageQueueConnectorPlugin.class);
         });
     }
 
@@ -309,8 +317,9 @@ class AzureStorageQueueAutoConfigurationTest {
     void enabledTrueBindsExplicitly() {
         connected.withPropertyValues(PREFIX + "enabled=true").run(context -> {
             assertThat(context).hasNotFailed();
-            assertThat(context).hasSingleBean(AzureStorageQueuePlugin.class);
-            assertThat(context.getBean(AzureStorageQueueProperties.class).isEnabled())
+            assertThat(context).hasSingleBean(AzureStorageQueueConnectorPlugin.class);
+            assertThat(context.getBean(AzureStorageQueueConnectorProperties.class)
+                            .isEnabled())
                     .isTrue();
         });
     }
@@ -326,15 +335,16 @@ class AzureStorageQueueAutoConfigurationTest {
     void aUserBeanReplacesTheDefault() {
         connected.withUserConfiguration(UserPluginConfiguration.class).run(context -> {
             assertThat(context).hasNotFailed();
-            assertThat(context).hasSingleBean(AzureStorageQueuePlugin.class);
-            assertThat(context.getBean(AzureStorageQueuePlugin.class)).isSameAs(UserPluginConfiguration.PLUGIN);
+            assertThat(context).hasSingleBean(AzureStorageQueueConnectorPlugin.class);
+            assertThat(context.getBean(AzureStorageQueueConnectorPlugin.class))
+                    .isSameAs(UserPluginConfiguration.PLUGIN);
         });
     }
 
     @Test
     void theAutoConfiguredPluginRunsInAnEngine() {
         connected.run(context -> {
-            AzureStorageQueuePlugin plugin = context.getBean(AzureStorageQueuePlugin.class);
+            AzureStorageQueueConnectorPlugin plugin = context.getBean(AzureStorageQueueConnectorPlugin.class);
             ProcessEngineConfigurationImpl configuration = new StandaloneInMemProcessEngineConfiguration();
             configuration.setProcessEngineName("azure-storage-queue-" + UUID.randomUUID());
             configuration.setJdbcUrl("jdbc:h2:mem:" + UUID.randomUUID());
@@ -372,23 +382,139 @@ class AzureStorageQueueAutoConfigurationTest {
         });
     }
 
+    @Test
+    void theAutoConfiguredSendDelegateSendsAfterCommitAndAnInboundSubscriptionStartsAProcess() {
+        QueueClient outbound = AzuriteSupport.newQueue();
+        QueueClient inbound = AzuriteSupport.newQueue();
+        // a subscription needs its poison queue
+        new com.azure.storage.queue.QueueClientBuilder()
+                .connectionString("DefaultEndpointsProtocol=http;AccountName=" + AzuriteSupport.ACCOUNT + ";AccountKey="
+                        + AzuriteSupport.KEY + ";QueueEndpoint=" + AzuriteSupport.endpoint() + ";")
+                .queueName(inbound.getQueueName() + "-poison")
+                .buildClient()
+                .create();
+        runner.withUserConfiguration(EngineConfig.class)
+                .withPropertyValues(
+                        PREFIX + "connections.main.endpoint=" + AzuriteSupport.endpoint(),
+                        PREFIX + "connections.main.account-name=" + AzuriteSupport.ACCOUNT,
+                        PREFIX + "connections.main.account-key=" + AzuriteSupport.KEY,
+                        PREFIX + "connections.main.allow-insecure-http=true",
+                        PREFIX + "connections.main.max-tries=1",
+                        PREFIX + "subscriptions[0].name=intake",
+                        PREFIX + "subscriptions[0].queue=" + inbound.getQueueName(),
+                        PREFIX + "subscriptions[0].action=start-process",
+                        PREFIX + "subscriptions[0].process-definition-key=queueStarted",
+                        PREFIX + "subscriptions[0].business-key=$.id",
+                        PREFIX + "subscriptions[0].variables.amount=$.amount",
+                        PREFIX + "subscriptions[0].poll-interval=100ms")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    AzureStorageQueueConnectorPlugin plugin = context.getBean(AzureStorageQueueConnectorPlugin.class);
+                    ProcessEngineConfigurationImpl configuration = new StandaloneInMemProcessEngineConfiguration();
+                    configuration.setProcessEngineName("azure-storage-queue-" + UUID.randomUUID());
+                    configuration.setJdbcUrl("jdbc:h2:mem:" + UUID.randomUUID());
+                    // the delegate beans of the Spring context, as the engine's Spring integration would resolve them
+                    java.util.Map<Object, Object> beans = new java.util.HashMap<>();
+                    beans.put("azureStorageQueueSend", context.getBean("azureStorageQueueSend"));
+                    configuration.setBeans(beans);
+                    configuration.getProcessEnginePlugins().add(plugin);
+                    ProcessEngine engine = configuration.buildProcessEngine();
+                    try {
+                        engine.getRepositoryService()
+                                .createDeployment()
+                                .addString("send.bpmn", process("sendProcess", "${azureStorageQueueSend}", outbound))
+                                .deploy();
+
+                        // outbound: the auto-configured delegate bean sends after the commit
+                        engine.getRuntimeService().startProcessInstanceByKey("sendProcess");
+                        await().atMost(Duration.ofSeconds(30))
+                                .until(() -> outbound.peekMessages(32, null, null).stream()
+                                                .count()
+                                        == 1);
+                        assertThat(outbound.peekMessages(1, null, null)
+                                        .iterator()
+                                        .next()
+                                        .getMessageText())
+                                .isEqualTo("from the starter");
+
+                        // inbound: the subscription, started by the starter's lifecycle with the context's engine,
+                        // starts the process with the mapped variables
+                        ProcessEngine contextEngine = context.getBean(ProcessEngine.class);
+                        contextEngine
+                                .getRepositoryService()
+                                .createDeployment()
+                                .addString("started.bpmn", process("queueStarted", null, null))
+                                .deploy();
+                        inbound.sendMessage("{\"id\":\"starter-1\",\"amount\":7}");
+                        await().atMost(Duration.ofSeconds(30))
+                                .until(() -> contextEngine
+                                                .getRuntimeService()
+                                                .createProcessInstanceQuery()
+                                                .processInstanceBusinessKey("starter-1")
+                                                .count()
+                                        == 1);
+                        String id = contextEngine
+                                .getRuntimeService()
+                                .createProcessInstanceQuery()
+                                .processInstanceBusinessKey("starter-1")
+                                .singleResult()
+                                .getId();
+                        assertThat(contextEngine.getRuntimeService().getVariable(id, "amount"))
+                                .isEqualTo(7L);
+                        await().atMost(Duration.ofSeconds(10))
+                                .until(() -> inbound.peekMessages(32, null, null).stream()
+                                                .count()
+                                        == 0);
+                    } finally {
+                        engine.close();
+                    }
+                });
+    }
+
+    /** A process that waits in a user task; with a delegate expression it first sends "from the starter" to the queue. */
+    private static String process(String key, String delegateExpression, QueueClient queue) {
+        String step = delegateExpression == null ? "" : """
+                    <serviceTask id="step" operaton:delegateExpression="%s">
+                      <extensionElements>
+                        <operaton:inputOutput>
+                          <operaton:inputParameter name="queue">%s</operaton:inputParameter>
+                          <operaton:inputParameter name="message">from the starter</operaton:inputParameter>
+                        </operaton:inputOutput>
+                      </extensionElements>
+                    </serviceTask>
+                    <sequenceFlow id="f2" sourceRef="step" targetRef="wait"/>
+                    """.formatted(delegateExpression, queue.getQueueName());
+        return """
+                <definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                             xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                             targetNamespace="http://operaton.org/extensions/test">
+                  <process id="%s" isExecutable="true" operaton:historyTimeToLive="1">
+                    <startEvent id="start"/>
+                    <sequenceFlow id="f1" sourceRef="start" targetRef="%s"/>
+                    %s
+                    <userTask id="wait"/>
+                  </process>
+                </definitions>
+                """.formatted(key, delegateExpression == null ? "wait" : "step", step);
+    }
+
     @Configuration(proxyBeanMethods = false)
     static class UserPluginConfiguration {
 
-        static final AzureStorageQueuePlugin PLUGIN = plugin();
+        static final AzureStorageQueueConnectorPlugin PLUGIN = plugin();
 
-        private static AzureStorageQueuePlugin plugin() {
+        private static AzureStorageQueueConnectorPlugin plugin() {
             QueueConnectionConfig config = new QueueConnectionConfig();
             config.setAccountName("acct");
             config.setAccountKey("not-a-real-key");
-            AzureStorageQueuePlugin plugin = new AzureStorageQueuePlugin();
+            AzureStorageQueueConnectorPlugin plugin = new AzureStorageQueueConnectorPlugin();
             plugin.setConnections(java.util.Map.of("user", config));
             plugin.setAutoStartConsumers(false);
             return plugin;
         }
 
         @Bean
-        AzureStorageQueuePlugin azureStorageQueuePlugin() {
+        AzureStorageQueueConnectorPlugin azureStorageQueuePlugin() {
             return PLUGIN;
         }
     }

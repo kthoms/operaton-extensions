@@ -19,7 +19,7 @@ import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 /** Starting, stopping and refusing at start: the consumer lifecycle of the plugin. */
 class PluginLifecycleTest {
 
-    private static ProcessEngineConfigurationImpl configuration(String name, AzureStorageQueuePlugin plugin) {
+    private static ProcessEngineConfigurationImpl configuration(String name, AzureStorageQueueConnectorPlugin plugin) {
         ProcessEngineConfigurationImpl configuration = (ProcessEngineConfigurationImpl)
                 ProcessEngineConfiguration.createStandaloneInMemProcessEngineConfiguration()
                         .setProcessEngineName(name)
@@ -40,7 +40,7 @@ class PluginLifecycleTest {
 
     @Test
     void consumersStartWithTheEngineAndStopOnClose() {
-        AzureStorageQueuePlugin plugin = EngineSupport.plugin();
+        AzureStorageQueueConnectorPlugin plugin = EngineSupport.plugin();
         plugin.setAutoStartConsumers(true);
         plugin.setSubscriptions(List.of(subscription(AzuriteSupport.newQueue())));
         ProcessEngine engine = configuration("queue-life-1", plugin).buildProcessEngine();
@@ -66,7 +66,7 @@ class PluginLifecycleTest {
 
     @Test
     void aMissingQueueStopsTheEngineStart() {
-        AzureStorageQueuePlugin plugin = EngineSupport.plugin();
+        AzureStorageQueueConnectorPlugin plugin = EngineSupport.plugin();
         plugin.setAutoStartConsumers(true);
         plugin.setSubscriptions(List.of(subscription("no-such-queue-q")));
         try {
@@ -81,7 +81,7 @@ class PluginLifecycleTest {
 
     @Test
     void aMissingPoisonQueueStopsTheEngineStart() {
-        AzureStorageQueuePlugin plugin = EngineSupport.plugin();
+        AzureStorageQueueConnectorPlugin plugin = EngineSupport.plugin();
         plugin.setAutoStartConsumers(true);
         plugin.setSubscriptions(List.of(InboundSubscription.builder("s")
                 .queue(AzuriteSupport.newQueue())
@@ -100,7 +100,7 @@ class PluginLifecycleTest {
     void aBatchSizeAboveTheConnectionsMaximumStopsTheStart() {
         QueueConnectionConfig config = AzuriteSupport.config();
         config.setMaxReceiveMessages(5);
-        AzureStorageQueuePlugin plugin = new AzureStorageQueuePlugin();
+        AzureStorageQueueConnectorPlugin plugin = new AzureStorageQueueConnectorPlugin();
         plugin.setConnections(Map.of("azure", config));
         plugin.setSubscriptions(List.of(InboundSubscription.builder("s")
                 .queue(AzuriteSupport.newQueue())
@@ -119,7 +119,7 @@ class PluginLifecycleTest {
 
     @Test
     void shutdownTimeoutIsChecked() {
-        AzureStorageQueuePlugin plugin = new AzureStorageQueuePlugin();
+        AzureStorageQueueConnectorPlugin plugin = new AzureStorageQueueConnectorPlugin();
         assertThatThrownBy(() -> plugin.setShutdownTimeout(Duration.ZERO)).hasMessageContaining("shutdown-timeout");
         assertThatThrownBy(
                         () -> plugin.setShutdownTimeout(Duration.ofMinutes(10).plusMillis(1)))
@@ -133,13 +133,13 @@ class PluginLifecycleTest {
     @Test
     void stringVariableLimitIsChecked() {
         for (int bad : new int[] {0, 4001, -1}) {
-            AzureStorageQueuePlugin plugin = EngineSupport.plugin();
+            AzureStorageQueueConnectorPlugin plugin = EngineSupport.plugin();
             plugin.setStringVariableLimit(bad);
             assertThatThrownBy(plugin::getRegistry).hasMessageContaining("string-variable-limit");
             plugin.close();
         }
         for (int ok : new int[] {1, 4000}) {
-            AzureStorageQueuePlugin plugin = EngineSupport.plugin();
+            AzureStorageQueueConnectorPlugin plugin = EngineSupport.plugin();
             plugin.setStringVariableLimit(ok);
             assertThat(plugin.getRegistry().stringVariableLimit()).isEqualTo(ok);
             plugin.close();

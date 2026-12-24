@@ -19,20 +19,20 @@ public final class EngineSupport {
     private EngineSupport() {}
 
     /** A plugin with the connection {@code azure} pointing at Azurite; the consumers are started by the tests. */
-    public static AzureStorageQueuePlugin plugin() {
+    public static AzureStorageQueueConnectorPlugin plugin() {
         AzuriteSupport.ensureStarted();
-        AzureStorageQueuePlugin plugin = new AzureStorageQueuePlugin();
+        AzureStorageQueueConnectorPlugin plugin = new AzureStorageQueueConnectorPlugin();
         plugin.setConnections(Map.of("azure", AzuriteSupport.config()));
         plugin.setAutoStartConsumers(false);
         return plugin;
     }
 
-    public static ProcessEngineExtension engine(AzureStorageQueuePlugin plugin) {
+    public static ProcessEngineExtension engine(AzureStorageQueueConnectorPlugin plugin) {
         return engine(plugin, true);
     }
 
     /** An engine with the Connect plugin and, if {@code spin}, Spin's JSON serializer (long texts become JSON values). */
-    public static ProcessEngineExtension engine(AzureStorageQueuePlugin plugin, boolean spin) {
+    public static ProcessEngineExtension engine(AzureStorageQueueConnectorPlugin plugin, boolean spin) {
         return ProcessEngineExtension.builder()
                 .closeEngineAfterAllTests()
                 .configurator(configuration -> {

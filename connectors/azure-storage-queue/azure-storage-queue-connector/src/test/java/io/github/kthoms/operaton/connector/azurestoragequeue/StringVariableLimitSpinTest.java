@@ -16,13 +16,13 @@ import org.operaton.bpm.engine.variable.Variables;
 /** With Spin JSON in the engine a text over the string-variable-limit is stored as a JSON object value. */
 class StringVariableLimitSpinTest {
 
-    static final AzureStorageQueuePlugin PLUGIN = plugin();
+    static final AzureStorageQueueConnectorPlugin PLUGIN = plugin();
 
     @RegisterExtension
     static ProcessEngineExtension engine = EngineSupport.engine(PLUGIN, true);
 
-    static AzureStorageQueuePlugin plugin() {
-        AzureStorageQueuePlugin plugin = EngineSupport.plugin();
+    static AzureStorageQueueConnectorPlugin plugin() {
+        AzureStorageQueueConnectorPlugin plugin = EngineSupport.plugin();
         plugin.setStringVariableLimit(10);
         return plugin;
     }

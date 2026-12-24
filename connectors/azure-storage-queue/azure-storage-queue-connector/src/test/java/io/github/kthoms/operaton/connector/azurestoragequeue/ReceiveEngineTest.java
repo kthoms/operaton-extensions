@@ -19,7 +19,7 @@ import org.operaton.bpm.engine.variable.Variables;
 /** Receive, peek and delete from BPMN, as connectors and as delegates, against a real queue service. */
 class ReceiveEngineTest {
 
-    static final AzureStorageQueuePlugin PLUGIN = EngineSupport.plugin();
+    static final AzureStorageQueueConnectorPlugin PLUGIN = EngineSupport.plugin();
 
     @RegisterExtension
     static ProcessEngineExtension engine = EngineSupport.engine(PLUGIN);

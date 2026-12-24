@@ -8,7 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import ch.qos.logback.classic.Level;
-import io.github.kthoms.operaton.connector.azurestoragequeue.AzureStorageQueuePlugin;
+import io.github.kthoms.operaton.connector.azurestoragequeue.AzureStorageQueueConnectorPlugin;
 import io.github.kthoms.operaton.connector.azurestoragequeue.AzuriteSupport;
 import io.github.kthoms.operaton.connector.azurestoragequeue.LogCapture;
 import io.github.kthoms.operaton.connector.azurestoragequeue.QueueConnectionConfig;
@@ -23,7 +23,7 @@ import org.testcontainers.azure.AzuriteContainer;
 /** The service goes away while a consumer polls, and the service is not there at all when the engine starts. */
 class ConsumerOutageTest {
 
-    private static ProcessEngine engine(String name, AzureStorageQueuePlugin plugin) {
+    private static ProcessEngine engine(String name, AzureStorageQueueConnectorPlugin plugin) {
         StandaloneInMemProcessEngineConfiguration configuration = new StandaloneInMemProcessEngineConfiguration();
         configuration.setProcessEngineName(name);
         configuration.setJdbcUrl("jdbc:h2:mem:" + name + ";DB_CLOSE_DELAY=-1");
@@ -49,7 +49,7 @@ class ConsumerOutageTest {
                     .queueName("outage-queue")
                     .buildClient();
             queue.create();
-            AzureStorageQueuePlugin plugin = new AzureStorageQueuePlugin();
+            AzureStorageQueueConnectorPlugin plugin = new AzureStorageQueueConnectorPlugin();
             plugin.setConnections(Map.of("a", config));
             plugin.setSubscriptions(List.of(InboundSubscription.builder("outage")
                     .queue("outage-queue")
@@ -88,7 +88,7 @@ class ConsumerOutageTest {
         config.setCallTimeout(Duration.ofSeconds(2));
         config.setConnectTimeout(Duration.ofSeconds(1));
         config.setStartupTimeout(Duration.ofSeconds(2));
-        AzureStorageQueuePlugin plugin = new AzureStorageQueuePlugin();
+        AzureStorageQueueConnectorPlugin plugin = new AzureStorageQueueConnectorPlugin();
         plugin.setConnections(Map.of("a", config));
         plugin.setAutoStartConsumers(true);
         plugin.setSubscriptions(List.of(InboundSubscription.builder("s")

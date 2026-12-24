@@ -16,7 +16,7 @@
   <packaging>jar</packaging>
 
   <name>Operaton Azure Queue Storage connector</name>
-  <description>Sends messages to Azure Queue Storage after the engine transaction commits and start processes or correlate messages from queue messages.</description>
+  <description>Sends messages to Azure Queue Storage after the engine transaction commits and starts processes or correlates messages from queue messages.</description>
   <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/azure-storage-queue</url>
 
   <dependencyManagement>

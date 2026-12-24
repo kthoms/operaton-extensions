@@ -8,6 +8,7 @@ import com.azure.core.http.rest.Response;
 import com.azure.storage.queue.models.SendMessageResult;
 import io.github.kthoms.operaton.connector.azurestoragequeue.AzureStorageQueueException;
 import io.github.kthoms.operaton.connector.azurestoragequeue.QueueConnection;
+import io.github.kthoms.operaton.connector.azurestoragequeue.internal.EngineContext;
 import io.github.kthoms.operaton.connector.azurestoragequeue.internal.Failures;
 import io.github.kthoms.operaton.connector.azurestoragequeue.internal.MessageCodec;
 import java.time.Duration;
@@ -25,7 +26,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.operaton.bpm.engine.impl.cfg.TransactionState;
-import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.impl.interceptor.CommandContext;
 import org.operaton.bpm.engine.impl.interceptor.CommandContextListener;
 import org.slf4j.Logger;
@@ -116,16 +116,8 @@ public final class MessageSender {
     public void sendAfterCommit(QueueConnection connection, OutboundMessage message) {
         Objects.requireNonNull(connection, "connection");
         Objects.requireNonNull(message, "message");
-        // Operaton 2.2 throws when there is no command, older versions return null
-        CommandContext commandContext;
-        try {
-            commandContext = Context.getCommandContext();
-        } catch (IllegalStateException e) {
-            throw noCommand();
-        }
-        if (commandContext == null) {
-            throw noCommand();
-        }
+        CommandContext commandContext =
+                EngineContext.commandContext("Cannot send after commit: no engine command is active");
         // fail the process step, not the commit, for a message or a connection that cannot work
         checkSize(connection, message);
         connection.asyncClient(message.queue());
@@ -266,10 +258,6 @@ public final class MessageSender {
                     delivery.getMessage(),
                     e);
         }
-    }
-
-    private static IllegalStateException noCommand() {
-        return new IllegalStateException("Cannot send after commit: no engine command is active");
     }
 
     /** Checks the size of the message as it is stored (after the encoding) and returns that text. */

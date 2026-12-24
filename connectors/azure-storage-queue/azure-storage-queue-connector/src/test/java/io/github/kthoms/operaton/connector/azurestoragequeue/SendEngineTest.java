@@ -24,7 +24,7 @@ import org.operaton.bpm.engine.variable.Variables;
 /** Sending from BPMN: the after-commit semantics, the immediate mode, the limits and what a failure looks like. */
 class SendEngineTest {
 
-    static final AzureStorageQueuePlugin PLUGIN = EngineSupport.plugin();
+    static final AzureStorageQueueConnectorPlugin PLUGIN = EngineSupport.plugin();
 
     @RegisterExtension
     static ProcessEngineExtension engine = EngineSupport.engine(PLUGIN);
@@ -76,10 +76,12 @@ class SendEngineTest {
         assertThatThrownBy(() -> engine.getRuntimeService()
                         .startProcessInstanceByKey("send-then-fail", vars(queue, "must not arrive")))
                 .hasStackTraceContaining("the step after the send fails");
-        Thread.sleep(1500);
-        assertThat(AzuriteSupport.admin(queue).peekMessages(32, null, null).stream()
-                        .count())
-                .isZero();
+        // the queue stays empty for longer than the after-commit send would need
+        await().during(Duration.ofMillis(1500))
+                .atMost(Duration.ofSeconds(5))
+                .until(() -> AzuriteSupport.admin(queue).peekMessages(32, null, null).stream()
+                                .count()
+                        == 0);
     }
 
     @Test

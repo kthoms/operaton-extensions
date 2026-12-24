@@ -25,7 +25,7 @@ import org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin;
 class SharedEnginePluginTest {
 
     /** The subclass a shared engine registers in {@code bpm-platform.xml}. */
-    public static class PartnerQueuePlugin extends AzureStorageQueuePlugin {
+    public static class PartnerQueuePlugin extends AzureStorageQueueConnectorPlugin {
         public PartnerQueuePlugin() {
             setConnections(Map.of("partner", AzuriteSupport.config()));
         }
@@ -38,8 +38,8 @@ class SharedEnginePluginTest {
 
     @Test
     void bpmPlatformXmlCannotSetTheConnectionsProperty() {
-        assertThatThrownBy(() ->
-                        PropertyHelper.applyProperties(new AzureStorageQueuePlugin(), Map.of("connections", "partner")))
+        assertThatThrownBy(() -> PropertyHelper.applyProperties(
+                        new AzureStorageQueueConnectorPlugin(), Map.of("connections", "partner")))
                 .isInstanceOf(ProcessEngineException.class);
     }
 
@@ -49,7 +49,7 @@ class SharedEnginePluginTest {
                 .getDeclaredConstructor()
                 .newInstance();
         PropertyHelper.applyProperties(plugin, Map.of("defaultConnection", "partner", "stringVariableLimit", "2000"));
-        ((AzureStorageQueuePlugin) plugin).setAutoStartConsumers(false);
+        ((AzureStorageQueueConnectorPlugin) plugin).setAutoStartConsumers(false);
 
         ProcessEngineConfigurationImpl configuration = (ProcessEngineConfigurationImpl)
                 ProcessEngineConfiguration.createStandaloneInMemProcessEngineConfiguration()
@@ -70,7 +70,7 @@ class SharedEnginePluginTest {
             assertThat(count).isEqualTo(1);
         } finally {
             engine.close();
-            ((AzureStorageQueuePlugin) plugin).close();
+            ((AzureStorageQueueConnectorPlugin) plugin).close();
         }
     }
 }

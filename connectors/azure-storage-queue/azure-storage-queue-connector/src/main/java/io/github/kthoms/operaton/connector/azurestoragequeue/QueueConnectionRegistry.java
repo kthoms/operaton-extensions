@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.azurestoragequeue;
 
+import io.github.kthoms.operaton.connector.azurestoragequeue.internal.EngineContext;
 import io.github.kthoms.operaton.connector.azurestoragequeue.internal.LongText;
 import io.github.kthoms.operaton.connector.azurestoragequeue.outbound.DeliveryFailureHandler;
 import io.github.kthoms.operaton.connector.azurestoragequeue.outbound.MessageSender;
@@ -16,7 +17,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.operaton.bpm.engine.impl.cfg.CompositeProcessEnginePlugin;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin;
-import org.operaton.bpm.engine.impl.context.Context;
 
 /**
  * The named Azure Queue Storage connections of one process engine and the {@link MessageSender} that uses them.
@@ -89,37 +89,28 @@ public final class QueueConnectionRegistry implements AutoCloseable {
     /**
      * The registry of the engine that executes the current command.
      *
-     * @throws AzureStorageQueueException when called outside a command or when {@link AzureStorageQueuePlugin} is not
+     * @throws AzureStorageQueueException when called outside a command or when {@link AzureStorageQueueConnectorPlugin} is not
      *     registered with the engine
      */
     public static QueueConnectionRegistry current() {
-        ProcessEngineConfigurationImpl configuration;
-        try {
-            configuration = Context.getProcessEngineConfiguration();
-        } catch (IllegalStateException e) {
-            throw new AzureStorageQueueException(
-                    "No Azure Queue Storage connection registry: the connector must run inside a process engine command");
-        }
-        if (configuration == null) {
-            throw new AzureStorageQueueException(
-                    "No Azure Queue Storage connection registry: the connector must run inside a process engine command");
-        }
-        AzureStorageQueuePlugin found = find(configuration.getProcessEnginePlugins());
+        ProcessEngineConfigurationImpl configuration = EngineContext.configuration(
+                "No Azure Queue Storage connection registry: the connector must run inside a process engine command");
+        AzureStorageQueueConnectorPlugin found = find(configuration.getProcessEnginePlugins());
         if (found != null) {
             return found.getRegistry();
         }
-        throw new AzureStorageQueueException("AzureStorageQueuePlugin is not registered with process engine '"
+        throw new AzureStorageQueueException("AzureStorageQueueConnectorPlugin is not registered with process engine '"
                 + configuration.getProcessEngineName() + "': add it to the engine's processEnginePlugins");
     }
 
     /** Finds the plugin, also inside the composite plugin that Spring Boot wraps plugins in. */
-    private static AzureStorageQueuePlugin find(List<ProcessEnginePlugin> plugins) {
+    private static AzureStorageQueueConnectorPlugin find(List<ProcessEnginePlugin> plugins) {
         for (ProcessEnginePlugin plugin : plugins) {
-            if (plugin instanceof AzureStorageQueuePlugin found) {
+            if (plugin instanceof AzureStorageQueueConnectorPlugin found) {
                 return found;
             }
             if (plugin instanceof CompositeProcessEnginePlugin composite) {
-                AzureStorageQueuePlugin nested = find(composite.getPlugins());
+                AzureStorageQueueConnectorPlugin nested = find(composite.getPlugins());
                 if (nested != null) {
                     return nested;
                 }

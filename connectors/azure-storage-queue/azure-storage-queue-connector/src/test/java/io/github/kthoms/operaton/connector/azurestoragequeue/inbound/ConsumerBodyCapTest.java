@@ -7,7 +7,7 @@ package io.github.kthoms.operaton.connector.azurestoragequeue.inbound;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
-import io.github.kthoms.operaton.connector.azurestoragequeue.AzureStorageQueuePlugin;
+import io.github.kthoms.operaton.connector.azurestoragequeue.AzureStorageQueueConnectorPlugin;
 import io.github.kthoms.operaton.connector.azurestoragequeue.AzuriteSupport;
 import io.github.kthoms.operaton.connector.azurestoragequeue.EngineSupport;
 import io.github.kthoms.operaton.connector.azurestoragequeue.QueueConnectionConfig;
@@ -27,15 +27,15 @@ class ConsumerBodyCapTest {
     static final String QUEUE = AzuriteSupport.newQueue();
     static final String POISON = AzuriteSupport.newQueue();
 
-    static final AzureStorageQueuePlugin PLUGIN = plugin();
+    static final AzureStorageQueueConnectorPlugin PLUGIN = plugin();
 
     @RegisterExtension
     static ProcessEngineExtension engine = EngineSupport.engine(PLUGIN);
 
-    static AzureStorageQueuePlugin plugin() {
+    static AzureStorageQueueConnectorPlugin plugin() {
         QueueConnectionConfig config = AzuriteSupport.config();
         config.setMaxBodyBytes(CAP);
-        AzureStorageQueuePlugin plugin = new AzureStorageQueuePlugin();
+        AzureStorageQueueConnectorPlugin plugin = new AzureStorageQueueConnectorPlugin();
         plugin.setConnections(Map.of("azure", config));
         plugin.setSubscriptions(List.of(InboundSubscription.builder("capped")
                 .queue(QUEUE)

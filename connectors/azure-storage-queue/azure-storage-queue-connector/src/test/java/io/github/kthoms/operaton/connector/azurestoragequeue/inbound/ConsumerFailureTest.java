@@ -8,7 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import ch.qos.logback.classic.Level;
-import io.github.kthoms.operaton.connector.azurestoragequeue.AzureStorageQueuePlugin;
+import io.github.kthoms.operaton.connector.azurestoragequeue.AzureStorageQueueConnectorPlugin;
 import io.github.kthoms.operaton.connector.azurestoragequeue.AzuriteSupport;
 import io.github.kthoms.operaton.connector.azurestoragequeue.EngineSupport;
 import io.github.kthoms.operaton.connector.azurestoragequeue.LinkageDelegate;
@@ -33,13 +33,13 @@ class ConsumerFailureTest {
     static final String ROLLBACK = AzuriteSupport.newQueueWithPoison();
     static final String CONCURRENT = AzuriteSupport.newQueueWithPoison();
 
-    static final AzureStorageQueuePlugin PLUGIN = plugin();
+    static final AzureStorageQueueConnectorPlugin PLUGIN = plugin();
 
     @RegisterExtension
     static ProcessEngineExtension engine = EngineSupport.engine(PLUGIN);
 
-    private static AzureStorageQueuePlugin plugin() {
-        AzureStorageQueuePlugin plugin = EngineSupport.plugin();
+    private static AzureStorageQueueConnectorPlugin plugin() {
+        AzureStorageQueueConnectorPlugin plugin = EngineSupport.plugin();
         plugin.setAutoStartConsumers(true);
         Duration fast = Duration.ofMillis(100);
         plugin.setSubscriptions(List.of(
@@ -88,15 +88,6 @@ class ConsumerFailureTest {
         return plugin;
     }
 
-    private static void sleep(long millis) {
-        try {
-            Thread.sleep(millis);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("interrupted");
-        }
-    }
-
     @AfterAll
     static void close() {
         PLUGIN.close();
@@ -115,8 +106,9 @@ class ConsumerFailureTest {
         SlowDelegate.sleepMillis = 1200;
         try (LogCapture log = LogCapture.ofConnector()) {
             // the first message keeps the poller busy, so that the next three arrive together in one batch
+            SlowDelegate.ENTERED.set(0);
             AzuriteSupport.admin(SLOW).sendMessage("{\"k\":\"slow-0\"}");
-            sleep(400);
+            await().atMost(Duration.ofSeconds(30)).until(() -> SlowDelegate.ENTERED.get() >= 1);
             for (int i = 1; i < 4; i++) {
                 AzuriteSupport.admin(SLOW).sendMessage("{\"k\":\"slow-" + i + "\"}");
             }

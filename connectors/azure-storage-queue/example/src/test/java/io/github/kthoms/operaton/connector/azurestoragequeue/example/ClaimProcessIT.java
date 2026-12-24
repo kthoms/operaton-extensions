@@ -176,7 +176,10 @@ class ClaimProcessIT {
         // the answer first: no claim waits, the engine call fails and the message is received again after 3 seconds
         queue("assessment-results")
                 .sendMessage("{\"claimId\":\"%s\",\"verdict\":\"approved\",\"payout\":1}".formatted(claimId));
-        Thread.sleep(1000);
+        // the failed delivery shows: the message is visible again with its dequeue count raised
+        await().atMost(Duration.ofSeconds(30))
+                .until(() -> queue("assessment-results").peekMessages(32, null, null).stream()
+                        .anyMatch(m -> m.getDequeueCount() >= 1));
         queue("claim-filed")
                 .sendMessage("{\"claimId\":\"%s\",\"amount\":10,\"customer\":\"carol\"}".formatted(claimId));
         await().atMost(Duration.ofSeconds(40))

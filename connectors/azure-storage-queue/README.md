@@ -40,7 +40,7 @@ Register the plugin with the connect plugin, then close it after the engine:
 ```java
 QueueConnectionConfig account = new QueueConnectionConfig();
 account.setConnectionString(System.getenv("STORAGE_QUEUE_CONNECTION_STRING"));   // or endpoint + managed identity ...
-AzureStorageQueuePlugin plugin = new AzureStorageQueuePlugin();
+AzureStorageQueueConnectorPlugin plugin = new AzureStorageQueueConnectorPlugin();
 plugin.setConnections(Map.of("azure", account));
 plugin.setSubscriptions(List.of(InboundSubscription.builder("claims")
     .queue("claim-filed").startProcess("claim-process").businessKey("$.claimId").build()));
@@ -63,7 +63,7 @@ and configure at least one connection under `operaton.extensions.connector.azure
 Shared engine: put `azure-storage-queue-connector` and its dependencies (`azure-storage-queue`, `azure-storage-common`, `azure-identity`, `azure-core`, `azure-core-http-jdk-httpclient`, Reactor) into the shared `lib/`. The plugin's connections and subscriptions are objects, and the engine's `bpm-platform.xml` converts plugin properties only to `String`, `int`, `long`, `float` and `boolean`, so they cannot be set there: add a small subclass whose constructor calls `setConnections` (reading the key from the environment, so no secret sits in `bpm-platform.xml`) and `setSubscriptions`, put it in `lib/` too and name that class in `bpm-platform.xml`:
 
 ```java
-public class PartnerQueuePlugin extends AzureStorageQueuePlugin {
+public class PartnerQueuePlugin extends AzureStorageQueueConnectorPlugin {
     public PartnerQueuePlugin() {
         QueueConnectionConfig account = new QueueConnectionConfig();
         account.setConnectionString(System.getenv("STORAGE_QUEUE_CONNECTION_STRING"));
@@ -175,50 +175,61 @@ A string variable is stored in a column of 2000 characters on Oracle and 4000 on
 
 ## Configuration
 
-Spring Boot properties `operaton.extensions.connector.azure-storage-queue.*` (the plugin's setters have the same names in camel case, see `AzureStorageQueuePlugin`):
+Spring Boot properties `operaton.extensions.connector.azure-storage-queue.*` (the plugin's setters have the same names in camel case, see `AzureStorageQueueConnectorPlugin`):
 
-| Property | Default | Meaning |
-|---|---|---|
-| `enabled` | `true` | switches the starter off |
-| `default-connection` | | connection used when a call names none; optional with exactly one connection |
-| `string-variable-limit` | `2000` | longest text the connector stores as a string variable, 1 to 4000; longer text is stored as a JSON object value (see Long texts). 2000 is the text column on Oracle; on the other databases you may raise it to 4000. Any other value stops the application at startup |
-| `connections.<name>.connection-string` | | connection string of the account including the key or SAS token (for Azurite: the well-known development string). Never logged, never shown in an error; a setting that occurs twice is refused (the transport check and the SDK could read different occurrences). Cannot be combined with the settings below. The log names the kind of credential a connection uses (INFO, no values), which for a connection without any credential is the `DefaultAzureCredential` chain of the host |
-| `connections.<name>.account-name`, `account-key` | | the account and its shared key |
-| `connections.<name>.endpoint` | derived from the account | `https://<account>.queue.core.windows.net`; Azurite: `http://127.0.0.1:10001/<account>` |
-| `connections.<name>.sas-token` | | a shared access signature token for the account (queue service) |
-| `connections.<name>.tenant-id`, `client-id`, `client-secret`, `authority-host` | | Microsoft Entra ID service principal (needs `endpoint` or `account-name`); `authority-host` for sovereign clouds |
-| `connections.<name>.managed-identity` | `false` | managed identity (`client-id` selects a user-assigned one); with only `endpoint` or `account-name` set, the SDK's `DefaultAzureCredential` is used |
-| `connections.<name>.message-encoding` | `TEXT` | `TEXT` (message text as is) or `BASE64` (the connector Base64-encodes what it sends and decodes what it reads, for other clients, such as Azure Functions with the default queue trigger, that expect Base64) |
-| `connections.<name>.call-timeout` | `30s` | longest a call may take, retries included; `1s` to `10m` |
-| `connections.<name>.connect-timeout` | `10s` | longest to connect; positive, at most `call-timeout` |
-| `connections.<name>.max-tries` | `3` | tries of a call, 1 to 10. A send retried after a lost answer can duplicate the message |
-| `connections.<name>.retry-delay` | `1s` | delay before the first retry, growing exponentially; positive and less than `call-timeout` |
-| `connections.<name>.max-body-bytes` | `65536` | largest message text sent or accepted, 1 to 65 536 |
-| `connections.<name>.max-receive-messages` | `32` | largest `maxMessages` or `batch-size`, 1 to 32 (the limit of the service) |
-| `connections.<name>.startup-timeout` | `60s` | longest the check of an inbound queue at startup may take; `1s` to `10m` |
-| `connections.<name>.create-queues` | `false` | create a queue the connection uses when it does not exist (queues, poison queues). Needs permission to create queues; off, a missing queue fails the call or stops the application at startup |
-| `connections.<name>.allow-insecure-http` | `false` | allow plain `http` to a host that is not a loopback address; credentials then travel in clear text |
-| `consumer.shutdown-timeout` | `30s` | wait for the message in progress on stop; `1ms` to `10m`; an out-of-range value stops the application at startup |
-| `subscriptions[n].name` | required | unique name (threads, logs) |
-| `subscriptions[n].connection` | default | connection |
-| `subscriptions[n].queue` | required | the queue to receive from |
-| `subscriptions[n].action` | required | `start-process`, `correlate-message` or `start-by-message` |
-| `subscriptions[n].process-definition-key` | | for `start-process` |
-| `subscriptions[n].message-name` | | for `correlate-message` and `start-by-message` |
-| `subscriptions[n].tenant-id` | | tenant of the process definition or the correlation target |
-| `subscriptions[n].business-key` | | source expression of the business key |
-| `subscriptions[n].correlation-keys.<variable>` | | source expressions; the target must have the variable equal to the value (`correlate-message`) |
-| `subscriptions[n].variables.<name>` | `payload` = `body` | source expressions of the process variables |
-| `subscriptions[n].body-format` | `JSON` | `JSON` or `TEXT` (then only non-JSON sources are allowed) |
-| `subscriptions[n].concurrency` | `1` | polling threads, 1 to 64 |
-| `subscriptions[n].batch-size` | `10` | messages per receive, 1 to 32 and at most the connection's `max-receive-messages` |
-| `subscriptions[n].visibility-timeout` | `60s` | how long a received message stays hidden, 1 second to 7 days |
-| `subscriptions[n].poll-interval` | `2s` | pause after an empty receive, 10 ms to 5 min |
-| `subscriptions[n].retry-backoff` | `10s` | how long the message of a failed engine call stays hidden, `0` to 7 days |
-| `subscriptions[n].max-dequeue-count` | `5` | receives after which a message is poison, 1 to 1000 |
-| `subscriptions[n].on-poison` | `poison-queue` | `poison-queue` or `drop` |
-| `subscriptions[n].poison-queue` | `<queue>-poison` | the poison queue; must differ from `queue` |
-| `subscriptions[n].max-json-depth` | `64` | deepest JSON nesting read from a body, 1 to 1000; deeper is poison |
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `enabled` | boolean | `true` | switches the starter off |
+| `default-connection` | string | | connection used when a call names none; optional with exactly one connection |
+| `string-variable-limit` | integer | `2000` | longest text the connector stores as a string variable, 1 to 4000; longer text is stored as a JSON object value (see Long texts). 2000 is the text column on Oracle; on the other databases you may raise it to 4000. Any other value stops the application at startup |
+| `connections.<name>.connection-string` | string | | connection string of the account including the key or SAS token (for Azurite: the well-known development string). Never logged, never shown in an error; a setting that occurs twice is refused (the transport check and the SDK could read different occurrences). Cannot be combined with the settings below. The log names the kind of credential a connection uses (INFO, no values), which for a connection without any credential is the `DefaultAzureCredential` chain of the host |
+| `connections.<name>.account-name`, `account-key` | string | | the account and its shared key |
+| `connections.<name>.endpoint` | URL | derived from the account | `https://<account>.queue.core.windows.net`; Azurite: `http://127.0.0.1:10001/<account>` |
+| `connections.<name>.sas-token` | string | | a shared access signature token for the account (queue service) |
+| `connections.<name>.tenant-id`, `client-id`, `client-secret`, `authority-host` | string | | Microsoft Entra ID service principal (needs `endpoint` or `account-name`); `authority-host` for sovereign clouds |
+| `connections.<name>.managed-identity` | boolean | `false` | managed identity (`client-id` selects a user-assigned one); with only `endpoint` or `account-name` set, the SDK's `DefaultAzureCredential` is used |
+| `connections.<name>.message-encoding` | `TEXT` or `BASE64` | `TEXT` | `TEXT` (message text as is) or `BASE64` (the connector Base64-encodes what it sends and decodes what it reads, for other clients, such as Azure Functions with the default queue trigger, that expect Base64) |
+| `connections.<name>.call-timeout` | duration | `30s` | longest a call may take, retries included; `1s` to `10m` |
+| `connections.<name>.connect-timeout` | duration | `10s` | longest to connect; positive, at most `call-timeout` |
+| `connections.<name>.max-tries` | integer | `3` | tries of a call, 1 to 10. A send retried after a lost answer can duplicate the message |
+| `connections.<name>.retry-delay` | duration | `1s` | delay before the first retry, growing exponentially; positive and less than `call-timeout` |
+| `connections.<name>.max-body-bytes` | integer | `65536` | largest message text sent or accepted, 1 to 65 536 |
+| `connections.<name>.max-receive-messages` | integer | `32` | largest `maxMessages` or `batch-size`, 1 to 32 (the limit of the service) |
+| `connections.<name>.startup-timeout` | duration | `60s` | longest the check of an inbound queue at startup may take; `1s` to `10m` |
+| `connections.<name>.create-queues` | boolean | `false` | create a queue the connection uses when it does not exist (queues, poison queues). Needs permission to create queues; off, a missing queue fails the call or stops the application at startup |
+| `connections.<name>.allow-insecure-http` | boolean | `false` | allow plain `http` to a host that is not a loopback address; credentials then travel in clear text |
+| `consumer.shutdown-timeout` | duration | `30s` | wait for the message in progress on stop; `1ms` to `10m`; an out-of-range value stops the application at startup |
+| `subscriptions[n].name` | string | required | unique name (threads, logs) |
+| `subscriptions[n].connection` | string | default | connection |
+| `subscriptions[n].queue` | string | required | the queue to receive from |
+| `subscriptions[n].action` | enum | required | `start-process`, `correlate-message` or `start-by-message` |
+| `subscriptions[n].process-definition-key` | string | | for `start-process` |
+| `subscriptions[n].message-name` | string | | for `correlate-message` and `start-by-message` |
+| `subscriptions[n].tenant-id` | string | | tenant of the process definition or the correlation target |
+| `subscriptions[n].business-key` | source expression | | source expression of the business key |
+| `subscriptions[n].correlation-keys.<variable>` | map of source expressions | | source expressions; the target must have the variable equal to the value (`correlate-message`) |
+| `subscriptions[n].variables.<name>` | map of source expressions | `payload` = `body` | source expressions of the process variables |
+| `subscriptions[n].body-format` | `JSON` or `TEXT` | `JSON` | `JSON` or `TEXT` (then only non-JSON sources are allowed) |
+| `subscriptions[n].concurrency` | integer | `1` | polling threads, 1 to 64 |
+| `subscriptions[n].batch-size` | integer | `10` | messages per receive, 1 to 32 and at most the connection's `max-receive-messages` |
+| `subscriptions[n].visibility-timeout` | duration | `60s` | how long a received message stays hidden, 1 second to 7 days |
+| `subscriptions[n].poll-interval` | duration | `2s` | pause after an empty receive, 10 ms to 5 min |
+| `subscriptions[n].retry-backoff` | duration | `10s` | how long the message of a failed engine call stays hidden, `0` to 7 days |
+| `subscriptions[n].max-dequeue-count` | integer | `5` | receives after which a message is poison, 1 to 1000 |
+| `subscriptions[n].on-poison` | enum | `poison-queue` | `poison-queue` or `drop` |
+| `subscriptions[n].poison-queue` | string | `<queue>-poison` | the poison queue; must differ from `queue` |
+| `subscriptions[n].max-json-depth` | integer | `64` | deepest JSON nesting read from a body, 1 to 1000; deeper is poison |
+
+Properties of the plugin that have no Spring Boot property (set them on `AzureStorageQueueConnectorPlugin`, for example in a plain engine configuration):
+
+| Plugin property | Type | Default | Meaning |
+|---|---|---|---|
+| `deliveryFailureHandler` | `DeliveryFailureHandler` | logging handler | what happens when an after-commit send fails (the starter uses the logging one; provide your own `QueueConnectionRegistry` bean to change it) |
+| `shutdownTimeoutMillis` | long | `30000` | the same as `consumer.shutdown-timeout`, in milliseconds (`shutdownTimeout` takes a `Duration`) |
+| `autoStartConsumers` | boolean | `true` | start the subscriptions when the engine has been built; the starter sets `false` and starts them when the Spring context is ready |
+| `registerDelegateBeans` | boolean | `true` | register `azureStorageQueueSend`, `azureStorageQueueReceive`, `azureStorageQueuePeek` and `azureStorageQueueDelete` in the engine's bean map, so that `${azureStorageQueueSend}` resolves in a plain engine |
+
+**Reach of a process.** Endpoints and credentials come only from configuration (the endpoint and `authority-host` must be `http` or `https` URLs without user information, query or fragment). A process chooses only a connection name and a queue name that is checked against the naming rules of the service, at most 256 distinct names per connection; a local variable of a task named like a credential or an endpoint is refused.
 
 Invalid configuration (no connection, two ways to authenticate, a malformed value, a subscription that mixes the settings of two actions) stops the application at startup, as does an inbound queue or poison queue that does not exist or cannot be read.
 
@@ -235,6 +246,8 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 | 2.0 | 2.0.x (latest patch) |
 | 2.1 | 2.1.x (latest patch) |
 | 2.2 | 2.2.x (latest patch) |
+
+The tests run against Azurite 3.38.0 (queue service) with the Azure SDK for Java `azure-storage-queue` 12.32.2.
 
 ## Example
 
@@ -271,8 +284,9 @@ The connector uses these internal types of the engine, as the `azure-service-bus
 
 | Type | Used for | Public alternative considered | Whitelisted |
 |---|---|---|---|
-| `org.operaton.bpm.engine.impl.interceptor.CommandContext`, `CommandContextListener`, `org.operaton.bpm.engine.impl.cfg.TransactionState` | run the send after the transaction committed | none: the public API has no transaction listener | no (not yet asked) |
-| `org.operaton.bpm.engine.impl.MessageCorrelationBuilderImpl` | `executionsOnly()`: correlate only to waiting executions | `MessageCorrelationBuilder` has no such restriction | no (not yet asked) |
+| `org.operaton.bpm.engine.impl.interceptor.CommandContext`, `CommandContextListener`, `org.operaton.bpm.engine.impl.cfg.TransactionState` | run the send after the transaction committed | none: the public API has no transaction listener | n/a (the whitelist rule covers plugins) |
+| `org.operaton.bpm.engine.impl.MessageCorrelationBuilderImpl` | `executionsOnly()`: correlate only to waiting executions | `MessageCorrelationBuilder` has no such restriction | n/a (the whitelist rule covers plugins) |
+| `org.operaton.connect.impl.AbstractConnector`, `AbstractConnectorRequest`, `AbstractConnectorResponse`, `AbstractRequestInvocation` | the `azure-storage-queue-send`, `-receive`, `-peek` and `-delete` connectors | `org.operaton.connect.spi.Connector` and `ConnectorRequest` are public, but the base classes carry the request/response plumbing and the interceptor chain; the other connectors of this repository extend them as well | n/a (the whitelist rule covers plugins) |
 | `org.operaton.bpm.engine.impl.context.Context`, `cfg.ProcessEngineConfigurationImpl`, `cfg.AbstractProcessEnginePlugin`, `cfg.ProcessEnginePlugin`, `cfg.CompositeProcessEnginePlugin` | the plugin mechanism, the current engine, finding the plugin | none | yes |
 
 Known limitations:

@@ -27,13 +27,13 @@ class StringVariableLimitAtLimitTest {
         return client.sendMessage("probe").getMessageId().length();
     }
 
-    static final AzureStorageQueuePlugin PLUGIN = plugin();
+    static final AzureStorageQueueConnectorPlugin PLUGIN = plugin();
 
     @RegisterExtension
     static ProcessEngineExtension engine = EngineSupport.engine(PLUGIN, false);
 
-    static AzureStorageQueuePlugin plugin() {
-        AzureStorageQueuePlugin plugin = EngineSupport.plugin();
+    static AzureStorageQueueConnectorPlugin plugin() {
+        AzureStorageQueueConnectorPlugin plugin = EngineSupport.plugin();
         plugin.setStringVariableLimit(ID_LENGTH);
         return plugin;
     }

@@ -4,7 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.azurestoragequeue.spring;
 
-import io.github.kthoms.operaton.connector.azurestoragequeue.AzureStorageQueuePlugin;
+import io.github.kthoms.operaton.connector.azurestoragequeue.AzureStorageQueueConnectorPlugin;
 import org.operaton.bpm.engine.ProcessEngine;
 import org.springframework.context.SmartLifecycle;
 
@@ -14,11 +14,11 @@ import org.springframework.context.SmartLifecycle;
  */
 class AzureStorageQueueInboundLifecycle implements SmartLifecycle {
 
-    private final AzureStorageQueuePlugin plugin;
+    private final AzureStorageQueueConnectorPlugin plugin;
     private final ProcessEngine processEngine;
     private boolean running;
 
-    AzureStorageQueueInboundLifecycle(AzureStorageQueuePlugin plugin, ProcessEngine processEngine) {
+    AzureStorageQueueInboundLifecycle(AzureStorageQueueConnectorPlugin plugin, ProcessEngine processEngine) {
         this.plugin = plugin;
         this.processEngine = processEngine;
     }

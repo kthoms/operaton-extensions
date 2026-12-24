@@ -480,14 +480,26 @@ public class QueueConnectionConfig {
         if (value == null) {
             return;
         }
+        String problem = null;
         try {
             URI uri = URI.create(value);
-            if (uri.getScheme() == null || uri.getHost() == null) {
-                throw new IllegalArgumentException("scheme and host are required");
+            String scheme = uri.getScheme();
+            if (uri.getHost() == null) {
+                problem = "a URL with scheme and host";
+            } else if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) {
+                problem = "an http or https URL";
+            } else if (uri.getRawUserInfo() != null) {
+                problem = "a URL without user information";
+            } else if (uri.getRawQuery() != null || uri.getRawFragment() != null) {
+                problem = "a URL without query or fragment";
             }
         } catch (IllegalArgumentException e) {
-            // not echoed and not chained: the value may hold a secret
-            throw new AzureStorageQueueException(where + property + " is not a valid URL with scheme and host");
+            problem = "a valid URL with scheme and host";
+        }
+        if (problem != null) {
+            // the property is named, the value is not echoed and the parse error not chained: the value may hold a
+            // secret
+            throw new AzureStorageQueueException(where + property + " must be " + problem);
         }
     }
 

@@ -269,14 +269,35 @@ public final class QueueConnection implements AutoCloseable {
                 .then();
     }
 
-    private void ensureQueue(String queue) {
+    private void ensureQueue(String queue, CallDeadline deadline) {
         if (config.isCreateQueues() && !ensured.contains(queue)) {
             call(
                     "create the queue",
-                    () -> clients(queue)
-                            .sync()
-                            .createIfNotExistsWithResponse(null, config.getCallTimeout(), Context.NONE));
+                    () -> clients(queue).sync().createIfNotExistsWithResponse(null, left(deadline), Context.NONE));
             ensured.add(queue);
+        }
+    }
+
+    /** A deadline for one action: {@code call-timeout} from now. */
+    public CallDeadline deadline() {
+        return CallDeadline.after(config.getCallTimeout());
+    }
+
+    /** The time left of the deadline, as the timeout of the next call; a spent deadline is a timeout failure. */
+    private Duration left(CallDeadline deadline) {
+        try {
+            return deadline.remaining();
+        } catch (TimeoutException e) {
+            throw new DeadlineExceeded(e);
+        }
+    }
+
+    /** Thrown inside {@link #call} when the action's deadline is spent; becomes a failure that reads "timeout". */
+    private static final class DeadlineExceeded extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
+        DeadlineExceeded(TimeoutException cause) {
+            super(cause);
         }
     }
 
@@ -308,13 +329,18 @@ public final class QueueConnection implements AutoCloseable {
      * @throws AzureStorageQueueException when the call fails; an empty queue is an empty list
      */
     public List<ReceivedMessage> receive(String queue, int max, Duration visibility) {
+        return receive(queue, max, visibility, deadline());
+    }
+
+    /** As {@link #receive(String, int, Duration)}; the creation of the queue and the receive share {@code deadline}. */
+    public List<ReceivedMessage> receive(String queue, int max, Duration visibility, CallDeadline deadline) {
         QueueNames.check(queue);
         checkMax(max);
-        ensureQueue(queue);
+        ensureQueue(queue, deadline);
         return call("receive", () -> {
             List<ReceivedMessage> messages = new ArrayList<>();
             for (QueueMessageItem item :
-                    clients(queue).sync().receiveMessages(max, visibility, config.getCallTimeout(), Context.NONE)) {
+                    clients(queue).sync().receiveMessages(max, visibility, left(deadline), Context.NONE)) {
                 messages.add(new ReceivedMessage(
                         item.getMessageId(),
                         item.getPopReceipt(),
@@ -338,13 +364,17 @@ public final class QueueConnection implements AutoCloseable {
      * @throws AzureStorageQueueException when the call fails; an empty queue is an empty list
      */
     public List<ReceivedMessage> peek(String queue, int max) {
+        return peek(queue, max, deadline());
+    }
+
+    /** As {@link #peek(String, int)}; the creation of the queue and the peek share {@code deadline}. */
+    public List<ReceivedMessage> peek(String queue, int max, CallDeadline deadline) {
         QueueNames.check(queue);
         checkMax(max);
-        ensureQueue(queue);
+        ensureQueue(queue, deadline);
         return call("peek", () -> {
             List<ReceivedMessage> messages = new ArrayList<>();
-            for (PeekedMessageItem item :
-                    clients(queue).sync().peekMessages(max, config.getCallTimeout(), Context.NONE)) {
+            for (PeekedMessageItem item : clients(queue).sync().peekMessages(max, left(deadline), Context.NONE)) {
                 messages.add(new ReceivedMessage(
                         item.getMessageId(),
                         null,
@@ -369,12 +399,15 @@ public final class QueueConnection implements AutoCloseable {
      * @throws AzureStorageQueueException for any other failure
      */
     public boolean delete(String queue, String messageId, String popReceipt) {
+        return delete(queue, messageId, popReceipt, deadline());
+    }
+
+    /** As {@link #delete(String, String, String)}; the creation of the queue and the delete share {@code deadline}. */
+    public boolean delete(String queue, String messageId, String popReceipt, CallDeadline deadline) {
         QueueNames.check(queue);
-        ensureQueue(queue);
+        ensureQueue(queue, deadline);
         try {
-            clients(queue)
-                    .sync()
-                    .deleteMessageWithResponse(messageId, popReceipt, config.getCallTimeout(), Context.NONE);
+            clients(queue).sync().deleteMessageWithResponse(messageId, popReceipt, left(deadline), Context.NONE);
             return true;
         } catch (AzureStorageQueueException e) {
             throw e;
@@ -392,12 +425,17 @@ public final class QueueConnection implements AutoCloseable {
      * @return {@code true} when changed; {@code false} when the service no longer knows the message or the pop receipt
      */
     public boolean setVisibility(String queue, String messageId, String popReceipt, Duration visibility) {
+        return setVisibility(queue, messageId, popReceipt, visibility, deadline());
+    }
+
+    /** As {@link #setVisibility(String, String, String, Duration)}, within {@code deadline}. */
+    public boolean setVisibility(
+            String queue, String messageId, String popReceipt, Duration visibility, CallDeadline deadline) {
         QueueNames.check(queue);
         try {
             clients(queue)
                     .sync()
-                    .updateMessageWithResponse(
-                            messageId, popReceipt, null, visibility, config.getCallTimeout(), Context.NONE);
+                    .updateMessageWithResponse(messageId, popReceipt, null, visibility, left(deadline), Context.NONE);
             return true;
         } catch (AzureStorageQueueException e) {
             throw e;
@@ -415,12 +453,13 @@ public final class QueueConnection implements AutoCloseable {
      * @return the id the service assigned
      */
     public String send(String queue, String wireText) {
+        CallDeadline deadline = deadline();
         QueueNames.check(queue);
-        ensureQueue(queue);
+        ensureQueue(queue, deadline);
         return call("send", () -> {
             SendMessageResult result = clients(queue)
                     .sync()
-                    .sendMessageWithResponse(wireText, null, null, config.getCallTimeout(), Context.NONE)
+                    .sendMessageWithResponse(wireText, null, null, left(deadline), Context.NONE)
                     .getValue();
             return result.getMessageId();
         });
@@ -434,11 +473,12 @@ public final class QueueConnection implements AutoCloseable {
      */
     public void requireReadable(String queue, Duration timeout) {
         QueueNames.check(queue);
-        ensureQueue(queue);
+        CallDeadline deadline = CallDeadline.after(timeout);
         try {
+            ensureQueue(queue, deadline);
             clients(queue)
                     .sync()
-                    .peekMessages(1, timeout, Context.NONE)
+                    .peekMessages(1, left(deadline), Context.NONE)
                     .iterator()
                     .hasNext();
         } catch (AzureStorageQueueException e) {
