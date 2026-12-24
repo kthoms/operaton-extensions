@@ -151,6 +151,56 @@ class WorkspacesTest {
     }
 
     @Test
+    void theLockOfAWorkspaceSurvivesItsDeletionWhileAnotherThreadHoldsIt() throws Exception {
+        try (Workspaces workspaces = new Workspaces(tmp, 5, Duration.ofHours(1))) {
+            Workspaces.Workspace workspace = workspaces.create("r");
+            CountDownLatch inside = new CountDownLatch(1);
+            CountDownLatch release = new CountDownLatch(1);
+            Thread holder = new Thread(() -> workspaces.locked(workspace, Duration.ofSeconds(5), () -> {
+                inside.countDown();
+                try {
+                    release.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                return null;
+            }));
+            holder.start();
+            inside.await();
+            assertThat(workspaces.delete(workspace)).isTrue();
+            assertThat(workspaces.lockEntries()).as("the entry of a held lock").isEqualTo(1);
+            // a removed entry would give this call a second lock for the same id, and it would succeed
+            assertThatThrownBy(() -> workspaces.locked(workspace, Duration.ofMillis(100), () -> "second holder"))
+                    .isInstanceOf(GitLimitExceededException.class);
+            release.countDown();
+            holder.join();
+            assertThat(workspaces.lockEntries())
+                    .as("nothing holds or awaits a lock")
+                    .isZero();
+        }
+    }
+
+    @Test
+    void noLockEntryIsLeftBehindByCallsThatTimeOutFailOrAreSwept() throws Exception {
+        try (Workspaces workspaces = new Workspaces(tmp, 5, Duration.ofMinutes(1))) {
+            Workspaces.Workspace workspace = workspaces.create("r");
+            assertThatThrownBy(() -> workspaces.locked(workspace, Duration.ofSeconds(1), () -> {
+                        throw new GitConnectorException("the action failed");
+                    }))
+                    .isInstanceOf(GitConnectorException.class);
+            workspaces.locked(workspace, Duration.ofSeconds(1), () -> null);
+            workspaces.delete(workspace);
+            workspaces.locked(workspace, Duration.ofSeconds(1), () -> null); // a deleted id
+            Workspaces.Workspace old = workspaces.create("r");
+            Files.setLastModifiedTime(
+                    old.dir().resolve("repository"), FileTime.from(Instant.now().minus(Duration.ofMinutes(5))));
+            workspaces.sweep();
+            assertThat(old.dir()).doesNotExist();
+            assertThat(workspaces.lockEntries()).isZero();
+        }
+    }
+
+    @Test
     void aPrivateTemporaryDirectoryIsRemovedOnCloseAndCloseIsIdempotent() {
         Workspaces workspaces = new Workspaces(null, 3, Duration.ofHours(1));
         Workspaces.Workspace workspace = workspaces.create("r");

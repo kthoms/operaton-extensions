@@ -146,6 +146,43 @@ class GiteaGitTest {
     }
 
     @Test
+    void aHashedKnownHostsEntryWorksAndARevokedKeyIsRefused() throws Exception {
+        java.nio.file.Path plain = gitea.knownHostsFile(tmp);
+        java.nio.file.Path hashed = tmp.resolve("known_hosts_hashed");
+        java.nio.file.Files.copy(plain, hashed);
+        Process hash = new ProcessBuilder("ssh-keygen", "-H", "-f", hashed.toString())
+                .redirectErrorStream(true)
+                .start();
+        String output = new String(hash.getInputStream().readAllBytes());
+        assertThat(hash.waitFor()).as(output).isZero();
+        assertThat(java.nio.file.Files.readString(hashed)).startsWith("|1|");
+        try (GitRepositories registry = registry(c -> {
+            c.setUrl(gitea.sshUrl());
+            c.setSshPrivateKey(gitea.sshPrivateKeyPem());
+            c.setKnownHosts(hashed.toString());
+        })) {
+            assertThat(run(registry, GitOperation.CLONE)).containsKey("commitId");
+        }
+
+        java.nio.file.Path revoked = tmp.resolve("known_hosts_revoked");
+        StringBuilder lines = new StringBuilder();
+        for (String line : java.nio.file.Files.readString(plain).split("\n")) {
+            if (!line.isBlank()) {
+                lines.append("@revoked ").append(line).append('\n');
+            }
+        }
+        java.nio.file.Files.writeString(revoked, lines.toString());
+        try (GitRepositories registry = registry(c -> {
+            c.setUrl(gitea.sshUrl());
+            c.setSshPrivateKey(gitea.sshPrivateKeyPem());
+            c.setKnownHosts(revoked.toString());
+        })) {
+            assertThat(failure(() -> run(registry, GitOperation.CLONE)))
+                    .hasMessageContaining("host key was not accepted");
+        }
+    }
+
+    @Test
     void aHostKeyThatIsNotPinnedRefusesTheConnectionBeforeAnyCredentialIsSent() {
         try (GitRepositories registry = registry(c -> {
             ssh(c);

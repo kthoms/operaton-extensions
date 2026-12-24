@@ -175,10 +175,8 @@ class GitSecurityTest {
                 "Add a");
         run(registry, GitOperation.PUSH, "workspace", workspace);
         assertThat(remote.file("main", "a.txt")).isEqualTo("1");
-        try (Git git = Git.open(elsewhere.toFile())) {
-            assertThat(git.getRepository().resolve("refs/heads/main")).isNotNull();
-        }
-        assertThat(LocalRemote.class).isNotNull();
+        // the other remote was seeded with three commits and received nothing
+        assertThat(LocalRemote.at(elsewhere).commitCount("main")).isEqualTo(3);
     }
 
     @Test

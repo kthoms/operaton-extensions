@@ -40,8 +40,8 @@ public final class GitParams {
             "remote",
             "apikey");
 
-    private static final List<String> REFUSED_PARTS =
-            List.of("token", "password", "secret", "passphrase", "privatekey");
+    /** A name made of words (camelCase, snake_case, kebab-case) that includes one of these is refused: {@code apiToken}, not {@code secretary}. */
+    private static final Set<String> REFUSED_WORDS = Set.of("token", "password", "secret", "passphrase");
 
     private final String operation;
     private final Map<String, Object> values;
@@ -57,7 +57,15 @@ public final class GitParams {
             return false;
         }
         String lower = name.toLowerCase(Locale.ROOT);
-        return REFUSED.contains(lower) || REFUSED_PARTS.stream().anyMatch(lower::contains);
+        if (REFUSED.contains(lower)) {
+            return true;
+        }
+        for (String word : name.split("(?<=[a-z0-9])(?=[A-Z])|[^A-Za-z0-9]+")) {
+            if (REFUSED_WORDS.contains(word.toLowerCase(Locale.ROOT))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** A name for a message: printable, short, never more than the identifier characters. */
@@ -153,25 +161,6 @@ public final class GitParams {
             }
         }
         throw new GitConnectorException(operation + ": parameter '" + name + "' must be a whole number");
-    }
-
-    /** A boolean parameter ({@code true}/{@code false} as a value or text), or {@code null} when absent. */
-    public Boolean bool(String name) {
-        Object value = values.get(name);
-        if (value == null
-                || value instanceof CharSequence text && text.toString().isBlank()) {
-            return null;
-        }
-        if (value instanceof Boolean flag) {
-            return flag;
-        }
-        if (value instanceof CharSequence text) {
-            String lower = text.toString().strip().toLowerCase(Locale.ROOT);
-            if (lower.equals("true") || lower.equals("false")) {
-                return Boolean.valueOf(lower);
-            }
-        }
-        throw new GitConnectorException(operation + ": parameter '" + name + "' must be true or false");
     }
 
     /**

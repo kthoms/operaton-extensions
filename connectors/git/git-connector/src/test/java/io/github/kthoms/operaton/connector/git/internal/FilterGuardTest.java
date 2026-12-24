@@ -21,7 +21,7 @@ class FilterGuardTest {
     Path tmp;
 
     @Test
-    void filtersDefinedInTheUserOrSystemConfigurationAreReplacedInTheRepositoryConfiguration()
+    void filtersDefinedOnlyInTheBaseConfigurationOfTheUserAndTheSystemAreReplacedInTheRepositoryConfiguration()
             throws IOException, ConfigInvalidException {
         Config userAndSystem = new Config();
         userAndSystem.setString("filter", "lfs", "smudge", "git-lfs smudge -- %f");

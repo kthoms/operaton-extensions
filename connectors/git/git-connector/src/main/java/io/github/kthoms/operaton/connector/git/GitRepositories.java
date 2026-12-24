@@ -160,11 +160,6 @@ public final class GitRepositories implements AutoCloseable {
         return pushConfirmation;
     }
 
-    /** The names of the configured repositories. */
-    public List<String> repositoryNames() {
-        return List.copyOf(repositories.keySet());
-    }
-
     @Override
     public void close() {
         repositories.values().forEach(GitRepository::close);

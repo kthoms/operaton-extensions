@@ -18,9 +18,10 @@ import java.nio.file.attribute.FileTime;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
@@ -62,7 +63,13 @@ public final class Workspaces implements AutoCloseable {
     private final boolean ownsRoot;
     private final int maxWorkspaces;
     private final Duration maxAge;
-    private final ConcurrentHashMap<String, ReentrantLock> locks = new ConcurrentHashMap<>();
+    /** The lock of one workspace id and the number of threads that hold or await it; the entry lives while that is above zero. */
+    private static final class LockEntry {
+        final ReentrantLock lock = new ReentrantLock();
+        int users;
+    }
+
+    private final Map<String, LockEntry> locks = new HashMap<>();
     private boolean closed;
 
     /**
@@ -169,25 +176,56 @@ public final class Workspaces implements AutoCloseable {
     }
 
     /**
-     * Runs {@code action} while holding the workspace's lock.
+     * Runs {@code action} while holding the workspace's lock. There is one lock per id, kept while any thread
+     * holds or awaits it, so two threads never hold "the" lock of one workspace. A caller that has opened the
+     * workspace before the lock must open it again inside {@code action}: another operation (a cleanup) may
+     * have removed it while this one waited.
      *
      * @param timeout how long to wait for another operation on the same workspace
      */
     public <T> T locked(Workspace workspace, Duration timeout, Supplier<T> action) {
-        ReentrantLock lock = locks.computeIfAbsent(workspace.id(), key -> new ReentrantLock());
+        LockEntry entry = acquire(workspace.id());
         try {
-            if (!lock.tryLock(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
-                throw new GitLimitExceededException("another operation on this workspace did not finish within "
-                        + timeout + " (property operation-timeout)");
+            try {
+                if (!entry.lock.tryLock(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
+                    throw new GitLimitExceededException("another operation on this workspace did not finish within "
+                            + timeout + " (property operation-timeout)");
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new GitConnectorException("interrupted while waiting for the workspace");
             }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new GitConnectorException("interrupted while waiting for the workspace");
-        }
-        try {
-            return action.get();
+            try {
+                return action.get();
+            } finally {
+                entry.lock.unlock();
+            }
         } finally {
-            lock.unlock();
+            release(workspace.id());
+        }
+    }
+
+    private LockEntry acquire(String id) {
+        synchronized (locks) {
+            LockEntry entry = locks.computeIfAbsent(id, key -> new LockEntry());
+            entry.users++;
+            return entry;
+        }
+    }
+
+    private void release(String id) {
+        synchronized (locks) {
+            LockEntry entry = locks.get(id);
+            if (entry != null && --entry.users == 0) {
+                locks.remove(id);
+            }
+        }
+    }
+
+    /** The number of workspace ids with a lock entry, for tests: zero when nothing holds or awaits a lock. */
+    int lockEntries() {
+        synchronized (locks) {
+            return locks.size();
         }
     }
 
@@ -195,7 +233,6 @@ public final class Workspaces implements AutoCloseable {
     public boolean delete(Workspace workspace) {
         boolean existed = Files.exists(workspace.dir(), LinkOption.NOFOLLOW_LINKS);
         deleteTree(workspace.dir());
-        locks.remove(workspace.id());
         return existed;
     }
 
@@ -214,8 +251,9 @@ public final class Workspaces implements AutoCloseable {
 
     private void sweepOne(Path dir, Instant limit) {
         String id = dir.getFileName().toString();
-        ReentrantLock lock = locks.computeIfAbsent(id, key -> new ReentrantLock());
-        if (!lock.tryLock()) {
+        LockEntry entry = acquire(id);
+        if (!entry.lock.tryLock()) {
+            release(id);
             return;
         }
         try {
@@ -223,7 +261,6 @@ public final class Workspaces implements AutoCloseable {
             FileTime used = Files.exists(marker) ? Files.getLastModifiedTime(marker) : Files.getLastModifiedTime(dir);
             if (used.toInstant().isBefore(limit)) {
                 deleteTree(dir);
-                locks.remove(id);
                 LOG.info("removed the expired workspace {}", id);
             }
         } catch (IOException | GitConnectorException e) {
@@ -232,7 +269,8 @@ public final class Workspaces implements AutoCloseable {
                     id,
                     e.getClass().getSimpleName());
         } finally {
-            lock.unlock();
+            entry.lock.unlock();
+            release(id);
         }
     }
 
@@ -304,8 +342,9 @@ public final class Workspaces implements AutoCloseable {
         try {
             Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("rwx------"));
         } catch (UnsupportedOperationException | IOException e) {
-            LOG.debug(
-                    "the permissions of {} were not restricted: {}",
+            LOG.warn(
+                    "the permissions of {} could not be restricted to the engine's user (a workspace directory shared"
+                            + " with other users exposes the cloned files): {}",
                     dir.getFileName(),
                     e.getClass().getSimpleName());
         }

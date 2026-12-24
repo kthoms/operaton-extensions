@@ -63,30 +63,49 @@ class GitParamsTest {
 
     @Test
     void typesAreCheckedAndNamedWithoutTheValue() {
-        GitParams params =
-                new GitParams("git-log", Map.of("maxCount", "many secret-value", "since", 42, "flag", "maybe-secret"));
+        GitParams params = new GitParams("git-log", Map.of("maxCount", "many secret-value", "since", 42));
         assertThatThrownBy(() -> params.integer("maxCount"))
                 .hasMessageContaining("'maxCount' must be a whole number")
                 .satisfies(e -> assertThat(e.getMessage()).doesNotContain("secret-value"));
         assertThatThrownBy(() -> params.string("since")).hasMessageContaining("'since' must be text");
-        assertThatThrownBy(() -> params.bool("flag"))
-                .hasMessageContaining("'flag' must be true or false")
-                .satisfies(e -> assertThat(e.getMessage()).doesNotContain("maybe-secret"));
     }
 
     @Test
     void numbersBooleansAndListsAreConverted() {
         GitParams params = new GitParams(
                 "git-commit",
-                Map.of("a", 5L, "b", " 7 ", "c", "TRUE", "d", List.of("x", "y"), "e", "p, q", "f", new String[] {"z"}));
+                Map.of("a", 5L, "b", " 7 ", "c", "x", "d", List.of("x", "y"), "e", "p, q", "f", new String[] {"z"}));
         assertThat(params.integer("a")).isEqualTo(5);
         assertThat(params.integer("b")).isEqualTo(7);
         assertThat(params.integer("missing")).isNull();
-        assertThat(params.bool("c")).isTrue();
         assertThat(params.stringList("d")).containsExactly("x", "y");
         assertThat(params.stringList("e")).containsExactly("p", "q");
         assertThat(params.stringList("f")).containsExactly("z");
         assertThat(params.stringList("missing")).isNull();
+    }
+
+    @Test
+    void credentialNamesAreMatchedAsWholeWordsNotSubstrings() {
+        for (String refused : new String[] {
+            "token",
+            "apiToken",
+            "api_token",
+            "api-token",
+            "gitPassword",
+            "SECRET",
+            "clientSecret",
+            "sshPassphrase",
+            "privateKey",
+            "url",
+            "username"
+        }) {
+            assertThat(GitParams.isRefusedName(refused)).as(refused).isTrue();
+        }
+        for (String allowed : new String[] {
+            "secretary", "tokenizer", "passwordless", "workspace", "path", "content", "urlCount", "resultPrefix"
+        }) {
+            assertThat(GitParams.isRefusedName(allowed)).as(allowed).isFalse();
+        }
     }
 
     @Test

@@ -676,7 +676,7 @@ class GitOperationsTest {
     }
 
     @Test
-    void aPushTheRemoteRejectsFailsOrRaisesTheDocumentedBpmnError() {
+    void aPushTheRemoteRejectsFailsOrRaisesTheDocumentedBpmnError() throws IOException {
         String workspace = cloneWorkspace(registry);
         run(
                 registry,
@@ -712,8 +712,16 @@ class GitOperationsTest {
         assertThat(remote.head("main")).isEqualTo(theirs);
 
         // diverged histories do not fast-forward either
+        String headBefore = (String) run(registry, GitOperation.LOG, "workspace", workspace, "maxCount", 1)
+                .get("commits");
         assertThatThrownBy(() -> run(registry, GitOperation.PULL, "workspace", workspace))
                 .hasMessageContaining("cannot be fast-forwarded");
+        assertThat(run(registry, GitOperation.LOG, "workspace", workspace, "maxCount", 1)
+                        .get("commits"))
+                .as("the workspace is unchanged by the refused pull")
+                .isEqualTo(headBefore);
+        assertThat(Files.exists(work(workspace).resolve("theirs.txt"))).isFalse();
+        assertThat(Files.readString(work(workspace).resolve("mine.txt"))).isEqualTo("1");
     }
 
     @Test
@@ -742,6 +750,172 @@ class GitOperationsTest {
     }
 
     @Test
+    void anAcceptedBranchWithARejectedTagSaysTheBranchWasPushedAndNamesNoValue() {
+        String workspace = cloneWorkspace(registry);
+        run(
+                registry,
+                GitOperation.WRITE_FILE,
+                "workspace",
+                workspace,
+                "path",
+                "mine.txt",
+                "content",
+                "1",
+                "commitMessage",
+                "Mine");
+        run(registry, GitOperation.TAG, "workspace", workspace, "name", "HOSTILE-v8");
+        // the remote holds a tag of that name on an unrelated commit
+        remote.tagUnrelatedCommit("HOSTILE-v8");
+
+        assertThatThrownBy(() ->
+                        run(registry, GitOperation.PUSH, "workspace", workspace, "branch", "main", "tag", "HOSTILE-v8"))
+                .isInstanceOf(GitConnectorException.class)
+                .hasMessageContaining("the branch was pushed, the tag was rejected")
+                .satisfies(e -> assertThat(e.getMessage()).doesNotContain("HOSTILE"));
+        assertThat(remote.file("main", "mine.txt")).isEqualTo("1");
+        assertThatThrownBy(() -> run(
+                        registry,
+                        GitOperation.PUSH,
+                        "workspace",
+                        workspace,
+                        "branch",
+                        "main",
+                        "tag",
+                        "HOSTILE-v8",
+                        "onRejected",
+                        "bpmn-error"))
+                .isInstanceOfSatisfying(BpmnError.class, e -> {
+                    assertThat(e.getErrorCode()).isEqualTo("GIT_PUSH_REJECTED");
+                    assertThat(e.getMessage())
+                            .contains("the branch was pushed, the tag was rejected")
+                            .doesNotContain("HOSTILE");
+                });
+    }
+
+    @Test
+    void optionLikeBranchAndTagNamesAreRefusedBeforeAnythingIsSent() {
+        String workspace = cloneWorkspace(registry);
+        for (String name : List.of("--force", "-d", "--delete", "+main", ":main", "main:other")) {
+            assertThatThrownBy(() -> run(registry, GitOperation.PUSH, "workspace", workspace, "branch", name))
+                    .isInstanceOf(GitConnectorException.class);
+            assertThatThrownBy(() -> run(registry, GitOperation.PUSH, "workspace", workspace, "tag", name))
+                    .isInstanceOf(GitConnectorException.class);
+        }
+        assertThat(remote.head("main"))
+                .isEqualTo(
+                        run(registry, GitOperation.PULL, "workspace", workspace).get("commitId"));
+    }
+
+    @Test
+    void aRevisionTheLibraryCannotParseNamesTheParameterOnly() {
+        String workspace = cloneWorkspace(registry);
+        for (String revision : List.of("HOSTILE~x", "HOSTILE^^~z", "@HOSTILE", "HOSTILE~", "~~HOSTILE", "^HOSTILE")) {
+            assertThatThrownBy(() ->
+                            run(registry, GitOperation.TAG, "workspace", workspace, "name", "v1", "ref", revision))
+                    .isInstanceOf(GitConnectorException.class)
+                    .hasMessageContaining("parameter 'ref'")
+                    .satisfies(e -> assertThat(e.getMessage()).doesNotContain("HOSTILE"));
+            assertThatThrownBy(() -> run(registry, GitOperation.LOG, "workspace", workspace, "since", revision))
+                    .isInstanceOf(GitConnectorException.class)
+                    .hasMessageContaining("parameter 'since'")
+                    .satisfies(e -> assertThat(e.getMessage()).doesNotContain("HOSTILE"));
+        }
+    }
+
+    @Test
+    void aCleanupRacingOtherOperationsOnOneWorkspaceNeverLeavesAGenericFailure() throws Exception {
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(4);
+        try {
+            for (int round = 0; round < 15; round++) {
+                String workspace = cloneWorkspace(registry);
+                java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+                List<java.util.concurrent.Future<Object>> operations = new java.util.ArrayList<>();
+                for (int i = 0; i < 3; i++) {
+                    int n = i;
+                    operations.add(pool.submit(() -> {
+                        go.await();
+                        try {
+                            return run(
+                                    registry,
+                                    GitOperation.WRITE_FILE,
+                                    "workspace",
+                                    workspace,
+                                    "path",
+                                    "race" + n,
+                                    "content",
+                                    "x",
+                                    "commitMessage",
+                                    "Race " + n);
+                        } catch (GitConnectorException e) {
+                            return e.getMessage();
+                        }
+                    }));
+                }
+                java.util.concurrent.Future<Object> cleanup = pool.submit(() -> {
+                    go.await();
+                    return run(registry, GitOperation.CLEANUP, "workspace", workspace);
+                });
+                go.countDown();
+                for (var operation : operations) {
+                    Object outcome = operation.get(60, java.util.concurrent.TimeUnit.SECONDS);
+                    if (outcome instanceof String message) {
+                        assertThat(message)
+                                .as("a write that lost the race to the cleanup")
+                                .contains("the workspace does not exist");
+                    }
+                }
+                assertThat(cleanup.get(60, java.util.concurrent.TimeUnit.SECONDS))
+                        .isEqualTo(Map.of("deleted", true));
+                assertThat(registry.workspaces().root().resolve(workspace)).doesNotExist();
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void parallelClonesNeverExceedTheWorkspaceCap() throws Exception {
+        try (GitRepositories capped = new GitRepositories(
+                Map.of("r", GitTestSupport.localConfig(remote)),
+                null,
+                tmp.resolve("parallel"),
+                3,
+                java.time.Duration.ofHours(1),
+                2000)) {
+            java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(8);
+            try {
+                java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+                List<java.util.concurrent.Future<Boolean>> clones = new java.util.ArrayList<>();
+                for (int i = 0; i < 10; i++) {
+                    clones.add(pool.submit(() -> {
+                        go.await();
+                        try {
+                            run(capped, GitOperation.CLONE);
+                            return true;
+                        } catch (GitLimitExceededException e) {
+                            assertThat(e.getMessage()).contains("max-workspaces");
+                            return false;
+                        }
+                    }));
+                }
+                go.countDown();
+                int succeeded = 0;
+                for (var clone : clones) {
+                    if (clone.get(120, java.util.concurrent.TimeUnit.SECONDS)) {
+                        succeeded++;
+                    }
+                }
+                assertThat(succeeded).isEqualTo(3);
+                try (var children = Files.list(capped.workspaces().root())) {
+                    assertThat(children.count()).isEqualTo(3);
+                }
+            } finally {
+                pool.shutdownNow();
+            }
+        }
+    }
+
+    @Test
     void aConfirmedPushWhoseConfirmationCannotBeReadCompletesAndLeavesTheResultUnset() {
         try (GitRepositories failing = new GitRepositories(
                 Map.of("r", GitTestSupport.localConfig(remote)),
@@ -766,7 +940,8 @@ class GitOperationsTest {
                     "commitMessage",
                     "Add a");
             Map<String, Object> result = run(failing, GitOperation.PUSH, "workspace", workspace);
-            assertThat(result).isEmpty();
+            assertThat(result).containsOnlyKeys("branch", "tag", "commitId", "upToDate");
+            assertThat(result.values()).containsOnly((Object) null);
             assertThat(remote.file("main", "a.txt")).isEqualTo("1");
         }
     }

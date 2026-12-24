@@ -84,7 +84,7 @@ public class GitPlugin extends AbstractProcessEnginePlugin implements AutoClosea
             this.workspaceMaxAge = Duration.parse(workspaceMaxAge);
         } catch (java.time.format.DateTimeParseException | NullPointerException e) {
             throw new IllegalArgumentException(
-                    "git: property 'workspace-max-age' must be an ISO-8601 duration such as PT24H");
+                    "git: property 'workspace-max-age' must be an ISO-8601 duration such as PT24H", e);
         }
     }
 

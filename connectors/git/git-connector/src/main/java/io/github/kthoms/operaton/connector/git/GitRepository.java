@@ -60,6 +60,7 @@ public final class GitRepository implements AutoCloseable {
     private final Path sshHome;
     private final String authorName;
     private final String authorEmail;
+    private boolean closed;
 
     /**
      * Validates {@code config} and creates the repository.
@@ -184,6 +185,9 @@ public final class GitRepository implements AutoCloseable {
             } catch (IllegalArgumentException e) {
                 deleteQuietly(home);
                 throw new IllegalArgumentException(where + ": " + e.getMessage());
+            } catch (RuntimeException e) {
+                deleteQuietly(home);
+                throw e;
             }
         }
         this.sshHome = home;
@@ -241,6 +245,10 @@ public final class GitRepository implements AutoCloseable {
 
     @Override
     public synchronized void close() {
+        if (closed) {
+            return;
+        }
+        closed = true;
         if (sshFactory != null) {
             sshFactory.close();
         }

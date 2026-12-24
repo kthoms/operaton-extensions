@@ -63,6 +63,34 @@ public final class LocalRemote {
         }
     }
 
+    /** Tags a commit that is on no branch (an empty tree, no parent): a tag name that is taken by an unrelated commit. */
+    public void tagUnrelatedCommit(String tagName) {
+        try (Git git = Git.open(bare.toFile());
+                var inserter = git.getRepository().newObjectInserter();
+                RevWalk walk = new RevWalk(git.getRepository())) {
+            var builder = new org.eclipse.jgit.lib.CommitBuilder();
+            builder.setTreeId(inserter.insert(new org.eclipse.jgit.lib.TreeFormatter()));
+            PersonIdent who = new PersonIdent("Other", "other@example.com");
+            builder.setAuthor(who);
+            builder.setCommitter(who);
+            builder.setMessage("Unrelated");
+            var id = inserter.insert(builder);
+            inserter.flush();
+            git.tag()
+                    .setName(tagName)
+                    .setObjectId(walk.parseAny(id))
+                    .setAnnotated(false)
+                    .call();
+        } catch (GitAPIException | IOException e) {
+            throw new IllegalStateException("tagging in the local remote failed", e);
+        }
+    }
+
+    /** A handle on an existing bare repository, for example one created by {@link #create(Path)}. */
+    public static LocalRemote at(Path bare) {
+        return new LocalRemote(bare);
+    }
+
     public Path path() {
         return bare;
     }
@@ -92,6 +120,21 @@ public final class LocalRemote {
     }
 
     /** The commit id of a branch in the bare repository, or {@code null}. */
+    /** The number of commits reachable from {@code branch}. */
+    public int commitCount(String branch) {
+        try (Git git = Git.open(bare.toFile())) {
+            int count = 0;
+            for (var ignored : git.log()
+                    .add(git.getRepository().resolve("refs/heads/" + branch))
+                    .call()) {
+                count++;
+            }
+            return count;
+        } catch (IOException | GitAPIException e) {
+            throw new IllegalStateException("the commits of the local remote cannot be read", e);
+        }
+    }
+
     public String head(String branch) {
         try (Git git = Git.open(bare.toFile())) {
             var id = git.getRepository().resolve("refs/heads/" + branch);

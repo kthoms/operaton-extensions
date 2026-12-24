@@ -61,7 +61,13 @@ class GitopsReleaseIT {
             .withTmpFs(Map.of(
                     "/var/lib/gitea", "rw,size=256m,uid=1000,gid=1000",
                     "/etc/gitea", "rw,size=8m,uid=1000,gid=1000"))
-            .withCopyFileToContainer(MountableFile.forHostPath("gitea/bootstrap.sh", 0755), "/bootstrap.sh")
+            .withCopyFileToContainer(
+                    MountableFile.forHostPath(
+                            java.nio.file.Path.of(System.getProperty("basedir", "."))
+                                    .resolve("gitea/bootstrap.sh")
+                                    .toAbsolutePath(),
+                            0755),
+                    "/bootstrap.sh")
             .withCreateContainerCmdModifier(
                     cmd -> cmd.withEntrypoint("/usr/bin/dumb-init", "--", "/bin/sh", "/bootstrap.sh"))
             .withExposedPorts(3000)

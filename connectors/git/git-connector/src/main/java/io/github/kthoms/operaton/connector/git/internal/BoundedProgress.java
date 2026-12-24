@@ -18,7 +18,10 @@ import org.eclipse.jgit.lib.ProgressMonitor;
  * A progress monitor that cancels a fetch or push when it runs longer than its deadline or when the
  * workspace grows beyond {@code max-clone-bytes}: JGit has no size limit of its own, but it asks the
  * monitor whether to continue before every object. The size is measured at most every 200
- * milliseconds. Not API; one instance per call, used by one thread.
+ * milliseconds, and at most about a tenth of the time (a workspace with many files is measured less often).
+ * The check runs between objects, so one object that is larger than the rest of the allowance is written in
+ * full before the bound is seen: {@code max-clone-bytes} can be exceeded by the size of one object, and the
+ * operation timeout bounds it further. Not API; one instance per call, used by one thread.
  */
 public final class BoundedProgress implements ProgressMonitor {
 
@@ -29,6 +32,7 @@ public final class BoundedProgress implements ProgressMonitor {
     private final Duration operationTimeout;
     private final long deadline;
     private long lastCheck;
+    private long interval = CHECK_INTERVAL_NANOS;
     private GitLimitExceededException violation;
 
     /**
@@ -82,10 +86,14 @@ public final class BoundedProgress implements ProgressMonitor {
                     "the operation exceeded its deadline of " + operationTimeout + " (property operation-timeout)");
             return true;
         }
-        if (directory != null && now - lastCheck > CHECK_INTERVAL_NANOS) {
+        if (directory != null && now - lastCheck > interval) {
             lastCheck = now;
             try {
-                if (size(directory) > maxBytes) {
+                long total = size(directory);
+                // the walk costs time in proportion to the number of files: wait ten times as long as it took, so
+                // that the measurement never takes more than about a tenth of the operation
+                interval = Math.max(CHECK_INTERVAL_NANOS, 10 * (System.nanoTime() - now));
+                if (total > maxBytes) {
                     violation = new GitLimitExceededException(
                             "the repository data exceeded " + maxBytes + " bytes (property max-clone-bytes)");
                     return true;

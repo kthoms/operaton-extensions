@@ -42,7 +42,8 @@ class GitEngineTest {
             "git-unknown-parameter",
             "git-delegate-secret-variable",
             "git-read-connector",
-            "git-read-delegate"
+            "git-read-delegate",
+            "git-push-retry"
         }) {
             deployment.addClasspathResource("bpmn/" + name + ".bpmn");
         }
@@ -206,6 +207,29 @@ class GitEngineTest {
         ObjectValue content = (ObjectValue) historicTyped(delegateOver, "fileContent");
         assertThat(content.getSerializationDataFormat()).isEqualTo("application/json");
         assertThat(content.getValue()).isEqualTo("y".repeat(2001));
+    }
+
+    @Test
+    void aStepAfterThePushThatFailsRollsBackAndTheRetryFindsThePushUpToDate() {
+        FailOnceDelegate.CALLS.set(0);
+        ProcessInstance instance = start("git-push-retry", Map.of());
+        Job pushJob = job(instance);
+        int commitsBefore = remote.commitCount("main");
+
+        assertThatThrownBy(() -> engine.getManagementService().executeJob(pushJob.getId()))
+                .hasMessageContaining("the step after the push failed once");
+        // the remote already holds the commit although the engine rolled the job back
+        assertThat(remote.file("main", "retry.txt")).isEqualTo("r");
+        assertThat(remote.commitCount("main")).isEqualTo(commitsBefore + 1);
+        assertThat(job(instance).getRetries()).isEqualTo(2);
+
+        engine.getManagementService().executeJob(pushJob.getId());
+        assertCompleted(instance);
+        assertThat(historic(instance, "pushedUpToDate")).isEqualTo(true);
+        assertThat(historic(instance, "pushedCommit")).isEqualTo(remote.head("main"));
+        assertThat(remote.commitCount("main"))
+                .as("the retry pushed nothing again")
+                .isEqualTo(commitsBefore + 1);
     }
 
     private static String chain(Throwable failure) {

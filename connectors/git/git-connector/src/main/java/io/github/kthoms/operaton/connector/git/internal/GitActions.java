@@ -10,6 +10,7 @@ import io.github.kthoms.operaton.connector.git.GitRepositories;
 import io.github.kthoms.operaton.connector.git.GitRepository;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URISyntaxException;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
@@ -59,7 +60,9 @@ import org.eclipse.jgit.revwalk.RevWalk;
 import org.eclipse.jgit.transport.FetchResult;
 import org.eclipse.jgit.transport.PushResult;
 import org.eclipse.jgit.transport.RefSpec;
+import org.eclipse.jgit.transport.RemoteConfig;
 import org.eclipse.jgit.transport.RemoteRefUpdate;
+import org.eclipse.jgit.transport.URIish;
 import org.eclipse.jgit.treewalk.TreeWalk;
 import org.operaton.bpm.engine.delegate.BpmnError;
 import org.slf4j.Logger;
@@ -87,6 +90,9 @@ public final class GitActions {
     public static final Set<String> TEXT_RESULTS = Set.of("content", "commits");
 
     private static final Pattern REF_NAME = Pattern.compile("[A-Za-z0-9._/-]{1,200}");
+    /** The result of {@code git-push}; written as null when the confirmed push's result cannot be read. */
+    static final List<String> PUSH_RESULT_NAMES = List.of("branch", "tag", "commitId", "upToDate");
+
     private static final Pattern REVISION = Pattern.compile("[A-Za-z0-9._/@^~-]{1,200}");
     private static final String ORIGIN_HEADS = "refs/remotes/origin/";
 
@@ -132,7 +138,8 @@ public final class GitActions {
         };
         return registry.workspaces().locked(workspace, repository.settings().operationTimeout(), () -> {
             try {
-                return action.run(workspace, repository);
+                // opened again under the lock: a cleanup that ran while this call waited has removed it
+                return action.run(registry.workspaces().open(workspace.id()), repository);
             } catch (GitConnectorException | BpmnError e) {
                 throw e;
             } catch (GitAPIException | IOException | JGitInternalException e) {
@@ -260,9 +267,15 @@ public final class GitActions {
         config.setString("core", null, "autocrlf", "false");
         config.setBoolean("commit", null, "gpgsign", false);
         config.setBoolean("tag", null, "gpgsign", false);
-        // a redirect could send the token to another host, and TLS is always verified
+        // a redirect could send the token to another host, and TLS is always verified: also in every URL specific
+        // http.<url>.* subsection, which the engine user's or the system's Git configuration may define (a value
+        // set in the workspace's own configuration wins over the inherited one)
         config.setString("http", null, "followRedirects", "false");
         config.setBoolean("http", null, "sslVerify", true);
+        for (String subsection : config.getSubsections("http")) {
+            config.setString("http", subsection, "followRedirects", "false");
+            config.setBoolean("http", subsection, "sslVerify", true);
+        }
         // every received object is checked for a well-formed structure (no .git entries, no path tricks); the
         // connectivity check of setCheckFetchedObjects would fail every shallow fetch
         config.setBoolean("fetch", null, "fsckObjects", true);
@@ -275,9 +288,37 @@ public final class GitActions {
         config.unset("remote", "origin", "pushInsteadOf");
         config.unset("remote", "origin", "proxy");
         config.unset("http", null, "proxy");
+        // no external program serves the remote: the defaults override an inherited uploadpack or receivepack
+        config.setString("remote", "origin", "uploadpack", "git-upload-pack");
+        config.setString("remote", "origin", "receivepack", "git-receive-pack");
         // no program runs for a content filter, whatever a .gitattributes file of the remote selects
         FilterGuard.neutralise(config);
         config.save();
+        requireConfiguredRemote(config, repository);
+    }
+
+    /**
+     * The inherited configuration (the engine user's and the system's) cannot be edited from here, so what it
+     * could change is checked instead: the remote {@code origin} must resolve to exactly the configured URL,
+     * fetching and pushing. A {@code url.<base>.insteadOf} or {@code pushInsteadOf} that rewrites it, an
+     * inherited {@code remote.origin.url} or {@code pushurl} stops the call before anything is sent.
+     */
+    private static void requireConfiguredRemote(StoredConfig config, GitRepository repository) {
+        try {
+            RemoteConfig remote = new RemoteConfig(config, "origin");
+            URIish expected = new URIish(repository.remoteUrl());
+            boolean pushOk =
+                    remote.getPushURIs().isEmpty() || remote.getPushURIs().equals(List.of(expected));
+            if (!remote.getURIs().equals(List.of(expected)) || !pushOk) {
+                throw new GitConnectorException("the Git configuration of the engine's operating-system user or the"
+                        + " system (url.<base>.insteadOf, pushInsteadOf, remote.origin.url, remote.origin.pushurl)"
+                        + " changes where repository '" + repository.name() + "' is fetched from or pushed to; the"
+                        + " connector refuses to use it: remove that setting or run the engine with another HOME");
+            }
+        } catch (URISyntaxException e) {
+            throw new GitConnectorException("the Git configuration of the engine's operating-system user or the"
+                    + " system defines a remote that cannot be parsed (repository '" + repository.name() + "')");
+        }
     }
 
     private static FetchResult fetch(
@@ -581,7 +622,7 @@ public final class GitActions {
         try (Git git = openHardened(workspace, repository);
                 RevWalk walk = new RevWalk(git.getRepository())) {
             Repository repo = git.getRepository();
-            ObjectId target = repo.resolve((revision == null ? Constants.HEAD : revision) + "^{commit}");
+            ObjectId target = resolveCommit(repo, "git-tag", "ref", revision == null ? Constants.HEAD : revision);
             if (target == null) {
                 throw new GitConnectorException("git-tag: parameter 'ref' does not name a commit of this workspace"
                         + " (a shallow clone holds only the most recent history)");
@@ -693,8 +734,11 @@ public final class GitActions {
                             continue;
                         }
                         boolean rejected = status.name().startsWith("REJECTED");
+                        boolean tagStep = branch != null && tagParam != null && spec != specs.get(0);
                         String text = "git-push: the remote did not accept the update (" + status
-                                + (rejected ? "): pull and retry, or the branch is protected" : ")");
+                                + (tagStep
+                                        ? "); the branch was pushed, the tag was rejected: a retry pushes the tag"
+                                        : rejected ? "): pull and retry, or the branch is protected" : ")");
                         if (rejected && "bpmn-error".equals(onRejected)) {
                             String code = params.string("errorCode");
                             throw new BpmnError(code == null ? PUSH_REJECTED_CODE : code, text);
@@ -710,10 +754,15 @@ public final class GitActions {
             } catch (RuntimeException e) {
                 LOG.warn(
                         "git-push to repository '{}' was confirmed by the remote, but its confirmation could not be read"
-                                + " ({}); the result variables are left unset",
+                                + " ({}); the result variables are set to null",
                         repository.name(),
                         e.getClass().getSimpleName());
-                return Map.of();
+                // the result variables are written as null: unset variables would break an output mapping
+                Map<String, Object> unread = new LinkedHashMap<>();
+                for (String name : PUSH_RESULT_NAMES) {
+                    unread.put(name, null);
+                }
+                return unread;
             }
         }
     }
@@ -737,7 +786,7 @@ public final class GitActions {
             Repository repo = git.getRepository();
             LogCommand log = git.log().add(repo.resolve(Constants.HEAD)).setMaxCount(max + 1);
             if (since != null) {
-                ObjectId boundary = repo.resolve(since + "^{commit}");
+                ObjectId boundary = resolveCommit(repo, "git-log", "since", since);
                 if (boundary == null) {
                     throw new GitConnectorException(
                             "git-log: parameter 'since' does not name a commit of this workspace"
@@ -788,11 +837,15 @@ public final class GitActions {
             return result;
         }
         Workspaces.Workspace workspace = found.get();
+        // a workspace of a repository that is no longer configured must still be removable: it waits one minute
+        Duration wait;
+        try {
+            wait = registry.repository(workspace.repository()).settings().operationTimeout();
+        } catch (GitConnectorException e) {
+            wait = Duration.ofMinutes(1);
+        }
         boolean deleted = registry.workspaces()
-                .locked(
-                        workspace,
-                        Duration.ofMinutes(1),
-                        () -> registry.workspaces().delete(workspace));
+                .locked(workspace, wait, () -> registry.workspaces().delete(workspace));
         result.put("deleted", deleted);
         return result;
     }
@@ -804,6 +857,21 @@ public final class GitActions {
             registry.workspaces().delete(workspace);
         } catch (GitConnectorException e) {
             LOG.warn("the workspace of a failed git-clone could not be removed: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * Resolves a revision that came from process data to a commit, or {@code null}. A revision the library
+     * cannot parse is a failure that names the parameter only, never the text.
+     */
+    private static ObjectId resolveCommit(Repository repo, String operation, String parameter, String revision)
+            throws IOException {
+        try {
+            return repo.resolve(revision + "^{commit}");
+        } catch (RuntimeException e) {
+            // RevisionSyntaxException and other IllegalArgumentExceptions of the library carry the text
+            throw new GitConnectorException(operation + ": parameter '" + parameter + "' is not a valid revision ("
+                    + e.getClass().getSimpleName() + ")");
         }
     }
 
@@ -975,7 +1043,17 @@ public final class GitActions {
                 operation,
                 repository.name(),
                 cause.getClass().getSimpleName());
-        LOG.debug("{} failure detail", operation, cause);
+        if (LOG.isDebugEnabled()) {
+            StringBuilder detail = new StringBuilder();
+            for (Throwable t = cause; t != null; t = t.getCause()) {
+                detail.append(detail.length() == 0 ? "" : " <- ")
+                        .append(t.getClass().getName());
+                if (t.getMessage() != null) {
+                    detail.append(": ").append(t.getMessage().replace(repository.remoteUrl(), "<remote>"));
+                }
+            }
+            LOG.debug("{} failure detail: {}", operation, detail);
+        }
         return new GitConnectorException(operation + " failed on repository '" + repository.name() + "': " + reason
                 + " (" + cause.getClass().getSimpleName() + ")");
     }
