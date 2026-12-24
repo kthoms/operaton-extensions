@@ -52,6 +52,7 @@ final class ApiComparison {
     private final Set<String> omitted = new LinkedHashSet<>();
     /** Per type named in foreign-references.txt: the members the extensions reference ({@code name+desc}, {@code FIELD n:d}). */
     private final java.util.Map<String, Set<String>> referenced = new java.util.TreeMap<>();
+
     private final List<JarFile> jars = new ArrayList<>();
 
     ApiComparison() throws IOException {
@@ -108,7 +109,8 @@ final class ApiComparison {
     static List<String> sourceTypes(Path sourceRoot, String pkg) throws IOException {
         Path dir = sourceRoot.resolve(pkg.replace('.', '/'));
         try (Stream<Path> files = Files.walk(dir)) {
-            return files.filter(f -> f.toString().endsWith(".java") && !f.getFileName().toString().equals("package-info.java"))
+            return files.filter(f -> f.toString().endsWith(".java")
+                            && !f.getFileName().toString().equals("package-info.java"))
                     .map(f -> sourceRoot.relativize(f).toString().replace('\\', '/'))
                     .map(f -> f.substring(0, f.length() - ".java".length()).replace('/', '.'))
                     .sorted()
@@ -141,7 +143,8 @@ final class ApiComparison {
             (url.toString().contains("/camunda-bridge-plugin") ? bridge : other).add(url);
         }
         if (!other.isEmpty()) {
-            throw new IllegalStateException(binaryName + " is also on the class path outside the bridge modules: " + other);
+            throw new IllegalStateException(
+                    binaryName + " is also on the class path outside the bridge modules: " + other);
         }
         if (bridge.size() > 1) {
             throw new IllegalStateException(binaryName + " is in several bridge modules: " + bridge);
@@ -206,7 +209,9 @@ final class ApiComparison {
         inherited(bridge, ApiComparison.this::bridgeQuietly).forEach(m -> have.add(m.key() + "|" + m.isStatic()));
         List<String> missing = new ArrayList<>();
         for (Member m : members(foreign)) {
-            if (!have.contains(m.key() + "|" + m.isStatic()) && !omitted.contains(m.display()) && required(foreign, m)) {
+            if (!have.contains(m.key() + "|" + m.isStatic())
+                    && !omitted.contains(m.display())
+                    && required(foreign, m)) {
                 missing.add(m.display() + (m.isStatic() ? " [static]" : ""));
             }
         }
@@ -236,7 +241,8 @@ final class ApiComparison {
     }
 
     private boolean usesOnlyKnownTypes(String desc) {
-        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("L([^;<]+);").matcher(desc);
+        java.util.regex.Matcher matcher =
+                java.util.regex.Pattern.compile("L([^;<]+);").matcher(desc);
         while (matcher.find()) {
             String internal = matcher.group(1);
             if (internal.startsWith("java/") || internal.startsWith("javax/") || internal.startsWith("jakarta/")) {
@@ -258,9 +264,7 @@ final class ApiComparison {
                     return true;
                 }
                 // a standalone library the bridge leaves on the class path as released (not the engine API itself)
-                return name.startsWith("org/camunda/")
-                        && foreignQuietly(name) != null
-                        && !isEngineJarType(name);
+                return name.startsWith("org/camunda/") && foreignQuietly(name) != null && !isEngineJarType(name);
             } catch (RuntimeException e) {
                 throw new IllegalStateException("cannot resolve " + name, e);
             }

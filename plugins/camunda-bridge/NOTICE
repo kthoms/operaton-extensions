@@ -18,6 +18,36 @@ Derived from Camunda (camunda-bpm-platform, Camunda 7 Community Edition)
   the JUnit 5 extension is org.camunda.bpm.engine.test.junit5.**), API signatures only; generated files say so in their header.
   Copyright Camunda Services GmbH; modifications for Operaton by the operaton-extensions authors.
 
+Parts derived from CIB seven (cibseven/cibseven, a fork of Camunda 7 Community Edition)
+  https://github.com/cibseven/cibseven
+  Tag: v2.2.0
+  License: Apache-2.0
+  Files: the method bodies of the following hand-written files (found by diffing every hand-written org/camunda file
+  against the CIB seven v2.2.0 source of the same type; bodies identical up to the package rename), which keep
+  "and CIB seven contributors" in their copyright line and a second "Ported from" line:
+    org/camunda/bpm/spring/boot/starter/configuration/impl/AbstractCamundaConfiguration.java
+    org/camunda/bpm/engine/BpmnParseException.java
+    org/camunda/bpm/engine/ProcessEngineException.java
+    org/camunda/bpm/engine/WrongDbException.java
+    org/camunda/bpm/engine/authorization/MissingAuthorization.java
+    org/camunda/bpm/engine/delegate/BpmnError.java
+    org/camunda/bpm/engine/impl/AbstractQuery.java
+    org/camunda/bpm/engine/impl/GroupQueryImpl.java
+    org/camunda/bpm/engine/impl/Page.java
+    org/camunda/bpm/engine/impl/QueryOrderingProperty.java
+    org/camunda/bpm/engine/impl/TenantQueryImpl.java
+    org/camunda/bpm/engine/impl/UserQueryImpl.java
+    org/camunda/bpm/engine/impl/cfg/AbstractProcessEnginePlugin.java
+    org/camunda/bpm/engine/impl/cfg/CompositeProcessEnginePlugin.java
+    org/camunda/bpm/engine/impl/core/model/PropertyKey.java
+    org/camunda/bpm/engine/impl/core/variable/scope/AbstractVariableScope.java
+    org/camunda/bpm/engine/impl/core/variable/scope/VariableStore.java
+    org/camunda/bpm/engine/impl/db/ListQueryParameterObject.java
+    org/camunda/bpm/engine/migration/MigratingProcessInstanceValidationException.java
+    org/camunda/bpm/engine/migration/MigrationPlanValidationException.java
+    org/camunda/bpm/engine/test/ProcessEngineRule.java
+  Copyright Camunda Services GmbH and CIB seven contributors; modifications for Operaton by the operaton-extensions authors.
+
 The upstream NOTICE of Camunda at that tag follows verbatim.
 
 ----------------------------------------------------------------------------------------------

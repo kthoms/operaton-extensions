@@ -1,5 +1,7 @@
 // Ported from https://github.com/camunda/camunda-bpm-platform (Apache-2.0), tag 7.24.0, API signatures only.
-// Copyright Camunda Services GmbH; modifications for Operaton by the operaton-extensions authors.
+// Ported from https://github.com/cibseven/cibseven (Apache-2.0), tag v2.2.0 (method bodies).
+// Copyright Camunda Services GmbH and CIB seven contributors; modifications for Operaton by the operaton-extensions
+// authors.
 // HAND-WRITTEN
 package org.camunda.bpm.spring.boot.starter.configuration.impl;
 

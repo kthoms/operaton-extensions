@@ -70,8 +70,7 @@ public class CamundaBridgeAutoConfiguration {
 
         @Bean
         @ConditionalOnMissingBean
-        org.camunda.bpm.engine.RepositoryService camundaRepositoryService(
-                org.camunda.bpm.engine.ProcessEngine engine) {
+        org.camunda.bpm.engine.RepositoryService camundaRepositoryService(org.camunda.bpm.engine.ProcessEngine engine) {
             return engine.getRepositoryService();
         }
 
@@ -101,8 +100,7 @@ public class CamundaBridgeAutoConfiguration {
 
         @Bean
         @ConditionalOnMissingBean
-        org.camunda.bpm.engine.ManagementService camundaManagementService(
-                org.camunda.bpm.engine.ProcessEngine engine) {
+        org.camunda.bpm.engine.ManagementService camundaManagementService(org.camunda.bpm.engine.ProcessEngine engine) {
             return engine.getManagementService();
         }
 

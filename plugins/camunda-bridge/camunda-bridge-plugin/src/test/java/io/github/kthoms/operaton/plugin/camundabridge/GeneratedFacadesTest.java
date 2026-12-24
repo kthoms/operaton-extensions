@@ -211,20 +211,43 @@ class GeneratedFacadesTest {
         assertThat(generated).isGreaterThan(500);
         assertThat(wrongHeader).isEmpty();
 
-        // the hand-written files in the foreign packages carry the attribution too (no GENERATED line)
+        // the hand-written files in the foreign packages carry the attribution too (no GENERATED line): the Camunda
+        // header, or, for a file whose method bodies were carried over from CIB seven's source, the Camunda line, the
+        // CIB seven line and the copyright line naming CIB seven's contributors; every such file is listed in the
+        // NOTICE
+        String cibSevenLine =
+                "// Ported from https://github.com/cibseven/cibseven (Apache-2.0), tag v2.2.0 (method bodies).";
+        String cibSevenCopyright = "// Copyright Camunda Services GmbH and CIB seven contributors;"
+                + " modifications for Operaton by the operaton-extensions authors.";
+        String notice = Files.readString(EXTENSION.resolve("NOTICE"), StandardCharsets.UTF_8);
         List<String> unattributed = new ArrayList<>();
+        List<String> notListedInTheNotice = new ArrayList<>();
         try (Stream<Path> files = Files.walk(Path.of("src", "main", "java", "org", "camunda"))) {
             for (Path file : files.filter(f -> f.toString().endsWith(".java")).toList()) {
                 List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
-                if (lines.size() < 2
-                        || !lines.get(0).equals(header.get(0))
-                        || !lines.get(1).equals(header.get(1))
-                        || lines.stream().anyMatch(l -> l.startsWith("// GENERATED"))) {
+                boolean camunda = lines.size() >= 2
+                        && lines.get(0).equals(header.get(0))
+                        && lines.get(1).equals(header.get(1));
+                boolean cibSeven = lines.size() >= 3
+                        && lines.get(0).equals(header.get(0))
+                        && lines.get(1).equals(cibSevenLine)
+                        && lines.get(2).equals(cibSevenCopyright);
+                if (!(camunda || cibSeven) || lines.stream().anyMatch(l -> l.startsWith("// GENERATED"))) {
                     unattributed.add(file.toString());
+                }
+                if (cibSeven) {
+                    String listed = Path.of("src", "main", "java")
+                            .relativize(file)
+                            .toString()
+                            .replace('\\', '/');
+                    if (!notice.contains(listed)) {
+                        notListedInTheNotice.add(listed);
+                    }
                 }
             }
         }
         assertThat(unattributed).isEmpty();
+        assertThat(notListedInTheNotice).isEmpty();
     }
 
     @Test
