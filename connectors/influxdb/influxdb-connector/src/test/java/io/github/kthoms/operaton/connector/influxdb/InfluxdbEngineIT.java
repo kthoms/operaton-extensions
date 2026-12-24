@@ -234,4 +234,33 @@ class InfluxdbEngineIT {
                 .hasMessageContaining("parameter 'token' is not accepted")
                 .hasMessageNotContaining("leaked-value-123");
     }
+
+    @Test
+    @Deployment(resources = "bpmn/influxdb-delegate-flat.bpmn")
+    void aProcessVariableNamedLikeACredentialDoesNotBreakTheDelegate() {
+        Map<String, Object> variables = new HashMap<>();
+        variables.put("url", "a business value");
+        variables.put("org", "a business value");
+        variables.put("Token", "a business value");
+        variables.put("connection", "default");
+        variables.put("points", "[{\"measurement\":\"m\",\"fields\":{\"v\":1}}]");
+        variables.put("resultPrefix", "flat");
+
+        ProcessInstance instance = engine.getRuntimeService().startProcessInstanceByKey("delegate-flat", variables);
+
+        assertThat(instance.isEnded()).isTrue();
+        assertThat(historic(instance, "flatPointCount")).isEqualTo(1);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/influxdb-delegate-flat.bpmn")
+    void aBlankResultPrefixFailsTheDelegateNamingTheParameterBeforeAnyWrite() {
+        Map<String, Object> variables = new HashMap<>();
+        variables.put("points", "[{\"measurement\":\"m\",\"fields\":{\"v\":1}}]");
+        variables.put("resultPrefix", "  ");
+
+        assertThatThrownBy(() -> engine.getRuntimeService().startProcessInstanceByKey("delegate-flat", variables))
+                .isInstanceOf(InfluxdbException.class)
+                .hasMessageContaining("parameter 'resultPrefix' must not be blank");
+    }
 }

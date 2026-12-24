@@ -194,6 +194,15 @@ class LineProtocolTest {
     }
 
     @Test
+    void anOversizedPointIsRefusedAtItsIndexBeforeItIsAppended() {
+        Map<String, Object> small = map("measurement", "m", "fields", map("v", 1));
+        Map<String, Object> huge = map("measurement", "m", "fields", map("s", "x".repeat(5000)));
+        assertThatThrownBy(() -> LineProtocol.build(List.of(small, huge, small), LineProtocol.Precision.MS, 10, 1000))
+                .isInstanceOf(InfluxdbException.class)
+                .hasMessageContaining("max-write-bytes (1000 bytes) at point 1");
+    }
+
+    @Test
     void precisionParsesTheFourUnits() {
         assertThat(LineProtocol.Precision.parse("NS").wire()).isEqualTo("ns");
         assertThat(LineProtocol.Precision.parse("us").wire()).isEqualTo("us");

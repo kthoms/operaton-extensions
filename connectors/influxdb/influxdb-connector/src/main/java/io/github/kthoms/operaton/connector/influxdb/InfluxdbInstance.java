@@ -232,8 +232,9 @@ public class InfluxdbInstance {
                         + " allow-insecure-http=true to accept that the token and the data travel unencrypted");
             }
         } catch (IllegalArgumentException e) {
+            // not chained: the JDK puts the whole URL, user info included, into the message of the cause
             throw new InfluxdbException(
-                    where + "url is not a valid absolute http(s) URL without user info, query or fragment", e);
+                    where + "url is not a valid absolute http(s) URL without user info, query or fragment");
         }
     }
 

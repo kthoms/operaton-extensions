@@ -274,7 +274,7 @@ final class Json {
                         out.append((char) code);
                         offset += 4;
                     }
-                    default -> throw new InfluxdbException("Invalid escape '\\" + escaped + "'");
+                    default -> throw new InfluxdbException("Invalid escape at offset " + (offset - 1));
                 }
             }
         }
@@ -333,8 +333,7 @@ final class Json {
         private void expect(char expected) {
             char c = next();
             if (c != expected) {
-                throw new InfluxdbException(
-                        "Expected '" + expected + "' but found '" + c + "' at offset " + (offset - 1));
+                throw new InfluxdbException("Expected '" + expected + "' at offset " + (offset - 1));
             }
         }
     }

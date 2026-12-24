@@ -9,6 +9,7 @@ import java.io.InputStream;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
+import java.net.http.HttpHeaders;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
@@ -33,6 +34,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManagerFactory;
@@ -128,9 +130,21 @@ final class InfluxdbClient {
         }
     }
 
-    /** The default bucket of the instance, or {@code null}. */
-    String defaultBucket() {
-        return settings.getBucket();
+    /**
+     * Closes the HTTP client where the JDK has it closeable (Java 21 and newer); older JDKs hold nothing to close.
+     * A failure is logged, never silent.
+     */
+    void close() {
+        if (http instanceof AutoCloseable closeable) {
+            try {
+                closeable.close();
+            } catch (Exception e) {
+                LOG.warn(
+                        "closing the HTTP client of connection '{}' failed: {}",
+                        name,
+                        e.getClass().getSimpleName());
+            }
+        }
     }
 
     /**
@@ -152,9 +166,9 @@ final class InfluxdbClient {
     private Map<String, Object> write(Params params) {
         params.requireKnown(WRITE_KEYS);
         String bucket = bucket(params);
-        LineProtocol.Precision precision = params.string("precision") == null
-                ? LineProtocol.Precision.MS
-                : LineProtocol.Precision.parse(params.string("precision"));
+        String givenPrecision = params.string("precision");
+        LineProtocol.Precision precision =
+                givenPrecision == null ? LineProtocol.Precision.MS : LineProtocol.Precision.parse(givenPrecision);
         List<Map<String, Object>> points = params.mapList("points");
         if (points == null) {
             throw new InfluxdbException(params.operation() + ": parameter 'points' is required");
@@ -443,8 +457,11 @@ final class InfluxdbClient {
                 .header("Authorization", "Token " + settings.getToken());
     }
 
-    /** A received answer with a success status. */
-    private record Reply(HttpResponse<BoundedBody.Body> response, BoundedBody.Body body) {}
+    /**
+     * A received answer with a success status. {@code body} is {@code null} when the answer of a confirmed
+     * call stalled after its 2xx status.
+     */
+    private record Reply(int status, HttpHeaders headers, BoundedBody.Body body) {}
 
     /**
      * Sends the request under the one deadline of the call.
@@ -455,7 +472,11 @@ final class InfluxdbClient {
      * @throws InfluxdbException for a transport failure, the deadline or an answer over the limit
      */
     private Reply send(String operation, HttpRequest request, int okLimit) {
+        // the status and headers are seen before the body is read: a body that stalls after a confirmed 2xx must
+        // not turn an accepted write or delete into a failure whose job retry repeats it (ERR-9)
+        AtomicReference<HttpResponse.ResponseInfo> seen = new AtomicReference<>();
         CompletableFuture<HttpResponse<BoundedBody.Body>> future = http.sendAsync(request, info -> {
+            seen.set(info);
             if (info.statusCode() / 100 != 2) {
                 return new BoundedBody(ERROR_BODY_LIMIT, false);
             }
@@ -466,6 +487,18 @@ final class InfluxdbClient {
             response = future.get(settings.getRequestTimeout().toNanos(), TimeUnit.NANOSECONDS);
         } catch (TimeoutException e) {
             future.cancel(true);
+            HttpResponse.ResponseInfo info = seen.get();
+            if (okLimit == 0 && info != null && info.statusCode() / 100 == 2) {
+                LOG.warn(
+                        "{} on connection '{}' was confirmed by InfluxDB (status {}), but its answer did not finish"
+                                + " within request-timeout ({}); the step completes and the result 'serverVersion'"
+                                + " is null",
+                        operation,
+                        name,
+                        info.statusCode(),
+                        settings.getRequestTimeout());
+                return new Reply(info.statusCode(), info.headers(), null);
+            }
             throw new InfluxdbException(
                     operation + " on connection '" + name + "': no complete answer within" + " request-timeout ("
                             + settings.getRequestTimeout() + ")",
@@ -497,7 +530,7 @@ final class InfluxdbClient {
                     status,
                     code);
         }
-        return new Reply(response, response.body());
+        return new Reply(status, response.headers(), response.body());
     }
 
     private static String errorCode(BoundedBody.Body body) {
@@ -518,17 +551,21 @@ final class InfluxdbClient {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("serverVersion", null);
         BoundedBody.Body body = reply.body();
+        if (body == null) {
+            // the stalled answer was logged where the deadline fired
+            return result;
+        }
         if (body.failure() != null) {
             LOG.warn(
                     "{} on connection '{}' was confirmed by InfluxDB (status {}), but reading the answer failed ({});"
                             + " the step completes and the result 'serverVersion' is null",
                     operation,
                     name,
-                    reply.response().statusCode(),
+                    reply.status(),
                     body.failure().getClass().getSimpleName());
             return result;
         }
-        reply.response().headers().firstValue("X-Influxdb-Version").ifPresent(id -> {
+        reply.headers().firstValue("X-Influxdb-Version").ifPresent(id -> {
             if (SERVER_VERSION.matcher(id).matches()) {
                 result.put("serverVersion", id);
             } else {

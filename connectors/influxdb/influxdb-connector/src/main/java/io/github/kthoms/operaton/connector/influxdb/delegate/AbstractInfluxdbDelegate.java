@@ -4,15 +4,22 @@
  */
 package io.github.kthoms.operaton.connector.influxdb.delegate;
 
+import io.github.kthoms.operaton.connector.influxdb.InfluxdbException;
 import io.github.kthoms.operaton.connector.influxdb.InfluxdbOperation;
 import io.github.kthoms.operaton.connector.influxdb.InfluxdbRegistry;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.impl.context.Context;
+import org.operaton.bpm.model.bpmn.instance.ExtensionElements;
+import org.operaton.bpm.model.bpmn.instance.FlowElement;
+import org.operaton.bpm.model.bpmn.instance.operaton.OperatonInputOutput;
+import org.operaton.bpm.model.bpmn.instance.operaton.OperatonInputParameter;
 
 /**
  * The shared behaviour of the InfluxDB delegates: the {@link JavaDelegate} alternative to an {@code
@@ -20,10 +27,10 @@ import org.operaton.bpm.engine.impl.context.Context;
  * parameters</em> ({@code operaton:inputOutput}) and the local variables, and writes the results as
  * process variables named {@code <resultPrefix><Name>} (default prefix {@code influxdb}).
  *
- * <p>Only the documented parameter names are read from the local variables; any other local variable
- * of the execution is ignored, except one named like a credential or an endpoint ({@code token},
- * {@code url}, {@code org} ... compared case-insensitively): that fails the task, because those are
- * configuration, never call input. Result texts pass through {@link LongText}: a text longer than
+ * <p>Only the documented parameter names are read from the local variables; any other variable is
+ * ignored, also a process variable named {@code url} or {@code org}. An <em>input parameter of the
+ * task</em> named like a credential or an endpoint ({@code token}, {@code url}, {@code org} ... compared
+ * case-insensitively) fails the task, because those are configuration, never call input. Result texts pass through {@link LongText}: a text longer than
  * the {@code string-variable-limit} (default 2000) is stored as a JSON object value, which needs Spin
  * JSON in the engine and reads back as the same {@code String}.
  *
@@ -51,9 +58,9 @@ public abstract class AbstractInfluxdbDelegate implements JavaDelegate {
     @Override
     public void execute(DelegateExecution execution) {
         Map<String, Object> locals = execution.getVariablesLocal();
-        // a local variable named like a credential or an endpoint fails the task, as it does for the
-        // connector; every other undocumented local variable is ignored
-        InfluxdbRegistry.rejectForbiddenParameters(locals.keySet(), operation.connectorId());
+        // an input parameter of the task named like a credential or an endpoint fails the task, as it does for the
+        // connector; every other variable, also a process variable named url or org, is ignored
+        InfluxdbRegistry.rejectForbiddenParameters(inputParameterNames(execution), operation.connectorId());
         Map<String, Object> input = new LinkedHashMap<>();
         for (String name : parameters) {
             if (locals.containsKey(name)) {
@@ -61,11 +68,12 @@ public abstract class AbstractInfluxdbDelegate implements JavaDelegate {
             }
         }
         input.remove(RESULT_PREFIX);
-        input.remove(RESULT_PREFIX);
         Object configured = locals.get(RESULT_PREFIX);
-        String prefix = configured == null || configured.toString().isBlank()
-                ? "influxdb"
-                : configured.toString().trim();
+        if (configured != null && configured.toString().isBlank()) {
+            throw new InfluxdbException(
+                    operation.connectorId() + ": parameter '" + RESULT_PREFIX + "' must not be blank");
+        }
+        String prefix = configured == null ? "influxdb" : configured.toString().trim();
         InfluxdbRegistry services = registry != null ? registry : InfluxdbRegistry.current();
         ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
         int limit = services.stringVariableLimit();
@@ -94,6 +102,24 @@ public abstract class AbstractInfluxdbDelegate implements JavaDelegate {
                 execution.setVariable(variable, LongText.value(entry.getValue(), limit, configuration));
             }
         }
+    }
+
+    /** The names of the input parameters ({@code operaton:inputOutput}) of the service task being executed. */
+    private static Set<String> inputParameterNames(DelegateExecution execution) {
+        Set<String> names = new LinkedHashSet<>();
+        FlowElement element = execution.getBpmnModelElementInstance();
+        ExtensionElements extensions = element == null ? null : element.getExtensionElements();
+        if (extensions != null) {
+            for (OperatonInputOutput inputOutput : extensions
+                    .getElementsQuery()
+                    .filterByType(OperatonInputOutput.class)
+                    .list()) {
+                for (OperatonInputParameter parameter : inputOutput.getOperatonInputParameters()) {
+                    names.add(parameter.getOperatonName());
+                }
+            }
+        }
+        return names;
     }
 
     private static String capitalize(String name) {

@@ -121,7 +121,7 @@ URL, token and organisation are configuration and can never be given as call inp
 | `precision` | no | `ns`, `us`, `ms` (default) or `s`: the unit of integer timestamps. |
 | `connection` | no | The connection name, default `default`. |
 
-Fields: text, `Boolean`, integers (written as InfluxDB integers `...i`) and decimals (floats). NaN and infinity are refused. A `BigInteger` must fit a `long`. Timestamps are integers in the unit of `precision`, or an `Instant`, `Date`, `OffsetDateTime`, `ZonedDateTime` or ISO-8601 text with an offset. A timestamp finer than `precision` is refused (never truncated); text without an offset and numeric text are refused. Line protocol is escaped correctly (spaces, commas, `=`, quotes in field text). Tags are written sorted.
+Fields: text, `Boolean`, integers (written as InfluxDB integers `...i`) and decimals (floats). NaN and infinity are refused. A `BigInteger` must fit a `long`. Timestamps are integers in the unit of `precision`, or an `Instant`, `Date`, `OffsetDateTime`, `ZonedDateTime` or ISO-8601 text with an offset. A timestamp finer than `precision` is refused (never truncated); text without an offset and numeric text are refused. Line protocol is escaped correctly (spaces, commas, `=`, quotes in field text; a line feed in field text is written as it is, which the InfluxDB 2.7 integration test reads back unchanged). Tags are written sorted.
 
 Result: `pointCount`, `serverVersion` (see [ERR-9](#when-the-answer-cannot-be-read)).
 
@@ -158,6 +158,8 @@ Result: `rows` (list of maps, column name to value; `_time` columns are `Instant
 
 **Flux injection.** InfluxDB 2.7 OSS has no `params` field on `/api/v2/query` (it answers `undefined identifier params`). The connector therefore sends the values in the request's `extern` part as a Flux AST (a typed literal per value), so the query text refers to `params.machine` and a hostile value can never become Flux code. The query text itself must not be built from process data: keep it a literal in the model, and pass everything variable through `params`. The connector cannot check that mechanically; a model that concatenates `${...}` into `query` is open to Flux injection.
 
+**What an injected query can reach.** A query runs on the InfluxDB server with the connection's token, and Flux can do more than read buckets: its standard library has functions that call out over the network or read secrets, for example `http.post`, `sql.from` and `secrets.get` (see the [Flux standard library](https://docs.influxdata.com/flux/v0/stdlib/)). A query built from process data can therefore become a request from the InfluxDB host to another system (SSRF) or read what that token may read, not only other buckets. Keep queries fixed, pass values through `params`, and give the connection a least-privilege read token (read access to the needed buckets only; the write and delete operations need a token of their own on a separate connection).
+
 ### Delete
 
 ```xml
@@ -192,7 +194,7 @@ Result: `serverVersion`.
 | query | `influxdbRowsJson` (the rows as a JSON text), `influxdbRowCount`, `influxdbTruncated` |
 | delete | `influxdbServerVersion` |
 
-A local variable named like a credential (`token`, `url`, `org`, `headers`, `password`, ...) fails the task and names the variable, never its value. A `RowsJson` longer than the string-variable-limit is stored as a JSON value (Spin needed).
+An input parameter of the task named like a credential (`token`, `url`, `org`, `headers`, `password`, ...) fails the task and names the parameter, never its value; other variables, also a process variable named `url` or `org`, are ignored. A blank parameter (`bucket`, `connection`, `precision`, `resultPrefix`, ...) fails the task naming the parameter instead of falling back to the default; a parameter that is not set at all uses the default. A `RowsJson` longer than the string-variable-limit is stored as a JSON value (Spin needed).
 
 ```xml
 <serviceTask id="query" operaton:class="io.github.kthoms.operaton.connector.influxdb.delegate.InfluxdbQueryDelegate">
@@ -211,7 +213,7 @@ Every failure is an exception and the engine's job retry handles it; there are n
 
 ### When the answer cannot be read
 
-After InfluxDB confirmed a write or delete (status 2xx), nothing fails the job: an unreadable answer (broken or stalled body) is logged at WARN, the step completes and `serverVersion` is `null` (`null` is also the value when the `X-Influxdb-Version` header is missing or not a plain version text). `serverVersion` is always present in the result of a write or delete, so `${serverVersion}` maps without failing. Run the step again and InfluxDB overwrites the same series and timestamp; a delete repeats harmlessly.
+After InfluxDB confirmed a write or delete (status 2xx), nothing fails the job: an unreadable answer (broken body, or a body that does not finish within `request-timeout`) is logged at WARN, the step completes and `serverVersion` is `null` (`null` is also the value when the `X-Influxdb-Version` header is missing or not a plain version text). `serverVersion` is always present in the result of a write or delete, so `${serverVersion}` maps without failing. Run the step again and InfluxDB overwrites the same series and timestamp; a delete repeats harmlessly.
 
 ## Configuration
 
@@ -226,7 +228,7 @@ Connections are named; `default` is used when a call names none. Properties unde
 | `connections.<name>.org` | | Required. Organisation name or id. |
 | `connections.<name>.bucket` | | Default bucket of writes and deletes; a call can name another with `bucket`. Not used by queries: pass the bucket via `params`. |
 | `connections.<name>.connect-timeout` | `10s` | Connection timeout. |
-| `connections.<name>.request-timeout` | `30s` | One deadline for the whole call, including reading the body. |
+| `connections.<name>.request-timeout` | `30s` | One deadline for the whole call, including reading the body. The connection is timed apart: the worst case of a call is `connect-timeout` plus `request-timeout`. |
 | `connections.<name>.max-response-bytes` | `16777216` | Largest answer read (1024 to 256 MiB); a bigger query answer fails. |
 | `connections.<name>.max-rows` | `10000` | Row limit of a query, 1 to 1,000,000. |
 | `connections.<name>.max-points` | `10000` | Points per write, 1 to 1,000,000. |
@@ -268,6 +270,7 @@ Docker is needed for the integration tests and the example (InfluxDB and Postgre
 
 ### Design notes and best-guess decisions
 
+- **Flux only, no SQL:** the InfluxDB v2 HTTP API (`/api/v2/query`) runs Flux and has no SQL; SQL queries exist in InfluxDB 3 and Cloud Serverless over Arrow Flight, which this v2 connector does not speak. A query is therefore always a Flux script.
 - **Plain JDK `HttpClient`, not `influxdb-client-java`:** the connector needs three endpoints. The official client is MIT licensed but pulls OkHttp, Okio, RxJava and Gson; the plain client keeps the dependency set to the engine's own, and gives exact control over body limits, one overall deadline, redirects and which text ends up in an error message.
 - **`params` via `extern`:** see "Flux injection" above; verified against a real 2.7 with a hostile value.
 - **Named connections** (`connections.<name>.*`, default `default`) as the other multi-system connectors of this repository.

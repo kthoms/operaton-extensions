@@ -66,6 +66,17 @@ class InfluxdbOperationsIT {
     }
 
     @Test
+    void aStringFieldWithRawLineFeedsIsStoredUnescapedAndReadBackUnchanged() {
+        String m = uniqueMeasurement();
+        String text = "first\nsecond\n\nthird\n";
+        write(List.of(point(m, in(), in("s", text), T0)));
+
+        List<Map<String, Object>> rows = rows(registry, m);
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0).get("_value")).isEqualTo(text);
+    }
+
+    @Test
     void floatsInExponentFormAndExtremesRoundTrip() {
         String m = uniqueMeasurement();
         write(List.of(point(

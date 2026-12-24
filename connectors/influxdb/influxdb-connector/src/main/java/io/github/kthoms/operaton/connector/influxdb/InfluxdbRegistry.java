@@ -102,6 +102,11 @@ public final class InfluxdbRegistry {
         return Json.write(converted);
     }
 
+    /** Closes the HTTP client of every connection; a failure is logged and does not stop the others. */
+    void close() {
+        clients.values().forEach(InfluxdbClient::close);
+    }
+
     /** The {@code string-variable-limit} of the configuration. */
     public int stringVariableLimit() {
         return stringVariableLimit;

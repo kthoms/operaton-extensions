@@ -129,6 +129,20 @@ class InfluxdbMessageHygieneTest {
                         in("start", "2026-01-01T00:00:00Z", "stop", "2026-01-02T00:00:00Z", "deleteAll", MARKER)));
     }
 
+    /** A parser message names the offset, never a character of the input: one character is a marker too. */
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(
+            strings = {"{\"a\"\u00a7 1}", "{\"a\\\u00a7\"}", "[\u00a7]", "\u00a7"})
+    void aJsonParserMessageNeverEchoesACharacterOfTheInput(String json) {
+        assertThatThrownBy(() -> Json.read(json))
+                .isInstanceOf(InfluxdbException.class)
+                .satisfies(e -> {
+                    for (Throwable t = e; t != null; t = t.getCause()) {
+                        assertThat(String.valueOf(t.getMessage())).doesNotContain("\u00a7");
+                    }
+                });
+    }
+
     @ParameterizedTest
     @MethodSource("invalidCalls")
     void noMessageOfAnInvalidCallContainsTheInputValue(InfluxdbOperation operation, Map<String, Object> input) {

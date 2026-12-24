@@ -71,9 +71,16 @@ public class InfluxdbPlugin extends AbstractProcessEnginePlugin implements AutoC
         return registry;
     }
 
-    /** The JDK HTTP client holds no closeable resource (Java 17); the hook ends the plugin's use. Idempotent. */
+    /**
+     * Ends the plugin's use and closes the HTTP clients: {@code java.net.http.HttpClient} is {@link AutoCloseable}
+     * from Java 21 and holds no closeable resource before. A client that fails to close is logged, never silent.
+     * Idempotent.
+     */
     @Override
     public synchronized void close() {
+        if (registry != null) {
+            registry.close();
+        }
         registry = null;
         closed = true;
     }

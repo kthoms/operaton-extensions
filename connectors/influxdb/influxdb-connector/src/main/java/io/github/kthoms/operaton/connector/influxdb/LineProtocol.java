@@ -83,17 +83,22 @@ final class LineProtocol {
         int index = 0;
         for (Map<String, Object> point : points) {
             String where = "point " + index;
+            // one point is encoded on its own and checked before it is appended: the result builder never grows
+            // past max-write-bytes; the point's own builder is bounded by the data of that one point
+            StringBuilder line = new StringBuilder();
             try {
-                appendPoint(out, point, precision);
+                appendPoint(line, point, precision);
             } catch (InfluxdbException e) {
                 throw new InfluxdbException(where + ": " + e.getMessage(), e);
             }
-            out.append('\n');
-            // a line is at most a few times the limit before the check, so the builder stays bounded
-            if (out.length() > maxBytes) {
+            line.append('\n');
+            // chars are at most bytes in UTF-8, so this check never refuses a body that fits; the exact byte
+            // check follows the loop
+            if ((long) out.length() + line.length() > maxBytes) {
                 throw new InfluxdbException("the points exceed max-write-bytes (" + maxBytes + " bytes) at point "
                         + index + "; send fewer points per call");
             }
+            out.append(line);
             index++;
         }
         byte[] bytes = out.toString().getBytes(StandardCharsets.UTF_8);

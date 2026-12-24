@@ -84,6 +84,23 @@ class InfluxdbConfigTest {
                 .hasMessageNotContaining(TOKEN);
     }
 
+    @ParameterizedTest
+    @ValueSource(
+            strings = {"https://user:pw-MARKER@host:8086", "https://user:pw-MARKER@ho st/", "https://pw-MARKER@host"})
+    void aUrlWithUserInfoIsRefusedWithoutItAnywhereInTheCauseChain(String url) {
+        InfluxdbInstance instance = valid();
+        instance.setUrl(url);
+
+        assertThatThrownBy(() -> new InfluxdbRegistry(connections(instance), 2000))
+                .isInstanceOf(InfluxdbException.class)
+                .hasMessageContaining("url")
+                .satisfies(e -> {
+                    for (Throwable t = e; t != null; t = t.getCause()) {
+                        assertThat(String.valueOf(t.getMessage())).doesNotContain("MARKER", "pw-");
+                    }
+                });
+    }
+
     @Test
     void theBoundariesOfEverySettingAreAccepted() {
         InfluxdbInstance instance = valid();

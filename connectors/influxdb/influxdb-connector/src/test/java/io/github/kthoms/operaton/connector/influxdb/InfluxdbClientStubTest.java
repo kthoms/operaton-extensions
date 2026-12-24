@@ -277,6 +277,96 @@ class InfluxdbClientStubTest {
                 .anySatisfy(event -> assertThat(event.getFormattedMessage()).contains("influxdb-delete", "confirmed"));
     }
 
+    /** Status 200 and a part of a body announced longer, then silence until the test ends. */
+    private StubServer confirmedThenStalled() {
+        return new StubServer(exchange -> {
+            exchange.getResponseHeaders().add("X-Influxdb-Version", "v2.7.9");
+            exchange.sendResponseHeaders(200, 1000);
+            exchange.getResponseBody().write("part".getBytes());
+            exchange.getResponseBody().flush();
+            try {
+                // a deliberate stall after the confirming status, released by the latch
+                release.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            exchange.close();
+        });
+    }
+
+    @Test
+    void aConfirmedWriteWhoseAnswerStallsCompletesTheCallWithinTheRequestTimeout() {
+        InfluxdbRegistry registry =
+                registry(confirmedThenStalled(), instance -> instance.setRequestTimeout(Duration.ofSeconds(1)));
+
+        long start = System.nanoTime();
+        Map<String, Object> result = registry.execute(InfluxdbOperation.WRITE, in("points", List.of(POINT)));
+
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(8));
+        assertThat(result).containsEntry("pointCount", 1).containsEntry("serverVersion", null);
+        assertThat(stub.requests()).hasSize(1);
+        assertThat(logs.list).anySatisfy(event -> {
+            assertThat(event.getLevel()).isEqualTo(Level.WARN);
+            assertThat(event.getFormattedMessage())
+                    .contains("influxdb-write", "'default'", "confirmed", "status 200", "request-timeout")
+                    .doesNotContain(TOKEN, "cpu", "host");
+        });
+    }
+
+    @Test
+    void aConfirmedDeleteWhoseAnswerStallsCompletesTheCallWithinTheRequestTimeout() {
+        InfluxdbRegistry registry =
+                registry(confirmedThenStalled(), instance -> instance.setRequestTimeout(Duration.ofSeconds(1)));
+
+        Map<String, Object> result = registry.execute(
+                InfluxdbOperation.DELETE,
+                in("start", "2026-01-01T00:00:00Z", "stop", "2026-01-02T00:00:00Z", "deleteAll", true));
+
+        assertThat(result).containsEntry("serverVersion", null);
+        assertThat(stub.requests()).hasSize(1);
+        assertThat(logs.list)
+                .anySatisfy(event -> assertThat(event.getFormattedMessage())
+                        .contains("influxdb-delete", "confirmed", "request-timeout"));
+    }
+
+    @Test
+    void aStalledAnswerWithAFailureStatusStillFailsTheCall() {
+        InfluxdbRegistry registry = registry(
+                new StubServer(exchange -> {
+                    exchange.sendResponseHeaders(503, 1000);
+                    exchange.getResponseBody().write("part".getBytes());
+                    exchange.getResponseBody().flush();
+                    try {
+                        release.await();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                    exchange.close();
+                }),
+                instance -> instance.setRequestTimeout(Duration.ofSeconds(1)));
+
+        assertThatThrownBy(() -> registry.execute(InfluxdbOperation.WRITE, in("points", List.of(POINT))))
+                .isInstanceOf(InfluxdbException.class)
+                .hasMessageContaining("request-timeout");
+    }
+
+    @Test
+    void aBlankBucketOrConnectionOrPrecisionFailsNamingTheParameterAndSendsNothing() {
+        InfluxdbRegistry registry =
+                registry(new StubServer(exchange -> StubServer.reply(exchange, 204, "text/plain", "")));
+
+        for (String name : List.of("bucket", "connection", "precision")) {
+            assertThatThrownBy(() -> registry.execute(InfluxdbOperation.WRITE, in("points", List.of(POINT), name, " ")))
+                    .isInstanceOf(InfluxdbException.class)
+                    .hasMessageContaining("parameter '" + name + "' must not be blank");
+        }
+        assertThat(stub.requests()).isEmpty();
+        // absent still means the default
+        assertThat(registry.execute(InfluxdbOperation.WRITE, in("points", List.of(POINT))))
+                .containsEntry("pointCount", 1);
+        assertThat(stub.requests()).hasSize(1);
+    }
+
     @Test
     void aServerVersionThatIsNoPlainIdentifierIsDroppedWithAWarning() {
         InfluxdbRegistry registry = registry(new StubServer(exchange -> {

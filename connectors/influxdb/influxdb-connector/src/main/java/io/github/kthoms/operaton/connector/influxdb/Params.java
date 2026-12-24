@@ -82,7 +82,10 @@ final class Params {
         }
     }
 
-    /** The text of a parameter, or {@code null} when it is absent or blank. */
+    /**
+     * The text of a parameter, or {@code null} when it is absent. A blank text is an error, never the
+     * default: an empty process variable must not silently select another bucket or connection.
+     */
     String string(String name) {
         Object value = values.get(name);
         if (value == null) {
@@ -92,7 +95,10 @@ final class Params {
             throw new InfluxdbException(operation + ": parameter '" + name + "' must be text, was " + typeName(value));
         }
         String text = value.toString();
-        return text.isBlank() ? null : text.trim();
+        if (text.isBlank()) {
+            throw new InfluxdbException(operation + ": parameter '" + name + "' must not be blank");
+        }
+        return text.trim();
     }
 
     String required(String name) {
