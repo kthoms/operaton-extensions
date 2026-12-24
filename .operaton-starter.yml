@@ -43,6 +43,7 @@ extensions:
   - include: connectors/gitlab/extension.yml
   - include: connectors/google-workspace/extension.yml
   - include: connectors/hubspot/extension.yml
+  - include: connectors/ical/extension.yml
   - include: connectors/iso20022/extension.yml
   - include: connectors/jdbc/extension.yml
   - include: connectors/jira/extension.yml
