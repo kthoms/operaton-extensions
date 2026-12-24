@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**28 plugins · 62 connectors · 11 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
+**28 plugins · 63 connectors · 11 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -66,6 +66,7 @@ yet shows its status, "Incubating".
 | [CloudEvents connector](connectors/cloudevents/README.md) | Emits CloudEvents 1.0 over HTTP (binary or structured mode) from BPMN after the engine transaction commits, and starts processes or correlates messages from CloudEvents received over HTTP, matched by event type and subject, with idempotency on the event id. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 | [Data Transform Connector](connectors/data-transform/README.md) | Evaluate JSONata, XSLT, XPath and JSON Pointer expressions on JSON and XML process data in service tasks, with secure XML processing and limits on time, depth and size. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [DocuSign connector](connectors/docusign/README.md) | Sends documents for e-signature through DocuSign from BPMN processes: creates envelopes from templates, reads their status, downloads the signed PDF, voids envelopes and correlates DocuSign Connect callbacks (completed, declined, voided) back to the waiting process. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [EDI connector](connectors/edi/README.md) | Parse and write UN/EDIFACT and ANSI X12 interchanges to and from maps in BPMN service tasks, validate them against their envelope and an optional schema, and generate CONTRL and 997 acknowledgements. | 2.0, 2.1, 2.2 | Incubating |
 | [Elasticsearch connector](connectors/elasticsearch/README.md) | Index, get, update, delete, search and bulk-index documents in Elasticsearch from BPMN service tasks, with query results mapped to process variables. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 | [GitHub connector](connectors/github/README.md) | Creates and updates GitHub issues, comments, labels and pull requests, reads pull request and commit status, dispatches workflows and creates releases from BPMN processes. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 | [GitLab connector](connectors/gitlab/README.md) | Creates and updates GitLab issues, adds comments, creates merge requests and runs pipelines, optionally waiting for the result, from BPMN processes. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
