@@ -1,0 +1,66 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      azure-storage-queue:
+        default-connection: azurite
+        connections:
+          azurite:
+            # Azurite from compose.yaml with its well-known development account and key (public, throwaway). Azurite
+            # addresses an account by path, so the endpoint names it. For Azure remove endpoint, account-name and
+            # account-key and set endpoint: https://<account>.queue.core.windows.net plus tenant-id, client-id and
+            # client-secret (a service principal), or managed-identity: true
+            endpoint: http://127.0.0.1:10001/devstoreaccount1
+            account-name: devstoreaccount1
+            account-key: Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==
+            # plain HTTP is accepted for loopback only (Azurite); anything else needs allow-insecure-http: true
+            # Azurite starts empty: create the queues (and the poison queues) when the application starts
+            create-queues: true
+        subscriptions:
+          # a claim-filed message starts the claim process
+          - name: claims
+            queue: claim-filed
+            action: start-process
+            process-definition-key: claim-process
+            business-key: "$.claimId"
+            variables:
+              claimId: "$.claimId"
+              amount: "$.amount"
+              customer: "$.customer"
+            # a message that cannot be mapped (no claimId, not JSON) moves to claim-filed-poison; a message the engine
+            # fails on becomes visible again after retry-backoff, and after max-dequeue-count receives it is poison too
+          # the assessment worker's answer is correlated with the claim that waits for it
+          - name: assessments
+            queue: assessment-results
+            action: correlate-message
+            message-name: assessment-done
+            business-key: "$.claimId"
+            variables:
+              verdict: "$.verdict"
+              payout: "$.payout?"
+            # an answer that arrives before the claim waits fails in the engine: it is held 3 s and received again
+            retry-backoff: 3s
+            max-dequeue-count: 5
+
+# The Azure SDK logs every failed call itself, with the service's error body; this connector logs its own, shorter line
+logging:
+  level:
+    com.azure: "OFF"
+
+# The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
+# Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
