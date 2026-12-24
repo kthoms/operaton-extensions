@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**28 plugins · 70 connectors · 11 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
+**29 plugins · 71 connectors · 11 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -61,6 +61,7 @@ yet shows its status, "Incubating".
 | [AWS SQS and SNS connector](connectors/aws-sqs-sns/README.md) | Send to Amazon SQS and publish to SNS from BPMN after the engine transaction commits, and start processes or correlate messages from SQS queues. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 | [Azure Blob Storage connector](connectors/azure-blob/README.md) | Upload, download, list, copy, delete and create SAS URLs for blobs on Azure Blob Storage from BPMN processes. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 | [Azure Event Hubs connector](connectors/azure-eventhubs/README.md) | Send events to Azure Event Hubs from BPMN after the engine transaction commits, and start processes or correlate messages from event hubs with checkpoints taken only after the engine committed. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [Azure Queue Storage connector](connectors/azure-storage-queue/README.md) | Sends messages to Azure Queue Storage after the engine transaction commits and starts processes or correlates messages from queue messages. | 2.0, 2.1, 2.2 | Incubating |
 | [Azure Service Bus connector](connectors/azure-service-bus/README.md) | Send to Azure Service Bus queues and topics from BPMN after the engine transaction commits, and start processes or correlate messages from queues and topic subscriptions. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [BigQuery Connector](connectors/bigquery/README.md) | Runs parameterised BigQuery queries, streams rows into tables and starts load jobs from Cloud Storage from BPMN processes, with row, byte and cost caps. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Chat Connector](connectors/chat/README.md) | Sends messages from BPMN processes to Slack, Microsoft Teams, Mattermost and generic JSON webhooks. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
@@ -128,6 +129,7 @@ yet shows its status, "Incubating".
 |---|---|---|---|
 | [Audit Export Plugin](plugins/audit-export/README.md) | Exports the user operation log, authorization changes included, to a SIEM as syslog RFC 5424, CEF or JSON over HTTP; at least once with a dedupe key, acknowledged end to end only over HTTP. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 | [BPMN Lint Plugin](plugins/bpmn-lint/README.md) | Validates BPMN models at deployment time against configurable lint rules and rejects or warns with a precise report, also usable standalone. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [Bridge for Camunda 7 extensions](plugins/camunda-bridge/README.md) | Verified with the listed Camunda 7 Community Hub extensions (keycloak, mail, mockito, process-test-coverage, custom-batch-core, bpmn-driven-testing, bpm-data; except camunda-bpm-mail-core-jakarta, camunda-platform-7-keycloak-jwt and camunda-platform-7-custom-batch-spring): runs them unchanged on Operaton 2.0, 2.1 and 2.2. | 2.0, 2.1, 2.2 | Incubating |
 | [Bridge for CIB seven extensions](plugins/cibseven-bridge/README.md) | Compatible with all Java extensions of the CIB seven Community Hub (except the engine API artifacts cibseven-bpm-engine-api and cibseven-dmn-engine-api): runs them unchanged on Operaton 2.0, 2.1 and 2.2. | 2.0, 2.1, 2.2 | Incubating |
 | [Business Calendar Plugin](plugins/business-calendar/README.md) | Makes ISO 8601 durations of Operaton timers and task due dates count working time, with holidays, split shifts and time zones. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Correlation Inbox](plugins/correlation-inbox/README.md) | Persistent correlation inbox for Operaton: messages that arrive before the process waits for them are stored in the engine database and delivered by the job executor with retry, backoff, expiry and idempotency. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |

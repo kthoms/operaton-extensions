@@ -359,7 +359,9 @@ public final class Main {
                     ? Closure.References.empty()
                     : Closure.References.read(
                             options.references,
-                            options.ignoredReferences.stream().map(Main::glob).toList());
+                            options.ignoredReferences.stream()
+                                    .map(g -> g.contains("#") ? Pattern.compile(Pattern.quote(g.strip())) : glob(g))
+                                    .toList());
             Closure closure = new Closure(foreign, names, generatedNames, handwritten, options.library, references);
             errors.addAll(closure.errors());
 
