@@ -19,8 +19,8 @@
   <version>0.1.0-SNAPSHOT</version>
   <packaging>pom</packaging>
 
-  <name>Operaton Confluence</name>
-  <description>TODO same sentence as extension.yml</description>
+  <name>Operaton Confluence connector</name>
+  <description>Creates, reads, updates and searches Confluence pages, adds comments and attachments from BPMN processes (Confluence Cloud and Data Center).</description>
 
   <modules>
     <module>confluence-connector</module>

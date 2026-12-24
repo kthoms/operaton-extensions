@@ -88,6 +88,8 @@ class ConfluenceActionTest extends WireMockSupport {
                 "Release",
                 "body",
                 "<p>Notes</p>",
+                "bodyFormat",
+                "storage",
                 "parentId",
                 "12");
 
@@ -235,6 +237,8 @@ class ConfluenceActionTest extends WireMockSupport {
                 "New title",
                 "body",
                 "<p>new</p>",
+                "bodyFormat",
+                "storage",
                 "versionMessage",
                 "Updated by the release process");
 
@@ -256,7 +260,7 @@ class ConfluenceActionTest extends WireMockSupport {
                 get(urlPathEqualTo(CLOUD_V2 + "/pages/4711")).willReturn(okJson(cloudPage(5, "Kept", "<p>kept</p>"))));
         WIREMOCK.stubFor(put(CLOUD_V2 + "/pages/4711").willReturn(okJson(cloudPage(6, "Kept", "<p>new</p>"))));
 
-        run(ConfluenceAction.UPDATE_PAGE, "pageId", "4711", "body", "<p>new</p>");
+        run(ConfluenceAction.UPDATE_PAGE, "pageId", "4711", "body", "<p>new</p>", "bodyFormat", "storage");
 
         WIREMOCK.verify(putRequestedFor(urlEqualTo(CLOUD_V2 + "/pages/4711"))
                 .withRequestBody(equalToJson(
@@ -431,7 +435,8 @@ class ConfluenceActionTest extends WireMockSupport {
         WIREMOCK.stubFor(post(CLOUD_V2 + "/footer-comments")
                 .willReturn(okJson("{\"id\":\"555\",\"pageId\":\"4711\",\"version\":{\"number\":1}}")));
 
-        Map<String, Object> result = run(ConfluenceAction.ADD_COMMENT, "pageId", "4711", "comment", "<p>Approved</p>");
+        Map<String, Object> result = run(
+                ConfluenceAction.ADD_COMMENT, "pageId", "4711", "comment", "<p>Approved</p>", "bodyFormat", "storage");
 
         WIREMOCK.verify(
                 postRequestedFor(urlEqualTo(CLOUD_V2 + "/footer-comments"))
@@ -633,6 +638,181 @@ class ConfluenceActionTest extends WireMockSupport {
                     .as(bad)
                     .isInstanceOf(ConfluenceException.class);
         }
+        assertThat(WIREMOCK.getAllServeEvents()).isEmpty();
+    }
+
+    // --- search paging, malformed answers, defaults ------------------------------------------------
+
+    private static String hits(int from, int count) {
+        StringBuilder out = new StringBuilder("[");
+        for (int id = from; id < from + count; id++) {
+            out.append(id > from ? "," : "").append(hit(id));
+        }
+        return out.append("]").toString();
+    }
+
+    private void stubSearch(String base, int start, int count, String tail) {
+        WIREMOCK.stubFor(get(urlPathEqualTo(base + "/content/search"))
+                .withQueryParam("start", equalTo(String.valueOf(start)))
+                .willReturn(okJson("{\"results\":" + hits(start + 1, count) + tail + "}")));
+    }
+
+    @Test
+    void searchReturnsMoreThanOnePageOnCloudThroughTheNextLink() {
+        stubSearch(CLOUD_V1, 0, 50, ",\"_links\":{\"next\":\"/rest/api/content/search?cursor=abc\"}");
+        stubSearch(CLOUD_V1, 50, 20, ",\"_links\":{}");
+
+        Map<String, Object> result = run(ConfluenceAction.SEARCH, "cql", "type = page", "maxResults", 200);
+
+        assertThat(result).containsEntry("count", 70).containsEntry("truncated", false);
+        WIREMOCK.verify(2, getRequestedFor(urlPathEqualTo(CLOUD_V1 + "/content/search")));
+    }
+
+    @Test
+    void searchReturnsMoreThanOnePageOnDataCenterWithoutAnyNextSignal() {
+        stubSearch(DC, 0, 50, "");
+        stubSearch(DC, 50, 10, "");
+
+        Map<String, Object> result =
+                run(ConfluenceAction.SEARCH, "instance", "dc", "cql", "type = page", "maxResults", 200);
+
+        assertThat(result).containsEntry("count", 60).containsEntry("truncated", false);
+        WIREMOCK.verify(2, getRequestedFor(urlPathEqualTo(DC + "/content/search")));
+    }
+
+    @Test
+    void searchUsesTotalSizeWhenThereIsNoNextLink() {
+        stubSearch(DC, 0, 50, ",\"totalSize\":120");
+        stubSearch(DC, 50, 50, ",\"totalSize\":120");
+
+        Map<String, Object> result =
+                run(ConfluenceAction.SEARCH, "instance", "dc", "cql", "type = page", "maxResults", 100);
+
+        assertThat(result).containsEntry("count", 100).containsEntry("truncated", true);
+        WIREMOCK.verify(2, getRequestedFor(urlPathEqualTo(DC + "/content/search")));
+    }
+
+    @Test
+    void searchAtMaxResultsProbesOneMoreEntryWhenConfluenceDoesNotSayAndReportsTruncationTruthfully() {
+        stubSearch(DC, 0, 50, "");
+        stubSearch(DC, 50, 1, "");
+
+        Map<String, Object> more = run(ConfluenceAction.SEARCH, "instance", "dc", "cql", "type = page");
+
+        assertThat(more).containsEntry("count", 50).containsEntry("truncated", true);
+        WIREMOCK.verify(getRequestedFor(urlPathEqualTo(DC + "/content/search"))
+                .withQueryParam("start", equalTo("50"))
+                .withQueryParam("limit", equalTo("1")));
+
+        WIREMOCK.resetAll();
+        stubSearch(DC, 0, 50, "");
+        stubSearch(DC, 50, 0, "");
+
+        Map<String, Object> exact = run(ConfluenceAction.SEARCH, "instance", "dc", "cql", "type = page");
+
+        assertThat(exact).containsEntry("count", 50).containsEntry("truncated", false);
+    }
+
+    @Test
+    void searchMapsAMissingTypeTitleOrWebLinkToNullForThatEntryOnly() {
+        WIREMOCK.stubFor(get(urlPathEqualTo(CLOUD_V1 + "/content/search"))
+                .willReturn(okJson("{\"results\":[" + hit(1) + ",{\"id\":\"77\"}],\"_links\":{}}")));
+
+        Map<String, Object> result = run(ConfluenceAction.SEARCH, "cql", "type = page");
+
+        assertThat(result).containsEntry("count", 2).containsEntry("ids", List.of("1", "77"));
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> results = (List<Map<String, Object>>) result.get("results");
+        assertThat(results.get(0)).containsEntry("type", "page").containsEntry("title", "Page 1");
+        assertThat(results.get(1))
+                .containsEntry("id", "77")
+                .containsEntry("type", null)
+                .containsEntry("title", null)
+                .containsEntry("url", null);
+    }
+
+    @Test
+    void searchStillFailsForAnEntryWithoutAnId() {
+        WIREMOCK.stubFor(get(urlPathEqualTo(CLOUD_V1 + "/content/search"))
+                .willReturn(okJson("{\"results\":[{\"title\":\"x\"}],\"_links\":{}}")));
+
+        assertThatThrownBy(() -> run(ConfluenceAction.SEARCH, "cql", "type = page"))
+                .hasMessage("Confluence answered a search result without 'id'");
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(
+            strings = {"@evil.example/x", ".evil.example/x", "//evil.example/x", "/ok\\evil", "/a b", ""})
+    void aWebLinkThatCouldLeaveTheConfiguredHostFailsReadsAndStaysUnsetAfterAConfirmedWrite(String webui) {
+        String page = "{\"id\":\"4711\",\"title\":\"Release\",\"status\":\"current\",\"version\":{\"number\":1},"
+                + "\"space\":{\"key\":\"DOC\"},\"_links\":{\"webui\":\"" + webui.replace("\\", "\\\\") + "\"}}";
+        WIREMOCK.stubFor(get(urlPathEqualTo(DC + "/content/4711")).willReturn(okJson(page)));
+        WIREMOCK.stubFor(post(DC + "/content").willReturn(okJson(page)));
+        WIREMOCK.stubFor(get(urlPathEqualTo(DC + "/content/search"))
+                .willReturn(okJson("{\"results\":[" + page + "],\"_links\":{}}")));
+
+        assertThatThrownBy(() -> run(ConfluenceAction.GET_PAGE, "instance", "dc", "pageId", "4711"))
+                .isInstanceOf(ConfluenceException.class)
+                .hasMessageNotContaining("evil");
+        assertThatThrownBy(() -> run(ConfluenceAction.SEARCH, "instance", "dc", "cql", "type = page"))
+                .isInstanceOf(ConfluenceException.class);
+        Map<String, Object> created = run(ConfluenceAction.CREATE_PAGE, "instance", "dc", "space", "DOC", "title", "T");
+
+        assertThat(created).containsEntry("pageId", "4711").doesNotContainKey("pageUrl");
+    }
+
+    @Test
+    void bodyFormatDefaultsToTextSoProcessDataIsEscaped() {
+        WIREMOCK.stubFor(post(DC + "/content").willReturn(okJson(dcPage(1, "Release", "x"))));
+
+        run(ConfluenceAction.CREATE_PAGE, "instance", "dc", "space", "DOC", "title", "T", "body", "<b>x</b> & y");
+
+        WIREMOCK.verify(postRequestedFor(urlEqualTo(DC + "/content"))
+                .withRequestBody(containing("<p>&lt;b&gt;x&lt;/b&gt; &amp; y</p>")));
+    }
+
+    @Test
+    void bodyFormatStorageIsSentAsItIsOnRequest() {
+        WIREMOCK.stubFor(post(DC + "/content").willReturn(okJson(dcPage(1, "Release", "x"))));
+
+        run(
+                ConfluenceAction.CREATE_PAGE,
+                "instance",
+                "dc",
+                "space",
+                "DOC",
+                "title",
+                "T",
+                "body",
+                "<p>x</p>",
+                "bodyFormat",
+                "storage");
+
+        WIREMOCK.verify(postRequestedFor(urlEqualTo(DC + "/content")).withRequestBody(containing("\"<p>x</p>\"")));
+    }
+
+    @Test
+    void theResultBoundUsesTheRealEncodedLengthOfANonAsciiTitleBeforeTheWrite() {
+        WIREMOCK.stubFor(post(DC + "/content").willReturn(okJson(dcPage(1, "Release", "x"))));
+        java.util.List<Integer> bounds = new java.util.ArrayList<>();
+        Map<String, Object> ascii = params("instance", "dc", "space", "DOC", "title", "a".repeat(255));
+        Map<String, Object> umlauts = params("instance", "dc", "space", "DOC", "title", "\u20ac".repeat(255));
+
+        ConfluenceAction.CREATE_PAGE.execute(registry, ascii, true, bounds::add);
+        ConfluenceAction.CREATE_PAGE.execute(registry, umlauts, true, bounds::add);
+
+        // a euro sign is 3 UTF-8 bytes, up to 9 characters percent-encoded: 6 times 255 more than the old 3 * 255 bound
+        assertThat(bounds.get(1) - bounds.get(0)).isEqualTo(3 * 3 * 255 - 3 * 255);
+        assertThat(bounds.get(1)).isGreaterThan(2000);
+    }
+
+    @Test
+    void aGuardThatRefusesStopsTheChangeBeforeTheRequest() {
+        assertThatThrownBy(() -> ConfluenceAction.CREATE_PAGE.execute(
+                        registry, params("instance", "dc", "space", "DOC", "title", "T"), true, longest -> {
+                            throw new ConfluenceException("refused");
+                        }))
+                .hasMessage("refused");
         assertThat(WIREMOCK.getAllServeEvents()).isEmpty();
     }
 }

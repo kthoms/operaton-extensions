@@ -108,9 +108,27 @@ public final class ConfluenceClient {
      *
      * @param webui the {@code _links.webui} member of the answer, a path below the web root, for example
      *     {@code /spaces/DOC/pages/123/Title}; the host is always the configured base URL, never one from an answer
+     * @throws ConfluenceException when {@code webui} is not such a path (see {@link #isWebPath})
      */
     public String webUrl(String webui) {
+        if (!isWebPath(webui)) {
+            throw new ConfluenceException("Confluence instance '" + name
+                    + "' answered a web UI link that is not a path below the web root (it must start with a single"
+                    + " '/' and hold no control characters or spaces); the page URL is not built from it");
+        }
         return baseUrl + deployment.webPath() + webui;
+    }
+
+    /**
+     * Whether {@code webui} can be appended to the base URL without changing its host: it starts with one {@code /}
+     * (not {@code //}, which would be a host; text without it such as {@code @evil.example/x} would end the base
+     * URL's host) and holds no control character, space or backslash.
+     */
+    public static boolean isWebPath(String webui) {
+        if (webui == null || webui.isEmpty() || webui.charAt(0) != '/' || webui.startsWith("//")) {
+            return false;
+        }
+        return webui.chars().noneMatch(c -> c <= ' ' || c == 0x7f || c == '\\');
     }
 
     /**

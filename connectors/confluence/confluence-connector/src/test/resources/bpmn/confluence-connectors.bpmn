@@ -14,6 +14,7 @@
             <operaton:inputParameter name="space">${space}</operaton:inputParameter>
             <operaton:inputParameter name="title">${title}</operaton:inputParameter>
             <operaton:inputParameter name="body">${body}</operaton:inputParameter>
+            <operaton:inputParameter name="bodyFormat">storage</operaton:inputParameter>
             <operaton:inputParameter name="parentId">12</operaton:inputParameter>
             <operaton:outputParameter name="createdId">${pageId}</operaton:outputParameter>
             <operaton:outputParameter name="createdVersion">${version}</operaton:outputParameter>
@@ -44,6 +45,7 @@
             <operaton:inputParameter name="instance">${inst}</operaton:inputParameter>
             <operaton:inputParameter name="pageId">${createdId}</operaton:inputParameter>
             <operaton:inputParameter name="body"><p>Approved</p></operaton:inputParameter>
+            <operaton:inputParameter name="bodyFormat">storage</operaton:inputParameter>
             <operaton:inputParameter name="version">${gotVersion}</operaton:inputParameter>
             <operaton:outputParameter name="updatedVersion">${version}</operaton:outputParameter>
             <operaton:outputParameter name="updated">${updated}</operaton:outputParameter>

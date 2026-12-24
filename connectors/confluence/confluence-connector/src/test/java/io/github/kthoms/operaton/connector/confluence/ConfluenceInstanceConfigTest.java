@@ -38,6 +38,26 @@ class ConfluenceInstanceConfigTest {
     static Stream<Arguments> invalid() {
         return Stream.of(
                 Arguments.of(
+                        "control character in the api token",
+                        cloud(),
+                        (Consumer<ConfluenceInstanceConfig>) c -> c.setApiToken("abc\ndef"),
+                        "api-token contains a control character or line break"),
+                Arguments.of(
+                        "control character in the email",
+                        cloud(),
+                        (Consumer<ConfluenceInstanceConfig>) c -> c.setEmail("bot\u0000@acme.example"),
+                        "email contains a control character or line break"),
+                Arguments.of(
+                        "colon in the email",
+                        cloud(),
+                        (Consumer<ConfluenceInstanceConfig>) c -> c.setEmail("bot:x@acme.example"),
+                        "email must not contain ':'"),
+                Arguments.of(
+                        "control character in the personal access token",
+                        dataCenter(),
+                        (Consumer<ConfluenceInstanceConfig>) c -> c.setPersonalAccessToken("abc\tdef\u007f"),
+                        "personal-access-token contains a control character or line break"),
+                Arguments.of(
                         "no deployment",
                         cloud(),
                         (Consumer<ConfluenceInstanceConfig>) c -> c.setDeployment(null),
@@ -335,5 +355,17 @@ class ConfluenceInstanceConfigTest {
 
         assertThatThrownBy(() -> registry.instance(null)).hasMessageContaining("No 'instance' given");
         assertThatThrownBy(() -> registry.instance("c")).hasMessageContaining("Unknown Confluence instance 'c'");
+    }
+
+    @Test
+    void theInstanceNameFromProcessDataIsBoundedInTheMessage() {
+        ConfluenceInstanceRegistry registry =
+                new ConfluenceInstanceRegistry(Map.of("a", cloud(), "b", dataCenter()), null);
+        String hostile = "x".repeat(5000) + "\nforged";
+
+        assertThatThrownBy(() -> registry.instance(hostile))
+                .hasMessageContaining("Unknown Confluence instance '" + "x".repeat(64) + "... (5007 characters)'")
+                .satisfies(e -> assertThat(e.getMessage()).hasSizeLessThan(300).doesNotContain("\n"));
+        assertThatThrownBy(() -> registry.instance("a\nb")).hasMessageContaining("Unknown Confluence instance 'a?b'");
     }
 }

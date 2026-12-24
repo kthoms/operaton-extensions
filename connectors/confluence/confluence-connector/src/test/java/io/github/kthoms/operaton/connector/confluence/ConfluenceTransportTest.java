@@ -62,6 +62,8 @@ class ConfluenceTransportTest extends WireMockSupport {
                             ("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{\"a\":")
                                     .getBytes(StandardCharsets.US_ASCII));
                     out.flush();
+                    // Not a wait for a result: the fake server holds the socket open and silent so that the client's
+                    // read times out; the test closes the sockets (DOD-7: justified Thread.sleep).
                     Thread.sleep(30_000);
                 } catch (IOException | InterruptedException e) {
                     // the test ends the server by closing the sockets
@@ -306,6 +308,8 @@ class ConfluenceTransportTest extends WireMockSupport {
         config.setRequestTimeout(Duration.ofMillis(1));
         config.setMaxCallDuration(Duration.ofMillis(1));
         ConfluenceClient client = new ConfluenceClient("op", config).forOperation();
+        // Real elapsed time on purpose (DOD-7: justified Thread.sleep): the operation deadline is System.nanoTime
+        // based and the client takes no clock, so the 1 ms deadline can only be expired by letting time pass.
         Thread.sleep(20);
 
         assertThatThrownBy(() -> client.get("page 4711", PATH, Map.of()))

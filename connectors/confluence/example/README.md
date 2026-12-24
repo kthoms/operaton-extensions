@@ -28,11 +28,13 @@ JDK 21, Docker.
 cd connectors/confluence                              # the extension's root, with its own Maven Wrapper
 docker compose -f example/compose.yaml up -d --wait   # PostgreSQL 5432, fake Confluence Cloud (WireMock) 8089
 ./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
-./mvnw -pl example spring-boot:run
+# the stub plays Confluence Cloud; the example has no defaults for these, a real site needs your own values
+CONFLUENCE_BASE_URL=http://localhost:8089 CONFLUENCE_EMAIL=bot@example.test CONFLUENCE_API_TOKEN=demo-api-token \
+  ./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo; bob/bob approves, alice/alice publishes)
 ```
 
-The requests land in WireMock: http://localhost:8089/__admin/requests. The stubs are in `wiremock/mappings`: a search finds nothing, except for the version `1.0.0-existing`, which finds the page `4711`. To talk to a real Confluence Cloud set `CONFLUENCE_BASE_URL`, `CONFLUENCE_EMAIL` and `CONFLUENCE_API_TOKEN`, and change the space key `DOC` in the model to yours.
+The requests land in WireMock: http://localhost:8089/__admin/requests. The stubs are in `wiremock/mappings`: a search finds nothing, except for the version `1.0.0-existing`, which finds the page `4711`. `CONFLUENCE_BASE_URL`, `CONFLUENCE_EMAIL` and `CONFLUENCE_API_TOKEN` have no defaults (an unset one stops the start). To talk to a real Confluence Cloud set them to your site, account email and API token, and change the space key `DOC` in the model to yours.
 
 ## Walkthrough
 

@@ -220,6 +220,13 @@ public class ConfluenceInstanceConfig {
             forbid(where, "email", email, type);
             forbid(where, "api-token", apiToken, type);
         }
+        checkCredential(where, "email", email);
+        checkCredential(where, "api-token", apiToken);
+        checkCredential(where, "personal-access-token", personalAccessToken);
+        if (email != null && email.indexOf(':') >= 0) {
+            throw new ConfluenceException(
+                    where + "email must not contain ':' (basic authentication splits user and token at the first ':')");
+        }
         checkBounded(where, "connect-timeout", connectTimeout, true);
         checkBounded(where, "request-timeout", requestTimeout, true);
         if (operationTimeoutAlias != null) {
@@ -261,6 +268,14 @@ public class ConfluenceInstanceConfig {
             throw new ConfluenceException(
                     where
                             + "base-url must use https (http is accepted for localhost only): credentials are sent with every call");
+        }
+    }
+
+    /** A credential is sent in a header: a control character or line break in it is refused at start; the value is never echoed. */
+    private static void checkCredential(String where, String property, String value) {
+        if (value != null
+                && value.chars().anyMatch(c -> Character.isISOControl(c) || Character.isWhitespace(c) && c != ' ')) {
+            throw new ConfluenceException(where + property + " contains a control character or line break");
         }
     }
 

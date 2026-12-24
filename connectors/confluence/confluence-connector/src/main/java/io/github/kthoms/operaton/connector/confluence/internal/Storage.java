@@ -13,16 +13,20 @@ import java.util.Locale;
  */
 public final class Storage {
 
+    /** The format used when {@code bodyFormat} is not given: plain text, escaped, so process data cannot inject markup. */
+    public static final String DEFAULT_FORMAT = "text";
+
     private Storage() {}
 
     /**
      * @param operation the connector id, for the message
-     * @param format {@code storage} (the text is storage format and sent as it is; the default when {@code null}) or
-     *     {@code text} (plain text: escaped, paragraphs at blank lines, single line breaks as {@code <br/>})
+     * @param format {@code text} (plain text: escaped, paragraphs at blank lines, single line breaks as {@code <br/>};
+     *     the default when {@code null}) or {@code storage} (the text is storage format and sent as it is, so macros
+     *     and markup in process data reach Confluence; only on request)
      * @throws ConfluenceException for another format
      */
     public static String toStorage(String operation, String format, String text) {
-        String normalized = format == null ? "storage" : format.toLowerCase(Locale.ROOT);
+        String normalized = format == null ? DEFAULT_FORMAT : format.toLowerCase(Locale.ROOT);
         return switch (normalized) {
             case "storage" -> text;
             case "text" -> plainToStorage(text);
@@ -33,6 +37,13 @@ public final class Storage {
     }
 
     static String plainToStorage(String text) {
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c < 0x20 && c != '\n' && c != '\r' && c != '\t') {
+                throw new ConfluenceException("Plain text contains a control character (U+"
+                        + String.format("%04X", (int) c) + ") that the XML-based storage format cannot hold");
+            }
+        }
         StringBuilder out = new StringBuilder();
         for (String paragraph : text.replace("\r\n", "\n").replace('\r', '\n').split("\n{2,}")) {
             if (paragraph.isBlank()) {

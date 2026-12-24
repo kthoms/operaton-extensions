@@ -81,6 +81,7 @@ class StringVariableLimitEngineTest extends WireMockSupport {
                 .createDeployment()
                 .addClasspathResource("bpmn/confluence-limit-get.bpmn")
                 .addClasspathResource("bpmn/confluence-limit-comment.bpmn")
+                .addClasspathResource("bpmn/confluence-limit-comment-connector.bpmn")
                 .deploy();
         return engine;
     }
@@ -167,6 +168,45 @@ class StringVariableLimitEngineTest extends WireMockSupport {
                 .hasStackTraceContaining("the string-variable-limit is only 100")
                 .hasStackTraceContaining("operaton-spin-dataformat-json-jackson");
         WIREMOCK.verify(0, postRequestedFor(urlPathEqualTo("/confluence/rest/api/content")));
+    }
+
+    @Test
+    void aConnectorChangeThatMightNotFitIsRefusedBeforeTheCallBecauseAConnectorCannotConvert() {
+        WIREMOCK.stubFor(post(urlPathEqualTo("/confluence/rest/api/content"))
+                .willReturn(okJson("{\"id\":\"900\",\"type\":\"comment\"}").withStatus(201)));
+
+        // even with Spin in the engine: the connector's output mapping unwraps a JSON value to a plain String
+        ProcessEngine spin = build("confluence-limit-connector-100", plugin(100), true);
+        try {
+            spin.getRepositoryService()
+                    .createDeployment()
+                    .addClasspathResource("bpmn/confluence-limit-comment-connector.bpmn")
+                    .deploy();
+
+            assertThatThrownBy(() -> spin.getRuntimeService()
+                            .startProcessInstanceByKey(
+                                    "confluence-limit-comment-connector", Map.of("commentText", "hi")))
+                    .hasStackTraceContaining(
+                            "Refused the Confluence operation 'confluence-add-comment' before the call")
+                    .hasStackTraceContaining("the string-variable-limit is only 100")
+                    .hasStackTraceContaining("a connector cannot store a longer text");
+        } finally {
+            spin.close();
+        }
+        WIREMOCK.verify(0, postRequestedFor(urlPathEqualTo("/confluence/rest/api/content")));
+    }
+
+    @Test
+    void aConnectorChangeRunsAtTheDefaultLimitBecauseTheResultIsShort() {
+        WIREMOCK.stubFor(post(urlPathEqualTo("/confluence/rest/api/content"))
+                .willReturn(okJson("{\"id\":\"900\",\"type\":\"comment\"}").withStatus(201)));
+
+        ProcessInstance instance = DEFAULT_NO_SPIN
+                .getRuntimeService()
+                .startProcessInstanceByKey("confluence-limit-comment-connector", Map.of("commentText", "hi"));
+
+        assertThat(DEFAULT_NO_SPIN.getRuntimeService().getVariable(instance.getId(), "commentId"))
+                .isEqualTo("900");
     }
 
     @Test

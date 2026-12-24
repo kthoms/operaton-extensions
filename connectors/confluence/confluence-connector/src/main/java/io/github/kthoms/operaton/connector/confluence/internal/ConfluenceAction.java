@@ -18,6 +18,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.IntConsumer;
 import org.operaton.bpm.engine.delegate.BpmnError;
 
 /**
@@ -28,7 +29,7 @@ import org.operaton.bpm.engine.delegate.BpmnError;
 public enum ConfluenceAction {
     CREATE_PAGE("confluence-create-page", Set.of("space", "title", "body", "bodyFormat", "parentId")) {
         @Override
-        Map<String, Object> run(ConfluenceClient client, ConfluenceParams p) {
+        Map<String, Object> run(ConfluenceClient client, ConfluenceParams p, IntConsumer guard) {
             String space = p.space("space");
             String title = p.requiredString("title");
             String body = storage(p, "body", true);
@@ -54,6 +55,7 @@ public enum ConfluenceAction {
                 request.put("body", Map.of("storage", Map.of("representation", "storage", "value", body)));
                 path = client.content("/content");
             }
+            guardResult(guard, client, title, null);
             Map<String, Object> created = confirmed(client.post("page", path, request), id);
             Map<String, Object> out = new HashMap<>();
             put(out, "pageId", PageView.optText(created, "id"));
@@ -65,7 +67,7 @@ public enum ConfluenceAction {
     },
     GET_PAGE("confluence-get-page", Set.of("pageId")) {
         @Override
-        Map<String, Object> run(ConfluenceClient client, ConfluenceParams p) {
+        Map<String, Object> run(ConfluenceClient client, ConfluenceParams p, IntConsumer guard) {
             String pageId = p.pageId("pageId");
             return PageView.detail(client, fetch(client, pageId));
         }
@@ -73,7 +75,7 @@ public enum ConfluenceAction {
     UPDATE_PAGE(
             "confluence-update-page", Set.of("pageId", "title", "body", "bodyFormat", "version", "versionMessage")) {
         @Override
-        Map<String, Object> run(ConfluenceClient client, ConfluenceParams p) {
+        Map<String, Object> run(ConfluenceClient client, ConfluenceParams p, IntConsumer guard) {
             String pageId = p.pageId("pageId");
             String title = p.has("title") ? p.requiredString("title") : null;
             String body = p.has("body") ? storage(p, "body", false) : null;
@@ -127,6 +129,7 @@ public enum ConfluenceAction {
                 request.put("body", Map.of("storage", Map.of("representation", "storage", "value", body)));
                 path = client.content("/content/" + Uris.segment(pageId));
             }
+            guardResult(guard, client, title, pageId);
             Map<String, Object> updated;
             try {
                 updated = confirmed(client.put("page " + pageId, path, request, Map.of()), id);
@@ -152,7 +155,7 @@ public enum ConfluenceAction {
     },
     SEARCH("confluence-search", Set.of("cql", "cqlParameters", "maxResults")) {
         @Override
-        Map<String, Object> run(ConfluenceClient client, ConfluenceParams p) {
+        Map<String, Object> run(ConfluenceClient client, ConfluenceParams p, IntConsumer guard) {
             String cql = Cql.bind(p.requiredString("cql"), p.map("cqlParameters"));
             Integer requestedMax = p.intValue("maxResults");
             int max = requestedMax == null ? DEFAULT_MAX_RESULTS : requestedMax;
@@ -161,17 +164,25 @@ public enum ConfluenceAction {
                         id + ": parameter 'maxResults' must be between 1 and " + MAX_RESULTS_LIMIT + ", was " + max);
             }
             List<Map<String, Object>> results = new ArrayList<>();
-            boolean more;
-            do {
+            boolean truncated;
+            while (true) {
+                // Once max results are read one more entry is asked for when Confluence did not say whether there
+                // are more: the answer of a full page does not tell, a probe of one entry does.
+                boolean probe = results.size() >= max;
+                int want = probe ? 1 : Math.min(PAGE_SIZE, max - results.size());
                 Map<String, String> query = new LinkedHashMap<>();
                 query.put("cql", cql);
                 query.put("expand", "space,version");
                 query.put("start", String.valueOf(results.size()));
-                query.put("limit", String.valueOf(Math.min(PAGE_SIZE, max - results.size())));
+                query.put("limit", String.valueOf(want));
                 Map<String, Object> page = client.get("search", client.content("/content/search"), query)
                         .object();
                 if (!(page.get("results") instanceof List<?> list)) {
                     throw new ConfluenceException("Confluence answered the search without a 'results' list");
+                }
+                if (probe) {
+                    truncated = !list.isEmpty();
+                    break;
                 }
                 for (Object entry : list) {
                     if (!(entry instanceof Map<?, ?>)) {
@@ -182,17 +193,36 @@ public enum ConfluenceAction {
                     Map<String, Object> content = (Map<String, Object>) entry;
                     results.add(PageView.brief(client, content));
                 }
-                more = page.get("_links") instanceof Map<?, ?> links
+                if (list.isEmpty()) {
+                    truncated = false;
+                    break;
+                }
+                // Cloud and Data Center answer with start, limit, size and _links.next (present only when more
+                // results follow); totalSize is there on some. Either says whether there is more. Without either, a
+                // page shorter than asked is the last one, a full page is followed up (at max by a probe).
+                boolean hasNext = page.get("_links") instanceof Map<?, ?> links
                         && links.get("next") instanceof String next
                         && !next.isBlank();
-                if (list.isEmpty()) {
-                    more = false;
+                Object total = page.get("totalSize");
+                boolean known = hasNext || total instanceof Number;
+                boolean more = hasNext || total instanceof Number n && n.longValue() > results.size();
+                if (known && !more) {
+                    truncated = false;
+                    break;
                 }
-            } while (more && results.size() < max);
+                if (!known && list.size() < want) {
+                    truncated = false;
+                    break;
+                }
+                if (results.size() >= max && known) {
+                    truncated = true;
+                    break;
+                }
+            }
             List<String> ids = results.stream().map(r -> (String) r.get("id")).toList();
             Map<String, Object> out = new HashMap<>();
             out.put("count", results.size());
-            out.put("truncated", more);
+            out.put("truncated", truncated);
             out.put("ids", ids);
             out.put("idsJson", Json.write(ids));
             out.put("results", results);
@@ -202,7 +232,7 @@ public enum ConfluenceAction {
     },
     ADD_COMMENT("confluence-add-comment", Set.of("pageId", "comment", "bodyFormat")) {
         @Override
-        Map<String, Object> run(ConfluenceClient client, ConfluenceParams p) {
+        Map<String, Object> run(ConfluenceClient client, ConfluenceParams p, IntConsumer guard) {
             String pageId = p.pageId("pageId");
             String body = Storage.toStorage(id, p.string("bodyFormat"), p.requiredString("comment"));
             Map<String, Object> request = new LinkedHashMap<>();
@@ -217,6 +247,7 @@ public enum ConfluenceAction {
                 request.put("body", Map.of("storage", Map.of("representation", "storage", "value", body)));
                 path = client.content("/content");
             }
+            guardResult(guard, client, null, pageId);
             Map<String, Object> created = confirmed(client.post("page comment " + pageId, path, request), id);
             Map<String, Object> out = new HashMap<>();
             out.put("pageId", pageId);
@@ -228,7 +259,7 @@ public enum ConfluenceAction {
             "confluence-add-attachment",
             Set.of("pageId", "fileName", "content", "contentType", "comment", "minorEdit")) {
         @Override
-        Map<String, Object> run(ConfluenceClient client, ConfluenceParams p) {
+        Map<String, Object> run(ConfluenceClient client, ConfluenceParams p, IntConsumer guard) {
             String pageId = p.pageId("pageId");
             String fileName = p.requiredString("fileName");
             if (fileName.length() > 255 || fileName.contains("/") || fileName.contains("\\")) {
@@ -248,6 +279,7 @@ public enum ConfluenceAction {
             if (p.has("minorEdit")) {
                 fields.put("minorEdit", String.valueOf(p.bool("minorEdit", true)));
             }
+            guardResult(guard, client, null, pageId);
             Map<String, Object> answer = confirmed(
                     client.upload(
                             "page attachment " + pageId,
@@ -314,7 +346,20 @@ public enum ConfluenceAction {
 
     /** Runs the action against the registry of the current engine, as a connector: unknown parameters fail. */
     public Map<String, Object> execute(Map<String, Object> parameters) {
-        return execute(ConfluenceInstanceRegistry.current(), parameters, true);
+        ConfluenceInstanceRegistry registry = ConfluenceInstanceRegistry.current();
+        int limit = registry.stringVariableLimit();
+        // A connector cannot convert a long text (see the README): a result that might exceed the limit would fail
+        // the job after Confluence applied the change, and the retry would repeat it. Refused before the call.
+        return execute(registry, parameters, true, longest -> {
+            if (longest > limit) {
+                throw new ConfluenceException("Refused the Confluence operation '" + id + "' before the call: the"
+                        + " result may hold a text of up to " + longest + " characters and the string-variable-limit"
+                        + " is only " + limit + "; a connector cannot store a longer text, and a failure to store the"
+                        + " result after Confluence changed something would make every retry repeat the change. Use"
+                        + " the delegate, or raise the string-variable-limit to at least " + longest
+                        + " (at most " + LongText.MAX_STRING_VARIABLE_LIMIT + ").");
+            }
+        });
     }
 
     /**
@@ -327,12 +372,22 @@ public enum ConfluenceAction {
      */
     public Map<String, Object> execute(
             ConfluenceInstanceRegistry registry, Map<String, Object> parameters, boolean strict) {
+        return execute(registry, parameters, strict, longest -> {});
+    }
+
+    /**
+     * Runs the action; {@code guard} is called with an upper bound of the longest text the result may hold, right
+     * before an operation sends its change to Confluence (never for a read, never after the change), and refuses by
+     * throwing.
+     */
+    public Map<String, Object> execute(
+            ConfluenceInstanceRegistry registry, Map<String, Object> parameters, boolean strict, IntConsumer guard) {
         ConfluenceParams params = new ConfluenceParams(id, parameters);
         params.check(this.parameters, strict);
         Set<String> bpmnErrorOn = bpmnErrorOn(params);
         ConfluenceClient client = registry.instance(params.string("instance")).forOperation();
         try {
-            return run(client, params);
+            return run(client, params, guard);
         } catch (ConfluenceApiException e) {
             if (e.errorKind() != null && bpmnErrorOn.contains(e.errorKind())) {
                 throw new BpmnError(e.bpmnErrorCode(), e.getMessage(), e);
@@ -341,7 +396,7 @@ public enum ConfluenceAction {
         }
     }
 
-    abstract Map<String, Object> run(ConfluenceClient client, ConfluenceParams params);
+    abstract Map<String, Object> run(ConfluenceClient client, ConfluenceParams params, IntConsumer guard);
 
     private Set<String> bpmnErrorOn(ConfluenceParams params) {
         Set<String> kinds = new LinkedHashSet<>();
@@ -399,6 +454,19 @@ public enum ConfluenceAction {
                     missing);
         }
         return out;
+    }
+
+    /**
+     * Calls {@code guard} with an upper bound of the longest text a change returns, before the change is sent: the
+     * texts Confluence answers (ids, titles, file names; 255 characters each), the page URL (the web root of the
+     * instance, a space key of up to 255 characters, the page id, and the percent-encoded title: at most three
+     * characters per UTF-8 byte of {@code title}, or 3 times 255 when the result has no page URL) and the page id,
+     * which is echoed. Free text such as {@code comment} or {@code body} never comes back, so it does not count.
+     */
+    static void guardResult(IntConsumer guard, ConfluenceClient client, String title, String pageId) {
+        int encodedTitle = title == null ? 3 * 255 : 3 * title.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+        guard.accept(
+                255 + client.webUrl("/").length() + 255 + 20 + encodedTitle + (pageId == null ? 0 : pageId.length()));
     }
 
     /** The body of {@code name} in storage format; an absent body is empty when {@code allowEmpty}. */

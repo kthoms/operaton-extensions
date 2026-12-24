@@ -7,7 +7,6 @@ package io.github.kthoms.operaton.connector.confluence.internal;
 import io.github.kthoms.operaton.connector.confluence.ConfluenceException;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -234,28 +233,6 @@ public final class ConfluenceParams {
             }
         }
         return result;
-    }
-
-    /** A JSON object parameter: a map, or text holding a JSON object; {@code null} when absent. */
-    public Map<String, Object> object(String name) {
-        Object value = values.get(name);
-        if (value == null
-                || value instanceof CharSequence text && text.toString().isBlank()) {
-            return null;
-        }
-        if (value instanceof Map<?, ?> map) {
-            Map<String, Object> copy = new LinkedHashMap<>();
-            map.forEach((k, v) -> copy.put(String.valueOf(k), v));
-            return copy;
-        }
-        if (value instanceof CharSequence text) {
-            try {
-                return Json.readObject(text.toString());
-            } catch (ConfluenceException e) {
-                throw new ConfluenceException(operation + ": parameter '" + name + "' is not a JSON object", e);
-            }
-        }
-        throw invalid(name, "a map or a JSON object as text", value);
     }
 
     private ConfluenceException invalid(String name, String expected, Object value) {

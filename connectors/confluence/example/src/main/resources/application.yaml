@@ -19,12 +19,13 @@ operaton:
         default-instance: ops
         instances:
           ops:
-            # WireMock from compose.yaml plays Confluence Cloud; use your site, the account email and an API token
-            # (https://id.atlassian.com/manage-profile/security/api-tokens) in a real setup
+            # Required, no defaults: an unset variable stops the start instead of silently using a stub. Your site,
+            # the account email and an API token (https://id.atlassian.com/manage-profile/security/api-tokens);
+            # to try it against the WireMock of compose.yaml see the example README.
             deployment: cloud
-            base-url: ${CONFLUENCE_BASE_URL:http://localhost:8089}
-            email: ${CONFLUENCE_EMAIL:bot@example.test}
-            api-token: ${CONFLUENCE_API_TOKEN:demo-api-token}
+            base-url: ${CONFLUENCE_BASE_URL}
+            email: ${CONFLUENCE_EMAIL}
+            api-token: ${CONFLUENCE_API_TOKEN}
 
 # The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
 # Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.

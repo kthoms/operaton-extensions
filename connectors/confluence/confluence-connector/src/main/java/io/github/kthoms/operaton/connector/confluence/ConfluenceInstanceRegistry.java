@@ -153,9 +153,15 @@ public final class ConfluenceInstanceRegistry implements AutoCloseable {
         ConfluenceInstanceConfig config = configs.get(resolved);
         if (config == null) {
             throw new ConfluenceException(
-                    "Unknown Confluence instance '" + resolved + "'; configured: " + configs.keySet());
+                    "Unknown Confluence instance '" + echo(resolved) + "'; configured: " + configs.keySet());
         }
         return clients.computeIfAbsent(resolved, n -> new ConfluenceClient(n, config));
+    }
+
+    /** A name from process data for a message: at most 64 characters, control characters replaced. */
+    private static String echo(String value) {
+        String clean = value.replaceAll("\\p{Cntrl}", "?");
+        return clean.length() <= 64 ? clean : clean.substring(0, 64) + "... (" + clean.length() + " characters)";
     }
 
     /** The names of the configured instances, in configuration order. */

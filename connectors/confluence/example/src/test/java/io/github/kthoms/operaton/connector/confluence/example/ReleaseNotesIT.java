@@ -68,6 +68,8 @@ class ReleaseNotesIT {
         registry.add(
                 "operaton.extensions.connector.confluence.instances.ops.base-url",
                 () -> "http://localhost:" + CONFLUENCE.port());
+        registry.add("operaton.extensions.connector.confluence.instances.ops.email", () -> "bot@example.test");
+        registry.add("operaton.extensions.connector.confluence.instances.ops.api-token", () -> "test-api-token");
     }
 
     @Autowired

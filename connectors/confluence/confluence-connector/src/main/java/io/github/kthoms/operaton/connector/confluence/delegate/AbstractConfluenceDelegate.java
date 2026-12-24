@@ -51,8 +51,8 @@ public abstract class AbstractConfluenceDelegate implements JavaDelegate {
         ConfluenceInstanceRegistry instances = registry != null ? registry : ConfluenceInstanceRegistry.current();
         int limit = instances.stringVariableLimit();
         ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
-        if (action.changesConfluence()) {
-            int longest = longestWriteResult(instances, parameters);
+        // The bound is checked by the action right before it sends the change, with the title it will send.
+        Map<String, Object> result = action.execute(instances, parameters, false, longest -> {
             if (longest > limit) {
                 LongText.requireStorable(
                         configuration,
@@ -61,8 +61,7 @@ public abstract class AbstractConfluenceDelegate implements JavaDelegate {
                                 + " characters and the string-variable-limit is only " + limit,
                         longest);
             }
-        }
-        Map<String, Object> result = action.execute(instances, parameters, false);
+        });
 
         Object configured = parameters.get(RESULT_PREFIX);
         String prefix = configured == null || configured.toString().isBlank()
@@ -78,25 +77,5 @@ public abstract class AbstractConfluenceDelegate implements JavaDelegate {
                         LongText.value(value, limit, configuration));
             }
         }
-    }
-
-    /**
-     * An upper bound of the longest text a change returns: the texts Confluence answers (ids, titles, file
-     * names; 255 characters each), the page URL (the web root of the instance, a space key of up to 255
-     * characters, the page id and the percent-encoded title, up to 3 times 255 characters) and the parameter that
-     * is echoed as it is: the page id. Free text such as {@code comment} or {@code body} is sent to Confluence and
-     * never comes back, so it does not count.
-     */
-    private int longestWriteResult(ConfluenceInstanceRegistry instances, Map<String, Object> parameters) {
-        Object name = parameters.get("instance");
-        int url = instances
-                .instance(name == null ? null : name.toString())
-                .webUrl("")
-                .length();
-        return 255 + url + 255 + 20 + 3 * 255 + length(parameters.get("pageId"));
-    }
-
-    private static int length(Object value) {
-        return value instanceof CharSequence text ? text.length() : 0;
     }
 }
