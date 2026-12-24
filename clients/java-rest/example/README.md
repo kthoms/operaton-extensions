@@ -19,7 +19,7 @@ The order is reviewed by sales (user task `Review order`); the gateway `Order ap
 ## Prerequisites
 
 JDK 17 or newer and Docker. The scenario needs only the engine, so
-`compose.yaml` has one service, `operaton/operaton:2.2.2` (its built-in H2 database holds the data, so there is no PostgreSQL);
+`compose.yaml` has one service, `operaton/operaton:2.2.3` (its built-in H2 database holds the data, so there is no PostgreSQL);
 the credentials of the engine image are `demo` / `demo`, and the REST API of the image needs none.
 
 ## Run it

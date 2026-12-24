@@ -1,0 +1,21 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "POST",
+    "url": "/graphql",
+    "headers": { "Authorization": { "equalTo": "Bearer demo-token" } },
+    "bodyPatterns": [
+      { "equalToJson": "{\"operationName\": \"CreateAccount\", \"variables\": {\"input\": {\"customerId\": \"C-2\"}}}", "ignoreExtraElements": true }
+    ]
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/graphql-response+json" },
+    "jsonBody": {
+      "data": null,
+      "errors": [
+        { "message": "Customer is blocked", "path": ["createAccount"], "extensions": { "code": "CUSTOMER_BLOCKED" } }
+      ]
+    }
+  }
+}

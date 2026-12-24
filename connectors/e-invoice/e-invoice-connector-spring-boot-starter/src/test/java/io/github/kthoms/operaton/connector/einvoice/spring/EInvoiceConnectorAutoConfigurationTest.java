@@ -1,0 +1,220 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.einvoice.spring;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.github.kthoms.operaton.connector.einvoice.EInvoiceConnectorPlugin;
+import io.github.kthoms.operaton.connector.einvoice.connector.EInvoiceDelegate;
+import io.github.kthoms.operaton.connector.einvoice.invoice.EInvoiceService;
+import io.github.kthoms.operaton.connector.einvoice.invoice.Profile;
+import io.github.kthoms.operaton.connector.einvoice.invoice.Settings;
+import java.math.BigDecimal;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.operaton.bpm.engine.ProcessEngine;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
+import org.operaton.bpm.model.bpmn.Bpmn;
+import org.operaton.bpm.model.bpmn.BpmnModelInstance;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.util.unit.DataSize;
+
+/** Property binding, the switch, the conditional beans and the plugin in a real engine (TEST-11). */
+class EInvoiceConnectorAutoConfigurationTest {
+
+    private static final String PREFIX = EInvoiceConnectorProperties.PREFIX + ".";
+
+    private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withConfiguration(AutoConfigurations.of(EInvoiceConnectorAutoConfiguration.class));
+
+    @Test
+    void registersThePluginByDefault() {
+        runner.run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context).hasSingleBean(EInvoiceConnectorPlugin.class).hasBean("einvoicePlugin");
+            assertThat(context.getBean(EInvoiceConnectorProperties.class).isEnabled())
+                    .isTrue();
+        });
+    }
+
+    @Test
+    void defaultsAreAppliedWithoutAnyProperty() {
+        runner.run(context -> {
+            assertThat(context.getBean("einvoice")).isInstanceOf(EInvoiceDelegate.class);
+            assertThat(context.getBean(EInvoiceService.class).settings()).isEqualTo(Settings.defaults());
+        });
+    }
+
+    @Test
+    void everyPropertyIsBoundOntoTheServiceSettings() {
+        runner.withPropertyValues(
+                        PREFIX + "max-document-size=2MB",
+                        PREFIX + "max-xml-depth=12",
+                        PREFIX + "max-xml-elements=345",
+                        PREFIX + "max-lines=67")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean(EInvoiceService.class).settings())
+                            .isEqualTo(new Settings(2L * 1024 * 1024, 12, 345, 67));
+                    EInvoiceConnectorProperties properties = context.getBean(EInvoiceConnectorProperties.class);
+                    assertThat(properties.getMaxDocumentSize()).isEqualTo(DataSize.ofMegabytes(2));
+                    assertThat(properties.getMaxXmlDepth()).isEqualTo(12);
+                    assertThat(properties.getMaxXmlElements()).isEqualTo(345);
+                    assertThat(properties.getMaxLines()).isEqualTo(67);
+                });
+    }
+
+    @Test
+    void anInvalidLimitStopsTheStartupNamingTheLimit() {
+        runner.withPropertyValues(PREFIX + "max-lines=0")
+                .run(context -> assertThat(context).hasFailed().getFailure().hasStackTraceContaining("maxLines"));
+        runner.withPropertyValues(PREFIX + "max-xml-depth=2")
+                .run(context -> assertThat(context).hasFailed().getFailure().hasStackTraceContaining("maxXmlDepth"));
+    }
+
+    @Test
+    void theConfiguredServiceCreatesAndReadsAnInvoiceWithThePdfAndXmlLibrariesOfTheSpringBootClasspath() {
+        runner.run(context -> {
+            EInvoiceService service = context.getBean(EInvoiceService.class);
+            byte[] xml = service.createXml(invoice(), Profile.XRECHNUNG, true).xml();
+            assertThat(service.parse(xml).invoice().number()).isEqualTo("SB-1");
+            byte[] pdf = service.createPdf(invoice(), null, Profile.EN16931, "EN", true)
+                    .pdf();
+            assertThat(service.parse(pdf).format()).isEqualTo("PDF");
+        });
+    }
+
+    private static Map<String, Object> invoice() {
+        Map<String, Object> seller = new LinkedHashMap<>();
+        seller.put("name", "Muster Software GmbH");
+        seller.put("street", "Beispielweg 1");
+        seller.put("postalCode", "50667");
+        seller.put("city", "Köln");
+        seller.put("country", "DE");
+        seller.put("vatId", "DE123456789");
+        seller.put("endpointId", "billing@muster-software.example");
+        seller.put("contactName", "Erika Beispiel");
+        seller.put("contactPhone", "+49 221 555 0100");
+        seller.put("contactEmail", "billing@muster-software.example");
+        Map<String, Object> buyer = new LinkedHashMap<>();
+        buyer.put("name", "Stadtverwaltung Beispielstadt");
+        buyer.put("street", "Rathausplatz 2");
+        buyer.put("postalCode", "10115");
+        buyer.put("city", "Berlin");
+        buyer.put("country", "DE");
+        buyer.put("endpointId", "rechnung@beispielstadt.example");
+        Map<String, Object> line = new LinkedHashMap<>();
+        line.put("name", "Consulting day");
+        line.put("quantity", new BigDecimal("2"));
+        line.put("unitPrice", "500.00");
+        line.put("vatRate", new BigDecimal("19"));
+        Map<String, Object> payment = new LinkedHashMap<>();
+        payment.put("iban", "DE02120300000000202051");
+        Map<String, Object> invoice = new LinkedHashMap<>();
+        invoice.put("number", "SB-1");
+        invoice.put("issueDate", "2026-03-15");
+        invoice.put("dueDate", "2026-04-14");
+        invoice.put("currency", "EUR");
+        invoice.put("buyerReference", "04011000-12345-34");
+        invoice.put("seller", seller);
+        invoice.put("buyer", buyer);
+        invoice.put("payment", payment);
+        invoice.put("lines", List.of(line));
+        return invoice;
+    }
+
+    @Test
+    void canBeSwitchedOff() {
+        runner.withPropertyValues(PREFIX + "enabled=false").run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context).doesNotHaveBean(EInvoiceConnectorPlugin.class);
+        });
+    }
+
+    @Test
+    void enabledTrueBindsExplicitly() {
+        runner.withPropertyValues(PREFIX + "enabled=true").run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context).hasSingleBean(EInvoiceConnectorPlugin.class);
+            assertThat(context.getBean(EInvoiceConnectorProperties.class).isEnabled())
+                    .isTrue();
+        });
+    }
+
+    @Test
+    void aValueThatIsNoBooleanFailsTheStartup() {
+        runner.withPropertyValues(PREFIX + "enabled=maybe").run(context -> {
+            assertThat(context).hasFailed().getFailure().hasStackTraceContaining(PREFIX + "enabled");
+        });
+    }
+
+    @Test
+    void aUserBeanReplacesTheDefault() {
+        runner.withUserConfiguration(UserPluginConfiguration.class).run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context).hasSingleBean(EInvoiceConnectorPlugin.class);
+            assertThat(context.getBean(EInvoiceConnectorPlugin.class)).isSameAs(UserPluginConfiguration.PLUGIN);
+        });
+    }
+
+    @Test
+    void theAutoConfiguredPluginRunsInAnEngine() {
+        runner.run(context -> {
+            EInvoiceConnectorPlugin plugin = context.getBean(EInvoiceConnectorPlugin.class);
+            ProcessEngineConfigurationImpl configuration = new StandaloneInMemProcessEngineConfiguration();
+            configuration.setProcessEngineName("einvoice-" + UUID.randomUUID());
+            configuration.setJdbcUrl("jdbc:h2:mem:" + UUID.randomUUID());
+            configuration.getProcessEnginePlugins().add(plugin);
+            ProcessEngine engine = configuration.buildProcessEngine();
+            try {
+                assertThat(((ProcessEngineConfigurationImpl) engine.getProcessEngineConfiguration())
+                                .getProcessEnginePlugins())
+                        .containsExactly(plugin);
+                BpmnModelInstance model = Bpmn.createExecutableProcess("pluginSmoke")
+                        .startEvent()
+                        .endEvent()
+                        .done();
+                engine.getRepositoryService()
+                        .createDeployment()
+                        .addModelInstance("pluginSmoke.bpmn", model)
+                        .deploy();
+                String instanceId = engine.getRuntimeService()
+                        .startProcessInstanceByKey("pluginSmoke")
+                        .getId();
+                assertThat(engine.getRuntimeService()
+                                .createProcessInstanceQuery()
+                                .processInstanceId(instanceId)
+                                .count())
+                        .isZero();
+                assertThat(engine.getHistoryService()
+                                .createHistoricProcessInstanceQuery()
+                                .processInstanceId(instanceId)
+                                .finished()
+                                .count())
+                        .isEqualTo(1);
+            } finally {
+                engine.close();
+            }
+        });
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class UserPluginConfiguration {
+
+        static final EInvoiceConnectorPlugin PLUGIN = new EInvoiceConnectorPlugin();
+
+        @Bean
+        EInvoiceConnectorPlugin einvoicePlugin() {
+            return PLUGIN;
+        }
+    }
+}

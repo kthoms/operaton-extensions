@@ -37,7 +37,7 @@ Java 17 or newer. The artifact has no Operaton dependency: it needs no engine ja
 
 ### A complete first program
 
-With an engine on `http://localhost:8080/engine-rest` (for example `docker run -p 127.0.0.1:8080:8080 operaton/operaton:2.2.2`),
+With an engine on `http://localhost:8080/engine-rest` (for example `docker run -p 127.0.0.1:8080:8080 operaton/operaton:2.2.3`),
 this prints the engine's version and the latest version of every process definition:
 
 ```java

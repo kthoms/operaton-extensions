@@ -1,0 +1,30 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      ical:
+        # downloads are off until hosts are listed. The default serves the local stand-in of compose.yaml (a WireMock on
+        # localhost:8089, plain HTTP). Plain HTTP is off by default: the stand-in run needs ICAL_ALLOW_INSECURE_HTTP=true
+        # (see the README), and the integration test sets it for its WireMock on loopback. For a real calendar list its
+        # host (for example ICAL_ALLOWED_HOSTS=calendar.example.com, with ':port' only for a port other than 443): https
+        # is the only protocol worth sending a secret calendar address over
+        allowed-hosts: ${ICAL_ALLOWED_HOSTS:localhost:8089}
+        allow-insecure-http: ${ICAL_ALLOW_INSECURE_HTTP:false}
+
+# The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
+# Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

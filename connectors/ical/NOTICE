@@ -1,0 +1,39 @@
+Operaton iCalendar connector
+Copyright 2026 the Operaton Extensions contributors
+
+Licensed under the Apache License, Version 2.0.
+
+This extension contains code ported from CIB seven connect/ai-agent
+https://github.com/cibseven/cibseven/tree/main/connect/ai-agent
+Apache License 2.0, Copyright CIB software GmbH and/or licensed to CIB software GmbH
+The upstream LICENSE at v3.0.0 has no copyright line. The NOTICE file of that project (root NOTICE at v3.0.0),
+reproduced as Apache License 2.0 section 4(d) requires:
+
+    Camunda
+    Copyright 2013-2025 Camunda Services GmbH
+
+    This product includes software developed by The Apache Software
+    Foundation (http://www.apache.org/).
+
+    This product includes software developed by Odysseus Software GmbH
+    (http://www.odysseus.de/).
+
+    This product includes software developed by Quartz
+    (http://www.quartz-scheduler.org/)
+
+Source: https://github.com/cibseven/cibseven/blob/v3.0.0/NOTICE
+
+Ported files (original header kept, "Ported from" line added):
+- ical-connector/src/main/java/io/github/kthoms/operaton/connector/ical/internal/LongText.java
+  (from AgentResponseImpl via connectors/pdf (which copied it from connectors/ai-llm) internal/LongText.java: texts over the string-variable-limit
+  stored as JSON object values)
+
+Libraries this extension depends on (none of them is copied into this repository; the artifact declares them as
+Maven dependencies, resolved from Maven Central), by license, as declared in their POMs:
+
+- BSD 3-Clause: iCal4j 4.5.2 (org.mnode.ical4j:ical4j, "iCal4j - License", Copyright (c) Ben Fortuna and the iCal4j
+  contributors; https://github.com/ical4j/ical4j/blob/master/LICENSE.txt), which parses and writes the calendars;
+  ThreeTen-Extra 1.8.0 (Copyright (c) Stephen Colebourne and Michael Nascimento Santos).
+- Apache License 2.0: Apache Commons Lang 3.18.0, Apache Commons Codec 1.17.0.
+- MIT: SLF4J API (provided by the host application).
+- Test scope only (not part of the artifact's runtime): WireMock (Apache License 2.0), JUnit, AssertJ.
