@@ -49,12 +49,14 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 import org.operaton.bpm.engine.delegate.BpmnError;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -214,7 +216,8 @@ public final class CassandraOperations {
             Map<String, Object> in,
             CassandraParameters.Lookup parameters,
             Settings settings) {
-        // a statement without an IF clause is refused before anything is sent (see statement())
+        // a statement that is not a conditional INSERT/UPDATE/DELETE/BATCH is refused before anything is sent (see
+        // statement())
         ResultSet rs = connection.session().execute(single(connection, in, parameters, settings, true));
         Map<String, Object> out = new LinkedHashMap<>();
         if (!hasAppliedColumn(rs)) {
@@ -550,10 +553,11 @@ public final class CassandraOperations {
             throw new CassandraConnectorException(
                     "Parameters " + explicit.keySet() + " are given, but the statement has no :name marker");
         }
-        if (conditional && !CqlMarkers.hasConditionClause(cql)) {
-            throw new CassandraConnectorException("cassandra-lwt needs a conditional statement (IF NOT EXISTS, IF"
-                    + " EXISTS or IF <condition>); the statement has no IF clause and was not executed. Use"
-                    + " cassandra-execute for an unconditional statement");
+        if (conditional && !CqlMarkers.isConditionalWrite(cql)) {
+            throw new CassandraConnectorException(
+                    "cassandra-lwt needs a conditional statement (an INSERT, UPDATE, DELETE"
+                            + " or BATCH with IF NOT EXISTS, IF EXISTS or IF <condition>); this statement is not one and was"
+                            + " not executed. Use cassandra-execute for any other statement");
         }
         if (!markers.positional() && markers.named().isEmpty()) {
             SimpleStatementBuilder builder = SimpleStatement.builder(cql);
@@ -628,12 +632,36 @@ public final class CassandraOperations {
         return builder.build();
     }
 
-    /** Prepares {@code cql} under the time limit of the call (the driver otherwise uses the session's own). */
+    /** Largest number of derived profiles kept per session (one per distinct call time limit). */
+    private static final int MAX_PROFILES_PER_SESSION = 64;
+
+    private static final Map<CqlSession, Map<Duration, DriverExecutionProfile>> PROFILES =
+            Collections.synchronizedMap(new WeakHashMap<>());
+
+    /**
+     * Prepares {@code cql} under the time limit of the call. The driver's prepared statement cache is keyed on the
+     * statement including its execution profile, so a profile derived anew on every call would prepare the statement
+     * again each time. A call whose limit is the session's own uses the plain {@code session.prepare}; any other limit
+     * reuses one derived profile per (session, limit).
+     */
     private static PreparedStatement prepare(CqlSession session, String cql, Duration timeout) {
-        DriverExecutionProfile profile = session.getContext()
-                .getConfig()
-                .getDefaultProfile()
-                .withDuration(DefaultDriverOption.REQUEST_TIMEOUT, timeout);
+        DriverExecutionProfile base = session.getContext().getConfig().getDefaultProfile();
+        if (timeout.equals(base.getDuration(DefaultDriverOption.REQUEST_TIMEOUT))) {
+            return session.prepare(cql);
+        }
+        DriverExecutionProfile profile;
+        synchronized (PROFILES) {
+            Map<Duration, DriverExecutionProfile> perTimeout =
+                    PROFILES.computeIfAbsent(session, k -> new LinkedHashMap<>());
+            profile = perTimeout.get(timeout);
+            if (profile == null) {
+                if (perTimeout.size() >= MAX_PROFILES_PER_SESSION) {
+                    perTimeout.clear();
+                }
+                profile = base.withDuration(DefaultDriverOption.REQUEST_TIMEOUT, timeout);
+                perTimeout.put(timeout, profile);
+            }
+        }
         return session.prepare(
                 SimpleStatement.builder(cql).setExecutionProfile(profile).build());
     }

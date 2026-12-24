@@ -166,11 +166,12 @@ caused the condition to fail, `null` when applied):
 </operaton:inputOutput>
 ```
 
-A statement without an `IF` clause that is sent to `cassandra-lwt` is a model error and is refused **before anything
-is sent**: the statement text is checked for the word `IF` (outside string literals, quoted names, comments and marker
-names; the driver offers no test for a lightweight transaction before it runs), and an unconditional one fails with
-"needs a conditional statement ... was not executed". Use
-`cassandra-execute` for unconditional statements. When the condition failed and the current row cannot be converted,
+A statement that is not a conditional `INSERT`, `UPDATE`, `DELETE` or `BEGIN BATCH` is a model error for
+`cassandra-lwt` and is refused **before anything is sent**: the first keyword (after whitespace and comments) must be
+one of those four and the text must contain the word `IF` (outside string literals, quoted names, comments and marker
+names; the driver offers no test for a lightweight transaction before it runs). An unconditional statement, and DDL such
+as `CREATE TABLE IF NOT EXISTS`, fail with "needs a conditional statement ... was not executed". Use
+`cassandra-execute` for those. When the condition failed and the current row cannot be converted,
 `existing` is `null` and a WARN says why (nothing was written, so no retry repeats anything). `cassandra-execute` also
 reports `applied` for a conditional statement. LWTs run Paxos and cost several round trips; use them for the guard, not
 for every write.
@@ -286,7 +287,7 @@ data, use the connector (and accept that its model is trusted).
   | `list`, `set`, `map`, tuples, user defined types | `Collection`, `Map` (a UDT takes a map of field to value), converted element by element |
 
   A `null` binds CQL null.
-- **Statement kinds.** A statement with markers is prepared (and cached by the driver). A statement without markers runs
+- **Statement kinds.** A statement with markers is prepared (and cached by the driver: the statement is prepared once per session and call time limit). A statement without markers runs
   as it is, which is also how DDL runs. The statement is an input of the process model: it is trusted like the model.
 
 ### Result shapes
@@ -375,7 +376,7 @@ DEBUG log of `io.github.kthoms.operaton.connector.cassandra.CassandraOperations`
 Once Cassandra confirmed a write, no later step of the call fails the job, because a retry would repeat the write. The
 only such step is converting the current row after a failed condition (see "Execute and lightweight transactions"):
 `existing` stays unset and a WARN is logged; nothing was written in that case. A statement sent to `cassandra-lwt`
-without an `IF` clause is refused before the write, so it does not belong here. A startup failure of a connection names
+that is not a conditional INSERT, UPDATE, DELETE or batch is refused before the write, so it does not belong here. A startup failure of a connection names
 the connection and the kind of the driver error; the driver's own text (node addresses, server answers) is in the log.
 
 ## Configuration

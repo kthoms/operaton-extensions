@@ -125,9 +125,12 @@ class CassandraSecuredServerIT {
         try (CassandraSessionRegistry registry =
                 new CassandraSessionRegistry(Map.of("default", properties), Map.of())) {
             CassandraOperations operations = new CassandraOperations(registry);
-            String statement = "SELECT release_version FROM system.local WHERE key = :key";
-            assertThat(run(operations, inputs("statement", statement, "key", "local")))
+            String warmUp = "SELECT release_version FROM system.local WHERE key = :key";
+            assertThat(run(operations, inputs("statement", warmUp, "key", "local")))
                     .containsEntry("count", 1);
+            // never prepared before the pause (a prepared statement would be answered from the driver's cache and
+            // would not prove that the preparation itself is bound by the call's time limit)
+            String statement = "SELECT cluster_name FROM system.local WHERE key = :key";
 
             container
                     .getDockerClient()

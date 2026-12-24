@@ -108,4 +108,21 @@ class CqlMarkersTest {
     void markersAfterAnUnterminatedLiteralAreNotSeen() {
         assertThat(CqlMarkers.scan("SELECT 'open :x").named()).isEmpty();
     }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '~', textBlock = """
+            INSERT INTO t (a) VALUES (1) IF NOT EXISTS              | true
+            ~  -- c~                                               | false
+            /* c */ update t set v = 2 where k = 1 if v = 1         | true
+            BEGIN BATCH UPDATE t SET v = 1 WHERE k = 1 IF v = 0 APPLY BATCH | true
+            CREATE TABLE IF NOT EXISTS t (a int PRIMARY KEY)        | false
+            DROP TABLE IF EXISTS t                                  | false
+            ALTER TABLE t ADD IF NOT EXISTS b int                   | false
+            INSERT INTO t (a) VALUES (1)                            | false
+            """)
+    void aLightweightTransactionIsAConditionalInsertUpdateDeleteOrBatch(String cql, boolean expected) {
+        assertThat(CqlMarkers.isConditionalWrite(cql == null ? "" : cql))
+                .as(cql)
+                .isEqualTo(expected);
+    }
 }

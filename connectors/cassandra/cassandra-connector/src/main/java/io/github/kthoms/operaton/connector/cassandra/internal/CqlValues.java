@@ -32,6 +32,8 @@ import com.datastax.oss.driver.api.core.type.codec.registry.CodecRegistry;
 import io.github.kthoms.operaton.connector.cassandra.CassandraConnectorException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.math.MathContext;
+import java.math.RoundingMode;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.nio.ByteBuffer;
@@ -336,15 +338,31 @@ public final class CqlValues {
         }
         BigDecimal exact = bigDecimal(type, value, what);
         double result = single ? exact.floatValue() : exact.doubleValue();
-        BigDecimal back = Double.isFinite(result)
-                ? new BigDecimal(single ? Float.toString((float) result) : Double.toString(result))
-                : null;
+        BigDecimal back = Double.isFinite(result) ? shortestDecimal(result, single) : null;
         if (back == null || back.compareTo(exact) != 0) {
             throw new CassandraConnectorException("'" + what + "' cannot be stored as the CQL type "
                     + type.asCql(false, false) + " without changing it (out of range or more precision than the type"
                     + " holds); use decimal for exact numbers");
         }
         return single ? (Object) (float) result : (Object) result;
+    }
+
+    /**
+     * The decimal with the fewest significant digits that converts back to {@code value}, found by rounding the exact
+     * binary value to growing precision (independent of the JDK's {@code toString}, whose shortest form is only
+     * guaranteed from JDK 19).
+     */
+    private static BigDecimal shortestDecimal(double value, boolean single) {
+        BigDecimal exactBinary = new BigDecimal(value);
+        int max = single ? 9 : 17;
+        for (int digits = 1; digits <= max; digits++) {
+            BigDecimal candidate = exactBinary.round(new MathContext(digits, RoundingMode.HALF_EVEN));
+            boolean same = single ? candidate.floatValue() == (float) value : candidate.doubleValue() == value;
+            if (same) {
+                return candidate;
+            }
+        }
+        return exactBinary;
     }
 
     private static long integral(DataType type, Object value, String what, long min, long max) {

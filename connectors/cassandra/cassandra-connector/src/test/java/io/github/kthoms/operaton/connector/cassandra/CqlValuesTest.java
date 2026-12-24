@@ -182,6 +182,13 @@ class CqlValuesTest {
         // but a double that is a float's shortest form is the same number
         assertThat(toCql(DataTypes.FLOAT, 0.1)).isEqualTo(0.1f);
         assertThat(toCql(DataTypes.FLOAT, 2.5f)).isEqualTo(2.5f);
+        // an exactly representable value passes, and a float widened to double carries digits the float does not
+        // print, which is a different decimal number (the check does not depend on the JDK's Double.toString)
+        assertThat(toCql(DataTypes.FLOAT, 0.5)).isEqualTo(0.5f);
+        assertThat(toCql(DataTypes.FLOAT, 16_777_216L)).isEqualTo(16_777_216f);
+        assertThatThrownBy(() -> toCql(DataTypes.FLOAT, (double) 0.1f))
+                .isInstanceOf(CassandraConnectorException.class)
+                .hasMessageContaining("cannot be stored as the CQL type float without changing it");
     }
 
     @Test

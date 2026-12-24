@@ -928,4 +928,68 @@ class CassandraOperationsIT extends AbstractCassandraIT {
                 })
                 .hasMessage("Connection 'default': give either contact points or a session, not both");
     }
+
+    @Test
+    void ddlIsRefusedByLwtEvenWithAnIfClauseAndNothingIsCreated() {
+        assertThatThrownBy(() -> call(
+                        CassandraOperation.LWT,
+                        in("statement", "-- comment\n  CREATE TABLE IF NOT EXISTS lwt_ddl (id int PRIMARY KEY)")))
+                .isExactlyInstanceOf(CassandraConnectorException.class)
+                .hasMessageContaining("needs a conditional statement")
+                .hasMessageContaining("was not executed");
+
+        assertThat(admin.getMetadata().getKeyspace(keyspace).orElseThrow().getTable("lwt_ddl"))
+                .isEmpty();
+    }
+
+    @Test
+    void aPreparedStatementIsPreparedOnceAndReusedForTheSessionTimeLimitAndForAnotherOne() {
+        ddl("CREATE TABLE IF NOT EXISTS prep_cache (id int PRIMARY KEY, label text)");
+        java.net.InetSocketAddress address = TestCluster.container().getContactPoint();
+        try (CqlSession own = CqlSession.builder()
+                .addContactPoint(address)
+                .withLocalDatacenter(TestCluster.container().getLocalDatacenter())
+                .withKeyspace(keyspace)
+                .withConfigLoader(com.datastax.oss.driver.api.core.config.DriverConfigLoader.programmaticBuilder()
+                        .withStringList(
+                                com.datastax.oss.driver.api.core.config.DefaultDriverOption.METRICS_SESSION_ENABLED,
+                                java.util.List.of("cql-prepared-cache-size"))
+                        .build())
+                .build()) {
+            CassandraSessionRegistry own1 = new CassandraSessionRegistry(Map.of(), Map.of("default", own));
+            CassandraOperations ops = new CassandraOperations(own1);
+            String insert = "INSERT INTO prep_cache (id, label) VALUES (:id, :label)";
+            int sessionLimit = (int) own.getContext()
+                    .getConfig()
+                    .getDefaultProfile()
+                    .getDuration(com.datastax.oss.driver.api.core.config.DefaultDriverOption.REQUEST_TIMEOUT)
+                    .toSeconds();
+
+            // the driver's prepared statement cache is keyed on statement text and execution profile: its size
+            // counts how often the same text was prepared under a profile that did not match an earlier one
+            java.util.function.LongSupplier cached = () -> ((Number) ((com.codahale.metrics.Gauge<?>) own.getMetrics()
+                                    .orElseThrow()
+                                    .getSessionMetric(
+                                            com.datastax.oss.driver.api.core.metrics.DefaultSessionMetric
+                                                    .CQL_PREPARED_CACHE_SIZE)
+                                    .orElseThrow())
+                            .getValue())
+                    .longValue();
+
+            // the call's limit is the session's own: plain session.prepare, cached
+            for (int i = 0; i < 3; i++) {
+                call(
+                        ops,
+                        CassandraOperation.EXECUTE,
+                        in("statement", insert, "id", i, "label", "a", "timeout", sessionLimit));
+            }
+            assertThat(cached.getAsLong()).as("session time limit").isEqualTo(1);
+
+            // another limit: one derived profile, reused, so the statement is prepared once more and then cached
+            for (int i = 10; i < 14; i++) {
+                call(ops, CassandraOperation.EXECUTE, in("statement", insert, "id", i, "label", "b", "timeout", 7));
+            }
+            assertThat(cached.getAsLong()).as("other time limit").isEqualTo(2);
+        }
+    }
 }

@@ -121,6 +121,47 @@ public final class CqlMarkers {
         return false;
     }
 
+    /**
+     * The first keyword of the statement, upper-cased, after leading whitespace and comments; empty when there is none.
+     */
+    public static String firstKeyword(String cql) {
+        int n = cql.length();
+        int i = 0;
+        while (i < n) {
+            int skipped = skipNonCode(cql, i);
+            if (skipped != i) {
+                i = skipped;
+                continue;
+            }
+            char c = cql.charAt(i);
+            if (isWordChar(c)) {
+                int end = i;
+                while (end < n && isWordChar(cql.charAt(end))) {
+                    end++;
+                }
+                return cql.substring(i, end).toUpperCase(java.util.Locale.ROOT);
+            }
+            if (Character.isWhitespace(c)) {
+                i++;
+            } else {
+                return "";
+            }
+        }
+        return "";
+    }
+
+    /**
+     * Whether the statement can be a lightweight transaction: it starts with {@code INSERT}, {@code UPDATE},
+     * {@code DELETE} or {@code BEGIN} (a batch) and has an {@code IF} clause. DDL such as
+     * {@code CREATE TABLE IF NOT EXISTS} has an {@code IF} too, but is not one.
+     */
+    public static boolean isConditionalWrite(String cql) {
+        return switch (firstKeyword(cql)) {
+            case "INSERT", "UPDATE", "DELETE", "BEGIN" -> hasConditionClause(cql);
+            default -> false;
+        };
+    }
+
     private static boolean isWordChar(char c) {
         return Character.isLetterOrDigit(c) || c == '_';
     }
