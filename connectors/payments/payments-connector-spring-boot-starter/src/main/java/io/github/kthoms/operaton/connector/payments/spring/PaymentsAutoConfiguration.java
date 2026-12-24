@@ -97,7 +97,15 @@ public class PaymentsAutoConfiguration {
 
         @Bean
         @ConditionalOnMissingBean
-        PaymentsNotificationController paymentsNotificationController(PaymentsPlugin plugin) {
+        PaymentsNotificationController paymentsNotificationController(
+                PaymentsPlugin plugin, PaymentsProperties properties) {
+            String path = properties.getNotification().getPath();
+            // the path is spliced into a request mapping: a wildcard or a placeholder would widen or break it
+            if (path == null || !path.matches("/[A-Za-z0-9._~/-]*[A-Za-z0-9._~-]")) {
+                throw new IllegalArgumentException(PaymentsProperties.PREFIX
+                        + ".notification.path must start with '/', not end with '/' and contain only letters,"
+                        + " digits and . _ ~ - / (no wildcard, placeholder or query), but is '" + path + "'");
+            }
             return new PaymentsNotificationController(plugin);
         }
     }

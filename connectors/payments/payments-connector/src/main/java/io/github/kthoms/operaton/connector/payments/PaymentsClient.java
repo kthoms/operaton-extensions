@@ -21,7 +21,9 @@ import java.time.Clock;
 public final class PaymentsClient {
 
     private final String name;
+    /** A private snapshot: no caller gets this object, so no one can change a validated setting afterwards. */
     private final PaymentsConfig config;
+
     private final Http http;
     private final PaymentApi api;
     private final Clock clock;
@@ -44,9 +46,12 @@ public final class PaymentsClient {
         return name;
     }
 
-    /** The validated settings of the connection; they hold secrets, so never log them as text. */
+    /**
+     * A copy of the validated settings of the connection (changing the copy changes nothing); they hold secrets, so
+     * never log them as text.
+     */
     public PaymentsConfig config() {
-        return config;
+        return config.copy();
     }
 
     /** The transport. Not API. */

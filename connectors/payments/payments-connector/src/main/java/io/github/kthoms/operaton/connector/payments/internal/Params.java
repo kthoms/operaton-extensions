@@ -12,6 +12,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.BiFunction;
 import java.util.regex.Pattern;
 
 /** Typed, fail-loud access to the parameters of one call (modelled on the parameter handling of connectors/open-banking). Not API. */
@@ -27,21 +28,25 @@ public final class Params {
             "secret",
             "url",
             "apikey",
-            "api-key",
-            "api_key",
             "hmackey",
             "clientid",
             "clientsecret",
-            "client_secret",
             "webhookid",
             "merchantaccount",
+            "adyenurlprefix",
             "baseurl",
-            "base_url",
             "testbaseurl",
             "notificationurl",
             "authorization");
 
-    /** The names a delegate refuses as local variables, lower case. */
+    private static String normal(String name) {
+        return name.toLowerCase(Locale.ROOT).replaceAll("[-_. ]", "");
+    }
+
+    /**
+     * The names a delegate refuses as local variables, in their normal form: lower case without separators. A name is
+     * compared in that form, so {@code api-key}, {@code api_key}, {@code API.KEY} and {@code apiKey} are one name.
+     */
     public static Set<String> forbiddenNames() {
         return FORBIDDEN;
     }
@@ -75,7 +80,7 @@ public final class Params {
      */
     public static void rejectForbidden(Set<String> names, String operation) {
         for (String name : new TreeSet<>(names)) {
-            if (FORBIDDEN.contains(name.toLowerCase(Locale.ROOT))) {
+            if (FORBIDDEN.contains(normal(name))) {
                 throw new PaymentsException(operation + ": the variable '" + name
                         + "' is named like a credential or an endpoint, which is configuration of the connection and"
                         + " never call input");
@@ -186,13 +191,18 @@ public final class Params {
      * @return the amount, or {@code null} when optional and absent
      */
     public Money.Amount amount(boolean required) {
+        return amount(required, Money::fractionDigits);
+    }
+
+    /** As {@link #amount(boolean)} with the provider's own number of decimals for the currency. */
+    public Money.Amount amount(boolean required, BiFunction<String, String, Integer> decimals) {
         Object amount = values.get("amount");
         String currency = string("currency");
         boolean hasAmount = amount != null && !amount.toString().isBlank();
         if (!hasAmount && currency == null && !required) {
             return null;
         }
-        return Money.parse(operation, hasAmount ? amount.toString() : null, currency);
+        return Money.parse(operation, hasAmount ? amount.toString() : null, currency, decimals);
     }
 
     /**

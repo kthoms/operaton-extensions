@@ -67,4 +67,26 @@ class JsonTest {
         assertThatCode(() -> Json.read(deepObjects)).isInstanceOf(PaymentsException.class);
         assertThatCode(() -> Json.read(arrays(100_000))).isInstanceOf(PaymentsException.class);
     }
+
+    @Test
+    void aNumberOfExactlyThe1000CharacterCapParsesAndOneMoreIsRefused() {
+        String atCap = "1".repeat(1000);
+        String over = "1".repeat(1001);
+
+        assertThat(Json.readObject("{\"n\":" + atCap + "}")).containsKey("n");
+        assertThatThrownBy(() -> Json.readObject("{\"n\":" + over + "}"))
+                .isInstanceOf(PaymentsException.class)
+                .hasMessageContaining("number longer than 1000 characters");
+    }
+
+    @Test
+    void aDuplicateObjectKeyRefusesTheDocumentAtAnyDepth() {
+        assertThatThrownBy(() -> Json.read("{\"a\":1,\"a\":2}"))
+                .isInstanceOf(PaymentsException.class)
+                .hasMessageContaining("duplicate object key");
+        assertThatThrownBy(() -> Json.read("{\"x\":[{\"a\":null,\"a\":2}]}"))
+                .isInstanceOf(PaymentsException.class)
+                .hasMessageContaining("duplicate object key");
+        assertThat(Json.readObject("{\"a\":1,\"b\":{\"a\":2}}")).containsKeys("a", "b");
+    }
 }

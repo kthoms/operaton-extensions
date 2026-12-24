@@ -24,6 +24,12 @@ public final class Codes {
         return value != null && REFERENCE.matcher(value).matches() ? value : null;
     }
 
+    /** {@code value} in single quotes when it is a short identifier, else {@code (not a short identifier)}. */
+    public static String quoted(String value) {
+        String checked = identifier(value);
+        return checked == null ? "(not a short identifier)" : "'" + checked + "'";
+    }
+
     /** {@code value} when it is a short identifier ({@code RateLimitError}, {@code invalid_client}), else {@code null}. */
     public static String identifier(String value) {
         return value != null && IDENTIFIER.matcher(value).matches() ? value : null;

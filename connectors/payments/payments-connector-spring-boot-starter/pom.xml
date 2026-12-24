@@ -20,10 +20,6 @@
   <description>Spring Boot auto-configuration for the Payments connector: registers the connections, the plugin, the delegates and the optional notification endpoint.</description>
   <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/payments</url>
 
-  <properties>
-    <wiremock.version>3.13.2</wiremock.version>
-  </properties>
-
   <dependencyManagement>
     <dependencies>
       <dependency>

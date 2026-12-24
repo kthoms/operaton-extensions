@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.payments.example;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
@@ -22,8 +23,10 @@ import java.time.Duration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.operaton.bpm.engine.HistoryService;
+import org.operaton.bpm.engine.ManagementService;
 import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.TaskService;
+import org.operaton.bpm.engine.runtime.Job;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
 import org.operaton.bpm.engine.task.Task;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -80,6 +83,9 @@ class OrderPaymentIT {
 
     @Autowired
     HistoryService historyService;
+
+    @Autowired
+    ManagementService managementService;
 
     private final HttpClient http = HttpClient.newHttpClient();
 
@@ -157,6 +163,42 @@ class OrderPaymentIT {
     }
 
     @Test
+    void anOrderNobodyPaysIsCanceledAtTheProviderWhenTheTimerFires() {
+        ProcessInstance order = orders.place("OLATE1", "49.90", "EUR");
+        await().atMost(Duration.ofSeconds(10)).until(() -> variable(order, "paymentId") != null);
+
+        fireTimer(order);
+
+        await().atMost(Duration.ofSeconds(10)).until(() -> !isRunning(order));
+        MOLLIE.verify(1, deleteRequestedFor(urlEqualTo("/v2/payments/tr_OLATE1")));
+        assertThat(endedAt(order, "PaymentTimedOut")).isTrue();
+        assertThat(endedAt(order, "OrderShipped")).isFalse();
+        assertThat(historyService
+                        .createHistoricVariableInstanceQuery()
+                        .processInstanceId(order.getId())
+                        .variableName("paymentStatus")
+                        .singleResult()
+                        .getValue())
+                .isEqualTo("CANCELED");
+    }
+
+    @Test
+    void aPaymentThatWasPaidWhileTheTimerFiredIsCheckedAndShippedNotCanceled() {
+        ProcessInstance order = orders.place("OPAID1", "49.90", "EUR");
+        await().atMost(Duration.ofSeconds(10)).until(() -> variable(order, "paymentId") != null);
+
+        fireTimer(order);
+
+        // Mollie refuses the cancel of a paid payment (422): the error leads to Check payment, which finds it paid
+        Task ship = await().atMost(Duration.ofSeconds(10)).until(() -> shipTask(order), t -> t != null);
+        MOLLIE.verify(1, deleteRequestedFor(urlEqualTo("/v2/payments/tr_OPAID1")));
+        MOLLIE.verify(getRequestedFor(urlEqualTo("/v2/payments/tr_OPAID1")));
+        assertThat(variable(order, "paymentStatus")).isEqualTo("PAID");
+        taskService.complete(ship.getId());
+        assertThat(endedAt(order, "OrderShipped")).isTrue();
+    }
+
+    @Test
     void aRefundTheProviderRejectsGoesToTheFinanceTeamByHand() {
         ProcessInstance refund = orders.refund("O2002", "tr_O2002", "999.00", "EUR");
 
@@ -190,6 +232,18 @@ class OrderPaymentIT {
                                 HttpResponse.BodyHandlers.ofString())
                         .statusCode())
                 .isEqualTo(404);
+    }
+
+    private void fireTimer(ProcessInstance order) {
+        Job timer = await().atMost(Duration.ofSeconds(10))
+                .until(
+                        () -> managementService
+                                .createJobQuery()
+                                .processInstanceId(order.getId())
+                                .timers()
+                                .singleResult(),
+                        j -> j != null);
+        managementService.executeJob(timer.getId());
     }
 
     private Task shipTask(ProcessInstance order) {

@@ -5,9 +5,6 @@
 package io.github.kthoms.operaton.connector.payments.internal;
 
 import io.github.kthoms.operaton.connector.payments.PaymentsException;
-import java.time.Instant;
-import java.time.OffsetDateTime;
-import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 
@@ -92,15 +89,6 @@ final class Doc {
             throw missing(context, key);
         }
         return value;
-    }
-
-    /** A timestamp such as {@code 2026-01-31T10:15:30.123456Z} or with an offset, as an {@link Instant}. */
-    static Instant instant(String context, String key, String value) {
-        try {
-            return OffsetDateTime.parse(value).toInstant();
-        } catch (DateTimeParseException e) {
-            throw new PaymentsException(context + ": the provider reported '" + key + "' that is no timestamp");
-        }
     }
 
     private static PaymentsException missing(String context, String key) {

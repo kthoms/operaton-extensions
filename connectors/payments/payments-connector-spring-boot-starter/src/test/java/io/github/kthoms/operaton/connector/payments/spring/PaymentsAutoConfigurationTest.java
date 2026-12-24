@@ -123,7 +123,7 @@ class PaymentsAutoConfigurationTest {
                         PREFIX + "notification.enabled=false",
                         PREFIX + "notification.path=/hooks",
                         PREFIX + "connections.pay.provider=adyen",
-                        PREFIX + "connections.pay.environment=test",
+                        PREFIX + "connections.pay.environment=live",
                         PREFIX + "connections.pay.api-key=throwaway-adyen-key",
                         PREFIX + "connections.pay.merchant-account=ShopECOM",
                         PREFIX + "connections.pay.adyen-url-prefix=abc123",
@@ -154,7 +154,7 @@ class PaymentsAutoConfigurationTest {
                     assertThat(registry.stringVariableLimit()).isEqualTo(3000);
                     PaymentsConfig c = registry.connection("pay").config();
                     assertThat(c.getProvider()).isEqualTo(PaymentsConfig.Provider.ADYEN);
-                    assertThat(c.getEnvironment()).isEqualTo(PaymentsConfig.Environment.TEST);
+                    assertThat(c.getEnvironment()).isEqualTo(PaymentsConfig.Environment.LIVE);
                     assertThat(c.getApiKey()).isEqualTo("throwaway-adyen-key");
                     assertThat(c.getMerchantAccount()).isEqualTo("ShopECOM");
                     assertThat(c.getAdyenUrlPrefix()).isEqualTo("abc123");
@@ -215,6 +215,29 @@ class PaymentsAutoConfigurationTest {
                 .run(context -> assertThat(context).hasSingleBean(PaymentsNotificationController.class));
         runner.withPropertyValues(PREFIX + "notification.enabled=true")
                 .run(context -> assertThat(context).doesNotHaveBean(PaymentsNotificationController.class));
+    }
+
+    @Test
+    void aNotificationPathThatIsNoPlainAbsolutePathStopsTheStartupNamingTheProperty() {
+        WebApplicationContextRunner web = new WebApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(PaymentsAutoConfiguration.class))
+                .withPropertyValues(
+                        MOLLIE + "provider=mollie",
+                        MOLLIE + "api-key=test_throwawaykey0123456789",
+                        MOLLIE + "allowed-return-urls[0]=https://shop.example.com/checkout",
+                        PREFIX + "notification.enabled=true");
+        for (String bad : new String[] {
+            "hooks", "/hooks/", "/hooks/*", "/**", "/hooks/{x}", "/${x}", "/hooks?x=1", "/ho oks", "", "/"
+        }) {
+            web.withPropertyValues(PREFIX + "notification.path=" + bad)
+                    .run(context -> assertThat(context)
+                            .as("path '" + bad + "'")
+                            .hasFailed()
+                            .getFailure()
+                            .hasStackTraceContaining(PREFIX + "notification.path"));
+        }
+        web.withPropertyValues(PREFIX + "notification.path=/pay-hooks/v1.0")
+                .run(context -> assertThat(context).hasNotFailed());
     }
 
     @Test

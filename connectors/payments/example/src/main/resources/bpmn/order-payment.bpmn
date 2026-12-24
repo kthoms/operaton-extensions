@@ -40,11 +40,26 @@
     </bpmn:intermediateCatchEvent>
     <bpmn:intermediateCatchEvent id="PaymentWindowClosed" name="No payment within 30 minutes">
       <bpmn:incoming>Flow_noPayment</bpmn:incoming>
-      <bpmn:outgoing>Flow_toTimedOut</bpmn:outgoing>
+      <bpmn:outgoing>Flow_toCancelPayment</bpmn:outgoing>
       <bpmn:timerEventDefinition>
         <bpmn:timeDuration>PT30M</bpmn:timeDuration>
       </bpmn:timerEventDefinition>
     </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="CancelPayment" name="Cancel open payment" operaton:asyncAfter="true" operaton:delegateExpression="${paymentsCancelDelegate}">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="connection">mollie</operaton:inputParameter>
+          <operaton:inputParameter name="paymentId">${paymentId}</operaton:inputParameter>
+          <operaton:inputParameter name="bpmnErrorOn">PAYMENT_REJECTED</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_toCancelPayment</bpmn:incoming>
+      <bpmn:outgoing>Flow_cancelled</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="CancelRefused" name="Cancel refused (paid meanwhile?)" attachedToRef="CancelPayment">
+      <bpmn:outgoing>Flow_toRecheck</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="ErrorEventDefinition_cancelRefused"/>
+    </bpmn:boundaryEvent>
     <bpmn:serviceTask id="CheckPayment" name="Check payment" operaton:asyncBefore="true" operaton:delegateExpression="${paymentsStatusDelegate}">
       <bpmn:extensionElements>
         <operaton:inputOutput>
@@ -54,6 +69,7 @@
         </operaton:inputOutput>
       </bpmn:extensionElements>
       <bpmn:incoming>Flow_toCheck</bpmn:incoming>
+      <bpmn:incoming>Flow_toRecheck</bpmn:incoming>
       <bpmn:outgoing>Flow_toPaid</bpmn:outgoing>
     </bpmn:serviceTask>
     <bpmn:boundaryEvent id="PaymentFailed" name="Payment failed" attachedToRef="CheckPayment">
@@ -76,13 +92,13 @@
       <bpmn:incoming>Flow_toCancelled</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:endEvent id="PaymentTimedOut" name="Payment timed out">
-      <bpmn:incoming>Flow_toTimedOut</bpmn:incoming>
+      <bpmn:incoming>Flow_cancelled</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:sequenceFlow id="Flow_toCreate" sourceRef="OrderPlaced" targetRef="CreatePayment"/>
     <bpmn:sequenceFlow id="Flow_toMail" sourceRef="CreatePayment" targetRef="SendCheckoutLink"/>
     <bpmn:sequenceFlow id="Flow_toAwait" sourceRef="SendCheckoutLink" targetRef="AwaitPayment"/>
-    <bpmn:sequenceFlow id="Flow_notified" sourceRef="AwaitPayment" targetRef="PaymentNotified"/>
-    <bpmn:sequenceFlow id="Flow_noPayment" sourceRef="AwaitPayment" targetRef="PaymentWindowClosed"/>
+    <bpmn:sequenceFlow id="Flow_notified" name="notified" sourceRef="AwaitPayment" targetRef="PaymentNotified"/>
+    <bpmn:sequenceFlow id="Flow_noPayment" name="30 minutes" sourceRef="AwaitPayment" targetRef="PaymentWindowClosed"/>
     <bpmn:sequenceFlow id="Flow_toCheck" sourceRef="PaymentNotified" targetRef="CheckPayment"/>
     <bpmn:sequenceFlow id="Flow_toPaid" sourceRef="CheckPayment" targetRef="Paid"/>
     <bpmn:sequenceFlow id="Flow_yes" name="paid" sourceRef="Paid" targetRef="ShipOrder">
@@ -91,7 +107,9 @@
     <bpmn:sequenceFlow id="Flow_stillPending" name="not yet" sourceRef="Paid" targetRef="AwaitPayment"/>
     <bpmn:sequenceFlow id="Flow_toShipped" sourceRef="ShipOrder" targetRef="OrderShipped"/>
     <bpmn:sequenceFlow id="Flow_toCancelled" sourceRef="PaymentFailed" targetRef="OrderCancelled"/>
-    <bpmn:sequenceFlow id="Flow_toTimedOut" sourceRef="PaymentWindowClosed" targetRef="PaymentTimedOut"/>
+    <bpmn:sequenceFlow id="Flow_toCancelPayment" sourceRef="PaymentWindowClosed" targetRef="CancelPayment"/>
+    <bpmn:sequenceFlow id="Flow_cancelled" sourceRef="CancelPayment" targetRef="PaymentTimedOut"/>
+    <bpmn:sequenceFlow id="Flow_toRecheck" sourceRef="CancelRefused" targetRef="CheckPayment"/>
   </bpmn:process>
   <bpmndi:BPMNDiagram id="BPMNDiagram_1">
     <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="order-payment">
@@ -122,7 +140,7 @@
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="PaymentFailed_di" bpmnElement="PaymentFailed">
         <dc:Bounds x="812" y="222" width="36" height="36"/>
-        <bpmndi:BPMNLabel><dc:Bounds x="856" y="256" width="60" height="27"/></bpmndi:BPMNLabel>
+        <bpmndi:BPMNLabel><dc:Bounds x="750" y="256" width="60" height="27"/></bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Paid_di" bpmnElement="Paid" isMarkerVisible="true">
         <dc:Bounds x="935" y="175" width="50" height="50"/>
@@ -140,8 +158,15 @@
         <bpmndi:BPMNLabel><dc:Bounds x="792" y="375" width="76" height="14"/></bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="PaymentTimedOut_di" bpmnElement="PaymentTimedOut">
-        <dc:Bounds x="780" y="432" width="36" height="36"/>
-        <bpmndi:BPMNLabel><dc:Bounds x="756" y="475" width="84" height="27"/></bpmndi:BPMNLabel>
+        <dc:Bounds x="940" y="432" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="916" y="475" width="84" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CancelPayment_di" bpmnElement="CancelPayment">
+        <dc:Bounds x="780" y="410" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CancelRefused_di" bpmnElement="CancelRefused">
+        <dc:Bounds x="852" y="392" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="896" y="380" width="100" height="40"/></bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Flow_toCreate_di" bpmnElement="Flow_toCreate">
         <di:waypoint x="188" y="200"/>
@@ -158,11 +183,13 @@
       <bpmndi:BPMNEdge id="Flow_notified_di" bpmnElement="Flow_notified">
         <di:waypoint x="605" y="200"/>
         <di:waypoint x="692" y="200"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="624" y="182" width="50" height="14"/></bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_noPayment_di" bpmnElement="Flow_noPayment">
         <di:waypoint x="580" y="225"/>
         <di:waypoint x="580" y="450"/>
         <di:waypoint x="692" y="450"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="590" y="340" width="56" height="14"/></bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_toCheck_di" bpmnElement="Flow_toCheck">
         <di:waypoint x="728" y="200"/>
@@ -192,9 +219,17 @@
         <di:waypoint x="830" y="258"/>
         <di:waypoint x="830" y="332"/>
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_toTimedOut_di" bpmnElement="Flow_toTimedOut">
+      <bpmndi:BPMNEdge id="Flow_toCancelPayment_di" bpmnElement="Flow_toCancelPayment">
         <di:waypoint x="728" y="450"/>
         <di:waypoint x="780" y="450"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_cancelled_di" bpmnElement="Flow_cancelled">
+        <di:waypoint x="880" y="450"/>
+        <di:waypoint x="940" y="450"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_toRecheck_di" bpmnElement="Flow_toRecheck">
+        <di:waypoint x="870" y="392"/>
+        <di:waypoint x="870" y="240"/>
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

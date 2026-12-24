@@ -175,23 +175,360 @@ class NotificationHandlerTest {
     }
 
     @Test
-    void aSignatureOverRawValuesWithColonsAndBackslashesVerifiesAndAnEscapedSignatureDoesNot() throws Exception {
-        ProcessInstance instance = waiting("ord:1\\x");
+    void aSignatureOverRawValuesWithBackslashesVerifiesAndAnItemWithAColonInASignedFieldIsAcknowledgedAndIgnored()
+            throws Exception {
+        ProcessInstance backslash = waiting("ord\\x");
+        ProcessInstance colon = waiting("ord:1");
+
+        assertThat(adyenDelivery(adyen(
+                                "853584712345678A",
+                                null,
+                                "ord\\x",
+                                "1000",
+                                "CAPTURE",
+                                true,
+                                PaymentsTestSupport.ADYEN_HMAC))
+                        .status())
+                .isEqualTo(200);
+        assertThat(variable(backslash, "paymentStatus")).isEqualTo("PAID");
+
+        // ':' joins the signed fields, so a ':' inside one makes the split ambiguous: acknowledged, never used
+        assertThat(adyenDelivery(adyen(
+                                "853584712345679A",
+                                null,
+                                "ord:1",
+                                "1000",
+                                "CAPTURE",
+                                true,
+                                PaymentsTestSupport.ADYEN_HMAC))
+                        .status())
+                .isEqualTo(200);
+        assertThat(activities(colon)).containsExactly("first");
+        assertThat(variable(colon, "paymentId")).isNull();
+    }
+
+    @Test
+    void anItemWithAColonDoesNotStopAGenuineItemOfTheSameDelivery() throws Exception {
+        ProcessInstance instance = waiting("order-4711");
+        String colon =
+                adyen("853584712345679A", null, "ord:1", "1000", "CAPTURE", true, PaymentsTestSupport.ADYEN_HMAC);
+        String good = adyen(
+                "853584712345678A", null, "order-4711", "1000", "AUTHORISATION", true, PaymentsTestSupport.ADYEN_HMAC);
+        String delivery = "{\"live\":\"false\",\"notificationItems\":["
+                + colon.substring(colon.indexOf("{\"NotificationRequestItem\""), colon.lastIndexOf("]")) + ","
+                + good.substring(good.indexOf("{\"NotificationRequestItem\""), good.lastIndexOf("]")) + "]}";
+
+        assertThat(adyenDelivery(delivery).status()).isEqualTo(200);
+        assertThat(variable(instance, "paymentStatus")).isEqualTo("AUTHORIZED");
+    }
+
+    @Test
+    void aGenuinelySignedReportAvailableWithoutAMerchantReferenceIsAcknowledged() throws Exception {
+        ProcessInstance instance = waiting("order-4711");
 
         Response response = adyenDelivery(
-                adyen("853584712345678A", null, "ord:1\\x", "1000", "CAPTURE", true, PaymentsTestSupport.ADYEN_HMAC));
+                adyen("REP0000000000001", null, "", "0", "REPORT_AVAILABLE", true, PaymentsTestSupport.ADYEN_HMAC));
+
+        assertThat(response).isEqualTo(new Response(200, "[accepted]"));
+        assertThat(activities(instance)).containsExactly("first");
+    }
+
+    @Test
+    void aGenuineItemWhoseReferenceIsNotAnIdentifierIsAcknowledgedAndTheOtherItemsAreStillCorrelated()
+            throws Exception {
+        ProcessInstance instance = waiting("order-4711");
+        String umlaut = adyen(
+                "853584712345679A",
+                null,
+                "Bestellung-\u00dc",
+                "1000",
+                "AUTHORISATION",
+                true,
+                PaymentsTestSupport.ADYEN_HMAC);
+        String good = adyen(
+                "853584712345678A", null, "order-4711", "1000", "AUTHORISATION", true, PaymentsTestSupport.ADYEN_HMAC);
+        String delivery = "{\"live\":\"false\",\"notificationItems\":["
+                + umlaut.substring(umlaut.indexOf("{\"NotificationRequestItem\""), umlaut.lastIndexOf("]")) + ","
+                + good.substring(good.indexOf("{\"NotificationRequestItem\""), good.lastIndexOf("]")) + "]}";
+
+        assertThat(adyenDelivery(delivery)).isEqualTo(new Response(200, "[accepted]"));
+        assertThat(variable(instance, "paymentStatus")).isEqualTo("AUTHORIZED");
+        assertThat(variable(instance, "paymentId")).isEqualTo("853584712345678A");
+    }
+
+    /** Every event code of Adyen with its success flag and the neutral status it reports ({@code null}: ignored). */
+    private static final Object[][] ADYEN_CODES = {
+        {"AUTHORISATION", true, "AUTHORIZED"},
+        {"AUTHORISATION", false, "FAILED"},
+        {"CAPTURE", true, "PAID"},
+        {"CAPTURE", false, "FAILED"},
+        {"CAPTURE_FAILED", true, "FAILED"},
+        {"CANCELLATION", true, "CANCELED"},
+        {"CANCELLATION", false, "FAILED"},
+        {"REFUND", true, "REFUNDED"},
+        {"REFUND", false, "REFUND_FAILED"},
+        {"REFUND_FAILED", true, "REFUND_FAILED"},
+        {"REFUNDED_REVERSED", true, "REFUND_FAILED"},
+        {"OFFER_CLOSED", true, "EXPIRED"},
+        {"REPORT_AVAILABLE", true, null},
+        {"PENDING", true, null},
+    };
+
+    @Test
+    void everyAdyenEventCodeReportsItsNeutralStatusOrIsIgnored() throws Exception {
+        int row = 0;
+        for (Object[] entry : ADYEN_CODES) {
+            String code = (String) entry[0];
+            boolean success = (Boolean) entry[1];
+            String reference = "table-" + row;
+            ProcessInstance instance = waiting(reference);
+
+            Response response = adyenDelivery(
+                    adyen("PSP" + row++, null, reference, "1000", code, success, PaymentsTestSupport.ADYEN_HMAC));
+
+            assertThat(response.status()).as(code + " " + success).isEqualTo(200);
+            if (entry[2] == null) {
+                assertThat(activities(instance)).as(code + " is ignored").containsExactly("first");
+            } else {
+                assertThat(variable(instance, "paymentStatus"))
+                        .as(code + " " + success)
+                        .isEqualTo(entry[2]);
+            }
+        }
+    }
+
+    private static String paypalEvent(int n, String type, String reference) {
+        boolean order = type.equals("CHECKOUT.ORDER.APPROVED") || type.equals("CHECKOUT.PAYMENT-APPROVAL.REVERSED");
+        String resource = order
+                ? "{\"id\":\"5O190127TN364715T\",\"purchase_units\":[{\"reference_id\":\"" + reference + "\"}]}"
+                : "{\"id\":\"CAP-" + n + "\",\"custom_id\":\"" + reference + "\",\"amount\":{\"currency_code\":\"EUR\","
+                        + "\"value\":\"10.00\"},\"supplementary_data\":{\"related_ids\":{\"order_id\":\"5O190127TN364715T\"}}}";
+        return "{\"id\":\"WH-" + n + "\",\"event_type\":\"" + type + "\",\"resource\":" + resource + "}";
+    }
+
+    @Test
+    void everyPayPalEventTypeReportsItsNeutralStatusOrIsIgnored() {
+        paypalVerification("SUCCESS");
+        Object[][] types = {
+            {"CHECKOUT.ORDER.APPROVED", "AUTHORIZED"},
+            {"CHECKOUT.PAYMENT-APPROVAL.REVERSED", "CREATED"},
+            {"PAYMENT.CAPTURE.COMPLETED", "PAID"},
+            {"PAYMENT.CAPTURE.PENDING", "PENDING"},
+            {"PAYMENT.CAPTURE.DENIED", "FAILED"},
+            {"PAYMENT.CAPTURE.DECLINED", "FAILED"},
+            {"PAYMENT.CAPTURE.REFUNDED", "REFUNDED"},
+            {"PAYMENT.CAPTURE.REVERSED", "REFUNDED"},
+            {"PAYMENT.AUTHORIZATION.VOIDED", "CANCELED"},
+            {"BILLING.PLAN.CREATED", null},
+        };
+        int n = 0;
+        for (Object[] entry : types) {
+            String type = (String) entry[0];
+            String reference = "pp-" + n;
+            ProcessInstance instance = waiting(reference);
+
+            Response response = paypalDelivery(
+                    paypalEvent(n++, type, reference),
+                    paypalHeaders("https://api.sandbox.paypal.com/v1/notifications/certs/CERT-1"));
+
+            assertThat(response.status()).as(type).isEqualTo(200);
+            if (entry[1] == null) {
+                assertThat(activities(instance)).as(type + " is ignored").containsExactly("first");
+            } else {
+                assertThat(variable(instance, "paymentStatus")).as(type).isEqualTo(entry[1]);
+            }
+        }
+    }
+
+    @Test
+    void aPayPalReferenceThatIsNotAnIdentifierIsAcknowledgedAndNotCorrelated() {
+        ProcessInstance instance = waiting("order-4711");
+        paypalVerification("SUCCESS");
+        String event = PAYPAL_EVENT.replace("order-4711", "Bestellung-\u00dc");
+
+        Response response =
+                paypalDelivery(event, paypalHeaders("https://api.sandbox.paypal.com/v1/notifications/certs/CERT-1"));
 
         assertThat(response.status()).isEqualTo(200);
-        assertThat(variable(instance, "paymentStatus")).isEqualTo("PAID");
+        assertThat(activities(instance)).containsExactly("first");
+    }
 
-        // the signature an implementation that escapes ':' and '\\' would compute is not Adyen's
-        String escaped = "853584712345678A::ShopECOM:ord\\:2\\\\x:1000:EUR:CAPTURE:true";
-        String body = adyen(
-                        "853584712345678A", null, "ord:2\\x", "1000", "CAPTURE", true, PaymentsTestSupport.ADYEN_HMAC)
-                .replaceFirst(
-                        "\"hmacSignature\":\"[^\"]*\"",
-                        "\"hmacSignature\":\"" + hmac(PaymentsTestSupport.ADYEN_HMAC, escaped) + "\"");
-        assertThat(adyenDelivery(body).status()).isEqualTo(401);
+    @Test
+    void thePayPalTransmissionTimeIsAcceptedAt300SecondsAndRefusedAt301InBothDirections() {
+        java.time.Instant now = java.time.Instant.parse("2026-12-24T10:00:00Z");
+        PaymentsNotificationHandler timed = handlerWithClock(java.time.Clock.fixed(now, java.time.ZoneOffset.UTC));
+        paypalVerification("SUCCESS");
+        String cert = "https://api.sandbox.paypal.com/v1/notifications/certs/CERT-1";
+        int n = 100;
+        Object[][] rows = {
+            {-300L, 200}, {-301L, 401}, {300L, 200}, {301L, 401},
+        };
+        int verified = 0;
+        for (Object[] row : rows) {
+            String event = PAYPAL_EVENT.replace("WH-1AB23456CD789012E-3FG45678HI901234J", "WH-" + n++);
+
+            Response response = timed.handle(
+                    "paypal",
+                    paypalHeaders(cert, now.plusSeconds((Long) row[0])),
+                    event.getBytes(StandardCharsets.UTF_8));
+
+            assertThat(response.status()).as("offset " + row[0] + " s").isEqualTo(row[1]);
+            if ((Integer) row[1] == 200) {
+                verified++;
+            }
+            WIREMOCK.verify(verified, postRequestedFor(urlEqualTo("/v1/notifications/verify-webhook-signature")));
+        }
+    }
+
+    private PaymentsNotificationHandler handlerWithClock(java.time.Clock clock) {
+        PaymentsPlugin plugin = new PaymentsPlugin(
+                new PaymentsRegistry(PaymentsTestSupport.connections(), null, 2000, duration -> {}, clock));
+        other = PaymentsTestSupport.engine(plugin);
+        return plugin.notificationHandler().orElseThrow();
+    }
+
+    // ---- failures while correlating
+
+    /** A delegate that fails as many times as {@link #failures} says, then works. */
+    public static final class FailOnce implements org.operaton.bpm.engine.delegate.JavaDelegate {
+        static final java.util.concurrent.atomic.AtomicInteger FAILURES =
+                new java.util.concurrent.atomic.AtomicInteger();
+        static volatile boolean wrapLockConflict;
+
+        @Override
+        public void execute(org.operaton.bpm.engine.delegate.DelegateExecution execution) {
+            if (FAILURES.getAndUpdate(n -> Math.max(0, n - 1)) > 0) {
+                if (wrapLockConflict) {
+                    throw new IllegalStateException(
+                            "wrapped", new org.operaton.bpm.engine.OptimisticLockingException("conflict"));
+                }
+                throw new IllegalStateException("listener failed");
+            }
+        }
+    }
+
+    private static final String FAILING_WAIT = """
+            <definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                         xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="payments-test">
+              <message id="m" name="payments-notification"/>
+              <process id="await-failing" isExecutable="true" operaton:historyTimeToLive="1">
+                <startEvent id="start"/>
+                <sequenceFlow id="f1" sourceRef="start" targetRef="first"/>
+                <intermediateCatchEvent id="first"><messageEventDefinition messageRef="m"/></intermediateCatchEvent>
+                <sequenceFlow id="f2" sourceRef="first" targetRef="work"/>
+                <serviceTask id="work" operaton:class="io.github.kthoms.operaton.connector.payments.NotificationHandlerTest$FailOnce"/>
+                <sequenceFlow id="f3" sourceRef="work" targetRef="second"/>
+                <intermediateCatchEvent id="second"><messageEventDefinition messageRef="m"/></intermediateCatchEvent>
+                <sequenceFlow id="f4" sourceRef="second" targetRef="end"/>
+                <endEvent id="end"/>
+              </process>
+            </definitions>
+            """;
+
+    private ProcessInstance failingWaiting(String reference) {
+        engine.getRepositoryService()
+                .createDeployment()
+                .addString("failing.bpmn", FAILING_WAIT)
+                .deploy();
+        return engine.getRuntimeService()
+                .startProcessInstanceByKey("await-failing", Map.of("paymentReference", reference));
+    }
+
+    @Test
+    void aFailureAfterTheCatchEventIsAnswered500AndTheRedeliveryIsHandled() throws Exception {
+        ProcessInstance instance = failingWaiting("order-4711");
+        FailOnce.FAILURES.set(1);
+        FailOnce.wrapLockConflict = false;
+        String delivery = adyen(
+                "853584712345678A", null, "order-4711", "1000", "AUTHORISATION", true, PaymentsTestSupport.ADYEN_HMAC);
+
+        assertThat(adyenDelivery(delivery)).isEqualTo(new Response(500, "failed"));
+        assertThat(activities(instance)).as("rolled back: still waiting").containsExactly("first");
+
+        assertThat(adyenDelivery(delivery)).isEqualTo(new Response(200, "[accepted]"));
+        assertThat(activities(instance)).containsExactly("second");
+    }
+
+    @Test
+    void aLockConflictWrappedInAnotherExceptionIsAnswered503AndTheRedeliveryIsHandled() throws Exception {
+        ProcessInstance instance = failingWaiting("order-4711");
+        FailOnce.FAILURES.set(1);
+        FailOnce.wrapLockConflict = true;
+        String delivery = adyen(
+                "853584712345678A", null, "order-4711", "1000", "AUTHORISATION", true, PaymentsTestSupport.ADYEN_HMAC);
+
+        assertThat(adyenDelivery(delivery)).isEqualTo(new Response(503, "busy, retry"));
+        assertThat(activities(instance)).containsExactly("first");
+
+        assertThat(adyenDelivery(delivery).status()).isEqualTo(200);
+        assertThat(activities(instance)).containsExactly("second");
+    }
+
+    @Test
+    void aRedeliveryAfterAPartialFailureDoesNotCorrelateTheInstancesThatGotTheEventAlready() throws Exception {
+        ProcessInstance plain = waiting("order-4711");
+        ProcessInstance failing = failingWaiting("order-4711");
+        FailOnce.FAILURES.set(1);
+        FailOnce.wrapLockConflict = true;
+        String delivery = adyen(
+                "853584712345678A", null, "order-4711", "1000", "AUTHORISATION", true, PaymentsTestSupport.ADYEN_HMAC);
+
+        assertThat(adyenDelivery(delivery).status()).isEqualTo(503);
+        assertThat(adyenDelivery(delivery).status()).isEqualTo(200);
+
+        // each instance got the event exactly once: both wait at their second catch event, neither has ended
+        assertThat(activities(plain)).containsExactly("second");
+        assertThat(activities(failing)).containsExactly("second");
+    }
+
+    @Test
+    void aConnectionWithItsOwnMessageNameAndCorrelationVariableCorrelatesOnlyItsOwnCatchEvent() throws Exception {
+        PaymentsConfig adyen = PaymentsTestSupport.adyen();
+        adyen.setMessageName("pay-done");
+        adyen.setCorrelationVariable("orderRef");
+        PaymentsPlugin plugin = new PaymentsPlugin();
+        plugin.setConnections(Map.of("adyen", adyen));
+        other = PaymentsTestSupport.engine(plugin);
+        other.getRepositoryService()
+                .createDeployment()
+                .addString(
+                        "own.bpmn",
+                        WAIT.replace("await-payment", "await-own").replace("payments-notification", "pay-done"))
+                .deploy();
+        other.getRepositoryService()
+                .createDeployment()
+                .addString("default.bpmn", WAIT.replace("await-payment", "await-default"))
+                .deploy();
+        // the right variable but the default message name, and the right message but the default variable
+        ProcessInstance defaultMessage =
+                other.getRuntimeService().startProcessInstanceByKey("await-default", Map.of("orderRef", "order-4711"));
+        ProcessInstance ownName =
+                other.getRuntimeService().startProcessInstanceByKey("await-own", Map.of("orderRef", "order-4711"));
+        ProcessInstance wrongVariable = other.getRuntimeService()
+                .startProcessInstanceByKey("await-own", Map.of("paymentReference", "order-4711"));
+
+        Response response = plugin.notificationHandler()
+                .orElseThrow()
+                .handle(
+                        "adyen",
+                        Map.of(),
+                        adyen(
+                                        "853584712345678A",
+                                        null,
+                                        "order-4711",
+                                        "1000",
+                                        "AUTHORISATION",
+                                        true,
+                                        PaymentsTestSupport.ADYEN_HMAC)
+                                .getBytes(StandardCharsets.UTF_8));
+
+        assertThat(response.status()).isEqualTo(200);
+        assertThat(other.getRuntimeService().getActiveActivityIds(ownName.getId()))
+                .containsExactly("second");
+        assertThat(other.getRuntimeService().getActiveActivityIds(wrongVariable.getId()))
+                .containsExactly("first");
+        assertThat(other.getRuntimeService().getActiveActivityIds(defaultMessage.getId()))
+                .containsExactly("first");
     }
 
     private static String hmac(String hexKey, String data) throws Exception {
@@ -647,11 +984,13 @@ class NotificationHandlerTest {
                         .as("the first verification is under way")
                         .hasSize(1));
 
-        long start = System.nanoTime();
         Response refused = mollieFrom(limited, "tr_slow1");
 
         assertThat(refused).isEqualTo(new Response(503, "busy, retry"));
-        assertThat(java.time.Duration.ofNanos(System.nanoTime() - start)).isLessThan(java.time.Duration.ofMillis(1000));
+        assertThat(first.get())
+                .as("refused while the first verification is still running")
+                .isNull();
+        assertThat(running.isAlive()).isTrue();
         running.join(10_000);
         assertThat(first.get().status()).isEqualTo(200);
         assertThat(mollieFrom(limited, "tr_slow1").status())

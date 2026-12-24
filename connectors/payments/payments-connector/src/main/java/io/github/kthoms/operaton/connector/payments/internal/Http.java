@@ -162,7 +162,7 @@ public final class Http {
     /**
      * A URL-encoded path segment. A value of dots only ({@code .}, {@code ..}) is refused: URL encoding keeps dots,
      * so it would move the request to another path with the same token. This covers ids that come from the provider
-     * (an agreement or account id in an answer) as well as the parameters.
+     * (a payment, order or capture id in an answer) as well as the parameters.
      *
      * @param operation names the operation in the message
      */
@@ -176,7 +176,7 @@ public final class Http {
     /**
      * Sends a request.
      *
-     * @param operation names the operation in messages, for example {@code payments-accounts-list}
+     * @param operation names the operation in messages, for example {@code payments-create}
      * @param deadline when the whole operation must be done
      * @throws PaymentsApiException when the provider answers with a failure status
      * @throws PaymentsException when no usable answer arrives

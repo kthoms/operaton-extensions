@@ -180,12 +180,17 @@ class EngineTest {
         adyenLink();
         // the set itself drives the test, in the form it is stored (lower case) and in upper case
         Set<String> forbidden = Params.forbiddenNames();
-        assertThat(forbidden).hasSizeGreaterThanOrEqualTo(18).contains("token", "apikey", "authorization");
+        assertThat(forbidden).hasSizeGreaterThanOrEqualTo(15).contains("token", "apikey", "authorization");
         java.util.List<String> failures = new java.util.ArrayList<>();
         int run = 0;
         for (String delegate : DELEGATES) {
             for (String name : forbidden) {
-                for (String spelling : List.of(name, name.toUpperCase(java.util.Locale.ROOT))) {
+                for (String spelling : List.of(
+                        name,
+                        name.toUpperCase(java.util.Locale.ROOT),
+                        name.substring(0, 2) + "_" + name.substring(2),
+                        name.substring(0, 2) + "-" + name.substring(2),
+                        name.substring(0, 2) + "." + name.substring(2))) {
                     String key = "forbidden-" + run++;
                     deploy(key, literalInputTask(delegate, spelling));
                     try {
@@ -202,7 +207,7 @@ class EngineTest {
             }
         }
         assertThat(failures).isEmpty();
-        assertThat(run).isEqualTo(DELEGATES.size() * forbidden.size() * 2);
+        assertThat(run).isEqualTo(DELEGATES.size() * forbidden.size() * 5);
         assertThat(WIREMOCK.getAllServeEvents()).isEmpty();
     }
 

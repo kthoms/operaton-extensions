@@ -16,6 +16,7 @@ import io.github.kthoms.operaton.connector.payments.internal.Op;
 import io.github.kthoms.operaton.connector.payments.internal.Params;
 import io.github.kthoms.operaton.connector.payments.internal.PaymentEvent;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -63,8 +64,9 @@ public final class PaymentsNotificationHandler {
     public record Response(int status, String body) {}
 
     /**
-     * The answer for an unknown connection and for one without notifications: one body, so a caller cannot probe which
-     * connection names exist or which have a notification secret.
+     * The answer for an unknown connection and for one without notifications. A connection that takes notifications
+     * answers 200, 400, 401 or 503 instead, so a caller can tell which names take notifications; the names are not
+     * secret, the notification secrets are.
      */
     private static final Response NOT_FOUND = new Response(404, "not found");
 
@@ -79,6 +81,21 @@ public final class PaymentsNotificationHandler {
     private final ProcessEngineConfigurationImpl engineConfiguration;
     private final SeenEvents seen = new SeenEvents(SEEN_CAPACITY);
     private final Map<String, NotificationGate> gates = new ConcurrentHashMap<>();
+
+    /**
+     * The process instances an event was already correlated to, by event key, bounded like {@link #seen}: when a later
+     * instance of the event fails (a lock conflict) and the provider delivers it again, the instances that got it
+     * already are not given the message a second time (they may wait at their next catch event by then).
+     */
+    private final Map<String, Set<String>> correlated =
+            Collections.synchronizedMap(new LinkedHashMap<String, Set<String>>(16, 0.75f, false) {
+                private static final long serialVersionUID = 1L;
+
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, Set<String>> eldest) {
+                    return size() > SEEN_CAPACITY;
+                }
+            });
 
     /**
      * @param registry the connections; a connection verifies its provider's notifications when its settings allow it
@@ -112,8 +129,8 @@ public final class PaymentsNotificationHandler {
     public Response handle(String connection, Map<String, List<String>> headers, byte[] body) {
         String engineName = engine.getName();
         if (engineName != null && ProcessEngines.getProcessEngines().get(engineName) != engine) {
-            throw new PaymentsException("The notification handler for connection '" + connection
-                    + "' belongs to process engine '" + engineName
+            // the connection name is a caller's path segment: it stays out of the message
+            throw new PaymentsException("The notification handler belongs to process engine '" + engineName
                     + "', which is closed (or was replaced by another engine of the same name); notifications cannot"
                     + " be correlated any more");
         }
@@ -189,7 +206,7 @@ public final class PaymentsNotificationHandler {
                         client.name());
                 return new Response(400, "unknown payment");
             }
-            LOG.error(
+            LOG.warn(
                     "Payments connection '{}': verifying a notification failed, answering 503: {}",
                     client.name(),
                     e.getMessage());
@@ -209,7 +226,7 @@ public final class PaymentsNotificationHandler {
                 continue;
             }
             try {
-                correlate(config, event);
+                correlate(config, event, id);
             } catch (RuntimeException e) {
                 seen.release(id);
                 if (isTransient(e)) {
@@ -230,7 +247,7 @@ public final class PaymentsNotificationHandler {
         return new Response(200, config.getProvider() == PaymentsConfig.Provider.ADYEN ? "[accepted]" : "ok");
     }
 
-    private void correlate(PaymentsConfig config, PaymentEvent event) {
+    private void correlate(PaymentsConfig config, PaymentEvent event, String key) {
         if (event.reference() == null) {
             LOG.info("Payments: event {} carries no merchant reference and cannot be correlated", event.eventId());
             return;
@@ -251,14 +268,21 @@ public final class PaymentsNotificationHandler {
                 .list()) {
             instances.add(execution.getProcessInstanceId());
         }
-        int correlated = 0;
+        Set<String> done = correlated.computeIfAbsent(key, k -> new LinkedHashSet<>());
+        int count = 0;
         for (String instance : instances) {
+            if (done.contains(instance)) {
+                LOG.debug("Payments: event {} was correlated to process instance {} before", event.eventId(), instance);
+                count++;
+                continue;
+            }
             try {
                 runtime.createMessageCorrelation(config.getMessageName())
                         .processInstanceId(instance)
                         .setVariables(variables)
                         .correlate();
-                correlated++;
+                done.add(instance);
+                count++;
             } catch (MismatchingMessageCorrelationException e) {
                 LOG.info(
                         "Payments: process instance {} no longer waits for message '{}'",
@@ -266,13 +290,13 @@ public final class PaymentsNotificationHandler {
                         config.getMessageName());
             }
         }
-        if (correlated == 0) {
+        if (count == 0) {
             LOG.info(
                     "Payments: event {} matched no waiting execution of message '{}'",
                     event.eventId(),
                     config.getMessageName());
         } else {
-            LOG.debug("Payments: event {} correlated to {} execution(s)", event.eventId(), correlated);
+            LOG.debug("Payments: event {} correlated to {} execution(s)", event.eventId(), count);
         }
     }
 

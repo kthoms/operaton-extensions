@@ -82,6 +82,7 @@ public final class AdyenApi implements PaymentApi {
                 op.id(),
                 null,
                 op.connection(),
+                config.getMerchantAccount(),
                 reference,
                 amount.plain(),
                 amount.currency());
@@ -147,12 +148,13 @@ public final class AdyenApi implements PaymentApi {
         return switch (status) {
             case "active" -> Status.CREATED;
             case "paymentPending" -> Status.PENDING;
-            case "completed" -> Status.PAID;
+            // "completed": authorised, not captured yet (Adyen reports "paid" once the payment is captured)
+            case "completed" -> Status.AUTHORIZED;
+            case "paid" -> Status.PAID;
             case "expired" -> Status.EXPIRED;
             default ->
-                throw new PaymentsException(
-                        context + ": the provider reported a payment link status this" + " connector does not know ("
-                                + (Codes.identifier(status) == null ? "unprintable" : status) + ")");
+                throw new PaymentsException(context + ": the provider reported a payment link status this"
+                        + " connector does not know (" + Codes.quoted(status) + ")");
         };
     }
 
@@ -167,6 +169,7 @@ public final class AdyenApi implements PaymentApi {
                 op.id(),
                 null,
                 op.connection(),
+                config.getMerchantAccount(),
                 id,
                 reference,
                 amount.plain(),
@@ -185,7 +188,14 @@ public final class AdyenApi implements PaymentApi {
         Params p = op.params();
         String id = p.id("paymentId");
         String reference = p.reference("reference");
-        String key = Idempotency.key(p.idempotencyKey("idempotencyKey"), op.id(), null, op.connection(), id, reference);
+        String key = Idempotency.key(
+                p.idempotencyKey("idempotencyKey"),
+                op.id(),
+                null,
+                op.connection(),
+                config.getMerchantAccount(),
+                id,
+                reference);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("merchantAccount", config.getMerchantAccount());
         if (reference != null) {
@@ -205,6 +215,7 @@ public final class AdyenApi implements PaymentApi {
                 op.id(),
                 null,
                 op.connection(),
+                config.getMerchantAccount(),
                 id,
                 reference,
                 amount.plain(),
@@ -268,6 +279,12 @@ public final class AdyenApi implements PaymentApi {
             } catch (PaymentsException e) {
                 throw new NotificationRejectedException(400, "A notification item has no NotificationRequestItem");
             }
+            if (signedFieldHasColon(request)) {
+                // the signed string joins its fields with ':', so a ':' inside one makes the split ambiguous: such an
+                // item is never verified or used. It is acknowledged (Adyen would repeat it for ever otherwise)
+                LOG.warn("Adyen notification item with a ':' in a signed field acknowledged and ignored");
+                continue;
+            }
             requestItems.add(request);
         }
         // every item is verified before any is used: one forged item rejects the delivery
@@ -309,17 +326,19 @@ public final class AdyenApi implements PaymentApi {
         try {
             Map<String, Object> additional = Doc.requiredObject(context, request, "additionalData");
             signature = Doc.requiredText(context, additional, "hmacSignature");
-            Map<String, Object> amount = Doc.requiredObject(context, request, "amount");
+            // Adyen signs the fields as they are, an absent one as the empty string (HMACValidator.getDataToSign):
+            // an event such as REPORT_AVAILABLE has no merchant reference, and is signed all the same
+            Map<String, Object> amount = Doc.object(context, request, "amount");
             data = String.join(
                     ":",
-                    Doc.requiredText(context, request, "pspReference"),
+                    orEmpty(Doc.text(context, request, "pspReference")),
                     orEmpty(Doc.text(context, request, "originalReference")),
-                    Doc.requiredText(context, request, "merchantAccountCode"),
-                    Doc.requiredText(context, request, "merchantReference"),
-                    Doc.requiredText(context, amount, "value"),
-                    Doc.requiredText(context, amount, "currency"),
-                    Doc.requiredText(context, request, "eventCode"),
-                    Doc.requiredText(context, request, "success"));
+                    orEmpty(Doc.text(context, request, "merchantAccountCode")),
+                    orEmpty(Doc.text(context, request, "merchantReference")),
+                    amount == null ? "" : orEmpty(Doc.text(context, amount, "value")),
+                    amount == null ? "" : orEmpty(Doc.text(context, amount, "currency")),
+                    orEmpty(Doc.text(context, request, "eventCode")),
+                    orEmpty(Doc.text(context, request, "success")));
         } catch (PaymentsException e) {
             throw new NotificationRejectedException(401, "A notification item cannot be verified: " + e.getMessage());
         }
@@ -336,6 +355,31 @@ public final class AdyenApi implements PaymentApi {
         }
     }
 
+    /** Whether a field that Adyen signs contains {@code :}. */
+    private static boolean signedFieldHasColon(Map<String, Object> request) {
+        String context = "Adyen notification";
+        try {
+            Map<String, Object> amount = Doc.object(context, request, "amount");
+            List<String> fields = new ArrayList<>();
+            for (String name : List.of(
+                    "pspReference",
+                    "originalReference",
+                    "merchantAccountCode",
+                    "merchantReference",
+                    "eventCode",
+                    "success")) {
+                fields.add(orEmpty(Doc.text(context, request, name)));
+            }
+            if (amount != null) {
+                fields.add(orEmpty(Doc.text(context, amount, "value")));
+                fields.add(orEmpty(Doc.text(context, amount, "currency")));
+            }
+            return fields.stream().anyMatch(f -> f.indexOf(':') >= 0);
+        } catch (PaymentsException e) {
+            return false; // unreadable: verify() refuses it
+        }
+    }
+
     private static String orEmpty(String value) {
         return value == null ? "" : value;
     }
@@ -344,14 +388,24 @@ public final class AdyenApi implements PaymentApi {
         String context = "Adyen notification";
         try {
             String code = Doc.requiredText(context, request, "eventCode");
-            boolean success = "true".equalsIgnoreCase(Doc.requiredText(context, request, "success"));
+            boolean success = "true".equalsIgnoreCase(Doc.text(context, request, "success"));
             String status = notificationStatus(code, success);
             if (status == null) {
+                LOG.debug(
+                        "Adyen notification of event code {} is not reported",
+                        Codes.identifier(code) == null ? "(not a short identifier)" : code);
+                return null;
+            }
+            String reference = Doc.text(context, request, "merchantReference");
+            if (reference == null || Codes.reference(reference) == null) {
+                LOG.warn(
+                        "Adyen notification of event code {} has no merchant reference that is a short printable"
+                                + " identifier; acknowledged and not correlated",
+                        Codes.identifier(code) == null ? "(not a short identifier)" : code);
                 return null;
             }
             String psp = ident(Doc.requiredText(context, request, "pspReference"));
             String original = Doc.text(context, request, "originalReference");
-            String reference = ident(Doc.requiredText(context, request, "merchantReference"));
             Map<String, Object> amount = Doc.requiredObject(context, request, "amount");
             String currency = Doc.requiredText(context, amount, "currency");
             Map<String, String> extra = new LinkedHashMap<>();
@@ -370,13 +424,20 @@ public final class AdyenApi implements PaymentApi {
         }
     }
 
-    /** The neutral status of an event, or {@code null} for an event this connector does not report. */
-    private static String notificationStatus(String code, boolean success) {
+    /**
+     * The neutral status of an event, or {@code null} for an event this connector does not report. A failed
+     * modification is a failure of the modification: {@code CAPTURE_FAILED} and a {@code CAPTURE} that did not succeed
+     * report {@code FAILED}, {@code REFUND_FAILED} and a reversed refund ({@code REFUNDED_REVERSED}) report {@code
+     * REFUND_FAILED}, a {@code CANCELLATION} that did not succeed reports {@code FAILED}.
+     */
+    static String notificationStatus(String code, boolean success) {
         return switch (code) {
             case "AUTHORISATION" -> success ? Status.AUTHORIZED : Status.FAILED;
             case "CAPTURE" -> success ? Status.PAID : Status.FAILED;
-            case "CANCELLATION" -> success ? Status.CANCELED : null;
+            case "CAPTURE_FAILED" -> Status.FAILED;
+            case "CANCELLATION" -> success ? Status.CANCELED : Status.FAILED;
             case "REFUND" -> success ? Status.REFUNDED : Status.REFUND_FAILED;
+            case "REFUND_FAILED", "REFUNDED_REVERSED" -> Status.REFUND_FAILED;
             case "OFFER_CLOSED" -> Status.EXPIRED;
             default -> null;
         };

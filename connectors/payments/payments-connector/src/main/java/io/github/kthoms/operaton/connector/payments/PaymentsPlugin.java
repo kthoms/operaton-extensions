@@ -43,18 +43,24 @@ public class PaymentsPlugin extends AbstractProcessEnginePlugin {
     private int stringVariableLimit = PaymentsRegistry.DEFAULT_STRING_VARIABLE_LIMIT;
     private boolean stringVariableLimitSet;
     private PaymentsRegistry registry;
+    private final boolean registryGiven;
+    private boolean connectionsSet;
     private volatile PaymentsNotificationHandler notificationHandler;
 
-    public PaymentsPlugin() {}
+    public PaymentsPlugin() {
+        this.registryGiven = false;
+    }
 
     /** Uses an existing registry (for example a Spring bean); the plugin does not own it. */
     public PaymentsPlugin(PaymentsRegistry registry) {
         this.registry = registry;
+        this.registryGiven = true;
     }
 
     /** The connections by name. */
     public void setConnections(Map<String, PaymentsConfig> connections) {
         this.connections = new LinkedHashMap<>(connections);
+        this.connectionsSet = true;
     }
 
     /** The connection used when a call names none; optional when exactly one connection is configured. */
@@ -74,6 +80,11 @@ public class PaymentsPlugin extends AbstractProcessEnginePlugin {
 
     @Override
     public synchronized void preInit(ProcessEngineConfigurationImpl configuration) {
+        if (registryGiven && (connectionsSet || defaultConnection != null)) {
+            throw new IllegalStateException("The PaymentsPlugin was given a ready registry and also"
+                    + " setConnections or setDefaultConnection; the connections of the registry would win silently."
+                    + " Configure the connections on the registry or on the plugin, not both");
+        }
         List<PaymentsPlugin> plugins = PaymentsRegistry.all(configuration.getProcessEnginePlugins());
         if (plugins.size() > 1) {
             throw new IllegalStateException("Process engine '" + configuration.getProcessEngineName() + "' has "

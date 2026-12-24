@@ -137,11 +137,11 @@ public final class PayPalApi implements PaymentApi {
     public Map<String, Object> create(Op op) {
         Params p = op.params();
         String reference = p.requiredReference("reference");
-        Money.Amount amount = p.amount(true);
+        Money.Amount amount = p.amount(true, Money::paypalFractionDigits);
         String returnUrl = p.returnUrl("returnUrl", config.getAllowedReturnUrls());
         String cancelUrl = p.optionalReturnUrl("cancelUrl", config.getAllowedReturnUrls());
         String description = p.description("description");
-        String intent = intent(p);
+        String intent = intent(op);
         String key = Idempotency.key(
                 p.idempotencyKey("idempotencyKey"),
                 op.id(),
@@ -176,15 +176,16 @@ public final class PayPalApi implements PaymentApi {
         return result;
     }
 
-    private static String intent(Params p) {
-        String mode = p.string("captureMode");
+    private static String intent(Op op) {
+        String mode = op.params().string("captureMode");
         if (mode == null || mode.equals("automatic")) {
             return "CAPTURE";
         }
         if (mode.equals("manual")) {
             return "AUTHORIZE";
         }
-        throw new PaymentsException("captureMode must be automatic or manual");
+        throw new PaymentsException(op.id() + " on connection '" + op.connection()
+                + "': parameter 'captureMode' must be automatic or manual, was " + Codes.quoted(mode));
     }
 
     private static String link(String context, Map<String, Object> order) {
@@ -246,7 +247,7 @@ public final class PayPalApi implements PaymentApi {
                         case "REFUNDED" -> Status.REFUNDED;
                         case "PENDING" -> Status.PENDING;
                         case "DECLINED", "FAILED" -> Status.FAILED;
-                        default -> throw unknown(context, "capture");
+                        default -> throw unknown(context, "capture", Doc.text(context, capture, "status"));
                     };
                 }
                 Map<String, Object> authorization = first(context, payments, "authorizations");
@@ -258,19 +259,19 @@ public final class PayPalApi implements PaymentApi {
                         case "EXPIRED" -> Status.EXPIRED;
                         case "DENIED" -> Status.FAILED;
                         case "PENDING" -> Status.PENDING;
-                        default -> throw unknown(context, "authorization");
+                        default -> throw unknown(context, "authorization", Doc.text(context, authorization, "status"));
                     };
                 }
                 throw new PaymentsException(
                         context + ": the completed order has neither a capture nor an authorization");
             default:
-                throw unknown(context, "order");
+                throw unknown(context, "order", status);
         }
     }
 
-    private static PaymentsException unknown(String context, String what) {
-        return new PaymentsException(
-                context + ": the provider reported a " + what + " status this connector does not know");
+    private static PaymentsException unknown(String context, String what, String value) {
+        return new PaymentsException(context + ": the provider reported a " + what
+                + " status this connector does not know (" + Codes.quoted(value) + ")");
     }
 
     @Override
@@ -307,7 +308,7 @@ public final class PayPalApi implements PaymentApi {
         Params p = op.params();
         p.rejectForProvider("paypal", "cancelUrl");
         String id = p.id("paymentId");
-        Money.Amount amount = p.amount(false);
+        Money.Amount amount = p.amount(false, Money::paypalFractionDigits);
         String reference = p.reference("reference");
         String explicit = p.idempotencyKey("idempotencyKey");
         String context = ctx(op);
@@ -354,9 +355,28 @@ public final class PayPalApi implements PaymentApi {
         if (status.equals("COMPLETED") && existing != null) {
             authorizationId = Doc.requiredText(context, existing, "id");
             String authorizationStatus = Doc.requiredText(context, existing, "status");
-            if (!authorizationStatus.equals("CREATED")) {
-                result.put("status", orderStatus(context, order));
-                return result;
+            switch (authorizationStatus) {
+                case "CREATED" -> {
+                    // open: capture it below
+                }
+                case "CAPTURED", "PARTIALLY_CAPTURED" -> {
+                    // an earlier run captured it: report that capture, never capture twice
+                    result.put(
+                            "captureId",
+                            Doc.requiredText(
+                                    context, requiredFirst(context, payments(context, order), "captures"), "id"));
+                    result.put("status", orderStatus(context, order));
+                    return result;
+                }
+                case "VOIDED", "EXPIRED", "DENIED" ->
+                    throw new PaymentsFailureException(
+                            PaymentsFailureException.Kind.PAYMENT_REJECTED,
+                            op.id() + ": the authorization of the order is " + authorizationStatus
+                                    + ", so it cannot be captured");
+                default -> {
+                    result.put("status", orderStatus(context, order));
+                    return result;
+                }
             }
         } else {
             requireApproved(op, status);
@@ -408,11 +428,14 @@ public final class PayPalApi implements PaymentApi {
                 Json.write(body),
                 true);
         Results.confirmed(result, context, "captureId", () -> Doc.requiredText(context, reply.body(), "id"));
-        Results.confirmed(result, context, "status", () -> switch (Doc.requiredText(context, reply.body(), "status")) {
-            case "COMPLETED" -> Status.PAID;
-            case "PENDING" -> Status.PENDING;
-            case "DECLINED", "FAILED" -> Status.FAILED;
-            default -> throw unknown(context, "capture");
+        Results.confirmed(result, context, "status", () -> {
+            String reported = Doc.requiredText(context, reply.body(), "status");
+            return switch (reported) {
+                case "COMPLETED" -> Status.PAID;
+                case "PENDING" -> Status.PENDING;
+                case "DECLINED", "FAILED" -> Status.FAILED;
+                default -> throw unknown(context, "capture", reported);
+            };
         });
         return result;
     }
@@ -482,7 +505,7 @@ public final class PayPalApi implements PaymentApi {
         p.rejectForProvider("paypal", "cancelUrl");
         String id = p.id("paymentId");
         String reference = p.requiredReference("reference");
-        Money.Amount amount = p.amount(true);
+        Money.Amount amount = p.amount(true, Money::paypalFractionDigits);
         String context = ctx(op);
         Map<String, Object> order = order(op, id);
         Map<String, Object> capture = first(context, payments(context, order), "captures");
@@ -503,6 +526,7 @@ public final class PayPalApi implements PaymentApi {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("amount", amount(amount));
         body.put("note_to_payer", reference);
+        body.put("custom_id", reference);
         Http.Reply reply = send(
                 op,
                 "POST",
@@ -514,11 +538,14 @@ public final class PayPalApi implements PaymentApi {
         result.put("provider", name());
         result.put("paymentId", id);
         Results.confirmed(result, context, "refundId", () -> Doc.requiredText(context, reply.body(), "id"));
-        Results.confirmed(result, context, "status", () -> switch (Doc.requiredText(context, reply.body(), "status")) {
-            case "COMPLETED" -> Status.REFUNDED;
-            case "PENDING" -> Status.PENDING;
-            case "FAILED", "CANCELLED" -> Status.REFUND_FAILED;
-            default -> throw unknown(context, "refund");
+        Results.confirmed(result, context, "status", () -> {
+            String reported = Doc.requiredText(context, reply.body(), "status");
+            return switch (reported) {
+                case "COMPLETED" -> Status.REFUNDED;
+                case "PENDING" -> Status.PENDING;
+                case "FAILED", "CANCELLED" -> Status.REFUND_FAILED;
+                default -> throw unknown(context, "refund", reported);
+            };
         });
         return result;
     }
@@ -621,20 +648,26 @@ public final class PayPalApi implements PaymentApi {
             String type = Doc.requiredText(context, event, "event_type");
             String status = switch (type) {
                 case "CHECKOUT.ORDER.APPROVED" -> Status.AUTHORIZED;
+                // the payer's approval was withdrawn: the order is open again and needs a new approval
+                case "CHECKOUT.PAYMENT-APPROVAL.REVERSED" -> Status.CREATED;
                 case "PAYMENT.CAPTURE.COMPLETED" -> Status.PAID;
                 case "PAYMENT.CAPTURE.PENDING" -> Status.PENDING;
-                case "PAYMENT.CAPTURE.DENIED" -> Status.FAILED;
-                case "PAYMENT.CAPTURE.REFUNDED" -> Status.REFUNDED;
+                case "PAYMENT.CAPTURE.DENIED", "PAYMENT.CAPTURE.DECLINED" -> Status.FAILED;
+                // reversed: the funds went back to the payer (a chargeback or a payer dispute), reported as refunded
+                case "PAYMENT.CAPTURE.REFUNDED", "PAYMENT.CAPTURE.REVERSED" -> Status.REFUNDED;
                 case "PAYMENT.AUTHORIZATION.VOIDED" -> Status.CANCELED;
                 default -> null;
             };
             if (status == null) {
+                LOG.debug(
+                        "PayPal notification of event type {} is not reported",
+                        Codes.identifier(type) == null ? "(not a short identifier)" : type);
                 return List.of();
             }
             Map<String, Object> resource = Doc.requiredObject(context, event, "resource");
             String reference;
             String paymentId;
-            if (type.equals("CHECKOUT.ORDER.APPROVED")) {
+            if (type.equals("CHECKOUT.ORDER.APPROVED") || type.equals("CHECKOUT.PAYMENT-APPROVAL.REVERSED")) {
                 paymentId = Doc.requiredText(context, resource, "id");
                 List<Map<String, Object>> units = Doc.requiredObjects(context, resource, "purchase_units");
                 reference = units.isEmpty() ? null : Doc.text(context, units.get(0), "reference_id");
@@ -647,6 +680,13 @@ public final class PayPalApi implements PaymentApi {
                     order = related == null ? null : Doc.text(context, related, "order_id");
                 }
                 paymentId = order != null ? order : Doc.requiredText(context, resource, "id");
+            }
+            if (reference != null && Codes.reference(reference) == null) {
+                LOG.warn(
+                        "PayPal notification of event type {}: the merchant reference is not a short printable"
+                                + " identifier; acknowledged and not correlated",
+                        type);
+                return List.of();
             }
             Map<String, String> extra = new LinkedHashMap<>();
             Map<String, Object> amount = Doc.object(context, resource, "amount");

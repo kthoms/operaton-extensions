@@ -162,7 +162,23 @@ class SharedEnginePluginTest {
         assertThatThrownBy(() -> handler.handle("adyen", Map.of(), body))
                 .isInstanceOf(PaymentsException.class)
                 .hasMessageContaining("process engine '" + name + "'")
-                .hasMessageContaining("connection 'adyen'")
-                .hasMessageContaining("closed");
+                .hasMessageContaining("closed")
+                .satisfies(e -> assertThat(e.getMessage()).doesNotContain("adyen"));
+    }
+
+    @Test
+    void aReadyRegistryTogetherWithConnectionsOrADefaultOnThePluginStopsTheEngineStart() {
+        PaymentsPlugin withConnections = new PaymentsPlugin(PaymentsTestSupport.registry());
+        withConnections.setConnections(PaymentsTestSupport.connections());
+        assertThatThrownBy(() -> PaymentsTestSupport.engine(withConnections))
+                .hasStackTraceContaining("ready registry and also setConnections or setDefaultConnection");
+
+        PaymentsPlugin withDefault = new PaymentsPlugin(PaymentsTestSupport.registry());
+        withDefault.setDefaultConnection("mollie");
+        assertThatThrownBy(() -> PaymentsTestSupport.engine(withDefault))
+                .hasStackTraceContaining("ready registry and also setConnections or setDefaultConnection");
+
+        ProcessEngine engine = PaymentsTestSupport.engine(new PaymentsPlugin(PaymentsTestSupport.registry()));
+        engine.close();
     }
 }

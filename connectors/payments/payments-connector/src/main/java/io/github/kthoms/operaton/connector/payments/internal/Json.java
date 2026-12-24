@@ -23,6 +23,7 @@ public final class Json {
 
     private static final int MAX_DEPTH = 64;
     private static final int MAX_SCALE = 1000;
+    private static final int MAX_NUMBER_LENGTH = 1000;
 
     private Json() {}
 
@@ -202,6 +203,10 @@ public final class Json {
                 skipWhitespace();
                 expect(':');
                 skipWhitespace();
+                if (map.containsKey(key)) {
+                    // a second value for a key is ambiguous (readers differ on which one counts): refuse the document
+                    throw error("duplicate object key");
+                }
                 map.put(key, value(depth + 1));
                 skipWhitespace();
                 char next = peek();
@@ -305,6 +310,10 @@ public final class Json {
                 } else {
                     break;
                 }
+            }
+            if (pos - start > MAX_NUMBER_LENGTH) {
+                pos = start;
+                throw error("number longer than " + MAX_NUMBER_LENGTH + " characters");
             }
             String number = text.substring(start, pos);
             try {

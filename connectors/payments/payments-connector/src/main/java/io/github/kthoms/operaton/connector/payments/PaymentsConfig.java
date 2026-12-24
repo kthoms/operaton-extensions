@@ -53,6 +53,15 @@ public class PaymentsConfig {
     /** The default process variable a notification's merchant reference is matched against. */
     public static final String DEFAULT_CORRELATION_VARIABLE = "paymentReference";
 
+    /** Largest {@code connect-timeout}. */
+    public static final Duration MAX_CONNECT_TIMEOUT = Duration.ofMinutes(1);
+
+    /** Largest {@code retry-delay}. */
+    public static final Duration MAX_RETRY_DELAY = Duration.ofMinutes(1);
+
+    /** Largest {@code max-retry-wait}. */
+    public static final Duration MAX_RETRY_WAIT = Duration.ofMinutes(5);
+
     /** Largest accepted {@code max-response-bytes}: 64 MiB. */
     public static final long MAX_RESPONSE_BYTES_LIMIT = 64L * 1024 * 1024;
 
@@ -427,6 +436,10 @@ public class PaymentsConfig {
                         && !HEX_KEY.matcher(hmacKey).matches()) {
                     throw new PaymentsException(where + "hmac-key must be a hexadecimal string of 16 to 128 bytes");
                 }
+                if (environment == Environment.TEST && notBlank(adyenUrlPrefix)) {
+                    throw new PaymentsException(where + "adyen-url-prefix is only used in the LIVE environment;"
+                            + " remove it for TEST (a key and prefix of different environments must not be mixed)");
+                }
                 forbid(where, "adyen", "client-id", clientId, "client-secret", clientSecret, "webhook-id", webhookId);
                 forbid(where, "adyen", "notification-url", notificationUrl);
             }
@@ -468,6 +481,14 @@ public class PaymentsConfig {
         positive(where, "request-timeout", requestTimeout);
         positive(where, "retry-delay", retryDelay);
         positive(where, "max-retry-wait", maxRetryWait);
+        atMost(where, "connect-timeout", connectTimeout, MAX_CONNECT_TIMEOUT);
+        atMost(where, "retry-delay", retryDelay, MAX_RETRY_DELAY);
+        atMost(where, "max-retry-wait", maxRetryWait, MAX_RETRY_WAIT);
+        if (retryDelay.compareTo(maxRetryWait) > 0) {
+            throw new PaymentsException(where + "retry-delay must not exceed max-retry-wait: the first back-off would"
+                    + " always be refused, so no retry would ever happen; retry-delay was " + retryDelay
+                    + ", max-retry-wait " + maxRetryWait);
+        }
         if (maxCallDuration == null || maxCallDuration.compareTo(requestTimeout) < 0) {
             throw new PaymentsException(
                     where + "max-call-duration must be at least request-timeout, was " + maxCallDuration);
@@ -631,6 +652,12 @@ public class PaymentsConfig {
             // the value is not quoted
             throw new PaymentsException(
                     where + property + " must be 1 to 512 printable ASCII characters without whitespace");
+        }
+    }
+
+    private static void atMost(String where, String property, Duration value, Duration limit) {
+        if (value.compareTo(limit) > 0) {
+            throw new PaymentsException(where + property + " must not exceed " + limit + ", was " + value);
         }
     }
 

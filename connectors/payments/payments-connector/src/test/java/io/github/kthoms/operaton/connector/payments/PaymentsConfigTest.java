@@ -282,4 +282,112 @@ class PaymentsConfigTest {
             logger.detachAppender(appender);
         }
     }
+
+    @Test
+    void connectTimeoutRetryDelayAndMaxRetryWaitHaveUpperBoundsAcceptedAtTheBoundAndRefusedOneMillisecondAbove() {
+        for (Object[] row : new Object[][] {
+            {"connect-timeout", PaymentsConfig.MAX_CONNECT_TIMEOUT, (Consumer<PaymentsConfig>) c -> {}},
+            {
+                "retry-delay",
+                PaymentsConfig.MAX_RETRY_DELAY,
+                (Consumer<PaymentsConfig>) c -> c.setMaxRetryWait(Duration.ofMinutes(5))
+            },
+            {"max-retry-wait", PaymentsConfig.MAX_RETRY_WAIT, (Consumer<PaymentsConfig>) c -> {}},
+        }) {
+            String property = (String) row[0];
+            Duration bound = (Duration) row[1];
+            @SuppressWarnings("unchecked")
+            Consumer<PaymentsConfig> prepare = (Consumer<PaymentsConfig>) row[2];
+            for (Duration value : new Duration[] {bound, bound.plusMillis(1)}) {
+                PaymentsConfig config = PaymentsTestSupport.mollie();
+                prepare.accept(config);
+                switch (property) {
+                    case "connect-timeout" -> config.setConnectTimeout(value);
+                    case "retry-delay" -> config.setRetryDelay(value);
+                    default -> config.setMaxRetryWait(value);
+                }
+                if (value.equals(bound)) {
+                    assertThatCode(() -> config.validate("c")).doesNotThrowAnyException();
+                } else {
+                    refused(config, property + " must not exceed " + bound);
+                }
+            }
+        }
+    }
+
+    @Test
+    void aRetryDelayAboveMaxRetryWaitIsRefusedAndEqualIsAccepted() {
+        PaymentsConfig config = PaymentsTestSupport.mollie();
+        config.setMaxRetryWait(Duration.ofSeconds(5));
+        config.setRetryDelay(Duration.ofSeconds(5));
+        assertThatCode(() -> config.validate("c")).doesNotThrowAnyException();
+
+        config.setRetryDelay(Duration.ofSeconds(5).plusMillis(1));
+
+        refused(config, "retry-delay must not exceed max-retry-wait");
+    }
+
+    @Test
+    void anAdyenUrlPrefixInTheTestEnvironmentIsRefusedAndInLiveAccepted() {
+        PaymentsConfig test = PaymentsTestSupport.adyen();
+        test.setTestBaseUrl(null);
+        test.setAdyenUrlPrefix("1797a841fbb37ca7");
+        refused(test, "adyen-url-prefix is only used in the LIVE environment");
+
+        PaymentsConfig live = PaymentsTestSupport.adyen();
+        live.setTestBaseUrl(null);
+        live.setEnvironment(PaymentsConfig.Environment.LIVE);
+        live.setAdyenUrlPrefix("1797a841fbb37ca7");
+        assertThatCode(() -> live.validate("c")).doesNotThrowAnyException();
+    }
+
+    static Stream<Arguments> hosts() {
+        return Stream.of(
+                Arguments.of("adyen", PaymentsConfig.Environment.TEST, "https://checkout-test.adyen.com/v71"),
+                Arguments.of(
+                        "adyen",
+                        PaymentsConfig.Environment.LIVE,
+                        "https://1797a841fbb37ca7-checkout-live.adyenpayments.com/checkout/v71"),
+                Arguments.of("mollie", PaymentsConfig.Environment.TEST, "https://api.mollie.com/v2"),
+                Arguments.of("mollie", PaymentsConfig.Environment.LIVE, "https://api.mollie.com/v2"),
+                Arguments.of("paypal", PaymentsConfig.Environment.TEST, "https://api-m.sandbox.paypal.com"),
+                Arguments.of("paypal", PaymentsConfig.Environment.LIVE, "https://api-m.paypal.com"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("hosts")
+    void theBaseUriIsTheProvidersFixedHostForEveryEnvironment(
+            String provider, PaymentsConfig.Environment environment, String expected) {
+        PaymentsConfig config = switch (provider) {
+            case "adyen" -> PaymentsTestSupport.adyen();
+            case "mollie" -> PaymentsTestSupport.mollie();
+            default -> PaymentsTestSupport.paypal();
+        };
+        config.setTestBaseUrl(null);
+        config.setEnvironment(environment);
+        if (provider.equals("adyen") && environment == PaymentsConfig.Environment.LIVE) {
+            config.setAdyenUrlPrefix("1797a841fbb37ca7");
+        }
+        if (provider.equals("mollie") && environment == PaymentsConfig.Environment.LIVE) {
+            config.setApiKey("live_throwawaymolliekey0123456789");
+        }
+
+        config.validate("c");
+
+        assertThat(config.baseUri("c: ")).hasToString(expected);
+    }
+
+    @Test
+    void theConfigOfAClientIsACopyAndChangingItChangesNothing() {
+        PaymentsRegistry registry = new PaymentsRegistry(Map.of("mollie", PaymentsTestSupport.mollie()), null);
+        PaymentsClient client = registry.connection("mollie");
+
+        PaymentsConfig copy = client.config();
+        copy.setApiKey("test_changed0123456789");
+        copy.setMaxRetries(9);
+
+        assertThat(client.config().getApiKey()).isEqualTo(PaymentsTestSupport.MOLLIE_KEY);
+        assertThat(client.config().getMaxRetries()).isEqualTo(1);
+        assertThat(client.config()).isNotSameAs(client.config());
+    }
 }

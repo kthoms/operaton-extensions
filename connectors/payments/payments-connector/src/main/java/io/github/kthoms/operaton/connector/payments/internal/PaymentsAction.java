@@ -116,7 +116,7 @@ public enum PaymentsAction {
         } catch (PaymentsFailureException e) {
             throw map(bpmnErrorOn, e.kind(), e);
         } catch (PaymentsApiException e) {
-            if (rejection(e.httpStatus())) {
+            if (rejection(e)) {
                 throw map(bpmnErrorOn, Kind.PAYMENT_REJECTED, e);
             }
             throw e;
@@ -137,9 +137,21 @@ public enum PaymentsAction {
         return result;
     }
 
-    /** HTTP statuses of an answer that says the provider refuses this operation on this payment. */
-    private static boolean rejection(int status) {
-        return status == 400 || status == 402 || status == 404 || status == 409 || status == 422;
+    /** Provider error codes of an HTTP 400 that report a declined payment instead of a malformed request. */
+    private static final Set<String> DECLINES =
+            Set.of("INSTRUMENT_DECLINED", "TRANSACTION_REFUSED", "PAYER_CANNOT_PAY");
+
+    /**
+     * Whether the answer says that the provider refuses this operation on this payment: 402, 404 and 422 always; a 400
+     * only when the provider names a payment decline (it is otherwise a malformed request of ours, which an incident
+     * reports); never a 409, a conflict that a retry may resolve.
+     */
+    private static boolean rejection(PaymentsApiException e) {
+        int status = e.httpStatus();
+        if (status == 400) {
+            return e.errorType() != null && DECLINES.contains(e.errorType());
+        }
+        return status == 402 || status == 404 || status == 422;
     }
 
     private static RuntimeException map(Set<Kind> bpmnErrorOn, Kind kind, PaymentsException cause) {

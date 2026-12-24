@@ -7,6 +7,7 @@ package io.github.kthoms.operaton.connector.payments.internal;
 import io.github.kthoms.operaton.connector.payments.PaymentsException;
 import java.math.BigDecimal;
 import java.util.Currency;
+import java.util.function.BiFunction;
 import java.util.regex.Pattern;
 
 /**
@@ -66,7 +67,17 @@ public final class Money {
      *     decimal number with at most the currency's number of decimals
      */
     public static Amount parse(String context, String amount, String currency) {
-        int digits = fractionDigits(context, currency);
+        return parse(context, amount, currency, Money::fractionDigits);
+    }
+
+    /**
+     * As {@link #parse(String, String, String)} with the provider's own number of decimals for the currency.
+     *
+     * @param decimals the provider's decimals of a currency, for example {@link #paypalFractionDigits}
+     */
+    public static Amount parse(
+            String context, String amount, String currency, BiFunction<String, String, Integer> decimals) {
+        int digits = decimals.apply(context, currency);
         if (amount == null || amount.isBlank()) {
             throw new PaymentsException(context + ": parameter 'amount' is required");
         }
@@ -150,6 +161,18 @@ public final class Money {
         return switch (currency) {
             case "CLP", "ISK" -> 2;
             case "CVE", "IDR" -> 0;
+            default -> iso;
+        };
+    }
+
+    /**
+     * The number of decimals PayPal accepts for the currency: the ISO 4217 number except for HUF, TWD and JPY, which
+     * PayPal takes without decimals (https://developer.paypal.com/api/rest/reference/currency-codes/).
+     */
+    public static int paypalFractionDigits(String context, String currency) {
+        int iso = fractionDigits(context, currency);
+        return switch (currency) {
+            case "HUF", "TWD", "JPY" -> 0;
             default -> iso;
         };
     }

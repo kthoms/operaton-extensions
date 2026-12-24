@@ -6,12 +6,15 @@ package io.github.kthoms.operaton.connector.payments.internal;
 
 import io.github.kthoms.operaton.connector.payments.PaymentsConfig;
 import io.github.kthoms.operaton.connector.payments.PaymentsException;
+import java.math.BigDecimal;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Mollie Payments API v2 (https://docs.mollie.com/reference): {@code POST /payments}, {@code GET /payments/{id}},
@@ -24,6 +27,8 @@ import java.util.regex.Pattern;
  * <p>Thread-safe: holds only immutable values.
  */
 public final class MollieApi implements PaymentApi {
+
+    private static final Logger LOG = LoggerFactory.getLogger(MollieApi.class);
 
     private static final Pattern PAYMENT_ID = Pattern.compile("tr_[A-Za-z0-9]{1,64}");
 
@@ -63,7 +68,7 @@ public final class MollieApi implements PaymentApi {
         Money.Amount amount = p.amount(true);
         String returnUrl = p.returnUrl("returnUrl", config.getAllowedReturnUrls());
         String description = p.description("description");
-        String mode = captureMode(p);
+        String mode = captureMode(op);
         String key = Idempotency.key(
                 p.idempotencyKey("idempotencyKey"),
                 op.id(),
@@ -102,15 +107,16 @@ public final class MollieApi implements PaymentApi {
         return result;
     }
 
-    private static String captureMode(Params p) {
-        String mode = p.string("captureMode");
+    private static String captureMode(Op op) {
+        String mode = op.params().string("captureMode");
         if (mode == null || mode.equals("automatic")) {
             return "automatic";
         }
         if (mode.equals("manual")) {
             return "manual";
         }
-        throw new PaymentsException("captureMode must be automatic or manual");
+        throw new PaymentsException(op.id() + " on connection '" + op.connection()
+                + "': parameter 'captureMode' must be automatic or manual, was " + Codes.quoted(mode));
     }
 
     @Override
@@ -122,7 +128,7 @@ public final class MollieApi implements PaymentApi {
         Map<String, Object> result = Results.map();
         result.put("provider", name());
         result.put("paymentId", id);
-        result.put("status", paymentStatus(context, body));
+        result.put("status", withRefunds(context, body, paymentStatus(context, body)));
         String providerStatus = Codes.identifier(Doc.requiredText(context, body, "status"));
         if (providerStatus != null) {
             result.put("providerStatus", providerStatus);
@@ -152,6 +158,24 @@ public final class MollieApi implements PaymentApi {
         return metadata == null ? null : Doc.text(context, metadata, "reference");
     }
 
+    /**
+     * A paid payment whose whole amount was refunded is {@code REFUNDED} (Mollie keeps the status {@code paid} and
+     * reports {@code amountRefunded}); a partial refund leaves it {@code PAID}.
+     */
+    private static String withRefunds(String context, Map<String, Object> payment, String status) {
+        if (!Status.PAID.equals(status)) {
+            return status;
+        }
+        Map<String, Object> amount = Doc.object(context, payment, "amount");
+        Map<String, Object> refunded = Doc.object(context, payment, "amountRefunded");
+        if (amount == null || refunded == null) {
+            return status;
+        }
+        BigDecimal total = new BigDecimal(Money.plain(context, Doc.requiredText(context, amount, "value")));
+        BigDecimal back = new BigDecimal(Money.plain(context, Doc.requiredText(context, refunded, "value")));
+        return back.signum() > 0 && back.compareTo(total) >= 0 ? Status.REFUNDED : status;
+    }
+
     private static String paymentStatus(String context, Map<String, Object> body) {
         String status = Doc.requiredText(context, body, "status");
         return switch (status) {
@@ -164,7 +188,7 @@ public final class MollieApi implements PaymentApi {
             case "failed" -> Status.FAILED;
             default ->
                 throw new PaymentsException(context + ": the provider reported a payment status this connector"
-                        + " does not know (" + (Codes.identifier(status) == null ? "unprintable" : status) + ")");
+                        + " does not know (" + Codes.quoted(status) + ")");
         };
     }
 
@@ -210,7 +234,9 @@ public final class MollieApi implements PaymentApi {
                 case "succeeded" -> Status.PAID;
                 case "pending" -> Status.PENDING;
                 case "failed" -> Status.FAILED;
-                default -> throw new PaymentsException("unknown capture status");
+                default ->
+                    throw new PaymentsException(context + ": the provider reported a capture status this connector"
+                            + " does not know (" + Codes.quoted(status) + ")");
             };
         });
         return result;
@@ -277,7 +303,9 @@ public final class MollieApi implements PaymentApi {
                 case "queued", "pending", "processing" -> Status.PENDING;
                 case "refunded" -> Status.REFUNDED;
                 case "failed", "canceled" -> Status.REFUND_FAILED;
-                default -> throw new PaymentsException("unknown refund status");
+                default ->
+                    throw new PaymentsException(context + ": the provider reported a refund status this connector"
+                            + " does not know (" + Codes.quoted(status) + ")");
             };
         });
         return result;
@@ -303,9 +331,16 @@ public final class MollieApi implements PaymentApi {
         String context = "Mollie notification for " + id;
         Map<String, Object> payment = reply.body();
         try {
-            String status = paymentStatus(context, payment);
+            String status = withRefunds(context, payment, paymentStatus(context, payment));
             String reference = reference(context, payment);
             if (reference == null) {
+                return List.of();
+            }
+            if (Codes.reference(reference) == null) {
+                LOG.warn(
+                        "Mollie notification for {}: the merchant reference of the payment is not a short printable"
+                                + " identifier; acknowledged and not correlated",
+                        id);
                 return List.of();
             }
             Map<String, String> extra = new LinkedHashMap<>();
@@ -324,7 +359,7 @@ public final class MollieApi implements PaymentApi {
             return List.of(new PaymentEvent(
                     id + ":" + providerStatus + ":" + refundedValue,
                     id,
-                    Codes.reference(reference) == null ? failReference() : reference,
+                    reference,
                     status,
                     Codes.identifier(providerStatus) == null ? failReference() : providerStatus,
                     extra));
