@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**29 plugins · 74 connectors · 11 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
+**29 plugins · 76 connectors · 11 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -104,6 +104,7 @@ yet shows its status, "Incubating".
 | [Open Banking connector](connectors/open-banking/README.md) | Reads bank accounts, balances and transactions through the PSD2 aggregators GoCardless Bank Account Data and Tink from BPMN processes, with the end user consent flow as a user task. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [OpenSearch connector](connectors/opensearch/README.md) | Index, get, update, delete, search and bulk-index documents in OpenSearch from BPMN service tasks, with query results mapped to process variables. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 | [PagerDuty connector](connectors/pagerduty/README.md) | Triggers, acknowledges and resolves PagerDuty incidents and sends change events from BPMN processes through the PagerDuty Events API v2. | 2.0, 2.1, 2.2 | Incubating |
+| [Payments connector](connectors/payments/README.md) | Creates, reads, captures, cancels and refunds payments at Adyen, Mollie and PayPal from BPMN processes behind one provider-neutral model, and correlates their signed payment notifications back to the process. | 2.0, 2.1, 2.2 | Incubating |
 | [PDF connector](connectors/pdf/README.md) | Generate PDF documents from templates and process variables, extract text from PDFs and merge PDFs in service tasks. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Push notifications connector](connectors/push-notifications/README.md) | Sends mobile push notifications through Firebase Cloud Messaging and the Apple Push Notification service from BPMN and returns the tokens a provider reports as invalid to the process. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Redis connector](connectors/redis/README.md) | Use Redis from Operaton processes: key/value, hash, list, pub/sub, stream and distributed lock operations in service tasks, and start processes or correlate messages from Redis Streams. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
@@ -120,6 +121,7 @@ yet shows its status, "Incubating".
 | [Telegram connector](connectors/telegram/README.md) | Sends Telegram messages, files and inline keyboards from BPMN and starts processes or correlates messages from bot updates (long polling or webhook). | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 | [Twilio connector](connectors/twilio/README.md) | Sends SMS, MMS and WhatsApp messages, runs Verify one-time-code checks and fetches message status through the Twilio REST API from BPMN service tasks. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 | [Vector Store connector](connectors/vector-store/README.md) | Ingests documents into a vector store and retrieves the most similar chunks from BPMN service tasks - chunking, embedding, similarity search with metadata filter and delete by document - on pgvector or in memory, built on LangChain4j. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
+| [WebDAV Connector](connectors/webdav/README.md) | Uploads, downloads, lists, moves, copies and deletes files on WebDAV servers from BPMN processes and starts processes from files that arrive in a folder. | 2.0, 2.1, 2.2 | Incubating |
 | [Webhook connector](connectors/webhook/README.md) | Starts Operaton processes and correlates messages from signed inbound HTTP webhooks (GitHub, Stripe and any other sender), with HMAC and token verification and idempotent delivery. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [WhatsApp Business connector](connectors/whatsapp-business/README.md) | Sends WhatsApp Business template and text messages from BPMN and correlates customer replies and delivery status updates from the Meta webhook to waiting process instances. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Zendesk connector](connectors/zendesk/README.md) | Creates, reads, updates and searches Zendesk tickets and adds public or internal comments from BPMN processes. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |

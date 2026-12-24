@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_webdav-roundtrip" targetNamespace="http://operaton.org/extensions/webdav/test">
+  <bpmn:process id="webdav-roundtrip" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="mkcol" name="mkcol">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="path">${dir}/in</operaton:inputParameter>
+            <operaton:outputParameter name="mkcolCreated">${created}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>webdav-mkcol</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="put" name="put">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="path">${dir}/in/${name}</operaton:inputParameter>
+            <operaton:inputParameter name="content">${document}</operaton:inputParameter>
+            <operaton:outputParameter name="putSize">${size}</operaton:outputParameter>
+            <operaton:outputParameter name="putCreated">${created}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>webdav-put</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="list" name="list">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="path">${dir}/in</operaton:inputParameter>
+            <operaton:inputParameter name="glob">*.csv</operaton:inputParameter>
+            <operaton:outputParameter name="count">${count}</operaton:outputParameter>
+            <operaton:outputParameter name="namesJson">${namesJson}</operaton:outputParameter>
+            <operaton:outputParameter name="entriesJson">${entriesJson}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>webdav-list</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="get" name="get">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="path">${dir}/in/${name}</operaton:inputParameter>
+            <operaton:outputParameter name="downloaded">${download.fileValue}</operaton:outputParameter>
+            <operaton:outputParameter name="text">${download.text}</operaton:outputParameter>
+            <operaton:outputParameter name="getSize">${size}</operaton:outputParameter>
+            <operaton:outputParameter name="contentType">${download.contentType}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>webdav-get</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="copy" name="copy">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="source">${dir}/in/${name}</operaton:inputParameter>
+            <operaton:inputParameter name="target">${dir}/copy/${name}</operaton:inputParameter>
+            <operaton:inputParameter name="createParents">true</operaton:inputParameter>
+            <operaton:outputParameter name="copyCreated">${created}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>webdav-copy</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="move" name="move">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="source">${dir}/in/${name}</operaton:inputParameter>
+            <operaton:inputParameter name="target">${dir}/archive/${name}</operaton:inputParameter>
+            <operaton:inputParameter name="createParents">true</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>webdav-move</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="delete" name="delete">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="path">${dir}/archive/${name}</operaton:inputParameter>
+            <operaton:outputParameter name="deleted">${deleted}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>webdav-delete</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="mkcol"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="mkcol" targetRef="put"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="put" targetRef="list"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="list" targetRef="get"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="get" targetRef="copy"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="copy" targetRef="move"/>
+    <bpmn:sequenceFlow id="f6" sourceRef="move" targetRef="delete"/>
+    <bpmn:sequenceFlow id="f7" sourceRef="delete" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

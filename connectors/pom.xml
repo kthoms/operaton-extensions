@@ -93,6 +93,8 @@
     <module>git</module>
     <module>ftp</module>
     <module>neo4j</module>
+    <module>webdav</module>
+    <module>payments</module>
     <module>cassandra</module>
     <!-- extensions:end -->
   </modules>
