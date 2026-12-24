@@ -37,8 +37,6 @@ public class ConfluenceInstanceConfig {
     private Duration connectTimeout = Duration.ofSeconds(10);
     private Duration requestTimeout = Duration.ofSeconds(30);
     private Duration maxCallDuration = Duration.ofMinutes(3);
-    private boolean maxCallDurationSet;
-    private Duration operationTimeoutAlias;
     private int maxRetries = DEFAULT_MAX_RETRIES;
     private Duration maxRetryWait = Duration.ofSeconds(30);
     private Duration retryDelay = Duration.ofSeconds(1);
@@ -115,33 +113,17 @@ public class ConfluenceInstanceConfig {
     }
 
     /**
-     * The longest one connector operation may take across everything it does (a transition makes two calls, a
+     * The longest one connector operation may take across everything it does (an update makes two calls, a
      * search one per page, each with its retries and waits); the operation fails when it expires, and no retry
      * starts when it could not finish inside it. At least {@code request-timeout}; default 3 minutes, at most 4:
      * below the engine's default job lock time (5 minutes), so a job does not run twice.
      */
     public Duration getMaxCallDuration() {
-        return operationTimeoutAlias != null && !maxCallDurationSet ? operationTimeoutAlias : maxCallDuration;
+        return maxCallDuration;
     }
 
     public void setMaxCallDuration(Duration maxCallDuration) {
         this.maxCallDuration = maxCallDuration;
-        this.maxCallDurationSet = true;
-    }
-
-    /** @deprecated the former name of {@code max-call-duration}; use {@link #getMaxCallDuration()} */
-    @Deprecated
-    public Duration getOperationTimeout() {
-        return getMaxCallDuration();
-    }
-
-    /**
-     * @deprecated the former name of {@code max-call-duration}; still honoured (a warning names the instance at
-     *     startup), but setting both names fails the startup.
-     */
-    @Deprecated
-    public void setOperationTimeout(Duration operationTimeout) {
-        this.operationTimeoutAlias = operationTimeout;
     }
 
     /** How often an HTTP 429 answer is retried before the call fails; default 3, {@code 0} disables retries. */
@@ -190,8 +172,6 @@ public class ConfluenceInstanceConfig {
         copy.connectTimeout = connectTimeout;
         copy.requestTimeout = requestTimeout;
         copy.maxCallDuration = maxCallDuration;
-        copy.maxCallDurationSet = maxCallDurationSet;
-        copy.operationTimeoutAlias = operationTimeoutAlias;
         copy.maxRetries = maxRetries;
         copy.maxRetryWait = maxRetryWait;
         copy.retryDelay = retryDelay;
@@ -229,17 +209,6 @@ public class ConfluenceInstanceConfig {
         }
         checkBounded(where, "connect-timeout", connectTimeout, true);
         checkBounded(where, "request-timeout", requestTimeout, true);
-        if (operationTimeoutAlias != null) {
-            if (maxCallDurationSet) {
-                throw new ConfluenceException(
-                        where + "both operation-timeout (the former name) and max-call-duration are"
-                                + " set; remove operation-timeout");
-            }
-            LOG.warn(
-                    "Confluence instance '{}': operation-timeout is deprecated, it was renamed max-call-duration;"
-                            + " its value is used as max-call-duration",
-                    name);
-        }
         Duration effective = getMaxCallDuration();
         checkBounded(where, "max-call-duration", effective, true);
         if (effective.compareTo(requestTimeout) < 0) {

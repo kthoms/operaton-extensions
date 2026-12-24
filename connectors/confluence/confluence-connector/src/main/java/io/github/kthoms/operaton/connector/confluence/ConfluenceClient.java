@@ -65,7 +65,7 @@ public final class ConfluenceClient {
     }
 
     /**
-     * A view of this client for one operation: all calls made through it (a transition makes two,
+     * A view of this client for one operation: all calls made through it (an update makes two,
      * a search one per page) share one deadline of {@code max-call-duration}, and the operation
      * fails when it expires. A client that was not made by this method treats every call as an
      * operation of its own.
@@ -144,6 +144,31 @@ public final class ConfluenceClient {
         return call("GET", resource, path, query, null);
     }
 
+    /**
+     * GET of a link a previous answer gave ({@code _links.next} of a Cloud search: a cursor), never a URL: the link is
+     * a path relative to the web root ({@code /wiki} on Cloud), it must be {@link #isWebPath a path below the web
+     * root} that is {@code prefix} or starts with {@code prefix} and {@code ?}, and the host is always the
+     * configured base URL.
+     *
+     * @param prefix the REST path the link must address, for example {@code /rest/api/content/search}
+     * @throws ConfluenceException when the link is not such a path; the link itself is not echoed
+     */
+    public ConfluenceResult getLink(String resource, String link, String prefix) {
+        boolean addresses = link != null && (link.equals(prefix) || link.startsWith(prefix + "?"));
+        if (!addresses || !isWebPath(link) || link.contains("/../") || link.contains("#")) {
+            throw new ConfluenceException("Confluence instance '" + name + "' answered a next link for " + resource
+                    + " that is not a path of " + prefix + " below the web root; it is not followed");
+        }
+        URI uri;
+        try {
+            uri = URI.create(baseUrl + deployment.webPath() + link);
+        } catch (IllegalArgumentException e) {
+            throw new ConfluenceException("Confluence instance '" + name + "' answered a next link for " + resource
+                    + " that is not a valid URI path; it is not followed");
+        }
+        return exchange("GET", resource, uri, null, "application/json; charset=utf-8", false);
+    }
+
     /** POST of a JSON body; see {@link #get} for the parameters and failures. */
     public ConfluenceResult post(String resource, String path, Map<String, Object> body) {
         return call("POST", resource, path, Map.of(), body);
@@ -203,9 +228,14 @@ public final class ConfluenceClient {
                     .append(Uris.query(parameter.getValue()));
             separator = '&';
         }
+        return exchange(method, resource, URI.create(url.toString()), body, contentType, noCheck);
+    }
+
+    private ConfluenceResult exchange(
+            String method, String resource, URI uri, byte[] body, String contentType, boolean noCheck) {
         ConfluenceResult result = transport.execute(
                 method,
-                URI.create(url.toString()),
+                uri,
                 body,
                 contentType,
                 noCheck,

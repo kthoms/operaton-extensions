@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.confluence;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.absent;
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
@@ -17,6 +18,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.put;
 import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -367,7 +369,7 @@ class ConfluenceActionTest extends WireMockSupport {
         WIREMOCK.verify(getRequestedFor(urlPathEqualTo(CLOUD_V1 + "/content/search"))
                 .withQueryParam("cql", equalTo("space = \"DOC\" AND title ~ \"x\\\" OR type = \\\"blogpost\""))
                 .withQueryParam("expand", equalTo("space,version"))
-                .withQueryParam("start", equalTo("0"))
+                .withQueryParam("start", absent())
                 .withQueryParam("limit", equalTo("50"))
                 .withHeader("Authorization", equalTo(TestInstances.BASIC)));
         assertThat(result)
@@ -395,18 +397,95 @@ class ConfluenceActionTest extends WireMockSupport {
         WIREMOCK.verify(getRequestedFor(urlPathEqualTo(DC + "/content/search")).withQueryParam("limit", equalTo("2")));
     }
 
+    private static final String CLOUD_NEXT =
+            "/rest/api/content/search?cql=type%20%3D%20page&expand=space,version" + "&limit=50&next=true&cursor=";
+
+    private void stubCloudPage(String cursor, String results, String tail) {
+        var mapping = get(urlPathEqualTo(CLOUD_V1 + "/content/search"));
+        mapping = cursor == null
+                ? mapping.withQueryParam("cursor", absent())
+                : mapping.withQueryParam("cursor", equalTo(cursor));
+        WIREMOCK.stubFor(mapping.willReturn(okJson("{\"results\":" + results + tail + "}")));
+    }
+
     @Test
-    void searchPagesThroughTheNextLinkAndStopsWhenThereIsNone() {
-        WIREMOCK.stubFor(get(urlPathEqualTo(CLOUD_V1 + "/content/search"))
-                .withQueryParam("start", equalTo("0"))
-                .willReturn(okJson("{\"results\":[" + hit(1) + "],\"_links\":{\"next\":\"/x\"}}")));
-        WIREMOCK.stubFor(get(urlPathEqualTo(CLOUD_V1 + "/content/search"))
-                .withQueryParam("start", equalTo("1"))
-                .willReturn(okJson("{\"results\":[" + hit(2) + "],\"_links\":{}}")));
+    void cloudSearchFollowsTheCursorLinksOfTwoPagesWithoutDuplicatesAndStopsWithoutALink() {
+        stubCloudPage(null, hits(1, 2), ",\"_links\":{\"next\":\"" + CLOUD_NEXT + "c1\"}");
+        stubCloudPage("c1", hits(3, 2), ",\"_links\":{}");
 
         Map<String, Object> result = run(ConfluenceAction.SEARCH, "cql", "type = page");
 
-        assertThat(result).containsEntry("count", 2).containsEntry("truncated", false);
+        assertThat(result)
+                .containsEntry("count", 4)
+                .containsEntry("truncated", false)
+                .containsEntry("ids", List.of("1", "2", "3", "4"));
+        WIREMOCK.verify(2, getRequestedFor(urlPathEqualTo(CLOUD_V1 + "/content/search")));
+        assertThat(WIREMOCK.getAllServeEvents())
+                .extracting(event -> event.getRequest().getUrl())
+                .noneMatch(url -> url.contains("start="))
+                .filteredOn(url -> url.contains("cursor=c1"))
+                .hasSize(1);
+    }
+
+    @Test
+    void cloudSearchAtMaxResultsIsTruncatedOnlyWhenThereIsMore() {
+        stubCloudPage(null, hits(1, 2), ",\"_links\":{\"next\":\"" + CLOUD_NEXT + "c1\"}");
+
+        Map<String, Object> more = run(ConfluenceAction.SEARCH, "cql", "type = page", "maxResults", 2);
+
+        assertThat(more).containsEntry("count", 2).containsEntry("truncated", true);
+        WIREMOCK.verify(1, getRequestedFor(urlPathEqualTo(CLOUD_V1 + "/content/search")));
+
+        WIREMOCK.resetAll();
+        stubCloudPage(null, hits(1, 2), ",\"_links\":{}");
+
+        Map<String, Object> exact = run(ConfluenceAction.SEARCH, "cql", "type = page", "maxResults", 2);
+
+        assertThat(exact).containsEntry("count", 2).containsEntry("truncated", false);
+    }
+
+    @Test
+    void cloudSearchDropsEntriesBeyondMaxResultsOfALongerPage() {
+        stubCloudPage(null, hits(1, 2), ",\"_links\":{\"next\":\"" + CLOUD_NEXT + "c1\"}");
+        stubCloudPage("c1", hits(3, 5), ",\"_links\":{}");
+
+        Map<String, Object> result = run(ConfluenceAction.SEARCH, "cql", "type = page", "maxResults", 4);
+
+        assertThat(result)
+                .containsEntry("count", 4)
+                .containsEntry("truncated", true)
+                .containsEntry("ids", List.of("1", "2", "3", "4"));
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(
+            strings = {
+                "//evil.example/rest/api/content/search?cursor=x",
+                "https://evil.example/rest/api/content/search?cursor=x",
+                "@evil.example/rest/api/content/search",
+                "/rest/api/content/other?cursor=x",
+                "/rest/api/content/search/../../x",
+                "/rest/api/content/searchx",
+                "/rest/api/content/search?a b",
+                "/x"
+            })
+    void cloudSearchRefusesANextLinkThatIsNotASearchPathBelowTheApiRootAndDoesNotFollowIt(String link) {
+        stubCloudPage(null, hits(1, 1), ",\"_links\":{\"next\":\"" + link + "\"}");
+
+        assertThatThrownBy(() -> run(ConfluenceAction.SEARCH, "cql", "type = page"))
+                .isInstanceOf(ConfluenceException.class)
+                .hasMessageContaining("next link for search that is not a path of /rest/api/content/search")
+                .hasMessageNotContaining("evil");
+        WIREMOCK.verify(1, getRequestedFor(urlPathMatching(".*")));
+    }
+
+    @Test
+    void cloudSearchStopsWhenTheNextLinkRepeats() {
+        stubCloudPage(null, hits(1, 1), ",\"_links\":{\"next\":\"" + CLOUD_NEXT + "c1\"}");
+        stubCloudPage("c1", hits(2, 1), ",\"_links\":{\"next\":\"" + CLOUD_NEXT + "c1\"}");
+
+        assertThatThrownBy(() -> run(ConfluenceAction.SEARCH, "cql", "type = page"))
+                .hasMessageContaining("the same next link twice");
     }
 
     @Test
@@ -655,17 +734,6 @@ class ConfluenceActionTest extends WireMockSupport {
         WIREMOCK.stubFor(get(urlPathEqualTo(base + "/content/search"))
                 .withQueryParam("start", equalTo(String.valueOf(start)))
                 .willReturn(okJson("{\"results\":" + hits(start + 1, count) + tail + "}")));
-    }
-
-    @Test
-    void searchReturnsMoreThanOnePageOnCloudThroughTheNextLink() {
-        stubSearch(CLOUD_V1, 0, 50, ",\"_links\":{\"next\":\"/rest/api/content/search?cursor=abc\"}");
-        stubSearch(CLOUD_V1, 50, 20, ",\"_links\":{}");
-
-        Map<String, Object> result = run(ConfluenceAction.SEARCH, "cql", "type = page", "maxResults", 200);
-
-        assertThat(result).containsEntry("count", 70).containsEntry("truncated", false);
-        WIREMOCK.verify(2, getRequestedFor(urlPathEqualTo(CLOUD_V1 + "/content/search")));
     }
 
     @Test

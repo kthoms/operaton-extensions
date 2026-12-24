@@ -256,47 +256,6 @@ class ConfluenceInstanceConfigTest {
     }
 
     @Test
-    @SuppressWarnings("deprecation")
-    void theFormerNameOperationTimeoutStillWorksAsADeprecatedAlias() {
-        ConfluenceInstanceConfig config = cloud();
-        config.setOperationTimeout(Duration.ofSeconds(90));
-        assertThat(config.getMaxCallDuration()).isEqualTo(Duration.ofSeconds(90));
-        assertThat(config.getOperationTimeout()).isEqualTo(Duration.ofSeconds(90));
-        assertThat(config.copy().getMaxCallDuration()).isEqualTo(Duration.ofSeconds(90));
-
-        ch.qos.logback.classic.Logger logger =
-                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(ConfluenceInstanceConfig.class);
-        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
-                new ch.qos.logback.core.read.ListAppender<>();
-        appender.start();
-        logger.addAppender(appender);
-        try {
-            assertThat(new ConfluenceInstanceRegistry(Map.of("acme", config), null).names())
-                    .containsExactly("acme");
-        } finally {
-            logger.detachAppender(appender);
-        }
-        assertThat(appender.list).anySatisfy(event -> {
-            assertThat(event.getLevel()).isEqualTo(ch.qos.logback.classic.Level.WARN);
-            assertThat(event.getFormattedMessage())
-                    .contains("Confluence instance 'acme'")
-                    .contains("operation-timeout is deprecated");
-        });
-    }
-
-    @Test
-    @SuppressWarnings("deprecation")
-    void settingBothNamesFailsTheStartNamingTheInstance() {
-        ConfluenceInstanceConfig config = cloud();
-        config.setOperationTimeout(Duration.ofSeconds(90));
-        config.setMaxCallDuration(Duration.ofSeconds(90));
-        assertThatThrownBy(() -> new ConfluenceInstanceRegistry(Map.of("acme", config), null))
-                .hasMessageContaining("Confluence instance 'acme'")
-                .hasMessageContaining("both operation-timeout")
-                .hasMessageContaining("max-call-duration");
-    }
-
-    @Test
     void theDefaultsAndTheLimitsAreAccepted() {
         ConfluenceInstanceConfig config = cloud();
         assertThat(config.getMaxCallDuration()).isEqualTo(Duration.ofMinutes(3));

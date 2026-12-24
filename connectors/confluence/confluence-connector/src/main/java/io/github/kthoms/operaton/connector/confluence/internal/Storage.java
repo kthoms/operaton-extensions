@@ -39,9 +39,19 @@ public final class Storage {
     static String plainToStorage(String text) {
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);
-            if (c < 0x20 && c != '\n' && c != '\r' && c != '\t') {
-                throw new ConfluenceException("Plain text contains a control character (U+"
-                        + String.format("%04X", (int) c) + ") that the XML-based storage format cannot hold");
+            if (Character.isHighSurrogate(c) && i + 1 < text.length() && Character.isLowSurrogate(text.charAt(i + 1))) {
+                i++;
+                continue;
+            }
+            // XML 1.0 Char: #x9 | #xA | #xD | [#x20-#xD7FF] | [#xE000-#xFFFD] | [#x10000-#x10FFFF]; the last two
+            // excluded here are U+FFFE and U+FFFF, and a surrogate that is not half of a pair
+            boolean illegal = c < 0x20 && c != '\n' && c != '\r' && c != '\t'
+                    || Character.isSurrogate(c)
+                    || c == 0xFFFE
+                    || c == 0xFFFF;
+            if (illegal) {
+                throw new ConfluenceException("Plain text contains a character (U+" + String.format("%04X", (int) c)
+                        + ") that the XML-based storage format cannot hold");
             }
         }
         StringBuilder out = new StringBuilder();

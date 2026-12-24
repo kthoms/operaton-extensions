@@ -47,4 +47,19 @@ class StorageTest {
         assertThatThrownBy(() -> Storage.toStorage("op", "wiki", "x"))
                 .hasMessageContaining("'bodyFormat' must be 'storage' or 'text'");
     }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(
+            strings = {"a\uFFFEb", "a\uFFFFb", "a\uD800b", "a\uDC00b", "\uDC00\uD800", "end\uD83D"})
+    void aCharacterXmlOneDotZeroDoesNotAllowIsRefused(String text) {
+        assertThatThrownBy(() -> Storage.toStorage("op", "text", text))
+                .isInstanceOf(ConfluenceException.class)
+                .hasMessageContaining("cannot hold");
+    }
+
+    @Test
+    void validNonAsciiTextIsKeptIncludingASurrogatePairAndU_FFFD() {
+        assertThat(Storage.toStorage("op", "text", "\uD83D\uDE00 \uFFFD \u00e4\u20ac"))
+                .isEqualTo("<p>\uD83D\uDE00 \uFFFD \u00e4\u20ac</p>");
+    }
 }

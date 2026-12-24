@@ -150,13 +150,14 @@ public final class Json {
         }
 
         Object value(int depth) {
-            if (depth > MAX_DEPTH) {
-                throw error("nesting deeper than " + MAX_DEPTH);
-            }
             if (atEnd()) {
                 throw error("unexpected end of input");
             }
             char c = text.charAt(pos);
+            // depth counts the containers around this value: the 65th nested array or object is refused
+            if (depth >= MAX_DEPTH && (c == '{' || c == '[')) {
+                throw error("nesting deeper than " + MAX_DEPTH);
+            }
             return switch (c) {
                 case '{' -> object(depth);
                 case '[' -> array(depth);

@@ -3,7 +3,7 @@
 
 # Local services for running the example: docker compose up -d --wait
 # PostgreSQL 5432, WireMock as a fake Confluence Cloud on http://localhost:8089
-# (requests: http://localhost:8089/__admin/requests; version "1.0.0-existing" finds an existing page).
+# (requests: http://localhost:8089/__admin/requests; version "1.0.0-existing" finds an existing page, "1.0.0-conflict" one whose update is answered with 409).
 services:
   postgres:
     image: postgres:17-alpine

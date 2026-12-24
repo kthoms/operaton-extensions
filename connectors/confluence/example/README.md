@@ -10,7 +10,7 @@ A release is ready; the process makes sure it has exactly one release notes page
 - `confluence-add-attachment` (connector) with the build report from a bytes variable
 - `confluence-add-comment` (connector) for the approval
 - one Confluence instance in `application.yaml`, the token from the environment
-- the integration tests: WireMock as Confluence Cloud, PostgreSQL via Testcontainers
+- the integration tests: a WireMock container (the same `wiremock/mappings` as `compose.yaml`) as Confluence Cloud, PostgreSQL via Testcontainers
 
 ## Process model
 
@@ -34,7 +34,7 @@ CONFLUENCE_BASE_URL=http://localhost:8089 CONFLUENCE_EMAIL=bot@example.test CONF
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo; bob/bob approves, alice/alice publishes)
 ```
 
-The requests land in WireMock: http://localhost:8089/__admin/requests. The stubs are in `wiremock/mappings`: a search finds nothing, except for the version `1.0.0-existing`, which finds the page `4711`. `CONFLUENCE_BASE_URL`, `CONFLUENCE_EMAIL` and `CONFLUENCE_API_TOKEN` have no defaults (an unset one stops the start). To talk to a real Confluence Cloud set them to your site, account email and API token, and change the space key `DOC` in the model to yours.
+The requests land in WireMock: http://localhost:8089/__admin/requests. The stubs are in `wiremock/mappings`: a search finds nothing, except for the version `1.0.0-existing`, which finds the page `4711`, and `1.0.0-conflict`, which finds the page `4712` whose update Confluence answers with 409; the page of the version `1.0.0-rejected` is answered with 400 and the one of `1.0.0-outage` with 503. `CONFLUENCE_BASE_URL`, `CONFLUENCE_EMAIL` and `CONFLUENCE_API_TOKEN` have no defaults (an unset one stops the start). To talk to a real Confluence Cloud set them to your site, account email and API token, and change the space key `DOC` in the model to yours.
 
 ## Walkthrough
 
@@ -42,9 +42,9 @@ Publish from code, for example a controller or a test: `ReleaseNotesService.publ
 
 1. New release: the search finds nothing, the page `Release 4.2.0` is created, the report is attached; the process waits at "Approve release". The page id and URL are process variables.
 2. Approved: bob completes the task with a note; it is added as a comment on the page. The process ends at "Release documented".
-3. Repeated release: publish `1.0.0-existing` (or any version whose page exists); the page is read, updated with its version plus one, and the process continues as above.
-4. Conflict: if Confluence answers 409 for the update (someone edited the page after it was read), the process ends at "Page changed meanwhile" with `pageErrorCode` and `pageErrorMessage`; nothing is overwritten.
-5. Rejected page: a 400 or 403 for the create call ends at "Page not created".
+3. Repeated release: publish `1.0.0-existing` (or any version whose page exists); the page is read, updated with its version plus one, and the process continues as above. The attachment is named `build-report-<version>-<process instance id>.txt`: Confluence refuses a second attachment of the same name on a page, so a name that is unique per run lets a repeated release run attach its report to a page that already holds the report of an earlier run.
+4. Conflict: if Confluence answers 409 for the update (someone edited the page after it was read; version `1.0.0-conflict` against the stub), the process ends at "Page changed meanwhile" with `pageErrorCode` and `pageErrorMessage`; nothing is overwritten.
+5. Rejected page: a 400 or 403 for the create call (version `1.0.0-rejected` against the stub) ends at "Page not created".
 6. Outage: a 5xx or a network failure is not modelled; starting the process fails with the error, and with a job (after a wait state) it retries and finally shows an incident in Cockpit.
 
 ## How it works
@@ -57,5 +57,5 @@ Publish from code, for example a controller or a test: `ReleaseNotesService.publ
 
 ```bash
 ./mvnw verify   # from the extension's root: its tests and the example's integration tests
-# ReleaseNotesIT: PostgreSQL via Testcontainers, WireMock as Confluence Cloud
+# ReleaseNotesIT: PostgreSQL and a WireMock container as Confluence Cloud, both via Testcontainers
 ```

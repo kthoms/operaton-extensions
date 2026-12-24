@@ -210,6 +210,43 @@ class StringVariableLimitEngineTest extends WireMockSupport {
     }
 
     @Test
+    void aConnectorCommentIsBoundedByItsIdsNotByAPageUrlSoALowLimitOf255RunsAnd254IsRefused() {
+        WIREMOCK.stubFor(post(urlPathEqualTo("/confluence/rest/api/content"))
+                .willReturn(okJson("{\"id\":\"900\",\"type\":\"comment\"}").withStatus(201)));
+
+        ProcessEngine ok = build("confluence-limit-comment-255", plugin(255), false);
+        try {
+            ok.getRepositoryService()
+                    .createDeployment()
+                    .addClasspathResource("bpmn/confluence-limit-comment-connector.bpmn")
+                    .deploy();
+            ProcessInstance instance = ok.getRuntimeService()
+                    .startProcessInstanceByKey("confluence-limit-comment-connector", Map.of("commentText", "hi"));
+            assertThat(ok.getRuntimeService().getVariable(instance.getId(), "commentId"))
+                    .isEqualTo("900");
+        } finally {
+            ok.close();
+        }
+        WIREMOCK.verify(1, postRequestedFor(urlPathEqualTo("/confluence/rest/api/content")));
+
+        ProcessEngine refused = build("confluence-limit-comment-254", plugin(254), false);
+        try {
+            refused.getRepositoryService()
+                    .createDeployment()
+                    .addClasspathResource("bpmn/confluence-limit-comment-connector.bpmn")
+                    .deploy();
+            assertThatThrownBy(() -> refused.getRuntimeService()
+                            .startProcessInstanceByKey(
+                                    "confluence-limit-comment-connector", Map.of("commentText", "hi")))
+                    .hasStackTraceContaining("the result may hold a text of up to 255 characters")
+                    .hasStackTraceContaining("string-variable-limit is only 254");
+        } finally {
+            refused.close();
+        }
+        WIREMOCK.verify(1, postRequestedFor(urlPathEqualTo("/confluence/rest/api/content")));
+    }
+
+    @Test
     void aChangeRunsWhenTheEngineCanStoreAJsonObjectValue() {
         WIREMOCK.stubFor(post(urlPathEqualTo("/confluence/rest/api/content"))
                 .willReturn(aResponse()

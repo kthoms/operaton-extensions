@@ -100,7 +100,7 @@
         <operaton:connector>
           <operaton:inputOutput>
             <operaton:inputParameter name="pageId">${notesPageId}</operaton:inputParameter>
-            <operaton:inputParameter name="fileName">build-report-${releaseVersion}.txt</operaton:inputParameter>
+            <operaton:inputParameter name="fileName">build-report-${releaseVersion}-${execution.processInstanceId}.txt</operaton:inputParameter>
             <operaton:inputParameter name="content">${buildReport}</operaton:inputParameter>
             <operaton:inputParameter name="contentType">text/plain</operaton:inputParameter>
             <operaton:outputParameter name="reportAttachmentId">${attachmentId}</operaton:outputParameter>

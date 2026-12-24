@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.confluence;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.absent;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
@@ -116,6 +117,27 @@ class ConfluenceTransportTest extends WireMockSupport {
                 .hasMessageContaining("did not complete within request-timeout PT0.5S");
 
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(4));
+    }
+
+    /** A JSON object {"pad":"xxx"} of exactly {@code total} bytes. */
+    private static String objectOfBytes(int total) {
+        return "{\"pad\":\"" + "x".repeat(total - "{\"pad\":\"\"}".length()) + "\"}";
+    }
+
+    @Test
+    void anAnswerOfExactlyTheBodyLimitPassesAndOneByteMoreFails() {
+        int limit = 8 * 1024 * 1024;
+        WIREMOCK.stubFor(get(urlEqualTo(URL)).willReturn(okJson(objectOfBytes(limit))));
+        ConfluenceClient client =
+                new ConfluenceClient("limit", cloudWith(TestInstances.base(), Duration.ofSeconds(30)));
+
+        assertThat(client.get("page 4711", PATH, Map.of()).object()).containsKey("pad");
+
+        WIREMOCK.stubFor(get(urlEqualTo(URL)).willReturn(okJson(objectOfBytes(limit + 1))));
+
+        assertThatThrownBy(() -> client.get("page 4711", PATH, Map.of()))
+                .isInstanceOf(ConfluenceException.class)
+                .hasMessageContaining("answered with more than 8388608 bytes");
     }
 
     @Test
@@ -245,12 +267,12 @@ class ConfluenceTransportTest extends WireMockSupport {
     @Test
     void aMultiPageSearchWhoseLaterPageStallsStopsAtTheMaxCallDurationNotAtTheSumOfTheRequestTimeouts() {
         WIREMOCK.stubFor(get(urlPathEqualTo("/wiki/rest/api/content/search"))
-                .withQueryParam("start", equalTo("0"))
+                .withQueryParam("cursor", absent())
                 .willReturn(okJson("{\"results\":[" + results(1, 50)
-                                + "],\"_links\":{\"next\":\"/rest/api/content/search?start=50\"}}")
+                                + "],\"_links\":{\"next\":\"/rest/api/content/search?next=true&cursor=c1\"}}")
                         .withFixedDelay(600)));
         WIREMOCK.stubFor(get(urlPathEqualTo("/wiki/rest/api/content/search"))
-                .withQueryParam("start", equalTo("50"))
+                .withQueryParam("cursor", equalTo("c1"))
                 .willReturn(okJson("{\"results\":[],\"_links\":{}}").withFixedDelay(8_000)));
         ConfluenceInstanceConfig config = TestInstances.cloud();
         config.setRequestTimeout(Duration.ofSeconds(2));

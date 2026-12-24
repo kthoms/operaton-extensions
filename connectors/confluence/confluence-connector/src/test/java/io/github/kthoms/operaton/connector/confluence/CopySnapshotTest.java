@@ -42,7 +42,7 @@ class CopySnapshotTest {
         ConfluenceInstanceConfig copy = original.copy();
 
         assertThat(copy).isNotSameAs(original);
-        assertThat(fields).isEqualTo(13);
+        assertThat(fields).isEqualTo(11);
         for (Field field : ConfluenceInstanceConfig.class.getDeclaredFields()) {
             if (!Modifier.isStatic(field.getModifiers())) {
                 field.setAccessible(true);

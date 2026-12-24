@@ -164,6 +164,9 @@ public enum ConfluenceAction {
                         id + ": parameter 'maxResults' must be between 1 and " + MAX_RESULTS_LIMIT + ", was " + max);
             }
             List<Map<String, Object>> results = new ArrayList<>();
+            if (client.isCloud()) {
+                return searchOutput(results, searchCloud(client, cql, max, results));
+            }
             boolean truncated;
             while (true) {
                 // Once max results are read one more entry is asked for when Confluence did not say whether there
@@ -197,7 +200,7 @@ public enum ConfluenceAction {
                     truncated = false;
                     break;
                 }
-                // Cloud and Data Center answer with start, limit, size and _links.next (present only when more
+                // Data Center answers with start, limit, size and _links.next (present only when more
                 // results follow); totalSize is there on some. Either says whether there is more. Without either, a
                 // page shorter than asked is the last one, a full page is followed up (at max by a probe).
                 boolean hasNext = page.get("_links") instanceof Map<?, ?> links
@@ -219,15 +222,7 @@ public enum ConfluenceAction {
                     break;
                 }
             }
-            List<String> ids = results.stream().map(r -> (String) r.get("id")).toList();
-            Map<String, Object> out = new HashMap<>();
-            out.put("count", results.size());
-            out.put("truncated", truncated);
-            out.put("ids", ids);
-            out.put("idsJson", Json.write(ids));
-            out.put("results", results);
-            out.put("resultsJson", Json.write(results));
-            return out;
+            return searchOutput(results, truncated);
         }
     },
     ADD_COMMENT("confluence-add-comment", Set.of("pageId", "comment", "bodyFormat")) {
@@ -247,7 +242,7 @@ public enum ConfluenceAction {
                 request.put("body", Map.of("storage", Map.of("representation", "storage", "value", body)));
                 path = client.content("/content");
             }
-            guardResult(guard, client, null, pageId);
+            guardShortResult(guard, pageId, null);
             Map<String, Object> created = confirmed(client.post("page comment " + pageId, path, request), id);
             Map<String, Object> out = new HashMap<>();
             out.put("pageId", pageId);
@@ -279,7 +274,7 @@ public enum ConfluenceAction {
             if (p.has("minorEdit")) {
                 fields.put("minorEdit", String.valueOf(p.bool("minorEdit", true)));
             }
-            guardResult(guard, client, null, pageId);
+            guardShortResult(guard, pageId, fileName);
             Map<String, Object> answer = confirmed(
                     client.upload(
                             "page attachment " + pageId,
@@ -307,6 +302,8 @@ public enum ConfluenceAction {
     private static final int DEFAULT_MAX_RESULTS = 50;
     private static final int MAX_RESULTS_LIMIT = 1000;
     private static final int PAGE_SIZE = 50;
+    /** The path a Cloud search's {@code _links.next} must address (below the web root {@code /wiki}). */
+    private static final String SEARCH_LINK = "/rest/api/content/search";
     /** The largest attachment the connector uploads: the content is held in memory. */
     public static final int MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
 
@@ -440,6 +437,69 @@ public enum ConfluenceAction {
         }
     }
 
+    private static Map<String, Object> searchOutput(List<Map<String, Object>> results, boolean truncated) {
+        List<String> ids = results.stream().map(r -> (String) r.get("id")).toList();
+        Map<String, Object> out = new HashMap<>();
+        out.put("count", results.size());
+        out.put("truncated", truncated);
+        out.put("ids", ids);
+        out.put("idsJson", Json.write(ids));
+        out.put("results", results);
+        out.put("resultsJson", Json.write(results));
+        return out;
+    }
+
+    /**
+     * Cloud pages a search by cursor: the first request has {@code cql}, {@code expand} and {@code limit}, every
+     * further one is the {@code _links.next} link of the answer before (it carries the cursor and the rest of the
+     * query), and no {@code _links.next} is the end. A computed {@code start} is not used: Cloud's cursor is what
+     * keeps the pages free of duplicates and gaps while content changes. Entries beyond {@code max} are dropped.
+     *
+     * @return whether Confluence has more results than {@code max}
+     */
+    private static boolean searchCloud(
+            ConfluenceClient client, String cql, int max, List<Map<String, Object>> results) {
+        Map<String, String> query = new LinkedHashMap<>();
+        query.put("cql", cql);
+        query.put("expand", "space,version");
+        query.put("limit", String.valueOf(Math.min(PAGE_SIZE, max)));
+        String link = null;
+        while (true) {
+            Map<String, Object> page = (link == null
+                            ? client.get("search", client.content("/content/search"), query)
+                            : client.getLink("search", link, SEARCH_LINK))
+                    .object();
+            if (!(page.get("results") instanceof List<?> list)) {
+                throw new ConfluenceException("Confluence answered the search without a 'results' list");
+            }
+            for (Object entry : list) {
+                if (!(entry instanceof Map<?, ?>)) {
+                    throw new ConfluenceException("Confluence answered the search with an entry that is not content");
+                }
+                if (results.size() >= max) {
+                    return true;
+                }
+                results.add(PageView.brief(client, castObject((Map<?, ?>) entry)));
+            }
+            String next = page.get("_links") instanceof Map<?, ?> links
+                            && links.get("next") instanceof String n
+                            && !n.isBlank()
+                    ? n
+                    : null;
+            if (next == null || list.isEmpty()) {
+                return false;
+            }
+            if (results.size() >= max) {
+                return true;
+            }
+            if (next.equals(link)) {
+                throw new ConfluenceException(
+                        "Confluence answered the search with the same next link twice; stopped instead of looping");
+            }
+            link = next;
+        }
+    }
+
     private static Map<String, Object> warnIfIncomplete(Map<String, Object> out, String operation, String... names) {
         List<String> missing = new ArrayList<>();
         for (String name : names) {
@@ -467,6 +527,15 @@ public enum ConfluenceAction {
         int encodedTitle = title == null ? 3 * 255 : 3 * title.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
         guard.accept(
                 255 + client.webUrl("/").length() + 255 + 20 + encodedTitle + (pageId == null ? 0 : pageId.length()));
+    }
+
+    /**
+     * The bound for add-comment and add-attachment, whose results hold only the page id (echoed), the comment or
+     * attachment id and the attachment's file name, no URL and no title: 255 characters for an answered id or text,
+     * or the length of the page id or of the file name sent when longer.
+     */
+    static void guardShortResult(IntConsumer guard, String pageId, String fileName) {
+        guard.accept(Math.max(255, Math.max(pageId.length(), fileName == null ? 0 : fileName.length())));
     }
 
     /** The body of {@code name} in storage format; an absent body is empty when {@code allowEmpty}. */
