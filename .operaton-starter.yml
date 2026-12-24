@@ -94,6 +94,7 @@ extensions:
   - include: plugins/audit-export/extension.yml
   - include: plugins/bpmn-lint/extension.yml
   - include: plugins/business-calendar/extension.yml
+  - include: plugins/camunda-bridge/extension.yml
   - include: plugins/cibseven-bridge/extension.yml
   - include: plugins/correlation-inbox/extension.yml
   - include: plugins/custom-batch/extension.yml

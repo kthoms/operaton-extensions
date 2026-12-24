@@ -1,0 +1,142 @@
+// Ported from https://github.com/camunda/camunda-bpm-platform (Apache-2.0), tag 7.24.0, API signatures only.
+// Copyright Camunda Services GmbH; modifications for Operaton by the operaton-extensions authors.
+// HAND-WRITTEN
+package org.camunda.bpm.engine.impl.bridge;
+
+import io.github.kthoms.operaton.plugin.camundabridge.core.Adapter;
+import io.github.kthoms.operaton.plugin.camundabridge.core.Exceptions;
+import io.github.kthoms.operaton.plugin.camundabridge.core.FacadeConstruction;
+import java.util.Objects;
+import org.camunda.bpm.engine.AuthorizationService;
+import org.camunda.bpm.engine.CaseService;
+import org.camunda.bpm.engine.DecisionService;
+import org.camunda.bpm.engine.ExternalTaskService;
+import org.camunda.bpm.engine.FilterService;
+import org.camunda.bpm.engine.FormService;
+import org.camunda.bpm.engine.HistoryService;
+import org.camunda.bpm.engine.IdentityService;
+import org.camunda.bpm.engine.ManagementService;
+import org.camunda.bpm.engine.RepositoryService;
+import org.camunda.bpm.engine.RuntimeService;
+import org.camunda.bpm.engine.TaskService;
+import org.camunda.bpm.engine.bridge.ProcessEngineFacade;
+import org.camunda.bpm.engine.impl.ProcessEngineImpl;
+import org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+
+/**
+ * The Camunda 7 view of an Operaton {@code ProcessEngineImpl}: what the generated {@link ProcessEngineFacade} offers,
+ * as a {@link ProcessEngineImpl}, so an extension casting the engine to {@code ProcessEngineImpl} to reach its
+ * configuration gets {@link ProcessEngineConfigurationImpl#of}. Every other member is inherited and throws
+ * {@code NotImplemented}.
+ */
+public final class ProcessEngineImplFacade extends ProcessEngineImpl
+        implements Adapter<org.operaton.bpm.engine.impl.ProcessEngineImpl> {
+
+    private final org.operaton.bpm.engine.impl.ProcessEngineImpl delegate;
+    private final ProcessEngineFacade api;
+
+    public ProcessEngineImplFacade(org.operaton.bpm.engine.impl.ProcessEngineImpl delegate) {
+        super(FacadeConstruction.INSTANCE);
+        this.delegate = Objects.requireNonNull(delegate, "delegate");
+        this.api = new ProcessEngineFacade(delegate);
+    }
+
+    @Override
+    public org.operaton.bpm.engine.impl.ProcessEngineImpl unwrap() {
+        return delegate;
+    }
+
+    @Override
+    public void close() {
+        api.close();
+    }
+
+    @Override
+    public AuthorizationService getAuthorizationService() {
+        return api.getAuthorizationService();
+    }
+
+    @Override
+    public CaseService getCaseService() {
+        return api.getCaseService();
+    }
+
+    @Override
+    public DecisionService getDecisionService() {
+        return api.getDecisionService();
+    }
+
+    @Override
+    public ExternalTaskService getExternalTaskService() {
+        return api.getExternalTaskService();
+    }
+
+    @Override
+    public FilterService getFilterService() {
+        return api.getFilterService();
+    }
+
+    @Override
+    public FormService getFormService() {
+        return api.getFormService();
+    }
+
+    @Override
+    public HistoryService getHistoryService() {
+        return api.getHistoryService();
+    }
+
+    @Override
+    public IdentityService getIdentityService() {
+        return api.getIdentityService();
+    }
+
+    @Override
+    public ManagementService getManagementService() {
+        return api.getManagementService();
+    }
+
+    @Override
+    public String getName() {
+        return api.getName();
+    }
+
+    @Override
+    public ProcessEngineConfigurationImpl getProcessEngineConfiguration() {
+        try {
+            return ProcessEngineConfigurationImpl.of(delegate.getProcessEngineConfiguration());
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public RepositoryService getRepositoryService() {
+        return api.getRepositoryService();
+    }
+
+    @Override
+    public RuntimeService getRuntimeService() {
+        return api.getRuntimeService();
+    }
+
+    @Override
+    public TaskService getTaskService() {
+        return api.getTaskService();
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof Adapter<?> adapter && delegate.equals(adapter.unwrap());
+    }
+
+    @Override
+    public int hashCode() {
+        return delegate.hashCode();
+    }
+
+    @Override
+    public String toString() {
+        return "ProcessEngineImpl[" + delegate + "]";
+    }
+}

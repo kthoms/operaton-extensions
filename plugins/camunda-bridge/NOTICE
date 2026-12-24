@@ -1,0 +1,112 @@
+Operaton Bridge for Camunda 7 extensions
+Copyright 2026 the Operaton Extensions contributors
+
+Licensed under the Apache License, Version 2.0.
+
+Not affiliated with, endorsed or sponsored by Camunda Services GmbH. Camunda is a trademark of
+Camunda Services GmbH, named only to describe compatibility.
+
+Third-party code
+================
+
+Derived from Camunda (camunda-bpm-platform, Camunda 7 Community Edition)
+  https://github.com/camunda/camunda-bpm-platform
+  Tag: 7.24.0 (commit 43f5c7f41c46af2e2b7e35ed85290b117400b939)
+  License: Apache-2.0
+  Files: the Camunda API declarations in the bridge jars (org.camunda.bpm.engine.**,
+  org.camunda.bpm.application.**, org.camunda.bpm.dmn.**, org.camunda.bpm.spring.boot.**;
+  the JUnit 5 extension is org.camunda.bpm.engine.test.junit5.**), API signatures only; generated files say so in their header.
+  Copyright Camunda Services GmbH; modifications for Operaton by the operaton-extensions authors.
+
+Parts derived from CIB seven (cibseven/cibseven, a fork of Camunda 7 Community Edition)
+  https://github.com/cibseven/cibseven
+  Tag: v2.2.0
+  License: Apache-2.0
+  Files: the method bodies of the following hand-written files (found by diffing every hand-written org/camunda file
+  against the CIB seven v2.2.0 source of the same type; bodies identical up to the package rename), which keep
+  "and CIB seven contributors" in their copyright line and a second "Ported from" line:
+    org/camunda/bpm/spring/boot/starter/configuration/impl/AbstractCamundaConfiguration.java
+    org/camunda/bpm/engine/BpmnParseException.java
+    org/camunda/bpm/engine/ProcessEngineException.java
+    org/camunda/bpm/engine/WrongDbException.java
+    org/camunda/bpm/engine/authorization/MissingAuthorization.java
+    org/camunda/bpm/engine/delegate/BpmnError.java
+    org/camunda/bpm/engine/impl/AbstractQuery.java
+    org/camunda/bpm/engine/impl/GroupQueryImpl.java
+    org/camunda/bpm/engine/impl/Page.java
+    org/camunda/bpm/engine/impl/QueryOrderingProperty.java
+    org/camunda/bpm/engine/impl/TenantQueryImpl.java
+    org/camunda/bpm/engine/impl/UserQueryImpl.java
+    org/camunda/bpm/engine/impl/cfg/AbstractProcessEnginePlugin.java
+    org/camunda/bpm/engine/impl/cfg/CompositeProcessEnginePlugin.java
+    org/camunda/bpm/engine/impl/core/model/PropertyKey.java
+    org/camunda/bpm/engine/impl/core/variable/scope/AbstractVariableScope.java
+    org/camunda/bpm/engine/impl/core/variable/scope/VariableStore.java
+    org/camunda/bpm/engine/impl/db/ListQueryParameterObject.java
+    org/camunda/bpm/engine/migration/MigratingProcessInstanceValidationException.java
+    org/camunda/bpm/engine/migration/MigrationPlanValidationException.java
+    org/camunda/bpm/engine/test/ProcessEngineRule.java
+  Copyright Camunda Services GmbH and CIB seven contributors; modifications for Operaton by the operaton-extensions authors.
+
+The upstream NOTICE of Camunda at that tag follows verbatim.
+
+----------------------------------------------------------------------------------------------
+
+Camunda
+Copyright 2013-2025 Camunda Services GmbH
+
+This product includes software developed by The Apache Software
+Foundation (http://www.apache.org/).
+
+This product includes software developed by Odysseus Software GmbH
+(http://www.odysseus.de/).
+
+This product includes software developed by Quartz 
+(http://www.quartz-scheduler.org/)
+
+========================================================
+
+Third Party Libraries contained within this distribution
+can be reviewed in the License Book (LicenseBook.txt)
+
+========================================================
+
+----------------------------------------------------------------------------------------------
+
+Provenance of the hand-written runtime
+======================================
+
+The hand-written runtime of the bridge (the plugin, the delegate swap, the conversion of values and exceptions at the
+engine boundary, the connect, Spring, starter and test modules) is ported from plugins/cibseven-bridge of this
+repository by a mechanical rename of the CIB seven packages to the Camunda ones, and corrected where Camunda 7.24
+differs from CIB seven 2.2. Where a file in a foreign package carries over a body from CIB seven's own source, it keeps
+that attribution (see plugins/cibseven-bridge/NOTICE and the root NOTICE entry for cibseven/cibseven).
+
+Third-party libraries used as released (compile dependencies, not copied)
+=========================================================================
+
+Each of them is version 7.24.0 and inherits its license block from camunda-parent 7.24.0 (checked 2026-12-24),
+which declares "The Apache Software License, Version 2.0":
+
+  org.camunda.bpm.model:camunda-bpmn-model
+  org.camunda.bpm.model:camunda-cmmn-model
+  org.camunda.bpm.model:camunda-dmn-model
+  org.camunda.bpm.model:camunda-xml-model
+  org.camunda.commons:camunda-commons-typed-values
+  org.camunda.commons:camunda-commons-logging
+  org.camunda.commons:camunda-commons-utils (a runtime transitive dependency of camunda-connect-core)
+  org.camunda.connect:camunda-connect-core
+  org.camunda.spin:camunda-spin-core
+  org.camunda.spin:camunda-spin-dataformat-json-jackson
+
+Also used as released, a transitive dependency of camunda-commons-typed-values (not a Camunda artifact):
+
+  org.slf4j:slf4j-api 2.0.20, MIT License, Copyright (c) 2004-2022 QOS.ch Sarl,
+  https://github.com/qos-ch/slf4j/blob/v_2.0.20/LICENSE.txt (its POM declares no license block)
+
+Optional third-party dependency (not copied, not pulled in transitively)
+========================================================================
+
+  junit:junit (JUnit 4, EPL-1.0): an optional dependency of camunda-bridge-plugin, for Camunda's
+  JUnit 4 test API (org.camunda.bpm.engine.test.ProcessEngineRule). A user's tests that use the
+  rule have JUnit 4 already; the bridge does not distribute it.

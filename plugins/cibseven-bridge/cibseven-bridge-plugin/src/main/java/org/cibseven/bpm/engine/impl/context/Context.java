@@ -19,6 +19,32 @@ import org.cibseven.bpm.engine.impl.persistence.entity.ExecutionEntity;
  * Not generated (hand-write them): commandContextThreadLocal (java.lang.ThreadLocal, static, not a compile-time constant), commandInvocationContextThreadLocal (java.lang.ThreadLocal, static, not a compile-time constant), executionContextStackThreadLocal (java.lang.ThreadLocal, static, not a compile-time constant), jobExecutorContextThreadLocal (java.lang.ThreadLocal, static, not a compile-time constant), processApplicationContext (java.lang.ThreadLocal, static, not a compile-time constant), processEngineConfigurationStackThreadLocal (java.lang.ThreadLocal, static, not a compile-time constant).
  */
 public class Context {
+    /** Declared as in CIB seven 2.2; unused: the context is Operaton's, read through the static accessors. */
+    protected static ThreadLocal<Deque<CommandContext>> commandContextThreadLocal = new ThreadLocal<>();
+
+    /**
+     * Declared as in CIB seven 2.2; unused: the context is Operaton's, read through the static accessors. The type argument (CIB seven's {@code CommandInvocationContext}) is outside the bridge's closure, so it is
+     * {@code Object}; the erased field type is the same.
+     */
+    protected static ThreadLocal<Deque<Object>> commandInvocationContextThreadLocal = new ThreadLocal<>();
+
+    /** Declared as in CIB seven 2.2; unused: the context is Operaton's, read through the static accessors. */
+    protected static ThreadLocal<Deque<ProcessEngineConfigurationImpl>> processEngineConfigurationStackThreadLocal =
+            new ThreadLocal<>();
+
+    /** Declared as in CIB seven 2.2; unused: the context is Operaton's, read through the static accessors. */
+    protected static ThreadLocal<Deque<CoreExecutionContext<? extends CoreExecution>>>
+            executionContextStackThreadLocal = new ThreadLocal<>();
+
+    /**
+     * Declared as in CIB seven 2.2; unused: the context is Operaton's, read through the static accessors. The type argument (CIB seven's {@code JobExecutorContext}) is outside the bridge's closure, so it is
+     * {@code Object}; the erased field type is the same.
+     */
+    protected static ThreadLocal<Object> jobExecutorContextThreadLocal = new ThreadLocal<>();
+
+    /** Declared as in CIB seven 2.2; unused: the context is Operaton's, read through the static accessors. */
+    protected static ThreadLocal<Deque<ProcessApplicationReference>> processApplicationContext = new ThreadLocal<>();
+
     public Context() {
         throw NotImplemented.of(Context.class, "<init>");
     }

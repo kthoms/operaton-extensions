@@ -100,8 +100,12 @@ class ReadmeClaimMatchesVerificationTest {
     void listedVersionsAreTheVersionsTheVerificationModulesDeclare() throws Exception {
         Set<String> declared = new TreeSet<>();
         Map<String, String> properties = rootProperties();
+        Set<String> excepted = verifiedLines().excepts().keySet();
         for (Document pom : modulePoms().values()) {
-            declared.addAll(hubDependencies(pom, properties));
+            // a module that holds an excepted artifact carries its expected-failure test; the artifact is not claimed
+            hubDependencies(pom, properties).stream()
+                    .filter(gav -> !excepted.contains(gav.substring(0, gav.lastIndexOf(':'))))
+                    .forEach(declared::add);
         }
         Set<Entry> listed = new TreeSet<>();
         verifiedLines().listed().forEach(entry -> listed.add(new Entry(entry.gav(), "")));
@@ -254,6 +258,23 @@ class ReadmeClaimMatchesVerificationTest {
 
         assertThat(hubDependencies(pom, Map.of("x.version", "2.2.0")))
                 .containsExactly("org.cibseven.community.x:real:2.2.0");
+    }
+
+    @Test
+    void aBuildPluginOfAPomCountsToo() throws Exception {
+        Document pom = parse(new ByteArrayInputStream(("""
+                <project>
+                  <build><plugins>
+                    <plugin><groupId>org.cibseven.community.x</groupId><artifactId>tool-maven-plugin</artifactId>
+                      <version>${t.version}</version></plugin>
+                    <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-antrun-plugin</artifactId>
+                      <version>3</version></plugin>
+                  </plugins></build>
+                </project>
+                """).getBytes(StandardCharsets.UTF_8)));
+
+        assertThat(hubDependencies(pom, Map.of("t.version", "2.2.0")))
+                .containsExactly("org.cibseven.community.x:tool-maven-plugin:2.2.0");
     }
 
     @Test
@@ -450,14 +471,17 @@ class ReadmeClaimMatchesVerificationTest {
     }
 
     /**
-     * The Hub artifacts (groupId {@code org.cibseven.community*}) a POM declares in {@code /project/dependencies},
-     * as groupId:artifactId:version with {@code ${property}} versions resolved from {@code properties}.
+     * The Hub artifacts (groupId {@code org.cibseven.community*}) a POM declares in {@code /project/dependencies} or
+     * {@code /project/build/plugins}, as groupId:artifactId:version with {@code ${property}} versions resolved from
+     * {@code properties}.
      */
     static Set<String> hubDependencies(Document pom, Map<String, String> properties) {
         Set<String> found = new TreeSet<>();
         try {
-            NodeList dependencies =
-                    (NodeList) xpath().evaluate("/project/dependencies/dependency", pom, XPathConstants.NODESET);
+            NodeList dependencies = (NodeList) xpath().evaluate(
+                            "/project/dependencies/dependency | /project/build/plugins/plugin",
+                            pom,
+                            XPathConstants.NODESET);
             for (int i = 0; i < dependencies.getLength(); i++) {
                 Element dependency = (Element) dependencies.item(i);
                 String group = child(dependency, "groupId");
