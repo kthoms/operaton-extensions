@@ -1,0 +1,172 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.payments.internal;
+
+import io.github.kthoms.operaton.connector.payments.PaymentsApiException;
+import io.github.kthoms.operaton.connector.payments.PaymentsClient;
+import io.github.kthoms.operaton.connector.payments.PaymentsException;
+import io.github.kthoms.operaton.connector.payments.PaymentsFailureException;
+import io.github.kthoms.operaton.connector.payments.PaymentsFailureException.Kind;
+import io.github.kthoms.operaton.connector.payments.PaymentsRegistry;
+import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.BiFunction;
+import org.operaton.bpm.engine.delegate.BpmnError;
+
+/**
+ * One operation: its connector id, its parameters and the provider method that runs it. Connectors and delegates only
+ * differ in where they take the parameters from and where they put the results. Not API.
+ */
+public enum PaymentsAction {
+    CREATE(
+            "payments-create",
+            PaymentApi::create,
+            true,
+            "reference",
+            "amount",
+            "currency",
+            "returnUrl",
+            "cancelUrl",
+            "description",
+            "captureMode",
+            "idempotencyKey"),
+    STATUS("payments-status", PaymentApi::status, false, "paymentId"),
+    CAPTURE(
+            "payments-capture",
+            PaymentApi::capture,
+            true,
+            "paymentId",
+            "amount",
+            "currency",
+            "reference",
+            "idempotencyKey"),
+    CANCEL("payments-cancel", PaymentApi::cancel, true, "paymentId", "reference", "idempotencyKey"),
+    REFUND(
+            "payments-refund",
+            PaymentApi::refund,
+            true,
+            "paymentId",
+            "reference",
+            "amount",
+            "currency",
+            "idempotencyKey");
+
+    private final String id;
+    private final BiFunction<PaymentApi, Op, Map<String, Object>> run;
+    private final boolean effect;
+    private final Set<String> parameters = new HashSet<>();
+
+    PaymentsAction(
+            String id, BiFunction<PaymentApi, Op, Map<String, Object>> run, boolean effect, String... parameters) {
+        this.id = id;
+        this.run = run;
+        this.effect = effect;
+        this.parameters.add("connection");
+        this.parameters.add("bpmnErrorOn");
+        this.parameters.addAll(List.of(parameters));
+    }
+
+    /** The connector id. */
+    public String id() {
+        return id;
+    }
+
+    /** The names of the parameters of the operation, {@code connection} and {@code bpmnErrorOn} included. */
+    public Set<String> parameters() {
+        return Set.copyOf(parameters);
+    }
+
+    /** Whether the operation carries out something a repeat would repeat (every operation but the status read). */
+    public boolean effect() {
+        return effect;
+    }
+
+    /**
+     * Runs the action.
+     *
+     * @param parameters the parameters of the call
+     * @param extraAllowed further parameter names that the caller consumes itself (the delegates' result prefix)
+     * @return the result parameters
+     * @throws BpmnError when the outcome is one that {@code bpmnErrorOn} selects
+     * @throws PaymentsException for every other failure
+     */
+    public Map<String, Object> execute(
+            PaymentsRegistry registry, Map<String, Object> parameters, Set<String> extraAllowed) {
+        Params params = new Params(id, parameters);
+        Set<String> allowed = new HashSet<>(this.parameters);
+        allowed.addAll(extraAllowed);
+        params.rejectUnknown(allowed);
+        Set<Kind> bpmnErrorOn = bpmnErrorOn(params);
+        PaymentsClient client = registry.connection(params.string("connection"));
+        Op op = new Op(
+                id,
+                client.name(),
+                params,
+                client.config(),
+                client.http(),
+                Deadline.after(client.config().getMaxOperationDuration()));
+        Map<String, Object> result;
+        try {
+            result = run.apply(client.api(), op);
+        } catch (PaymentsFailureException e) {
+            throw map(bpmnErrorOn, e.kind(), e);
+        } catch (PaymentsApiException e) {
+            if (rejection(e.httpStatus())) {
+                throw map(bpmnErrorOn, Kind.PAYMENT_REJECTED, e);
+            }
+            throw e;
+        }
+        if (this == STATUS && result.get("status") instanceof String status) {
+            Kind kind = switch (status) {
+                case Status.FAILED -> Kind.PAYMENT_FAILED;
+                case Status.CANCELED -> Kind.PAYMENT_CANCELED;
+                case Status.EXPIRED -> Kind.PAYMENT_EXPIRED;
+                default -> null;
+            };
+            if (kind != null && bpmnErrorOn.contains(kind)) {
+                throw new BpmnError(
+                        kind.bpmnErrorCode(),
+                        id + ": the payment is " + status + " (provider " + result.get("provider") + ")");
+            }
+        }
+        return result;
+    }
+
+    /** HTTP statuses of an answer that says the provider refuses this operation on this payment. */
+    private static boolean rejection(int status) {
+        return status == 400 || status == 402 || status == 404 || status == 409 || status == 422;
+    }
+
+    private static RuntimeException map(Set<Kind> bpmnErrorOn, Kind kind, PaymentsException cause) {
+        if (bpmnErrorOn.contains(kind)) {
+            return new BpmnError(kind.bpmnErrorCode(), cause.getMessage(), cause);
+        }
+        return cause;
+    }
+
+    private Set<Kind> bpmnErrorOn(Params params) {
+        Set<Kind> kinds = EnumSet.noneOf(Kind.class);
+        String value = params.string("bpmnErrorOn");
+        if (value == null) {
+            return kinds;
+        }
+        for (String part : value.split("[,;]")) {
+            String name = part.trim();
+            if (name.isEmpty()) {
+                continue;
+            }
+            try {
+                kinds.add(Kind.valueOf(name));
+            } catch (IllegalArgumentException e) {
+                throw new PaymentsException(
+                        id + ": parameter 'bpmnErrorOn' has an unknown value; allowed: " + List.of(Kind.values()));
+            }
+        }
+        return kinds;
+    }
+}

@@ -1,0 +1,341 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.payments;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static io.github.kthoms.operaton.connector.payments.PaymentsTestSupport.WIREMOCK;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.operaton.bpm.engine.ProcessEngine;
+import org.operaton.bpm.engine.runtime.ProcessInstance;
+import org.operaton.bpm.engine.variable.value.ObjectValue;
+import org.operaton.bpm.engine.variable.value.TypedValue;
+
+/**
+ * The connectors and the delegates inside a real embedded engine: input mapping, result variables, BPMN errors,
+ * incidents, the confirmed-but-unreadable case (ERR-9) and the string-variable-limit.
+ */
+class EngineTest {
+
+    private static final String DELEGATE = "io.github.kthoms.operaton.connector.payments.delegate.";
+    private static final List<String> CREATE_IN =
+            List.of("connection", "reference", "amount", "currency", "returnUrl", "description");
+    private static final Map<String, Object> ORDER = Map.of(
+            "connection",
+            "adyen",
+            "reference",
+            "order-4711",
+            "amount",
+            "10.00",
+            "currency",
+            "EUR",
+            "returnUrl",
+            PaymentsTestSupport.RETURN_URL,
+            "description",
+            "Order 4711");
+
+    private ProcessEngine engine;
+
+    private static String trace(Throwable e) {
+        java.io.StringWriter out = new java.io.StringWriter();
+        e.printStackTrace(new java.io.PrintWriter(out));
+        return out.toString();
+    }
+
+    @BeforeEach
+    void reset() {
+        WIREMOCK.resetAll();
+    }
+
+    @AfterEach
+    void close() {
+        if (engine != null) {
+            engine.close();
+        }
+    }
+
+    private void start(boolean spin, int limit) {
+        PaymentsPlugin plugin = PaymentsTestSupport.plugin();
+        plugin.setStringVariableLimit(limit);
+        engine = spin ? PaymentsTestSupport.engineWithSpin(plugin) : PaymentsTestSupport.engine(plugin);
+    }
+
+    private void deploy(String key, String task) {
+        engine.getRepositoryService()
+                .createDeployment()
+                .addString(key + ".bpmn", PaymentsTestSupport.process(key, task))
+                .deploy();
+    }
+
+    private ProcessInstance run(String key, Map<String, Object> variables) {
+        return engine.getRuntimeService().startProcessInstanceByKey(key, variables);
+    }
+
+    private static void adyenLink() {
+        WIREMOCK.stubFor(post(urlEqualTo("/v71/paymentLinks"))
+                .willReturn(aResponse()
+                        .withStatus(201)
+                        .withBody("{\"id\":\"PL1\",\"url\":\"https://test.adyen.link/PL1\",\"status\":\"active\"}")));
+    }
+
+    @Test
+    void theConnectorMapsInputsToTheCallAndResultsToOutputParameters() {
+        start(false, 2000);
+        adyenLink();
+        String task = PaymentsTestSupport.connectorTask(
+                "payments-create", CREATE_IN, List.of("paymentId", "checkoutUrl", "status"));
+        deploy("connector-create", task);
+
+        ProcessInstance instance = run("connector-create", ORDER);
+
+        assertThat(engine.getHistoryService()
+                        .createHistoricProcessInstanceQuery()
+                        .processInstanceId(instance.getId())
+                        .finished()
+                        .count())
+                .isEqualTo(1);
+        var history = engine.getHistoryService()
+                .createHistoricVariableInstanceQuery()
+                .processInstanceId(instance.getId())
+                .list();
+        assertThat(history)
+                .filteredOn(v -> v.getName().equals("paymentId"))
+                .extracting(v -> v.getValue())
+                .containsExactly("PL1");
+        assertThat(history)
+                .filteredOn(v -> v.getName().equals("status"))
+                .extracting(v -> v.getValue())
+                .containsExactly("CREATED");
+        WIREMOCK.verify(1, postRequestedFor(urlEqualTo("/v71/paymentLinks")));
+    }
+
+    @Test
+    void theDelegateWritesPrefixedResultVariablesAndTheDefaultPrefixIsPayment() {
+        start(false, 2000);
+        adyenLink();
+        deploy(
+                "delegate-create",
+                PaymentsTestSupport.delegateTask(
+                        DELEGATE + "CreateDelegate", CREATE_IN, "operaton:asyncAfter=\"true\""));
+
+        ProcessInstance instance = run("delegate-create", ORDER);
+
+        assertThat(engine.getRuntimeService().getVariable(instance.getId(), "paymentId"))
+                .isEqualTo("PL1");
+        assertThat(engine.getRuntimeService().getVariable(instance.getId(), "paymentCheckoutUrl"))
+                .isEqualTo("https://test.adyen.link/PL1");
+        assertThat(engine.getRuntimeService().getVariable(instance.getId(), "paymentStatus"))
+                .isEqualTo("CREATED");
+    }
+
+    @Test
+    void theResultPrefixRenamesEveryResultVariable() {
+        start(false, 2000);
+        adyenLink();
+        List<String> inputs = new java.util.ArrayList<>(CREATE_IN);
+        inputs.add("resultPrefix");
+        deploy(
+                "delegate-prefix",
+                PaymentsTestSupport.delegateTask(DELEGATE + "CreateDelegate", inputs, "operaton:asyncAfter=\"true\""));
+        Map<String, Object> variables = new java.util.LinkedHashMap<>(ORDER);
+        variables.put("resultPrefix", "link");
+
+        ProcessInstance instance = run("delegate-prefix", variables);
+
+        assertThat(engine.getRuntimeService().getVariable(instance.getId(), "linkId"))
+                .isEqualTo("PL1");
+        assertThat(engine.getRuntimeService().getVariable(instance.getId(), "paymentId"))
+                .isNull();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"token", "apiKey", "Password", "clientSecret", "url", "baseUrl", "authorization"})
+    void aCredentialOrEndpointNamedLocalVariableFailsTheTaskNamingTheVariableAndNeverItsValue(String name) {
+        start(false, 2000);
+        adyenLink();
+        List<String> inputs = new java.util.ArrayList<>(CREATE_IN);
+        inputs.add(name);
+        deploy("delegate-forbidden", PaymentsTestSupport.delegateTask(DELEGATE + "CreateDelegate", inputs, ""));
+        Map<String, Object> variables = new java.util.LinkedHashMap<>(ORDER);
+        variables.put(name, "TOPSECRET-VALUE");
+
+        assertThatThrownBy(() -> run("delegate-forbidden", variables))
+                .hasStackTraceContaining("'" + name + "'")
+                .satisfies(e -> assertThat(trace(e)).doesNotContain("TOPSECRET-VALUE"));
+        assertThat(WIREMOCK.getAllServeEvents()).isEmpty();
+    }
+
+    @Test
+    void aLocalVariableOutsideTheOperationsParametersIsLeftAlone() {
+        start(false, 2000);
+        adyenLink();
+        List<String> inputs = new java.util.ArrayList<>(CREATE_IN);
+        inputs.add("loopCounter");
+        deploy(
+                "delegate-extra",
+                PaymentsTestSupport.delegateTask(DELEGATE + "CreateDelegate", inputs, "operaton:asyncAfter=\"true\""));
+        Map<String, Object> variables = new java.util.LinkedHashMap<>(ORDER);
+        variables.put("loopCounter", 3);
+
+        ProcessInstance instance = run("delegate-extra", variables);
+
+        assertThat(engine.getRuntimeService().getVariable(instance.getId(), "paymentId"))
+                .isEqualTo("PL1");
+    }
+
+    @Test
+    void aRejectionFailsTheTaskWithoutAnyProviderText() {
+        start(false, 2000);
+        WIREMOCK.stubFor(post(urlEqualTo("/v71/paymentLinks"))
+                .willReturn(aResponse()
+                        .withStatus(422)
+                        .withBody("{\"errorCode\":\"130\",\"message\":\"customer jane.doe@example.com\"}")));
+        deploy("delegate-rejected", PaymentsTestSupport.delegateTask(DELEGATE + "CreateDelegate", CREATE_IN, ""));
+
+        assertThatThrownBy(() -> run("delegate-rejected", ORDER))
+                .hasStackTraceContaining("HTTP 422")
+                .satisfies(e -> assertThat(trace(e)).doesNotContain("jane.doe"));
+    }
+
+    private static String statusProcess(String errorOn) {
+        return """
+                <definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                             xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="payments-test">
+                  <process id="await-status" isExecutable="true" operaton:historyTimeToLive="1">
+                    <startEvent id="start"/>
+                    <sequenceFlow id="f1" sourceRef="start" targetRef="task"/>
+                    <serviceTask id="task" operaton:class="%sStatusDelegate">
+                      <extensionElements><operaton:inputOutput>
+                        <operaton:inputParameter name="connection">mollie</operaton:inputParameter>
+                        <operaton:inputParameter name="paymentId">${paymentId}</operaton:inputParameter>
+                        <operaton:inputParameter name="bpmnErrorOn">%s</operaton:inputParameter>
+                      </operaton:inputOutput></extensionElements>
+                    </serviceTask>
+                    <boundaryEvent id="failed" attachedToRef="task"><errorEventDefinition errorRef="e1"/></boundaryEvent>
+                    <sequenceFlow id="f2" sourceRef="task" targetRef="paid"/>
+                    <sequenceFlow id="f3" sourceRef="failed" targetRef="lost"/>
+                    <endEvent id="paid"/>
+                    <endEvent id="lost"/>
+                  </process>
+                  <error id="e1" errorCode="PAYMENT_FAILED"/>
+                </definitions>
+                """.formatted(DELEGATE, errorOn);
+    }
+
+    @Test
+    void aFailedPaymentSelectedByBpmnErrorOnIsCaughtByTheBoundaryErrorEventWithItsCode() {
+        start(false, 2000);
+        WIREMOCK.stubFor(get(urlEqualTo("/v2/payments/tr_8"))
+                .willReturn(aResponse().withStatus(200).withBody("{\"id\":\"tr_8\",\"status\":\"failed\"}")));
+        WIREMOCK.stubFor(get(urlEqualTo("/v2/payments/tr_1"))
+                .willReturn(aResponse().withStatus(200).withBody("{\"id\":\"tr_1\",\"status\":\"paid\"}")));
+        engine.getRepositoryService()
+                .createDeployment()
+                .addString("s.bpmn", statusProcess("PAYMENT_FAILED,PAYMENT_EXPIRED"))
+                .deploy();
+
+        ProcessInstance failed = run("await-status", Map.of("paymentId", "tr_8"));
+        ProcessInstance paid = run("await-status", Map.of("paymentId", "tr_1"));
+
+        assertThat(endedAt(failed)).isEqualTo("lost");
+        assertThat(endedAt(paid)).isEqualTo("paid");
+    }
+
+    private String endedAt(ProcessInstance instance) {
+        return engine
+                .getHistoryService()
+                .createHistoricActivityInstanceQuery()
+                .processInstanceId(instance.getId())
+                .finished()
+                .list()
+                .stream()
+                .map(a -> a.getActivityId())
+                .filter(id -> id.equals("paid") || id.equals("lost"))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    @Test
+    void aMissingPluginFailsTheCallWithAnExplanation() {
+        engine = PaymentsTestSupport.engine();
+        deploy("no-plugin", PaymentsTestSupport.delegateTask(DELEGATE + "CreateDelegate", CREATE_IN, ""));
+
+        assertThatThrownBy(() -> run("no-plugin", ORDER)).hasStackTraceContaining("PaymentsPlugin");
+    }
+
+    // ---- ERR-9
+
+    @Test
+    void aConfirmedCreationWithAnUnreadableAnswerCompletesTheJobAndLeavesTheResultVariablesUnset() {
+        start(false, 2000);
+        WIREMOCK.stubFor(post(urlEqualTo("/v71/paymentLinks"))
+                .willReturn(aResponse().withStatus(201).withBody("<html>created</html>")));
+        deploy(
+                "delegate-unreadable",
+                PaymentsTestSupport.delegateTask(
+                        DELEGATE + "CreateDelegate", CREATE_IN, "operaton:asyncAfter=\"true\""));
+
+        ProcessInstance instance = run("delegate-unreadable", ORDER);
+
+        assertThat(engine.getRuntimeService().createIncidentQuery().count()).isZero();
+        assertThat(engine.getRuntimeService().getVariable(instance.getId(), "paymentId"))
+                .isNull();
+        assertThat(engine.getRuntimeService().getVariable(instance.getId(), "paymentStatus"))
+                .isNull();
+        assertThat(engine.getRuntimeService().getVariable(instance.getId(), "paymentReference"))
+                .isEqualTo("order-4711");
+        WIREMOCK.verify(1, postRequestedFor(urlEqualTo("/v71/paymentLinks")));
+    }
+
+    // ---- string-variable-limit (boundary at and one over, real Spin)
+
+    @ParameterizedTest
+    @ValueSource(ints = {27, 26})
+    void aResultAtTheLimitIsAStringAndOneCharacterOverIsAJsonObjectValueThatReadsBackAsTheSameString(int limit) {
+        start(true, limit);
+        adyenLink();
+        deploy(
+                "delegate-limit",
+                PaymentsTestSupport.delegateTask(
+                        DELEGATE + "CreateDelegate", CREATE_IN, "operaton:asyncAfter=\"true\""));
+        String url = "https://test.adyen.link/PL1";
+        assertThat(url).hasSize(27);
+
+        ProcessInstance instance = run("delegate-limit", ORDER);
+
+        TypedValue typed = engine.getRuntimeService().getVariableTyped(instance.getId(), "paymentCheckoutUrl", false);
+        if (limit == 27) {
+            assertThat(typed.getType().getName()).isEqualTo("string");
+        } else {
+            assertThat(typed).isInstanceOf(ObjectValue.class);
+            assertThat(((ObjectValue) typed).getSerializationDataFormat()).isEqualTo("application/json");
+        }
+        assertThat(engine.getRuntimeService().getVariable(instance.getId(), "paymentCheckoutUrl"))
+                .isEqualTo(url);
+    }
+
+    @Test
+    void anEngineWithoutSpinRefusesAnOperationWhoseResultMayNeedTheSerializerBeforeTheProviderIsCalled() {
+        start(false, 300);
+        adyenLink();
+        deploy("delegate-nospin", PaymentsTestSupport.delegateTask(DELEGATE + "CreateDelegate", CREATE_IN, ""));
+
+        assertThatThrownBy(() -> run("delegate-nospin", ORDER))
+                .hasStackTraceContaining("string-variable-limit is only 300");
+        assertThat(WIREMOCK.getAllServeEvents()).isEmpty();
+    }
+}

@@ -1,0 +1,431 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.payments;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.containing;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static io.github.kthoms.operaton.connector.payments.PaymentsTestSupport.WIREMOCK;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.github.kthoms.operaton.connector.payments.inbound.PaymentsNotificationHandler;
+import io.github.kthoms.operaton.connector.payments.inbound.PaymentsNotificationHandler.Response;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.operaton.bpm.engine.ProcessEngine;
+import org.operaton.bpm.engine.runtime.ProcessInstance;
+
+/**
+ * The signed notifications of the three providers end to end on a real embedded engine: authenticity (Adyen HMAC,
+ * Mollie fetch, PayPal verify-webhook-signature), size and format limits, de-duplication and the correlation to the
+ * waiting process instance.
+ */
+class NotificationHandlerTest {
+
+    private static final String WAIT = """
+            <definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                         xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="payments-test">
+              <message id="m" name="payments-notification"/>
+              <process id="await-payment" isExecutable="true" operaton:historyTimeToLive="1">
+                <startEvent id="start"/>
+                <sequenceFlow id="f1" sourceRef="start" targetRef="first"/>
+                <intermediateCatchEvent id="first"><messageEventDefinition messageRef="m"/></intermediateCatchEvent>
+                <sequenceFlow id="f2" sourceRef="first" targetRef="second"/>
+                <intermediateCatchEvent id="second"><messageEventDefinition messageRef="m"/></intermediateCatchEvent>
+                <sequenceFlow id="f3" sourceRef="second" targetRef="end"/>
+                <endEvent id="end"/>
+              </process>
+            </definitions>
+            """;
+
+    private ProcessEngine engine;
+    private PaymentsNotificationHandler handler;
+
+    @BeforeEach
+    void start() {
+        WIREMOCK.resetAll();
+        PaymentsPlugin plugin = PaymentsTestSupport.plugin();
+        engine = PaymentsTestSupport.engine(plugin);
+        handler = plugin.notificationHandler().orElseThrow();
+        engine.getRepositoryService()
+                .createDeployment()
+                .addString("await.bpmn", WAIT)
+                .deploy();
+    }
+
+    @AfterEach
+    void stop() {
+        engine.close();
+    }
+
+    private ProcessInstance waiting(String reference) {
+        return engine.getRuntimeService()
+                .startProcessInstanceByKey("await-payment", Map.of("paymentReference", reference));
+    }
+
+    private List<String> activities(ProcessInstance instance) {
+        return engine.getRuntimeService().getActiveActivityIds(instance.getId());
+    }
+
+    private Object variable(ProcessInstance instance, String name) {
+        return engine.getRuntimeService().getVariable(instance.getId(), name);
+    }
+
+    private boolean running(ProcessInstance instance) {
+        return engine.getRuntimeService()
+                        .createProcessInstanceQuery()
+                        .processInstanceId(instance.getId())
+                        .count()
+                == 1;
+    }
+
+    // ---- Adyen
+
+    private static String escape(String value) {
+        return value.replace("\\", "\\\\").replace(":", "\\:");
+    }
+
+    /** An Adyen standard webhook delivery signed as the documentation describes. */
+    private static String adyen(
+            String psp, String original, String reference, String value, String code, boolean success, String hmacKey)
+            throws Exception {
+        String data = String.join(
+                ":",
+                escape(psp),
+                escape(original == null ? "" : original),
+                escape("ShopECOM"),
+                escape(reference),
+                value,
+                "EUR",
+                code,
+                String.valueOf(success));
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(HexFormat.of().parseHex(hmacKey), "HmacSHA256"));
+        String signature = Base64.getEncoder().encodeToString(mac.doFinal(data.getBytes(StandardCharsets.UTF_8)));
+        return "{\"live\":\"false\",\"notificationItems\":[{\"NotificationRequestItem\":{\"additionalData\":{\"hmacSignature\":\""
+                + signature + "\"},\"amount\":{\"currency\":\"EUR\",\"value\":" + value + "},\"eventCode\":\"" + code
+                + "\",\"eventDate\":\"2026-12-24T09:00:00+01:00\",\"merchantAccountCode\":\"ShopECOM\",\"merchantReference\":\""
+                + reference.replace("\\", "\\\\") + "\",\"pspReference\":\"" + psp + "\""
+                + (original == null ? "" : ",\"originalReference\":\"" + original + "\"")
+                + ",\"success\":\"" + success + "\"}}]}";
+    }
+
+    private Response adyenDelivery(String body) {
+        return handler.handle(
+                "adyen", Map.of("Content-Type", List.of("application/json")), body.getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void anAuthenticAdyenNotificationCorrelatesAndIsAcceptedInAdyensForm() throws Exception {
+        ProcessInstance instance = waiting("order-4711");
+
+        Response response = adyenDelivery(adyen(
+                "853584712345678A", null, "order-4711", "1000", "AUTHORISATION", true, PaymentsTestSupport.ADYEN_HMAC));
+
+        assertThat(response).isEqualTo(new Response(200, "[accepted]"));
+        assertThat(activities(instance)).containsExactly("second");
+        assertThat(variable(instance, "paymentId")).isEqualTo("853584712345678A");
+        assertThat(variable(instance, "paymentStatus")).isEqualTo("AUTHORIZED");
+        assertThat(variable(instance, "paymentEvent")).isEqualTo("AUTHORISATION");
+        assertThat(variable(instance, "paymentAmount")).isEqualTo("10.00");
+        assertThat(variable(instance, "paymentCurrency")).isEqualTo("EUR");
+    }
+
+    @Test
+    void aModificationEventReportsThePaymentsOriginalReferenceAsPaymentId() throws Exception {
+        ProcessInstance instance = waiting("order-1");
+
+        adyenDelivery(adyen(
+                "REF0000000000001",
+                "853584712345678A",
+                "order-1",
+                "250",
+                "REFUND",
+                true,
+                PaymentsTestSupport.ADYEN_HMAC));
+
+        assertThat(variable(instance, "paymentId")).isEqualTo("853584712345678A");
+        assertThat(variable(instance, "paymentStatus")).isEqualTo("REFUNDED");
+    }
+
+    @Test
+    void aSignatureWithColonsAndBackslashesInTheSignedFieldsVerifies() throws Exception {
+        ProcessInstance instance = waiting("ord:1\\x");
+
+        Response response = adyenDelivery(
+                adyen("853584712345678A", null, "ord:1\\x", "1000", "CAPTURE", true, PaymentsTestSupport.ADYEN_HMAC));
+
+        assertThat(response.status()).isEqualTo(200);
+        assertThat(variable(instance, "paymentStatus")).isEqualTo("PAID");
+    }
+
+    @Test
+    void aTamperedAmountAWrongKeyAndAMissingSignatureAreRefusedAndNothingCorrelates() throws Exception {
+        ProcessInstance instance = waiting("order-4711");
+        String good = adyen(
+                "853584712345678A", null, "order-4711", "1000", "AUTHORISATION", true, PaymentsTestSupport.ADYEN_HMAC);
+
+        assertThat(adyenDelivery(good.replace("\"value\":1000", "\"value\":1")).status())
+                .isEqualTo(401);
+        assertThat(adyenDelivery(adyen(
+                                "853584712345678A", null, "order-4711", "1000", "AUTHORISATION", true, "FF".repeat(32)))
+                        .status())
+                .isEqualTo(401);
+        assertThat(adyenDelivery(good.replaceAll("\"additionalData\":\\{[^}]*\\},", ""))
+                        .status())
+                .isEqualTo(401);
+
+        assertThat(activities(instance)).containsExactly("first");
+    }
+
+    @Test
+    void oneForgedItemRejectsTheWholeDelivery() throws Exception {
+        ProcessInstance instance = waiting("order-4711");
+        String good = adyen(
+                "853584712345678A", null, "order-4711", "1000", "AUTHORISATION", true, PaymentsTestSupport.ADYEN_HMAC);
+        String item = good.substring(good.indexOf("{\"NotificationRequestItem\""), good.lastIndexOf("]"));
+        String forged = item.replace("1000", "7");
+        String delivery = "{\"live\":\"false\",\"notificationItems\":[" + item + "," + forged + "]}";
+
+        assertThat(adyenDelivery(delivery).status()).isEqualTo(401);
+        assertThat(activities(instance)).containsExactly("first");
+    }
+
+    @Test
+    void aRepeatedDeliveryOfTheSameEventIsDroppedAndAnotherEventAdvances() throws Exception {
+        ProcessInstance instance = waiting("order-4711");
+        String authorised = adyen(
+                "853584712345678A", null, "order-4711", "1000", "AUTHORISATION", true, PaymentsTestSupport.ADYEN_HMAC);
+
+        assertThat(adyenDelivery(authorised).status()).isEqualTo(200);
+        assertThat(activities(instance)).containsExactly("second");
+        assertThat(adyenDelivery(authorised).status()).isEqualTo(200);
+        assertThat(activities(instance))
+                .as("the duplicate must not advance the process")
+                .containsExactly("second");
+
+        adyenDelivery(
+                adyen("853584712345678A", null, "order-4711", "1000", "CAPTURE", true, PaymentsTestSupport.ADYEN_HMAC));
+        assertThat(running(instance)).isFalse();
+    }
+
+    @Test
+    void anEventForNoWaitingProcessAndAnUnreportedEventCodeAreAcknowledged() throws Exception {
+        ProcessInstance instance = waiting("order-4711");
+
+        assertThat(adyenDelivery(adyen(
+                                "1",
+                                null,
+                                "order-other",
+                                "1000",
+                                "AUTHORISATION",
+                                true,
+                                PaymentsTestSupport.ADYEN_HMAC))
+                        .status())
+                .isEqualTo(200);
+        assertThat(adyenDelivery(adyen(
+                                "2",
+                                null,
+                                "order-4711",
+                                "1000",
+                                "REPORT_AVAILABLE",
+                                true,
+                                PaymentsTestSupport.ADYEN_HMAC))
+                        .status())
+                .isEqualTo(200);
+
+        assertThat(activities(instance)).containsExactly("first");
+    }
+
+    @Test
+    void aFailedAuthorisationReportsFailed() throws Exception {
+        ProcessInstance instance = waiting("order-4711");
+
+        adyenDelivery(adyen(
+                "853584712345678A",
+                null,
+                "order-4711",
+                "1000",
+                "AUTHORISATION",
+                false,
+                PaymentsTestSupport.ADYEN_HMAC));
+
+        assertThat(variable(instance, "paymentStatus")).isEqualTo("FAILED");
+    }
+
+    @Test
+    void sizeFormatAndConnectionLimitsAnswerPreciseStatuses() {
+        assertThat(handler.handle("adyen", Map.of(), new byte[PaymentsNotificationHandler.MAX_BODY_BYTES + 1])
+                        .status())
+                .isEqualTo(413);
+        assertThat(handler.handle("adyen", Map.of(), "not json".getBytes(StandardCharsets.UTF_8))
+                        .status())
+                .isEqualTo(400);
+        assertThat(handler.handle("adyen", Map.of(), "{\"notificationItems\":[]}".getBytes(StandardCharsets.UTF_8))
+                        .status())
+                .isEqualTo(400);
+        assertThat(handler.handle("nope", Map.of(), "{}".getBytes(StandardCharsets.UTF_8))
+                        .status())
+                .isEqualTo(404);
+        assertThat(handler.handle("", Map.of(), "{}".getBytes(StandardCharsets.UTF_8))
+                        .status())
+                .as("a blank connection name must not fall back to a default")
+                .isEqualTo(404);
+    }
+
+    // ---- Mollie
+
+    private Response mollieDelivery(String body) {
+        return handler.handle(
+                "mollie",
+                Map.of("Content-Type", List.of("application/x-www-form-urlencoded")),
+                body.getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void aMollieNotificationIsVerifiedByFetchingThePaymentAndReportsTheFetchedState() {
+        ProcessInstance instance = waiting("order-4711");
+        WIREMOCK.stubFor(get(urlEqualTo("/v2/payments/tr_7UhSN1zuXS"))
+                .willReturn(aResponse().withStatus(200).withBody("""
+                {"id":"tr_7UhSN1zuXS","status":"paid","amount":{"value":"10.00","currency":"EUR"},
+                 "amountRefunded":{"value":"0.00","currency":"EUR"},"metadata":{"reference":"order-4711"}}
+                """)));
+
+        Response response = mollieDelivery("id=tr_7UhSN1zuXS");
+
+        assertThat(response).isEqualTo(new Response(200, "ok"));
+        assertThat(variable(instance, "paymentId")).isEqualTo("tr_7UhSN1zuXS");
+        assertThat(variable(instance, "paymentStatus")).isEqualTo("PAID");
+        assertThat(variable(instance, "paymentAmountRefunded")).isEqualTo("0.00");
+        WIREMOCK.verify(
+                1,
+                com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor(
+                                urlEqualTo("/v2/payments/tr_7UhSN1zuXS"))
+                        .withHeader(
+                                "Authorization",
+                                com.github.tomakehurst.wiremock.client.WireMock.equalTo(
+                                        "Bearer " + PaymentsTestSupport.MOLLIE_KEY)));
+    }
+
+    @Test
+    void aMollieNotificationForAnUnknownPaymentOrInTheWrongFormIsRefusedAndAProviderOutageAsksForARetry() {
+        WIREMOCK.stubFor(get(urlEqualTo("/v2/payments/tr_unknown1"))
+                .willReturn(aResponse().withStatus(404).withBody("{\"status\":404,\"title\":\"Not Found\"}")));
+        WIREMOCK.stubFor(
+                get(urlEqualTo("/v2/payments/tr_down1")).willReturn(aResponse().withStatus(503)));
+
+        assertThat(mollieDelivery("id=tr_unknown1").status()).isEqualTo(400);
+        assertThat(mollieDelivery("id=tr_a&id=tr_b").status()).isEqualTo(400);
+        assertThat(mollieDelivery("{\"id\":\"tr_a\"}").status()).isEqualTo(400);
+        assertThat(mollieDelivery("id=..%2F..%2Fx").status()).isEqualTo(400);
+        assertThat(mollieDelivery("id=tr_down1").status()).isEqualTo(503);
+    }
+
+    // ---- PayPal
+
+    private static final String PAYPAL_EVENT = """
+            {"id":"WH-1AB23456CD789012E-3FG45678HI901234J","event_type":"PAYMENT.CAPTURE.COMPLETED",
+             "resource":{"id":"CAP-9","status":"COMPLETED","custom_id":"order-4711","amount":{"currency_code":"EUR","value":"10.00"},
+                         "supplementary_data":{"related_ids":{"order_id":"5O190127TN364715T"}}}}""";
+
+    private Response paypalDelivery(String body, Map<String, List<String>> headers) {
+        return handler.handle("paypal", headers, body.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static Map<String, List<String>> paypalHeaders(String certUrl) {
+        return Map.of(
+                "PAYPAL-AUTH-ALGO", List.of("SHA256withRSA"),
+                "PAYPAL-CERT-URL", List.of(certUrl),
+                "PAYPAL-TRANSMISSION-ID", List.of("69cd13f0-d67a-11e5-baa3-778b53f4ae55"),
+                "PAYPAL-TRANSMISSION-SIG", List.of("lmI95Jx3Y9nhR5SJWlHVIWpg4AgWTzw="),
+                "PAYPAL-TRANSMISSION-TIME", List.of("2026-12-24T09:00:00Z"));
+    }
+
+    private static void paypalVerification(String status) {
+        WIREMOCK.stubFor(post(urlEqualTo("/v1/oauth2/token"))
+                .willReturn(aResponse().withStatus(200).withBody("{\"access_token\":\"tok\",\"expires_in\":32400}")));
+        WIREMOCK.stubFor(post(urlEqualTo("/v1/notifications/verify-webhook-signature"))
+                .willReturn(aResponse().withStatus(200).withBody("{\"verification_status\":\"" + status + "\"}")));
+    }
+
+    @Test
+    void aPayPalNotificationIsVerifiedByPayPalWithTheEventExactlyAsReceived() {
+        ProcessInstance instance = waiting("order-4711");
+        paypalVerification("SUCCESS");
+
+        Response response = paypalDelivery(
+                PAYPAL_EVENT, paypalHeaders("https://api.sandbox.paypal.com/v1/notifications/certs/CERT-1"));
+
+        assertThat(response).isEqualTo(new Response(200, "ok"));
+        assertThat(variable(instance, "paymentId")).isEqualTo("5O190127TN364715T");
+        assertThat(variable(instance, "paymentStatus")).isEqualTo("PAID");
+        assertThat(variable(instance, "paymentAmount")).isEqualTo("10.00");
+        WIREMOCK.verify(postRequestedFor(urlEqualTo("/v1/notifications/verify-webhook-signature"))
+                .withRequestBody(containing("\"webhook_id\":\"" + PaymentsTestSupport.PAYPAL_WEBHOOK + "\""))
+                .withRequestBody(containing("\"transmission_id\":\"69cd13f0-d67a-11e5-baa3-778b53f4ae55\""))
+                .withRequestBody(containing("\"webhook_event\":" + PAYPAL_EVENT)));
+    }
+
+    @Test
+    void aPayPalNotificationThatPayPalDoesNotVerifyOrWithAForeignCertUrlOrMissingHeadersIsRefused() {
+        ProcessInstance instance = waiting("order-4711");
+        paypalVerification("FAILURE");
+        String good = "https://api.sandbox.paypal.com/v1/notifications/certs/CERT-1";
+
+        assertThat(paypalDelivery(PAYPAL_EVENT, paypalHeaders(good)).status()).isEqualTo(401);
+        assertThat(paypalDelivery(PAYPAL_EVENT, paypalHeaders("https://evil.example.com/cert"))
+                        .status())
+                .isEqualTo(401);
+        assertThat(paypalDelivery(PAYPAL_EVENT, paypalHeaders("http://api.paypal.com/cert"))
+                        .status())
+                .isEqualTo(401);
+        assertThat(paypalDelivery(PAYPAL_EVENT, Map.of()).status()).isEqualTo(401);
+
+        assertThat(activities(instance)).containsExactly("first");
+        WIREMOCK.verify(1, postRequestedFor(urlEqualTo("/v1/notifications/verify-webhook-signature")));
+    }
+
+    @Test
+    void anUnreportedPayPalEventTypeIsAcknowledgedWithoutCorrelation() {
+        ProcessInstance instance = waiting("order-4711");
+        paypalVerification("SUCCESS");
+
+        Response response = paypalDelivery(
+                PAYPAL_EVENT.replace("PAYMENT.CAPTURE.COMPLETED", "BILLING.PLAN.CREATED"),
+                paypalHeaders("https://api.paypal.com/v1/notifications/certs/CERT-1"));
+
+        assertThat(response.status()).isEqualTo(200);
+        assertThat(activities(instance)).containsExactly("first");
+    }
+
+    @Test
+    void aConnectionWithoutTheNotificationSecretAnswers404() {
+        PaymentsConfig adyen = PaymentsTestSupport.adyen();
+        adyen.setHmacKey(null);
+        PaymentsPlugin plugin = new PaymentsPlugin();
+        plugin.setConnections(Map.of("adyen", adyen));
+        ProcessEngine other = PaymentsTestSupport.engine(plugin);
+        try {
+            assertThat(plugin.notificationHandler()
+                            .orElseThrow()
+                            .handle("adyen", Map.of(), "{}".getBytes(StandardCharsets.UTF_8))
+                            .status())
+                    .isEqualTo(404);
+        } finally {
+            other.close();
+        }
+    }
+}

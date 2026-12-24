@@ -1,0 +1,233 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.payments.inbound;
+
+import io.github.kthoms.operaton.connector.payments.PaymentsApiException;
+import io.github.kthoms.operaton.connector.payments.PaymentsClient;
+import io.github.kthoms.operaton.connector.payments.PaymentsConfig;
+import io.github.kthoms.operaton.connector.payments.PaymentsException;
+import io.github.kthoms.operaton.connector.payments.PaymentsRegistry;
+import io.github.kthoms.operaton.connector.payments.internal.Deadline;
+import io.github.kthoms.operaton.connector.payments.internal.LongText;
+import io.github.kthoms.operaton.connector.payments.internal.NotificationRejectedException;
+import io.github.kthoms.operaton.connector.payments.internal.Op;
+import io.github.kthoms.operaton.connector.payments.internal.Params;
+import io.github.kthoms.operaton.connector.payments.internal.PaymentEvent;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import org.operaton.bpm.engine.MismatchingMessageCorrelationException;
+import org.operaton.bpm.engine.OptimisticLockingException;
+import org.operaton.bpm.engine.ProcessEngine;
+import org.operaton.bpm.engine.RuntimeService;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.operaton.bpm.engine.runtime.Execution;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Handles the notifications the payment providers send to the application: Adyen's HMAC-signed standard webhook,
+ * Mollie's id-only webhook (verified by fetching the payment) and PayPal's webhook (verified with PayPal's
+ * verify-webhook-signature). Framework neutral; the Spring Boot starter exposes it as a servlet endpoint, any other
+ * web layer calls {@link #handle}.
+ *
+ * <p>A delivery is checked before anything is correlated: its size, then its authenticity. Each event of a verified
+ * delivery is then correlated as the message of the connection ({@code message-name}) to the waiting executions whose
+ * process instance holds the variable {@code correlation-variable} with the event's merchant reference as its value;
+ * no process is started. A duplicate delivery of an event is dropped.
+ *
+ * <p>The answer decides what the provider does: 200 means "delivered" (also for an event that matches no waiting
+ * execution, logged at info level); a delivery that is not authentic is answered 401, one that is not readable 400,
+ * and anything else makes the provider retry: a temporary problem answers 503, any other failure 500, logged at
+ * error level. Thread-safe.
+ */
+public final class PaymentsNotificationHandler {
+
+    /** The largest delivery body accepted. */
+    public static final int MAX_BODY_BYTES = 1024 * 1024;
+
+    /**
+     * The answer to send.
+     *
+     * @param status the HTTP status
+     * @param body a short plain-text body, free of secrets and of the delivery's content
+     */
+    public record Response(int status, String body) {}
+
+    private static final Logger LOG = LoggerFactory.getLogger(PaymentsNotificationHandler.class);
+    private static final int SEEN_CAPACITY = 10_000;
+    private static final int LONGEST_VALUE = 128;
+
+    private final PaymentsRegistry registry;
+    private final RuntimeService runtime;
+    private final ProcessEngineConfigurationImpl engineConfiguration;
+    private final SeenEvents seen = new SeenEvents(SEEN_CAPACITY);
+
+    /**
+     * @param registry the connections; a connection verifies its provider's notifications when its settings allow it
+     * @param engine the engine whose waiting executions are correlated
+     * @throws PaymentsException when the string-variable-limit is below the longest value and the engine has no
+     *     serializer for the JSON data format (Spin JSON)
+     */
+    public PaymentsNotificationHandler(PaymentsRegistry registry, ProcessEngine engine) {
+        this.registry = registry;
+        this.runtime = engine.getRuntimeService();
+        this.engineConfiguration = (ProcessEngineConfigurationImpl) engine.getProcessEngineConfiguration();
+        if (registry.stringVariableLimit() < LONGEST_VALUE) {
+            LongText.requireJsonSerializer(
+                    engineConfiguration,
+                    "Storing the values of a payment notification with a string-variable-limit of "
+                            + registry.stringVariableLimit());
+        }
+    }
+
+    /**
+     * Verifies and correlates one delivery.
+     *
+     * @param connection the name of the connection the provider was told to call
+     * @param headers the request headers by name (any case); a name may appear once
+     * @param body the raw request body
+     * @return the answer to send
+     */
+    public Response handle(String connection, Map<String, List<String>> headers, byte[] body) {
+        if (body.length > MAX_BODY_BYTES) {
+            LOG.warn("Payments: notification of {} bytes refused (limit {})", body.length, MAX_BODY_BYTES);
+            return new Response(413, "body too large");
+        }
+        PaymentsClient client;
+        try {
+            client = registry.connection(connection);
+        } catch (PaymentsException e) {
+            return new Response(404, "unknown connection");
+        }
+        PaymentsConfig config = client.config();
+        if (!config.notificationsConfigured()) {
+            return new Response(404, "notifications are not configured for this connection");
+        }
+        Map<String, List<String>> lower = new LinkedHashMap<>();
+        headers.forEach((name, values) -> lower.put(name.toLowerCase(Locale.ROOT), values));
+        List<PaymentEvent> events;
+        try {
+            Op op = new Op(
+                    "payments-notification",
+                    client.name(),
+                    new Params("payments-notification", Map.of()),
+                    config,
+                    client.http(),
+                    Deadline.after(config.getMaxCallDuration()));
+            events = client.api().notification(op, lower, body);
+        } catch (NotificationRejectedException e) {
+            LOG.warn(
+                    "Payments connection '{}': notification refused ({}): {}",
+                    client.name(),
+                    e.status(),
+                    e.getMessage());
+            return new Response(e.status(), e.status() == 401 ? "not authentic" : "not readable");
+        } catch (PaymentsApiException e) {
+            if (e.httpStatus() == 404 || e.httpStatus() == 422) {
+                LOG.warn(
+                        "Payments connection '{}': notification names a payment the provider does not know",
+                        client.name());
+                return new Response(400, "unknown payment");
+            }
+            LOG.error(
+                    "Payments connection '{}': verifying a notification failed, answering 503: {}",
+                    client.name(),
+                    e.getMessage());
+            return new Response(503, "cannot verify now, retry");
+        } catch (PaymentsException e) {
+            LOG.error("Payments connection '{}': verifying a notification failed, answering 503", client.name(), e);
+            return new Response(503, "cannot verify now, retry");
+        }
+        for (PaymentEvent event : events) {
+            String id = client.name() + '\u0000' + event.eventId();
+            if (!seen.reserve(id)) {
+                LOG.debug("Payments connection '{}': event {} was handled before", client.name(), event.eventId());
+                continue;
+            }
+            try {
+                correlate(config, event);
+            } catch (RuntimeException e) {
+                seen.release(id);
+                if (isTransient(e)) {
+                    LOG.warn(
+                            "Payments connection '{}': event {} hit a temporary conflict, answering 503",
+                            client.name(),
+                            event.eventId());
+                    return new Response(503, "busy, retry");
+                }
+                LOG.error(
+                        "Payments connection '{}': event {} could not be correlated, answering 500",
+                        client.name(),
+                        event.eventId(),
+                        e);
+                return new Response(500, "failed");
+            }
+        }
+        return new Response(200, config.getProvider() == PaymentsConfig.Provider.ADYEN ? "[accepted]" : "ok");
+    }
+
+    private void correlate(PaymentsConfig config, PaymentEvent event) {
+        if (event.reference() == null) {
+            LOG.info("Payments: event {} carries no merchant reference and cannot be correlated", event.eventId());
+            return;
+        }
+        int limit = registry.stringVariableLimit();
+        Map<String, Object> variables = new LinkedHashMap<>();
+        variables.put("paymentId", text(event.paymentId(), limit));
+        variables.put("paymentStatus", text(event.status(), limit));
+        variables.put("paymentEvent", text(event.event(), limit));
+        event.extra()
+                .forEach((name, value) -> variables.put(
+                        "payment" + name.substring(0, 1).toUpperCase(Locale.ROOT) + name.substring(1),
+                        text(value, limit)));
+        Set<String> instances = new LinkedHashSet<>();
+        for (Execution execution : runtime.createExecutionQuery()
+                .messageEventSubscriptionName(config.getMessageName())
+                .processVariableValueEquals(config.getCorrelationVariable(), event.reference())
+                .list()) {
+            instances.add(execution.getProcessInstanceId());
+        }
+        int correlated = 0;
+        for (String instance : instances) {
+            try {
+                runtime.createMessageCorrelation(config.getMessageName())
+                        .processInstanceId(instance)
+                        .setVariables(variables)
+                        .correlate();
+                correlated++;
+            } catch (MismatchingMessageCorrelationException e) {
+                LOG.info(
+                        "Payments: process instance {} no longer waits for message '{}'",
+                        instance,
+                        config.getMessageName());
+            }
+        }
+        if (correlated == 0) {
+            LOG.info(
+                    "Payments: event {} matched no waiting execution of message '{}'",
+                    event.eventId(),
+                    config.getMessageName());
+        } else {
+            LOG.debug("Payments: event {} correlated to {} execution(s)", event.eventId(), correlated);
+        }
+    }
+
+    private Object text(String value, int limit) {
+        return LongText.textValue(value, limit, engineConfiguration);
+    }
+
+    private static boolean isTransient(RuntimeException e) {
+        for (Throwable t = e; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            if (t instanceof OptimisticLockingException) {
+                return true;
+            }
+        }
+        return false;
+    }
+}

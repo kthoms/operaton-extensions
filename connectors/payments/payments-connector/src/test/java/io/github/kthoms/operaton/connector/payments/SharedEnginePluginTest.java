@@ -1,0 +1,133 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.payments;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static io.github.kthoms.operaton.connector.payments.PaymentsTestSupport.WIREMOCK;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.operaton.bpm.engine.ProcessEngine;
+import org.operaton.bpm.engine.impl.cfg.CompositeProcessEnginePlugin;
+
+/**
+ * Engines that are built in code the way a shared engine (bpm-platform.xml) does: the plugin registered by class
+ * name without properties, the configuration set in a subclass (DOC-14), a bad configuration stopping the start and a
+ * plugin inside a composite plugin still found by the connectors.
+ */
+class SharedEnginePluginTest {
+
+    /** What bpm-platform.xml registers by class name: a subclass that sets its own configuration, no properties. */
+    public static final class SharedEnginePaymentsPlugin extends PaymentsPlugin {
+        public SharedEnginePaymentsPlugin() {
+            PaymentsConfig mollie = PaymentsTestSupport.mollie();
+            setConnections(Map.of("mollie", mollie));
+            setStringVariableLimit(1500);
+        }
+    }
+
+    @BeforeEach
+    void reset() {
+        WIREMOCK.resetAll();
+        WIREMOCK.stubFor(
+                post(urlEqualTo("/v2/payments"))
+                        .willReturn(
+                                aResponse()
+                                        .withStatus(201)
+                                        .withBody(
+                                                "{\"id\":\"tr_1\",\"status\":\"open\",\"_links\":{\"checkout\":{\"href\":\"https://www.mollie.com/c/1\"}}}")));
+    }
+
+    private static final String TASK = PaymentsTestSupport.delegateTask(
+            "io.github.kthoms.operaton.connector.payments.delegate.CreateDelegate",
+            List.of("reference", "amount", "currency", "returnUrl"),
+            "");
+    private static final Map<String, Object> ORDER = Map.of(
+            "reference", "o-1", "amount", "5.00", "currency", "EUR", "returnUrl", PaymentsTestSupport.RETURN_URL);
+
+    private static void runCreate(ProcessEngine engine) {
+        engine.getRepositoryService()
+                .createDeployment()
+                .addString("s.bpmn", PaymentsTestSupport.process("shared-create", TASK))
+                .deploy();
+        engine.getRuntimeService().startProcessInstanceByKey("shared-create", ORDER);
+    }
+
+    @Test
+    void aPluginSubclassThatSetsItsConfigurationWorksRegisteredWithoutProperties() {
+        SharedEnginePaymentsPlugin plugin = new SharedEnginePaymentsPlugin();
+        ProcessEngine engine = PaymentsTestSupport.engine(plugin);
+        try {
+            runCreate(engine);
+
+            assertThat(plugin.getRegistry().stringVariableLimit()).isEqualTo(1500);
+            assertThat(plugin.getRegistry().connectionNames()).containsExactly("mollie");
+            WIREMOCK.verify(1, postRequestedFor(urlEqualTo("/v2/payments")));
+        } finally {
+            engine.close();
+        }
+    }
+
+    @Test
+    void aPluginInsideACompositePluginIsFoundByTheConnectors() {
+        CompositeProcessEnginePlugin composite = new CompositeProcessEnginePlugin(new SharedEnginePaymentsPlugin());
+        ProcessEngine engine = PaymentsTestSupport.engine(composite);
+        try {
+            runCreate(engine);
+            WIREMOCK.verify(1, postRequestedFor(urlEqualTo("/v2/payments")));
+        } finally {
+            engine.close();
+        }
+    }
+
+    @Test
+    void aMissingConfigurationAndAnInvalidOneStopTheEngineStart() {
+        assertThatThrownBy(() -> PaymentsTestSupport.engine(new PaymentsPlugin()))
+                .hasStackTraceContaining("PaymentsException");
+        PaymentsConfig bad = PaymentsTestSupport.mollie();
+        bad.setMaxRetries(11);
+        PaymentsPlugin plugin = new PaymentsPlugin();
+        plugin.setConnections(Map.of("mollie", bad));
+        assertThatThrownBy(() -> PaymentsTestSupport.engine(plugin))
+                .hasStackTraceContaining("max-retries must be between 0 and 10, was 11");
+    }
+
+    @Test
+    void aStringVariableLimitOutsideTheBoundsStopsTheEngineStart() {
+        for (int limit : new int[] {0, 4001}) {
+            PaymentsPlugin plugin = new PaymentsPlugin();
+            plugin.setConnections(PaymentsTestSupport.connections());
+            plugin.setStringVariableLimit(limit);
+            assertThatThrownBy(() -> PaymentsTestSupport.engine(plugin)).hasStackTraceContaining("between 1 and 4000");
+        }
+    }
+
+    @Test
+    void aLimitOnThePluginThatDiffersFromAReadyRegistryStopsTheEngineStart() {
+        PaymentsPlugin plugin = new PaymentsPlugin(PaymentsTestSupport.registry());
+        plugin.setStringVariableLimit(1500);
+        assertThatThrownBy(() -> PaymentsTestSupport.engine(plugin))
+                .hasStackTraceContaining("set the limit on the registry");
+    }
+
+    @Test
+    void theNotificationHandlerExistsOnlyOnceTheEngineIsBuilt() {
+        PaymentsPlugin plugin = PaymentsTestSupport.plugin();
+        assertThat(plugin.notificationHandler()).isEmpty();
+        ProcessEngine engine = PaymentsTestSupport.engine(plugin);
+        try {
+            assertThat(plugin.notificationHandler()).isPresent();
+        } finally {
+            engine.close();
+        }
+    }
+}

@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_order_payment" targetNamespace="http://operaton.org/extensions/payments/example">
+  <bpmn:message id="Message_payment" name="payments-notification"/>
+  <bpmn:process id="order-payment" name="Order payment" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="OrderPlaced" name="Order placed">
+      <bpmn:outgoing>Flow_toCreate</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="CreatePayment" name="Create payment" operaton:asyncAfter="true" operaton:delegateExpression="${paymentsCreateDelegate}">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="connection">mollie</operaton:inputParameter>
+          <operaton:inputParameter name="reference">${orderId}</operaton:inputParameter>
+          <operaton:inputParameter name="amount">${amount}</operaton:inputParameter>
+          <operaton:inputParameter name="currency">${currency}</operaton:inputParameter>
+          <operaton:inputParameter name="returnUrl">https://shop.example.com/checkout/return</operaton:inputParameter>
+          <operaton:inputParameter name="description">Order ${orderId}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_toCreate</bpmn:incoming>
+      <bpmn:outgoing>Flow_toAwait</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:eventBasedGateway id="AwaitPayment" name="Await payment">
+      <bpmn:incoming>Flow_toAwait</bpmn:incoming>
+      <bpmn:incoming>Flow_stillPending</bpmn:incoming>
+      <bpmn:outgoing>Flow_notified</bpmn:outgoing>
+      <bpmn:outgoing>Flow_noPayment</bpmn:outgoing>
+    </bpmn:eventBasedGateway>
+    <bpmn:intermediateCatchEvent id="PaymentNotified" name="Payment notified">
+      <bpmn:incoming>Flow_notified</bpmn:incoming>
+      <bpmn:outgoing>Flow_toCheck</bpmn:outgoing>
+      <bpmn:messageEventDefinition messageRef="Message_payment"/>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:intermediateCatchEvent id="PaymentWindowClosed" name="No payment within 30 minutes">
+      <bpmn:incoming>Flow_noPayment</bpmn:incoming>
+      <bpmn:outgoing>Flow_toTimedOut</bpmn:outgoing>
+      <bpmn:timerEventDefinition>
+        <bpmn:timeDuration>PT30M</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="CheckPayment" name="Check payment" operaton:asyncBefore="true" operaton:delegateExpression="${paymentsStatusDelegate}">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="connection">mollie</operaton:inputParameter>
+          <operaton:inputParameter name="paymentId">${paymentId}</operaton:inputParameter>
+          <operaton:inputParameter name="bpmnErrorOn">PAYMENT_FAILED,PAYMENT_CANCELED,PAYMENT_EXPIRED</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_toCheck</bpmn:incoming>
+      <bpmn:outgoing>Flow_toPaid</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="PaymentFailed" name="Payment failed" attachedToRef="CheckPayment">
+      <bpmn:outgoing>Flow_toCancelled</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="ErrorEventDefinition_failed"/>
+    </bpmn:boundaryEvent>
+    <bpmn:exclusiveGateway id="Paid" name="Paid?" default="Flow_stillPending">
+      <bpmn:incoming>Flow_toPaid</bpmn:incoming>
+      <bpmn:outgoing>Flow_yes</bpmn:outgoing>
+      <bpmn:outgoing>Flow_stillPending</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="ShipOrder" name="Ship order" operaton:candidateGroups="warehouse">
+      <bpmn:incoming>Flow_yes</bpmn:incoming>
+      <bpmn:outgoing>Flow_toShipped</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="OrderShipped" name="Order shipped">
+      <bpmn:incoming>Flow_toShipped</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="OrderCancelled" name="Order cancelled">
+      <bpmn:incoming>Flow_toCancelled</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="PaymentTimedOut" name="Payment timed out">
+      <bpmn:incoming>Flow_toTimedOut</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_toCreate" sourceRef="OrderPlaced" targetRef="CreatePayment"/>
+    <bpmn:sequenceFlow id="Flow_toAwait" sourceRef="CreatePayment" targetRef="AwaitPayment"/>
+    <bpmn:sequenceFlow id="Flow_notified" sourceRef="AwaitPayment" targetRef="PaymentNotified"/>
+    <bpmn:sequenceFlow id="Flow_noPayment" sourceRef="AwaitPayment" targetRef="PaymentWindowClosed"/>
+    <bpmn:sequenceFlow id="Flow_toCheck" sourceRef="PaymentNotified" targetRef="CheckPayment"/>
+    <bpmn:sequenceFlow id="Flow_toPaid" sourceRef="CheckPayment" targetRef="Paid"/>
+    <bpmn:sequenceFlow id="Flow_yes" name="paid" sourceRef="Paid" targetRef="ShipOrder">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${paymentStatus == 'PAID'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_stillPending" name="not yet" sourceRef="Paid" targetRef="AwaitPayment"/>
+    <bpmn:sequenceFlow id="Flow_toShipped" sourceRef="ShipOrder" targetRef="OrderShipped"/>
+    <bpmn:sequenceFlow id="Flow_toCancelled" sourceRef="PaymentFailed" targetRef="OrderCancelled"/>
+    <bpmn:sequenceFlow id="Flow_toTimedOut" sourceRef="PaymentWindowClosed" targetRef="PaymentTimedOut"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="order-payment">
+      <bpmndi:BPMNShape id="OrderPlaced_di" bpmnElement="OrderPlaced">
+        <dc:Bounds x="152" y="182" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="136" y="225" width="70" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CreatePayment_di" bpmnElement="CreatePayment">
+        <dc:Bounds x="240" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AwaitPayment_di" bpmnElement="AwaitPayment">
+        <dc:Bounds x="395" y="175" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="382" y="232" width="76" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="PaymentNotified_di" bpmnElement="PaymentNotified">
+        <dc:Bounds x="532" y="182" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="510" y="142" width="80" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="PaymentWindowClosed_di" bpmnElement="PaymentWindowClosed">
+        <dc:Bounds x="532" y="432" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="510" y="475" width="80" height="40"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CheckPayment_di" bpmnElement="CheckPayment">
+        <dc:Bounds x="620" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="PaymentFailed_di" bpmnElement="PaymentFailed">
+        <dc:Bounds x="652" y="222" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="696" y="256" width="60" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Paid_di" bpmnElement="Paid" isMarkerVisible="true">
+        <dc:Bounds x="775" y="175" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="788" y="232" width="30" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ShipOrder_di" bpmnElement="ShipOrder">
+        <dc:Bounds x="880" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="OrderShipped_di" bpmnElement="OrderShipped">
+        <dc:Bounds x="1040" y="182" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1022" y="225" width="72" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="OrderCancelled_di" bpmnElement="OrderCancelled">
+        <dc:Bounds x="652" y="332" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="632" y="375" width="76" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="PaymentTimedOut_di" bpmnElement="PaymentTimedOut">
+        <dc:Bounds x="620" y="432" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="596" y="475" width="84" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_toCreate_di" bpmnElement="Flow_toCreate">
+        <di:waypoint x="188" y="200"/>
+        <di:waypoint x="240" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_toAwait_di" bpmnElement="Flow_toAwait">
+        <di:waypoint x="340" y="200"/>
+        <di:waypoint x="395" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_notified_di" bpmnElement="Flow_notified">
+        <di:waypoint x="445" y="200"/>
+        <di:waypoint x="532" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_noPayment_di" bpmnElement="Flow_noPayment">
+        <di:waypoint x="420" y="225"/>
+        <di:waypoint x="420" y="450"/>
+        <di:waypoint x="532" y="450"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_toCheck_di" bpmnElement="Flow_toCheck">
+        <di:waypoint x="568" y="200"/>
+        <di:waypoint x="620" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_toPaid_di" bpmnElement="Flow_toPaid">
+        <di:waypoint x="720" y="200"/>
+        <di:waypoint x="775" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_yes_di" bpmnElement="Flow_yes">
+        <di:waypoint x="825" y="200"/>
+        <di:waypoint x="880" y="200"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="840" y="182" width="24" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_stillPending_di" bpmnElement="Flow_stillPending">
+        <di:waypoint x="800" y="175"/>
+        <di:waypoint x="800" y="100"/>
+        <di:waypoint x="420" y="100"/>
+        <di:waypoint x="420" y="175"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="590" y="82" width="38" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_toShipped_di" bpmnElement="Flow_toShipped">
+        <di:waypoint x="980" y="200"/>
+        <di:waypoint x="1040" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_toCancelled_di" bpmnElement="Flow_toCancelled">
+        <di:waypoint x="670" y="258"/>
+        <di:waypoint x="670" y="332"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_toTimedOut_di" bpmnElement="Flow_toTimedOut">
+        <di:waypoint x="568" y="450"/>
+        <di:waypoint x="620" y="450"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -62,6 +62,7 @@ extensions:
   - include: connectors/open-banking/extension.yml
   - include: connectors/opensearch/extension.yml
   - include: connectors/pagerduty/extension.yml
+  - include: connectors/payments/extension.yml
   - include: connectors/pdf/extension.yml
   - include: connectors/pulsar/extension.yml
   - include: connectors/push-notifications/extension.yml

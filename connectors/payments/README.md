@@ -1,0 +1,287 @@
+# Payments connector
+
+Creates, reads, captures, cancels and refunds payments at Adyen, Mollie and PayPal from BPMN with one provider-neutral model, and correlates the providers' signed payment notifications to the waiting process instances.
+
+## When to use
+
+Use it when a process has to collect or return money and the payment provider is one of Adyen, Mollie or PayPal: an order process creates a payment, waits at a message event until the customer has paid, checks the payment and ships; a returns process refunds the order. The five operations have the same parameters and results for every provider, so a process model does not change when the connection does:
+
+| Connector id | What it does |
+|---|---|
+| `payments-create` | Creates a payment with a checkout URL the customer pays at: Adyen payment link, Mollie payment, PayPal order. |
+| `payments-status` | Reads the payment and reports a neutral status (`CREATED`, `PENDING`, `AUTHORIZED`, `PAID`, `CANCELED`, `EXPIRED`, `FAILED`, `REFUNDED`, `REFUND_FAILED`). |
+| `payments-capture` | Captures an authorized payment (Mollie `captureMode: manual`, PayPal `intent AUTHORIZE`, Adyen payments authorized for manual capture); on PayPal it also captures an approved order that was created for immediate capture. |
+| `payments-cancel` | Cancels a payment that is not paid yet (Mollie), voids an open authorization (PayPal) or cancels an authorized payment (Adyen). |
+| `payments-refund` | Refunds a captured payment, fully or partly. |
+
+The **notification endpoint** receives the provider's webhook, checks that it is genuine (Adyen: HMAC-SHA256 signature; Mollie: the payment is fetched from the Mollie API with your key, as Mollie documents, because a Mollie notification carries only an id; PayPal: PayPal's `verify-webhook-signature` call) and correlates it as a message to the waiting executions whose process instance holds the variable `paymentReference` with the payment's merchant reference as its value. No process is started.
+
+Not for: stored payment methods and recurring payments, subscriptions and invoices, payouts and settlement reports, disputes, point of sale terminals, 3-D Secure handling inside your own checkout (the customer pays at the provider's checkout page), and providers other than the three. For card payments through Stripe use [`connectors/stripe`](../stripe/README.md).
+
+Semantics to know before using it:
+
+- **The provider's side is not part of the engine transaction.** A payment, capture or refund the provider confirmed stays done if the engine transaction rolls back afterwards. The connector sends an **idempotency key** with every request that changes something (Adyen `Idempotency-Key`, Mollie `Idempotency-Key`, PayPal `PayPal-Request-Id`), so a retried job is answered by the provider with the first result instead of paying twice, see [Idempotency](#idempotency). Model the step that follows with `asyncAfter="true"` on the payment task, as in the example, so that a failure in a later step retries only that step.
+- **Result variables can be unset after a confirmed operation.** When the provider answers 2xx but the answer cannot be read (no JSON object, an answer over `max-response-bytes`, a field of the wrong type), the call completes, a `WARN` with the operation and connection (never the answer) is logged and the results that could not be read are not set: for `payments-create` that is `paymentId`, `checkoutUrl`, `status` and `expiresAt` (the connector and the delegate set `provider` and `reference` always), for `payments-capture` `captureId` and `status`, for `payments-cancel` `status`, for `payments-refund` `refundId` and `status`. Failing the step would make the retry repeat an operation the provider already carried out. A delegate also leaves a result unset, with a `WARN`, when its text is longer than `string-variable-limit` and the engine has no JSON serializer (Spin JSON). Model a check on `paymentId` after `payments-create` if the process cannot go on without it, and look the payment up by its `reference` in the provider's dashboard.
+- **A timeout or a 5xx does not mean "not done".** Requests with an idempotency key are retried inside the call (`max-retries`, within `max-call-duration`, with the provider's `Retry-After` up to `max-retry-wait`); the provider recognises the key. A call that still fails ends the step with an exception and an incident after the job retries.
+- **A notification is a hint, the provider API is the truth.** Mollie's notification is fetched by id and reports the fetched state; for Adyen and PayPal the notification's own signed content is reported. Check the payment with `payments-status` before shipping, as the example does.
+- **Delivery is at least once.** The providers repeat a notification until it is acknowledged. A repeated event is dropped by the duplicate check (the last 10,000 event ids, in memory, lost on restart), and a message catch event consumes only the first message anyway; model a loop back to the catch event for the intermediate states, as the example does.
+
+## Installation
+
+Plain engine (Java 21, Operaton 2.0 to 2.2):
+
+```xml
+<dependency>
+  <groupId>io.github.kthoms.operaton.connector.payments</groupId>
+  <artifactId>payments-connector</artifactId>
+  <version>0.1.0</version>
+</dependency>
+```
+
+The connectors (`payments-create` and the others) need the Connect plugin (`operaton-engine-plugin-connect`) next to the extension's plugin; the delegates do not. Texts longer than the string-variable-limit are stored as JSON values, which needs Spin JSON (`operaton-engine-plugin-spin` and `operaton-spin-dataformat-json-jackson`) in the engine, see [Configuration](#configuration). Register the plugin in the engine configuration. Every connection has one provider; a process names the connection it uses:
+
+```java
+PaymentsConfig mollie = new PaymentsConfig();
+mollie.setProvider(PaymentsConfig.Provider.MOLLIE);
+mollie.setApiKey(System.getenv("MOLLIE_API_KEY"));
+mollie.setNotificationUrl("https://shop.example.com/operaton-payments/notifications/mollie");
+mollie.setAllowedReturnUrls(List.of("https://shop.example.com/checkout"));
+PaymentsPlugin plugin = new PaymentsPlugin();
+plugin.setConnections(Map.of("mollie", mollie));
+plugin.setDefaultConnection("mollie");
+processEngineConfiguration.getProcessEnginePlugins().add(plugin);
+```
+
+Without Spring, serve the notifications from any web layer through the handler the plugin creates once the engine is built; pass the raw request body and the headers unchanged:
+
+```java
+PaymentsNotificationHandler handler = plugin.notificationHandler().orElseThrow();
+// POST /operaton-payments/notifications/{connection}
+PaymentsNotificationHandler.Response response = handler.handle(connection, headers, rawBody);
+// answer with response.status() and response.body() (text/plain)
+```
+
+Spring Boot: the starter registers the registry, the plugin, the delegate beans `paymentsCreateDelegate`, `paymentsStatusDelegate`, `paymentsCaptureDelegate`, `paymentsCancelDelegate`, `paymentsRefundDelegate` and, in a servlet web application with `notification.enabled=true`, the endpoint `POST <notification.path>/{connection}`.
+
+```xml
+<dependency>
+  <groupId>io.github.kthoms.operaton.connector.payments</groupId>
+  <artifactId>payments-connector-spring-boot-starter</artifactId>
+  <version>0.1.0</version>
+</dependency>
+```
+
+```yaml
+operaton.extensions.connector.payments:
+  default-connection: mollie
+  notification.enabled: true
+  connections:
+    mollie:
+      provider: mollie
+      api-key: ${MOLLIE_API_KEY}
+      notification-url: https://shop.example.com/operaton-payments/notifications/mollie
+      allowed-return-urls: [ "https://shop.example.com/checkout" ]
+```
+
+The endpoint is off by default because it needs a public URL. Without `notification.enabled` the application never serves a notification. While the process engine is still starting the endpoint answers `503` (the provider retries). The endpoint authenticates every delivery itself and must be reachable without a login: with Spring Security on the class path permit the path and exempt it from CSRF protection, and keep any filter in front of it from reading the body (for example through `getParameter`): Adyen's and PayPal's checks need the raw bytes of the body.
+
+**Shared engine / distribution** (`lib/` folder and `bpm-platform.xml`): put `payments-connector-0.1.0.jar` into the engine's `lib/` folder together with the Connect plugin (and Spin JSON, see above) and register the plugin in `bpm-platform.xml`. Plugin `<properties>` there are plain values and cannot describe a map of `PaymentsConfig` beans with durations and lists, so register a small subclass of `PaymentsPlugin` whose constructor sets the connections, reading the secrets from the environment:
+
+```java
+public class EnvPaymentsPlugin extends PaymentsPlugin {
+    public EnvPaymentsPlugin() {
+        PaymentsConfig mollie = new PaymentsConfig();
+        mollie.setProvider(PaymentsConfig.Provider.MOLLIE);
+        mollie.setApiKey(System.getenv("MOLLIE_API_KEY"));
+        mollie.setNotificationUrl(System.getenv("PAYMENTS_NOTIFICATION_URL"));
+        mollie.setAllowedReturnUrls(List.of(System.getenv("PAYMENTS_RETURN_URL")));
+        setConnections(Map.of("mollie", mollie));
+    }
+}
+```
+
+```xml
+<plugin>
+  <class>com.example.EnvPaymentsPlugin</class>
+</plugin>
+```
+
+`SharedEnginePluginTest` registers such a subclass with no properties on an engine and runs a payment through it. The notification handler is available from the plugin instance (`notificationHandler()`); serve it from a servlet of your application as shown above. Notification URLs must be reachable by the provider, which for a shared engine means from the application that is deployed on it.
+
+## Usage
+
+The connectors take the parameters of the service task's connector input mapping; the delegates take the same parameters from the local variables of the service task (its input parameters) and write the results as process variables. The following model creates a payment, waits for the notification (or half an hour), then reads the payment and lets the error codes of a failed payment leave through a boundary event:
+
+```xml
+<message id="Message_payment" name="payments-notification"/>
+
+<serviceTask id="CreatePayment" name="Create payment" operaton:asyncAfter="true">
+  <extensionElements>
+    <operaton:connector>
+      <operaton:inputOutput>
+        <operaton:inputParameter name="connection">mollie</operaton:inputParameter>
+        <operaton:inputParameter name="reference">${orderId}</operaton:inputParameter>
+        <operaton:inputParameter name="amount">${amount}</operaton:inputParameter>
+        <operaton:inputParameter name="currency">EUR</operaton:inputParameter>
+        <operaton:inputParameter name="returnUrl">https://shop.example.com/checkout/return</operaton:inputParameter>
+        <operaton:outputParameter name="paymentId">${paymentId}</operaton:outputParameter>
+        <operaton:outputParameter name="paymentReference">${reference}</operaton:outputParameter>
+        <operaton:outputParameter name="checkoutUrl">${checkoutUrl}</operaton:outputParameter>
+      </operaton:inputOutput>
+      <operaton:connectorId>payments-create</operaton:connectorId>
+    </operaton:connector>
+  </extensionElements>
+</serviceTask>
+```
+
+With the Spring Boot starter the same step is `operaton:delegateExpression="${paymentsCreateDelegate}"`, which writes `paymentId`, `paymentReference`, `paymentCheckoutUrl`, `paymentStatus` and `paymentProvider` itself. A complete model with the wait, the check, the failure path and a refund process is in [`example/`](example/). Waiting for the notification needs the correlation variable on the process instance: with the connector, map the `reference` output to `paymentReference` (the default `correlation-variable`); the delegate sets it.
+
+### Call parameters
+
+| Parameter | Operations | Meaning |
+|---|---|---|
+| `connection` | all | The connection name; optional when there is one connection or a `default-connection`. |
+| `reference` | create (required), refund (required), capture, cancel | Create: your merchant reference of the order, at most 128 printable characters; it comes back in notifications and is what the notification correlates by. Refund: a reference of this refund (it makes the refund's idempotency key, so give every distinct refund its own). |
+| `amount` | create, refund, capture | A positive decimal number in plain notation (`49.90`), with at most as many decimals as the currency has (2 for EUR, 0 for JPY, 3 for BHD); never rounded. Adyen needs it for capture and refund; Mollie and PayPal capture the full amount when it is left out. |
+| `currency` | create, refund, capture | ISO 4217 code in upper case (`EUR`). |
+| `returnUrl` | create | Where the provider sends the customer back to. Must lie within `allowed-return-urls`. |
+| `cancelUrl` | create | PayPal: where the customer goes when cancelling; defaults to `returnUrl`. Not supported by Adyen and Mollie, which then fail the call. |
+| `description` | create | Text shown to the customer; defaults to the reference. |
+| `captureMode` | create | `automatic` (default) or `manual`. Manual authorizes only; capture with `payments-capture`. Mollie and PayPal; Adyen's capture mode is a setting of the merchant account, the parameter is refused for Adyen. |
+| `paymentId` | status, capture, cancel, refund | The provider's id from the creation. For Adyen the creation's id is the payment link, and the modifications need the PSP reference; a notification reports the PSP reference as `paymentId`. |
+| `idempotencyKey` | create, capture, cancel, refund | Replaces the derived key, see [Idempotency](#idempotency). 1 to 64 letters, digits, `_`, `.` or `-`. |
+| `bpmnErrorOn` | all | Comma-separated list of the error codes that become BPMN errors, see [Errors](#errors). |
+| `resultPrefix` | delegates only | Prefix of the result variables, default `payment`. |
+
+Every other parameter name is refused with the list of the valid ones. A text parameter is at most 2048 characters. A delegate refuses a local variable named like a credential or an endpoint (`token`, `apiKey`, `secret`, `password`, `url`, `authorization`, ... compared case-insensitively): those are configuration, never call input; the message names the variable, never its value.
+
+### Results
+
+| Result | Operations | Meaning |
+|---|---|---|
+| `provider` | all | `adyen`, `mollie` or `paypal`. |
+| `reference` | create, status | The merchant reference. |
+| `paymentId` | all | The provider's payment id. |
+| `checkoutUrl` | create | The URL to send the customer to. |
+| `status` | all | The neutral status. After an Adyen capture, cancel or refund the status is `PENDING`: Adyen only accepts the request and reports the outcome in a notification (`CAPTURE`, `CANCELLATION`, `REFUND`). |
+| `providerStatus` | status | The provider's own status text. |
+| `amount`, `currency` | status | The payment's amount in plain decimal notation. |
+| `expiresAt` | create | When the checkout expires, as the provider reports it. |
+| `captureId`, `refundId` | capture, refund | The provider's id of the capture or refund. |
+
+The delegate's variable for a result is `<prefix><Name>`: `paymentStatus`, `paymentCheckoutUrl`, `paymentCaptureId`; the result `paymentId` is `<prefix>Id`, so `paymentId` with the default prefix.
+
+### Errors
+
+A failed call is never a silent success:
+
+| What happened | What the engine sees |
+|---|---|
+| Invalid parameter, unknown connection, unknown parameter name, return URL outside the allow-list | `PaymentsException` before any call; the job fails and becomes an incident after its retries. |
+| The provider refuses the request (HTTP 400, 402, 404, 409, 422) | `PaymentsApiException` with the HTTP status and the provider's error type or code; with `bpmnErrorOn` containing `PAYMENT_REJECTED` a BPMN error with that code. |
+| 401 or 403 (wrong key or credentials), network failure, timeout, 5xx after the retries, an unreadable answer to a read | `PaymentsException` / `PaymentsApiException`: an incident after the job retries. Never a BPMN error. |
+| `payments-status` finds the payment `FAILED`, `CANCELED` or `EXPIRED` | The result with that `status`; with the matching code in `bpmnErrorOn` a BPMN error `PAYMENT_FAILED`, `PAYMENT_CANCELED` or `PAYMENT_EXPIRED`. |
+
+BPMN error codes: `PAYMENT_FAILED`, `PAYMENT_CANCELED`, `PAYMENT_EXPIRED` (`payments-status` only) and `PAYMENT_REJECTED` (any operation). The error message is the exception message, which never carries the provider's answer, a credential or a customer value, only the operation, the connection, the HTTP status and the provider's short error type.
+
+### Idempotency
+
+Every operation that changes something carries an idempotency key. Unless the model sets `idempotencyKey`, it is derived from the **content** of the call: the SHA-256 of the connection, the operation, the payment id or the reference, the amount and the currency. The same facts are the same payment (or capture or refund) at the provider. Consequences, stated plainly:
+
+- A retried job or a repeated process step with the same reference, amount and currency does not create a second payment: the provider answers with the first one (as long as the provider keeps the key; the retention window of each provider is not verified here, see its documentation).
+- Two real orders must have different references. A second payment for the same order (after the customer abandoned the first) needs a different `reference` or an explicit `idempotencyKey`.
+- A refund needs its own `reference`; two partial refunds of the same amount to the same payment need different references. Capture and cancel of one payment have one key per payment, which is what makes them safe to repeat.
+- The key is not derived from the process instance or the job: the engine offers no public API for the job or the execution to a connector, and the key must be the same on every retry. A loop that must pay the same amount twice sets `idempotencyKey` itself.
+
+## Configuration
+
+Everything is configuration of the engine, never a call parameter: keys, endpoints and secrets cannot be changed by a process model.
+
+Properties under `operaton.extensions.connector.payments` (Spring Boot), or the setters of `PaymentsPlugin` / `PaymentsConfig`:
+
+| Property | Default | Meaning |
+|---|---|---|
+| `enabled` | `true` | Spring Boot: switches the auto-configuration off. |
+| `default-connection` | | The connection used when a call names none; optional when exactly one is configured. |
+| `string-variable-limit` | `2000` | Longest text a delegate stores as a string variable, 1 to 4000. A longer text is stored as a JSON object value that reads back as the same string (needs Spin JSON). 2000 is the engine's text column on Oracle; 4000 fits the other databases. |
+| `notification.enabled` | `false` | Spring Boot: serve the notification endpoint in a servlet web application. |
+| `notification.path` | `/operaton-payments/notifications` | Spring Boot: the path prefix; the connection name is appended. |
+| `connections.<name>.provider` | required | `adyen`, `mollie` or `paypal`. |
+| `connections.<name>.environment` | `test` | `test` or `live`. Selects the provider's host (below). A Mollie key must start with `test_` for `test` and `live_` for `live`. |
+| `connections.<name>.api-key` | | Adyen and Mollie: the API key. Never logged. |
+| `connections.<name>.merchant-account` | | Adyen: the merchant account. Required. |
+| `connections.<name>.adyen-url-prefix` | | Adyen, `live` only: your live URL prefix from the Customer Area (`https://<prefix>-checkout-live.adyenpayments.com/checkout/v71`). |
+| `connections.<name>.hmac-key` | | Adyen: the notification HMAC key, 16 to 128 bytes in hexadecimal. Without it Adyen notifications are refused with `404`. |
+| `connections.<name>.client-id`, `client-secret` | | PayPal: the REST app credentials (OAuth 2.0 client credentials; the token is cached and renewed). |
+| `connections.<name>.webhook-id` | | PayPal: the id of the webhook (for `verify-webhook-signature`). Without it PayPal notifications are refused with `404`. |
+| `connections.<name>.notification-url` | | Mollie: the public URL Mollie calls (`webhookUrl`), for example `https://shop.example.com/operaton-payments/notifications/mollie`. Adyen and PayPal take theirs in their dashboards. |
+| `connections.<name>.allowed-return-urls` | `[]` | The addresses `returnUrl` and `cancelUrl` may name: `https`, host, optional port and path prefix (`https://shop.example.com/checkout` allows `/checkout` and `/checkout/done`, not `/checkout-other`; no credentials in the address). The list being empty refuses every creation: an open return URL is an open redirect for your customers. |
+| `connections.<name>.message-name` | `payments-notification` | The message a notification is correlated as. |
+| `connections.<name>.correlation-variable` | `paymentReference` | The process variable that holds the merchant reference. |
+| `connections.<name>.connect-timeout` | `5s` | TCP connect timeout of every call. |
+| `connections.<name>.request-timeout` | `30s` | Timeout of one HTTP exchange. |
+| `connections.<name>.max-retries` | `2` | Retries of a call after throttling, a 5xx or a transport failure (0 to 10); only for requests with an idempotency key and reads. |
+| `connections.<name>.retry-delay` | `500ms` | Base of the back-off between retries. |
+| `connections.<name>.max-retry-wait` | `5s` | Longest wait the provider's `Retry-After` is honoured for; longer asks end the call with an error. |
+| `connections.<name>.max-call-duration` | `2m` | Bound of one call including its retries, at least `request-timeout`, at most 1 hour. |
+| `connections.<name>.max-operation-duration` | `5m` | Bound of one operation (all its calls, for example PayPal's token and order calls), at least `max-call-duration`, at most 1 hour. The plugin logs a `WARN` at start when it exceeds the job executor's lock time. |
+| `connections.<name>.max-response-bytes` | `1 MiB` | Largest answer read; larger answers fail a read and leave a confirmed operation's results unset (1 to 64 MiB). |
+| `connections.<name>.test-base-url` | | Tests and demos only: replaces the provider's host. Must be a loopback address (`localhost`, `127.0.0.1`), so no real credential can be sent to a stranger. Never set in production. |
+
+Hosts: Adyen `test` is `https://checkout-test.adyen.com/v71`; Mollie is `https://api.mollie.com/v2` for both environments (the key decides); PayPal `test` is `https://api-m.sandbox.paypal.com`, `live` `https://api-m.paypal.com`. A configuration that is invalid stops the engine at start with the property named (never a secret). Secrets belong in environment variables or the engine's secret store; the connector never logs them, and `toString()` of a configuration hides them.
+
+## Compatibility
+
+Verified in CI against these Operaton versions (from `extension.yml`):
+
+| Operaton | Verified with |
+|---|---|
+| 2.0 | 2.0.x (latest patch) |
+| 2.1 | 2.1.x (latest patch) |
+| 2.2 | 2.2.x (latest patch) |
+
+Java 21. The API versions the connector speaks: Adyen Checkout API v71, Mollie API v2, PayPal Orders API v2 and Notifications API v1.
+
+## Example
+
+[`example/`](example/): a webshop order is paid at Mollie. The process creates the payment, waits for Mollie's notification or 30 minutes, checks the payment, lets the warehouse ship a paid order, ends a failed one through a boundary error event, and a second process refunds an order and hands a refund Mollie rejects to the finance team. WireMock plays the Mollie API; the integration test delivers Mollie's notifications to the running application. Run it from the extension's root with its own `./mvnw`, see its [README](example/README.md).
+
+## Development
+
+```bash
+cd connectors/payments   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
+./mvnw -B -pl payments-connector,payments-connector-spring-boot-starter -am verify -Doperaton.version=2.2.2   # one Operaton version
+```
+
+### Tests
+
+Tested against: protocol-level stubs of the three hosted provider APIs (WireMock, in the JVM, loopback only), not the providers. Adyen, Mollie and PayPal offer sandboxes but no emulator or image, and a sandbox needs real (test) credentials that the build never holds. The request and answer shapes follow the providers' references ([Adyen](https://docs.adyen.com/api-explorer/), [Mollie](https://docs.mollie.com/reference), [PayPal](https://developer.paypal.com/docs/api/orders/v2/)) with throwaway ids, keys and secrets; Adyen notifications are signed in the tests with the documented algorithm. The stubs hold the wire protocol (HTTP, JSON, form bodies, headers, status codes, `Retry-After`); what they cannot prove is that the real providers answer as documented, which the sandbox of each provider would (run the example against your sandbox account, see its README).
+
+The engine tests deploy BPMN models that use the connector and the delegates on an embedded engine (in-memory H2) with the plugin registered, for every declared Operaton minor in the CI matrix. They cover: every operation of every provider (request shape, headers, result), the idempotency key stability, errors and BPMN errors, an operation whose confirmation cannot be read (results unset, job completes, no repeat), the string-variable-limit at and one above the limit with Spin, the refusal of credential-named variables, the transport (retry and `Retry-After`, a request that is not idempotent never repeated, the response cap at and one byte over, redirects not followed, a stalled answer within the timeout), the configuration at every bound, the shared-engine plugin subclass, the plugin inside a composite plugin, and the notification handler for each provider (genuine, tampered, forged, duplicate, unmatched, oversize, malformed). The example runs the whole flow with a PostgreSQL Testcontainer.
+
+### Design notes and best-guess decisions
+
+- **Written from scratch, no provider client library.** The three APIs are plain HTTPS and JSON; the JDK `HttpClient` is enough and keeps the dependency list empty. Only `internal/LongText.java` is ported from CIB seven connect/ai-agent (Apache-2.0) via `connectors/whatsapp-business`, see `NOTICE` and `origin.yml`; the transport, JSON and parameter classes are adapted from `connectors/open-banking` and `connectors/stripe` of this repository. Test dependencies: WireMock (Apache-2.0), the Operaton test and Spin modules (Apache-2.0), JUnit (EPL-2.0), AssertJ (Apache-2.0), H2 (MPL-2.0/EPL-1.0, test only), Logback (EPL-1.0/LGPL-2.1, test only).
+- **The provider mappings come from the providers' references, not from a recorded sandbox session.** Adyen: payment links (`POST /paymentLinks`, `GET /paymentLinks/{id}`) and the modifications `POST /payments/{pspReference}/captures|cancels|refunds`, amounts in minor units by `java.util.Currency` (a currency whose Adyen exponent differs from ISO 4217 is not special-cased); `captureMode` and `cancelUrl` are refused because the payment link API has no such field. Mollie: `POST /payments` with `redirectUrl`, `webhookUrl`, `metadata.reference` and `captureMode`, `POST /payments/{id}/captures`, `DELETE /payments/{id}`, `POST /payments/{id}/refunds`. PayPal: orders with `intent` `CAPTURE` or `AUTHORIZE`, capture reads the order first and acts on its state (so a retried capture is a no-op), authorization capture, `void` for cancel, capture refund, `verify-webhook-signature` with the event spliced in as received. Verify them against your sandbox before relying on a corner.
+- **Neutral status.** Each provider status maps to one neutral status; a provider status the connector does not know fails a read instead of being guessed (`does not know (<status>)`). Notifications of event types that do not report a payment state (Adyen `REPORT_AVAILABLE`, PayPal `BILLING.*`) are acknowledged and ignored.
+- **Correlation uses the public engine API only**: an execution query for the message subscription and the process variable, then one correlation per process instance by its id. A notification for nobody waiting is acknowledged with `200` and logged at info level, so the provider stops retrying; a process started afterwards never sees it. Model the check with `payments-status` after the wait, which does not depend on a notification having arrived in time.
+- **Notification answers.** `401` not authentic, `400` not readable or naming a payment the provider does not know, `413` body over 1 MiB, `404` unknown connection or notifications not configured for it, `503` while the engine is busy (optimistic locking) or the provider cannot be reached to verify (the provider retries), `500` otherwise, `200` when handled or dropped as a duplicate (Adyen's body is `[accepted]`). Adyen deliveries hold up to 100 items; a forged item rejects the whole delivery.
+- **Return URL allow-list, empty by default** (an open return URL is an open redirect), and no credential or endpoint is a call parameter (CFG-12).
+- **PayPal capture is two steps for authorized orders**: authorize, then capture the authorization; both are idempotent through the order state and the request id.
+- **Idempotency in the provider, not in memory.** Content-derived keys survive restarts and other nodes, which an in-memory table cannot, at the price of the consequences listed under [Idempotency](#idempotency).
+- **No state in the connector beyond the duplicate check and the PayPal token**, both in memory and bounded; the PayPal token is renewed by one caller at a time and once after a 401.
+- **Limitation: notification deduplication is per node.** A second node can handle the same Adyen event once more; the correlation is idempotent for the engine because the message catch event is consumed once.
+
+### Internal API
+
+The connector uses these engine implementation types in `src/main`. "Whitelisted" refers to [`docs/conventions/internal-api.md`](../../docs/conventions/internal-api.md), whose approval rule covers plugins; a connector documents its uses here.
+
+| Type | Used for | Public alternative considered | Whitelisted |
+|---|---|---|---|
+| `org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl` | the plugin hooks (`preInit`, `postInit`), the variable serializers that store long text (`getVariableSerializers`), the engine configuration of a notification | none: the plugin contract takes this type | yes |
+| `org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin` | the plugin base class | none: the plugin contract | yes |
+| `org.operaton.bpm.engine.impl.cfg.CompositeProcessEnginePlugin` | finding the plugin inside the composite that the Spring Boot starter wraps plugins in (`PaymentsRegistry.current`) | none: the configuration exposes the plugin list only | no (connector) |
+| `org.operaton.bpm.engine.impl.context.Context` | the configuration of the engine that runs the step (the connectors and the delegates have no other way to it) | none: a connector has no `DelegateExecution` and no public way to the running engine | no (connector) |
+
+Unlike `connectors/stripe` and `connectors/open-banking`, no execution, job or command context type is used: the idempotency key is derived from the call's content and the correlation uses the public query and correlation APIs.
