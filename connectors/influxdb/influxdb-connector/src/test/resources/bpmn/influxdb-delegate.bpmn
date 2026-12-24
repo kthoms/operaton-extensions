@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_influxdb_delegate" targetNamespace="http://operaton.org/extensions/influxdb/test">
+  <bpmn:process id="delegate-roundtrip" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="write"/>
+    <bpmn:serviceTask id="write" name="Write points" operaton:class="io.github.kthoms.operaton.connector.influxdb.delegate.InfluxdbWriteDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="points">${points}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f2" sourceRef="write" targetRef="query"/>
+    <bpmn:serviceTask id="query" name="Query points" operaton:class="io.github.kthoms.operaton.connector.influxdb.delegate.InfluxdbQueryDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="query">from(bucket: params.bucket) |> range(start: 1970-01-01T00:00:00Z) |> filter(fn: (r) => r._measurement == params.m)</operaton:inputParameter>
+          <operaton:inputParameter name="params">
+            <operaton:map>
+              <operaton:entry key="bucket">sensors</operaton:entry>
+              <operaton:entry key="m">${measurement}</operaton:entry>
+            </operaton:map>
+          </operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f3" sourceRef="query" targetRef="delete"/>
+    <bpmn:serviceTask id="delete" name="Delete points" operaton:class="io.github.kthoms.operaton.connector.influxdb.delegate.InfluxdbDeleteDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="start">${rangeStart}</operaton:inputParameter>
+          <operaton:inputParameter name="stop">${rangeStop}</operaton:inputParameter>
+          <operaton:inputParameter name="measurement">${measurement}</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">deleted</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f4" sourceRef="delete" targetRef="end"/>
+    <bpmn:endEvent id="end"/>
+  </bpmn:process>
+</bpmn:definitions>

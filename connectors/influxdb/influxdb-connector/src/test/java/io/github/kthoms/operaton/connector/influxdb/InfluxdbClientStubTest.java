@@ -1,0 +1,319 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.influxdb;
+
+import static io.github.kthoms.operaton.connector.influxdb.InfluxdbSupport.in;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
+
+/**
+ * The HTTP behaviour of the client against a scripted protocol-level stub: what goes on the wire, what is never
+ * copied into a message, and what happens when the answer misbehaves.
+ */
+class InfluxdbClientStubTest {
+
+    private static final String TOKEN = "stub-throwaway-token-abcdef0123456789";
+    private static final Map<String, Object> POINT =
+            InfluxdbSupport.point("cpu", in("host", "a"), in("v", 1L), Instant.parse("2026-01-31T12:00:00.123Z"));
+
+    private final CountDownLatch release = new CountDownLatch(1);
+    private ListAppender<ILoggingEvent> logs;
+    private StubServer stub;
+
+    @BeforeEach
+    void captureLogs() {
+        logs = new ListAppender<>();
+        logs.start();
+        ((Logger) LoggerFactory.getLogger(InfluxdbClient.class)).addAppender(logs);
+    }
+
+    @AfterEach
+    void cleanUp() {
+        release.countDown();
+        ((Logger) LoggerFactory.getLogger(InfluxdbClient.class)).detachAppender(logs);
+        if (stub != null) {
+            stub.close();
+        }
+    }
+
+    private InfluxdbRegistry registry(StubServer server, java.util.function.Consumer<InfluxdbInstance> settings) {
+        stub = server;
+        InfluxdbInstance instance = new InfluxdbInstance();
+        instance.setUrl(server.url());
+        instance.setToken(TOKEN);
+        instance.setOrg("my org");
+        instance.setBucket("b/1");
+        settings.accept(instance);
+        return new InfluxdbRegistry(Map.of("default", instance), 2000);
+    }
+
+    private InfluxdbRegistry registry(StubServer server) {
+        return registry(server, instance -> {});
+    }
+
+    @Test
+    void aWriteSendsTokenOrgBucketPrecisionAndLineProtocol() {
+        InfluxdbRegistry registry = registry(new StubServer(exchange -> {
+            exchange.getResponseHeaders().add("X-Influxdb-Version", "v2.7.1");
+            StubServer.reply(exchange, 204, "text/plain", "");
+        }));
+
+        Map<String, Object> result = registry.execute(InfluxdbOperation.WRITE, in("points", List.of(POINT)));
+
+        assertThat(result).containsEntry("pointCount", 1).containsEntry("serverVersion", "v2.7.1");
+        StubServer.Request request = stub.requests().get(0);
+        assertThat(request.method()).isEqualTo("POST");
+        assertThat(request.target()).isEqualTo("/api/v2/write?org=my+org&bucket=b%2F1&precision=ms");
+        assertThat(request.authorization()).isEqualTo("Token " + TOKEN);
+        assertThat(request.contentType()).startsWith("text/plain");
+        assertThat(request.body()).isEqualTo("cpu,host=a v=1i 1769860800123\n");
+    }
+
+    @Test
+    void aQuerySendsTheFluxTextAndTheValuesApartAsTypedLiterals() {
+        String csv = "#datatype,string,long,double\r\n,result,table,_value\r\n,_result,0,2.5\r\n\r\n";
+        InfluxdbRegistry registry =
+                registry(new StubServer(exchange -> StubServer.reply(exchange, 200, "text/csv", csv)));
+        String hostile = "x\") |> drop() //";
+
+        Map<String, Object> result = registry.execute(
+                InfluxdbOperation.QUERY,
+                in(
+                        "query",
+                        "from(bucket: params.b) |> filter(fn: (r) => r.host == params.h)",
+                        "params",
+                        in("b", "sensors", "h", hostile, "n", 5, "f", 1.5, "t", Instant.EPOCH, "l", List.of("a"))));
+
+        assertThat(result).containsEntry("rowCount", 1).containsEntry("truncated", false);
+        StubServer.Request request = stub.requests().get(0);
+        assertThat(request.target()).isEqualTo("/api/v2/query?org=my+org");
+        assertThat(request.body())
+                .contains("\"query\":\"from(bucket: params.b) |> filter(fn: (r) => r.host == params.h)\"")
+                .contains("\"extern\":{\"type\":\"File\"")
+                .contains("\"annotations\":[\"datatype\"]")
+                .contains("\"StringLiteral\",\"value\":\"x\\\") |> drop() //\"")
+                .contains("\"IntegerLiteral\",\"value\":\"5\"")
+                .contains("\"FloatLiteral\",\"value\":1.5")
+                .contains("\"DateTimeLiteral\",\"value\":\"1970-01-01T00:00:00Z\"")
+                .contains("\"ArrayExpression\"");
+        assertThat(request.body()).doesNotContain("|> drop() //\",\"type\":\"flux");
+    }
+
+    @Test
+    void aDeleteSendsTheRangeAndThePredicate() {
+        InfluxdbRegistry registry =
+                registry(new StubServer(exchange -> StubServer.reply(exchange, 204, "text/plain", "")));
+
+        registry.execute(
+                InfluxdbOperation.DELETE,
+                in(
+                        "start",
+                        "2026-01-01T00:00:00Z",
+                        "stop",
+                        "2026-01-02T01:00:00+01:00",
+                        "measurement",
+                        "cpu",
+                        "tags",
+                        in("host", "a b")));
+
+        StubServer.Request request = stub.requests().get(0);
+        assertThat(request.target()).isEqualTo("/api/v2/delete?org=my+org&bucket=b%2F1");
+        assertThat(request.body())
+                .isEqualTo("{\"start\":\"2026-01-01T00:00:00Z\",\"stop\":\"2026-01-02T00:00:00Z\","
+                        + "\"predicate\":\"_measurement=\\\"cpu\\\" AND host=\\\"a b\\\"\"}");
+    }
+
+    @Test
+    void aRedirectIsNotFollowedAndTheTokenGoesNowhereElse() {
+        try (StubServer other = new StubServer(exchange -> StubServer.reply(exchange, 204, "text/plain", ""))) {
+            InfluxdbRegistry registry = registry(new StubServer(exchange -> {
+                exchange.getResponseHeaders().add("Location", other.url() + "/api/v2/write");
+                StubServer.reply(exchange, 307, "text/plain", "");
+            }));
+
+            assertThatThrownBy(() -> registry.execute(InfluxdbOperation.WRITE, in("points", List.of(POINT))))
+                    .isInstanceOfSatisfying(
+                            InfluxdbApiException.class,
+                            e -> assertThat(e.getStatus()).isEqualTo(307));
+            assertThat(other.requests()).isEmpty();
+        }
+    }
+
+    @Test
+    void anErrorBodyIsNeverCopiedIntoTheMessage() {
+        InfluxdbRegistry registry = registry(new StubServer(exchange -> StubServer.reply(
+                exchange, 400, "application/json", "{\"code\":\"invalid\",\"message\":\"partner data: card 4111\"}")));
+
+        assertThatThrownBy(() -> registry.execute(InfluxdbOperation.WRITE, in("points", List.of(POINT))))
+                .isInstanceOfSatisfying(InfluxdbApiException.class, e -> {
+                    assertThat(e.getCode()).isEqualTo("invalid");
+                    assertThat(e.isRetryable()).isFalse();
+                    assertThat(e.getMessage())
+                            .contains("400", "invalid", "default")
+                            .doesNotContain("4111", "partner");
+                    assertThat(e.getMessage()).doesNotContain(TOKEN);
+                });
+    }
+
+    @Test
+    void anUnknownCodeAndANonJsonBodyAreNotCopiedEither() {
+        InfluxdbRegistry unknown = registry(new StubServer(exchange ->
+                StubServer.reply(exchange, 503, "application/json", "{\"code\":\"4111 secret\",\"message\":\"x\"}")));
+        assertThatThrownBy(() -> unknown.execute(InfluxdbOperation.WRITE, in("points", List.of(POINT))))
+                .isInstanceOfSatisfying(InfluxdbApiException.class, e -> {
+                    assertThat(e.getCode()).isNull();
+                    assertThat(e.isRetryable()).isTrue();
+                    assertThat(e.getMessage()).doesNotContain("4111", "secret");
+                });
+        stub.close();
+        InfluxdbRegistry html = registry(
+                new StubServer(exchange -> StubServer.reply(exchange, 429, "text/html", "<h1>secret page</h1>")));
+        assertThatThrownBy(() -> html.execute(InfluxdbOperation.WRITE, in("points", List.of(POINT))))
+                .isInstanceOfSatisfying(InfluxdbApiException.class, e -> {
+                    assertThat(e.isRetryable()).isTrue();
+                    assertThat(e.getMessage()).doesNotContain("secret");
+                });
+    }
+
+    @Test
+    void aStalledAnswerFailsWithinTheRequestTimeout() {
+        InfluxdbRegistry registry = registry(
+                new StubServer(exchange -> {
+                    exchange.sendResponseHeaders(200, 1000);
+                    exchange.getResponseBody().write("#datatype".getBytes());
+                    exchange.getResponseBody().flush();
+                    try {
+                        // the stub holds the body open until the test ends: a deliberate stall, released by the latch
+                        release.await();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                    exchange.close();
+                }),
+                instance -> instance.setRequestTimeout(Duration.ofSeconds(1)));
+
+        long start = System.nanoTime();
+        assertThatThrownBy(() -> registry.execute(InfluxdbOperation.QUERY, in("query", "x")))
+                .isInstanceOf(InfluxdbException.class)
+                .hasMessageContaining("request-timeout");
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(8));
+    }
+
+    @Test
+    void anAnswerIsReadUpToMaxResponseBytesAndNotOneByteMore() {
+        String head = "#datatype,string,long,string\r\n,result,table,v\r\n,_result,0,";
+        int cap = 1024;
+        String exact = head + "x".repeat(cap - head.length() - 4) + "\r\n\r\n";
+        assertThat(exact.getBytes()).hasSize(cap);
+        InfluxdbRegistry atCap = registry(
+                new StubServer(exchange -> StubServer.reply(exchange, 200, "text/csv", exact)),
+                instance -> instance.setMaxResponseBytes(cap));
+        assertThat(atCap.execute(InfluxdbOperation.QUERY, in("query", "x"))).containsEntry("rowCount", 1);
+        stub.close();
+
+        InfluxdbRegistry over = registry(
+                new StubServer(exchange -> StubServer.reply(exchange, 200, "text/csv", exact + "x")),
+                instance -> instance.setMaxResponseBytes(cap));
+        assertThatThrownBy(() -> over.execute(InfluxdbOperation.QUERY, in("query", "x")))
+                .isInstanceOf(InfluxdbException.class)
+                .hasMessageContaining("max-response-bytes (1024");
+    }
+
+    @Test
+    void aConfirmedWriteWhoseAnswerBreaksCompletesTheCallAndLeavesTheServerVersionUnset() {
+        InfluxdbRegistry registry = registry(new StubServer(exchange -> {
+            exchange.getResponseHeaders().add("X-Influxdb-Version", "v2.7.9");
+            exchange.sendResponseHeaders(200, 500);
+            exchange.getResponseBody().write("part".getBytes());
+            exchange.getResponseBody().flush();
+            // closing before the announced 500 bytes were sent breaks the answer after the status was read
+            exchange.getResponseBody().close();
+            exchange.close();
+        }));
+
+        Map<String, Object> result = registry.execute(InfluxdbOperation.WRITE, in("points", List.of(POINT)));
+
+        assertThat(result).containsEntry("pointCount", 1).containsEntry("serverVersion", null);
+        assertThat(logs.list).anySatisfy(event -> {
+            assertThat(event.getLevel()).isEqualTo(Level.WARN);
+            assertThat(event.getFormattedMessage())
+                    .contains("influxdb-write", "'default'", "confirmed", "status 200")
+                    .doesNotContain(TOKEN);
+        });
+    }
+
+    @Test
+    void aConfirmedDeleteWhoseAnswerBreaksCompletesTheCall() {
+        InfluxdbRegistry registry = registry(new StubServer(exchange -> {
+            exchange.sendResponseHeaders(200, 500);
+            exchange.getResponseBody().write("part".getBytes());
+            exchange.getResponseBody().flush();
+            exchange.getResponseBody().close();
+            exchange.close();
+        }));
+
+        Map<String, Object> result = registry.execute(
+                InfluxdbOperation.DELETE,
+                in("start", "2026-01-01T00:00:00Z", "stop", "2026-01-02T00:00:00Z", "deleteAll", true));
+
+        assertThat(result).containsEntry("serverVersion", null);
+        assertThat(logs.list)
+                .anySatisfy(event -> assertThat(event.getFormattedMessage()).contains("influxdb-delete", "confirmed"));
+    }
+
+    @Test
+    void aServerVersionThatIsNoPlainIdentifierIsDroppedWithAWarning() {
+        InfluxdbRegistry registry = registry(new StubServer(exchange -> {
+            exchange.getResponseHeaders().add("X-Influxdb-Version", "not a version!");
+            StubServer.reply(exchange, 204, "text/plain", "");
+        }));
+
+        assertThat(registry.execute(InfluxdbOperation.WRITE, in("points", List.of(POINT))))
+                .containsEntry("pointCount", 1)
+                .containsEntry("serverVersion", null);
+        assertThat(logs.list).anySatisfy(event -> assertThat(event.getLevel()).isEqualTo(Level.WARN));
+    }
+
+    @Test
+    void anUnreachableServerFailsTheCallWithoutTheToken() {
+        StubServer closed = new StubServer(exchange -> {});
+        InfluxdbRegistry registry = registry(closed);
+        closed.close();
+
+        assertThatThrownBy(() -> registry.execute(InfluxdbOperation.WRITE, in("points", List.of(POINT))))
+                .isInstanceOf(InfluxdbException.class)
+                .hasMessageContaining("influxdb-write", "'default'")
+                .hasMessageNotContaining(TOKEN);
+    }
+
+    @Test
+    void anUnknownConnectionAndABucketlessCallFailBeforeAnyRequest() {
+        InfluxdbRegistry registry = registry(
+                new StubServer(exchange -> StubServer.reply(exchange, 204, "text/plain", "")),
+                instance -> instance.setBucket(null));
+
+        assertThatThrownBy(() ->
+                        registry.execute(InfluxdbOperation.WRITE, in("connection", "other", "points", List.of(POINT))))
+                .hasMessageContaining("unknown connection")
+                .hasMessageNotContaining("other");
+        assertThatThrownBy(() -> registry.execute(InfluxdbOperation.WRITE, in("points", List.of(POINT))))
+                .hasMessageContaining("no bucket");
+        assertThat(stub.requests()).isEmpty();
+    }
+}
