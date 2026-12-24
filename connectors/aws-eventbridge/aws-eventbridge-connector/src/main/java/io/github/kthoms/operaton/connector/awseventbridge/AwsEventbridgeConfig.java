@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.awseventbridge;
 
+import io.github.kthoms.operaton.connector.awseventbridge.internal.RedactedCause;
 import java.net.URI;
 import java.time.Duration;
 import java.util.List;
@@ -528,7 +529,7 @@ public class AwsEventbridgeConfig {
         try {
             return io.github.kthoms.operaton.connector.awseventbridge.outbound.DeliveryFailureMode.valueOf(text);
         } catch (IllegalArgumentException e) {
-            throw new AwsEventbridgeException("delivery-failure-mode must be LOG or THROW");
+            throw new AwsEventbridgeException("delivery-failure-mode must be LOG or THROW", RedactedCause.of(e));
         }
     }
 
@@ -554,7 +555,7 @@ public class AwsEventbridgeConfig {
         try {
             uri = URI.create(endpoint);
         } catch (IllegalArgumentException e) {
-            throw new AwsEventbridgeException("endpoint is not a valid URL");
+            throw new AwsEventbridgeException("endpoint is not a valid URL", RedactedCause.of(e));
         }
         if (uri.getScheme() == null || uri.getHost() == null) {
             throw new AwsEventbridgeException("endpoint is not a valid URL: scheme and host are required");

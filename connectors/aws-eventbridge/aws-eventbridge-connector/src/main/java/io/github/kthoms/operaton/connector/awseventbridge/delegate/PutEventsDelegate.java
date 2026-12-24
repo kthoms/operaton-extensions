@@ -8,6 +8,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import io.github.kthoms.operaton.connector.awseventbridge.AwsEventbridgeException;
 import io.github.kthoms.operaton.connector.awseventbridge.AwsEventbridgeRegistry;
 import io.github.kthoms.operaton.connector.awseventbridge.internal.LongText;
+import io.github.kthoms.operaton.connector.awseventbridge.internal.RedactedCause;
 import io.github.kthoms.operaton.connector.awseventbridge.internal.Values;
 import io.github.kthoms.operaton.connector.awseventbridge.outbound.EntryFailure;
 import io.github.kthoms.operaton.connector.awseventbridge.outbound.PutEventsAction;
@@ -110,7 +111,8 @@ public class PutEventsDelegate extends AbstractOutboundDelegate {
         try {
             return Values.MAPPER.writeValueAsString(value);
         } catch (JsonProcessingException e) {
-            throw new AwsEventbridgeException("cannot write the result as JSON (" + Values.describeJsonError(e) + ")");
+            throw new AwsEventbridgeException(
+                    "cannot write the result as JSON (" + Values.describeJsonError(e) + ")", RedactedCause.of(e));
         }
     }
 }

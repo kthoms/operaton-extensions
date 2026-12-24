@@ -7,7 +7,6 @@ package io.github.kthoms.operaton.connector.awseventbridge;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
@@ -43,13 +42,10 @@ class CredentialsAndSecretsTest {
     }
 
     private static void run(boolean connector, String credentialName) {
-        String id = ProcessSupport.id("cred");
-        Map<String, String> inputs = new LinkedHashMap<>(EngineSupport.putEventsInputs());
-        inputs.put(credentialName, "${" + credentialName + "}");
-        ProcessSupport.deploy(
+        String id = ProcessSupport.deployWithExtraInput(
                 engine.getProcessEngine(),
-                id,
-                EngineSupport.model(id, connector, "eventbridge-put-events", inputs, Map.of(), null));
+                connector ? "put-events-connector-extra-input" : "put-events-delegate-extra-input",
+                credentialName);
         ProcessSupport.start(engine.getProcessEngine(), id, variables(credentialName));
     }
 
@@ -74,13 +70,8 @@ class CredentialsAndSecretsTest {
     void aLocalVariableThatIsNoParameterAndNoCredentialIsLeftAlone() {
         String bus = LocalStackSupport.createBus("others");
         String sink = LocalStackSupport.routeToQueue(bus);
-        String id = ProcessSupport.id("other");
-        Map<String, String> inputs = new LinkedHashMap<>(EngineSupport.putEventsInputs());
-        inputs.put("orderNumber", "${orderNumber}");
-        ProcessSupport.deploy(
-                engine.getProcessEngine(),
-                id,
-                EngineSupport.model(id, false, "eventbridge-put-events", inputs, Map.of(), null));
+        String id = ProcessSupport.deployWithExtraInput(
+                engine.getProcessEngine(), "put-events-delegate-extra-input", "orderNumber");
         Map<String, Object> variables = variables("orderNumber");
         variables.put("eventBus", bus);
 

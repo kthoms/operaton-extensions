@@ -77,19 +77,13 @@ class AfterCommitFailureTest {
         return variables;
     }
 
-    private static String model(String id) {
-        return EngineSupport.model(
-                id, false, "eventbridge-put-events", EngineSupport.putEventsInputs(), Map.of(), null);
-    }
-
     @Test
     void aFailedDeliveryIsLoggedAtErrorWithTheCauseAndNeverTheDetail() {
         try (StubEventbridge stub = new StubEventbridge();
                 LogCapture log = new LogCapture()) {
             stub.reply(new StubEventbridge.Reply(400, "AccessDeniedException", "{\"message\":\"secret-detail-text\"}"));
             ProcessEngine engine = engine(plugin(stub.endpoint()));
-            String id = ProcessSupport.id("ac");
-            ProcessSupport.deploy(engine, id, model(id));
+            String id = ProcessSupport.deploy(engine, "put-events-delegate");
             Map<String, Object> variables = variables();
             variables.put("detail", Map.of("password", "secret-detail-text-2"));
 
@@ -115,8 +109,7 @@ class AfterCommitFailureTest {
             plugin.setDeliveryFailureHandler((Outbound work, AwsDeliveryException failure) ->
                     reported.add(work.description() + " | " + failure.getMessage()));
             ProcessEngine engine = engine(plugin);
-            String id = ProcessSupport.id("ac");
-            ProcessSupport.deploy(engine, id, model(id));
+            String id = ProcessSupport.deploy(engine, "put-events-delegate");
 
             ProcessSupport.start(engine, id, variables());
 
@@ -138,8 +131,7 @@ class AfterCommitFailureTest {
             plugin.setAfterCommitQueueCapacity(1);
             plugin.setAfterCommitShutdownTimeoutMillis(500);
             ProcessEngine engine = engine(plugin);
-            String id = ProcessSupport.id("ac");
-            ProcessSupport.deploy(engine, id, model(id));
+            String id = ProcessSupport.deploy(engine, "put-events-delegate");
             AtomicInteger committed = new AtomicInteger();
 
             // 1st: taken by the only thread (blocks on the hanging endpoint), 2nd: waits in the queue, 3rd: rejected
@@ -172,8 +164,7 @@ class AfterCommitFailureTest {
             plugin.setAfterCommitShutdownTimeoutMillis(300);
             plugin.setDeliveryFailureHandler((work, failure) -> reported.add(failure.getMessage()));
             ProcessEngine engine = engine(plugin);
-            String id = ProcessSupport.id("ac");
-            ProcessSupport.deploy(engine, id, model(id));
+            String id = ProcessSupport.deploy(engine, "put-events-delegate");
             ProcessSupport.start(engine, id, variables());
             await().atMost(Duration.ofSeconds(5)).until(() -> hanging.accepted() == 1);
 

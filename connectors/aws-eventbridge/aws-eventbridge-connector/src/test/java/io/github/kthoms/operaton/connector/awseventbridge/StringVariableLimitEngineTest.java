@@ -49,12 +49,7 @@ class StringVariableLimitEngineTest {
     }
 
     private static ProcessInstance put(ProcessEngine engine, String bus) {
-        String id = ProcessSupport.id("put");
-        ProcessSupport.deploy(
-                engine,
-                id,
-                EngineSupport.model(
-                        id, false, "eventbridge-put-events", EngineSupport.putEventsInputs(), Map.of(), null));
+        String id = ProcessSupport.deploy(engine, "put-events-delegate");
         Map<String, Object> variables = EngineSupport.variables(EngineSupport.putEventsInputs(), Map.of());
         variables.put("eventBus", bus);
         variables.put("source", "s");

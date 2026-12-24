@@ -224,7 +224,7 @@ public final class EventSender implements AutoCloseable {
                                         ? "; " + partial.acceptedCount() + " of " + total
                                                 + " entries were accepted by an earlier attempt"
                                         : ""),
-                        null,
+                        Remote.redacted(e),
                         partial);
             }
             List<PutEventsResultEntry> answers = response.entries();
@@ -416,9 +416,9 @@ public final class EventSender implements AutoCloseable {
             throw new AwsDeliveryException(
                     "CreateSchedule failed: a schedule of this name exists already in its group (" + Remote.describe(e)
                             + "); use a name that is unique per intended schedule",
-                    null);
+                    Remote.redacted(e));
         } catch (SdkException e) {
-            throw new AwsDeliveryException("CreateSchedule failed: " + Remote.describe(e), null);
+            throw new AwsDeliveryException("CreateSchedule failed: " + Remote.describe(e), Remote.redacted(e));
         }
         String arn = response.scheduleArn();
         if (!Arns.isPlain(arn, MAX_ARN)) {

@@ -36,11 +36,7 @@ class ErrorReachesEngineTest {
 
     @Test
     void aFailedImmediatePutFailsTheJobWithTheCodeAndAfterTheRetriesCreatesAnIncident() {
-        String id = ProcessSupport.id("incident");
-        String xml = EngineSupport.model(
-                        id, false, "eventbridge-put-events", EngineSupport.putEventsInputs(), Map.of(), null)
-                .replace("<serviceTask id=\"call\"", "<serviceTask id=\"call\" operaton:asyncBefore=\"true\"");
-        ProcessSupport.deploy(engine.getProcessEngine(), id, xml);
+        String id = ProcessSupport.deploy(engine.getProcessEngine(), "put-events-delegate-async");
         Map<String, Object> variables = EngineSupport.variables(EngineSupport.putEventsInputs(), Map.of());
         variables.put("source", "s");
         variables.put("detailType", "t");

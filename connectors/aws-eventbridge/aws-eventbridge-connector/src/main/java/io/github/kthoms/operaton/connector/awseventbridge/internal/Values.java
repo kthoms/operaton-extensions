@@ -65,8 +65,10 @@ public final class Values {
         try {
             return MAPPER.writeValueAsString(value);
         } catch (JsonProcessingException e) {
-            throw new AwsEventbridgeException("parameter '" + name + "': a value of type "
-                    + value.getClass().getName() + " cannot be written as JSON (" + describeJsonError(e) + ")");
+            throw new AwsEventbridgeException(
+                    "parameter '" + name + "': a value of type "
+                            + value.getClass().getName() + " cannot be written as JSON (" + describeJsonError(e) + ")",
+                    RedactedCause.of(e));
         }
     }
 }

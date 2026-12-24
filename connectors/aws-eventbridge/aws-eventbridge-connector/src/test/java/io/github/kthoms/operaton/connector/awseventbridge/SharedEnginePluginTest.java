@@ -76,12 +76,7 @@ class SharedEnginePluginTest {
         try {
             String bus = LocalStackSupport.createBus("shared");
             String sink = LocalStackSupport.routeToQueue(bus);
-            String id = ProcessSupport.id("shared");
-            ProcessSupport.deploy(
-                    engine,
-                    id,
-                    EngineSupport.model(
-                            id, true, "eventbridge-put-events", EngineSupport.putEventsInputs(), Map.of(), null));
+            String id = ProcessSupport.deploy(engine, "put-events-connector");
             Map<String, Object> variables = EngineSupport.variables(EngineSupport.putEventsInputs(), Map.of());
             variables.put("eventBus", bus);
             variables.put("source", "s");

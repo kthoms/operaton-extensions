@@ -139,7 +139,7 @@ public final class PutEventsAction {
         try {
             return EventBatch.of(entries, limits);
         } catch (IllegalArgumentException e) {
-            throw new AwsEventbridgeException(ID + ": " + e.getMessage());
+            throw new AwsEventbridgeException(ID + ": " + e.getMessage(), Remote.redacted(e));
         }
     }
 
@@ -176,7 +176,7 @@ public final class PutEventsAction {
                     time,
                     params.text(TRACE_HEADER));
         } catch (IllegalArgumentException e) {
-            throw new AwsEventbridgeException(ID + ": " + e.getMessage());
+            throw new AwsEventbridgeException(ID + ": " + e.getMessage(), Remote.redacted(e));
         }
     }
 }

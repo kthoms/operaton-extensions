@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.awseventbridge.outbound;
 
+import io.github.kthoms.operaton.connector.awseventbridge.internal.RedactedCause;
 import java.util.regex.Pattern;
 import software.amazon.awssdk.awscore.exception.AwsErrorDetails;
 import software.amazon.awssdk.awscore.exception.AwsServiceException;
@@ -16,6 +17,11 @@ final class Remote {
     private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
 
     private Remote() {}
+
+    /** The exception as a cause without its message: see {@link RedactedCause}. */
+    static RedactedCause redacted(Throwable original) {
+        return RedactedCause.of(original);
+    }
 
     /** The value when it is a plain identifier, else {@code null}. */
     static String identifier(String value) {

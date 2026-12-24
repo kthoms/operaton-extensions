@@ -44,12 +44,7 @@ class ShutdownDrainTest {
             plugin.setDeliveryFailureHandler((work, failure) -> reported.add(failure.getMessage()));
             ProcessEngine engine = EngineSupport.standalone(plugin);
             try {
-                String id = ProcessSupport.id("drain");
-                ProcessSupport.deploy(
-                        engine,
-                        id,
-                        EngineSupport.model(
-                                id, true, "eventbridge-put-events", EngineSupport.putEventsInputs(), Map.of(), null));
+                String id = ProcessSupport.deploy(engine, "put-events-connector");
                 for (int i = 0; i < EVENTS; i++) {
                     Map<String, Object> variables =
                             EngineSupport.variables(EngineSupport.putEventsInputs(), new HashMap<>());

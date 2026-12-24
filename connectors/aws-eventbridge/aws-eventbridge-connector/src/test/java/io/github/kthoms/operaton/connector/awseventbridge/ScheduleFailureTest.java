@@ -167,12 +167,7 @@ class ScheduleFailureTest {
             AwsEventbridgePlugin plugin = EngineSupport.plugin(stub.config());
             ProcessEngine engine = EngineSupport.standalone(plugin);
             try {
-                String id = ProcessSupport.id("schedule-fail");
-                ProcessSupport.deploy(
-                        engine,
-                        id,
-                        EngineSupport.model(
-                                id, true, "eventbridge-schedule", EngineSupport.scheduleInputs(), Map.of(), null));
+                String id = ProcessSupport.deploy(engine, "schedule-connector");
                 Map<String, Object> variables =
                         EngineSupport.variables(EngineSupport.scheduleInputs(), new HashMap<>());
                 variables.put("name", "late-check");

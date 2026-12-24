@@ -49,7 +49,8 @@ public final class Json {
                 throw new AwsEventbridgeException(what + " must be exactly one JSON object, found more text after it");
             }
         } catch (IOException e) {
-            throw new AwsEventbridgeException(what + " is not valid JSON (" + Values.describeJsonError(e) + ")");
+            throw new AwsEventbridgeException(
+                    what + " is not valid JSON (" + Values.describeJsonError(e) + ")", RedactedCause.of(e));
         }
     }
 }

@@ -11,7 +11,7 @@ import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.history.HistoricVariableInstance;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
 
-/** Deploys a process model given as text under a fresh id and starts it. */
+/** Deploys the test process models of {@code src/test/resources/bpmn} and starts them. */
 public final class ProcessSupport {
 
     private ProcessSupport() {}
@@ -21,11 +21,44 @@ public final class ProcessSupport {
         return prefix + "-" + UUID.randomUUID().toString().substring(0, 8);
     }
 
-    public static void deploy(ProcessEngine engine, String id, String xml) {
+    /**
+     * Deploys the model {@code bpmn/<key>.bpmn} of the test resources, whose process id is its file name.
+     *
+     * @return the process definition key, to start it by
+     */
+    public static String deploy(ProcessEngine engine, String key) {
         engine.getRepositoryService()
                 .createDeployment()
-                .addString(id + ".bpmn", xml)
+                .addClasspathResource("bpmn/" + key + ".bpmn")
                 .deploy();
+        return key;
+    }
+
+    /**
+     * Deploys the model {@code bpmn/<key>.bpmn} with the comment {@code <!--EXTRA_INPUT-->} replaced by one more input
+     * parameter named {@code name} that reads the process variable of the same name.
+     */
+    public static String deployWithExtraInput(ProcessEngine engine, String key, String name) {
+        String resource = "bpmn/" + key + ".bpmn";
+        String xml;
+        try (java.io.InputStream in = ProcessSupport.class.getClassLoader().getResourceAsStream(resource)) {
+            if (in == null) {
+                throw new IllegalStateException("test resource " + resource + " is missing");
+            }
+            xml = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException("cannot read " + resource, e);
+        }
+        engine.getRepositoryService()
+                .createDeployment()
+                .addString(
+                        key + ".bpmn",
+                        xml.replace(
+                                "<!--EXTRA_INPUT-->",
+                                "<operaton:inputParameter name=\"" + name + "\">${" + name
+                                        + "}</operaton:inputParameter>"))
+                .deploy();
+        return key;
     }
 
     public static ProcessInstance start(ProcessEngine engine, String id, Map<String, Object> variables) {

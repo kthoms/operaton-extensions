@@ -3,7 +3,7 @@
 
 id: aws-eventbridge
 kind: connector
-title: "Amazon EventBridge"
+title: "Amazon EventBridge connector"
 shortDescription: "Puts events on Amazon EventBridge buses from BPMN after the engine transaction commits and schedules one-off EventBridge Scheduler invocations."
 icon: "🔌"
 buildSystem: maven

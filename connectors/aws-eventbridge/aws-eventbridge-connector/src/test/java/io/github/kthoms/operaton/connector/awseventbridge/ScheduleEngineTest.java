@@ -56,12 +56,11 @@ class ScheduleEngineTest {
     }
 
     private static ProcessInstance run(boolean connector, Map<String, Object> variables, Map<String, String> outputs) {
-        String id = ProcessSupport.id("schedule");
-        ProcessSupport.deploy(
-                engine.getProcessEngine(),
-                id,
-                EngineSupport.model(id, connector, SCHEDULE, EngineSupport.scheduleInputs(), outputs, null));
-        return ProcessSupport.start(engine.getProcessEngine(), id, variables);
+        String key = !connector
+                ? "schedule-delegate"
+                : outputs.isEmpty() ? "schedule-connector" : "schedule-connector-outputs";
+        return ProcessSupport.start(
+                engine.getProcessEngine(), ProcessSupport.deploy(engine.getProcessEngine(), key), variables);
     }
 
     @Test
@@ -82,6 +81,38 @@ class ScheduleEngineTest {
         assertThat(schedule.description()).isEqualTo("check the delivery of order o-1");
         assertThat((String) ProcessSupport.variable(engine.getProcessEngine(), instance, "eventbridgeScheduleArn"))
                 .isEqualTo(schedule.arn());
+    }
+
+    @Test
+    void immediateDelegateCreatesTheScheduleInTheGivenGroupAndKeepsItAfterCompletion() {
+        String group = LocalStackSupport.uniqueName("group");
+        LocalStackSupport.scheduler().createScheduleGroup(b -> b.name(group));
+        String name = LocalStackSupport.uniqueName("check-group");
+        Map<String, Object> variables = variables(name, "IMMEDIATE");
+        variables.put("group", group);
+        variables.put("actionAfterCompletion", "NONE");
+
+        run(false, variables, Map.of());
+
+        GetScheduleResponse schedule =
+                LocalStackSupport.scheduler().getSchedule(b -> b.name(name).groupName(group));
+        assertThat(schedule.groupName()).isEqualTo(group);
+        assertThat(schedule.actionAfterCompletion()).isEqualTo(ActionAfterCompletion.NONE);
+    }
+
+    @Test
+    void immediateDelegateWritesTheArnUnderTheConfiguredResultPrefix() {
+        String name = LocalStackSupport.uniqueName("check-prefix");
+        String id = ProcessSupport.deploy(engine.getProcessEngine(), "schedule-delegate-prefix");
+
+        ProcessInstance instance = ProcessSupport.start(engine.getProcessEngine(), id, variables(name, "IMMEDIATE"));
+
+        assertThat((String) ProcessSupport.variable(engine.getProcessEngine(), instance, "shipScheduleArn"))
+                .isEqualTo(LocalStackSupport.scheduler()
+                        .getSchedule(b -> b.name(name))
+                        .arn());
+        assertThat(ProcessSupport.variable(engine.getProcessEngine(), instance, "eventbridgeScheduleArn"))
+                .isNull();
     }
 
     @Test
@@ -108,17 +139,7 @@ class ScheduleEngineTest {
     @Test
     void nothingIsScheduledWhenTheTransactionRollsBack() {
         String name = LocalStackSupport.uniqueName("check-rollback");
-        String id = ProcessSupport.id("schedule-fail");
-        ProcessSupport.deploy(
-                engine.getProcessEngine(),
-                id,
-                EngineSupport.model(
-                        id,
-                        true,
-                        SCHEDULE,
-                        EngineSupport.scheduleInputs(),
-                        Map.of(),
-                        "<serviceTask id=\"next\" operaton:class=\"" + FailingDelegate.class.getName() + "\"/>"));
+        String id = ProcessSupport.deploy(engine.getProcessEngine(), "schedule-connector-then-fail");
 
         assertThatThrownBy(() -> ProcessSupport.start(engine.getProcessEngine(), id, variables(name, "AFTER_COMMIT")))
                 .hasMessageContaining("the process step failed after the put");

@@ -31,17 +31,33 @@ docker compose -f example/compose.yaml up -d --wait   # PostgreSQL 5432 (operato
 
 The credentials in `application.yaml` and `compose.yaml` (`test` / `test`, `operaton`, `demo`) are throwaway values for the local containers; none is a real secret, and nothing here is meant for production. The application listens on `127.0.0.1` only (`server.address: ${SERVER_ADDRESS:127.0.0.1}`): the demo user and the REST endpoint of the example are unauthenticated otherwise.
 
-Ship an order and look at what arrived (the AWS CLI inside LocalStack is `awslocal`):
+## Walkthrough
+
+Ship an order and look at what arrived (the AWS CLI inside LocalStack is `awslocal`).
+
+**Happy path.** Start a shipment:
 
 ```bash
 curl -s -X POST http://localhost:8080/shipments -H 'Content-Type: application/json' \
   -d '{"orderId":"o-1","carrier":"parcel-post"}'
-docker compose -f example/compose.yaml exec localstack awslocal sqs receive-message \
-  --queue-url http://localhost:4566/000000000000/order-events
-docker compose -f example/compose.yaml exec localstack awslocal scheduler get-schedule --name delivery-check-o-1
 ```
 
-The same `curl` a second time starts a second instance that fails at the schedule step; look at its incident in Cockpit (Incidents, `ConflictException`). On LocalStack this is also what a retry of the identical call returns; on AWS the identical call is idempotent (see the extension README).
+1. In Cockpit the instance runs through *Schedule delivery check* and *Publish OrderShipped event* and ends in *Shipment announced*.
+2. The event is on `order-events`, routed there by the rule on the bus `orders`:
+
+   ```bash
+   docker compose -f example/compose.yaml exec localstack awslocal sqs receive-message \
+     --queue-url http://localhost:4566/000000000000/order-events
+   ```
+
+   The message body is the EventBridge envelope with `source`, `detail-type` `OrderShipped` and the order in `detail`.
+3. The one-off schedule of the delivery check was created:
+
+   ```bash
+   docker compose -f example/compose.yaml exec localstack awslocal scheduler get-schedule --name delivery-check-o-1
+   ```
+
+**Error path.** Send the same `curl` a second time. The second instance fails at *Schedule delivery check*: the schedule name `delivery-check-o-1` exists already, the service answers `ConflictException`, the job is retried and then an incident is raised that names the code (Cockpit, Incidents: `CreateSchedule failed: a schedule of this name exists already ... ConflictException`). Nothing is announced for the second shipment, because the event is put only after the commit of a step that never completed. On LocalStack this is also what a retry of the identical call returns; on AWS the identical call is idempotent (see the extension README).
 
 ## How it works
 

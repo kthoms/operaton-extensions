@@ -67,50 +67,6 @@ public final class EngineSupport {
                 .build();
     }
 
-    /**
-     * A process model with one service task, as XML.
-     *
-     * @param id process id
-     * @param connector true for a connector task, false for the delegate expression of the operation
-     * @param operation {@code eventbridge-put-events} or {@code eventbridge-schedule}
-     * @param inputs input parameter name to expression
-     * @param outputs output parameter name to expression (connector only)
-     * @param next XML of what follows the task, an element with id {@code next} or {@code end}
-     */
-    public static String model(
-            String id,
-            boolean connector,
-            String operation,
-            Map<String, String> inputs,
-            Map<String, String> outputs,
-            String next) {
-        StringBuilder io = new StringBuilder("<operaton:inputOutput>");
-        inputs.forEach((name, expression) -> io.append("<operaton:inputParameter name=\"")
-                .append(name)
-                .append("\">")
-                .append(expression)
-                .append("</operaton:inputParameter>"));
-        outputs.forEach((name, expression) -> io.append("<operaton:outputParameter name=\"")
-                .append(name)
-                .append("\">")
-                .append(expression)
-                .append("</operaton:outputParameter>"));
-        io.append("</operaton:inputOutput>");
-        String bean = operation.equals("eventbridge-put-events") ? "eventbridgePutEvents" : "eventbridgeSchedule";
-        String task = connector
-                ? "<serviceTask id=\"call\"><extensionElements><operaton:connector><operaton:connectorId>" + operation
-                        + "</operaton:connectorId>" + io + "</operaton:connector></extensionElements></serviceTask>"
-                : "<serviceTask id=\"call\" operaton:delegateExpression=\"${" + bean + "}\"><extensionElements>" + io
-                        + "</extensionElements></serviceTask>";
-        return "<definitions xmlns=\"http://www.omg.org/spec/BPMN/20100524/MODEL\""
-                + " xmlns:operaton=\"http://operaton.org/schema/1.0/bpmn\" targetNamespace=\"test\">"
-                + "<process id=\"" + id + "\" isExecutable=\"true\" operaton:historyTimeToLive=\"1\">"
-                + "<startEvent id=\"start\"/><sequenceFlow id=\"f1\" sourceRef=\"start\" targetRef=\"call\"/>" + task
-                + "<sequenceFlow id=\"f2\" sourceRef=\"call\" targetRef=\"" + (next == null ? "end" : "next") + "\"/>"
-                + (next == null ? "" : next + "<sequenceFlow id=\"f3\" sourceRef=\"next\" targetRef=\"end\"/>")
-                + "<endEvent id=\"end\"/></process></definitions>";
-    }
-
     /** The put-events inputs that read process variables of the same name. */
     public static Map<String, String> putEventsInputs() {
         Map<String, String> inputs = new java.util.LinkedHashMap<>();

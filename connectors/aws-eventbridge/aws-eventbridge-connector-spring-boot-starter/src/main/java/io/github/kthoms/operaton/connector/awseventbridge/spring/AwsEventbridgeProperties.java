@@ -90,17 +90,8 @@ public class AwsEventbridgeProperties {
     /** Longest text a delegate stores as a string variable, 1 to 4000; longer text becomes a JSON object value (needs Spin JSON). */
     private int stringVariableLimit = 2000;
 
-    /** What happens when an after-commit delivery fails: LOG or THROW. */
-    private DeliveryFailureMode deliveryFailureMode = DeliveryFailureMode.LOG;
-
-    /** Sender threads of after-commit deliveries, 1 to 256. */
-    private int afterCommitThreads = 1;
-
-    /** After-commit deliveries that may wait for a thread, 1 to 1000000. */
-    private int afterCommitQueueCapacity = 1000;
-
-    /** How long closing waits for queued deliveries; positive, at most 5 minutes. */
-    private Duration afterCommitShutdownTimeout = Duration.ofSeconds(10);
+    /** Outbound delivery. */
+    private final Delivery delivery = new Delivery();
 
     /**
      * ARN patterns a schedule's target ARN must match ({@code *} is the wildcard); empty: any ARN. A call that names
@@ -322,36 +313,65 @@ public class AwsEventbridgeProperties {
         this.stringVariableLimit = stringVariableLimit;
     }
 
-    public DeliveryFailureMode getDeliveryFailureMode() {
-        return deliveryFailureMode;
+    public Delivery getDelivery() {
+        return delivery;
     }
 
-    public void setDeliveryFailureMode(DeliveryFailureMode deliveryFailureMode) {
-        this.deliveryFailureMode = deliveryFailureMode;
+    /** Outbound delivery. */
+    public static class Delivery {
+        /** What happens when an after-commit delivery fails: LOG or THROW. */
+        private DeliveryFailureMode failureMode = DeliveryFailureMode.LOG;
+
+        /** The sender threads of after-commit deliveries. */
+        private final AfterCommit afterCommit = new AfterCommit();
+
+        public DeliveryFailureMode getFailureMode() {
+            return failureMode;
+        }
+
+        public void setFailureMode(DeliveryFailureMode failureMode) {
+            this.failureMode = failureMode;
+        }
+
+        public AfterCommit getAfterCommit() {
+            return afterCommit;
+        }
     }
 
-    public int getAfterCommitThreads() {
-        return afterCommitThreads;
-    }
+    /** The bounded sender threads of after-commit deliveries. */
+    public static class AfterCommit {
+        /** Sender threads, 1 to 256. */
+        private int threads = 1;
 
-    public void setAfterCommitThreads(int afterCommitThreads) {
-        this.afterCommitThreads = afterCommitThreads;
-    }
+        /** After-commit deliveries that may wait for a thread, 1 to 1000000. */
+        private int queueCapacity = 1000;
 
-    public int getAfterCommitQueueCapacity() {
-        return afterCommitQueueCapacity;
-    }
+        /** How long closing waits for queued deliveries; positive, at most 5 minutes. */
+        private Duration shutdownTimeout = Duration.ofSeconds(10);
 
-    public void setAfterCommitQueueCapacity(int afterCommitQueueCapacity) {
-        this.afterCommitQueueCapacity = afterCommitQueueCapacity;
-    }
+        public int getThreads() {
+            return threads;
+        }
 
-    public Duration getAfterCommitShutdownTimeout() {
-        return afterCommitShutdownTimeout;
-    }
+        public void setThreads(int threads) {
+            this.threads = threads;
+        }
 
-    public void setAfterCommitShutdownTimeout(Duration afterCommitShutdownTimeout) {
-        this.afterCommitShutdownTimeout = afterCommitShutdownTimeout;
+        public int getQueueCapacity() {
+            return queueCapacity;
+        }
+
+        public void setQueueCapacity(int queueCapacity) {
+            this.queueCapacity = queueCapacity;
+        }
+
+        public Duration getShutdownTimeout() {
+            return shutdownTimeout;
+        }
+
+        public void setShutdownTimeout(Duration shutdownTimeout) {
+            this.shutdownTimeout = shutdownTimeout;
+        }
     }
 
     /**
@@ -397,10 +417,10 @@ public class AwsEventbridgeProperties {
         plugin.setMaxEntryAttempts(maxEntryAttempts);
         plugin.setEntryRetryBackoffMillis(entryRetryBackoff.toMillis());
         plugin.setStringVariableLimit(stringVariableLimit);
-        plugin.setDeliveryFailureMode(deliveryFailureMode.name());
-        plugin.setAfterCommitThreads(afterCommitThreads);
-        plugin.setAfterCommitQueueCapacity(afterCommitQueueCapacity);
-        plugin.setAfterCommitShutdownTimeoutMillis(afterCommitShutdownTimeout.toMillis());
+        plugin.setDeliveryFailureMode(delivery.failureMode.name());
+        plugin.setAfterCommitThreads(delivery.afterCommit.threads);
+        plugin.setAfterCommitQueueCapacity(delivery.afterCommit.queueCapacity);
+        plugin.setAfterCommitShutdownTimeoutMillis(delivery.afterCommit.shutdownTimeout.toMillis());
         plugin.setAllowedTargetArnPatterns(String.join(",", allowedTargetArnPatterns));
         plugin.setAllowedRoleArns(String.join(",", allowedRoleArns));
         plugin.setAllowedEventBuses(String.join(",", allowedEventBuses));

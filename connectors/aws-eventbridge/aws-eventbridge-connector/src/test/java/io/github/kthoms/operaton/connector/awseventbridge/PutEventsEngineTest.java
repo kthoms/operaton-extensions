@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,12 +47,11 @@ class PutEventsEngineTest {
     }
 
     private static ProcessInstance run(boolean connector, Map<String, Object> variables, Map<String, String> outputs) {
-        String id = ProcessSupport.id("put");
-        ProcessSupport.deploy(
-                engine.getProcessEngine(),
-                id,
-                EngineSupport.model(id, connector, PUT, EngineSupport.putEventsInputs(), outputs, null));
-        return ProcessSupport.start(engine.getProcessEngine(), id, variables);
+        String key = !connector
+                ? "put-events-delegate"
+                : outputs.isEmpty() ? "put-events-connector" : "put-events-connector-outputs";
+        return ProcessSupport.start(
+                engine.getProcessEngine(), ProcessSupport.deploy(engine.getProcessEngine(), key), variables);
     }
 
     @Test
@@ -85,17 +85,7 @@ class PutEventsEngineTest {
     void nothingIsPutWhenTheTransactionRollsBack() {
         String bus = LocalStackSupport.createBus("rollback");
         String sink = LocalStackSupport.routeToQueue(bus);
-        String id = ProcessSupport.id("put-fail");
-        ProcessSupport.deploy(
-                engine.getProcessEngine(),
-                id,
-                EngineSupport.model(
-                        id,
-                        true,
-                        PUT,
-                        EngineSupport.putEventsInputs(),
-                        Map.of(),
-                        "<serviceTask id=\"next\" operaton:class=\"" + FailingDelegate.class.getName() + "\"/>"));
+        String id = ProcessSupport.deploy(engine.getProcessEngine(), "put-events-connector-then-fail");
 
         assertThatThrownBy(() -> ProcessSupport.start(engine.getProcessEngine(), id, order(bus, "AFTER_COMMIT")))
                 .hasMessageContaining("the process step failed after the put");
@@ -149,6 +139,67 @@ class PutEventsEngineTest {
         assertThat(ProcessSupport.variable(engine.getProcessEngine(), instance, "eventbridgeFailedEntryCount"))
                 .isEqualTo(0);
         assertThat(ProcessSupport.variable(engine.getProcessEngine(), instance, "eventbridgeFailedEntries"))
+                .isNull();
+    }
+
+    @Test
+    void immediateConnectorPutsTheGivenPastTimeOfTheEvent() throws Exception {
+        String bus = LocalStackSupport.createBus("event-time");
+        String sink = LocalStackSupport.routeToQueue(bus);
+        Map<String, Object> variables = order(bus, "IMMEDIATE");
+        variables.put("time", "2026-03-01T10:15:30Z");
+
+        run(true, variables, Map.of());
+
+        JsonNode event = JSON.readTree(LocalStackSupport.drain(sink, 1).get(0));
+        assertThat(event.get("time").asText()).startsWith("2026-03-01T10:15:30");
+    }
+
+    @Test
+    void timeAndTraceHeaderReachTheRequestOfTheService() {
+        try (StubEventbridge stub = new StubEventbridge();
+                AwsEventbridgeRegistry registry = new AwsEventbridgeRegistry(stub.config())) {
+            stub.entries("id-0");
+            Instant time = Instant.parse("2026-03-01T10:15:30Z");
+
+            io.github.kthoms.operaton.connector.awseventbridge.outbound.PutEventsAction.execute(
+                    registry,
+                    new LinkedHashMap<>(Map.of(
+                            "source",
+                            "s",
+                            "detailType",
+                            "t",
+                            "detail",
+                            "{}",
+                            "time",
+                            time.toString(),
+                            "traceHeader",
+                            "Root=1-67891233-abcdef012345678912345678",
+                            "deliveryMode",
+                            "IMMEDIATE")),
+                    true);
+
+            JsonNode entry = stub.requests().get(0).get("Entries").get(0);
+            assertThat(entry.get("TraceHeader").asText()).isEqualTo("Root=1-67891233-abcdef012345678912345678");
+            assertThat(entry.get("Time").asDouble()).isEqualTo((double) time.getEpochSecond());
+        }
+    }
+
+    @Test
+    void immediateDelegateWritesUnderTheConfiguredResultPrefix() throws Exception {
+        String bus = LocalStackSupport.createBus("prefix");
+        LocalStackSupport.routeToQueue(bus);
+        String id = ProcessSupport.deploy(engine.getProcessEngine(), "put-events-delegate-prefix");
+
+        ProcessInstance instance = ProcessSupport.start(engine.getProcessEngine(), id, order(bus, "IMMEDIATE"));
+
+        String ids = (String) ProcessSupport.variable(engine.getProcessEngine(), instance, "shipEventIds");
+        assertThat(JSON.readTree(ids)).hasSize(1);
+        assertThat(ProcessSupport.variable(engine.getProcessEngine(), instance, "shipFailedEntryCount"))
+                .isEqualTo(0);
+        assertThat(ProcessSupport.variable(engine.getProcessEngine(), instance, "eventbridgeEventIds"))
+                .isNull();
+        assertThat(ProcessSupport.variable(engine.getProcessEngine(), instance, "eventbridgeFailedEntryCount"))
                 .isNull();
     }
 

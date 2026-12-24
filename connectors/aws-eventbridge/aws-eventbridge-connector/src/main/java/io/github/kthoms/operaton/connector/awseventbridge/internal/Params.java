@@ -162,8 +162,10 @@ public final class Params {
         try {
             return Enum.valueOf(type, text.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
-            throw new AwsEventbridgeException("%s: parameter '%s' must be one of %s"
-                    .formatted(action, name, Arrays.toString(type.getEnumConstants())));
+            throw new AwsEventbridgeException(
+                    "%s: parameter '%s' must be one of %s"
+                            .formatted(action, name, Arrays.toString(type.getEnumConstants())),
+                    RedactedCause.of(e));
         }
     }
 
@@ -190,7 +192,8 @@ public final class Params {
             } catch (DateTimeParseException e) {
                 throw new AwsEventbridgeException(
                         "%s: parameter '%s' must be an ISO-8601 date-time with an offset such as 2026-01-31T10:00:00Z"
-                                .formatted(action, name));
+                                .formatted(action, name),
+                        RedactedCause.of(e));
             }
         }
         throw new AwsEventbridgeException("%s: parameter '%s' must be an Instant, a Date or ISO-8601 text, was %s"
