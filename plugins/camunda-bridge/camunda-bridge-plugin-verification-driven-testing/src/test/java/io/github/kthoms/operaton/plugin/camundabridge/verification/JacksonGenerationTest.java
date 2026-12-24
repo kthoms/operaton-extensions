@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.plugin.camundabridge.verification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fasterxml.jackson.core.Version;
 import com.fasterxml.jackson.databind.cfg.PackageVersion;
 import java.net.URISyntaxException;
 import java.nio.file.Path;
@@ -22,14 +23,22 @@ import org.junit.jupiter.api.Test;
 class JacksonGenerationTest {
 
     @Test
-    void jacksonDatabindIsTheGenerationTheEnginesFeelEngineRequires() throws URISyntaxException {
-        assertThat(PackageVersion.VERSION.getMajorVersion()).isEqualTo(2);
-        assertThat(PackageVersion.VERSION.getMinorVersion()).isEqualTo(22);
-        Path source = Path.of(PackageVersion.class
-                .getProtectionDomain()
-                .getCodeSource()
-                .getLocation()
-                .toURI());
-        assertThat(source.getFileName().toString()).matches("jackson-databind-2\\.22\\..*\\.jar");
+    void jacksonDatabindIsTheGenerationTheEnginesFeelEngineRequires() throws Exception {
+        // the FEEL engine's Scala module (shaded into feel-engine) requires the databind of its own minor (Scala module
+        // 2.22.1 -> 2.22.x), and the minor follows the Operaton line: it is read from the module, not hard-coded
+        Object scalaModule = Class.forName("com.fasterxml.jackson.module.scala.DefaultScalaModule$")
+                .getField("MODULE$")
+                .get(null);
+        Version required = ((com.fasterxml.jackson.databind.Module) scalaModule).version();
+
+        assertThat(PackageVersion.VERSION.getMajorVersion()).isEqualTo(required.getMajorVersion());
+        assertThat(PackageVersion.VERSION.getMinorVersion()).isEqualTo(required.getMinorVersion());
+        assertThat(jarOf(PackageVersion.class)).doesNotStartWith("jackson-databind-2.15.");
+    }
+
+    private static String jarOf(Class<?> type) throws URISyntaxException {
+        return Path.of(type.getProtectionDomain().getCodeSource().getLocation().toURI())
+                .getFileName()
+                .toString();
     }
 }

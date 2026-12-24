@@ -316,7 +316,7 @@ test; the bridge cannot change them.
 - **bpmn-driven-testing.** `bpmn-driven-testing-impl` 1.6.0 depends on `camunda-spin-dataformat-json-jackson` 7.24.0, which
   brings Jackson 2.15.2; exclude that artifact (`org.camunda.spin:camunda-spin-dataformat-json-jackson`; only the
   `ExternalTaskClientHandler`, which the bridge does not support, needs Spin) or manage Jackson to the generation of the
-  Operaton engine (2.22), otherwise the engine does not start (`Scala module 2.22.1 requires Jackson Databind version >= 2.22.0 ... Found ... 2.15.2`; pinned by `JacksonGenerationTest`).
+  Operaton engine (the minor its FEEL engine's Scala module requires, which follows the Operaton minor: 2.21 with Operaton 2.0.0), otherwise the engine does not start (for example `Scala module 2.22.1 requires Jackson Databind version >= 2.22.0 ... Found ... 2.15.2`; pinned by `JacksonGenerationTest` on every declared minor).
 - **process-test-coverage, literal 3.0.1 jars only.** If you use the 3.0.1 jars directly (not through Maven or Gradle
   resolution, which relocates them to `io.holunda.c7` 2025.12.2), add `org.jetbrains.kotlin:kotlin-reflect` to the test
   class path: without it Spring skips the extension's test listener and the Spring fixture fails with
