@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_machine_check" targetNamespace="http://operaton.org/extensions/influxdb/example">
+  <bpmn:process id="machine-check" name="Machine check" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="checkRequested" name="Check requested">
+      <bpmn:outgoing>flowToQuery</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="queryReadings" name="Query last hour of readings">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>influxdb-query</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="query">from(bucket: params.bucket) |> range(start: -1h) |> filter(fn: (r) => r._measurement == "temperature" and r._field == "celsius" and r.machine == params.machine) |> mean()</operaton:inputParameter>
+            <operaton:inputParameter name="params">
+              <operaton:map>
+                <operaton:entry key="bucket">sensors</operaton:entry>
+                <operaton:entry key="machine">${machine}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:outputParameter name="rows">${rows}</operaton:outputParameter>
+            <operaton:outputParameter name="rowCount">${rowCount}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flowToQuery</bpmn:incoming>
+      <bpmn:outgoing>flowToReadings</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="readingsFound" name="Readings found?" default="flowNoReadings">
+      <bpmn:incoming>flowToReadings</bpmn:incoming>
+      <bpmn:outgoing>flowToThreshold</bpmn:outgoing>
+      <bpmn:outgoing>flowNoReadings</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="aboveThreshold" name="Mean above threshold?" default="flowWithinLimits">
+      <bpmn:incoming>flowToThreshold</bpmn:incoming>
+      <bpmn:outgoing>flowToMarker</bpmn:outgoing>
+      <bpmn:outgoing>flowWithinLimits</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="writeMarker" name="Write maintenance marker">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>influxdb-write</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="points">
+              <operaton:list>
+                <operaton:map>
+                  <operaton:entry key="measurement">maintenance_marker</operaton:entry>
+                  <operaton:entry key="tags">
+                    <operaton:map>
+                      <operaton:entry key="machine">${machine}</operaton:entry>
+                    </operaton:map>
+                  </operaton:entry>
+                  <operaton:entry key="fields">
+                    <operaton:map>
+                      <operaton:entry key="mean_celsius">${rows[0]['_value']}</operaton:entry>
+                      <operaton:entry key="threshold_celsius">${threshold}</operaton:entry>
+                    </operaton:map>
+                  </operaton:entry>
+                  <operaton:entry key="timestamp">${checkedAt}</operaton:entry>
+                </operaton:map>
+              </operaton:list>
+            </operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flowToMarker</bpmn:incoming>
+      <bpmn:outgoing>flowToMarkerWritten</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="markerWritten" name="Marker written">
+      <bpmn:incoming>flowToMarkerWritten</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="withinLimits" name="Within limits">
+      <bpmn:incoming>flowWithinLimits</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="noReadings" name="No readings">
+      <bpmn:incoming>flowNoReadings</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="flowToQuery" sourceRef="checkRequested" targetRef="queryReadings"/>
+    <bpmn:sequenceFlow id="flowToReadings" sourceRef="queryReadings" targetRef="readingsFound"/>
+    <bpmn:sequenceFlow id="flowToThreshold" name="yes" sourceRef="readingsFound" targetRef="aboveThreshold">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${rowCount &gt; 0}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="flowNoReadings" name="no" sourceRef="readingsFound" targetRef="noReadings"/>
+    <bpmn:sequenceFlow id="flowToMarker" name="yes" sourceRef="aboveThreshold" targetRef="writeMarker">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${rows[0]['_value'] &gt; threshold}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="flowWithinLimits" name="no" sourceRef="aboveThreshold" targetRef="withinLimits"/>
+    <bpmn:sequenceFlow id="flowToMarkerWritten" sourceRef="writeMarker" targetRef="markerWritten"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="machine-check">
+      <bpmndi:BPMNShape id="checkRequested_di" bpmnElement="checkRequested">
+        <dc:Bounds x="152" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="130" y="145" width="80" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="queryReadings_di" bpmnElement="queryReadings">
+        <dc:Bounds x="240" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="readingsFound_di" bpmnElement="readingsFound" isMarkerVisible="true">
+        <dc:Bounds x="395" y="95" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="382" y="65" width="76" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="aboveThreshold_di" bpmnElement="aboveThreshold" isMarkerVisible="true">
+        <dc:Bounds x="505" y="95" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="486" y="58" width="88" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="writeMarker_di" bpmnElement="writeMarker">
+        <dc:Bounds x="620" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="markerWritten_di" bpmnElement="markerWritten">
+        <dc:Bounds x="782" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="764" y="145" width="72" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="withinLimits_di" bpmnElement="withinLimits">
+        <dc:Bounds x="512" y="232" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="498" y="275" width="64" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="noReadings_di" bpmnElement="noReadings">
+        <dc:Bounds x="402" y="232" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="388" y="275" width="64" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="flowToQuery_di" bpmnElement="flowToQuery">
+        <di:waypoint x="188" y="120"/><di:waypoint x="240" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowToReadings_di" bpmnElement="flowToReadings">
+        <di:waypoint x="340" y="120"/><di:waypoint x="395" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowToThreshold_di" bpmnElement="flowToThreshold">
+        <di:waypoint x="445" y="120"/><di:waypoint x="505" y="120"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="466" y="102" width="18" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowNoReadings_di" bpmnElement="flowNoReadings">
+        <di:waypoint x="420" y="145"/><di:waypoint x="420" y="232"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="428" y="183" width="14" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowToMarker_di" bpmnElement="flowToMarker">
+        <di:waypoint x="555" y="120"/><di:waypoint x="620" y="120"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="578" y="102" width="18" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowWithinLimits_di" bpmnElement="flowWithinLimits">
+        <di:waypoint x="530" y="145"/><di:waypoint x="530" y="232"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="538" y="183" width="14" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowToMarkerWritten_di" bpmnElement="flowToMarkerWritten">
+        <di:waypoint x="720" y="120"/><di:waypoint x="782" y="120"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
