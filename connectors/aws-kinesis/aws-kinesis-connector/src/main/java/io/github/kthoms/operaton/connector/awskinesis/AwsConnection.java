@@ -172,18 +172,35 @@ public final class AwsConnection implements AutoCloseable {
     public synchronized void close() {
         closed = true;
         checkpointStore = null;
-        if (kinesis != null) {
-            kinesis.close();
-            kinesis = null;
+        RuntimeException first = null;
+        // every resource is closed even when an earlier close fails; the first failure is rethrown, the rest are
+        // attached to it
+        for (AutoCloseable resource : new AutoCloseable[] {kinesis, dynamoDb, httpClient, closeableCredentials()}) {
+            if (resource == null) {
+                continue;
+            }
+            try {
+                resource.close();
+            } catch (Exception e) {
+                RuntimeException failure = e instanceof RuntimeException re
+                        ? re
+                        : new AwsKinesisException("closing AWS connection '" + name + "' failed", e);
+                if (first == null) {
+                    first = failure;
+                } else {
+                    first.addSuppressed(failure);
+                }
+            }
         }
-        if (dynamoDb != null) {
-            dynamoDb.close();
-            dynamoDb = null;
+        kinesis = null;
+        dynamoDb = null;
+        if (first != null) {
+            throw first;
         }
-        httpClient.close();
-        if (credentials instanceof SdkAutoCloseable closeable) {
-            closeable.close();
-        }
+    }
+
+    private AutoCloseable closeableCredentials() {
+        return credentials instanceof SdkAutoCloseable closeable ? closeable::close : null;
     }
 
     private static AwsCredentialsProvider credentialsOf(AwsConnectionConfig config) {

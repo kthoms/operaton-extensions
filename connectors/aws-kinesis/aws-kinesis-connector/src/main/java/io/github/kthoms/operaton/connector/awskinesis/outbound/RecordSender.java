@@ -53,6 +53,7 @@ public final class RecordSender implements AutoCloseable {
 
     private static final Logger LOG = LoggerFactory.getLogger(RecordSender.class);
 
+    private static final int MAX_SHOWN_INDEXES = 50;
     private static final long RETRY_WAIT_MILLIS = 100;
     private static final long MAX_RETRY_WAIT_MILLIS = 2000;
 
@@ -231,6 +232,11 @@ public final class RecordSender implements AutoCloseable {
     private static PutResult putRecords(AwsConnection connection, OutboundMessage message) {
         int maxAttempts = connection.config().getPutRecordsMaxAttempts();
         List<OutboundRecord> pending = message.records();
+        // the position of each pending record in the original call, for the failure message
+        List<Integer> pendingIndexes = new ArrayList<>();
+        for (int i = 0; i < pending.size(); i++) {
+            pendingIndexes.add(i);
+        }
         for (int attempt = 1; ; attempt++) {
             List<PutRecordsRequestEntry> entries = new ArrayList<>();
             for (OutboundRecord record : pending) {
@@ -267,11 +273,13 @@ public final class RecordSender implements AutoCloseable {
                                 .formatted(connection.name(), failed));
             }
             List<OutboundRecord> rejected = new ArrayList<>();
+            List<Integer> rejectedIndexes = new ArrayList<>();
             Map<String, Integer> codes = new TreeMap<>();
             for (int i = 0; i < results.size(); i++) {
                 String code = results.get(i).errorCode();
                 if (code != null) {
                     rejected.add(pending.get(i));
+                    rejectedIndexes.add(pendingIndexes.get(i));
                     codes.merge(code, 1, Integer::sum);
                 }
             }
@@ -284,13 +292,15 @@ public final class RecordSender implements AutoCloseable {
             if (attempt >= maxAttempts) {
                 throw new AwsDeliveryException(
                         ("PutRecords on AWS connection '%s': %d of %d record(s) were still rejected after %d attempt(s)"
-                                        + " (error codes %s); the other %d record(s) were stored and stay stored")
+                                        + " (error codes %s; rejected record indexes %s, counted from 0 in this call);"
+                                        + " the other %d record(s) were stored and stay stored")
                                 .formatted(
                                         connection.name(),
                                         rejected.size(),
                                         message.records().size(),
                                         attempt,
                                         codes,
+                                        indexes(rejectedIndexes),
                                         message.records().size() - rejected.size()));
             }
             LOG.warn(
@@ -303,8 +313,17 @@ public final class RecordSender implements AutoCloseable {
                     attempt,
                     maxAttempts);
             pending = rejected;
+            pendingIndexes = rejectedIndexes;
             pause(connection, attempt);
         }
+    }
+
+    /** The indexes for a message: at most {@value #MAX_SHOWN_INDEXES}, then the count of the rest. */
+    private static String indexes(List<Integer> indexes) {
+        if (indexes.size() <= MAX_SHOWN_INDEXES) {
+            return indexes.toString();
+        }
+        return indexes.subList(0, MAX_SHOWN_INDEXES) + " and " + (indexes.size() - MAX_SHOWN_INDEXES) + " more";
     }
 
     private static void pause(AwsConnection connection, int attempt) {

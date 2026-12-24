@@ -55,6 +55,8 @@ public class AwsKinesisAutoConfiguration {
      * The engine plugin; a bean of the application's own replaces it. The registry is owned (and closed) by its own
      * bean; the plugin only closes what it started.
      */
+    // destroyMethod "": Spring would otherwise infer and call close() on the plugin; the plugin only stops what it
+    // started, and the registry bean (destroyMethod "close") owns the AWS clients
     @Bean(destroyMethod = "")
     @ConditionalOnMissingBean
     AwsKinesisPlugin awsKinesisPlugin(AwsConnectionRegistry registry, AwsKinesisProperties properties) {

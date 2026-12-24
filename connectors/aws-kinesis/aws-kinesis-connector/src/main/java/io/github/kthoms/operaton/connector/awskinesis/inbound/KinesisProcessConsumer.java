@@ -15,6 +15,7 @@ import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
@@ -90,6 +91,12 @@ public final class KinesisProcessConsumer implements AutoCloseable {
     private final CountDownLatch stopped = new CountDownLatch(1);
     private final AtomicLong handled = new AtomicLong();
     private final AtomicLong skipped = new AtomicLong();
+    private final AtomicLong polls = new AtomicLong();
+    /** Test hook: runs at the start of every round of the consumer thread. */
+    volatile Runnable beforeRound;
+    /** Test hook: a client in front of the one of the connection (for answers AWS gives and a local stack does not). */
+    volatile software.amazon.awssdk.services.kinesis.KinesisClient kinesisOverride;
+
     private final Map<String, ShardState> shards = new LinkedHashMap<>();
     private volatile Set<String> ownedShards = Set.of();
     private volatile boolean stopping;
@@ -102,10 +109,11 @@ public final class KinesisProcessConsumer implements AutoCloseable {
             InboundSubscription subscription,
             AwsConnection connection,
             MessageHandler handler,
-            Duration shutdownTimeout) {
+            Duration shutdownTimeout,
+            CheckpointStore checkpointStore) {
         this.subscription = subscription;
         this.connection = connection;
-        this.store = connection.checkpointStore();
+        this.store = checkpointStore != null ? checkpointStore : connection.checkpointStore();
         this.handler = handler;
         this.shutdownTimeout = shutdownTimeout;
         this.owner = connection.workerId();
@@ -130,9 +138,30 @@ public final class KinesisProcessConsumer implements AutoCloseable {
             int stringVariableLimit,
             ProcessEngineConfigurationImpl configuration,
             Duration shutdownTimeout) {
+        return create(
+                subscription,
+                connection,
+                runtimeService,
+                historyService,
+                stringVariableLimit,
+                configuration,
+                shutdownTimeout,
+                null);
+    }
+
+    /** As {@link #create}, with the checkpoint store given (tests; {@code null}: the one of the connection). */
+    static KinesisProcessConsumer create(
+            InboundSubscription subscription,
+            AwsConnection connection,
+            RuntimeService runtimeService,
+            HistoryService historyService,
+            int stringVariableLimit,
+            ProcessEngineConfigurationImpl configuration,
+            Duration shutdownTimeout,
+            CheckpointStore checkpointStore) {
         MessageHandler handler =
                 new MessageHandler(subscription, runtimeService, historyService, stringVariableLimit, configuration);
-        return new KinesisProcessConsumer(subscription, connection, handler, shutdownTimeout);
+        return new KinesisProcessConsumer(subscription, connection, handler, shutdownTimeout, checkpointStore);
     }
 
     public InboundSubscription subscription() {
@@ -147,6 +176,11 @@ public final class KinesisProcessConsumer implements AutoCloseable {
     /** The number of records given up under {@link FailureHandling#SKIP}. */
     public long skippedCount() {
         return skipped.get();
+    }
+
+    /** The number of successful reads of a shard (GetRecords), for status and tests. */
+    public long pollCount() {
+        return polls.get();
     }
 
     /** The shards this consumer holds the lease of, for status and tests. */
@@ -217,47 +251,90 @@ public final class KinesisProcessConsumer implements AutoCloseable {
     // ---- consumer thread -------------------------------------------------------------------------------------
 
     private void run() {
+        int failures = 0;
         try {
             while (!stopping) {
-                long now = System.nanoTime();
-                if (now - lastRefresh >= subscription.shardRefreshInterval().toNanos()) {
-                    try {
-                        refreshShards();
-                    } catch (RuntimeException e) {
-                        LOG.warn(
-                                "Kinesis subscription '{}': reading the shard list failed, the known shards go on: {}",
-                                subscription.name(),
-                                e.getMessage());
-                        lastRefresh = now;
+                try {
+                    Runnable hook = beforeRound;
+                    if (hook != null) {
+                        hook.run();
                     }
-                }
-                boolean busy = false;
-                for (ShardState shard : new ArrayList<>(shards.values())) {
-                    if (stopping) {
-                        break;
+                    boolean busy = round();
+                    failures = 0;
+                    if (!busy && !stopping) {
+                        sleep(subscription.pollInterval());
                     }
-                    try {
-                        busy |= service(shard);
-                    } catch (RuntimeException e) {
-                        failShard(shard, "serving the shard", e);
-                    }
-                }
-                ownedShards = Set.copyOf(owned());
-                if (!busy && !stopping) {
-                    sleep(subscription.pollInterval());
+                } catch (RuntimeException e) {
+                    // nothing that escapes a round may end the thread: the subscription would stop without a sign
+                    failures++;
+                    long backoff = backoff(failures);
+                    LOG.error(
+                            "Kinesis subscription '{}': a round of the consumer failed {} time(s) in a row; it goes on"
+                                    + " after {} ms: {}",
+                            subscription.name(),
+                            failures,
+                            TimeUnit.NANOSECONDS.toMillis(backoff),
+                            safe(e),
+                            Failures.withoutMessages(e));
+                    sleep(Duration.ofNanos(backoff));
                 }
             }
         } catch (Error e) {
             LOG.error("Kinesis subscription '{}' stopped by an error", subscription.name(), e);
-            throw e;
-        } catch (RuntimeException e) {
-            LOG.error("Kinesis subscription '{}' stopped by an unexpected failure", subscription.name(), e);
             throw e;
         } finally {
             releaseAll();
             ownedShards = Set.of();
             stopped.countDown();
         }
+    }
+
+    /** One pass over the shards; returns whether another pass is useful at once. */
+    private software.amazon.awssdk.services.kinesis.KinesisClient kinesis() {
+        var override = kinesisOverride;
+        return override != null ? override : connection.kinesis();
+    }
+
+    private boolean round() {
+        long now = System.nanoTime();
+        if (now - lastRefresh >= subscription.shardRefreshInterval().toNanos()) {
+            try {
+                refreshShards();
+            } catch (RuntimeException e) {
+                LOG.warn(
+                        "Kinesis subscription '{}': reading the shard list failed, the known shards go on: {}",
+                        subscription.name(),
+                        safe(e));
+                lastRefresh = now;
+            }
+        }
+        boolean busy = false;
+        for (ShardState shard : new ArrayList<>(shards.values())) {
+            if (stopping) {
+                break;
+            }
+            try {
+                busy |= service(shard);
+            } catch (RuntimeException e) {
+                failShard(shard, "serving the shard", e);
+            }
+        }
+        ownedShards = Set.copyOf(owned());
+        return busy;
+    }
+
+    /**
+     * The text of a failure for a log line: the AWS error code and request id for the SDK, our own message for our
+     * own exceptions (they never carry remote or record text), the class name for everything else.
+     */
+    private static String safe(RuntimeException e) {
+        if (e instanceof SdkException) {
+            return Failures.reason(e);
+        }
+        if (e instanceof AwsKinesisException) {
+            return e.getMessage();
+        }
+        return e.getClass().getName();
     }
 
     private void sleep(Duration duration) {
@@ -287,7 +364,7 @@ public final class KinesisProcessConsumer implements AutoCloseable {
                                     + " own: {}",
                             subscription.name(),
                             shard.id,
-                            e.getMessage());
+                            safe(e));
                 }
                 shard.owned = false;
             }
@@ -316,7 +393,7 @@ public final class KinesisProcessConsumer implements AutoCloseable {
                 } else {
                     request.nextToken(token);
                 }
-                ListShardsResponse response = connection.kinesis().listShards(request.build());
+                ListShardsResponse response = kinesis().listShards(request.build());
                 all.addAll(response.shards());
                 if (all.size() > subscription.maxShards()) {
                     throw new AwsKinesisException("Kinesis subscription '" + subscription.name()
@@ -357,7 +434,10 @@ public final class KinesisProcessConsumer implements AutoCloseable {
                     try {
                         store.release(key(state.id), owner);
                     } catch (RuntimeException e) {
-                        LOG.warn("Kinesis subscription '{}': releasing a trimmed shard failed", subscription.name(), e);
+                        LOG.warn(
+                                "Kinesis subscription '{}': releasing a trimmed shard failed: {}",
+                                subscription.name(),
+                                safe(e));
                     }
                 }
                 shards.remove(state.id);
@@ -375,7 +455,7 @@ public final class KinesisProcessConsumer implements AutoCloseable {
         long now = System.nanoTime();
         Duration lease = subscription.leaseDuration();
         if (!shard.owned) {
-            if (now < shard.nextAcquireAt || !eligible(shard)) {
+            if (now < shard.nextAcquireAt || !eligible(shard, now)) {
                 return false;
             }
             CheckpointStore.Acquisition acquisition = store.tryAcquire(key(shard.id), owner, lease);
@@ -386,10 +466,12 @@ public final class KinesisProcessConsumer implements AutoCloseable {
             shard.owned = true;
             shard.leaseRenewedAt = now;
             shard.checkpoint = acquisition.checkpoint();
+            shard.lastHandled = acquisition.checkpoint();
             shard.iterator = null;
             shard.pendingCheckpoint = null;
             if (CheckpointStore.SHARD_END.equals(shard.checkpoint)) {
                 shard.finished = true;
+                shard.readToEnd = true;
                 return false;
             }
             if (shard.checkpoint == null
@@ -418,24 +500,43 @@ public final class KinesisProcessConsumer implements AutoCloseable {
         if (now < shard.retryAt) {
             return false;
         }
-        if (shard.pendingCheckpoint != null && !writeCheckpoint(shard, shard.pendingCheckpoint)) {
-            return false;
+        if (shard.pendingCheckpoint != null) {
+            // a batch was handed to the engine and only its checkpoint is missing: write it before anything is read
+            if (!writeCheckpoint(shard, shard.pendingCheckpoint) || shard.finished) {
+                return false;
+            }
         }
         return poll(shard);
     }
 
-    /** Whether the parents of the shard were read to their end (or are gone), so the shard may be read. */
-    private boolean eligible(ShardState shard) {
+    /**
+     * Whether the parents of the shard were read to their end (or are gone), so the shard may be read. A child of a
+     * parent that was read to its end starts at the oldest record: nothing written to it since the split is missed.
+     * The store is asked about a parent that this node does not read itself, and not more often than every third of
+     * the lease duration (a child waits for its parent, one consistent read per second per child would be wasted).
+     */
+    private boolean eligible(ShardState shard, long now) {
         for (String parentId : shard.parents) {
             ShardState parent = shards.get(parentId);
-            if (parent == null || parent.finished) {
+            if (parent == null) {
                 continue;
+            }
+            if (parent.finished) {
+                if (parent.readToEnd) {
+                    shard.horizon = true;
+                }
+                continue;
+            }
+            if (parent.owned) {
+                return false;
             }
             if (CheckpointStore.SHARD_END.equals(store.read(key(parentId)))) {
                 parent.finished = true;
+                parent.readToEnd = true;
                 shard.horizon = true;
                 continue;
             }
+            shard.nextAcquireAt = now + subscription.leaseDuration().toNanos() / 3;
             return false;
         }
         return true;
@@ -450,6 +551,7 @@ public final class KinesisProcessConsumer implements AutoCloseable {
         shard.owned = false;
         shard.iterator = null;
         shard.pendingCheckpoint = null;
+        shard.blockedAt = null;
         shard.nextAcquireAt = System.nanoTime() + subscription.leaseDuration().toNanos();
     }
 
@@ -458,10 +560,7 @@ public final class KinesisProcessConsumer implements AutoCloseable {
             store.release(key(shard.id), owner);
         } catch (RuntimeException e) {
             LOG.warn(
-                    "Kinesis subscription '{}': releasing shard {} failed: {}",
-                    subscription.name(),
-                    shard.id,
-                    e.getMessage());
+                    "Kinesis subscription '{}': releasing shard {} failed: {}", subscription.name(), shard.id, safe(e));
         }
         shard.owned = false;
     }
@@ -478,16 +577,23 @@ public final class KinesisProcessConsumer implements AutoCloseable {
             if (shard.iterator == null) {
                 shard.iterator = iteratorFor(shard);
             }
-            response = connection
-                    .kinesis()
+            response = kinesis()
                     .getRecords(GetRecordsRequest.builder()
                             .shardIterator(shard.iterator)
                             .limit(subscription.maxRecords())
                             .build());
+            polls.incrementAndGet();
         } catch (ExpiredIteratorException e) {
-            // the iterator lived more than 5 minutes (a blocked shard): read from the checkpoint again
+            // the iterator lived more than 5 minutes without a read (a blocked or failing shard): build it again
+            // from the position of the shard, and not at once
             shard.iterator = null;
-            return true;
+            shard.retryAt = now + subscription.pollInterval().toNanos();
+            LOG.warn(
+                    "Kinesis subscription '{}': the shard iterator of shard {} expired; it is built again from the"
+                            + " position of the shard",
+                    subscription.name(),
+                    shard.id);
+            return false;
         } catch (ProvisionedThroughputExceededException e) {
             shard.retryAt = now + subscription.pollInterval().toNanos();
             return false;
@@ -505,21 +611,30 @@ public final class KinesisProcessConsumer implements AutoCloseable {
                 blocked = true;
                 break;
             }
-            if (alreadyCheckpointed(shard, record.sequenceNumber())) {
-                // sequence numbers of a shard only grow: a record at or before the checkpoint was handled already
+            if (alreadyHandled(shard, record.sequenceNumber())) {
+                // sequence numbers of a shard only grow: a record at or before the last handled one was handled
                 LOG.debug(
-                        "Kinesis subscription '{}': record {} is at or before the checkpoint, not handled again",
+                        "Kinesis subscription '{}': record {} was handled already, not handled again",
                         subscription.name(),
                         record.sequenceNumber());
                 continue;
             }
+            if (!renewIfDue(shard)) {
+                // the lease is gone: another node reads the shard now, and the checkpoint would be refused
+                return false;
+            }
             if (!process(shard, record)) {
+                shard.blockedAt = record.sequenceNumber();
                 blocked = true;
                 break;
             }
+            shard.lastHandled = record.sequenceNumber();
+            shard.blockedAt = null;
             lastDone = record.sequenceNumber();
         }
         if (blocked) {
+            // read again from the position of the shard (after the last handled record, or at the blocked one when
+            // nothing was handled yet): never from LATEST, which would skip the blocked record and what follows
             shard.iterator = null;
             if (lastDone != null) {
                 writeCheckpoint(shard, lastDone);
@@ -527,12 +642,10 @@ public final class KinesisProcessConsumer implements AutoCloseable {
             return false;
         }
         if (response.nextShardIterator() == null) {
-            // the shard is closed and read to its end: its children may start
-            if (writeCheckpoint(shard, CheckpointStore.SHARD_END)) {
-                shard.finished = true;
-                release(shard);
-                LOG.info("Kinesis subscription '{}': shard {} was read to its end", subscription.name(), shard.id);
-            }
+            // the shard is closed and read to its end, every record was handed to the engine: only the end marker is
+            // missing, and while it cannot be written nothing is read again
+            shard.iterator = null;
+            writeCheckpoint(shard, CheckpointStore.SHARD_END);
             return false;
         }
         shard.iterator = response.nextShardIterator();
@@ -542,28 +655,68 @@ public final class KinesisProcessConsumer implements AutoCloseable {
         return records.size() >= subscription.maxRecords();
     }
 
-    /** Whether the sequence number is not after the checkpoint of the shard (both are decimal numbers up to 129 digits). */
-    private static boolean alreadyCheckpointed(ShardState shard, String sequenceNumber) {
-        String checkpoint = shard.checkpoint;
-        if (checkpoint == null
-                || !checkpoint.chars().allMatch(Character::isDigit)
+    /**
+     * Renews the lease when a third of it has passed, so that a long batch does not outlast it.
+     *
+     * @return {@code false} when the lease was lost (the shard is given up)
+     */
+    private boolean renewIfDue(ShardState shard) {
+        long now = System.nanoTime();
+        Duration lease = subscription.leaseDuration();
+        if (now - shard.leaseRenewedAt < lease.toNanos() / 3) {
+            return true;
+        }
+        try {
+            if (!store.renew(key(shard.id), owner, lease)) {
+                lose(shard);
+                return false;
+            }
+            shard.leaseRenewedAt = now;
+        } catch (RuntimeException e) {
+            // the store is unreachable: go on, the next record tries again; a lost lease shows at the checkpoint
+            LOG.warn(
+                    "Kinesis subscription '{}': renewing the lease of shard {} failed: {}",
+                    subscription.name(),
+                    shard.id,
+                    safe(e));
+        }
+        return true;
+    }
+
+    /** Whether the sequence number is not after the last handled record (both are decimal numbers up to 129 digits). */
+    private static boolean alreadyHandled(ShardState shard, String sequenceNumber) {
+        String last = shard.lastHandled;
+        if (last == null
+                || !last.chars().allMatch(Character::isDigit)
                 || sequenceNumber == null
                 || sequenceNumber.length() > 129
                 || !sequenceNumber.chars().allMatch(Character::isDigit)) {
             return false;
         }
-        return new java.math.BigInteger(sequenceNumber).compareTo(new java.math.BigInteger(checkpoint)) <= 0;
+        return new java.math.BigInteger(sequenceNumber).compareTo(new java.math.BigInteger(last)) <= 0;
     }
 
+    /**
+     * The iterator of a shard, from the first position that is known: after the last handled record, at the blocked
+     * record, the oldest record (EARLIEST, a child of a finished parent, a shard that appeared later) and for LATEST
+     * from the moment of the first iterator (a timestamp, taken before the first call, so that an iterator built
+     * again later does not skip what arrived in between).
+     */
     private String iteratorFor(ShardState shard) {
         GetShardIteratorRequest.Builder request = GetShardIteratorRequest.builder()
                 .streamName(subscription.stream())
                 .shardId(shard.id);
-        if (shard.checkpoint != null) {
-            request.shardIteratorType(ShardIteratorType.AFTER_SEQUENCE_NUMBER).startingSequenceNumber(shard.checkpoint);
+        if (shard.lastHandled != null) {
+            request.shardIteratorType(ShardIteratorType.AFTER_SEQUENCE_NUMBER)
+                    .startingSequenceNumber(shard.lastHandled);
+        } else if (shard.blockedAt != null) {
+            request.shardIteratorType(ShardIteratorType.AT_SEQUENCE_NUMBER).startingSequenceNumber(shard.blockedAt);
         } else if (shard.horizon || shard.appearedLater || subscription.startPosition() == StartPosition.EARLIEST) {
             request.shardIteratorType(ShardIteratorType.TRIM_HORIZON);
+        } else if (shard.startedAt != null) {
+            request.shardIteratorType(ShardIteratorType.AT_TIMESTAMP).timestamp(shard.startedAt);
         } else {
+            shard.startedAt = Instant.now();
             request.shardIteratorType(ShardIteratorType.LATEST);
         }
         GetShardIteratorRequest built = request.build();
@@ -572,12 +725,12 @@ public final class KinesisProcessConsumer implements AutoCloseable {
                 subscription.name(),
                 shard.id,
                 built.shardIteratorTypeAsString());
-        return connection.kinesis().getShardIterator(built).shardIterator();
+        return kinesis().getShardIterator(built).shardIterator();
     }
 
     /**
      * Stores the checkpoint. A store that cannot be reached keeps the checkpoint pending: the shard reads nothing more
-     * until it could be written.
+     * until it could be written. The end marker finishes the shard.
      */
     private boolean writeCheckpoint(ShardState shard, String sequenceNumber) {
         try {
@@ -585,6 +738,12 @@ public final class KinesisProcessConsumer implements AutoCloseable {
                 shard.checkpoint = sequenceNumber;
                 shard.pendingCheckpoint = null;
                 shard.leaseRenewedAt = System.nanoTime();
+                if (CheckpointStore.SHARD_END.equals(sequenceNumber)) {
+                    shard.finished = true;
+                    shard.readToEnd = true;
+                    release(shard);
+                    LOG.info("Kinesis subscription '{}': shard {} was read to its end", subscription.name(), shard.id);
+                }
                 return true;
             }
             lose(shard);
@@ -637,7 +796,7 @@ public final class KinesisProcessConsumer implements AutoCloseable {
                     coordinates,
                     shard.attempts,
                     e.getClass().getName());
-            LOG.debug("Engine failure for record {}", coordinates, e);
+            LOG.debug("Engine failure for record {}", coordinates, Failures.withoutMessages(e));
             if (subscription.onFailure() == FailureHandling.SKIP && shard.attempts >= subscription.maxAttempts()) {
                 LOG.error(
                         "Kinesis subscription '{}': record {} is SKIPPED and lost after {} attempts (on-failure SKIP)",
@@ -713,8 +872,7 @@ public final class KinesisProcessConsumer implements AutoCloseable {
 
     private void failShard(ShardState shard, String what, RuntimeException e) {
         shard.errors++;
-        String reason =
-                e instanceof SdkException ? Failures.reason(e) : e.getClass().getSimpleName() + ": " + e.getMessage();
+        String reason = safe(e);
         long backoff = backoff(shard.errors);
         shard.retryAt = System.nanoTime() + backoff;
         if (shard.errors >= LOUD_AFTER_FAILURES) {
@@ -735,7 +893,7 @@ public final class KinesisProcessConsumer implements AutoCloseable {
                     TimeUnit.NANOSECONDS.toMillis(backoff),
                     reason);
         }
-        LOG.debug("Failure of subscription '{}', shard {}", subscription.name(), shard.id, e);
+        LOG.debug("Failure of subscription '{}', shard {}", subscription.name(), shard.id, Failures.withoutMessages(e));
     }
 
     /** The state of one shard; touched by the consumer thread only. */
@@ -747,7 +905,17 @@ public final class KinesisProcessConsumer implements AutoCloseable {
         boolean horizon;
         boolean owned;
         boolean finished;
+        /** The shard was read to its end (and not skipped): its children start at the oldest record. */
+        boolean readToEnd;
+
         String checkpoint;
+        /** The last record handed to the engine (in memory, may be ahead of the stored checkpoint). */
+        String lastHandled;
+        /** The first record that was not handled, when the shard is blocked and nothing was handled yet. */
+        String blockedAt;
+        /** The moment of the first LATEST iterator. */
+        Instant startedAt;
+
         String pendingCheckpoint;
         String iterator;
         long leaseRenewedAt;

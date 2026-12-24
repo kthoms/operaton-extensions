@@ -7,13 +7,16 @@ package io.github.kthoms.operaton.connector.awskinesis;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -31,12 +34,15 @@ import org.operaton.bpm.engine.variable.Variables;
 class StubEndpointTest {
 
     private static final AtomicReference<Handler> HANDLER = new AtomicReference<>();
+    /** The bodies of the requests the stub got, in order (CBOR bytes read as Latin-1, so text can be searched). */
+    private static final List<String> REQUESTS = new CopyOnWriteArrayList<>();
+
     private static HttpServer server;
     static AwsKinesisPlugin plugin;
 
     @FunctionalInterface
     interface Handler {
-        void handle(com.sun.net.httpserver.HttpExchange exchange) throws IOException;
+        void handle(HttpExchange exchange) throws IOException;
     }
 
     @RegisterExtension
@@ -55,7 +61,7 @@ class StubEndpointTest {
                 plugin.setConnections(Map.of("aws", config));
                 plugin.setAutoStartConsumers(false);
                 configuration.setProcessEnginePlugins(
-                        java.util.List.of(new org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin(), plugin));
+                        List.of(new org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin(), plugin));
                 configuration.setBeans(new java.util.HashMap<>());
             })
             .build();
@@ -64,7 +70,7 @@ class StubEndpointTest {
         try {
             server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
             server.createContext("/", exchange -> {
-                exchange.getRequestBody().readAllBytes();
+                REQUESTS.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.ISO_8859_1));
                 HANDLER.get().handle(exchange);
                 exchange.close();
             });
@@ -80,50 +86,9 @@ class StubEndpointTest {
         server.stop(0);
     }
 
-    /** Kinesis speaks CBOR (application/x-amz-cbor-1.1): this answers with a CBOR body and an optional error type. */
-    private static void reply(
-            com.sun.net.httpserver.HttpExchange exchange, int status, String errorType, Map<String, Object> body)
+    private static void reply(HttpExchange exchange, int status, String errorType, Map<String, Object> body)
             throws IOException {
-        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-        cbor(out, body);
-        byte[] bytes = out.toByteArray();
-        exchange.getResponseHeaders().add("Content-Type", "application/x-amz-cbor-1.1");
-        if (errorType != null) {
-            exchange.getResponseHeaders().add("x-amzn-ErrorType", errorType);
-        }
-        exchange.sendResponseHeaders(status, bytes.length);
-        exchange.getResponseBody().write(bytes);
-    }
-
-    private static void cbor(java.io.ByteArrayOutputStream out, Object value) {
-        if (value instanceof Map<?, ?> map) {
-            head(out, 5, map.size());
-            map.forEach((k, v) -> {
-                cbor(out, k);
-                cbor(out, v);
-            });
-        } else if (value instanceof java.util.List<?> list) {
-            head(out, 4, list.size());
-            list.forEach(v -> cbor(out, v));
-        } else if (value instanceof String text) {
-            byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
-            head(out, 3, bytes.length);
-            out.writeBytes(bytes);
-        } else if (value instanceof Integer number) {
-            head(out, 0, number);
-        } else {
-            throw new IllegalArgumentException("not encodable in this stub: " + value);
-        }
-    }
-
-    private static void head(java.io.ByteArrayOutputStream out, int type, int length) {
-        if (length < 24) {
-            out.write((type << 5) | length);
-        } else {
-            out.write((type << 5) | 25);
-            out.write(length >> 8);
-            out.write(length & 0xff);
-        }
+        Cbor.reply(exchange, status, errorType, body);
     }
 
     private static Object historic(ProcessInstance instance, String variable) {
@@ -218,7 +183,7 @@ class StubEndpointTest {
                         "FailedRecordCount",
                         1,
                         "Records",
-                        java.util.List.of(Map.of(
+                        List.of(Map.of(
                                 "ErrorCode",
                                 "ProvisionedThroughputExceededException",
                                 "ErrorMessage",
@@ -229,9 +194,81 @@ class StubEndpointTest {
                                 Variables.putValue("stream", "orders")
                                         .putValue("partition", "k")
                                         .putValue("mode", "IMMEDIATE")
-                                        .putValue("records", java.util.List.of("a"))))
+                                        .putValue("records", List.of("a"))))
                 .satisfies(e -> assertThat(chain(e))
                         .contains("ProvisionedThroughputExceededException")
                         .doesNotContain("secret-detail-77"));
+    }
+
+    private static Map<String, Object> stored(int n) {
+        return Map.of("SequenceNumber", "49" + n, "ShardId", "shardId-000000000000");
+    }
+
+    private static Map<String, Object> rejected() {
+        return Map.of("ErrorCode", "ProvisionedThroughputExceededException", "ErrorMessage", "secret-detail-77");
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/put-records-delegate.bpmn")
+    void aPartlyRejectedBatchSendsOnlyTheRejectedRecordAgainAndSucceeds() {
+        REQUESTS.clear();
+        java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+        HANDLER.set(exchange -> {
+            if (calls.incrementAndGet() == 1) {
+                reply(
+                        exchange,
+                        200,
+                        null,
+                        Map.of("FailedRecordCount", 1, "Records", List.of(stored(1), rejected(), stored(3))));
+            } else {
+                reply(exchange, 200, null, Map.of("FailedRecordCount", 0, "Records", List.of(stored(2))));
+            }
+        });
+
+        ProcessInstance instance = engine.getRuntimeService()
+                .startProcessInstanceByKey(
+                        "put-records-delegate",
+                        Variables.putValue("stream", "orders")
+                                .putValue("partition", "k")
+                                .putValue("mode", "IMMEDIATE")
+                                .putValue("records", List.of("rec-A", "rec-B", "rec-C")));
+
+        assertThat(calls.get()).isEqualTo(2);
+        assertThat(REQUESTS).hasSize(2);
+        assertThat(REQUESTS.get(0)).contains("rec-A").contains("rec-B").contains("rec-C");
+        assertThat(REQUESTS.get(1)).contains("rec-B").doesNotContain("rec-A").doesNotContain("rec-C");
+        assertThat(((Number) historic(instance, "kinesisRecordCount")).intValue())
+                .isEqualTo(3);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/put-records-delegate.bpmn")
+    void aBatchThatStaysPartlyRejectedFailsAndNamesTheRejectedRecordIndexesWithoutTheData() {
+        java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+        HANDLER.set(exchange -> {
+            // record 0 is stored by the first call; records 1 and 2 are rejected every time
+            if (calls.incrementAndGet() == 1) {
+                reply(
+                        exchange,
+                        200,
+                        null,
+                        Map.of("FailedRecordCount", 2, "Records", List.of(stored(1), rejected(), rejected())));
+            } else {
+                reply(exchange, 200, null, Map.of("FailedRecordCount", 2, "Records", List.of(rejected(), rejected())));
+            }
+        });
+
+        assertThatThrownBy(() -> engine.getRuntimeService()
+                        .startProcessInstanceByKey(
+                                "put-records-delegate",
+                                Variables.putValue("stream", "orders")
+                                        .putValue("partition", "k")
+                                        .putValue("mode", "IMMEDIATE")
+                                        .putValue("records", List.of("rec-A", "rec-B", "rec-C"))))
+                .satisfies(e -> assertThat(chain(e))
+                        .contains("rejected record indexes [1, 2]")
+                        .doesNotContain("rec-")
+                        .doesNotContain("secret-detail-77"));
+        assertThat(calls.get()).isEqualTo(3);
     }
 }

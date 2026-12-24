@@ -164,21 +164,36 @@ class MessageHandler {
      *
      * @return {@code true} when the record is new and its id was added to the variables, {@code false} for a duplicate
      */
+    /**
+     * Whether an instance with this event id exists, running or finished. At history level FULL the historic variable
+     * of a running instance exists as well, so one query answers; at a lower level the runtime variable is asked
+     * too (a second query, only then).
+     */
+    private boolean duplicate(String id) {
+        boolean historyHasRunning = configuration != null
+                && configuration.getHistoryLevel() != null
+                && "full".equals(configuration.getHistoryLevel().getName());
+        if (!historyHasRunning
+                && runtimeService
+                                .createVariableInstanceQuery()
+                                .variableValueEquals(InboundSubscription.EVENT_ID_VARIABLE, id)
+                                .count()
+                        > 0) {
+            return true;
+        }
+        return historyService
+                        .createHistoricVariableInstanceQuery()
+                        .variableValueEquals(InboundSubscription.EVENT_ID_VARIABLE, id)
+                        .count()
+                > 0;
+    }
+
     private boolean markOrDrop(InboundMessage message, Map<String, Object> variables) {
         if (!subscription.deduplicate()) {
             return true;
         }
         String id = message.eventId(subscription.connection(), subscription.name());
-        boolean duplicate = runtimeService
-                                .createVariableInstanceQuery()
-                                .variableValueEquals(InboundSubscription.EVENT_ID_VARIABLE, id)
-                                .count()
-                        > 0
-                || historyService
-                                .createHistoricVariableInstanceQuery()
-                                .variableValueEquals(InboundSubscription.EVENT_ID_VARIABLE, id)
-                                .count()
-                        > 0;
+        boolean duplicate = duplicate(id);
         if (duplicate) {
             LOG.info(
                     "Record {} of subscription '{}' was already handled (an instance with its id exists): dropped as a"
