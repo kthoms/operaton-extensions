@@ -12,12 +12,18 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.neo4j.driver.Query;
 import org.neo4j.driver.Record;
-import org.neo4j.driver.Result;
-import org.neo4j.driver.Session;
 import org.neo4j.driver.SessionConfig;
 import org.neo4j.driver.TransactionConfig;
+import org.neo4j.driver.async.AsyncSession;
+import org.neo4j.driver.async.ResultCursor;
 import org.neo4j.driver.exceptions.ConnectionReadTimeoutException;
 import org.neo4j.driver.exceptions.Neo4jException;
 import org.neo4j.driver.exceptions.ServiceUnavailableException;
@@ -25,7 +31,6 @@ import org.neo4j.driver.exceptions.SessionExpiredException;
 import org.neo4j.driver.summary.SummaryCounters;
 import org.operaton.bpm.engine.delegate.BpmnError;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
-import org.operaton.bpm.engine.impl.context.Context;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -107,6 +112,15 @@ public final class Neo4jOperations {
         }
         Duration requested = Neo4jParameters.timeout(inputs.get(Neo4jParameters.TIMEOUT));
         Duration timeout = requested == null ? connection.defaultTimeout() : requested;
+        if (timeout.isZero()) {
+            throw new Neo4jConnectorException("'timeout' must be positive: 0 (the server's own timeout) is refused,"
+                    + " because the call could then not be bounded");
+        }
+        if (timeout.compareTo(connection.callTimeout()) > 0) {
+            throw new Neo4jConnectorException("'timeout' (" + timeout + ") is longer than the call-timeout ("
+                    + connection.callTimeout() + ") of connection '" + connection.name()
+                    + "'; raise call-timeout or ask for less");
+        }
         Integer maxRows = Neo4jParameters.integer(Neo4jParameters.MAX_ROWS, inputs.get(Neo4jParameters.MAX_ROWS));
         int limit = maxRows == null ? connection.defaultMaxRows() : maxRows;
         if (limit < 1 || limit > connection.maxRowsLimit()) {
@@ -116,32 +130,103 @@ public final class Neo4jOperations {
         // before the call: a parameter that has no Neo4j type fails here, with nothing sent
         Map<String, Object> converted = ParameterConverter.convert(parameters);
 
-        TransactionConfig.Builder tx = TransactionConfig.builder();
-        if (!timeout.isZero()) {
-            tx.withTimeout(timeout);
-        }
-        TransactionConfig transaction = tx.build();
+        TransactionConfig transaction =
+                TransactionConfig.builder().withTimeout(timeout).build();
         SessionConfig.Builder sessionConfig = SessionConfig.builder();
         if (database != null) {
             sessionConfig.withDatabase(database);
         }
         ValueConverter converter = new ValueConverter(connection.maxDepth(), connection.maxValues());
-        try (Session session = connection.driver().session(sessionConfig.build())) {
+        AsyncSession session = connection.driver().session(AsyncSession.class, sessionConfig.build());
+        Call call = new Call(operation, connection, database, session);
+        try {
             Query query = new Query(text, converted);
             return switch (operation) {
-                case QUERY -> query(session, query, transaction, limit, inputs, converter);
-                case VALUE -> value(session, query, transaction, inputs, converter, connection, longTextAsObjectValue);
-                case WRITE -> write(session, query, transaction, limit, connection, operation, converter);
+                case QUERY -> query(call, query, transaction, limit, inputs, converter);
+                case VALUE -> value(call, query, transaction, inputs, converter, longTextAsObjectValue);
+                case WRITE -> write(call, query, transaction, limit, converter);
             };
         } catch (Neo4jException e) {
             throw failure(operation, connection, database, e);
+        } finally {
+            call.close();
+        }
+    }
+
+    /**
+     * One call in flight: waits for the driver under the client-side deadline of the connection and closes the
+     * session, without waiting for the server, when the deadline passes.
+     */
+    private record Call(
+            Neo4jOperation operation,
+            Neo4jDriverRegistry.Connection connection,
+            String database,
+            AsyncSession session) {
+
+        <T> T await(CompletionStage<T> stage) {
+            CompletableFuture<T> future = stage.toCompletableFuture();
+            Duration deadline = connection.callTimeout();
+            try {
+                return future.get(deadline.toNanos(), TimeUnit.NANOSECONDS);
+            } catch (TimeoutException e) {
+                future.cancel(true);
+                close();
+                StringBuilder message = new StringBuilder(operation.connectorId())
+                        .append(" on connection '")
+                        .append(connection.name())
+                        .append("'")
+                        .append(database == null ? "" : ", database " + database)
+                        .append(" did not finish within the call-timeout of ")
+                        .append(deadline)
+                        .append(" and was abandoned");
+                if (operation == Neo4jOperation.WRITE) {
+                    message.append(", so the write may or may not have been committed");
+                }
+                throw new Neo4jConnectorException(message.toString());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                future.cancel(true);
+                close();
+                throw new Neo4jConnectorException(operation.connectorId() + " on connection '" + connection.name()
+                        + "' was interrupted"
+                        + (operation == Neo4jOperation.WRITE
+                                ? ", so the write may or may not have been committed"
+                                : ""));
+            } catch (ExecutionException e) {
+                Throwable cause = e.getCause();
+                while (cause instanceof CompletionException && cause.getCause() != null) {
+                    cause = cause.getCause();
+                }
+                if (cause instanceof RuntimeException runtime) {
+                    throw runtime;
+                }
+                if (cause instanceof Error error) {
+                    throw error;
+                }
+                throw new Neo4jConnectorException(
+                        operation.connectorId() + " on connection '" + connection.name() + "' failed",
+                        new Neo4jDriverFailure(cause));
+            }
+        }
+
+        /** Closes the session without waiting; idempotent for the driver. */
+        void close() {
+            session.closeAsync().whenComplete((ignored, error) -> {
+                if (error != null) {
+                    LOG.debug(
+                            "{} on connection '{}': closing the session failed",
+                            operation.connectorId(),
+                            connection.name(),
+                            error);
+                }
+            });
         }
     }
 
     // ------------------------------------------------------------------ operations
 
     private static Map<String, Object> query(
-            Session session,
+            Call call,
             Query query,
             TransactionConfig transaction,
             int limit,
@@ -149,7 +234,8 @@ public final class Neo4jOperations {
             ValueConverter converter) {
         boolean truncate = Neo4jParameters.bool(Neo4jParameters.TRUNCATE, in.get(Neo4jParameters.TRUNCATE), false);
         String errorCode = Neo4jParameters.text(in.get(Neo4jParameters.EMPTY_RESULT_ERROR_CODE));
-        Fetched fetched = session.executeRead(tx -> fetch(tx.run(query), limit), transaction);
+        Fetched fetched = call.await(call.session()
+                .executeReadAsync(tx -> tx.runAsync(query).thenCompose(cursor -> fetch(cursor, limit)), transaction));
         if (fetched.rows().isEmpty() && errorCode != null && !errorCode.isBlank()) {
             throw new BpmnError(errorCode, "The query returned no rows");
         }
@@ -161,17 +247,18 @@ public final class Neo4jOperations {
     }
 
     private static Map<String, Object> value(
-            Session session,
+            Call call,
             Query query,
             TransactionConfig transaction,
             Map<String, Object> in,
             ValueConverter converter,
-            Neo4jDriverRegistry.Connection connection,
             boolean longTextAsObjectValue) {
+        Neo4jDriverRegistry.Connection connection = call.connection();
         boolean allowEmpty =
                 Neo4jParameters.bool(Neo4jParameters.ALLOW_EMPTY, in.get(Neo4jParameters.ALLOW_EMPTY), false);
         String errorCode = Neo4jParameters.text(in.get(Neo4jParameters.EMPTY_RESULT_ERROR_CODE));
-        Fetched fetched = session.executeRead(tx -> fetch(tx.run(query), 1), transaction);
+        Fetched fetched = call.await(call.session()
+                .executeReadAsync(tx -> tx.runAsync(query).thenCompose(cursor -> fetch(cursor, 1)), transaction));
         if (fetched.columns().size() != 1) {
             throw new Neo4jConnectorException("neo4j-value expects a query with exactly one column, but it returns "
                     + fetched.columns().size());
@@ -197,21 +284,17 @@ public final class Neo4jOperations {
     }
 
     private Map<String, Object> write(
-            Session session,
-            Query query,
-            TransactionConfig transaction,
-            int limit,
-            Neo4jDriverRegistry.Connection connection,
-            Neo4jOperation operation,
-            ValueConverter converter) {
-        Written written = session.executeWrite(
-                tx -> {
-                    Result result = tx.run(query);
-                    Fetched fetched = fetch(result, limit);
-                    SummaryCounters counters = result.consume().counters();
-                    return new Written(fetched, counters(counters));
-                },
-                transaction);
+            Call call, Query query, TransactionConfig transaction, int limit, ValueConverter converter) {
+        Neo4jDriverRegistry.Connection connection = call.connection();
+        Neo4jOperation operation = call.operation();
+        Written written = call.await(call.session()
+                .executeWriteAsync(
+                        tx -> tx.runAsync(query)
+                                .thenCompose(cursor -> fetch(cursor, limit)
+                                        .thenCompose(fetched -> cursor.consumeAsync()
+                                                .thenApply(summary ->
+                                                        new Written(fetched, counters(summary.counters()))))),
+                        transaction));
         // The transaction is committed: from here on nothing fails the call (a retry would apply the write again).
         Map<String, Object> outputs = new LinkedHashMap<>();
         outputs.put(Neo4jParameters.COUNTERS, written.counters());
@@ -258,13 +341,7 @@ public final class Neo4jOperations {
         if (!(value instanceof String text) || text.length() <= connection.stringVariableLimit()) {
             return value;
         }
-        ProcessEngineConfigurationImpl configuration;
-        try {
-            configuration = Context.getProcessEngineConfiguration();
-        } catch (IllegalStateException e) {
-            // Operaton 2.0 and 2.1 return null without a command, 2.2 throws; both mean "no engine"
-            return value;
-        }
+        ProcessEngineConfigurationImpl configuration = Neo4jConnectors.activeConfiguration();
         if (configuration == null) {
             return value;
         }
@@ -278,19 +355,51 @@ public final class Neo4jOperations {
                 + " query, or raise string-variable-limit (at most " + LongText.MAX_STRING_VARIABLE_LIMIT + ")");
     }
 
-    /** Reads at most {@code limit} rows, then the rest is discarded so the statement completes. */
-    private static Fetched fetch(Result result, int limit) {
-        List<String> columns = List.copyOf(result.keys());
+    /** Reads at most {@code limit} rows (one more tells whether there were more); the rest is left to the server. */
+    private static CompletionStage<Fetched> fetch(ResultCursor cursor, int limit) {
+        List<String> columns = List.copyOf(cursor.keys());
         List<Record> rows = new ArrayList<>();
-        boolean more = false;
-        while (result.hasNext()) {
-            if (rows.size() == limit) {
-                more = true;
-                break;
+        CompletableFuture<Boolean> more = new CompletableFuture<>();
+        pump(cursor, limit, rows, more);
+        return more.thenApply(m -> new Fetched(columns, rows, m));
+    }
+
+    /** Takes the rows one by one; a loop over the rows already buffered keeps the stack flat. */
+    private static void pump(ResultCursor cursor, int limit, List<Record> rows, CompletableFuture<Boolean> more) {
+        try {
+            while (true) {
+                CompletableFuture<Record> next = cursor.nextAsync().toCompletableFuture();
+                if (!next.isDone()) {
+                    next.whenComplete((record, error) -> {
+                        if (error != null) {
+                            more.completeExceptionally(error);
+                        } else if (take(record, limit, rows, more)) {
+                            pump(cursor, limit, rows, more);
+                        }
+                    });
+                    return;
+                }
+                if (!take(next.join(), limit, rows, more)) {
+                    return;
+                }
             }
-            rows.add(result.next());
+        } catch (RuntimeException e) {
+            more.completeExceptionally(e);
         }
-        return new Fetched(columns, rows, more);
+    }
+
+    /** Returns whether to read on. */
+    private static boolean take(Record record, int limit, List<Record> rows, CompletableFuture<Boolean> more) {
+        if (record == null) {
+            more.complete(false);
+            return false;
+        }
+        if (rows.size() == limit) {
+            more.complete(true);
+            return false;
+        }
+        rows.add(record);
+        return true;
     }
 
     private static Map<String, Object> rows(Fetched fetched, ValueConverter converter) {
@@ -326,7 +435,8 @@ public final class Neo4jOperations {
     /**
      * The failure for a database error. The message holds the status code only: the database's own message can quote
      * property values (a constraint violation names the duplicate value), and a message lands in the engine history.
-     * The driver exception is logged at DEBUG and is not chained.
+     * The driver exception is logged at DEBUG and chained as a {@link Neo4jDriverFailure}: its stack trace and its
+     * class and status code, without its message.
      */
     private static Neo4jConnectorException failure(
             Neo4jOperation operation, Neo4jDriverRegistry.Connection connection, String database, Neo4jException e) {
@@ -346,6 +456,6 @@ public final class Neo4jOperations {
                         || e instanceof ConnectionReadTimeoutException)) {
             message.append(": the connection was lost, so the write may or may not have been committed");
         }
-        return new Neo4jConnectorException(message.toString(), code, null);
+        return new Neo4jConnectorException(message.toString(), code, new Neo4jDriverFailure(e));
     }
 }

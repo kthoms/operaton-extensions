@@ -122,7 +122,7 @@ public final class Neo4jParameters {
 
     /**
      * A transaction timeout: a {@link java.time.Duration}, a number of whole seconds, or text, either an ISO-8601
-     * duration ({@code PT10S}) or whole seconds ({@code 10}). {@code 0} means the server's own timeout. Null if
+     * duration ({@code PT10S}) or whole seconds ({@code 10}). The caller refuses {@code 0}. Null if
      * {@code value} is null.
      */
     public static java.time.Duration timeout(Object value) {

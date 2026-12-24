@@ -19,6 +19,9 @@ public class Neo4jConnectionProperties {
     public static final int DEFAULT_MAX_ROWS = 1000;
     public static final int DEFAULT_MAX_ROWS_LIMIT = 10_000;
     public static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(30);
+    /** Added to {@code default-timeout} for the default of {@code call-timeout}. */
+    public static final Duration CALL_TIMEOUT_MARGIN = Duration.ofSeconds(30);
+
     public static final Duration DEFAULT_CONNECT_TIMEOUT = Duration.ofSeconds(10);
     public static final Duration DEFAULT_ACQUISITION_TIMEOUT = Duration.ofSeconds(30);
     public static final Duration DEFAULT_MAX_RETRY_TIME = Duration.ofSeconds(30);
@@ -44,6 +47,7 @@ public class Neo4jConnectionProperties {
     private int defaultMaxRows = DEFAULT_MAX_ROWS;
     private int maxRowsLimit = DEFAULT_MAX_ROWS_LIMIT;
     private Duration defaultTimeout = DEFAULT_TIMEOUT;
+    private Duration callTimeout;
     private int maxDepth = DEFAULT_MAX_DEPTH;
     private int maxValues = DEFAULT_MAX_VALUES;
     private int stringVariableLimit = DEFAULT_STRING_VARIABLE_LIMIT;
@@ -207,13 +211,32 @@ public class Neo4jConnectionProperties {
         this.maxRowsLimit = maxRowsLimit;
     }
 
-    /** Transaction timeout, enforced by the server, when a call sets none; {@link Duration#ZERO}: the server's own. */
+    /** Transaction timeout, enforced by the server, when a call sets none; must be positive. Default 30s. */
     public Duration getDefaultTimeout() {
         return defaultTimeout;
     }
 
     public void setDefaultTimeout(Duration defaultTimeout) {
         this.defaultTimeout = defaultTimeout;
+    }
+
+    /**
+     * Client-side deadline of a whole call (acquiring a connection, running the statement, reading the rows), at least
+     * {@code default-timeout}; also the largest {@code timeout} a call may ask for. When the deadline passes the call
+     * fails and its session is closed, even if the server or the network does not answer. {@code null} (the default):
+     * {@code default-timeout} plus 30 seconds.
+     */
+    public Duration getCallTimeout() {
+        return callTimeout;
+    }
+
+    public void setCallTimeout(Duration callTimeout) {
+        this.callTimeout = callTimeout;
+    }
+
+    /** The deadline in effect: {@code call-timeout}, or {@code default-timeout} plus the margin. */
+    Duration resolvedCallTimeout() {
+        return callTimeout != null ? callTimeout : defaultTimeout.plus(CALL_TIMEOUT_MARGIN);
     }
 
     /** Deepest nesting of lists, maps, nodes and paths in a result; deeper fails the call. Default 32. */
@@ -276,6 +299,7 @@ public class Neo4jConnectionProperties {
         copy.defaultMaxRows = defaultMaxRows;
         copy.maxRowsLimit = maxRowsLimit;
         copy.defaultTimeout = defaultTimeout;
+        copy.callTimeout = callTimeout;
         copy.maxDepth = maxDepth;
         copy.maxValues = maxValues;
         copy.stringVariableLimit = stringVariableLimit;

@@ -58,6 +58,8 @@ class Neo4jDriverRegistryTest {
             assertThat(connection.database()).isEqualTo("fraud");
             assertThat(connection.defaultMaxRows()).isEqualTo(7);
             assertThat(connection.defaultTimeout()).isEqualTo(Duration.ofSeconds(3));
+            // call-timeout unset: default-timeout plus the margin
+            assertThat(connection.callTimeout()).isEqualTo(Duration.ofSeconds(33));
             assertThat(connection.maxDepth()).isEqualTo(Neo4jConnectionProperties.DEFAULT_MAX_DEPTH);
             assertThat(connection.maxValues()).isEqualTo(Neo4jConnectionProperties.DEFAULT_MAX_VALUES);
             assertThat(connection.stringVariableLimit()).isEqualTo(2000);
@@ -177,6 +179,14 @@ class Neo4jDriverRegistryTest {
                 }),
                 "default-max-rows");
         assertRefused(props("bolt://localhost", c -> c.setDefaultTimeout(Duration.ofSeconds(-1))), "default-timeout");
+        assertRefused(props("bolt://localhost", c -> c.setDefaultTimeout(Duration.ZERO)), "default-timeout");
+        assertRefused(props("bolt://localhost", c -> c.setCallTimeout(Duration.ZERO)), "call-timeout");
+        assertRefused(
+                props("bolt://localhost", c -> {
+                    c.setDefaultTimeout(Duration.ofSeconds(30));
+                    c.setCallTimeout(Duration.ofSeconds(29));
+                }),
+                "call-timeout");
         assertRefused(props("bolt://localhost", c -> c.setMaxDepth(0)), "max-depth");
         assertRefused(props("bolt://localhost", c -> c.setMaxValues(0)), "max-values");
         assertRefused(props("bolt://localhost", c -> c.setStringVariableLimit(0)), "string-variable-limit");

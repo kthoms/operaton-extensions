@@ -55,14 +55,7 @@ public final class Neo4jConnectors {
      * @throws Neo4jConnectorException if none is configured
      */
     public static Neo4jDriverRegistry current() {
-        IllegalStateException noCommand = null;
-        ProcessEngineConfigurationImpl configuration = null;
-        try {
-            configuration = Context.getProcessEngineConfiguration();
-        } catch (IllegalStateException e) {
-            // Operaton 2.0 and 2.1 return null without a command, 2.2 throws; both mean "no engine"
-            noCommand = e;
-        }
+        ProcessEngineConfigurationImpl configuration = activeConfiguration();
         if (configuration != null) {
             Neo4jDriverRegistry registry = BY_ENGINE.get(configuration.getProcessEngineName());
             if (registry != null) {
@@ -73,12 +66,22 @@ public final class Neo4jConnectors {
         if (shared != null) {
             return shared;
         }
-        throw new Neo4jConnectorException(
-                "No Neo4j connections are configured"
-                        + (configuration == null
-                                ? " (call made outside a process engine and no shared registry set)"
-                                : " for process engine '" + configuration.getProcessEngineName()
-                                        + "'; register a Neo4jPlugin with connections"),
-                noCommand);
+        throw new Neo4jConnectorException("No Neo4j connections are configured"
+                + (configuration == null
+                        ? " (call made outside a process engine and no shared registry set)"
+                        : " for process engine '" + configuration.getProcessEngineName()
+                                + "'; register a Neo4jPlugin with connections"));
+    }
+
+    /**
+     * The configuration of the engine whose command runs on this thread, or {@code null} outside a command. Operaton
+     * 2.0 and 2.1 return {@code null} there, 2.2 throws {@link IllegalStateException}; both mean "no engine".
+     */
+    static ProcessEngineConfigurationImpl activeConfiguration() {
+        try {
+            return Context.getProcessEngineConfiguration();
+        } catch (IllegalStateException e) {
+            return null;
+        }
     }
 }

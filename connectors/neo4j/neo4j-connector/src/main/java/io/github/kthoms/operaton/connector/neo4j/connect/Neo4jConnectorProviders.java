@@ -31,18 +31,21 @@ public final class Neo4jConnectorProviders {
         }
     }
 
+    /** The {@code neo4j-query} connector: a read transaction returning rows. */
     public static class Query extends Base {
         public Query() {
             super(Neo4jOperation.QUERY);
         }
     }
 
+    /** The {@code neo4j-write} connector: a write transaction returning the update counters. */
     public static class Write extends Base {
         public Write() {
             super(Neo4jOperation.WRITE);
         }
     }
 
+    /** The {@code neo4j-value} connector: a read transaction returning one value. */
     public static class Value extends Base {
         public Value() {
             super(Neo4jOperation.VALUE);

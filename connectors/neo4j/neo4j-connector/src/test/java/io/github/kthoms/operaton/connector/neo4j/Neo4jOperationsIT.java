@@ -279,6 +279,16 @@ class Neo4jOperationsIT extends AbstractNeo4jIT {
     }
 
     @Test
+    void aTimeoutThatCannotBeBoundedIsRefused() {
+        assertThatThrownBy(() -> call(Neo4jOperation.VALUE, in("query", "RETURN 1", "timeout", 0)))
+                .isInstanceOf(Neo4jConnectorException.class)
+                .hasMessageContaining("'timeout' must be positive");
+        assertThatThrownBy(() -> call(Neo4jOperation.VALUE, in("query", "RETURN 1", "timeout", "PT1H")))
+                .isInstanceOf(Neo4jConnectorException.class)
+                .hasMessageContaining("call-timeout");
+    }
+
+    @Test
     void theTimeoutAcceptsAnIsoDurationOrWholeSeconds() {
         for (Object timeout : new Object[] {"PT10S", "10", 10, Duration.ofSeconds(10)}) {
             assertThat(call(Neo4jOperation.VALUE, in("query", "RETURN 1", "timeout", timeout)))
@@ -349,7 +359,11 @@ class Neo4jOperationsIT extends AbstractNeo4jIT {
                     assertThat(e.getCode()).isEqualTo("Neo.ClientError.Statement.SyntaxError");
                     assertThat(e.getMessage()).contains("Neo.ClientError.Statement.SyntaxError");
                     assertThat(e.getMessage()).doesNotContain("secretword");
-                    assertThat(e.getCause()).isNull();
+                    assertThat(e.getCause()).isInstanceOf(RuntimeException.class);
+                    assertThat(e.getCause().getMessage()).contains("Neo.ClientError.Statement.SyntaxError");
+                    for (Throwable cause = e.getCause(); cause != null; cause = cause.getCause()) {
+                        assertThat(String.valueOf(cause.getMessage())).doesNotContain("secretword");
+                    }
                 });
     }
 
@@ -408,7 +422,12 @@ class Neo4jOperationsIT extends AbstractNeo4jIT {
                 .isInstanceOfSatisfying(Neo4jConnectorException.class, e -> {
                     assertThat(e.getCode()).isEqualTo("Neo.ClientError.Schema.ConstraintValidationFailed");
                     assertThat(e.getMessage()).doesNotContain("duplicate-secret-value");
-                    assertThat(e.getCause()).isNull();
+                    assertThat(e.getCause()).isNotNull();
+                    for (Throwable cause = e.getCause(); cause != null; cause = cause.getCause()) {
+                        assertThat(String.valueOf(cause.getMessage()))
+                                .contains(cause == e.getCause() ? "ConstraintValidationFailed" : "")
+                                .doesNotContain("duplicate-secret-value");
+                    }
                 });
         assertThat(count("MATCH (c:Customer) RETURN count(c)")).isEqualTo(1);
     }

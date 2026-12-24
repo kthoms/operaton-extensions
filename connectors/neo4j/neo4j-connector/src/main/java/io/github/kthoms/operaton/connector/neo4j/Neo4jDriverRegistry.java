@@ -50,6 +50,7 @@ public final class Neo4jDriverRegistry implements AutoCloseable {
             int defaultMaxRows,
             int maxRowsLimit,
             Duration defaultTimeout,
+            Duration callTimeout,
             int maxDepth,
             int maxValues,
             int stringVariableLimit) {}
@@ -100,6 +101,7 @@ public final class Neo4jDriverRegistry implements AutoCloseable {
                                 p.getDefaultMaxRows(),
                                 p.getMaxRowsLimit(),
                                 p.getDefaultTimeout(),
+                                p.resolvedCallTimeout(),
                                 p.getMaxDepth(),
                                 p.getMaxValues(),
                                 p.getStringVariableLimit()));
@@ -190,8 +192,14 @@ public final class Neo4jDriverRegistry implements AutoCloseable {
             throw new Neo4jConnectorException("Connection '" + name + "': default-max-rows must be between 1 and"
                     + " max-rows-limit (" + p.getMaxRowsLimit() + "), was " + p.getDefaultMaxRows());
         }
-        if (p.getDefaultTimeout() == null || p.getDefaultTimeout().isNegative()) {
-            throw new Neo4jConnectorException("Connection '" + name + "': default-timeout must not be negative");
+        positive(name, "default-timeout", p.getDefaultTimeout());
+        if (p.getCallTimeout() != null) {
+            positive(name, "call-timeout", p.getCallTimeout());
+            if (p.getCallTimeout().compareTo(p.getDefaultTimeout()) < 0) {
+                throw new Neo4jConnectorException("Connection '" + name + "': call-timeout ("
+                        + p.getCallTimeout() + ") must not be shorter than default-timeout (" + p.getDefaultTimeout()
+                        + ")");
+            }
         }
         if (p.getMaxDepth() < 1) {
             throw new Neo4jConnectorException("Connection '" + name + "': max-depth must be at least 1");
@@ -308,8 +316,11 @@ public final class Neo4jDriverRegistry implements AutoCloseable {
         } catch (RuntimeException e) {
             // driver messages can quote the uri
             LOG.debug("Neo4j connection '{}': cannot create the driver", name, e);
-            throw new Neo4jConnectorException("Connection '" + name + "': cannot create the driver ("
-                    + e.getClass().getSimpleName() + ")");
+            // the cause is a copy that carries class names only: the driver's message can quote the uri
+            throw new Neo4jConnectorException(
+                    "Connection '" + name + "': cannot create the driver ("
+                            + e.getClass().getSimpleName() + ")",
+                    new Neo4jDriverFailure(e));
         }
         LOG.info(
                 "Neo4j connection '{}' configured (scheme {}, database {})",

@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.neo4j;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import java.time.Duration;
 import java.util.Map;
@@ -44,6 +45,7 @@ class Neo4jConnectionLossIT {
         properties.setConnectionAcquisitionTimeout(Duration.ofSeconds(2));
         properties.setMaxTransactionRetryTime(Duration.ofSeconds(1));
         properties.setDefaultTimeout(Duration.ofMinutes(5));
+        properties.setCallTimeout(Duration.ofMinutes(6));
         registry = new Neo4jDriverRegistry(Map.of("default", properties), Map.of());
         raw = GraphDatabase.driver(neo4j.getBoltUrl(), AuthTokens.basic("neo4j", AbstractNeo4jIT.PASSWORD));
     }
@@ -55,25 +57,23 @@ class Neo4jConnectionLossIT {
         neo4j.stop();
     }
 
-    private void awaitRunning(String marker) throws InterruptedException {
-        long deadline = System.nanoTime() + Duration.ofSeconds(60).toNanos();
-        while (System.nanoTime() < deadline) {
-            try (Session session = raw.session()) {
-                long running = session.run(
-                                "SHOW TRANSACTIONS YIELD currentQuery WHERE currentQuery CONTAINS $marker"
-                                        + " AND NOT currentQuery STARTS WITH 'SHOW'"
-                                        + " RETURN count(*) AS c",
-                                Map.of("marker", marker))
-                        .single()
-                        .get("c")
-                        .asLong();
-                if (running > 0) {
-                    return;
-                }
-            }
-            Thread.sleep(200);
-        }
-        throw new AssertionError("the slow statement did not start");
+    private void awaitRunning(String marker) {
+        await("the slow statement starts")
+                .atMost(Duration.ofSeconds(60))
+                .pollInterval(Duration.ofMillis(200))
+                .until(() -> {
+                    try (Session session = raw.session()) {
+                        return session.run(
+                                                "SHOW TRANSACTIONS YIELD currentQuery WHERE currentQuery CONTAINS $marker"
+                                                        + " AND NOT currentQuery STARTS WITH 'SHOW'"
+                                                        + " RETURN count(*) AS c",
+                                                Map.of("marker", marker))
+                                        .single()
+                                        .get("c")
+                                        .asLong()
+                                > 0;
+                    }
+                });
     }
 
     private Throwable killNeo4jWhileRunning(Neo4jOperation operation, String query, String marker) throws Exception {
@@ -111,5 +111,58 @@ class Neo4jConnectionLossIT {
                         e -> assertThat(e.getMessage())
                                 .contains("neo4j-query on connection 'default'")
                                 .doesNotContain("may or may not"));
+    }
+
+    private static final Duration PAUSE_DEADLINE = Duration.ofSeconds(20);
+
+    /** The connection stays open but Neo4j stops answering: only the client-side deadline can end the call. */
+    private Throwable pauseNeo4jWhileRunning(Neo4jOperation operation, String query, String marker) throws Exception {
+        Neo4jConnectionProperties properties = AbstractNeo4jIT.properties(neo4j);
+        properties.setDefaultTimeout(PAUSE_DEADLINE);
+        properties.setCallTimeout(PAUSE_DEADLINE);
+        try (Neo4jDriverRegistry bounded = new Neo4jDriverRegistry(Map.of("default", properties), Map.of())) {
+            long start = System.nanoTime();
+            CompletableFuture<Object> call = CompletableFuture.supplyAsync(() ->
+                    new Neo4jOperations(bounded).execute(operation, AbstractNeo4jIT.in("query", query), Map.of()));
+            awaitRunning(marker);
+            neo4j.getDockerClient().pauseContainerCmd(neo4j.getContainerId()).exec();
+            try {
+                call.get(PAUSE_DEADLINE.plusSeconds(30).toSeconds(), TimeUnit.SECONDS);
+            } catch (ExecutionException e) {
+                assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(PAUSE_DEADLINE.plusSeconds(30));
+                return e.getCause();
+            } finally {
+                neo4j.getDockerClient()
+                        .unpauseContainerCmd(neo4j.getContainerId())
+                        .exec();
+            }
+            throw new AssertionError("the call did not fail although Neo4j stopped answering");
+        }
+    }
+
+    @Test
+    void aReadAgainstAServerThatStoppedAnsweringFailsAtTheCallTimeout() throws Exception {
+        Throwable failure = pauseNeo4jWhileRunning(Neo4jOperation.QUERY, SLOW_READ, "slowread");
+
+        assertThat(failure)
+                .isInstanceOfSatisfying(
+                        Neo4jConnectorException.class,
+                        e -> assertThat(e.getMessage())
+                                .contains("neo4j-query on connection 'default'")
+                                .contains("call-timeout")
+                                .doesNotContain("may or may not"));
+    }
+
+    @Test
+    void aWriteAgainstAServerThatStoppedAnsweringFailsAtTheCallTimeoutAndMayHaveBeenCommitted() throws Exception {
+        Throwable failure = pauseNeo4jWhileRunning(Neo4jOperation.WRITE, SLOW_WRITE, "Slow");
+
+        assertThat(failure)
+                .isInstanceOfSatisfying(
+                        Neo4jConnectorException.class,
+                        e -> assertThat(e.getMessage())
+                                .contains("neo4j-write on connection 'default'")
+                                .contains("call-timeout")
+                                .contains("may or may not have been committed"));
     }
 }

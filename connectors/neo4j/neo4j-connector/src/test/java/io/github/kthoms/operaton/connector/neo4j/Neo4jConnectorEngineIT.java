@@ -287,6 +287,12 @@ class Neo4jConnectorEngineIT {
                 .isInstanceOfSatisfying(Neo4jConnectorException.class, e -> {
                     assertThat(e.getCode()).isEqualTo("Neo.ClientError.Statement.SyntaxError");
                     assertThat(e.getMessage()).doesNotContain("secretword");
+                    assertThat(e.getCause()).isNotNull();
+                    // the cause chain shows the status code and the driver's stack, never the driver's message
+                    for (Throwable cause = e.getCause(); cause != null; cause = cause.getCause()) {
+                        assertThat(String.valueOf(cause.getMessage())).doesNotContain("secretword");
+                    }
+                    assertThat(e.getCause().getMessage()).contains("Neo.ClientError.Statement.SyntaxError");
                 });
     }
 

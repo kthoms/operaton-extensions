@@ -20,7 +20,7 @@
   <packaging>pom</packaging>
 
   <name>Operaton Neo4j connector</name>
-  <description>Run parameterised Cypher read queries, write transactions and single-value queries against Neo4j from BPMN service tasks, with results mapped to process variables.</description>
+  <description>Run parameterised Cypher reads, writes and single-value queries against Neo4j from BPMN service tasks.</description>
 
   <modules>
     <module>neo4j-connector</module>

@@ -16,7 +16,7 @@
   <packaging>jar</packaging>
 
   <name>Operaton Neo4j connector</name>
-  <description>Run parameterised Cypher read queries, write transactions and single-value queries against Neo4j from BPMN service tasks, with results mapped to process variables.</description>
+  <description>Run parameterised Cypher reads, writes and single-value queries against Neo4j from BPMN service tasks.</description>
   <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/neo4j</url>
 
   <dependencies>
@@ -82,6 +82,11 @@
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.awaitility</groupId>
+      <artifactId>awaitility</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>

@@ -23,6 +23,11 @@ or the Operaton Modeler). Payment received, *Record payment (once per payment id
 *Find links to flagged customers*, gateway *Suspicious?* (more than 3 payments, or a link to a flagged customer: *Mark
 payment held*, Payment held for review; otherwise *Mark payment approved*, Payment approved).
 
+## Prerequisites
+
+- JDK 21
+- Docker (Compose), for PostgreSQL and Neo4j
+
 ## Run it
 
 ```bash

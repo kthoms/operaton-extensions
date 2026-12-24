@@ -1,6 +1,8 @@
 # Neo4j connector
 
-Runs parameterised Cypher against Neo4j from BPMN service tasks and maps the results to process variables: read
+Run parameterised Cypher reads, writes and single-value queries against Neo4j from BPMN service tasks.
+
+The results become process variables: read
 queries (rows as a list of maps), write queries in a managed write transaction (with the update counters) and
 single-value queries. Nodes, relationships and paths become plain maps. For process authors who keep a graph (fraud
 rings, dependencies, recommendations, master data) next to their processes.
@@ -172,7 +174,7 @@ output variable names `resultVariable` (required for query), `countVariable`, `t
 | `parameters` | all | A map of Cypher parameters. |
 | `connection` | all | Connection name; default `default`, or the only one. |
 | `database` | all | Overrides the connection's database. |
-| `timeout` | all | Transaction timeout: an ISO-8601 duration (`PT10S`) or whole seconds (`10`); `0` is the server's own timeout; default `default-timeout` (30 s). |
+| `timeout` | all | Transaction timeout: an ISO-8601 duration (`PT10S`) or whole seconds (`10`); positive and at most `call-timeout` (`0`, the server's own timeout, is refused because it cannot be bounded); default `default-timeout` (30 s). |
 | `maxRows` | query, write | Row limit, from 1 to `max-rows-limit` (default 10000): another value fails before the call. Default `default-max-rows` (1000). |
 | `truncate` | query | `true`: keep the first `maxRows` rows and set `truncated`; default `false`: more rows fail. |
 | `allowEmpty` | value | `true`: no row gives a null value; default `false`: fails. |
@@ -223,7 +225,8 @@ value, so a long text in a cell has no column limit (tested with 5000 characters
 A failed call raises `Neo4jConnectorException`. Its message names the connector, the connection and the Neo4j status
 code (for example `Neo.ClientError.Schema.ConstraintValidationFailed`) and never the database's own message, a
 parameter value or a query result: those can contain personal data and the message lands in the engine history. The
-driver's exception is logged at DEBUG and is not chained. Which failures to retry: a code starting with
+driver's exception is logged at DEBUG; the exception's cause is a copy that keeps the driver's stack trace and shows
+its class name and status code, without the driver's message. Which failures to retry: a code starting with
 `Neo.TransientError` or a connection failure is worth an incident and a job retry (the driver already retried the
 transaction for `max-transaction-retry-time`); `Neo.ClientError.*` (syntax, constraint, security, timeout) will fail
 again until the model, the data or the user's rights change. Business outcomes you want to route on are explicit: set
@@ -253,7 +256,8 @@ properties of `Neo4jConnectionProperties`.
 | `application-name` | none | Reported to the server. |
 | `default-max-rows` | `1000` | Row limit when `maxRows` is not given; 1 to `max-rows-limit`. |
 | `max-rows-limit` | `10000` | Largest `maxRows` a call may ask for (rows are held in memory). |
-| `default-timeout` | `30s` | Transaction timeout when `timeout` is not given. |
+| `default-timeout` | `30s` | Transaction timeout, enforced by the server, when `timeout` is not given; positive. |
+| `call-timeout` | `default-timeout` + 30 s | Client-side deadline of a whole call; at least `default-timeout`, and the largest `timeout` a call may ask for. |
 | `max-depth` | `32` | Nesting limit of result values. |
 | `max-values` | `100000` | Values per call. |
 | `string-variable-limit` | `2000` | Text length above which a value is stored as a JSON object value; 1 to 4000. Set it to the length of your engine's string variable column. |
@@ -261,9 +265,13 @@ properties of `Neo4jConnectionProperties`.
 
 Invalid settings fail the engine start.
 
-The Java driver has no socket read timeout: `timeout` (the server-side transaction timeout) bounds a call, and
-`connect-timeout` and `connection-acquisition-timeout` bound the connection. A server that stops answering mid-call
-without closing the connection can hold the job until the transaction timeout or the OS TCP timeout.
+Every call runs under the client-side deadline `call-timeout`, on top of the server-side transaction timeout
+(`timeout` / `default-timeout`). When the deadline passes, for example because the server or the network stopped
+answering without closing the connection, the call fails with a `Neo4jConnectorException` and its session is closed
+without waiting for the server. A failed `neo4j-write` then says that it "may or may not have been committed": the
+server may still finish it, so write idempotent Cypher (`MERGE`). The abandoned connection stays leased until the
+operating system reports the dead TCP connection, so a database that stays unreachable can use up the pool
+(`max-pool-size`) until then.
 
 ## Compatibility
 
@@ -323,4 +331,4 @@ Design notes and best-guess decisions:
   - the `query` input of the connector can be an expression: keep it literal (the delegates enforce it);
   - the driver may run a write function again: write idempotent Cypher;
   - the connector does not retry a failed call beyond the driver's transaction retry: use the job's retry configuration;
-  - no socket read timeout (see Configuration).
+  - the client-side deadline `call-timeout` abandons a call without cancelling it on the server (see Configuration).
