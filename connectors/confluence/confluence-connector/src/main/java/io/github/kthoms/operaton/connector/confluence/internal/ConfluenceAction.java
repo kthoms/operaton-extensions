@@ -1,0 +1,451 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.confluence.internal;
+
+import io.github.kthoms.operaton.connector.confluence.ConfluenceApiException;
+import io.github.kthoms.operaton.connector.confluence.ConfluenceClient;
+import io.github.kthoms.operaton.connector.confluence.ConfluenceException;
+import io.github.kthoms.operaton.connector.confluence.ConfluenceInstanceRegistry;
+import io.github.kthoms.operaton.connector.confluence.ConfluenceResult;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import org.operaton.bpm.engine.delegate.BpmnError;
+
+/**
+ * The operations of the connector, one per connector id. Each reads its parameters with {@link
+ * ConfluenceParams}, calls Confluence through the {@link ConfluenceClient} of the selected instance and returns the
+ * response parameters. Not API apart from {@link #id()} and the {@code execute} methods.
+ */
+public enum ConfluenceAction {
+    CREATE_PAGE("confluence-create-page", Set.of("space", "title", "body", "bodyFormat", "parentId")) {
+        @Override
+        Map<String, Object> run(ConfluenceClient client, ConfluenceParams p) {
+            String space = p.space("space");
+            String title = p.requiredString("title");
+            String body = storage(p, "body", true);
+            String parentId = p.has("parentId") ? p.pageId("parentId") : null;
+            Map<String, Object> request = new LinkedHashMap<>();
+            String path;
+            if (client.isCloud()) {
+                request.put("spaceId", spaceId(client, space));
+                request.put("status", "current");
+                request.put("title", title);
+                if (parentId != null) {
+                    request.put("parentId", parentId);
+                }
+                request.put("body", Map.of("representation", "storage", "value", body));
+                path = client.v2("/pages");
+            } else {
+                request.put("type", "page");
+                request.put("title", title);
+                request.put("space", Map.of("key", space));
+                if (parentId != null) {
+                    request.put("ancestors", List.of(Map.of("id", parentId)));
+                }
+                request.put("body", Map.of("storage", Map.of("representation", "storage", "value", body)));
+                path = client.content("/content");
+            }
+            Map<String, Object> created = confirmed(client.post("page", path, request), id);
+            Map<String, Object> out = new HashMap<>();
+            put(out, "pageId", PageView.optText(created, "id"));
+            put(out, "title", PageView.optText(created, "title"));
+            put(out, "version", PageView.optVersion(created));
+            put(out, "pageUrl", PageView.optUrl(client, created));
+            return warnIfIncomplete(out, id, "pageId", "title", "version", "pageUrl");
+        }
+    },
+    GET_PAGE("confluence-get-page", Set.of("pageId")) {
+        @Override
+        Map<String, Object> run(ConfluenceClient client, ConfluenceParams p) {
+            String pageId = p.pageId("pageId");
+            return PageView.detail(client, fetch(client, pageId));
+        }
+    },
+    UPDATE_PAGE(
+            "confluence-update-page", Set.of("pageId", "title", "body", "bodyFormat", "version", "versionMessage")) {
+        @Override
+        Map<String, Object> run(ConfluenceClient client, ConfluenceParams p) {
+            String pageId = p.pageId("pageId");
+            String title = p.has("title") ? p.requiredString("title") : null;
+            String body = p.has("body") ? storage(p, "body", false) : null;
+            Integer expected = p.intValue("version");
+            if (title == null && body == null) {
+                throw new ConfluenceException(id + ": no change; give at least one of 'title' and 'body'");
+            }
+            if (expected != null && expected < 1) {
+                throw new ConfluenceException(id + ": parameter 'version' must be at least 1, was " + expected);
+            }
+            long current;
+            if (title == null || body == null || expected == null) {
+                Map<String, Object> page = fetch(client, pageId);
+                current = PageView.version(page);
+                if (expected != null && expected != current) {
+                    throw new ConfluenceApiException(
+                            id + ": version conflict: the page is at version " + current + ", not at the expected "
+                                    + expected + "; read it again and apply the change to the current version",
+                            409,
+                            List.of(),
+                            null);
+                }
+                if (title == null) {
+                    title = PageView.text(page, "title", "the page");
+                }
+                if (body == null) {
+                    body = PageView.storageBody(page);
+                    if (body == null) {
+                        throw new ConfluenceException("Confluence answered the page without 'body.storage.value'");
+                    }
+                }
+            } else {
+                current = expected;
+            }
+            Map<String, Object> version = new LinkedHashMap<>();
+            version.put("number", current + 1);
+            if (p.has("versionMessage")) {
+                version.put("message", p.requiredString("versionMessage"));
+            }
+            Map<String, Object> request = new LinkedHashMap<>();
+            request.put("id", pageId);
+            request.put("title", title);
+            request.put("version", version);
+            String path;
+            if (client.isCloud()) {
+                request.put("status", "current");
+                request.put("body", Map.of("representation", "storage", "value", body));
+                path = client.v2("/pages/" + Uris.segment(pageId));
+            } else {
+                request.put("type", "page");
+                request.put("body", Map.of("storage", Map.of("representation", "storage", "value", body)));
+                path = client.content("/content/" + Uris.segment(pageId));
+            }
+            Map<String, Object> updated;
+            try {
+                updated = confirmed(client.put("page " + pageId, path, request, Map.of()), id);
+            } catch (ConfluenceApiException e) {
+                if (e.getHttpStatus() == 409) {
+                    throw new ConfluenceApiException(
+                            id + ": version conflict (HTTP 409): the page was changed in the meantime;"
+                                    + " read the page again and retry with its current version",
+                            409,
+                            e.getErrorCodes(),
+                            e.getRetryAfter());
+                }
+                throw e;
+            }
+            Map<String, Object> out = new HashMap<>();
+            out.put("pageId", pageId);
+            put(out, "title", PageView.optText(updated, "title"));
+            put(out, "version", PageView.optVersion(updated));
+            put(out, "pageUrl", PageView.optUrl(client, updated));
+            out.put("updated", true);
+            return warnIfIncomplete(out, id, "title", "version", "pageUrl");
+        }
+    },
+    SEARCH("confluence-search", Set.of("cql", "cqlParameters", "maxResults")) {
+        @Override
+        Map<String, Object> run(ConfluenceClient client, ConfluenceParams p) {
+            String cql = Cql.bind(p.requiredString("cql"), p.map("cqlParameters"));
+            Integer requestedMax = p.intValue("maxResults");
+            int max = requestedMax == null ? DEFAULT_MAX_RESULTS : requestedMax;
+            if (max < 1 || max > MAX_RESULTS_LIMIT) {
+                throw new ConfluenceException(
+                        id + ": parameter 'maxResults' must be between 1 and " + MAX_RESULTS_LIMIT + ", was " + max);
+            }
+            List<Map<String, Object>> results = new ArrayList<>();
+            boolean more;
+            do {
+                Map<String, String> query = new LinkedHashMap<>();
+                query.put("cql", cql);
+                query.put("expand", "space,version");
+                query.put("start", String.valueOf(results.size()));
+                query.put("limit", String.valueOf(Math.min(PAGE_SIZE, max - results.size())));
+                Map<String, Object> page = client.get("search", client.content("/content/search"), query)
+                        .object();
+                if (!(page.get("results") instanceof List<?> list)) {
+                    throw new ConfluenceException("Confluence answered the search without a 'results' list");
+                }
+                for (Object entry : list) {
+                    if (!(entry instanceof Map<?, ?>)) {
+                        throw new ConfluenceException(
+                                "Confluence answered the search with an entry that is not content");
+                    }
+                    @SuppressWarnings("unchecked")
+                    Map<String, Object> content = (Map<String, Object>) entry;
+                    results.add(PageView.brief(client, content));
+                }
+                more = page.get("_links") instanceof Map<?, ?> links
+                        && links.get("next") instanceof String next
+                        && !next.isBlank();
+                if (list.isEmpty()) {
+                    more = false;
+                }
+            } while (more && results.size() < max);
+            List<String> ids = results.stream().map(r -> (String) r.get("id")).toList();
+            Map<String, Object> out = new HashMap<>();
+            out.put("count", results.size());
+            out.put("truncated", more);
+            out.put("ids", ids);
+            out.put("idsJson", Json.write(ids));
+            out.put("results", results);
+            out.put("resultsJson", Json.write(results));
+            return out;
+        }
+    },
+    ADD_COMMENT("confluence-add-comment", Set.of("pageId", "comment", "bodyFormat")) {
+        @Override
+        Map<String, Object> run(ConfluenceClient client, ConfluenceParams p) {
+            String pageId = p.pageId("pageId");
+            String body = Storage.toStorage(id, p.string("bodyFormat"), p.requiredString("comment"));
+            Map<String, Object> request = new LinkedHashMap<>();
+            String path;
+            if (client.isCloud()) {
+                request.put("pageId", pageId);
+                request.put("body", Map.of("representation", "storage", "value", body));
+                path = client.v2("/footer-comments");
+            } else {
+                request.put("type", "comment");
+                request.put("container", Map.of("id", pageId, "type", "page"));
+                request.put("body", Map.of("storage", Map.of("representation", "storage", "value", body)));
+                path = client.content("/content");
+            }
+            Map<String, Object> created = confirmed(client.post("page comment " + pageId, path, request), id);
+            Map<String, Object> out = new HashMap<>();
+            out.put("pageId", pageId);
+            put(out, "commentId", PageView.optText(created, "id"));
+            return warnIfIncomplete(out, id, "commentId");
+        }
+    },
+    ADD_ATTACHMENT(
+            "confluence-add-attachment",
+            Set.of("pageId", "fileName", "content", "contentType", "comment", "minorEdit")) {
+        @Override
+        Map<String, Object> run(ConfluenceClient client, ConfluenceParams p) {
+            String pageId = p.pageId("pageId");
+            String fileName = p.requiredString("fileName");
+            if (fileName.length() > 255 || fileName.contains("/") || fileName.contains("\\")) {
+                throw new ConfluenceException(
+                        id + ": parameter 'fileName' must be a file name of at most 255 characters without a path");
+            }
+            String contentType = p.has("contentType") ? p.requiredString("contentType") : "application/octet-stream";
+            if (!MEDIA_TYPE.matcher(contentType).matches()) {
+                throw new ConfluenceException(
+                        id + ": parameter 'contentType' is not a media type such as application/pdf");
+            }
+            byte[] content = p.bytes("content", MAX_ATTACHMENT_BYTES);
+            Map<String, String> fields = new LinkedHashMap<>();
+            if (p.has("comment")) {
+                fields.put("comment", p.requiredString("comment"));
+            }
+            if (p.has("minorEdit")) {
+                fields.put("minorEdit", String.valueOf(p.bool("minorEdit", true)));
+            }
+            Map<String, Object> answer = confirmed(
+                    client.upload(
+                            "page attachment " + pageId,
+                            client.content("/content/" + Uris.segment(pageId) + "/child/attachment"),
+                            fileName,
+                            contentType,
+                            content,
+                            fields),
+                    id);
+            Map<String, Object> attachment = Map.of();
+            if (answer.get("results") instanceof List<?> results
+                    && results.size() == 1
+                    && results.get(0) instanceof Map<?, ?> first) {
+                attachment = castObject(first);
+            }
+            Map<String, Object> out = new HashMap<>();
+            out.put("pageId", pageId);
+            out.put("size", content.length);
+            put(out, "attachmentId", PageView.optText(attachment, "id"));
+            put(out, "fileName", PageView.optText(attachment, "title"));
+            return warnIfIncomplete(out, id, "attachmentId", "fileName");
+        }
+    };
+
+    private static final int DEFAULT_MAX_RESULTS = 50;
+    private static final int MAX_RESULTS_LIMIT = 1000;
+    private static final int PAGE_SIZE = 50;
+    /** The largest attachment the connector uploads: the content is held in memory. */
+    public static final int MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
+
+    private static final java.util.regex.Pattern MEDIA_TYPE =
+            java.util.regex.Pattern.compile("[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+");
+    private static final Set<String> BPMN_ERROR_KINDS = Set.of("BAD_REQUEST", "FORBIDDEN", "NOT_FOUND", "CONFLICT");
+
+    /** Holder, because enum constants are constructed before the static fields of the enum itself are set. */
+    private static final class Common {
+        static final Set<String> PARAMETERS = Set.of("instance", "bpmnErrorOn");
+    }
+
+    final String id;
+    private final Set<String> parameters;
+
+    ConfluenceAction(String id, Set<String> parameters) {
+        this.id = id;
+        Set<String> all = new LinkedHashSet<>(parameters);
+        all.addAll(Common.PARAMETERS);
+        this.parameters = Set.copyOf(all);
+    }
+
+    /** The connector id, for example {@code confluence-create-page}. */
+    public String id() {
+        return id;
+    }
+
+    /** Whether the operation changes something in Confluence (everything except reading a page and searching). */
+    public boolean changesConfluence() {
+        return this != GET_PAGE && this != SEARCH;
+    }
+
+    /** The parameter names this operation accepts (its own and the common ones). */
+    public Set<String> parameters() {
+        return parameters;
+    }
+
+    /** Runs the action against the registry of the current engine, as a connector: unknown parameters fail. */
+    public Map<String, Object> execute(Map<String, Object> parameters) {
+        return execute(ConfluenceInstanceRegistry.current(), parameters, true);
+    }
+
+    /**
+     * Runs the action against {@code registry}; the instance comes from the {@code instance} parameter.
+     *
+     * @param strict whether names outside {@link #parameters()} fail the call: connectors are strict, a
+     *     delegate reads from all local variables and is not
+     * @throws BpmnError when Confluence answers with a failure that {@code bpmnErrorOn} selects
+     * @throws ConfluenceException for every other failure
+     */
+    public Map<String, Object> execute(
+            ConfluenceInstanceRegistry registry, Map<String, Object> parameters, boolean strict) {
+        ConfluenceParams params = new ConfluenceParams(id, parameters);
+        params.check(this.parameters, strict);
+        Set<String> bpmnErrorOn = bpmnErrorOn(params);
+        ConfluenceClient client = registry.instance(params.string("instance")).forOperation();
+        try {
+            return run(client, params);
+        } catch (ConfluenceApiException e) {
+            if (e.errorKind() != null && bpmnErrorOn.contains(e.errorKind())) {
+                throw new BpmnError(e.bpmnErrorCode(), e.getMessage(), e);
+            }
+            throw e;
+        }
+    }
+
+    abstract Map<String, Object> run(ConfluenceClient client, ConfluenceParams params);
+
+    private Set<String> bpmnErrorOn(ConfluenceParams params) {
+        Set<String> kinds = new LinkedHashSet<>();
+        for (String kind : params.stringList("bpmnErrorOn")) {
+            String normalized = kind.toUpperCase(Locale.ROOT).replace('-', '_');
+            if (!BPMN_ERROR_KINDS.contains(normalized)) {
+                throw new ConfluenceException(id + ": parameter 'bpmnErrorOn' has an unknown value; allowed: "
+                        + new TreeSet<>(BPMN_ERROR_KINDS));
+            }
+            kinds.add(normalized);
+        }
+        return kinds;
+    }
+
+    // --- helpers shared by the operations ---------------------------------------------------------
+
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(ConfluenceAction.class);
+
+    /**
+     * The answer of a call that Confluence accepted. The change is applied once the answer is 2xx, so an answer
+     * that cannot be read must not fail the job (a retry would repeat the change): it is logged and the result
+     * variables stay unset.
+     */
+    static Map<String, Object> confirmed(ConfluenceResult result, String operation) {
+        try {
+            return result.object();
+        } catch (ConfluenceException e) {
+            LOG.warn(
+                    "{}: Confluence confirmed the change (HTTP {}) but the answer cannot be read; the result"
+                            + " variables stay unset: {}",
+                    operation,
+                    result.status(),
+                    e.getMessage());
+            return Map.of();
+        }
+    }
+
+    private static void put(Map<String, Object> out, String name, Object value) {
+        if (value != null) {
+            out.put(name, value);
+        }
+    }
+
+    private static Map<String, Object> warnIfIncomplete(Map<String, Object> out, String operation, String... names) {
+        List<String> missing = new ArrayList<>();
+        for (String name : names) {
+            if (!out.containsKey(name)) {
+                missing.add(name);
+            }
+        }
+        if (!missing.isEmpty()) {
+            LOG.warn(
+                    "{}: Confluence confirmed the change but its answer lacks {}; these result variables stay unset",
+                    operation,
+                    missing);
+        }
+        return out;
+    }
+
+    /** The body of {@code name} in storage format; an absent body is empty when {@code allowEmpty}. */
+    String storage(ConfluenceParams p, String name, boolean allowEmpty) {
+        if (!p.has(name)) {
+            if (allowEmpty) {
+                return "";
+            }
+            throw new ConfluenceException(id + ": parameter '" + name + "' is required");
+        }
+        return Storage.toStorage(id, p.string("bodyFormat"), p.requiredString(name));
+    }
+
+    /** The page with its storage body and version. */
+    static Map<String, Object> fetch(ConfluenceClient client, String pageId) {
+        if (client.isCloud()) {
+            return client.get(
+                            "page " + pageId,
+                            client.v2("/pages/" + Uris.segment(pageId)),
+                            Map.of("body-format", "storage"))
+                    .object();
+        }
+        return client.get(
+                        "page " + pageId,
+                        client.content("/content/" + Uris.segment(pageId)),
+                        Map.of("expand", "body.storage,version,space,ancestors"))
+                .object();
+    }
+
+    /** Cloud wants a numeric space id; a space key is resolved to it. */
+    static String spaceId(ConfluenceClient client, String space) {
+        if (space.chars().allMatch(Character::isDigit)) {
+            return space;
+        }
+        Map<String, Object> answer = client.get("space", client.v2("/spaces"), Map.of("keys", space, "limit", "1"))
+                .object();
+        if (answer.get("results") instanceof List<?> results
+                && results.size() == 1
+                && results.get(0) instanceof Map<?, ?> found
+                && found.get("id") != null) {
+            return PageView.text(castObject(found), "id", "the space");
+        }
+        throw new ConfluenceException("The space key given to the call matches no space of the instance");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> castObject(Map<?, ?> map) {
+        return (Map<String, Object>) map;
+    }
+}

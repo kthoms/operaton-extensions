@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**28 plugins · 62 connectors · 11 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
+**28 plugins · 63 connectors · 11 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -64,6 +64,7 @@ yet shows its status, "Incubating".
 | [BigQuery Connector](connectors/bigquery/README.md) | Runs parameterised BigQuery queries, streams rows into tables and starts load jobs from Cloud Storage from BPMN processes, with row, byte and cost caps. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Chat Connector](connectors/chat/README.md) | Sends messages from BPMN processes to Slack, Microsoft Teams, Mattermost and generic JSON webhooks. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 | [CloudEvents connector](connectors/cloudevents/README.md) | Emits CloudEvents 1.0 over HTTP (binary or structured mode) from BPMN after the engine transaction commits, and starts processes or correlates messages from CloudEvents received over HTTP, matched by event type and subject, with idempotency on the event id. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
+| [Confluence connector](connectors/confluence/README.md) | Creates, reads, updates and searches Confluence pages, adds comments and attachments from BPMN processes (Confluence Cloud and Data Center). | 2.0, 2.1, 2.2 | Incubating |
 | [Data Transform Connector](connectors/data-transform/README.md) | Evaluate JSONata, XSLT, XPath and JSON Pointer expressions on JSON and XML process data in service tasks, with secure XML processing and limits on time, depth and size. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [DocuSign connector](connectors/docusign/README.md) | Sends documents for e-signature through DocuSign from BPMN processes: creates envelopes from templates, reads their status, downloads the signed PDF, voids envelopes and correlates DocuSign Connect callbacks (completed, declined, voided) back to the waiting process. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Elasticsearch connector](connectors/elasticsearch/README.md) | Index, get, update, delete, search and bulk-index documents in Elasticsearch from BPMN service tasks, with query results mapped to process variables. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |

@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_confluence-connectors" targetNamespace="http://operaton.org/extensions/confluence/test">
+  <bpmn:process id="confluence-connectors" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="create" name="create-page">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="instance">${inst}</operaton:inputParameter>
+            <operaton:inputParameter name="space">${space}</operaton:inputParameter>
+            <operaton:inputParameter name="title">${title}</operaton:inputParameter>
+            <operaton:inputParameter name="body">${body}</operaton:inputParameter>
+            <operaton:inputParameter name="parentId">12</operaton:inputParameter>
+            <operaton:outputParameter name="createdId">${pageId}</operaton:outputParameter>
+            <operaton:outputParameter name="createdVersion">${version}</operaton:outputParameter>
+            <operaton:outputParameter name="createdUrl">${pageUrl}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>confluence-create-page</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="get" name="get-page">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="instance">${inst}</operaton:inputParameter>
+            <operaton:inputParameter name="pageId">${createdId}</operaton:inputParameter>
+            <operaton:outputParameter name="gotTitle">${title}</operaton:outputParameter>
+            <operaton:outputParameter name="gotBody">${body}</operaton:outputParameter>
+            <operaton:outputParameter name="gotVersion">${version}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>confluence-get-page</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="update" name="update-page">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="instance">${inst}</operaton:inputParameter>
+            <operaton:inputParameter name="pageId">${createdId}</operaton:inputParameter>
+            <operaton:inputParameter name="body"><p>Approved</p></operaton:inputParameter>
+            <operaton:inputParameter name="version">${gotVersion}</operaton:inputParameter>
+            <operaton:outputParameter name="updatedVersion">${version}</operaton:outputParameter>
+            <operaton:outputParameter name="updated">${updated}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>confluence-update-page</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="comment" name="add-comment">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="instance">${inst}</operaton:inputParameter>
+            <operaton:inputParameter name="pageId">${createdId}</operaton:inputParameter>
+            <operaton:inputParameter name="comment">Approved for ${title}</operaton:inputParameter>
+            <operaton:inputParameter name="bodyFormat">text</operaton:inputParameter>
+            <operaton:outputParameter name="commentId">${commentId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>confluence-add-comment</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="attach" name="add-attachment">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="instance">${inst}</operaton:inputParameter>
+            <operaton:inputParameter name="pageId">${createdId}</operaton:inputParameter>
+            <operaton:inputParameter name="fileName">report.txt</operaton:inputParameter>
+            <operaton:inputParameter name="content">${report}</operaton:inputParameter>
+            <operaton:inputParameter name="contentType">text/plain</operaton:inputParameter>
+            <operaton:outputParameter name="attachmentId">${attachmentId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>confluence-add-attachment</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="search" name="search">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="instance">${inst}</operaton:inputParameter>
+            <operaton:inputParameter name="cql">space = {{space}} AND type = page</operaton:inputParameter>
+            <operaton:inputParameter name="cqlParameters"><operaton:map><operaton:entry key="space">${space}</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:inputParameter name="maxResults">10</operaton:inputParameter>
+            <operaton:outputParameter name="foundCount">${count}</operaton:outputParameter>
+            <operaton:outputParameter name="foundIdsJson">${idsJson}</operaton:outputParameter>
+            <operaton:outputParameter name="truncated">${truncated}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>confluence-search</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="create"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="create" targetRef="get"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="get" targetRef="update"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="update" targetRef="comment"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="comment" targetRef="attach"/>
+    <bpmn:sequenceFlow id="f6" sourceRef="attach" targetRef="search"/>
+    <bpmn:sequenceFlow id="f7" sourceRef="search" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>
