@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**28 plugins · 65 connectors · 11 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
+**28 plugins · 66 connectors · 11 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -76,6 +76,7 @@ yet shows its status, "Incubating".
 | [Google Workspace connector](connectors/google-workspace/README.md) | Reads and writes Google Sheets, manages Google Drive files and sends Gmail from BPMN service tasks, with a service account. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 | [GraphQL connector](connectors/graphql/README.md) | Sends GraphQL queries and mutations with variables to GraphQL endpoints from BPMN service tasks, maps the data to process variables with JSON pointers and turns GraphQL errors, partial data included, into BPMN errors. | 2.0, 2.1, 2.2 | Incubating |
 | [HubSpot connector](connectors/hubspot/README.md) | Creates, updates, upserts, reads and searches HubSpot CRM objects (contacts, companies, deals) and associates them from BPMN service tasks, with a private-app access token and rate-limit aware retries. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [iCalendar connector](connectors/ical/README.md) | Create and parse iCalendar (RFC 5545) events and invitations, expand recurrences, compute free and busy times and fetch calendars from URLs or CalDAV servers in BPMN processes. | 2.0, 2.1, 2.2 | Incubating |
 | [ISO 20022 connector](connectors/iso20022/README.md) | Generate SEPA credit transfer and direct debit files (pain.001, pain.008) and parse bank statements and notifications (camt.053, camt.054) into process variables, for payment-run and reconciliation processes. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [JDBC connector](connectors/jdbc/README.md) | Run parameterised SQL queries and updates against relational databases from BPMN processes. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Jira connector](connectors/jira/README.md) | Creates, reads, updates, searches, transitions, comments on and assigns Jira issues (Jira Cloud and Data Center) from BPMN processes. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
