@@ -42,6 +42,7 @@ extensions:
   - include: connectors/e-invoice/extension.yml
   - include: connectors/edi/extension.yml
   - include: connectors/elasticsearch/extension.yml
+  - include: connectors/ftp/extension.yml
   - include: connectors/gcp-pubsub/extension.yml
   - include: connectors/gcs/extension.yml
   - include: connectors/git/extension.yml

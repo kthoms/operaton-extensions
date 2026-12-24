@@ -91,6 +91,7 @@
     <module>aws-eventbridge</module>
     <module>azure-storage-queue</module>
     <module>git</module>
+    <module>ftp</module>
     <!-- extensions:end -->
   </modules>
 </project>
