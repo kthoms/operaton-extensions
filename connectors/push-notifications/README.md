@@ -225,7 +225,7 @@ FCM_TEST_BASE_URL=http://localhost:8091 ./mvnw -pl example spring-boot:run
 
 ```bash
 cd connectors/push-notifications   # the extension's root, with its own Maven Wrapper
-./mvnw -B -pl push-notifications-connector -am verify -Doperaton.version=2.0.0   # one Operaton version (2.0.0, 2.1.6 or 2.2.2)
+./mvnw -B -pl push-notifications-connector -am verify -Doperaton.version=2.0.0   # one Operaton version (2.0.0, 2.1.6 or 2.2.3)
 ./mvnw -B verify                                                                  # everything, the example included (Docker needed)
 ```
 

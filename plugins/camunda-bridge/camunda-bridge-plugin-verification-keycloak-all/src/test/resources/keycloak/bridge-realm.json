@@ -1,0 +1,47 @@
+{
+  "realm": "bridge",
+  "enabled": true,
+  "groups": [
+    { "name": "operators" },
+    { "name": "camunda-admin" }
+  ],
+  "clients": [
+    {
+      "clientId": "operaton-engine",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "engine-secret",
+      "serviceAccountsEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": false
+    }
+  ],
+  "users": [
+    {
+      "username": "ada",
+      "enabled": true,
+      "firstName": "Ada",
+      "lastName": "Lovelace",
+      "email": "ada@example.org",
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "ada-secret", "temporary": false }],
+      "groups": ["/operators"]
+    },
+    {
+      "username": "grace",
+      "enabled": true,
+      "firstName": "Grace",
+      "lastName": "Hopper",
+      "email": "grace@example.org",
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "grace-secret", "temporary": false }],
+      "groups": ["/camunda-admin"]
+    },
+    {
+      "username": "service-account-operaton-engine",
+      "enabled": true,
+      "serviceAccountClientId": "operaton-engine",
+      "clientRoles": { "realm-management": ["view-users", "query-users", "query-groups"] }
+    }
+  ]
+}

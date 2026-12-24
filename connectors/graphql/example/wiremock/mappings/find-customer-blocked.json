@@ -1,0 +1,16 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "POST",
+    "url": "/graphql",
+    "headers": { "Authorization": { "equalTo": "Bearer demo-token" } },
+    "bodyPatterns": [
+      { "equalToJson": "{\"operationName\": \"FindCustomer\", \"variables\": {\"email\": \"blocked@globex.example\"}}", "ignoreExtraElements": true }
+    ]
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/graphql-response+json" },
+    "jsonBody": { "data": { "customerByEmail": { "id": "C-2", "name": "Globex Corp", "status": "BLOCKED" } } }
+  }
+}

@@ -25,24 +25,32 @@ extensions:
   - include: connectors/ai-llm/extension.yml
   - include: connectors/amqp/extension.yml
   - include: connectors/aws-dynamodb/extension.yml
+  - include: connectors/aws-eventbridge/extension.yml
   - include: connectors/aws-lambda/extension.yml
   - include: connectors/aws-sqs-sns/extension.yml
   - include: connectors/azure-blob/extension.yml
   - include: connectors/azure-eventhubs/extension.yml
   - include: connectors/azure-service-bus/extension.yml
+  - include: connectors/azure-storage-queue/extension.yml
   - include: connectors/bigquery/extension.yml
   - include: connectors/camel/extension.yml
   - include: connectors/chat/extension.yml
   - include: connectors/cloudevents/extension.yml
+  - include: connectors/confluence/extension.yml
   - include: connectors/data-transform/extension.yml
   - include: connectors/docusign/extension.yml
+  - include: connectors/e-invoice/extension.yml
+  - include: connectors/edi/extension.yml
   - include: connectors/elasticsearch/extension.yml
   - include: connectors/gcp-pubsub/extension.yml
   - include: connectors/gcs/extension.yml
   - include: connectors/github/extension.yml
   - include: connectors/gitlab/extension.yml
   - include: connectors/google-workspace/extension.yml
+  - include: connectors/graphql/extension.yml
   - include: connectors/hubspot/extension.yml
+  - include: connectors/ical/extension.yml
+  - include: connectors/influxdb/extension.yml
   - include: connectors/iso20022/extension.yml
   - include: connectors/jdbc/extension.yml
   - include: connectors/jira/extension.yml
@@ -87,6 +95,7 @@ extensions:
   - include: plugins/audit-export/extension.yml
   - include: plugins/bpmn-lint/extension.yml
   - include: plugins/business-calendar/extension.yml
+  - include: plugins/camunda-bridge/extension.yml
   - include: plugins/cibseven-bridge/extension.yml
   - include: plugins/correlation-inbox/extension.yml
   - include: plugins/custom-batch/extension.yml

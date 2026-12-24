@@ -220,7 +220,7 @@ root with its own `./mvnw`, see the [example README](example/README.md).
 ```bash
 cd plugins/health-probes   # the extension's root, with its own Maven Wrapper
 ./mvnw -B verify
-./mvnw -B -pl health-probes-plugin -am verify -Doperaton.version=2.2.2   # one declared minor (pins in compatibility/)
+./mvnw -B -pl health-probes-plugin -am verify -Doperaton.version=2.2.3   # one declared minor (pins in compatibility/)
 ```
 
 ### Design notes and best-guess decisions

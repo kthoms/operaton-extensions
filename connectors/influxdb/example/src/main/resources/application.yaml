@@ -1,0 +1,31 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      influxdb:
+        connections:
+          default:
+            url: http://localhost:8086
+            org: plant
+            bucket: sensors
+            # throwaway token of the compose.yaml service; use ${INFLUXDB_TOKEN} (an environment variable) elsewhere
+            token: ${INFLUXDB_TOKEN:example-throwaway-token-0123456789}
+            # plain http is only accepted for loopback addresses unless allow-insecure-http is set
+
+# The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
+# Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

@@ -1,0 +1,10 @@
+{
+  "properties": [
+    {
+      "name": "operaton.extensions.plugin.camunda-bridge.enabled",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "Whether the Bridge for Camunda 7 extensions is configured: the bridge plugin, the Camunda 7 plugin beans it runs and the Camunda 7 views of the engine and its services."
+    }
+  ]
+}
