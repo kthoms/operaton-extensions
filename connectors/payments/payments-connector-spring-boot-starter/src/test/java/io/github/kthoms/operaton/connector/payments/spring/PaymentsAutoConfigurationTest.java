@@ -227,7 +227,20 @@ class PaymentsAutoConfigurationTest {
                         MOLLIE + "allowed-return-urls[0]=https://shop.example.com/checkout",
                         PREFIX + "notification.enabled=true");
         for (String bad : new String[] {
-            "hooks", "/hooks/", "/hooks/*", "/**", "/hooks/{x}", "/${x}", "/hooks?x=1", "/ho oks", "", "/"
+            "hooks",
+            "/hooks/",
+            "/hooks/*",
+            "/**",
+            "/hooks/{x}",
+            "/${x}",
+            "/hooks?x=1",
+            "/ho oks",
+            "",
+            "/",
+            "/a//b",
+            "/a/../b",
+            "/..",
+            "/a/./b"
         }) {
             web.withPropertyValues(PREFIX + "notification.path=" + bad)
                     .run(context -> assertThat(context)

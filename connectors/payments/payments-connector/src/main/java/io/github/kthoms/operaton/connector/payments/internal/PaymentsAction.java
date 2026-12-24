@@ -116,7 +116,7 @@ public enum PaymentsAction {
         } catch (PaymentsFailureException e) {
             throw map(bpmnErrorOn, e.kind(), e);
         } catch (PaymentsApiException e) {
-            if (rejection(e)) {
+            if (rejection(client.api().name(), e)) {
                 throw map(bpmnErrorOn, Kind.PAYMENT_REJECTED, e);
             }
             throw e;
@@ -137,21 +137,30 @@ public enum PaymentsAction {
         return result;
     }
 
-    /** Provider error codes of an HTTP 400 that report a declined payment instead of a malformed request. */
+    /**
+     * Provider error codes of an HTTP 422 that report a declined payment (PayPal's documented issues of a payment
+     * that the payer's instrument or the processor refused), as opposed to a request that is invalid. Adyen and Mollie
+     * report declines of a payment in notifications and payment states, not as API errors.
+     */
     private static final Set<String> DECLINES =
             Set.of("INSTRUMENT_DECLINED", "TRANSACTION_REFUSED", "PAYER_CANNOT_PAY");
 
     /**
-     * Whether the answer says that the provider refuses this operation on this payment: 402, 404 and 422 always; a 400
-     * only when the provider names a payment decline (it is otherwise a malformed request of ours, which an incident
-     * reports); never a 409, a conflict that a retry may resolve.
+     * Whether the answer says that the provider refuses this operation on this payment: 402 and 404 (no such payment
+     * or no payment due), every Mollie 422, and a PayPal 422 only when the provider names a decline (an Adyen 422 is an incident). Every other 4xx (400, 409, other 422) is
+     * a request or a state that an incident reports.
      */
-    private static boolean rejection(PaymentsApiException e) {
+    private static boolean rejection(String provider, PaymentsApiException e) {
         int status = e.httpStatus();
-        if (status == 400) {
+        if (status == 422 && provider.equals("mollie")) {
+            // Mollie: 422 is a well-formed request that its business rules refuse (a payment that can no longer be
+            // canceled, a refund above the remaining amount); 400 is a malformed request
+            return true;
+        }
+        if (status == 422) {
             return e.errorType() != null && DECLINES.contains(e.errorType());
         }
-        return status == 402 || status == 404 || status == 422;
+        return status == 402 || status == 404;
     }
 
     private static RuntimeException map(Set<Kind> bpmnErrorOn, Kind kind, PaymentsException cause) {

@@ -163,6 +163,24 @@ class OrderPaymentIT {
     }
 
     @Test
+    void aPaymentTheCustomerCanceledEndsTheOrderThroughTheGateway() throws Exception {
+        ProcessInstance order = orders.place("OCANC1", "49.90", "EUR");
+        await().atMost(Duration.ofSeconds(10)).until(() -> variable(order, "paymentId") != null);
+
+        assertThat(notify("id=tr_OCANC1").statusCode()).isEqualTo(200);
+
+        await().atMost(Duration.ofSeconds(10)).until(() -> !isRunning(order));
+        assertThat(endedAt(order, "OrderCancelled")).isTrue();
+        assertThat(historyService
+                        .createHistoricVariableInstanceQuery()
+                        .processInstanceId(order.getId())
+                        .variableName("paymentStatus")
+                        .singleResult()
+                        .getValue())
+                .isEqualTo("CANCELED");
+    }
+
+    @Test
     void anOrderNobodyPaysIsCanceledAtTheProviderWhenTheTimerFires() {
         ProcessInstance order = orders.place("OLATE1", "49.90", "EUR");
         await().atMost(Duration.ofSeconds(10)).until(() -> variable(order, "paymentId") != null);

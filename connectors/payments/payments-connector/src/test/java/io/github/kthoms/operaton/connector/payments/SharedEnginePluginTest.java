@@ -181,4 +181,48 @@ class SharedEnginePluginTest {
         ProcessEngine engine = PaymentsTestSupport.engine(new PaymentsPlugin(PaymentsTestSupport.registry()));
         engine.close();
     }
+
+    private static List<String> lockTimeWarns(Map<String, PaymentsConfig> connections) {
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(PaymentsPlugin.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            PaymentsPlugin plugin = new PaymentsPlugin();
+            plugin.setConnections(connections);
+            ProcessEngine engine = PaymentsTestSupport.engine(plugin);
+            engine.close();
+            return appender.list.stream()
+                    .filter(e -> e.getLevel() == ch.qos.logback.classic.Level.WARN)
+                    .map(e -> e.getFormattedMessage())
+                    .toList();
+        } finally {
+            logger.detachAppender(appender);
+        }
+    }
+
+    @Test
+    void aConnectionWhoseOperationMayTakeLongerThanTheJobLockTimeLogsOneWarnNamingItAndOthersNone() {
+        PaymentsConfig slow = PaymentsTestSupport.mollie();
+        slow.setMaxOperationDuration(java.time.Duration.ofMinutes(10));
+        PaymentsConfig fast = PaymentsTestSupport.adyen();
+        fast.setMaxOperationDuration(java.time.Duration.ofMinutes(5));
+        Map<String, PaymentsConfig> connections = new java.util.LinkedHashMap<>();
+        connections.put("slow", slow);
+        connections.put("fast", fast);
+
+        List<String> warns = lockTimeWarns(connections);
+
+        assertThat(warns)
+                .singleElement()
+                .satisfies(m -> assertThat(m)
+                        .contains("Payments connection 'slow'")
+                        .doesNotContain("fast")
+                        .contains("job lock time"));
+        assertThat(lockTimeWarns(Map.of("fast", fast)))
+                .as("5 minutes is the lock time, not above it")
+                .isEmpty();
+    }
 }

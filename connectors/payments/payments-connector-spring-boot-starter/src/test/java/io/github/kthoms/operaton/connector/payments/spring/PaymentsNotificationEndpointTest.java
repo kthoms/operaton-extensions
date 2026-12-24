@@ -9,6 +9,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
@@ -156,5 +157,60 @@ class PaymentsNotificationEndpointTest {
                     .build();
             assertThat(form(mvc, "shop", "id=tr_x").getResponse().getStatus()).isEqualTo(503);
         });
+    }
+
+    @Test
+    void aNotificationWithABadSignatureIsAnswered401() {
+        String adyen = PREFIX + "connections.pay.";
+        runner().withPropertyValues(
+                        adyen + "provider=adyen",
+                        adyen + "api-key=test_throwawaykey0123456789",
+                        adyen + "merchant-account=TestMerchant",
+                        adyen + "hmac-key=00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF",
+                        adyen + "test-base-url=http://127.0.0.1:" + mollie.port(),
+                        adyen + "allowed-return-urls[0]=https://shop.example.com/checkout")
+                .run(context -> {
+                    ProcessEngine engine = build(context.getBean(PaymentsPlugin.class));
+                    try {
+                        MockMvc mvc = MockMvcBuilders.standaloneSetup(
+                                        context.getBean(PaymentsNotificationController.class))
+                                .build();
+                        String body = "{\"live\":\"false\",\"notificationItems\":[{\"NotificationRequestItem\":"
+                                + "{\"pspReference\":\"853584712345678A\",\"merchantAccountCode\":\"TestMerchant\","
+                                + "\"merchantReference\":\"order-1\",\"eventCode\":\"AUTHORISATION\",\"success\":\"true\","
+                                + "\"amount\":{\"currency\":\"EUR\",\"value\":1000},"
+                                + "\"additionalData\":{\"hmacSignature\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\"}}}]}";
+                        MvcResult result = mvc.perform(post(PATH + "pay")
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(body.getBytes(StandardCharsets.UTF_8)))
+                                .andReturn();
+                        assertThat(result.getResponse().getStatus()).isEqualTo(401);
+                    } finally {
+                        engine.close();
+                    }
+                });
+    }
+
+    @Test
+    void aNotificationAfterTheEngineWasClosedFailsLoudlyWhichTheServletContainerAnswersWith500() {
+        runner().run(context -> {
+            ProcessEngine engine = build(context.getBean(PaymentsPlugin.class));
+            MockMvc mvc = MockMvcBuilders.standaloneSetup(context.getBean(PaymentsNotificationController.class))
+                    .build();
+            engine.close();
+            // the controller lets the PaymentsException out: MockMvc rethrows it where a servlet container answers 500
+            assertThatThrownBy(() -> form(mvc, "shop", "id=tr_x"))
+                    .hasRootCauseInstanceOf(io.github.kthoms.operaton.connector.payments.PaymentsException.class)
+                    .hasStackTraceContaining("which is closed")
+                    .satisfies(e -> assertThat(rootMessage(e)).doesNotContain("connection 'shop'"));
+        });
+    }
+
+    private static String rootMessage(Throwable e) {
+        Throwable root = e;
+        while (root.getCause() != null) {
+            root = root.getCause();
+        }
+        return root.getMessage();
     }
 }

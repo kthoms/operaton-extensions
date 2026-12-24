@@ -214,7 +214,7 @@ class EngineIncidentTest {
         switch (code) {
             case "PAYMENT_REJECTED" -> {
                 WIREMOCK.stubFor(post(urlEqualTo("/v71/paymentLinks"))
-                        .willReturn(aResponse().withStatus(422).withBody("{\"errorCode\":\"130\"}")));
+                        .willReturn(aResponse().withStatus(404).withBody("{\"errorCode\":\"130\"}")));
                 inputs.putAll(CREATE);
                 inputs.put("bpmnErrorOn", code);
                 task = task(flavor, "CreateDelegate", "payments-create", inputs, "");

@@ -404,7 +404,7 @@ class ProviderApiTest {
     void paypalRefundsTheCaptureOfTheOrderAndCannotCancelAnOrderWithoutAnAuthorization() {
         paypalToken();
         json(get(urlEqualTo("/v2/checkout/orders/O5")), 200, """
-                {"id":"O5","status":"COMPLETED","intent":"CAPTURE","purchase_units":[{"payments":{"captures":[{"id":"CAP-5","status":"COMPLETED"}]}}]}
+                {"id":"O5","status":"COMPLETED","intent":"CAPTURE","purchase_units":[{"payments":{"captures":[{"id":"CAP-5","status":"COMPLETED","custom_id":"order-4711"}]}}]}
                 """);
         json(
                 post(urlEqualTo("/v2/payments/captures/CAP-5/refund")),
@@ -433,7 +433,7 @@ class ProviderApiTest {
                         .withHeader("PayPal-Request-Id", matching("[0-9a-f]{64}"))
                         .withRequestBody(
                                 equalToJson(
-                                        "{\"amount\":{\"currency_code\":\"EUR\",\"value\":\"3.00\"},\"note_to_payer\":\"refund-1\",\"custom_id\":\"refund-1\"}")));
+                                        "{\"amount\":{\"currency_code\":\"EUR\",\"value\":\"3.00\"},\"custom_id\":\"order-4711\",\"invoice_id\":\"refund-1\"}")));
 
         assertThatThrownBy(() -> run(PaymentsAction.CANCEL, "paypal", "paymentId", "O6"))
                 .isInstanceOf(PaymentsFailureException.class)
@@ -472,8 +472,8 @@ class ProviderApiTest {
     void bpmnErrorOnTurnsARejectionAndAFailedStatusIntoBpmnErrors() {
         json(
                 post(urlEqualTo("/v2/payments/tr_9/refunds")),
-                422,
-                "{\"status\":422,\"title\":\"Unprocessable Entity\",\"detail\":\"The amount is higher than the maximum refundable amount\"}");
+                404,
+                "{\"status\":404,\"title\":\"Not Found\",\"detail\":\"No payment exists with token tr_9\"}");
         json(get(urlEqualTo("/v2/payments/tr_8")), 200, "{\"id\":\"tr_8\",\"status\":\"failed\"}");
         json(get(urlEqualTo("/v2/payments/tr_7")), 200, "{\"id\":\"tr_7\",\"status\":\"expired\"}");
 
@@ -1205,7 +1205,6 @@ class ProviderApiTest {
         "active,CREATED",
         "paymentPending,PENDING",
         "completed,AUTHORIZED",
-        "paid,PAID",
         "expired,EXPIRED",
     })
     void everyAdyenPaymentLinkStatusHasItsNeutralStatus(String provider, String neutral) {
@@ -1341,7 +1340,7 @@ class ProviderApiTest {
     }
 
     @Test
-    void aConflictIsNeverARejectionAndAPlain400OnlyAProviderReportedDeclineIs() {
+    void onlyA402A404AMollie422AndAPayPalDeclineOn422AreRejections() {
         json(post(urlEqualTo("/v2/payments/tr_9/refunds")), 409, "{\"status\":409,\"title\":\"Conflict\"}");
         Object[] refund = {
             "paymentId",
@@ -1360,11 +1359,16 @@ class ProviderApiTest {
         json(post(urlEqualTo("/v2/payments/tr_9/refunds")), 400, "{\"status\":400,\"title\":\"Bad Request\"}");
         assertThatThrownBy(() -> run(PaymentsAction.REFUND, "mollie", refund)).isInstanceOf(PaymentsApiException.class);
 
+        json(post(urlEqualTo("/v2/payments/tr_9/refunds")), 404, "{\"status\":404,\"title\":\"Not Found\"}");
+        assertThatThrownBy(() -> run(PaymentsAction.REFUND, "mollie", refund))
+                .isInstanceOfSatisfying(
+                        BpmnError.class, e -> assertThat(e.getErrorCode()).isEqualTo("PAYMENT_REJECTED"));
+
         paypalToken();
         json(
                 post(urlEqualTo("/v2/checkout/orders")),
-                400,
-                "{\"name\":\"INVALID_REQUEST\",\"details\":[{\"issue\":\"INSTRUMENT_DECLINED\"}]}");
+                422,
+                "{\"name\":\"UNPROCESSABLE_ENTITY\",\"details\":[{\"issue\":\"INSTRUMENT_DECLINED\"}]}");
         assertThatThrownBy(() -> run(PaymentsAction.CREATE, "paypal", create("bpmnErrorOn", "PAYMENT_REJECTED")))
                 .isInstanceOfSatisfying(
                         BpmnError.class, e -> assertThat(e.getErrorCode()).isEqualTo("PAYMENT_REJECTED"));
@@ -1431,5 +1435,129 @@ class ProviderApiTest {
         assertThatThrownBy(() -> run(PaymentsAction.STATUS, "mollie", "paymentId", "tr_u"))
                 .hasMessageContaining("payments-status on connection 'mollie'")
                 .hasMessageContaining("('weird')");
+    }
+
+    @Test
+    void anAdyenReferenceWithAColonIsRefusedAtCreateCaptureCancelAndRefundBeforeAnyCall() {
+        assertThatThrownBy(() -> run(PaymentsAction.CREATE, "adyen", create("reference", "ord:1")))
+                .hasMessageContaining("payments-create on connection 'adyen'")
+                .hasMessageContaining("parameter 'reference' must not contain ':'");
+        assertThatThrownBy(() -> run(
+                        PaymentsAction.CAPTURE,
+                        "adyen",
+                        "paymentId",
+                        "853584712345678A",
+                        "amount",
+                        "1.00",
+                        "currency",
+                        "EUR",
+                        "reference",
+                        "c:1"))
+                .hasMessageContaining("parameter 'reference' must not contain ':'");
+        assertThatThrownBy(
+                        () -> run(PaymentsAction.CANCEL, "adyen", "paymentId", "853584712345678A", "reference", "c:1"))
+                .hasMessageContaining("parameter 'reference' must not contain ':'");
+        assertThatThrownBy(() -> run(
+                        PaymentsAction.REFUND,
+                        "adyen",
+                        "paymentId",
+                        "853584712345678A",
+                        "reference",
+                        "r:1",
+                        "amount",
+                        "1.00",
+                        "currency",
+                        "EUR"))
+                .hasMessageContaining("parameter 'reference' must not contain ':'");
+        assertThat(WIREMOCK.getAllServeEvents()).isEmpty();
+        // Mollie and PayPal have no such rule
+        json(
+                post(urlEqualTo("/v2/payments")),
+                201,
+                "{\"id\":\"tr_1\",\"status\":\"open\",\"_links\":{\"checkout\":{\"href\":\"https://m/c\"}}}");
+        assertThat(run(PaymentsAction.CREATE, "mollie", create("reference", "ord:1")))
+                .containsEntry("reference", "ord:1");
+    }
+
+    @Test
+    void anAdyenPaymentLinkStatusPaidDoesNotExistAndFailsLoudly() {
+        json(get(urlEqualTo("/v71/paymentLinks/PL1")), 200, "{\"id\":\"PL1\",\"status\":\"paid\"}");
+
+        assertThatThrownBy(() -> run(PaymentsAction.STATUS, "adyen", "paymentId", "PL1"))
+                .hasMessageContaining("('paid')");
+    }
+
+    @Test
+    void aMollieRefundOfEverythingCapturedIsRefundedEvenWhenLessThanThePaymentWasCaptured() {
+        json(get(urlEqualTo("/v2/payments/tr_c")), 200, """
+                {"id":"tr_c","status":"paid","amount":{"value":"10.00","currency":"EUR"},
+                 "amountCaptured":{"value":"6.00","currency":"EUR"},"amountRefunded":{"value":"6.00","currency":"EUR"}}""");
+        json(get(urlEqualTo("/v2/payments/tr_d")), 200, """
+                {"id":"tr_d","status":"paid","amount":{"value":"10.00","currency":"EUR"},
+                 "amountCaptured":{"value":"6.00","currency":"EUR"},"amountRefunded":{"value":"5.00","currency":"EUR"}}""");
+
+        assertThat(run(PaymentsAction.STATUS, "mollie", "paymentId", "tr_c")).containsEntry("status", "REFUNDED");
+        assertThat(run(PaymentsAction.STATUS, "mollie", "paymentId", "tr_d")).containsEntry("status", "PAID");
+    }
+
+    @Test
+    void aPayPalRefundFallsBackToThePurchaseUnitsCustomIdWhenTheCaptureHasNone() {
+        paypalToken();
+        json(get(urlEqualTo("/v2/checkout/orders/O10")), 200, """
+                {"id":"O10","status":"COMPLETED","intent":"CAPTURE","purchase_units":[{"custom_id":"unit-ref",
+                 "payments":{"captures":[{"id":"CAP-10","status":"COMPLETED"}]}}]}""");
+        json(
+                post(urlEqualTo("/v2/payments/captures/CAP-10/refund")),
+                201,
+                "{\"id\":\"REF-10\",\"status\":\"COMPLETED\"}");
+
+        run(
+                PaymentsAction.REFUND,
+                "paypal",
+                "paymentId",
+                "O10",
+                "reference",
+                "refund-9",
+                "amount",
+                "1.00",
+                "currency",
+                "EUR");
+
+        WIREMOCK.verify(
+                postRequestedFor(urlEqualTo("/v2/payments/captures/CAP-10/refund"))
+                        .withRequestBody(
+                                equalToJson(
+                                        "{\"amount\":{\"currency_code\":\"EUR\",\"value\":\"1.00\"},\"custom_id\":\"unit-ref\",\"invoice_id\":\"refund-9\"}")));
+    }
+
+    @Test
+    void everyMollie422IsAPaymentRejected() {
+        String[] refund = {
+            "paymentId",
+            "tr_9",
+            "reference",
+            "r",
+            "amount",
+            "1.00",
+            "currency",
+            "EUR",
+            "bpmnErrorOn",
+            "PAYMENT_REJECTED"
+        };
+        json(post(urlEqualTo("/v2/payments/tr_9/refunds")), 422, "{\"status\":422,\"title\":\"Unprocessable Entity\"}");
+        assertThatThrownBy(() -> run(PaymentsAction.REFUND, "mollie", (Object[]) refund))
+                .isInstanceOfSatisfying(
+                        BpmnError.class, e -> assertThat(e.getErrorCode()).isEqualTo("PAYMENT_REJECTED"));
+
+        json(delete(urlEqualTo("/v2/payments/tr_9")), 422, "{\"status\":422,\"title\":\"Unprocessable Entity\"}");
+        assertThatThrownBy(() ->
+                        run(PaymentsAction.CANCEL, "mollie", "paymentId", "tr_9", "bpmnErrorOn", "PAYMENT_REJECTED"))
+                .isInstanceOfSatisfying(
+                        BpmnError.class, e -> assertThat(e.getErrorCode()).isEqualTo("PAYMENT_REJECTED"));
+
+        json(post(urlEqualTo("/v2/payments")), 422, "{\"status\":422,\"title\":\"Unprocessable Entity\"}");
+        assertThatThrownBy(() -> run(PaymentsAction.CREATE, "mollie", create("bpmnErrorOn", "PAYMENT_REJECTED")))
+                .isInstanceOfSatisfying(
+                        BpmnError.class, e -> assertThat(e.getErrorCode()).isEqualTo("PAYMENT_REJECTED"));
     }
 }

@@ -5,6 +5,8 @@
 -->
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_order_payment" targetNamespace="http://operaton.org/extensions/payments/example">
   <bpmn:message id="Message_payment" name="payments-notification"/>
+  <bpmn:error id="Error_rejected" name="Payment rejected" errorCode="PAYMENT_REJECTED"/>
+  <bpmn:error id="Error_failed" name="Payment failed" errorCode="PAYMENT_FAILED"/>
   <bpmn:process id="order-payment" name="Order payment" isExecutable="true" operaton:historyTimeToLive="P30D">
     <bpmn:startEvent id="OrderPlaced" name="Order placed">
       <bpmn:outgoing>Flow_toCreate</bpmn:outgoing>
@@ -58,14 +60,14 @@
     </bpmn:serviceTask>
     <bpmn:boundaryEvent id="CancelRefused" name="Cancel refused (paid meanwhile?)" attachedToRef="CancelPayment">
       <bpmn:outgoing>Flow_toRecheck</bpmn:outgoing>
-      <bpmn:errorEventDefinition id="ErrorEventDefinition_cancelRefused"/>
+      <bpmn:errorEventDefinition id="ErrorEventDefinition_cancelRefused" errorRef="Error_rejected"/>
     </bpmn:boundaryEvent>
     <bpmn:serviceTask id="CheckPayment" name="Check payment" operaton:asyncBefore="true" operaton:delegateExpression="${paymentsStatusDelegate}">
       <bpmn:extensionElements>
         <operaton:inputOutput>
           <operaton:inputParameter name="connection">mollie</operaton:inputParameter>
           <operaton:inputParameter name="paymentId">${paymentId}</operaton:inputParameter>
-          <operaton:inputParameter name="bpmnErrorOn">PAYMENT_FAILED,PAYMENT_CANCELED,PAYMENT_EXPIRED</operaton:inputParameter>
+          <operaton:inputParameter name="bpmnErrorOn">PAYMENT_FAILED</operaton:inputParameter>
         </operaton:inputOutput>
       </bpmn:extensionElements>
       <bpmn:incoming>Flow_toCheck</bpmn:incoming>
@@ -74,11 +76,12 @@
     </bpmn:serviceTask>
     <bpmn:boundaryEvent id="PaymentFailed" name="Payment failed" attachedToRef="CheckPayment">
       <bpmn:outgoing>Flow_toCancelled</bpmn:outgoing>
-      <bpmn:errorEventDefinition id="ErrorEventDefinition_failed"/>
+      <bpmn:errorEventDefinition id="ErrorEventDefinition_failed" errorRef="Error_failed"/>
     </bpmn:boundaryEvent>
     <bpmn:exclusiveGateway id="Paid" name="Paid?" default="Flow_stillPending">
       <bpmn:incoming>Flow_toPaid</bpmn:incoming>
       <bpmn:outgoing>Flow_yes</bpmn:outgoing>
+      <bpmn:outgoing>Flow_closed</bpmn:outgoing>
       <bpmn:outgoing>Flow_stillPending</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:userTask id="ShipOrder" name="Ship order" operaton:candidateGroups="warehouse">
@@ -90,6 +93,7 @@
     </bpmn:endEvent>
     <bpmn:endEvent id="OrderCancelled" name="Order cancelled">
       <bpmn:incoming>Flow_toCancelled</bpmn:incoming>
+      <bpmn:incoming>Flow_closed</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:endEvent id="PaymentTimedOut" name="Payment timed out">
       <bpmn:incoming>Flow_cancelled</bpmn:incoming>
@@ -103,6 +107,9 @@
     <bpmn:sequenceFlow id="Flow_toPaid" sourceRef="CheckPayment" targetRef="Paid"/>
     <bpmn:sequenceFlow id="Flow_yes" name="paid" sourceRef="Paid" targetRef="ShipOrder">
       <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${paymentStatus == 'PAID'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_closed" name="canceled or expired" sourceRef="Paid" targetRef="OrderCancelled">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${paymentStatus == 'CANCELED' || paymentStatus == 'EXPIRED'}</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_stillPending" name="not yet" sourceRef="Paid" targetRef="AwaitPayment"/>
     <bpmn:sequenceFlow id="Flow_toShipped" sourceRef="ShipOrder" targetRef="OrderShipped"/>
@@ -203,6 +210,12 @@
         <di:waypoint x="985" y="200"/>
         <di:waypoint x="1040" y="200"/>
         <bpmndi:BPMNLabel><dc:Bounds x="1000" y="182" width="24" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_closed_di" bpmnElement="Flow_closed">
+        <di:waypoint x="960" y="225"/>
+        <di:waypoint x="960" y="350"/>
+        <di:waypoint x="848" y="350"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="966" y="300" width="60" height="27"/></bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_stillPending_di" bpmnElement="Flow_stillPending">
         <di:waypoint x="960" y="175"/>

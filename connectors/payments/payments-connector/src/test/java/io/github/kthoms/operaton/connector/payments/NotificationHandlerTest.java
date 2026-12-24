@@ -158,13 +158,14 @@ class NotificationHandlerTest {
     }
 
     @Test
-    void aModificationEventReportsThePaymentsOriginalReferenceAsPaymentId() throws Exception {
-        ProcessInstance instance = waiting("order-1");
+    void aRefundEventCarriesTheRefundsOwnReferenceAndThePaymentsPspReferenceAsPaymentId() throws Exception {
+        // Adyen reports the reference of the refund request as the merchantReference of the REFUND event
+        ProcessInstance instance = waiting("refund-1");
 
         adyenDelivery(adyen(
                 "REF0000000000001",
                 "853584712345678A",
-                "order-1",
+                "refund-1",
                 "250",
                 "REFUND",
                 true,
@@ -259,12 +260,12 @@ class NotificationHandlerTest {
     /** Every event code of Adyen with its success flag and the neutral status it reports ({@code null}: ignored). */
     private static final Object[][] ADYEN_CODES = {
         {"AUTHORISATION", true, "AUTHORIZED"},
-        {"AUTHORISATION", false, "FAILED"},
+        {"AUTHORISATION", false, null},
         {"CAPTURE", true, "PAID"},
-        {"CAPTURE", false, "FAILED"},
-        {"CAPTURE_FAILED", true, "FAILED"},
+        {"CAPTURE", false, null},
+        {"CAPTURE_FAILED", true, null},
         {"CANCELLATION", true, "CANCELED"},
-        {"CANCELLATION", false, "FAILED"},
+        {"CANCELLATION", false, null},
         {"REFUND", true, "REFUNDED"},
         {"REFUND", false, "REFUND_FAILED"},
         {"REFUND_FAILED", true, "REFUND_FAILED"},
@@ -299,10 +300,18 @@ class NotificationHandlerTest {
 
     private static String paypalEvent(int n, String type, String reference) {
         boolean order = type.equals("CHECKOUT.ORDER.APPROVED") || type.equals("CHECKOUT.PAYMENT-APPROVAL.REVERSED");
-        String resource = order
-                ? "{\"id\":\"5O190127TN364715T\",\"purchase_units\":[{\"reference_id\":\"" + reference + "\"}]}"
-                : "{\"id\":\"CAP-" + n + "\",\"custom_id\":\"" + reference + "\",\"amount\":{\"currency_code\":\"EUR\","
-                        + "\"value\":\"10.00\"},\"supplementary_data\":{\"related_ids\":{\"order_id\":\"5O190127TN364715T\"}}}";
+        boolean refund = type.equals("PAYMENT.CAPTURE.REFUNDED");
+        // a refund resource as the connector's refund request produces it: custom_id is the order's reference (read
+        // from the capture), invoice_id the refund's own reference; it names its capture by a link, not by related ids
+        String resource = refund
+                ? "{\"id\":\"REF-" + n + "\",\"status\":\"COMPLETED\",\"custom_id\":\"" + reference
+                        + "\",\"invoice_id\":\"refund-1\",\"amount\":{\"currency_code\":\"EUR\",\"value\":\"10.00\"},"
+                        + "\"links\":[{\"rel\":\"up\",\"href\":\"https://api.sandbox.paypal.com/v2/payments/captures/CAP-9\"}]}"
+                : order
+                        ? "{\"id\":\"5O190127TN364715T\",\"purchase_units\":[{\"reference_id\":\"" + reference + "\"}]}"
+                        : "{\"id\":\"CAP-" + n + "\",\"custom_id\":\"" + reference
+                                + "\",\"amount\":{\"currency_code\":\"EUR\","
+                                + "\"value\":\"10.00\"},\"supplementary_data\":{\"related_ids\":{\"order_id\":\"5O190127TN364715T\"}}}";
         return "{\"id\":\"WH-" + n + "\",\"event_type\":\"" + type + "\",\"resource\":" + resource + "}";
     }
 
@@ -311,7 +320,7 @@ class NotificationHandlerTest {
         paypalVerification("SUCCESS");
         Object[][] types = {
             {"CHECKOUT.ORDER.APPROVED", "AUTHORIZED"},
-            {"CHECKOUT.PAYMENT-APPROVAL.REVERSED", "CREATED"},
+            {"CHECKOUT.PAYMENT-APPROVAL.REVERSED", "CANCELED"},
             {"PAYMENT.CAPTURE.COMPLETED", "PAID"},
             {"PAYMENT.CAPTURE.PENDING", "PENDING"},
             {"PAYMENT.CAPTURE.DENIED", "FAILED"},
@@ -660,7 +669,7 @@ class NotificationHandlerTest {
     }
 
     @Test
-    void aFailedAuthorisationReportsFailed() throws Exception {
+    void aRefusedAuthorisationIsNotReportedAndTheWaitingProcessStaysWhereItIs() throws Exception {
         ProcessInstance instance = waiting("order-4711");
 
         adyenDelivery(adyen(
@@ -672,7 +681,7 @@ class NotificationHandlerTest {
                 false,
                 PaymentsTestSupport.ADYEN_HMAC));
 
-        assertThat(variable(instance, "paymentStatus")).isEqualTo("FAILED");
+        assertThat(activities(instance)).containsExactly("first");
     }
 
     @Test
@@ -1089,5 +1098,35 @@ class NotificationHandlerTest {
         assertThat(response.status()).isEqualTo(401);
         assertThat(activities(instance)).containsExactly("first");
         WIREMOCK.verify(0, postRequestedFor(urlEqualTo("/v1/notifications/verify-webhook-signature")));
+    }
+
+    @Test
+    void aMolliePaymentWithoutAMetadataReferenceIsAcknowledgedAndLogsAWarnWithOnlyThePaymentId() {
+        ch.qos.logback.classic.Logger logger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(
+                io.github.kthoms.operaton.connector.payments.internal.MollieApi.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            ProcessInstance instance = waiting("order-4711");
+            WIREMOCK.stubFor(get(urlEqualTo("/v2/payments/tr_nometa1"))
+                    .willReturn(aResponse()
+                            .withStatus(200)
+                            .withBody("{\"id\":\"tr_nometa1\",\"status\":\"paid\","
+                                    + "\"description\":\"customer jane.doe@example.com\"}")));
+
+            Response response = mollieDelivery("id=tr_nometa1");
+
+            assertThat(response).isEqualTo(new Response(200, "ok"));
+            assertThat(activities(instance)).containsExactly("first");
+            assertThat(appender.list)
+                    .filteredOn(e -> e.getLevel() == ch.qos.logback.classic.Level.WARN)
+                    .extracting(e -> e.getFormattedMessage())
+                    .singleElement()
+                    .satisfies(m -> assertThat(m).contains("tr_nometa1").doesNotContain("jane.doe"));
+        } finally {
+            logger.detachAppender(appender);
+        }
     }
 }

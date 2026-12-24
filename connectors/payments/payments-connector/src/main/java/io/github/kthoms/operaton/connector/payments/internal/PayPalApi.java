@@ -176,6 +176,23 @@ public final class PayPalApi implements PaymentApi {
         return result;
     }
 
+    /** The order's merchant reference: the capture's {@code custom_id}, else the purchase unit's, else {@code fallback}. */
+    private static String orderReference(
+            String context, Map<String, Object> order, Map<String, Object> capture, String fallback) {
+        String fromCapture = Doc.text(context, capture, "custom_id");
+        if (fromCapture != null) {
+            return fromCapture;
+        }
+        List<Map<String, Object>> units = Doc.optionalObjects(context, order, "purchase_units");
+        if (units != null && !units.isEmpty()) {
+            String fromUnit = Doc.text(context, units.get(0), "custom_id");
+            if (fromUnit != null) {
+                return fromUnit;
+            }
+        }
+        return fallback;
+    }
+
     private static String intent(Op op) {
         String mode = op.params().string("captureMode");
         if (mode == null || mode.equals("automatic")) {
@@ -408,9 +425,6 @@ public final class PayPalApi implements PaymentApi {
         if (amount != null) {
             body.put("amount", amount(amount));
         }
-        if (reference != null) {
-            body.put("note_to_payer", reference);
-        }
         String key = Idempotency.key(
                 explicit,
                 op.id(),
@@ -525,8 +539,11 @@ public final class PayPalApi implements PaymentApi {
                 amount.currency());
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("amount", amount(amount));
-        body.put("note_to_payer", reference);
-        body.put("custom_id", reference);
+        // the refund notification carries the refund's custom_id: the order's reference (read from the capture or
+        // the purchase unit), so that it correlates to the process that waits for the order; the refund's own
+        // reference is the invoice_id
+        body.put("custom_id", orderReference(context, order, capture, reference));
+        body.put("invoice_id", reference);
         Http.Reply reply = send(
                 op,
                 "POST",
@@ -648,8 +665,8 @@ public final class PayPalApi implements PaymentApi {
             String type = Doc.requiredText(context, event, "event_type");
             String status = switch (type) {
                 case "CHECKOUT.ORDER.APPROVED" -> Status.AUTHORIZED;
-                // the payer's approval was withdrawn: the order is open again and needs a new approval
-                case "CHECKOUT.PAYMENT-APPROVAL.REVERSED" -> Status.CREATED;
+                // the payer's approval was reversed: the order cannot be captured any more
+                case "CHECKOUT.PAYMENT-APPROVAL.REVERSED" -> Status.CANCELED;
                 case "PAYMENT.CAPTURE.COMPLETED" -> Status.PAID;
                 case "PAYMENT.CAPTURE.PENDING" -> Status.PENDING;
                 case "PAYMENT.CAPTURE.DENIED", "PAYMENT.CAPTURE.DECLINED" -> Status.FAILED;

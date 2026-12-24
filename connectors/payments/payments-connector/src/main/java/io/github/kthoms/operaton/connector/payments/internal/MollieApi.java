@@ -167,6 +167,11 @@ public final class MollieApi implements PaymentApi {
             return status;
         }
         Map<String, Object> amount = Doc.object(context, payment, "amount");
+        Map<String, Object> captured = Doc.object(context, payment, "amountCaptured");
+        if (captured != null) {
+            // a manual capture may capture less than the payment's amount: a refund of everything captured is full
+            amount = captured;
+        }
         Map<String, Object> refunded = Doc.object(context, payment, "amountRefunded");
         if (amount == null || refunded == null) {
             return status;
@@ -334,6 +339,10 @@ public final class MollieApi implements PaymentApi {
             String status = withRefunds(context, payment, paymentStatus(context, payment));
             String reference = reference(context, payment);
             if (reference == null) {
+                LOG.warn(
+                        "Mollie notification for {}: the payment has no metadata.reference (it was not created by this"
+                                + " connector); acknowledged and not correlated",
+                        id);
                 return List.of();
             }
             if (Codes.reference(reference) == null) {

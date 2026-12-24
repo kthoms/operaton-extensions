@@ -61,6 +61,20 @@ public final class AdyenApi implements PaymentApi {
         return headers;
     }
 
+    /**
+     * Adyen signs a notification with its fields joined by ':', so a notification whose reference contains ':' is
+     * ambiguous and is never verified or correlated here; refusing the reference when it is given keeps that from
+     * happening to a payment the process then waits for.
+     */
+    private static String colonFree(Op op, String reference) {
+        if (reference != null && reference.indexOf(':') >= 0) {
+            throw new PaymentsException(op.id() + " on connection '" + op.connection()
+                    + "': parameter 'reference' must not contain ':' for provider adyen: Adyen signs its notifications"
+                    + " with ':' between the fields, so a notification of this reference could never be correlated");
+        }
+        return reference;
+    }
+
     /** Adyen's amount object: the value in the minor units of Adyen's own table of currency exponents. */
     private static Map<String, Object> amount(String operation, Money.Amount amount) {
         Map<String, Object> map = new LinkedHashMap<>();
@@ -73,7 +87,7 @@ public final class AdyenApi implements PaymentApi {
     public Map<String, Object> create(Op op) {
         Params p = op.params();
         p.rejectForProvider("adyen", "captureMode", "cancelUrl");
-        String reference = p.requiredReference("reference");
+        String reference = colonFree(op, p.requiredReference("reference"));
         Money.Amount amount = p.amount(true);
         String returnUrl = p.returnUrl("returnUrl", config.getAllowedReturnUrls());
         String description = p.description("description");
@@ -148,9 +162,11 @@ public final class AdyenApi implements PaymentApi {
         return switch (status) {
             case "active" -> Status.CREATED;
             case "paymentPending" -> Status.PENDING;
-            // "completed": authorised, not captured yet (Adyen reports "paid" once the payment is captured)
+            // "completed": the shopper completed the payment. The link status cannot say whether it was captured (that
+            // depends on the merchant account's capture setting), so it is AUTHORIZED; the CAPTURE notification or the
+            // payment's own status reports PAID.
+            // https://docs.adyen.com/api-explorer/Checkout/71/get/paymentLinks/(linkId)
             case "completed" -> Status.AUTHORIZED;
-            case "paid" -> Status.PAID;
             case "expired" -> Status.EXPIRED;
             default ->
                 throw new PaymentsException(context + ": the provider reported a payment link status this"
@@ -163,7 +179,7 @@ public final class AdyenApi implements PaymentApi {
         Params p = op.params();
         String id = p.id("paymentId");
         Money.Amount amount = p.amount(true);
-        String reference = p.reference("reference");
+        String reference = colonFree(op, p.reference("reference"));
         String key = Idempotency.key(
                 p.idempotencyKey("idempotencyKey"),
                 op.id(),
@@ -187,7 +203,7 @@ public final class AdyenApi implements PaymentApi {
     public Map<String, Object> cancel(Op op) {
         Params p = op.params();
         String id = p.id("paymentId");
-        String reference = p.reference("reference");
+        String reference = colonFree(op, p.reference("reference"));
         String key = Idempotency.key(
                 p.idempotencyKey("idempotencyKey"),
                 op.id(),
@@ -208,7 +224,7 @@ public final class AdyenApi implements PaymentApi {
     public Map<String, Object> refund(Op op) {
         Params p = op.params();
         String id = p.id("paymentId");
-        String reference = p.requiredReference("reference");
+        String reference = colonFree(op, p.requiredReference("reference"));
         Money.Amount amount = p.amount(true);
         String key = Idempotency.key(
                 p.idempotencyKey("idempotencyKey"),
@@ -425,20 +441,23 @@ public final class AdyenApi implements PaymentApi {
     }
 
     /**
-     * The neutral status of an event, or {@code null} for an event this connector does not report. A failed
-     * modification is a failure of the modification: {@code CAPTURE_FAILED} and a {@code CAPTURE} that did not succeed
-     * report {@code FAILED}, {@code REFUND_FAILED} and a reversed refund ({@code REFUNDED_REVERSED}) report {@code
-     * REFUND_FAILED}, a {@code CANCELLATION} that did not succeed reports {@code FAILED}.
+     * The neutral status of an event, or {@code null} for an event this connector does not report. Not reported: a
+     * refused {@code AUTHORISATION}, a failed {@code CAPTURE} or {@code CANCELLATION} and {@code CAPTURE_FAILED}: the
+     * payment is not settled by them (the shopper may retry, the authorisation stays), and a process that needs the
+     * outcome checks with {@code payments-status}. {@code REFUND_FAILED} and a reversed refund ({@code
+     * REFUNDED_REVERSED}) report {@code REFUND_FAILED}.
      */
     static String notificationStatus(String code, boolean success) {
         return switch (code) {
-            case "AUTHORISATION" -> success ? Status.AUTHORIZED : Status.FAILED;
-            case "CAPTURE" -> success ? Status.PAID : Status.FAILED;
-            case "CAPTURE_FAILED" -> Status.FAILED;
-            case "CANCELLATION" -> success ? Status.CANCELED : Status.FAILED;
+            // a refused authorisation of a payment link is not reported: the shopper may retry on the same link, and a
+            // process that needs the outcome checks with payments-status
+            case "AUTHORISATION" -> success ? Status.AUTHORIZED : null;
+            case "CAPTURE" -> success ? Status.PAID : null;
+            case "CANCELLATION" -> success ? Status.CANCELED : null;
             case "REFUND" -> success ? Status.REFUNDED : Status.REFUND_FAILED;
             case "REFUND_FAILED", "REFUNDED_REVERSED" -> Status.REFUND_FAILED;
             case "OFFER_CLOSED" -> Status.EXPIRED;
+            // CAPTURE_FAILED and any other code: not reported
             default -> null;
         };
     }

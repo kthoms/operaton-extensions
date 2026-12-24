@@ -101,10 +101,15 @@ public class PaymentsAutoConfiguration {
                 PaymentsPlugin plugin, PaymentsProperties properties) {
             String path = properties.getNotification().getPath();
             // the path is spliced into a request mapping: a wildcard or a placeholder would widen or break it
-            if (path == null || !path.matches("/[A-Za-z0-9._~/-]*[A-Za-z0-9._~-]")) {
+            if (path == null
+                    || !path.matches("/[A-Za-z0-9._~/-]*[A-Za-z0-9._~-]")
+                    || path.contains("//")
+                    || java.util.Arrays.asList(path.split("/")).contains("..")
+                    || java.util.Arrays.asList(path.split("/")).contains(".")) {
                 throw new IllegalArgumentException(PaymentsProperties.PREFIX
                         + ".notification.path must start with '/', not end with '/' and contain only letters,"
-                        + " digits and . _ ~ - / (no wildcard, placeholder or query), but is '" + path + "'");
+                        + " digits and . _ ~ - / (no wildcard, placeholder, query, '//' or '.' and '..' segment), but is '"
+                        + path + "'");
             }
             return new PaymentsNotificationController(plugin);
         }
