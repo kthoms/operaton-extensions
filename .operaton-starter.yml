@@ -25,6 +25,7 @@ extensions:
   - include: connectors/ai-llm/extension.yml
   - include: connectors/amqp/extension.yml
   - include: connectors/aws-dynamodb/extension.yml
+  - include: connectors/aws-kinesis/extension.yml
   - include: connectors/aws-lambda/extension.yml
   - include: connectors/aws-sqs-sns/extension.yml
   - include: connectors/azure-blob/extension.yml

@@ -82,6 +82,7 @@
     <module>push-notifications</module>
     <module>iso20022</module>
     <module>azure-eventhubs</module>
+    <module>aws-kinesis</module>
     <!-- extensions:end -->
   </modules>
 </project>
