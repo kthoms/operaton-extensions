@@ -82,6 +82,10 @@
     <module>push-notifications</module>
     <module>iso20022</module>
     <module>azure-eventhubs</module>
+    <module>edi</module>
+    <module>graphql</module>
+    <module>ical</module>
+    <module>confluence</module>
     <module>e-invoice</module>
     <!-- extensions:end -->
   </modules>

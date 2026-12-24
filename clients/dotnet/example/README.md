@@ -20,7 +20,7 @@ A fraud-check worker: a process model sends every incoming transaction to the ex
 ## Run it
 
 ```bash
-docker compose up -d --wait                             # Operaton 2.2.2 on http://localhost:8080 (demo / demo)
+docker compose up -d --wait                             # Operaton 2.2.3 on http://localhost:8080 (demo / demo)
 dotnet run --project FraudCheck -- deploy               # deploys the BPMN, starts TX-1001 (small) and TX-1002 (risky)
 dotnet run --project FraudCheck -- worker               # processes both, Ctrl-C to stop
 ```

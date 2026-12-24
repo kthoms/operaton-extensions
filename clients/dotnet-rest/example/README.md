@@ -29,7 +29,7 @@ what an error of the engine looks like through the client.
 From this folder (`clients/dotnet-rest/example`); the project references the client by path, `dotnet run` restores what it needs:
 
 ```bash
-docker compose up -d --wait               # Operaton 2.2.2 on http://localhost:8080 (demo / demo)
+docker compose up -d --wait               # Operaton 2.2.3 on http://localhost:8080 (demo / demo)
 dotnet run --project ExpenseApproval      # runs the scenario
 ```
 
@@ -65,7 +65,7 @@ The scenario is run by the integration test of the client, which is part of the 
 `clients/dotnet-rest`, with an engine up (`docker compose -f example/compose.yaml up -d --wait`):
 
 ```bash
-OPERATON_URL=http://localhost:8080/engine-rest OPERATON_VERSION=2.2.2 dotnet test -c Release --filter "FullyQualifiedName~ExampleIntegrationTests"
+OPERATON_URL=http://localhost:8080/engine-rest OPERATON_VERSION=2.2.3 dotnet test -c Release --filter "FullyQualifiedName~ExampleIntegrationTests"
 ```
 
 `OPERATON_VERSION` is the image tag of the engine. The other tests of the client (`--filter "Category!=Integration"`) need no engine.
