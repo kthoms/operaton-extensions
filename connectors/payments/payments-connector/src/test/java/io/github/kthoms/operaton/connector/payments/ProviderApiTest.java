@@ -1561,14 +1561,15 @@ class ProviderApiTest {
                 .isInstanceOf(PaymentsApiException.class);
     }
 
+    private static String paypalIssue(String issue) {
+        return "{\"name\":\"UNPROCESSABLE_ENTITY\",\"details\":[{\"issue\":\"" + issue + "\"}]}";
+    }
+
     static Stream<Arguments> rejectionTable() {
         String adyenErr = "{\"status\":422,\"errorCode\":\"167\"}";
         String mollieErr = "{\"status\":422,\"title\":\"Unprocessable Entity\"}";
         String decline = "{\"name\":\"UNPROCESSABLE_ENTITY\",\"details\":[{\"issue\":\"INSTRUMENT_DECLINED\"}]}";
         String notApproved = "{\"name\":\"UNPROCESSABLE_ENTITY\",\"details\":[{\"issue\":\"ORDER_NOT_APPROVED\"}]}";
-        String exceeded = "{\"name\":\"UNPROCESSABLE_ENTITY\",\"details\":[{\"issue\":\"REFUND_AMOUNT_EXCEEDED\"}]}";
-        String fullyRefunded =
-                "{\"name\":\"UNPROCESSABLE_ENTITY\",\"details\":[{\"issue\":\"CAPTURE_FULLY_REFUNDED\"}]}";
         String duplicate = "{\"name\":\"UNPROCESSABLE_ENTITY\",\"details\":[{\"issue\":\"DUPLICATE_INVOICE_ID\"}]}";
         String invalid = "{\"name\":\"INVALID_REQUEST\",\"details\":[{\"issue\":\"INSTRUMENT_DECLINED\"}]}";
         Stream.Builder<Arguments> all = Stream.builder();
@@ -1592,8 +1593,18 @@ class ProviderApiTest {
             all.add(Arguments.of("paypal", action, 422, decline, true));
             all.add(Arguments.of("paypal", action, 422, notApproved, false));
             all.add(Arguments.of("paypal", action, 422, duplicate, false));
-            all.add(Arguments.of("paypal", action, 422, exceeded, existing));
-            all.add(Arguments.of("paypal", action, 422, fullyRefunded, existing));
+            for (String issue : new String[] {
+                "REFUND_AMOUNT_EXCEEDED",
+                "MAX_CAPTURE_AMOUNT_EXCEEDED",
+                "PREVIOUSLY_CAPTURED",
+                "AUTHORIZATION_EXPIRED",
+                "TRANSACTION_DISPUTED"
+            }) {
+                all.add(Arguments.of("paypal", action, 422, paypalIssue(issue), existing));
+            }
+            for (String issue : new String[] {"CAPTURE_FULLY_REFUNDED", "REFUND_TIME_LIMIT_EXCEEDED"}) {
+                all.add(Arguments.of("paypal", action, 422, paypalIssue(issue), false));
+            }
         }
         return all.build();
     }

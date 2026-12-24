@@ -146,12 +146,18 @@ public enum PaymentsAction {
             Set.of("INSTRUMENT_DECLINED", "TRANSACTION_REFUSED", "PAYER_CANNOT_PAY");
 
     /**
-     * PayPal's documented issues of a 422 on a capture, a cancel (void) or a refund of an existing payment that mean
-     * "this payment cannot take that operation": the payment is already refunded, the amount exceeds what is left, the
-     * refund window is over. Others (for example DUPLICATE_INVOICE_ID or ORDER_NOT_APPROVED) are incidents.
+     * The 422 issues that PayPal's Payments v2 OpenAPI document lists for a capture, a refund or an authorization
+     * (https://github.com/paypal/paypal-rest-api-specifications, openapi/payments_payment_v2.json): the refund exceeds
+     * what is left, the capture exceeds the maximum, the authorization was captured before or has expired, the
+     * transaction is disputed. They mean "this payment cannot take that operation". Any other issue (for example
+     * DUPLICATE_INVOICE_ID or ORDER_NOT_APPROVED) is an incident.
      */
-    private static final Set<String> PAYPAL_BUSINESS =
-            Set.of("REFUND_AMOUNT_EXCEEDED", "CAPTURE_FULLY_REFUNDED", "REFUND_TIME_LIMIT_EXCEEDED");
+    private static final Set<String> PAYPAL_BUSINESS = Set.of(
+            "REFUND_AMOUNT_EXCEEDED",
+            "MAX_CAPTURE_AMOUNT_EXCEEDED",
+            "PREVIOUSLY_CAPTURED",
+            "AUTHORIZATION_EXPIRED",
+            "TRANSACTION_DISPUTED");
 
     /**
      * Whether the answer says that the provider refuses this operation on this payment. 402 always. 404 and a Mollie
