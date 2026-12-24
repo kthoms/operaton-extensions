@@ -114,7 +114,7 @@ class StringVariableLimitEngineTest {
                                         null,
                                         null,
                                         null,
-                                        null,
+                                        "host@example.com",
                                         null,
                                         null,
                                         null,
@@ -138,6 +138,7 @@ class StringVariableLimitEngineTest {
                                 .putValue("operation", "CREATE_EVENT")
                                 .putValue("summary", "Long")
                                 .putValue("start", "2026-03-02")
+                                .putValue("organizer", "host@example.com")
                                 .putValue("includeText", true));
         return instance.getId();
     }
@@ -193,6 +194,7 @@ class StringVariableLimitEngineTest {
                                         .putValue("operation", "CREATE_EVENT")
                                         .putValue("summary", "Long")
                                         .putValue("start", "2026-03-02")
+                                        .putValue("organizer", "host@example.com")
                                         .putValue("includeText", true)))
                 .hasStackTraceContaining("Cannot store a text of 2001 characters (more than 2000")
                 .hasStackTraceContaining("operaton-spin-dataformat-json-jackson");

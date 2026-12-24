@@ -61,7 +61,8 @@ class MeetingSchedulingIT {
 
     @DynamicPropertySource
     static void ical(DynamicPropertyRegistry registry) {
-        registry.add("operaton.extensions.connector.ical.allowed-hosts", () -> "127.0.0.1");
+        // the WireMock server is plain HTTP on loopback with a dynamic port: the only place that switches HTTP on
+        registry.add("operaton.extensions.connector.ical.allowed-hosts", () -> "127.0.0.1:" + CALENDAR.port());
         registry.add("operaton.extensions.connector.ical.allow-insecure-http", () -> "true");
     }
 

@@ -11,19 +11,71 @@ import java.util.Locale;
 
 /**
  * The allow-list for every host a download may call (SSRF guard). A pattern is an exact host name or {@code *.suffix},
- * which matches any host name under that suffix but not the suffix itself. Plain {@code http} is accepted only when
+ * which matches any host name under that suffix but not the suffix itself (the suffix needs two labels: {@code *.com}
+ * is refused), each with an optional {@code :port}. Without a port a pattern allows only the default port of the
+ * scheme (443 for https, 80 for http); with a port, only that port. Plain {@code http} is accepted only when
  * explicitly allowed. Adapted from the host policy of the DocuSign connector of this repository. Immutable and
  * thread-safe.
  */
 final class HostPolicy {
 
-    private final List<String> patterns;
+    private final List<Pattern> patterns;
     private final boolean allowInsecureHttp;
 
-    /** @param patterns the validated, lower-case patterns of {@link Settings#allowedHosts()} */
+    /** One validated entry of the allow-list. */
+    record Pattern(boolean wildcard, String host, Integer port) {}
+
+    /** @param patterns the lower-case patterns of {@link Settings#allowedHosts()}, validated here */
     HostPolicy(List<String> patterns, boolean allowInsecureHttp) {
-        this.patterns = List.copyOf(patterns);
+        this.patterns = patterns.stream().map(HostPolicy::parsePattern).toList();
         this.allowInsecureHttp = allowInsecureHttp;
+    }
+
+    /**
+     * Parses and validates one allow-list entry: {@code host}, {@code host:port}, {@code *.suffix} or
+     * {@code *.suffix:port}.
+     *
+     * @throws IcalOperationException for a scheme, a path, a wildcard elsewhere, a suffix with fewer than two labels
+     *     or a port outside 1 to 65535
+     */
+    static Pattern parsePattern(String pattern) {
+        String printable = pattern.chars().anyMatch(Character::isISOControl) ? "<control characters>" : pattern;
+        String hostPart = pattern;
+        Integer port = null;
+        int colon = pattern.indexOf(':');
+        if (colon >= 0) {
+            hostPart = pattern.substring(0, colon);
+            String portText = pattern.substring(colon + 1);
+            if (portText.isEmpty() || portText.length() > 5 || !portText.chars().allMatch(c -> c >= '0' && c <= '9')) {
+                throw invalid(printable);
+            }
+            port = Integer.parseInt(portText);
+            if (port < 1 || port > 65535) {
+                throw new IcalOperationException(
+                        "allowedHosts entry '%s' has a port outside 1 to 65535".formatted(printable));
+            }
+        }
+        boolean wildcard = hostPart.startsWith("*.");
+        String host = wildcard ? hostPart.substring(2) : hostPart;
+        if (host.isEmpty()
+                || host.contains("*")
+                || host.contains("/")
+                || host.contains(":")
+                || host.chars().anyMatch(c -> Character.isWhitespace(c) || Character.isISOControl(c))) {
+            throw invalid(printable);
+        }
+        if (wildcard && host.indexOf('.') <= 0) {
+            throw new IcalOperationException(
+                    "allowedHosts entry '%s' is too broad: '*.suffix' needs a suffix of at least two labels such as '*.example.com'"
+                            .formatted(printable));
+        }
+        return new Pattern(wildcard, host, port);
+    }
+
+    private static IcalOperationException invalid(String printable) {
+        return new IcalOperationException(
+                "allowedHosts entry '%s' is neither a host name nor '*.suffix', each with an optional ':port' (no scheme or path)"
+                        .formatted(printable));
     }
 
     /**
@@ -66,23 +118,52 @@ final class HostPolicy {
             throw new IcalOperationException(
                     "The host '%s' is not in allowedHosts".formatted(host == null ? "none" : clean(host)));
         }
+        int port = effectivePort(uri);
+        if (!isAllowed(host, port, scheme)) {
+            throw new IcalOperationException(
+                    "The port %d of the host '%s' is not in allowedHosts (without a port only %d is allowed; list 'host:port' for another)"
+                            .formatted(port, clean(host), defaultPort(scheme)));
+        }
         return uri;
     }
 
-    /** Whether {@code host} matches a pattern. */
-    boolean isAllowed(String host) {
+    /** The port of the URI, or the default of its scheme. */
+    static int effectivePort(URI uri) {
+        return uri.getPort() >= 0 ? uri.getPort() : defaultPort(uri.getScheme().toLowerCase(Locale.ROOT));
+    }
+
+    private static int defaultPort(String scheme) {
+        return scheme.equals("http") ? 80 : 443;
+    }
+
+    /** Whether {@code host} on {@code port} with {@code scheme} matches a pattern, with the port rule. */
+    boolean isAllowed(String host, int port, String scheme) {
         String h = host.toLowerCase(Locale.ROOT);
-        for (String pattern : patterns) {
-            if (pattern.startsWith("*.")) {
-                String suffix = pattern.substring(1);
-                if (h.length() > suffix.length() && h.endsWith(suffix)) {
-                    return true;
-                }
-            } else if (h.equals(pattern)) {
+        for (Pattern pattern : patterns) {
+            if (matches(pattern, h) && port == (pattern.port() == null ? defaultPort(scheme) : pattern.port())) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** Whether {@code host} matches a pattern, whatever the port. */
+    boolean isAllowed(String host) {
+        String h = host.toLowerCase(Locale.ROOT);
+        for (Pattern pattern : patterns) {
+            if (matches(pattern, h)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean matches(Pattern pattern, String lowerHost) {
+        if (pattern.wildcard()) {
+            String suffix = "." + pattern.host();
+            return lowerHost.length() > suffix.length() && lowerHost.endsWith(suffix);
+        }
+        return lowerHost.equals(pattern.host());
     }
 
     /** A host for a message: cut and without control characters. */

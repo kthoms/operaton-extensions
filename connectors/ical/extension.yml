@@ -4,7 +4,7 @@
 id: ical
 kind: connector
 title: "iCalendar connector"
-shortDescription: "Create and parse iCalendar (RFC 5545) events and invitations, expand recurrences, compute free and busy times and fetch calendars from URLs in BPMN processes."
+shortDescription: "Create and parse iCalendar (RFC 5545) events and invitations, expand recurrences, compute free and busy times and fetch calendars from URLs or CalDAV servers in BPMN processes."
 icon: "🔌"
 buildSystem: maven
 compatibility: [2.0, 2.1, 2.2]

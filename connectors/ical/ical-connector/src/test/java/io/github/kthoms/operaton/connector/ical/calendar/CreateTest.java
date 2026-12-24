@@ -31,7 +31,11 @@ class CreateTest {
     private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
 
     private static CreateRequest timed(
-            String method, String uid, Integer sequence, List<AttendeeInput> attendees, String organizer) {
+            String method, String uid, Integer sequence, List<AttendeeInput> attendees, String organizerOrNull) {
+        // a published event has an ORGANIZER (RFC 5546, section 3.2.1)
+        String organizer = organizerOrNull == null && (method == null || method.equalsIgnoreCase("PUBLISH"))
+                ? "host@example.com"
+                : organizerOrNull;
         return new CreateRequest(
                 "Kick-off, phase 2; \"quoted\"",
                 LocalDateTime.of(2026, 3, 2, 9, 0),
@@ -64,7 +68,7 @@ class CreateTest {
                 null,
                 null,
                 null,
-                null,
+                "host@example.com",
                 null,
                 null,
                 null,
@@ -301,7 +305,7 @@ class CreateTest {
                 null,
                 null,
                 null,
-                null,
+                "host@example.com",
                 null,
                 null,
                 "FREQ=DAILY;COUNT=5",
@@ -337,7 +341,7 @@ class CreateTest {
                 null,
                 null,
                 null,
-                null,
+                "host@example.com",
                 null,
                 null,
                 null,
@@ -354,7 +358,7 @@ class CreateTest {
                 null,
                 null,
                 null,
-                null,
+                "host@example.com",
                 null,
                 null,
                 "FREQ=SOMETIMES",
@@ -379,7 +383,7 @@ class CreateTest {
                 null,
                 null,
                 null,
-                null,
+                "host@example.com",
                 null,
                 null,
                 null,
@@ -396,7 +400,7 @@ class CreateTest {
                 null,
                 null,
                 null,
-                null,
+                "host@example.com",
                 null,
                 null,
                 null,
@@ -413,7 +417,7 @@ class CreateTest {
                 null,
                 null,
                 null,
-                null,
+                "host@example.com",
                 null,
                 null,
                 null,
@@ -430,7 +434,7 @@ class CreateTest {
                 null,
                 null,
                 null,
-                null,
+                "host@example.com",
                 null,
                 null,
                 null,
@@ -494,5 +498,144 @@ class CreateTest {
 
         assertThatThrownBy(() -> tiny.create(timed(null, "u@x", 0, null, null)))
                 .hasMessageContaining("larger than the limit of 200 bytes (maxDocumentBytes)");
+    }
+
+    @Test
+    void anAddressWithControlCharactersOrCharactersInvalidInAMailtoUriIsRefusedWithoutEchoingIt() {
+        for (String address : List.of(
+                "a\u0001b@example.com",
+                "a|b@example.com",
+                "a{b@example.com",
+                "a^b@example.com",
+                "a`b@example.com",
+                "a%zzb@example.com",
+                "al@example.com?cc=evil@example.com",
+                "al@exa mple.com",
+                "al@exämple.com",
+                "al@example.com#x",
+                "al@-example.com",
+                "al@example..com",
+                "@example.com",
+                "al@")) {
+            CreateRequest attendee = timed(
+                    "REQUEST", "u@x", 0, List.of(new AttendeeInput(address, null, null, null)), "bob@example.com");
+            CreateRequest organizer =
+                    timed("REQUEST", "u@x", 0, List.of(new AttendeeInput("al@example.com", null, null, null)), address);
+
+            for (CreateRequest request : List.of(attendee, organizer)) {
+                assertThatThrownBy(() -> SERVICE.create(request))
+                        .as(address)
+                        .isInstanceOf(IcalOperationException.class)
+                        .hasMessageContaining("not an e-mail address")
+                        .satisfies(e -> assertThat(org.apache.commons.lang3.exception.ExceptionUtils.getStackTrace(e))
+                                .doesNotContain("a|b")
+                                .doesNotContain("evil@example.com")
+                                .doesNotContain("exa mple"));
+            }
+        }
+        assertThatThrownBy(() -> SERVICE.create(timed(
+                        "REQUEST",
+                        "u@x",
+                        0,
+                        List.of(new AttendeeInput("a|b@example.com", null, null, null)),
+                        "bob@example.com")))
+                .isInstanceOf(IcalOperationException.class)
+                .isNotInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void ordinaryAddressesStillPass() {
+        String ics = text(SERVICE.create(timed(
+                "REQUEST",
+                "u@x",
+                0,
+                List.of(
+                        new AttendeeInput("first.last+tag@sub.example.com", null, null, null),
+                        new AttendeeInput("o'brien_1@example-corp.de", null, null, null)),
+                "bob@example.com")));
+
+        assertThat(ics).contains("mailto:first.last+tag@sub.example.com").contains("mailto:o'brien_1@example-corp.de");
+    }
+
+    @Test
+    void aBlankUidIsRefusedAndAMissingOneIsGenerated() {
+        for (String blank : List.of("", " ", "\t")) {
+            assertThatThrownBy(() -> SERVICE.create(timed(null, blank, 0, null, null)))
+                    .as("uid '%s'", blank)
+                    .isInstanceOf(IcalOperationException.class)
+                    .hasMessageContaining("'uid' must not be blank");
+        }
+        IcalService.Document generated = SERVICE.create(timed(null, null, 0, null, null));
+
+        assertThat(generated.uid()).endsWith("@operaton").hasSizeGreaterThan("@operaton".length());
+        assertThat(text(generated)).contains("UID:" + generated.uid());
+    }
+
+    @Test
+    void aPublishedEventNeedsAnOrganizer() {
+        CreateRequest withoutOrganizer = new CreateRequest(
+                "Open day",
+                LocalDate.of(2026, 3, 5),
+                null,
+                null,
+                null,
+                null,
+                null,
+                "u@x",
+                null,
+                null,
+                "PUBLISH",
+                null,
+                null,
+                null,
+                null,
+                null);
+        CreateRequest implicitMethod = new CreateRequest(
+                "Open day",
+                LocalDate.of(2026, 3, 5),
+                null,
+                null,
+                null,
+                null,
+                null,
+                "u@x",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null);
+
+        assertThatThrownBy(() -> SERVICE.create(withoutOrganizer))
+                .hasMessageContaining("PUBLISH needs the parameter 'organizer'")
+                .hasMessageContaining("RFC 5546");
+        assertThatThrownBy(() -> SERVICE.create(implicitMethod))
+                .hasMessageContaining("PUBLISH needs the parameter 'organizer'");
+        assertThat(text(SERVICE.create(timed(null, "u@x", 0, null, "bob@example.com"))))
+                .contains("METHOD:PUBLISH")
+                .contains("ORGANIZER;CN=Bob Boss:mailto:bob@example.com");
+    }
+
+    @Test
+    void namesWithSemicolonCommaOrColonAreQuotedAndReadBackUnchanged() {
+        for (String name : List.of("Boss, Bob; Dr.", "Al: the \"first\"".replace("\"", "'"), "a;b", "a,b", "a:b")) {
+            String ics = text(SERVICE.create(timed(
+                    "REQUEST",
+                    "u@x",
+                    0,
+                    List.of(new AttendeeInput("al@example.com", name, null, null)),
+                    "bob@example.com")));
+
+            assertThat(ics).as(name).contains("CN=\"" + name + "\"");
+            assertThat(SERVICE.parse(ics.getBytes(StandardCharsets.UTF_8), ZoneOffset.UTC)
+                            .events()
+                            .get(0))
+                    .as(name)
+                    .extracting(e -> ((List<?>) e.get("attendees")).get(0))
+                    .extracting(a -> ((Map<?, ?>) a).get("name"))
+                    .isEqualTo(name);
+        }
     }
 }

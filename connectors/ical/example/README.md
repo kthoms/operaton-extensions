@@ -24,11 +24,11 @@ From the extension's root, which has its own Maven Wrapper. The compose file sta
 cd connectors/ical
 docker compose -f example/compose.yaml up -d --wait
 ./mvnw install -Dmaven.test.skip
-./mvnw -pl example spring-boot:run
+ICAL_ALLOW_INSECURE_HTTP=true ./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080/operaton/app/ (demo / demo)
 ```
 
-The calendar server of the stand-in speaks plain HTTP on localhost, so `application.yaml` allows exactly that by default (`allowed-hosts: localhost`, `allow-insecure-http: true`, overridable with `ICAL_ALLOWED_HOSTS` and `ICAL_ALLOW_INSECURE_HTTP`); with the flag on, the connector logs a warning at startup. **To use a real calendar**, set `ICAL_ALLOWED_HOSTS` to its host (for example `calendar.example.com`) and `ICAL_ALLOW_INSECURE_HTTP=false`, and start the process with the https address (or `webcal://` address) as `calendarUrl`. A calendar address that is secret by itself is a credential: do not commit it.
+The calendar server of the stand-in speaks plain HTTP on `localhost:8089`, and the connector refuses plain HTTP unless it is allowed. That is why the run command above sets `ICAL_ALLOW_INSECURE_HTTP=true`, and why the integration test sets `allow-insecure-http=true` for its WireMock on loopback: those two are the only places that switch it on. `application.yaml` itself defaults to `allow-insecure-http: false` and `allowed-hosts: localhost:8089` (an entry without a port allows only the default port of the scheme, so the stand-in's port is listed). With the flag on, the connector logs a warning at startup. **To use a real calendar**, leave `ICAL_ALLOW_INSECURE_HTTP` unset, set `ICAL_ALLOWED_HOSTS` to its host (for example `calendar.example.com`; `calendar.example.com:8443` for another port) and start the process with the https address (or `webcal://` address) as `calendarUrl`. A calendar address that is secret by itself is a credential: do not commit it; for one that needs a login or a token use a named calendar source (see the connector's README) instead of putting the secret into the URL.
 
 If port 8080 or 5432 is taken, set `SERVER_PORT` and `SPRING_DATASOURCE_URL` (with the compose port mapping changed to match) before `spring-boot:run` and use that port in the URLs below.
 
@@ -54,8 +54,8 @@ The stand-in calendar (all times Europe/Berlin): a daily stand-up 09:30-09:45 on
 ## How it works
 
 - `src/main/resources/bpmn/meeting-scheduling.bpmn`: the model; both connector calls are configured by input parameters.
-- `src/main/resources/application.yaml`: the connector's configuration (`allowed-hosts`, `allow-insecure-http`).
-- `wiremock/`: the canned team calendar and its mapping, served by `compose.yaml` and by the integration test.
+- `src/main/resources/application.yaml`: the connector's configuration (`allowed-hosts`, `allow-insecure-http`, off unless set).
+- `wiremock/`: the canned team calendar and its mapping, served by `compose.yaml` and by the integration test. `team.ics` is stored with LF line ends (git normalises text files); the connector reads LF and CRLF alike.
 - `IcalApplication`: the plain Spring Boot application; the starter registers the plugin.
 - `MeetingSchedulingIT`: the process end to end (below).
 

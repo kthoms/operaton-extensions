@@ -4,12 +4,16 @@
  */
 package io.github.kthoms.operaton.connector.ical;
 
+import io.github.kthoms.operaton.connector.ical.calendar.CalendarSource;
+import io.github.kthoms.operaton.connector.ical.calendar.CalendarSources;
+import io.github.kthoms.operaton.connector.ical.calendar.IcalOperationException;
 import io.github.kthoms.operaton.connector.ical.calendar.IcalService;
 import io.github.kthoms.operaton.connector.ical.calendar.Settings;
 import io.github.kthoms.operaton.connector.ical.connector.IcalConnector;
 import io.github.kthoms.operaton.connector.ical.connector.IcalDelegate;
 import io.github.kthoms.operaton.connector.ical.internal.ConnectSupport;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -39,7 +43,9 @@ import org.slf4j.LoggerFactory;
  * configuration is validated when the service is first requested, which {@code preInit} does: an invalid value stops
  * the engine from starting. The configuration is frozen from then on: a setter called after the service was created
  * throws an {@link IllegalStateException}. Thread-safe after configuration. The plugin holds no resource that needs
- * closing: the HTTP client of the downloads has no threads of its own beyond the JDK's daemon threads.
+ * closing: the HTTP client of the downloads has no threads of its own beyond the JDK's daemon threads. Named calendar
+ * sources (URL and optional Basic or Bearer credentials) are configured with {@link #addCalendarSource} or
+ * {@link #setCalendarSources}; the credentials are kept in memory, hidden in {@code toString()} and never logged.
  */
 public class IcalConnectorPlugin extends AbstractProcessEnginePlugin {
 
@@ -58,6 +64,7 @@ public class IcalConnectorPlugin extends AbstractProcessEnginePlugin {
     private boolean allowInsecureHttp;
     private int stringVariableLimit = Settings.defaults().stringVariableLimit();
     private String prodId = Settings.DEFAULT_PROD_ID;
+    private final List<CalendarSource> calendarSources = new ArrayList<>();
     private boolean registerDelegateBean = true;
 
     private IcalService service;
@@ -120,6 +127,35 @@ public class IcalConnectorPlugin extends AbstractProcessEnginePlugin {
     }
 
     /**
+     * Adds a named calendar source: the URL of a calendar or a CalDAV collection and the credentials to send there.
+     * The URL must be on the allowed hosts. A process names the source in its {@code source} parameter; the URL and
+     * the secret are never taken from process data and never logged.
+     *
+     * @throws IcalOperationException when a source of that name exists
+     */
+    public synchronized void addCalendarSource(CalendarSource source) {
+        checkNotFrozen();
+        for (CalendarSource existing : calendarSources) {
+            if (existing.name().equals(source.name())) {
+                throw new IcalOperationException(
+                        "The calendar source '%s' is configured twice".formatted(source.name()));
+            }
+        }
+        calendarSources.add(source);
+    }
+
+    /**
+     * Calendar sources as text, for XML configuration: lines of the properties format
+     * {@code <name>.url}, {@code <name>.auth} ({@code none}, {@code basic} or {@code bearer}),
+     * {@code <name>.username}, {@code <name>.password} and {@code <name>.token}. See {@link CalendarSources}. Adds to
+     * the sources already added.
+     */
+    public synchronized void setCalendarSources(String calendarSources) {
+        checkNotFrozen();
+        CalendarSources.parse(calendarSources).forEach(this::addCalendarSource);
+    }
+
+    /**
      * The longest text the delegate stores as a string variable; longer text becomes a JSON object value (needs Spin
      * JSON). Default 2000, 1 to 4000.
      */
@@ -162,7 +198,8 @@ public class IcalConnectorPlugin extends AbstractProcessEnginePlugin {
                     allowedHosts,
                     allowInsecureHttp,
                     stringVariableLimit,
-                    prodId));
+                    prodId,
+                    List.copyOf(calendarSources)));
             if (allowInsecureHttp) {
                 LOG.warn(
                         "The iCalendar connector accepts http URLs (allowInsecureHttp): calendars are downloaded unencrypted");

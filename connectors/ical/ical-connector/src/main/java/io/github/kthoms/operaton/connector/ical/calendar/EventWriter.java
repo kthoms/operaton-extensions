@@ -7,6 +7,7 @@ package io.github.kthoms.operaton.connector.ical.calendar;
 import io.github.kthoms.operaton.connector.ical.calendar.IcalService.AttendeeInput;
 import io.github.kthoms.operaton.connector.ical.calendar.IcalService.CreateRequest;
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
@@ -57,7 +58,15 @@ import net.fortuna.ical4j.validate.ValidationException;
  */
 final class EventWriter {
 
-    static final Pattern EMAIL = Pattern.compile("[^\\s@<>\"(),:;\\\\\\[\\]]+@[^\\s@<>\"(),:;\\\\\\[\\]]+");
+    /**
+     * An address that is valid inside a {@code mailto:} URI as it is written: ASCII letters, digits and
+     * {@code . _ ~ ! $ ' * + = & -} in the local part (no {@code ? % # / | { } ^} or backtick: a {@code ?} would add
+     * header fields to the mailto URI, the others are not legal in a URI), and a dotted host name with ASCII labels
+     * (an international name is written in punycode).
+     */
+    static final Pattern EMAIL = Pattern.compile(
+            "[A-Za-z0-9._~!$'*+=&-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*");
+
     private static final int MAX_UID_LENGTH = 255;
 
     private EventWriter() {}
@@ -75,7 +84,10 @@ final class EventWriter {
             }
             uid = UUID.randomUUID() + "@operaton";
         } else {
-            requireText("uid", uid, MAX_UID_LENGTH, false);
+            if (uid.isBlank()) {
+                throw new IcalOperationException("Parameter 'uid' must not be blank: leave it out for a generated UID");
+            }
+            requireText("uid", uid, MAX_UID_LENGTH, true);
         }
         if (method.equals(Method.VALUE_CANCEL) && request.sequence() == null) {
             throw new IcalOperationException(
@@ -90,6 +102,10 @@ final class EventWriter {
         optionalText("description", request.description(), 20_000);
         boolean invitation = !method.equals(Method.VALUE_PUBLISH);
         List<AttendeeInput> attendees = request.attendees();
+        if (!invitation && request.organizer() == null) {
+            throw new IcalOperationException(
+                    "The method PUBLISH needs the parameter 'organizer' (RFC 5546, section 3.2.1: a published event has an ORGANIZER)");
+        }
         if (invitation && (request.organizer() == null || attendees.isEmpty())) {
             throw new IcalOperationException(
                     "The method %s needs the parameters 'organizer' and 'attendees' (at least one)".formatted(method));
@@ -203,11 +219,24 @@ final class EventWriter {
         if (address.regionMatches(true, 0, "mailto:", 0, 7)) {
             address = address.substring(7);
         }
-        if (!EMAIL.matcher(address).matches()) {
-            throw new IcalOperationException(
-                    "An organizer or attendee address is not an e-mail address such as alice@example.com");
+        if (address.length() > 254
+                || address.chars().anyMatch(Character::isISOControl)
+                || !EMAIL.matcher(address).matches()) {
+            throw badAddress(null);
         }
-        return URI.create("mailto:" + address);
+        try {
+            return new URI("mailto:" + address);
+        } catch (URISyntaxException | IllegalArgumentException e) {
+            // the message of the exception quotes the address
+            throw badAddress(e);
+        }
+    }
+
+    private static IcalOperationException badAddress(Exception cause) {
+        String message = "An organizer or attendee address is not an e-mail address such as alice@example.com";
+        return cause == null
+                ? new IcalOperationException(message)
+                : new IcalOperationException(message, new IcalOperationException.LibraryFailure(cause));
     }
 
     private static String name(String parameter, String value) {

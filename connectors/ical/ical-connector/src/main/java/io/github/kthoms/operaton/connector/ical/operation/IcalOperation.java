@@ -18,8 +18,10 @@ public enum IcalOperation {
     EXPAND,
     /** Calculates the busy and the free times of a time window from an iCalendar file. */
     FREE_BUSY,
-    /** Downloads an iCalendar file from an allowed host. */
-    FETCH;
+    /** Downloads an iCalendar file from an allowed host, or from a configured calendar source with its credentials. */
+    FETCH,
+    /** Queries a configured CalDAV collection with a calendar-query REPORT for the events of a time window. */
+    CALDAV_REPORT;
 
     /**
      * Parses an operation name, case-insensitively.

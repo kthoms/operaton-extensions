@@ -27,3 +27,13 @@ Ported files (original header kept, "Ported from" line added):
 - ical-connector/src/main/java/io/github/kthoms/operaton/connector/ical/internal/LongText.java
   (from AgentResponseImpl via connectors/ai-llm internal/LongText.java: texts over the string-variable-limit
   stored as JSON object values)
+
+Libraries this extension depends on (none of them is copied into this repository; the artifact declares them as
+Maven dependencies, resolved from Maven Central), by license, as declared in their POMs:
+
+- BSD 3-Clause: iCal4j 4.5.2 (org.mnode.ical4j:ical4j, "iCal4j - License", Copyright (c) Ben Fortuna and the iCal4j
+  contributors; https://github.com/ical4j/ical4j/blob/master/LICENSE.txt), which parses and writes the calendars;
+  ThreeTen-Extra 1.8.0 (Copyright (c) Stephen Colebourne and Michael Nascimento Santos).
+- Apache License 2.0: Apache Commons Lang 3.18.0, Apache Commons Codec 1.17.0.
+- MIT: SLF4J API (provided by the host application).
+- Test scope only (not part of the artifact's runtime): WireMock (Apache License 2.0), JUnit, AssertJ.

@@ -14,6 +14,7 @@
           <operaton:inputParameter name="summary">Long</operaton:inputParameter>
           <operaton:inputParameter name="start">2026-03-02</operaton:inputParameter>
           <operaton:inputParameter name="description">${description}</operaton:inputParameter>
+          <operaton:inputParameter name="organizer">host@example.com</operaton:inputParameter>
           <operaton:inputParameter name="includeText">true</operaton:inputParameter>
           <operaton:outputParameter name="typedText">${execution.getVariableLocalTyped('icalText')}</operaton:outputParameter>
         </operaton:inputOutput>

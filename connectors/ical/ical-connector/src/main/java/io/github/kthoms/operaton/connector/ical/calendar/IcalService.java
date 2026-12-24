@@ -42,6 +42,7 @@ public final class IcalService {
     /** For tests: with the clock that supplies DTSTAMP. */
     public IcalService(Settings settings, Clock clock) {
         this.settings = Objects.requireNonNull(settings, "settings");
+        TimeZoneUpdates.requireOff();
         this.clock = Objects.requireNonNull(clock, "clock");
         this.fetcher = new CalendarFetcher(settings);
     }
@@ -184,6 +185,42 @@ public final class IcalService {
      */
     public byte[] fetch(String url) {
         return fetcher.fetch(url);
+    }
+
+    /**
+     * Downloads the calendar of a configured source ({@link Settings#calendarSources()}), with its credentials.
+     *
+     * @throws IcalOperationException for an unknown source, or as {@link #fetch(String)}
+     */
+    public byte[] fetchSource(String sourceName) {
+        return fetcher.fetch(settings.calendarSource(sourceName));
+    }
+
+    /**
+     * Queries the CalDAV collection of a configured source with a calendar-query REPORT (RFC 4791, section 7.8) for
+     * the events that overlap {@code [from, to)} and reads the calendar data of the answer. The events are those the
+     * server returns, recurring events once (not expanded): the server applies the time range.
+     *
+     * @param zone renders times and reads times without a zone
+     * @throws IcalOperationException for an unknown source, an empty or too long window, a host that is not
+     *     allowed, a failed request or an answer that is not a multistatus of calendars
+     */
+    public ParseResult report(String sourceName, Instant from, Instant to, ZoneId zone) {
+        checkWindow(from, to);
+        CalendarSource source = settings.calendarSource(sourceName);
+        List<byte[]> calendars = CalDav.calendarData(fetcher.report(source, from, to), settings.maxEvents());
+        List<Map<String, Object>> events = new ArrayList<>();
+        for (byte[] calendar : calendars) {
+            Parsed parsed = CalendarReader.read(calendar, settings.maxEvents());
+            for (CalendarReader.Event event : parsed.events()) {
+                if (events.size() >= settings.maxEvents()) {
+                    throw new IcalOperationException(
+                            "The CalDAV answer has more than %d events (maxEvents)".formatted(settings.maxEvents()));
+                }
+                events.add(CalendarReader.toMap(event, zone));
+            }
+        }
+        return new ParseResult(events, null);
     }
 
     /** The text of a calendar for a parameter that carries text: UTF-8 bytes, limited by {@code maxDocumentBytes}. */

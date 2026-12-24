@@ -4,16 +4,24 @@
  */
 package io.github.kthoms.operaton.connector.ical.connector;
 
+import io.github.kthoms.operaton.connector.ical.calendar.IcalOperationException;
 import io.github.kthoms.operaton.connector.ical.calendar.IcalService;
 import io.github.kthoms.operaton.connector.ical.internal.LongText;
 import io.github.kthoms.operaton.connector.ical.operation.IcalAction;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.impl.context.Context;
+import org.operaton.bpm.model.bpmn.instance.ExtensionElements;
+import org.operaton.bpm.model.bpmn.instance.FlowElement;
+import org.operaton.bpm.model.bpmn.instance.operaton.OperatonInputOutput;
+import org.operaton.bpm.model.bpmn.instance.operaton.OperatonInputParameter;
 
 /**
  * Service task delegate that runs an iCalendar operation; the alternative to the {@code ical} connector with the same
@@ -38,10 +46,32 @@ import org.operaton.bpm.engine.impl.context.Context;
  * out. A text longer than the plugin's {@code stringVariableLimit} (default 2000; a string variable is stored in at
  * most 2000 characters on Oracle and 4000 on the other databases) is stored as a JSON object value that reads back
  * as the same {@code String} (needs Spin JSON in the engine; without it the call fails with an explanation instead of
- * a database error at flush time). See {@link IcalAction} for the parameters. Thread-safe: immutable apart from the
+ * a database error at flush time). See {@link IcalAction} for the parameters.
+ *
+ * <p>Only the parameter names of {@link IcalAction#PARAMETERS} are read, and only from the local variables the
+ * service task declares as input parameters: a local variable that has such a name but is not declared (left over from
+ * an earlier step in the same scope, for example {@code from} or {@code status}) fails the task, because it would
+ * silently change the result. A local variable named like a credential ({@code password}, {@code token},
+ * {@code secret}, {@code apiKey}, {@code authorization}, {@code username}, compared case-insensitively) fails the task
+ * with the message the connector gives for an unknown parameter: credentials come from the configured calendar
+ * sources, never from process data. Any other local variable is ignored. Thread-safe: immutable apart from the
  * thread-safe service.
  */
 public class IcalDelegate implements JavaDelegate {
+
+    /** Names that look like credentials, lower case: configuration, never call input. */
+    private static final Set<String> CREDENTIAL_NAMES = Set.of(
+            "password",
+            "passwd",
+            "secret",
+            "token",
+            "accesstoken",
+            "bearertoken",
+            "apikey",
+            "api_key",
+            "authorization",
+            "username",
+            "credentials");
 
     private final IcalService service;
 
@@ -52,11 +82,26 @@ public class IcalDelegate implements JavaDelegate {
 
     @Override
     public void execute(DelegateExecution execution) {
+        Map<String, Object> locals = execution.getVariablesLocal();
+        for (String name : locals.keySet()) {
+            if (CREDENTIAL_NAMES.contains(name.toLowerCase(Locale.ROOT))) {
+                throw new IcalOperationException(
+                        "Unknown parameter '%s' for the ical delegate: credentials are configured in the calendar sources (calendarSources), never passed as call input"
+                                .formatted(name));
+            }
+        }
+        Set<String> declared = declaredInputs(execution);
         Map<String, Object> parameters = new HashMap<>();
         for (String name : IcalAction.PARAMETERS) {
-            if (execution.hasVariableLocal(name)) {
-                parameters.put(name, execution.getVariableLocal(name));
+            if (!locals.containsKey(name)) {
+                continue;
             }
+            if (declared != null && !declared.contains(name)) {
+                throw new IcalOperationException(
+                        "The local variable '%s' has the name of a parameter of the ical delegate but the service task does not declare it as an input parameter: remove the variable or declare the input"
+                                .formatted(name));
+            }
+            parameters.put(name, locals.get(name));
         }
         Map<String, Object> outputs = IcalAction.execute(service, parameters, execution);
         ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
@@ -64,5 +109,33 @@ public class IcalDelegate implements JavaDelegate {
         outputs.forEach((name, value) -> execution.setVariableLocal(
                 "ical" + Character.toUpperCase(name.charAt(0)) + name.substring(1),
                 LongText.value(value, limit, configuration)));
+    }
+
+    /**
+     * The names of the input parameters the activity declares, or {@code null} when the activity has no
+     * {@code inputOutput} element or the execution is not at a BPMN element (then every parameter-named local
+     * variable counts).
+     */
+    private static Set<String> declaredInputs(DelegateExecution execution) {
+        FlowElement element = execution.getBpmnModelElementInstance();
+        if (element == null) {
+            return null;
+        }
+        ExtensionElements extensions = element.getExtensionElements();
+        if (extensions == null) {
+            return null;
+        }
+        OperatonInputOutput inputOutput = extensions
+                .getElementsQuery()
+                .filterByType(OperatonInputOutput.class)
+                .singleResult();
+        if (inputOutput == null) {
+            return null;
+        }
+        Set<String> names = new HashSet<>();
+        for (OperatonInputParameter parameter : inputOutput.getOperatonInputParameters()) {
+            names.add(parameter.getOperatonName());
+        }
+        return names;
     }
 }

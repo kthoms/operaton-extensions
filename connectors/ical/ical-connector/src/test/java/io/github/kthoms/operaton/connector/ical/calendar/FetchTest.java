@@ -51,6 +51,11 @@ class FetchTest {
         server.resetAll();
     }
 
+    /** The allow-list entry of the WireMock server: host and its dynamic port. */
+    private static String allowed() {
+        return "127.0.0.1:" + server.port();
+    }
+
     private static String url(String path) {
         return "http://127.0.0.1:" + server.port() + path;
     }
@@ -71,7 +76,7 @@ class FetchTest {
     }
 
     private static IcalService service() {
-        return new IcalService(settings(5 * 1024 * 1024, Duration.ofSeconds(10), List.of("127.0.0.1"), true));
+        return new IcalService(settings(5 * 1024 * 1024, Duration.ofSeconds(10), List.of(allowed()), true));
     }
 
     @Test
@@ -124,8 +129,8 @@ class FetchTest {
     void theBodyLimitHoldsAtTheBoundary() {
         server.stubFor(get(urlEqualTo("/c.ics")).willReturn(aResponse().withBody(ICS)));
         int size = ICS.getBytes(StandardCharsets.UTF_8).length;
-        IcalService exact = new IcalService(settings(size, Duration.ofSeconds(10), List.of("127.0.0.1"), true));
-        IcalService oneShort = new IcalService(settings(size - 1, Duration.ofSeconds(10), List.of("127.0.0.1"), true));
+        IcalService exact = new IcalService(settings(size, Duration.ofSeconds(10), List.of(allowed()), true));
+        IcalService oneShort = new IcalService(settings(size - 1, Duration.ofSeconds(10), List.of(allowed()), true));
 
         assertThat(exact.fetch(url("/c.ics"))).hasSize(size);
         assertThatThrownBy(() -> oneShort.fetch(url("/c.ics")))
@@ -138,7 +143,7 @@ class FetchTest {
         byte[] big = new byte[8 * 1024 * 1024];
         java.util.Arrays.fill(big, (byte) 'x');
         server.stubFor(get(urlEqualTo("/big")).willReturn(aResponse().withBody(big)));
-        IcalService small = new IcalService(settings(1024, Duration.ofSeconds(10), List.of("127.0.0.1"), true));
+        IcalService small = new IcalService(settings(1024, Duration.ofSeconds(10), List.of(allowed()), true));
 
         assertThatThrownBy(() -> small.fetch(url("/big"))).hasMessageContaining("larger than the limit of 1024 bytes");
     }
@@ -154,7 +159,7 @@ class FetchTest {
 
         assertThat(service().fetch(url("/old"))).isNotEmpty();
         assertThatThrownBy(() -> service().fetch(url("/away")))
-                .hasMessageContaining("redirected the calendar download to another host, which is refused")
+                .hasMessageContaining("redirected the calendar download to another host or port, which is refused")
                 .hasMessageNotContaining("evil.example.org")
                 .hasMessageNotContaining("secret=1");
     }
@@ -165,10 +170,11 @@ class FetchTest {
                 .willReturn(aResponse()
                         .withStatus(302)
                         .withHeader("Location", "http://localhost:" + server.port() + "/x")));
-        IcalService both =
-                new IcalService(settings(1 << 20, Duration.ofSeconds(10), List.of("localhost", "127.0.0.1"), true));
+        IcalService both = new IcalService(
+                settings(1 << 20, Duration.ofSeconds(10), List.of("localhost:" + server.port(), allowed()), true));
 
-        assertThatThrownBy(() -> both.fetch(url("/away"))).hasMessageContaining("to another host, which is refused");
+        assertThatThrownBy(() -> both.fetch(url("/away")))
+                .hasMessageContaining("to another host or port, which is refused");
     }
 
     @Test
@@ -191,7 +197,7 @@ class FetchTest {
     void aSlowServerIsCutOffAtTheRequestTimeout() {
         server.stubFor(
                 get(urlEqualTo("/slow")).willReturn(aResponse().withBody(ICS).withFixedDelay(5000)));
-        IcalService quick = new IcalService(settings(1 << 20, Duration.ofSeconds(1), List.of("127.0.0.1"), true));
+        IcalService quick = new IcalService(settings(1 << 20, Duration.ofSeconds(1), List.of(allowed()), true));
 
         long started = System.nanoTime();
         assertThatThrownBy(() -> quick.fetch(url("/slow")))
@@ -204,7 +210,7 @@ class FetchTest {
     void aBodyThatTricklesInIsCutOffAtTheRequestTimeoutToo() {
         server.stubFor(get(urlEqualTo("/dribble"))
                 .willReturn(aResponse().withBody(ICS).withChunkedDribbleDelay(ICS.length() / 4, 6000)));
-        IcalService quick = new IcalService(settings(1 << 20, Duration.ofSeconds(1), List.of("127.0.0.1"), true));
+        IcalService quick = new IcalService(settings(1 << 20, Duration.ofSeconds(1), List.of(allowed()), true));
 
         long started = System.nanoTime();
         assertThatThrownBy(() -> quick.fetch(url("/dribble"))).hasMessageContaining("requestTimeout");
@@ -233,7 +239,7 @@ class FetchTest {
 
     @Test
     void httpIsRefusedUnlessAllowedAndUserInfoAlways() {
-        IcalService strict = new IcalService(settings(1 << 20, Duration.ofSeconds(5), List.of("127.0.0.1"), false));
+        IcalService strict = new IcalService(settings(1 << 20, Duration.ofSeconds(5), List.of(allowed()), false));
 
         assertThatThrownBy(() -> strict.fetch(url("/c.ics"))).hasMessageContaining("must use https (or webcal)");
         assertThatThrownBy(() -> service().fetch("http://bob:hunter2@127.0.0.1:" + server.port() + "/c.ics"))
@@ -288,5 +294,112 @@ class FetchTest {
         assertThat(events).hasSize(1);
         assertThat(events.get(0)).containsEntry("start", "2026-03-02T06:00:00Z");
         assertThat(server.getAllServeEvents()).isEmpty();
+    }
+
+    @Test
+    void anHttpsToHttpRedirectIsRefusedEvenOnAnAllowedHost() {
+        CalendarFetcher fetcher = new CalendarFetcher(settings(
+                1 << 20, Duration.ofSeconds(5), List.of("calendar.example.com", "calendar.example.com:80"), true));
+
+        assertThatThrownBy(() -> fetcher.redirect(
+                        java.net.URI.create("https://calendar.example.com/old.ics"),
+                        "http://calendar.example.com/new.ics?token=s3cr3t",
+                        "calendar.example.com"))
+                .isInstanceOf(IcalOperationException.class)
+                .hasMessageContaining("from https to http, which is refused")
+                .hasMessageNotContaining("s3cr3t");
+        // the same path on https stays allowed
+        assertThat(fetcher.redirect(
+                        java.net.URI.create("https://calendar.example.com/old.ics"),
+                        "/new.ics",
+                        "calendar.example.com"))
+                .hasToString("https://calendar.example.com/new.ics");
+    }
+
+    @Test
+    void aRedirectToAnotherPortOfTheSameHostIsRefusedEvenWhenThePortIsListed() {
+        CalendarFetcher fetcher = new CalendarFetcher(settings(
+                1 << 20, Duration.ofSeconds(5), List.of("calendar.example.com", "calendar.example.com:8443"), false));
+
+        assertThatThrownBy(() -> fetcher.redirect(
+                        java.net.URI.create("https://calendar.example.com/old.ics"),
+                        "https://calendar.example.com:8443/new.ics",
+                        "calendar.example.com"))
+                .hasMessageContaining("to another host or port, which is refused");
+    }
+
+    @Test
+    void withoutAPortOnlyTheDefaultPortOfTheSchemeIsAllowed() {
+        HostPolicy https = new HostPolicy(List.of("calendar.example.com"), false);
+        HostPolicy both = new HostPolicy(List.of("calendar.example.com"), true);
+
+        assertThat(https.require("https://calendar.example.com/a.ics")).hasHost("calendar.example.com");
+        assertThat(https.require("https://calendar.example.com:443/a.ics")).hasPort(443);
+        assertThat(both.require("http://calendar.example.com/a.ics")).hasPort(-1);
+        assertThat(both.require("http://calendar.example.com:80/a.ics")).hasPort(80);
+        for (String url : List.of(
+                "https://calendar.example.com:8443/a.ics?token=s3cr3t",
+                "https://calendar.example.com:80/a.ics",
+                "https://calendar.example.com:22/",
+                "http://calendar.example.com:443/a.ics",
+                "http://calendar.example.com:8080/a.ics")) {
+            assertThatThrownBy(() -> both.require(url))
+                    .as(url)
+                    .isInstanceOf(IcalOperationException.class)
+                    .hasMessageContaining("is not in allowedHosts")
+                    .hasMessageContaining("calendar.example.com")
+                    .hasMessageNotContaining("s3cr3t");
+        }
+        // the default port of http is 80, so http on the https default port is refused
+        assertThatThrownBy(() -> https.require("http://calendar.example.com/a.ics"))
+                .hasMessageContaining("must use https");
+    }
+
+    @Test
+    void aListedPortIsTheOnlyPortOfThatEntry() {
+        HostPolicy policy = new HostPolicy(List.of("calendar.example.com:8443", "*.cal.example.org:9443"), true);
+
+        assertThat(policy.require("https://calendar.example.com:8443/a.ics")).hasPort(8443);
+        assertThat(policy.require("https://x.cal.example.org:9443/a.ics")).hasPort(9443);
+        assertThatThrownBy(() -> policy.require("https://calendar.example.com/a.ics"))
+                .hasMessageContaining("The port 443 of the host 'calendar.example.com' is not in allowedHosts");
+        assertThatThrownBy(() -> policy.require("https://x.cal.example.org:8443/a.ics"))
+                .hasMessageContaining("is not in allowedHosts");
+        assertThatThrownBy(() -> policy.require("https://cal.example.org:9443/a.ics"))
+                .hasMessageContaining("The host 'cal.example.org' is not in allowedHosts");
+    }
+
+    @Test
+    void aPortOutsideTheListIsNeverCalled() {
+        IcalService defaultPort = new IcalService(settings(1 << 20, Duration.ofSeconds(5), List.of("127.0.0.1"), true));
+
+        assertThatThrownBy(() -> defaultPort.fetch(url("/c.ics")))
+                .hasMessageContaining("is not in allowedHosts")
+                .hasMessageContaining("127.0.0.1");
+        assertThat(server.getAllServeEvents()).isEmpty();
+    }
+
+    @Test
+    void tooBroadWildcardsAndBadPortsAreRefusedAtStartup() {
+        for (String pattern : List.of(
+                "*.com",
+                "*.io:443",
+                "*.localhost",
+                "*.",
+                "*",
+                "a.*.com",
+                "example.com:0",
+                "example.com:70000",
+                "example.com:x",
+                "example.com:")) {
+            assertThatThrownBy(() -> HostPolicy.parsePattern(pattern))
+                    .as(pattern)
+                    .isInstanceOf(IcalOperationException.class)
+                    .hasMessageContaining("allowedHosts entry");
+        }
+        assertThat(HostPolicy.parsePattern("*.example.com:8443"))
+                .isEqualTo(new HostPolicy.Pattern(true, "example.com", 8443));
+        assertThat(HostPolicy.parsePattern("example.com"))
+                .isEqualTo(new HostPolicy.Pattern(false, "example.com", null));
     }
 }

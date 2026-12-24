@@ -55,15 +55,19 @@ import org.operaton.bpm.engine.variable.value.FileValue;
  *       {@code event.ics}); {@value #RESULT_VARIABLE}; {@value #INCLUDE_TEXT} (default {@code false})
  *   <li>{@code PARSE}: the calendar from {@value #DOCUMENT} (a file variable, byte array, stream or text) or
  *       {@value #DOCUMENT_VARIABLE} (the name of a process variable that holds it) or {@value #URL} (downloaded from an
- *       allowed host), exactly one; {@value #TIME_ZONE} (reads times without a zone and renders times; default UTC)
+ *       allowed host) or {@value #SOURCE} (the name of a configured calendar source, downloaded with its
+ *       credentials), exactly one; {@value #TIME_ZONE} (reads times without a zone and renders times; default UTC)
  *   <li>{@code EXPAND}: as {@code PARSE}, plus {@value #FROM} and {@value #TO} (required; the window is half-open and
  *       a date means midnight in {@value #TIME_ZONE})
  *   <li>{@code FREE_BUSY}: as {@code EXPAND}, plus {@value #MINIMUM_FREE_DURATION} (an ISO-8601 duration; shorter free
  *       gaps are not reported), {@value #WORKDAY_START} and {@value #WORKDAY_END} (local times such as {@code 09:00},
  *       both or none: free time is then limited to these hours) and {@value #WORKDAYS} (a list or comma-separated
  *       string such as {@code MON,TUE,WED,THU,FRI}, the default; needs the working hours)
- *   <li>{@code FETCH}: {@value #URL} (required); {@value #FILE_NAME} (default {@code calendar.ics});
- *       {@value #RESULT_VARIABLE}
+ *   <li>{@code FETCH}: {@value #URL} or {@value #SOURCE} (exactly one); {@value #FILE_NAME}
+ *       (default {@code calendar.ics}); {@value #RESULT_VARIABLE}
+ *   <li>{@code CALDAV_REPORT}: {@value #SOURCE} (required: a configured source whose URL is a CalDAV calendar
+ *       collection), {@value #FROM} and {@value #TO} (required, the window is half-open), {@value #TIME_ZONE} (reads
+ *       times without a zone and renders times; default UTC)
  * </ul>
  *
  * <p>Outputs, each also with {@code operation}: {@code CREATE_EVENT}: {@code document} (a file value), {@code uid},
@@ -71,7 +75,8 @@ import org.operaton.bpm.engine.variable.value.FileValue;
  * {@code events} (a list of maps; keys the calendar does not have are absent), {@code eventCount} and, when the
  * calendar has one, {@code method}; {@code EXPAND}: {@code occurrences} (a list of maps) and {@code occurrenceCount};
  * {@code FREE_BUSY}: {@code busy} and {@code free} (lists of maps with {@code start}, {@code end} and
- * {@code minutes}), {@code busyMinutes} and {@code freeMinutes}; {@code FETCH}: {@code document} and {@code size}. With
+ * {@code minutes}), {@code busyMinutes} and {@code freeMinutes}; {@code FETCH}: {@code document} and {@code size}; {@code CALDAV_REPORT}: {@code events} and {@code eventCount} (the events the
+ * server returns for the window, recurring events once). With
  * {@value #RESULT_VARIABLE} the document is also stored as a file variable of that name in the process (filename and
  * mime type kept); an output mapping {@code ${document}} alone stores only the content, as a byte array, because
  * expressions resolve a file value to its content. Stateless apart from the thread-safe service.
@@ -82,6 +87,7 @@ public final class IcalAction {
     public static final String DOCUMENT = "document";
     public static final String DOCUMENT_VARIABLE = "documentVariable";
     public static final String URL = "url";
+    public static final String SOURCE = "source";
     public static final String TIME_ZONE = "timeZone";
     public static final String FROM = "from";
     public static final String TO = "to";
@@ -108,7 +114,7 @@ public final class IcalAction {
     public static final String RESULT_VARIABLE = "resultVariable";
     public static final String INCLUDE_TEXT = "includeText";
 
-    private static final Set<String> SOURCE = Set.of(DOCUMENT, DOCUMENT_VARIABLE, URL);
+    private static final Set<String> CALENDAR_INPUTS = Set.of(DOCUMENT, DOCUMENT_VARIABLE, URL, SOURCE);
     private static final Set<String> CREATE_PARAMETERS = Set.of(
             OPERATION,
             SUMMARY,
@@ -130,14 +136,16 @@ public final class IcalAction {
             FILE_NAME,
             RESULT_VARIABLE,
             INCLUDE_TEXT);
-    private static final Set<String> PARSE_PARAMETERS = Set.of(OPERATION, DOCUMENT, DOCUMENT_VARIABLE, URL, TIME_ZONE);
+    private static final Set<String> PARSE_PARAMETERS =
+            Set.of(OPERATION, DOCUMENT, DOCUMENT_VARIABLE, URL, SOURCE, TIME_ZONE);
     private static final Set<String> EXPAND_PARAMETERS =
-            Set.of(OPERATION, DOCUMENT, DOCUMENT_VARIABLE, URL, TIME_ZONE, FROM, TO);
+            Set.of(OPERATION, DOCUMENT, DOCUMENT_VARIABLE, URL, SOURCE, TIME_ZONE, FROM, TO);
     private static final Set<String> FREE_BUSY_PARAMETERS = Set.of(
             OPERATION,
             DOCUMENT,
             DOCUMENT_VARIABLE,
             URL,
+            SOURCE,
             TIME_ZONE,
             FROM,
             TO,
@@ -145,7 +153,8 @@ public final class IcalAction {
             WORKDAY_START,
             WORKDAY_END,
             WORKDAYS);
-    private static final Set<String> FETCH_PARAMETERS = Set.of(OPERATION, URL, FILE_NAME, RESULT_VARIABLE);
+    private static final Set<String> FETCH_PARAMETERS = Set.of(OPERATION, URL, SOURCE, FILE_NAME, RESULT_VARIABLE);
+    private static final Set<String> CALDAV_REPORT_PARAMETERS = Set.of(OPERATION, SOURCE, FROM, TO, TIME_ZONE);
 
     /** Every parameter name; an unknown name is rejected. */
     public static final List<String> PARAMETERS = List.of(
@@ -153,6 +162,7 @@ public final class IcalAction {
             DOCUMENT,
             DOCUMENT_VARIABLE,
             URL,
+            SOURCE,
             TIME_ZONE,
             FROM,
             TO,
@@ -203,6 +213,7 @@ public final class IcalAction {
             case EXPAND -> EXPAND_PARAMETERS;
             case FREE_BUSY -> FREE_BUSY_PARAMETERS;
             case FETCH -> FETCH_PARAMETERS;
+            case CALDAV_REPORT -> CALDAV_REPORT_PARAMETERS;
         };
         for (String name : parameters.keySet()) {
             if (!allowed.contains(name)) {
@@ -218,6 +229,7 @@ public final class IcalAction {
             case EXPAND -> expand(service, parameters, scope, outputs);
             case FREE_BUSY -> freeBusy(service, parameters, scope, outputs);
             case FETCH -> fetch(service, parameters, scope, outputs);
+            case CALDAV_REPORT -> caldavReport(service, parameters, outputs);
         }
         return outputs;
     }
@@ -314,9 +326,21 @@ public final class IcalAction {
     private static void fetch(
             IcalService service, Map<String, Object> parameters, VariableScope scope, Map<String, Object> outputs) {
         String fileName = fileName(parameters, "calendar.ics");
-        byte[] bytes = service.fetch(Values.requireString(parameters, URL));
+        requireOneCalendarInput(parameters, Set.of(URL, SOURCE));
+        byte[] bytes = parameters.get(SOURCE) != null
+                ? service.fetchSource(Values.requireString(parameters, SOURCE))
+                : service.fetch(Values.requireString(parameters, URL));
         outputs.put("document", file(bytes, fileName, scope, Values.string(parameters, RESULT_VARIABLE)));
         outputs.put("size", (long) bytes.length);
+    }
+
+    private static void caldavReport(IcalService service, Map<String, Object> parameters, Map<String, Object> outputs) {
+        ZoneId zone = zone(parameters);
+        Instant from = window(parameters, FROM, zone);
+        Instant to = window(parameters, TO, zone);
+        IcalService.ParseResult result = service.report(Values.requireString(parameters, SOURCE), from, to, zone);
+        outputs.put("events", new ArrayList<>(result.events()));
+        outputs.put("eventCount", result.events().size());
     }
 
     private static FileValue file(byte[] bytes, String fileName, VariableScope scope, String resultVariable) {
@@ -334,21 +358,31 @@ public final class IcalAction {
         return value;
     }
 
-    /** The bytes of the calendar named by exactly one of {@code document}, {@code documentVariable} and {@code url}. */
-    private static byte[] source(IcalService service, Map<String, Object> parameters, VariableScope scope) {
+    private static void requireOneCalendarInput(Map<String, Object> parameters, Set<String> names) {
         int given = 0;
-        for (String name : SOURCE) {
+        for (String name : names) {
             if (parameters.get(name) != null) {
                 given++;
             }
         }
         if (given != 1) {
-            throw new IcalOperationException(
-                    "Exactly one of 'document', 'documentVariable' and 'url' is required for %s"
-                            .formatted(
-                                    parameters.get(OPERATION).toString().trim().toUpperCase(Locale.ROOT)));
+            throw new IcalOperationException("Exactly one of %s is required for %s"
+                    .formatted(
+                            names.stream().sorted().map("'%s'"::formatted).toList(),
+                            parameters.get(OPERATION).toString().trim().toUpperCase(Locale.ROOT)));
         }
+    }
+
+    /**
+     * The bytes of the calendar named by exactly one of {@code document}, {@code documentVariable}, {@code url} and
+     * {@code source}.
+     */
+    private static byte[] source(IcalService service, Map<String, Object> parameters, VariableScope scope) {
+        requireOneCalendarInput(parameters, CALENDAR_INPUTS);
         long limit = service.settings().maxDocumentBytes();
+        if (parameters.get(SOURCE) != null) {
+            return service.fetchSource(Values.requireString(parameters, SOURCE));
+        }
         if (parameters.get(URL) != null) {
             return service.fetch(Values.requireString(parameters, URL));
         }

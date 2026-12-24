@@ -1,0 +1,264 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.ical.calendar;
+
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
+import static io.github.kthoms.operaton.connector.ical.calendar.Ics.calendar;
+import static io.github.kthoms.operaton.connector.ical.calendar.Ics.event;
+import static io.github.kthoms.operaton.connector.ical.calendar.Ics.lines;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.github.tomakehurst.wiremock.WireMockServer;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Base64;
+import java.util.List;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/** Named calendar sources: credentials reach only the source's own host, and never show up in a message or toString. */
+class CalendarSourceTest {
+
+    private static final String ICS =
+            calendar(lines(event("remote", "DTSTART:20260302T090000Z", "DTEND:20260302T100000Z")));
+    private static final String PASSWORD = "p4ss-w0rd-s3cr3t";
+    private static final String TOKEN = "tok-s3cr3t-xyz";
+
+    private static WireMockServer server;
+
+    @BeforeAll
+    static void start() {
+        server = new WireMockServer(options().dynamicPort());
+        server.start();
+    }
+
+    @AfterAll
+    static void stop() {
+        server.stop();
+    }
+
+    @BeforeEach
+    void reset() {
+        server.resetAll();
+    }
+
+    private static String base() {
+        return "http://127.0.0.1:" + server.port();
+    }
+
+    private static IcalService service(CalendarSource... sources) {
+        Settings d = Settings.defaults();
+        return new IcalService(new Settings(
+                d.maxDocumentBytes(),
+                d.maxEvents(),
+                d.maxOccurrences(),
+                d.maxWindowDays(),
+                Duration.ofSeconds(5),
+                Duration.ofSeconds(10),
+                List.of("127.0.0.1:" + server.port()),
+                true,
+                d.stringVariableLimit(),
+                d.prodId(),
+                List.of(sources)));
+    }
+
+    @Test
+    void basicAuthSendsTheEncodedUserAndPasswordToTheSourceUrl() {
+        server.stubFor(get(urlEqualTo("/basic.ics")).willReturn(aResponse().withBody(ICS)));
+        IcalService service = service(
+                new CalendarSource("team", base() + "/basic.ics", CalendarSource.Auth.BASIC, "alice", PASSWORD));
+
+        assertThat(service.fetchSource("team")).isEqualTo(ICS.getBytes(StandardCharsets.UTF_8));
+
+        String expected =
+                "Basic " + Base64.getEncoder().encodeToString(("alice:" + PASSWORD).getBytes(StandardCharsets.UTF_8));
+        server.verify(getRequestedFor(urlEqualTo("/basic.ics")).withHeader("Authorization", equalTo(expected)));
+    }
+
+    @Test
+    void bearerAuthSendsTheToken() {
+        server.stubFor(get(urlEqualTo("/bearer.ics")).willReturn(aResponse().withBody(ICS)));
+        IcalService service =
+                service(new CalendarSource("team", base() + "/bearer.ics", CalendarSource.Auth.BEARER, null, TOKEN));
+
+        assertThat(service.fetchSource("team")).isNotEmpty();
+
+        server.verify(
+                getRequestedFor(urlEqualTo("/bearer.ics")).withHeader("Authorization", equalTo("Bearer " + TOKEN)));
+    }
+
+    @Test
+    void aSourceWithoutAuthAndAFreeUrlSendNoAuthorizationHeader() {
+        server.stubFor(get(urlEqualTo("/open.ics")).willReturn(aResponse().withBody(ICS)));
+        server.stubFor(get(urlEqualTo("/free.ics")).willReturn(aResponse().withBody(ICS)));
+        IcalService service = service(
+                new CalendarSource("open", base() + "/open.ics", null, null, null),
+                new CalendarSource("team", base() + "/team.ics", CalendarSource.Auth.BEARER, null, TOKEN));
+
+        service.fetchSource("open");
+        // a URL given by a process never gets the credentials of a source, even for the same host
+        service.fetch(base() + "/free.ics");
+
+        server.verify(getRequestedFor(urlEqualTo("/open.ics")).withoutHeader("Authorization"));
+        server.verify(getRequestedFor(urlEqualTo("/free.ics")).withoutHeader("Authorization"));
+    }
+
+    @Test
+    void aRedirectOnTheSameHostKeepsTheCredentialsAndAnotherHostIsStillRefused() {
+        server.stubFor(get(urlEqualTo("/old.ics"))
+                .willReturn(aResponse().withStatus(302).withHeader("Location", "/new.ics")));
+        server.stubFor(get(urlEqualTo("/new.ics")).willReturn(aResponse().withBody(ICS)));
+        server.stubFor(get(urlEqualTo("/away.ics"))
+                .willReturn(aResponse()
+                        .withStatus(302)
+                        .withHeader("Location", "http://localhost:" + server.port() + "/x.ics")));
+        IcalService service = service(
+                new CalendarSource("old", base() + "/old.ics", CalendarSource.Auth.BEARER, null, TOKEN),
+                new CalendarSource("away", base() + "/away.ics", CalendarSource.Auth.BEARER, null, TOKEN));
+
+        assertThat(service.fetchSource("old")).isNotEmpty();
+        server.verify(getRequestedFor(urlEqualTo("/new.ics")).withHeader("Authorization", equalTo("Bearer " + TOKEN)));
+        assertThatThrownBy(() -> service.fetchSource("away")).hasMessageContaining("to another host or port");
+        // the credentials never went to localhost: nothing but the allowed host's server exists here, and it saw
+        // exactly the two requests for /away.ics and /old.ics + /new.ics
+        assertThat(server.getAllServeEvents()).hasSize(3);
+    }
+
+    @Test
+    void aFailureNamesTheStatusAndTheHostButNeitherTheSecretNorTheUrl() {
+        server.stubFor(get(urlEqualTo("/dav/secret-path-1234.ics?key=urlsecret"))
+                .willReturn(aResponse().withStatus(401)));
+        IcalService service = service(new CalendarSource(
+                "team",
+                base() + "/dav/secret-path-1234.ics?key=urlsecret",
+                CalendarSource.Auth.BASIC,
+                "alice",
+                PASSWORD));
+
+        assertThatThrownBy(() -> service.fetchSource("team"))
+                .isInstanceOf(IcalOperationException.class)
+                .hasMessageContaining("HTTP status 401")
+                .hasMessageContaining("127.0.0.1")
+                .hasMessageNotContaining(PASSWORD)
+                .hasMessageNotContaining("alice")
+                .hasMessageNotContaining("secret-path")
+                .hasMessageNotContaining("urlsecret");
+    }
+
+    @Test
+    void anUnknownSourceListsTheConfiguredNamesButNothingElse() {
+        IcalService service =
+                service(new CalendarSource("team", base() + "/t.ics", CalendarSource.Auth.BEARER, null, TOKEN));
+
+        assertThatThrownBy(() -> service.fetchSource("other"))
+                .hasMessageContaining("Unknown calendar source 'other'; configured: [team]")
+                .hasMessageNotContaining(TOKEN);
+        assertThat(server.getAllServeEvents()).isEmpty();
+    }
+
+    @Test
+    void aSourceOnAHostOrPortThatIsNotAllowedStopsTheSettings() {
+        Settings d = Settings.defaults();
+        CalendarSource elsewhere = new CalendarSource(
+                "team", "https://evil.example.net/x.ics?token=urlsecret", CalendarSource.Auth.BEARER, null, TOKEN);
+
+        assertThatThrownBy(() -> new Settings(
+                        d.maxDocumentBytes(),
+                        d.maxEvents(),
+                        d.maxOccurrences(),
+                        d.maxWindowDays(),
+                        d.connectTimeout(),
+                        d.requestTimeout(),
+                        List.of("calendar.example.com"),
+                        false,
+                        d.stringVariableLimit(),
+                        d.prodId(),
+                        List.of(elsewhere)))
+                .isInstanceOf(IcalOperationException.class)
+                .hasMessageContaining("The calendar source 'team' is not usable")
+                .hasMessageContaining("evil.example.net")
+                .hasMessageNotContaining("urlsecret")
+                .hasMessageNotContaining(TOKEN);
+        assertThatThrownBy(() -> new Settings(
+                        d.maxDocumentBytes(),
+                        d.maxEvents(),
+                        d.maxOccurrences(),
+                        d.maxWindowDays(),
+                        d.connectTimeout(),
+                        d.requestTimeout(),
+                        List.of(),
+                        false,
+                        d.stringVariableLimit(),
+                        d.prodId(),
+                        List.of(elsewhere)))
+                .hasMessageContaining("Downloads are switched off");
+    }
+
+    @Test
+    void theSourceShapeIsValidatedWithoutQuotingSecrets() {
+        assertThatThrownBy(() -> new CalendarSource("a b", "https://x.example.com/", null, null, null))
+                .hasMessageContaining("name of a calendar source");
+        assertThatThrownBy(() -> new CalendarSource("a", " ", null, null, null)).hasMessageContaining("needs a url");
+        assertThatThrownBy(() -> new CalendarSource("a", "https://x.example.com/", null, "u", PASSWORD))
+                .hasMessageContaining("no auth")
+                .hasMessageNotContaining(PASSWORD);
+        assertThatThrownBy(() ->
+                        new CalendarSource("a", "https://x.example.com/", CalendarSource.Auth.BASIC, "u:v", PASSWORD))
+                .hasMessageNotContaining(PASSWORD);
+        assertThatThrownBy(
+                        () -> new CalendarSource("a", "https://x.example.com/", CalendarSource.Auth.BASIC, "u", null))
+                .hasMessageContaining("password");
+        assertThatThrownBy(
+                        () -> new CalendarSource("a", "https://x.example.com/", CalendarSource.Auth.BEARER, "u", TOKEN))
+                .hasMessageContaining("no username");
+        assertThatThrownBy(() ->
+                        new CalendarSource("a", "https://x.example.com/", CalendarSource.Auth.BEARER, null, "to\nken"))
+                .hasMessageContaining("control characters")
+                .hasMessageNotContaining("to\nken");
+    }
+
+    @Test
+    void toStringShowsNeitherTheUrlNorTheCredentials() {
+        CalendarSource source = new CalendarSource(
+                "team",
+                "https://calendar.example.com/dav/secret-path.ics?key=urlsecret",
+                CalendarSource.Auth.BASIC,
+                "alice",
+                PASSWORD);
+
+        assertThat(source.toString())
+                .contains("team")
+                .contains("calendar.example.com")
+                .contains("BASIC")
+                .doesNotContain(PASSWORD)
+                .doesNotContain("alice")
+                .doesNotContain("secret-path")
+                .doesNotContain("urlsecret");
+        Settings withSource = new Settings(
+                Settings.defaults().maxDocumentBytes(),
+                5000,
+                5000,
+                3660,
+                Duration.ofSeconds(1),
+                Duration.ofSeconds(1),
+                List.of("calendar.example.com"),
+                false,
+                2000,
+                "-//x//y//EN",
+                List.of(source));
+        assertThat(withSource.toString())
+                .doesNotContain(PASSWORD)
+                .doesNotContain("alice")
+                .doesNotContain("urlsecret");
+    }
+}

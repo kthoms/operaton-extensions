@@ -47,7 +47,8 @@ class IcalActionTest {
     void theOperationIsRequiredAndCaseInsensitiveAndMustBeKnown() {
         assertThatThrownBy(() -> run(params())).hasMessageContaining("'operation' is required");
         assertThatThrownBy(() -> run(params("operation", "READ")))
-                .hasMessageContaining("Unknown operation; known: [CREATE_EVENT, PARSE, EXPAND, FREE_BUSY, FETCH]");
+                .hasMessageContaining(
+                        "Unknown operation; known: [CREATE_EVENT, PARSE, EXPAND, FREE_BUSY, FETCH, CALDAV_REPORT]");
         assertThat(run(params("operation", " parse ", "document", ICS))).containsEntry("eventCount", 1);
     }
 
@@ -67,8 +68,11 @@ class IcalActionTest {
     @Test
     void exactlyOneSourceIsRequired() {
         assertThatThrownBy(() -> run(params("operation", "PARSE")))
-                .hasMessageContaining("Exactly one of 'document', 'documentVariable' and 'url' is required for PARSE");
+                .hasMessageContaining(
+                        "Exactly one of ['document', 'documentVariable', 'source', 'url'] is required for PARSE");
         assertThatThrownBy(() -> run(params("operation", "PARSE", "document", ICS, "url", "https://example.com/x.ics")))
+                .hasMessageContaining("Exactly one of");
+        assertThatThrownBy(() -> run(params("operation", "PARSE", "document", ICS, "source", "team")))
                 .hasMessageContaining("Exactly one of");
         assertThatThrownBy(() -> run(params("operation", "PARSE", "documentVariable", "invite")))
                 .hasMessageContaining("'documentVariable' needs a process activity");
@@ -186,7 +190,8 @@ class IcalActionTest {
 
     @Test
     void createEventParametersAreValidated() {
-        Map<String, Object> base = params("operation", "CREATE_EVENT", "summary", "Hi", "start", "2026-03-02");
+        Map<String, Object> base = params(
+                "operation", "CREATE_EVENT", "summary", "Hi", "start", "2026-03-02", "organizer", "host@example.com");
 
         assertThat(run(base)).containsKeys("document", "uid", "method", "size").doesNotContainKey("text");
         assertThat(run(withEntry(base, "includeText", "true"))).containsKey("text");
@@ -252,9 +257,37 @@ class IcalActionTest {
     }
 
     @Test
-    void fetchNeedsAUrlAndRefusesWhenDownloadsAreOff() {
-        assertThatThrownBy(() -> run(params("operation", "FETCH"))).hasMessageContaining("'url' is required");
+    void fetchNeedsAUrlOrASourceAndRefusesWhenDownloadsAreOff() {
+        assertThatThrownBy(() -> run(params("operation", "FETCH")))
+                .hasMessageContaining("Exactly one of ['source', 'url'] is required for FETCH");
+        assertThatThrownBy(() -> run(params("operation", "FETCH", "url", "https://x/c.ics", "source", "team")))
+                .hasMessageContaining("Exactly one of ['source', 'url']");
+        assertThatThrownBy(() -> run(params("operation", "FETCH", "source", "team")))
+                .hasMessageContaining("Unknown calendar source 'team'; configured: []");
         assertThatThrownBy(() -> run(params("operation", "FETCH", "url", "https://example.com/c.ics")))
                 .hasMessageContaining("Downloads are switched off");
+    }
+
+    @Test
+    void caldavReportNeedsASourceAndAWindowAndTakesNothingElse() {
+        assertThatThrownBy(() -> run(params("operation", "CALDAV_REPORT", "from", "2026-03-01", "to", "2026-03-08")))
+                .hasMessageContaining("Parameter 'source' is required");
+        assertThatThrownBy(() -> run(params("operation", "CALDAV_REPORT", "source", "work", "to", "2026-03-08")))
+                .hasMessageContaining("Parameter 'from' is required for CALDAV_REPORT");
+        assertThatThrownBy(() -> run(params(
+                        "operation",
+                        "CALDAV_REPORT",
+                        "source",
+                        "work",
+                        "from",
+                        "2026-03-01",
+                        "to",
+                        "2026-03-08",
+                        "url",
+                        "https://example.com/dav/")))
+                .hasMessageContaining("Parameter 'url' does not apply to the operation CALDAV_REPORT");
+        assertThatThrownBy(() -> run(params(
+                        "operation", "CALDAV_REPORT", "source", "work", "from", "2026-03-01", "to", "2026-03-08")))
+                .hasMessageContaining("Unknown calendar source 'work'");
     }
 }

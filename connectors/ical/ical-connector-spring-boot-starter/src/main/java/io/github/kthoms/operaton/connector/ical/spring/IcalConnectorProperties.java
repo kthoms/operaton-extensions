@@ -7,7 +7,9 @@ package io.github.kthoms.operaton.connector.ical.spring;
 import io.github.kthoms.operaton.connector.ical.calendar.Settings;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.util.unit.DataSize;
 
@@ -50,6 +52,89 @@ public class IcalConnectorProperties {
 
     /** The PRODID of the calendars the connector creates. */
     private String prodId = Settings.DEFAULT_PROD_ID;
+
+    /**
+     * Named calendar sources: the URL of a calendar or CalDAV collection with optional credentials, which a process
+     * uses by name ({@code source} parameter). The URL must be on {@code allowed-hosts}.
+     */
+    private Map<String, Source> calendarSources = new LinkedHashMap<>();
+
+    /** One calendar source. The secrets are hidden in {@link #toString()}. */
+    public static class Source {
+
+        /** The address of the calendar file (GET) or of the CalDAV calendar collection (REPORT). */
+        private String url;
+
+        /** How to authenticate: none, basic or bearer. */
+        private String auth = "none";
+
+        /** The user name of basic auth. */
+        private String username;
+
+        /** The password of basic auth. */
+        private String password;
+
+        /** The token of bearer auth. */
+        private String token;
+
+        public String getUrl() {
+            return url;
+        }
+
+        public void setUrl(String url) {
+            this.url = url;
+        }
+
+        public String getAuth() {
+            return auth;
+        }
+
+        public void setAuth(String auth) {
+            this.auth = auth;
+        }
+
+        public String getUsername() {
+            return username;
+        }
+
+        public void setUsername(String username) {
+            this.username = username;
+        }
+
+        public String getPassword() {
+            return password;
+        }
+
+        public void setPassword(String password) {
+            this.password = password;
+        }
+
+        public String getToken() {
+            return token;
+        }
+
+        public void setToken(String token) {
+            this.token = token;
+        }
+
+        @Override
+        public String toString() {
+            return "Source[auth=%s, url=<hidden>, username=%s, password=%s, token=%s]"
+                    .formatted(
+                            auth,
+                            username == null ? "none" : "***",
+                            password == null ? "none" : "***",
+                            token == null ? "none" : "***");
+        }
+    }
+
+    public Map<String, Source> getCalendarSources() {
+        return calendarSources;
+    }
+
+    public void setCalendarSources(Map<String, Source> calendarSources) {
+        this.calendarSources = calendarSources;
+    }
 
     public boolean isEnabled() {
         return enabled;

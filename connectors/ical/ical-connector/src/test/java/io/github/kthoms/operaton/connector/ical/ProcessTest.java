@@ -13,6 +13,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.WireMock;
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
+import io.github.kthoms.operaton.connector.ical.calendar.CalendarSource;
 import io.github.kthoms.operaton.connector.ical.calendar.Ics;
 import java.io.IOException;
 import java.io.InputStream;
@@ -20,7 +21,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
@@ -37,18 +37,21 @@ class ProcessTest {
     static WireMockServer server;
 
     static {
-        PLUGIN.setAllowedHosts("127.0.0.1");
+        // the server is started first: the allow-list names its dynamic port
+        server = new WireMockServer(WireMockConfiguration.options().dynamicPort());
+        server.start();
+        PLUGIN.setAllowedHosts("127.0.0.1:" + server.port());
         PLUGIN.setAllowInsecureHttp(true);
+        PLUGIN.addCalendarSource(new CalendarSource(
+                "team",
+                "http://127.0.0.1:" + server.port() + "/dav/team.ics",
+                CalendarSource.Auth.BEARER,
+                null,
+                "s3cr3t-bearer"));
     }
 
     @RegisterExtension
     static ProcessEngineExtension engine = EngineSupport.engine(PLUGIN);
-
-    @BeforeAll
-    static void startServer() {
-        server = new WireMockServer(WireMockConfiguration.options().dynamicPort());
-        server.start();
-    }
 
     @AfterAll
     static void stopServer() {
@@ -202,6 +205,38 @@ class ProcessTest {
                 .hasStackTraceContaining("The host 'localhost' is not in allowedHosts")
                 .hasMessageNotContaining("s3cr3t");
         assertThat(server.getAllServeEvents()).hasSize((int) before);
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/source-connector.bpmn")
+    void connectorDownloadsFromAConfiguredSourceWithItsCredentialsAndTheUrlStaysOutOfTheProcess() {
+        String ics = calendar(lines(event("remote", "DTSTART:20260302T090000Z", "DTEND:20260302T100000Z")));
+        server.stubFor(WireMock.get(WireMock.urlEqualTo("/dav/team.ics"))
+                .withHeader("Authorization", WireMock.equalTo("Bearer s3cr3t-bearer"))
+                .willReturn(WireMock.aResponse().withBody(ics)));
+
+        ProcessInstance instance = engine.getRuntimeService().startProcessInstanceByKey("source-connector");
+
+        assertThat(variable(instance, "eventCount")).isEqualTo(1);
+        assertThat(engine.getRuntimeService().createVariableInstanceQuery().list())
+                .extracting(v -> String.valueOf(v.getValue()))
+                .noneMatch(value -> value.contains("s3cr3t-bearer") || value.contains("/dav/team.ics"));
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/delegate-credential.bpmn")
+    void theDelegateFailsForALocalVariableNamedLikeACredential() {
+        assertThatThrownBy(() -> engine.getRuntimeService().startProcessInstanceByKey("delegate-credential"))
+                .hasStackTraceContaining("Unknown parameter 'password' for the ical delegate")
+                .satisfies(e -> assertThat(org.apache.commons.lang3.exception.ExceptionUtils.getStackTrace(e))
+                        .doesNotContain("hunter2"));
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/delegate-undeclared.bpmn")
+    void theDelegateFailsForAParameterNamedLocalVariableThatIsNotAnInputParameter() {
+        assertThatThrownBy(() -> engine.getRuntimeService().startProcessInstanceByKey("delegate-undeclared"))
+                .hasStackTraceContaining("the service task does not declare it as an input parameter");
     }
 
     @Test

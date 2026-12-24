@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.kthoms.operaton.connector.ical.calendar.CalendarSource;
 import io.github.kthoms.operaton.connector.ical.calendar.IcalOperationException;
 import io.github.kthoms.operaton.connector.ical.calendar.Ics;
 import java.nio.charset.StandardCharsets;
@@ -43,6 +44,8 @@ class PluginConfigurationTest {
             p -> p.setAllowInsecureHttp(true),
             p -> p.setStringVariableLimit(1),
             p -> p.setProdId("-//x//y//EN"),
+            p -> p.setCalendarSources("late.url=https://example.com/late.ics"),
+            p -> p.addCalendarSource(new CalendarSource("later", "https://example.com/l.ics", null, null, null)),
             p -> p.setRegisterDelegateBean(false));
 
     private static final String THREE_DAYS = Ics.calendar(
@@ -163,13 +166,37 @@ class PluginConfigurationTest {
                 p -> p.setAllowedHosts("https://example.com"),
                 p -> p.setAllowedHosts("exa*mple.com"),
                 p -> p.setAllowedHosts("a.example.com,,b.example.com"),
-                p -> p.setAllowedHosts("example.com:8080"),
+                p -> p.setAllowedHosts("example.com:0"),
+                p -> p.setAllowedHosts("example.com:65536"),
+                p -> p.setAllowedHosts("example.com:http"),
+                p -> p.setAllowedHosts("example.com:"),
+                p -> p.setAllowedHosts("*.com"),
+                p -> p.setAllowedHosts("*.example"),
+                p -> p.setAllowedHosts("*.com:8443"),
+                p -> p.setCalendarSources("x.url=https://not-allowed.example.net/x.ics"),
+                p -> p.setCalendarSources("x.url=https://example.com:8443/x.ics"),
+                p -> p.setCalendarSources("x.url=https://example.com/x.ics\nx.password=pw"),
+                p -> p.setCalendarSources("x.url=https://example.com/x.ics\nx.auth=basic\nx.password=pw"),
+                p -> p.setCalendarSources("x.url=https://example.com/x.ics\nx.auth=bearer"),
+                p -> p.setCalendarSources(
+                        "x.url=https://example.com/x.ics\nx.auth=basic\nx.username=u\nx.password=p\nx.token=t"),
+                p -> p.setCalendarSources("x.url=https://example.com/x.ics\nx.colour=red"),
+                p -> p.setCalendarSources("x.url=https://example.com/x.ics\nx.auth=digest"),
+                p -> p.setCalendarSources("url=https://example.com/x.ics"),
+                p -> p.setCalendarSources("bad name.url=https://example.com/x.ics"),
+                p -> p.setCalendarSources("x.auth=none"),
+                p -> p.setCalendarSources("x.url=ftp://example.com/x.ics"),
+                p -> p.setCalendarSources("x.url=https://user:pw@example.com/x.ics"),
                 p -> p.setStringVariableLimit(4001),
                 p -> p.setProdId(" "));
         for (int i = 0; i < invalid.size(); i++) {
             IcalConnectorPlugin plugin = new IcalConnectorPlugin();
-            invalid.get(i).accept(plugin);
-            assertThatThrownBy(plugin::getService)
+            plugin.setAllowedHosts("example.com");
+            Consumer<IcalConnectorPlugin> setting = invalid.get(i);
+            assertThatThrownBy(() -> {
+                        setting.accept(plugin);
+                        plugin.getService();
+                    })
                     .as("invalid setting #%d", i)
                     .isInstanceOf(IcalOperationException.class);
         }
@@ -184,7 +211,7 @@ class PluginConfigurationTest {
         plugin.setMaxWindowDays(9);
         plugin.setConnectTimeoutMillis(1500);
         plugin.setRequestTimeoutMillis(2500);
-        plugin.setAllowedHosts(" Calendar.Example.com , *.cal.example.org ");
+        plugin.setAllowedHosts(" Calendar.Example.com , *.cal.example.org , cal.example.net:8443, *.example.net:9443");
         plugin.setAllowInsecureHttp(true);
         plugin.setStringVariableLimit(4000);
         plugin.setProdId("-//Acme//Cal//EN");
@@ -196,7 +223,9 @@ class PluginConfigurationTest {
         assertThat(settings.maxWindowDays()).isEqualTo(9);
         assertThat(settings.connectTimeout()).isEqualTo(Duration.ofMillis(1500));
         assertThat(settings.requestTimeout()).isEqualTo(Duration.ofMillis(2500));
-        assertThat(settings.allowedHosts()).containsExactly("calendar.example.com", "*.cal.example.org");
+        assertThat(settings.allowedHosts())
+                .containsExactly(
+                        "calendar.example.com", "*.cal.example.org", "cal.example.net:8443", "*.example.net:9443");
         assertThat(settings.allowInsecureHttp()).isTrue();
         assertThat(settings.stringVariableLimit()).isEqualTo(4000);
         assertThat(settings.prodId()).isEqualTo("-//Acme//Cal//EN");
@@ -215,5 +244,64 @@ class PluginConfigurationTest {
         assertThat(settings.allowedHosts()).isEmpty();
         assertThat(settings.allowInsecureHttp()).isFalse();
         assertThat(settings.stringVariableLimit()).isEqualTo(2000);
+    }
+
+    @Test
+    void calendarSourcesAreConfiguredByTextAndByObjectAndHideTheirSecrets() {
+        IcalConnectorPlugin plugin = new IcalConnectorPlugin();
+        plugin.setAllowedHosts("calendar.example.com, cal.example.net:8443");
+        plugin.setCalendarSources("""
+                team.url=https://calendar.example.com/team.ics?token=url-s3cr3t
+                team.auth=bearer
+                team.token=tok-s3cr3t
+                # a CalDAV collection with basic auth
+                work.url=https://cal.example.net:8443/dav/work/
+                work.auth=basic
+                work.username=alice
+                work.password=pw-s3cr3t
+                """);
+        plugin.addCalendarSource(new CalendarSource("open", "https://calendar.example.com/open.ics", null, null, null));
+
+        var sources = plugin.getService().settings().calendarSources();
+
+        assertThat(sources)
+                .extracting(
+                        CalendarSource::name, CalendarSource::auth, CalendarSource::username, CalendarSource::secret)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple("team", CalendarSource.Auth.BEARER, null, "tok-s3cr3t"),
+                        org.assertj.core.groups.Tuple.tuple("work", CalendarSource.Auth.BASIC, "alice", "pw-s3cr3t"),
+                        org.assertj.core.groups.Tuple.tuple("open", CalendarSource.Auth.NONE, null, null));
+        assertThat(sources.toString() + plugin.getService().settings())
+                .doesNotContain("s3cr3t")
+                .doesNotContain("alice")
+                .doesNotContain("/dav/work")
+                .contains("team")
+                .contains("calendar.example.com");
+    }
+
+    @Test
+    void aSourceNameIsConfiguredOnlyOnce() {
+        IcalConnectorPlugin plugin = new IcalConnectorPlugin();
+        plugin.setAllowedHosts("example.com");
+        plugin.addCalendarSource(new CalendarSource("a", "https://example.com/a.ics", null, null, null));
+
+        assertThatThrownBy(() -> plugin.addCalendarSource(
+                        new CalendarSource("a", "https://example.com/b.ics", null, null, null)))
+                .isInstanceOf(IcalOperationException.class)
+                .hasMessageContaining("configured twice");
+    }
+
+    @Test
+    void aMalformedSourcesTextNeverQuotesItsValues() {
+        IcalConnectorPlugin plugin = new IcalConnectorPlugin();
+
+        assertThatThrownBy(() -> plugin.setCalendarSources("x.url=https://example.com/\\uZZZZ-s3cr3t"))
+                .isInstanceOf(IcalOperationException.class)
+                .satisfies(e -> assertThat(org.apache.commons.lang3.exception.ExceptionUtils.getStackTrace(e))
+                        .doesNotContain("s3cr3t"));
+        assertThatThrownBy(() -> plugin.setCalendarSources("x.url=https://example.com/a\nx.passw0rd=hunter2"))
+                .isInstanceOf(IcalOperationException.class)
+                .hasMessageContaining("x.passw0rd")
+                .hasMessageNotContaining("hunter2");
     }
 }

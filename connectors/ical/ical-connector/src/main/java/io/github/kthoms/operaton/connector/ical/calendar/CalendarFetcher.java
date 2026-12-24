@@ -15,8 +15,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Downloads a calendar over HTTP GET: allowed hosts only, a deadline for the whole download, a size cap, and
- * redirects only to the same host. Thread-safe.
+ * Downloads a calendar over HTTP GET, or queries a CalDAV collection with REPORT: allowed hosts and ports only, a
+ * deadline for the whole exchange, a size cap, redirects of a download only to the same host and port. Credentials
+ * of a configured {@link CalendarSource} go only to that source's own host. Thread-safe.
  */
 final class CalendarFetcher {
 
@@ -44,7 +45,20 @@ final class CalendarFetcher {
      *     host, a timeout, a body over the cap or a body that is not a calendar
      */
     byte[] fetch(String url) {
-        URI uri = policy.require(url);
+        return download(policy.require(url), null);
+    }
+
+    /**
+     * Downloads the calendar of a configured source, sending its credentials.
+     *
+     * @throws IcalOperationException as {@link #fetch(String)}
+     */
+    byte[] fetch(CalendarSource source) {
+        return download(policy.require(source.url()), source.authorization());
+    }
+
+    private byte[] download(URI start, String authorization) {
+        URI uri = start;
         String host = uri.getHost().toLowerCase(Locale.ROOT);
         Instant deadline = Instant.now().plus(requestTimeout);
         for (int redirects = 0; ; redirects++) {
@@ -54,12 +68,15 @@ final class CalendarFetcher {
                         "The download of the calendar from %s took longer than %s (requestTimeout)"
                                 .formatted(HostPolicy.clean(host), requestTimeout));
             }
-            java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder(uri)
+            java.net.http.HttpRequest.Builder builder = java.net.http.HttpRequest.newBuilder(uri)
                     .GET()
                     .timeout(remaining)
                     .header("Accept", "text/calendar, text/plain;q=0.5, */*;q=0.1")
-                    .header("User-Agent", "operaton-ical-connector")
-                    .build();
+                    .header("User-Agent", "operaton-ical-connector");
+            if (authorization != null) {
+                builder.header("Authorization", authorization);
+            }
+            java.net.http.HttpRequest request = builder.build();
             BoundedHttp.Response response =
                     http.exchange(request, HostPolicy.clean(host), maxBytes, remaining, requestTimeout);
             int status = response.status();
@@ -80,7 +97,45 @@ final class CalendarFetcher {
         }
     }
 
-    private URI redirect(URI current, String location, String host) {
+    /**
+     * Sends a calendar-query REPORT (RFC 4791, section 7.8) for the events that overlap {@code [from, to)} to the
+     * CalDAV collection of a configured source and returns the multistatus body. Redirects are refused: a REPORT
+     * is not repeated on another URL.
+     *
+     * @throws IcalOperationException for a host that is not allowed, a status other than 207, a redirect, a timeout
+     *     or a body over the cap
+     */
+    byte[] report(CalendarSource source, Instant from, Instant to) {
+        URI uri = policy.require(source.url());
+        String host = uri.getHost().toLowerCase(Locale.ROOT);
+        java.net.http.HttpRequest.Builder builder = java.net.http.HttpRequest.newBuilder(uri)
+                .method("REPORT", java.net.http.HttpRequest.BodyPublishers.ofString(CalDav.query(from, to)))
+                .timeout(requestTimeout)
+                .header("Depth", "1")
+                .header("Content-Type", "application/xml; charset=utf-8")
+                .header("Accept", "application/xml, text/xml;q=0.9")
+                .header("User-Agent", "operaton-ical-connector");
+        String authorization = source.authorization();
+        if (authorization != null) {
+            builder.header("Authorization", authorization);
+        }
+        BoundedHttp.Response response =
+                http.exchange(builder.build(), HostPolicy.clean(host), maxBytes, requestTimeout, requestTimeout);
+        int status = response.status();
+        if (status == 207) {
+            return response.body();
+        }
+        if (status >= 300 && status < 400) {
+            throw new IcalOperationException(
+                    "The CalDAV server %s answered the REPORT with a redirect (HTTP status %d), which is refused: configure the final URL of the collection"
+                            .formatted(HostPolicy.clean(host), status));
+        }
+        throw new IcalOperationException(
+                "The CalDAV server %s answered the REPORT with the HTTP status %d (207 expected)"
+                        .formatted(HostPolicy.clean(host), status));
+    }
+
+    URI redirect(URI current, String location, String host) {
         if (location == null || location.isBlank()) {
             throw new IcalOperationException("The server %s redirected the calendar download without a Location"
                     .formatted(HostPolicy.clean(host)));
@@ -92,14 +147,17 @@ final class CalendarFetcher {
             throw new IcalOperationException("The server %s redirected the calendar download to an invalid location"
                     .formatted(HostPolicy.clean(host)));
         }
-        if (target.getHost() == null || !target.getHost().equalsIgnoreCase(host)) {
-            throw new IcalOperationException(
-                    "The server %s redirected the calendar download to another host, which is refused"
-                            .formatted(HostPolicy.clean(host)));
-        }
         if ("https".equalsIgnoreCase(current.getScheme()) && !"https".equalsIgnoreCase(target.getScheme())) {
             throw new IcalOperationException(
                     "The server %s redirected the calendar download from https to http, which is refused"
+                            .formatted(HostPolicy.clean(host)));
+        }
+        if (target.getHost() == null
+                || !target.getHost().equalsIgnoreCase(host)
+                || target.getScheme() == null
+                || HostPolicy.effectivePort(target) != HostPolicy.effectivePort(current)) {
+            throw new IcalOperationException(
+                    "The server %s redirected the calendar download to another host or port, which is refused"
                             .formatted(HostPolicy.clean(host)));
         }
         return policy.require(target.toString());

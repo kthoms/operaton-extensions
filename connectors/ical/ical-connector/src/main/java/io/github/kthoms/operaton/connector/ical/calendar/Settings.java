@@ -6,8 +6,10 @@ package io.github.kthoms.operaton.connector.ical.calendar;
 
 import io.github.kthoms.operaton.connector.ical.internal.LongText;
 import java.time.Duration;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * The validated limits and download settings of one {@link IcalService}. Immutable.
@@ -18,10 +20,14 @@ import java.util.Locale;
  * @param maxWindowDays the longest window of an expansion or free and busy calculation in days
  * @param connectTimeout the longest wait for a connection to a calendar server
  * @param requestTimeout the longest a download takes, from the request to the last byte of the body
- * @param allowedHosts exact host names or {@code *.suffix} patterns a download may call; empty disables downloads
+ * @param allowedHosts exact host names or {@code *.suffix} patterns, each with an optional {@code :port}, a download
+ *     may call; without a port only the default port of the scheme (443 for https, 80 for http) is allowed; empty
+ *     disables downloads
  * @param allowInsecureHttp whether {@code http} URLs are accepted next to {@code https}
  * @param stringVariableLimit the longest text stored as a string variable by the delegate
  * @param prodId the PRODID of calendars the connector creates
+ * @param calendarSources the named calendar sources (URL and optional credentials) a process may use by name; every
+ *     URL is on {@code allowedHosts}
  */
 public record Settings(
         long maxDocumentBytes,
@@ -33,7 +39,34 @@ public record Settings(
         List<String> allowedHosts,
         boolean allowInsecureHttp,
         int stringVariableLimit,
-        String prodId) {
+        String prodId,
+        List<CalendarSource> calendarSources) {
+
+    /** The settings without calendar sources. */
+    public Settings(
+            long maxDocumentBytes,
+            int maxEvents,
+            int maxOccurrences,
+            int maxWindowDays,
+            Duration connectTimeout,
+            Duration requestTimeout,
+            List<String> allowedHosts,
+            boolean allowInsecureHttp,
+            int stringVariableLimit,
+            String prodId) {
+        this(
+                maxDocumentBytes,
+                maxEvents,
+                maxOccurrences,
+                maxWindowDays,
+                connectTimeout,
+                requestTimeout,
+                allowedHosts,
+                allowInsecureHttp,
+                stringVariableLimit,
+                prodId,
+                List.of());
+    }
 
     public static final long DEFAULT_MAX_DOCUMENT_BYTES = 5L * 1024 * 1024;
     public static final long MAX_DOCUMENT_BYTES = Integer.MAX_VALUE - 8L;
@@ -69,12 +102,45 @@ public record Settings(
                 .map(pattern -> pattern == null ? "" : pattern.trim().toLowerCase(Locale.ROOT))
                 .toList());
         for (String pattern : allowedHosts) {
-            checkHostPattern(pattern);
+            HostPolicy.parsePattern(pattern);
         }
         LongText.checkLimit(stringVariableLimit);
         if (prodId == null || prodId.isBlank() || prodId.chars().anyMatch(Character::isISOControl)) {
             throw new IcalOperationException("prodId must be a non-blank text without control characters");
         }
+        if (calendarSources == null) {
+            throw new IcalOperationException("calendarSources must not be null");
+        }
+        calendarSources = List.copyOf(calendarSources);
+        HostPolicy policy = new HostPolicy(allowedHosts, allowInsecureHttp);
+        Set<String> names = new HashSet<>();
+        for (CalendarSource source : calendarSources) {
+            if (!names.add(source.name())) {
+                throw new IcalOperationException(
+                        "The calendar source '%s' is configured twice".formatted(source.name()));
+            }
+            try {
+                policy.require(source.url());
+            } catch (IcalOperationException e) {
+                throw new IcalOperationException(
+                        "The calendar source '%s' is not usable: %s".formatted(source.name(), e.getMessage()));
+            }
+        }
+    }
+
+    /** The configured source called {@code name}.
+     *
+     * @throws IcalOperationException when there is none; the message lists the configured names
+     */
+    public CalendarSource calendarSource(String name) {
+        for (CalendarSource source : calendarSources) {
+            if (source.name().equals(name)) {
+                return source;
+            }
+        }
+        throw new IcalOperationException("Unknown calendar source '%s'; configured: %s"
+                .formatted(
+                        name, calendarSources.stream().map(CalendarSource::name).toList()));
     }
 
     /** The default settings: no downloads, the documented limits. */
@@ -89,7 +155,8 @@ public record Settings(
                 List.of(),
                 false,
                 LongText.DEFAULT_STRING_VARIABLE_LIMIT,
-                DEFAULT_PROD_ID);
+                DEFAULT_PROD_ID,
+                List.of());
     }
 
     private static void range(String name, long value, long min, long max) {
@@ -102,22 +169,6 @@ public record Settings(
         if (value == null || value.isNegative() || value.isZero() || value.compareTo(MAX_TIMEOUT) > 0) {
             throw new IcalOperationException(
                     "%s must be a duration between 1 millisecond and %s, was %s".formatted(name, MAX_TIMEOUT, value));
-        }
-    }
-
-    private static void checkHostPattern(String pattern) {
-        String rest = pattern.startsWith("*.") ? pattern.substring(2) : pattern;
-        if (rest.isEmpty()
-                || rest.contains("*")
-                || rest.contains("/")
-                || rest.contains(":")
-                || rest.chars().anyMatch(c -> Character.isWhitespace(c) || Character.isISOControl(c))) {
-            throw new IcalOperationException(
-                    "allowedHosts entry '%s' is neither a host name nor '*.suffix' (no scheme, port or path)"
-                            .formatted(
-                                    pattern.chars().anyMatch(Character::isISOControl)
-                                            ? "<control characters>"
-                                            : pattern));
         }
     }
 }

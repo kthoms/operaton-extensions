@@ -5,6 +5,8 @@
 package io.github.kthoms.operaton.connector.ical.spring;
 
 import io.github.kthoms.operaton.connector.ical.IcalConnectorPlugin;
+import io.github.kthoms.operaton.connector.ical.calendar.CalendarSource;
+import io.github.kthoms.operaton.connector.ical.calendar.IcalOperationException;
 import io.github.kthoms.operaton.connector.ical.calendar.IcalService;
 import io.github.kthoms.operaton.connector.ical.connector.IcalDelegate;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -39,9 +41,23 @@ public class IcalConnectorAutoConfiguration {
         plugin.setAllowInsecureHttp(properties.isAllowInsecureHttp());
         plugin.setStringVariableLimit(properties.getStringVariableLimit());
         plugin.setProdId(properties.getProdId());
+        properties.getCalendarSources().forEach((name, source) -> plugin.addCalendarSource(toSource(name, source)));
         // Spring resolves ${ical} from the context
         plugin.setRegisterDelegateBean(false);
         return plugin;
+    }
+
+    private static CalendarSource toSource(String name, IcalConnectorProperties.Source source) {
+        if (source.getPassword() != null && source.getToken() != null) {
+            throw new IcalOperationException(
+                    "The calendar source '%s' has both a password and a token".formatted(name));
+        }
+        return new CalendarSource(
+                name,
+                source.getUrl(),
+                CalendarSource.Auth.parse(source.getAuth()),
+                source.getUsername(),
+                source.getPassword() != null ? source.getPassword() : source.getToken());
     }
 
     @Bean(name = IcalConnectorPlugin.DELEGATE_BEAN)
