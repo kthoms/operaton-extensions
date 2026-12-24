@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
+import io.github.kthoms.operaton.connector.neo4j.internal.RedactedCause;
 import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -183,9 +184,15 @@ class Neo4jConnectionLossIT {
                 long start = System.nanoTime();
                 assertThatThrownBy(() -> new Neo4jOperations(small)
                                 .execute(Neo4jOperation.VALUE, AbstractNeo4jIT.in("query", "RETURN 1"), Map.of()))
-                        .isInstanceOfSatisfying(
-                                Neo4jConnectorException.class,
-                                e -> assertThat(e.getMessage()).contains("neo4j-value on connection 'default'"));
+                        .isInstanceOfSatisfying(Neo4jConnectorException.class, e -> {
+                            assertThat(e.getMessage())
+                                    .contains("neo4j-value on connection 'default'")
+                                    .doesNotContain("call-timeout");
+                            // the driver's own failure for a full pool, not the client-side deadline
+                            assertThat(e.getCause()).isInstanceOf(RedactedCause.class);
+                            assertThat(e.getCause().getMessage())
+                                    .isEqualTo("org.neo4j.driver.exceptions.ClientException (N/A)");
+                        });
                 assertThat(Duration.ofNanos(System.nanoTime() - start))
                         .isGreaterThanOrEqualTo(Duration.ofMillis(2500))
                         .isLessThan(Duration.ofSeconds(15));

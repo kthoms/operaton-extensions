@@ -8,6 +8,7 @@ import io.github.kthoms.operaton.connector.neo4j.Neo4jConnectorException;
 import io.github.kthoms.operaton.connector.neo4j.Neo4jOperation;
 import io.github.kthoms.operaton.connector.neo4j.Neo4jOperations;
 import io.github.kthoms.operaton.connector.neo4j.Neo4jParameters;
+import io.github.kthoms.operaton.connector.neo4j.internal.RedactedCause;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import org.operaton.connect.impl.AbstractConnector;
@@ -42,7 +43,7 @@ public class Neo4jConnector extends AbstractConnector<Neo4jRequest, Neo4jRespons
             throw new Neo4jConnectorException(
                     "Connector " + operation.connectorId() + " failed with "
                             + e.getClass().getName(),
-                    e);
+                    new RedactedCause(e));
         }
     }
 

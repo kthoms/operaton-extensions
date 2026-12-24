@@ -62,7 +62,7 @@ public final class LongText {
     public static int checkLimit(int limit) {
         if (limit < 1 || limit > MAX_STRING_VARIABLE_LIMIT) {
             throw new Neo4jConnectorException("string-variable-limit must be between 1 and " + MAX_STRING_VARIABLE_LIMIT
-                    + ", was " + limit + ": the engine stores a string variable in ACT_RU_VARIABLE.TEXT_, "
+                    + ": the engine stores a string variable in ACT_RU_VARIABLE.TEXT_, "
                     + "2000 characters on Oracle and 4000 on the other databases; no supported database stores more");
         }
         return limit;
@@ -97,7 +97,7 @@ public final class LongText {
                 throw new Neo4jConnectorException(missingSerializer(what));
             }
         } catch (ProcessEngineException e) {
-            throw new Neo4jConnectorException(missingSerializer(what), e);
+            throw new Neo4jConnectorException(missingSerializer(what), new RedactedCause(e));
         }
     }
 

@@ -200,8 +200,13 @@ public final class Neo4jOperations {
                 while (cause instanceof CompletionException && cause.getCause() != null) {
                     cause = cause.getCause();
                 }
+                if (cause instanceof Neo4jException || cause instanceof Neo4jConnectorException) {
+                    throw (RuntimeException) cause;
+                }
                 if (cause instanceof RuntimeException runtime) {
-                    throw runtime;
+                    throw new Neo4jConnectorException(
+                            operation.connectorId() + " on connection '" + connection.name() + "' failed",
+                            new RedactedCause(runtime));
                 }
                 if (cause instanceof Error error) {
                     throw error;

@@ -9,6 +9,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.impl.context.Context;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Locates the {@link Neo4jDriverRegistry} for a call.
@@ -19,6 +21,8 @@ import org.operaton.bpm.engine.impl.context.Context;
  * outside an engine.
  */
 public final class Neo4jConnectors {
+
+    private static final Logger LOG = LoggerFactory.getLogger(Neo4jConnectors.class);
 
     private static final Map<String, Neo4jDriverRegistry> BY_ENGINE = new ConcurrentHashMap<>();
     private static final AtomicReference<Neo4jDriverRegistry> SHARED = new AtomicReference<>();
@@ -81,6 +85,8 @@ public final class Neo4jConnectors {
         try {
             return Context.getProcessEngineConfiguration();
         } catch (IllegalStateException e) {
+            // the "no engine" sentinel, not a failure
+            LOG.debug("no process engine command is active on this thread", e);
             return null;
         }
     }
