@@ -285,7 +285,7 @@ class WebdavInboundStubTest {
     }
 
     @Test
-    void aTransientServerFailureWhileAFileIsReadCountsNoAttemptAndEndsThePoll() {
+    void aTransientServerFailureWhileAFileIsReadCountsNoAttemptBelowMaxAttemptsAndTheNextFileIsTried() {
         AtomicBoolean healthy = new AtomicBoolean();
         try (StubWebdavServer stub = new StubWebdavServer(exchange -> {
                     String path = exchange.getRequestURI().getPath();
@@ -318,7 +318,7 @@ class WebdavInboundStubTest {
                     settings()
                             .processDefinitionKey("order-file")
                             .content(WebdavInboundSettings.Content.FILE)
-                            .maxAttempts(1)
+                            .maxAttempts(5)
                             .build(),
                     engine.getRuntimeService());
 
@@ -330,16 +330,162 @@ class WebdavInboundStubTest {
                     .as("a 503 is the server's failure, not the file's")
                     .isZero();
             assertThat(stub.requests())
-                    .as("nothing was moved, renamed or deleted, and b.csv was never tried: the poll ended at a.csv")
+                    .as("nothing was moved, renamed or deleted; both files were tried on every poll")
                     .allSatisfy(r -> assertThat(r.method()).isIn("PROPFIND", "GET"))
                     .filteredOn(r -> r.method().equals("GET"))
                     .extracting(StubWebdavServer.Request::path)
-                    .containsOnly("/dav/in/a.csv");
+                    .containsOnly("/dav/in/a.csv", "/dav/in/b.csv");
 
             healthy.set(true);
 
             assertThat(poller.pollOnce()).isEqualTo(2);
         }
+    }
+
+    @Test
+    void aFileWhoseDownloadAlwaysTimesOutIsQuarantinedAfterMaxAttemptsAndTheNextFileIsStillHandled() {
+        try (StubWebdavServer stub = new StubWebdavServer(exchange -> {
+                    String path = exchange.getRequestURI().getPath();
+                    switch (exchange.getRequestMethod()) {
+                        case "PROPFIND" -> {
+                            if (path.equals("/dav/in/")) {
+                                multistatus(
+                                        exchange,
+                                        collectionEntry("/dav/in/")
+                                                + fileEntry("/dav/in/a.csv", 1)
+                                                + fileEntry("/dav/in/b.csv", 1));
+                            } else {
+                                multistatus(exchange, fileEntry(path, 1));
+                            }
+                        }
+                        case "GET" -> {
+                            if (path.equals("/dav/in/a.csv")) {
+                                try {
+                                    Thread.sleep(1500);
+                                } catch (InterruptedException e) {
+                                    Thread.currentThread().interrupt();
+                                    return;
+                                }
+                            }
+                            respond(exchange, 200, "text/plain", "x");
+                        }
+                        default -> respond(exchange, 204, null, "");
+                    }
+                });
+                WebdavServerRegistry registry = serverWithRequestTimeout(stub, Duration.ofMillis(300))) {
+            WebdavInboundPoller poller = new WebdavInboundPoller(
+                    registry,
+                    "stub",
+                    settings()
+                            .processDefinitionKey("order-file")
+                            .content(WebdavInboundSettings.Content.FILE)
+                            .maxAttempts(3)
+                            .build(),
+                    engine.getRuntimeService());
+
+            assertThat(poller.pollOnce())
+                    .as("b.csv is handled although a.csv hangs")
+                    .isEqualTo(1);
+            assertThat(poller.failedCount())
+                    .as("no attempt for the first timeouts")
+                    .isZero();
+            assertThat(poller.pollOnce()).isEqualTo(1);
+            assertThat(poller.failedCount()).isZero();
+            assertThat(poller.pollOnce()).isEqualTo(1);
+
+            assertThat(poller.failedCount())
+                    .as("the third timeout in a row is the file's failed attempt")
+                    .isEqualTo(1);
+            assertThat(stub.requests())
+                    .as("a.csv is quarantined by a MOVE, b.csv is deleted after every start")
+                    .anyMatch(r -> r.method().equals("MOVE") && r.path().equals("/dav/in/a.csv"))
+                    .filteredOn(r -> r.method().equals("DELETE"))
+                    .extracting(StubWebdavServer.Request::path)
+                    .containsOnly("/dav/in/b.csv");
+        }
+    }
+
+    @Test
+    void aWebdavExceptionWithStatus503FromTheEngineCallCountsAnAttemptOfTheFile() {
+        try (StubWebdavServer stub = listing("a.csv");
+                WebdavServerRegistry registry = new WebdavServerRegistry(Map.of("stub", stub.config()), "stub")) {
+            AtomicInteger calls = new AtomicInteger();
+            WebdavInboundPoller poller = new WebdavInboundPoller(
+                    registry,
+                    "stub",
+                    settings().processDefinitionKey("order-file").maxAttempts(5).build(),
+                    throwingOnce(
+                            "startProcessInstanceByKey",
+                            calls,
+                            1,
+                            new WebdavConnectorException("a delegate of the process failed", 503, null)));
+
+            assertThat(poller.pollOnce()).isZero();
+            assertThat(poller.failedCount())
+                    .as("an exception of the engine call is the file's attempt, never server trouble")
+                    .isEqualTo(1);
+            assertThat(poller.pollOnce()).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void aPartialOutageWhereEveryDownloadFailsQuarantinesNothingAndAllFilesAreRoutedWhenItEnds() {
+        AtomicBoolean healthy = new AtomicBoolean();
+        try (StubWebdavServer stub = new StubWebdavServer(exchange -> {
+                    String path = exchange.getRequestURI().getPath();
+                    switch (exchange.getRequestMethod()) {
+                        case "PROPFIND" -> {
+                            if (path.equals("/dav/in/")) {
+                                multistatus(
+                                        exchange,
+                                        collectionEntry("/dav/in/")
+                                                + fileEntry("/dav/in/a.csv", 1)
+                                                + fileEntry("/dav/in/b.csv", 1)
+                                                + fileEntry("/dav/in/c.csv", 1));
+                            } else {
+                                multistatus(exchange, fileEntry(path, 1));
+                            }
+                        }
+                        case "GET" -> {
+                            if (healthy.get()) {
+                                respond(exchange, 200, "text/plain", "x");
+                            } else {
+                                respond(exchange, 503, null, "");
+                            }
+                        }
+                        default -> respond(exchange, 204, null, "");
+                    }
+                });
+                WebdavServerRegistry registry = new WebdavServerRegistry(Map.of("stub", stub.config()), "stub")) {
+            WebdavInboundPoller poller = new WebdavInboundPoller(
+                    registry,
+                    "stub",
+                    settings()
+                            .processDefinitionKey("order-file")
+                            .content(WebdavInboundSettings.Content.FILE)
+                            .maxAttempts(3)
+                            .build(),
+                    engine.getRuntimeService());
+
+            for (int i = 0; i < 5; i++) {
+                assertThat(poller.pollOnce()).isZero();
+            }
+
+            assertThat(poller.failedCount()).isZero();
+            assertThat(stub.requests())
+                    .as("nothing quarantined, moved or deleted")
+                    .allSatisfy(r -> assertThat(r.method()).isIn("PROPFIND", "GET"));
+
+            healthy.set(true);
+
+            assertThat(poller.pollOnce()).isEqualTo(3);
+        }
+    }
+
+    private static WebdavServerRegistry serverWithRequestTimeout(StubWebdavServer stub, Duration timeout) {
+        WebdavServerConfig config = stub.config();
+        config.setRequestTimeout(timeout);
+        return new WebdavServerRegistry(Map.of("stub", config), "stub");
     }
 
     private static String etagEntry(String href, String etag) {

@@ -86,6 +86,16 @@ public final class WebdavInboundPoller implements AutoCloseable {
     // state of the stability check and of the failure handling; guarded by pollLock
     private final Map<String, Observation> observed = new HashMap<>();
     private final Map<String, Integer> attempts = new HashMap<>();
+    /** Consecutive transient failures (timeout, 5xx) of the download of a file whose listing and stat worked. */
+    private final Map<String, Integer> transientFailures = new HashMap<>();
+    /**
+     * The file of this poll whose transient failure is not yet blamed on it: its count is raised, but only a later
+     * file that is answered properly clears the server. Guarded by pollLock; null between polls.
+     */
+    private Entry unresolvedTransient;
+
+    private WebdavConnectorException unresolvedCause;
+
     private final Map<String, Entry> pending = new HashMap<>();
     private final Set<String> waitingReported = new HashSet<>();
     /** Files no process instance waits for, by path, with the signature they had; guarded by pollLock. */
@@ -248,6 +258,7 @@ public final class WebdavInboundPoller implements AutoCloseable {
         }
         observed.keySet().retainAll(present);
         attempts.keySet().retainAll(present);
+        transientFailures.keySet().retainAll(present);
         waitingReported.retainAll(present);
         parked.keySet().retainAll(present);
 
@@ -268,12 +279,20 @@ public final class WebdavInboundPoller implements AutoCloseable {
             parked.remove(entry.path());
             ready.add(entry);
         }
+        unresolvedTransient = null;
+        unresolvedCause = null;
         for (Entry entry : ready.stream().limit(settings.batchSize()).toList()) {
+            Entry before = unresolvedTransient;
             try {
                 if (handle(entry)) {
                     routed++;
                 }
+                if (before != null && unresolvedTransient == before) {
+                    // another file was answered properly: the server is up, the earlier failure is the file's
+                    resolveTransient();
+                }
             } catch (ServerTrouble trouble) {
+                undoUnresolvedTransient();
                 LOG.warn(
                         "WebDAV inbound '{}': the server did not answer properly while {} was handled ({}); no attempt "
                                 + "is counted, this poll ends and the file is tried again on the next poll",
@@ -282,6 +301,10 @@ public final class WebdavInboundPoller implements AutoCloseable {
                         trouble.getCause().getMessage());
                 break;
             }
+        }
+        if (unresolvedTransient != null) {
+            // no other file was tried, or the others did not contradict it: the failure is the file's
+            resolveTransient();
         }
         return routed;
     }
@@ -315,6 +338,7 @@ public final class WebdavInboundPoller implements AutoCloseable {
         if (previous != null && !previous.signature().equals(signature)) {
             // the file changed: it is not the one that failed before
             attempts.remove(entry.path());
+            transientFailures.remove(entry.path());
         }
     }
 
@@ -330,9 +354,11 @@ public final class WebdavInboundPoller implements AutoCloseable {
     /** Handles one stable file; returns whether it was routed and completed. */
     private boolean handle(Entry entry) {
         String path = entry.path();
+        boolean fileReached = false;
         try {
             WebdavSession session = server.open();
             Entry current = session.stat(path);
+            fileReached = true;
             if (current == null) {
                 LOG.debug("WebDAV inbound '{}': {} is gone", settings.name(), path);
                 observed.remove(path);
@@ -344,10 +370,17 @@ public final class WebdavInboundPoller implements AutoCloseable {
                 return false;
             }
             dispatch(session, entry);
+        } catch (EngineCallFailed failure) {
+            // the engine's failure, whatever its type: the file's attempt, never the server's trouble
+            return fileFailed(entry, failure.getCause());
         } catch (WebdavConnectorException e) {
             if (e.isTransient()) {
-                // the server or the network, not the file: no attempt is counted, the poll ends, the file is retried
-                throw new ServerTrouble(e);
+                if (!fileReached) {
+                    // the server itself does not answer (listing worked, the stat of the file did not): no attempt
+                    // is counted, the poll ends, the file is retried
+                    throw new ServerTrouble(e);
+                }
+                return transientFileFailure(entry, e);
             }
             return fileFailed(entry, e);
         } catch (RuntimeException | StackOverflowError e) {
@@ -356,6 +389,7 @@ public final class WebdavInboundPoller implements AutoCloseable {
         pending.put(path, entry);
         observed.remove(path);
         attempts.remove(path);
+        transientFailures.remove(path);
         return completeOne(entry);
     }
 
@@ -393,6 +427,75 @@ public final class WebdavInboundPoller implements AutoCloseable {
         processed.incrementAndGet();
         LOG.debug("WebDAV inbound '{}': handled {}", settings.name(), path);
         return true;
+    }
+
+    /**
+     * A timeout or a 5xx while the file was read, after its stat worked: the server is up, so the poll goes on with
+     * the next file. No attempt is counted until the same file has failed this way {@code maxAttempts} polls in a
+     * row: a file that always hangs the server is then counted and quarantined like any failing file, instead of
+     * blocking its folder forever.
+     */
+    private boolean transientFileFailure(Entry entry, WebdavConnectorException e) {
+        if (unresolvedTransient != null) {
+            // two files in a row fail transiently in one poll: the server is in trouble, not the files
+            throw new ServerTrouble(e);
+        }
+        int count = transientFailures.merge(entry.path(), 1, Integer::sum);
+        unresolvedTransient = entry;
+        unresolvedCause = e;
+        LOG.warn(
+                "WebDAV inbound '{}': the server did not answer properly while {} was read ({}); no attempt is "
+                        + "counted yet ({} of {} in a row), the file is tried again on the next poll",
+                settings.name(),
+                entry.path(),
+                e.getMessage(),
+                count,
+                settings.maxAttempts());
+        return false;
+    }
+
+    /** The transient failure of the earlier file stands: at max-attempts in a row it is failed and quarantined. */
+    private void resolveTransient() {
+        Entry entry = unresolvedTransient;
+        WebdavConnectorException cause = unresolvedCause;
+        unresolvedTransient = null;
+        unresolvedCause = null;
+        int count = transientFailures.getOrDefault(entry.path(), 0);
+        if (count < settings.maxAttempts()) {
+            return;
+        }
+        LOG.error(
+                "WebDAV inbound '{}': {} failed transiently on {} polls in a row ({}); it is counted as failed and "
+                        + "quarantined",
+                settings.name(),
+                entry.path(),
+                count,
+                cause.getMessage());
+        transientFailures.remove(entry.path());
+        // quarantine now: the earlier transient failures are the attempts
+        attempts.put(entry.path(), settings.maxAttempts() - 1);
+        fileFailed(entry, cause);
+    }
+
+    /** The server is in trouble: the failure raised for the earlier file of this poll is taken back. */
+    private void undoUnresolvedTransient() {
+        Entry entry = unresolvedTransient;
+        if (entry == null) {
+            return;
+        }
+        unresolvedTransient = null;
+        unresolvedCause = null;
+        transientFailures.computeIfPresent(entry.path(), (path, count) -> count <= 1 ? null : count - 1);
+    }
+
+    /** An exception of the engine call (start or correlate) of a file. */
+    private static final class EngineCallFailed extends RuntimeException {
+
+        private static final long serialVersionUID = 1L;
+
+        EngineCallFailed(Throwable cause) {
+            super("engine call failed", cause, false, false);
+        }
     }
 
     /** The server or the network failed while one file was handled; ends the poll, counts no attempt. */
@@ -453,6 +556,7 @@ public final class WebdavInboundPoller implements AutoCloseable {
                     target);
             observed.remove(entry.path());
             attempts.remove(entry.path());
+            transientFailures.remove(entry.path());
         } catch (RuntimeException e) {
             LOG.error(
                     "WebDAV inbound '{}': cannot quarantine {}, it stays where it is: {}",
@@ -481,13 +585,23 @@ public final class WebdavInboundPoller implements AutoCloseable {
         String target = correlationTarget(businessKey);
         Map<String, Object> variables = variables(session, entry);
         if (target != null) {
-            runtimeService
+            engineCall(() -> runtimeService
                     .createMessageCorrelation(settings.messageName())
                     .processInstanceId(target)
                     .setVariables(variables)
-                    .correlate();
+                    .correlate());
         } else {
-            runtimeService.startProcessInstanceByKey(settings.processDefinitionKey(), businessKey, variables);
+            engineCall(() ->
+                    runtimeService.startProcessInstanceByKey(settings.processDefinitionKey(), businessKey, variables));
+        }
+    }
+
+    /** Runs the engine call; whatever it throws is the file's failure (see {@link EngineCallFailed}). */
+    private static void engineCall(Runnable call) {
+        try {
+            call.run();
+        } catch (RuntimeException | StackOverflowError e) {
+            throw new EngineCallFailed(e);
         }
     }
 
