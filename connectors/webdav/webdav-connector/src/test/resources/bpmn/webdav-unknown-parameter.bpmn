@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_webdav-unknown-parameter" targetNamespace="http://operaton.org/extensions/webdav/test">
+  <bpmn:process id="webdav-unknown-parameter" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="list" name="list">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="path">/</operaton:inputParameter>
+            <operaton:inputParameter name="recursiv">true</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>webdav-list</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="list"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="list" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>
