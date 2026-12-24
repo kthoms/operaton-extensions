@@ -1,0 +1,27 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+id: edi
+kind: connector
+title: "EDI connector"
+shortDescription: "Parse and write UN/EDIFACT and ANSI X12 interchanges to and from maps in BPMN service tasks, validate them against their envelope and an optional schema, and generate CONTRL and 997 acknowledgements."
+icon: "🔌"
+buildSystem: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating
+operatonVersion: "2.2"
+technologies:
+  - { name: "UN/EDIFACT" }
+  - { name: "ANSI X12" }
+  - { name: "StAEDI", version: "1.28", property: staedi.version }
+tags:
+  - { label: "Java", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.edi", artifactId: edi-connector }
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.edi", artifactId: edi-connector-spring-boot-starter, label: "Spring Boot starter" }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/HEAD/connectors/edi/README.md"
