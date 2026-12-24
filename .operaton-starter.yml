@@ -67,6 +67,7 @@ extensions:
   - include: connectors/msgraph/extension.yml
   - include: connectors/n8n/extension.yml
   - include: connectors/nats/extension.yml
+  - include: connectors/neo4j/extension.yml
   - include: connectors/notion/extension.yml
   - include: connectors/odata/extension.yml
   - include: connectors/open-banking/extension.yml
