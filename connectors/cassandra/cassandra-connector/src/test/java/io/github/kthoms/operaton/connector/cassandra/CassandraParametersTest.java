@@ -18,6 +18,8 @@ package io.github.kthoms.operaton.connector.cassandra;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.time.Duration;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -58,11 +60,45 @@ class CassandraParametersTest {
         assertThat(CassandraParameters.positiveInteger("n", 1)).isEqualTo(1);
         assertThat(CassandraParameters.positiveInteger("n", " 25 ")).isEqualTo(25);
         assertThat(CassandraParameters.seconds("timeout", 5)).isEqualTo(Duration.ofSeconds(5));
-        for (Object bad : new Object[] {0, -1, 1.5, "x", 3_000_000_000L}) {
+        assertThat(CassandraParameters.positiveInteger("n", 7L)).isEqualTo(7);
+        assertThat(CassandraParameters.positiveInteger("n", 3.0)).isEqualTo(3);
+        assertThat(CassandraParameters.positiveInteger("n", new BigDecimal("2.00")))
+                .isEqualTo(2);
+        assertThat(CassandraParameters.positiveInteger("n", Integer.MAX_VALUE)).isEqualTo(Integer.MAX_VALUE);
+        for (Object bad : new Object[] {0, -1, 1.5, "x", 3_000_000_000L, (long) Integer.MAX_VALUE + 1}) {
             assertThatThrownBy(() -> CassandraParameters.positiveInteger("n", bad))
                     .isInstanceOf(CassandraConnectorException.class)
                     .hasMessageContaining("'n' must be");
         }
+    }
+
+    @Test
+    void aNegativeLongIsRefusedBeforeItIsNarrowedToAnInt() {
+        // -4294967295 narrowed to an int is 1: the check must see the long
+        assertThat((int) -4294967295L).isEqualTo(1);
+        for (Object bad : new Object[] {
+            -4294967295L,
+            BigInteger.valueOf(-4294967295L),
+            new BigDecimal("-4294967295"),
+            "-4294967295",
+            -4294967295.0,
+            new BigInteger("18446744073709551617")
+        }) {
+            assertThatThrownBy(() -> CassandraParameters.positiveInteger("n", bad))
+                    .as(String.valueOf(bad))
+                    .isInstanceOf(CassandraConnectorException.class)
+                    .hasMessageStartingWith("'n' must be");
+        }
+        assertThatThrownBy(() -> CassandraParameters.positiveInteger("n", -4294967295L))
+                .hasMessage("'n' must be at least 1");
+    }
+
+    @Test
+    void theTimeoutIsAtMostOneHour() {
+        assertThat(CassandraParameters.seconds("timeout", 3600)).isEqualTo(Duration.ofHours(1));
+        assertThatThrownBy(() -> CassandraParameters.seconds("timeout", 3601))
+                .isInstanceOf(CassandraConnectorException.class)
+                .hasMessage("'timeout' must be at most 3600 seconds (one hour)");
     }
 
     @Test

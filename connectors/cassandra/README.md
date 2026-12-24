@@ -43,7 +43,7 @@ Plain engine:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.cassandra</groupId>
   <artifactId>cassandra-connector</artifactId>
-  <version>0.1.0</version>
+  <version>VERSION</version>
 </dependency>
 ```
 
@@ -76,7 +76,7 @@ Spring Boot:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.cassandra</groupId>
   <artifactId>cassandra-connector-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>VERSION</version>
 </dependency>
 ```
 
@@ -115,7 +115,7 @@ public class SensorsCassandraPlugin extends CassandraConnectorPlugin {
 ```
 
 The Connect SPI keeps one connector instance per JVM, so the plugin registers its connections per engine name; one
-plugin per engine, a second one for the same engine name fails. `CassandraSharedEnginePluginTest` registers such a
+plugin per engine, a second one for the same engine name fails. `CassandraSharedEnginePluginIT` registers such a
 subclass by its class name, with no properties, in an embedded engine against a real Cassandra.
 
 **Jackson.** The driver depends on Jackson 2 and Operaton's FEEL engine needs a recent Jackson 2 (2.22 for Operaton
@@ -171,8 +171,9 @@ A statement that is not a conditional `INSERT`, `UPDATE`, `DELETE` or `BEGIN BAT
 one of those four and the text must contain the word `IF` (outside string literals, quoted names, comments and marker
 names; the driver offers no test for a lightweight transaction before it runs). An unconditional statement, and DDL such
 as `CREATE TABLE IF NOT EXISTS`, fail with "needs a conditional statement ... was not executed". Use
-`cassandra-execute` for those. When the condition failed and the current row cannot be converted,
-`existing` is `null` and a WARN says why (nothing was written, so no retry repeats anything). `cassandra-execute` also
+`cassandra-execute` for those. When the condition failed and the current row cannot be converted (or holds more than
+`max-response-bytes`), the call fails: "cassandra-lwt on connection '<name>': the condition failed and the current row
+could not be read (<kind>)". Nothing was written in that case, so a retry repeats no write. `cassandra-execute` also
 reports `applied` for a conditional statement. LWTs run Paxos and cost several round trips; use them for the guard, not
 for every write.
 
@@ -225,9 +226,16 @@ limit. Outputs are `applied` and `statementCount`. Conditional statements in a b
 
 Fields are the connector inputs (see below) plus one `<output>Variable` field per output (`appliedVariable`,
 `existingVariable`, `resultVariable`, `countVariable`, `hasMoreVariable`, `pagingStateVariable`,
-`statementCountVariable`). `cassandra-select` needs `resultVariable`. A field the operation does not read, and an
-output variable field for an output the operation does not have, fail the delegate. A `:name` marker that is not in the
-`parameters` field is read from the process variable of the same name; if there is none the delegate fails.
+`statementCountVariable`). `cassandra-select` needs `resultVariable`. A field the operation does not read (also when
+its expression evaluates to `null`), and an output variable field for an output the operation does not have, fail the
+delegate. A `:name` marker that is not in the `parameters` field is read from the process variable of the same name
+(`:"Name"` reads the variable `Name`, without the quotes); if there is none the delegate fails.
+
+**Credential-like markers are never read from a process variable.** A marker whose name contains `token`, `password`,
+`secret` or `url` (case-insensitive, ignoring `_`, `-` and `.`; for example `:apiToken`, `:db_password`,
+`:callbackUrl`) must be given in the `parameters` field; when it is not, the delegate fails with "Marker '<name>' is not
+read from a process variable". So a value of that kind is always named explicitly in the model, never picked up from
+whatever variable happens to carry the name.
 
 **The `statement` field must be literal text.** A delegate refuses a statement that comes from an expression (such as
 `'${userInput}'`), because process data in CQL text is injection; pass values as parameters.
@@ -256,7 +264,9 @@ data, use the connector (and accept that its model is trusted).
 ### Parameters
 
 - **Markers.** A statement uses `?` (positional, bound from `values`) or `:name` / `:"Name"` (named, bound from the
-  inputs), not both. Markers inside string literals, quoted identifiers and comments are not markers.
+  inputs), not both. Markers inside string literals, quoted identifiers and comments are not markers, and neither is
+  a colon before a CQL constant (`{'on':true}`, `:false`, `:null`, `:NaN`, `:Infinity`). An input or `parameters` key
+  for a quoted marker carries the quotes (`"Name"`); the delegates' process variable fallback reads `Name`.
 - **Connector inputs as parameters.** Every input that is not a known input name (tables below) is a parameter;
   alternatively pass them in a `parameters` map (`<operaton:map>`). A name in both is an error. A marker without a value
   fails before the call; a parameter that no marker uses fails too.
@@ -275,7 +285,7 @@ data, use the connector (and accept that its model is trusted).
   |---|---|
   | `text`, `ascii`, `varchar` | text |
   | `boolean` | `Boolean`, `"true"`/`"false"` |
-  | `tinyint`, `smallint`, `int`, `bigint`, `counter`, `varint` | integral number within range; integral `BigDecimal`/`Double`; integer text |
+  | `tinyint`, `smallint`, `int`, `bigint`, `counter`, `varint` | integral number within range (`varint`: at most 1000 digits); integral `BigDecimal`/`Double`; integer text |
   | `float`, `double` | any number or numeric text, if the type holds it without changing it (see below) |
   | `decimal` | any number or numeric text (`BigDecimal` keeps its scale) |
   | `uuid`, `timeuuid` | `UUID` or its text |
@@ -287,7 +297,7 @@ data, use the connector (and accept that its model is trusted).
   | `list`, `set`, `map`, tuples, user defined types | `Collection`, `Map` (a UDT takes a map of field to value), converted element by element |
 
   A `null` binds CQL null.
-- **Statement kinds.** A statement with markers is prepared (and cached by the driver: the statement is prepared once per session and call time limit). A statement without markers runs
+- **Statement kinds.** A statement with markers is prepared (and cached by the driver: the statement is prepared once per session, whatever the time limit of a call). A statement without markers runs
   as it is, which is also how DDL runs. The statement is an input of the process model: it is trusted like the model.
 
 ### Result shapes
@@ -301,8 +311,12 @@ More rows than the limit (`maxRows`, default 1000, at least 1, at most the conne
 larger `maxRows` fails the call) fail unless `paged` is `true`: then the first `maxRows`
 rows are returned with `hasMore=true` and a `pagingState` (a `byte[]`, so it does not count against the string variable
 limit) that you pass as the `pagingState` input of the next call with the same statement and parameters. A paging state
-from another statement, or one that is not a paging state, is refused. `emptyResultErrorCode` raises a BPMN error with
-that code on an empty result (catch it with an error boundary event); it takes precedence over `allowEmpty`. Selecting
+from another statement, or one that is not a paging state, is refused. A page holds the rows the server sent, which can
+be fewer than `maxRows`; the last page can even be empty after the page before it said `hasMore=true` (the server does
+not always know that nothing follows). `emptyResultErrorCode` raises a BPMN error with that code on an empty result
+(catch it with an error boundary event), but only for a call without a `pagingState` input: an empty later page is the
+end of the result, not "nothing found". It takes precedence over `allowEmpty`. The values of all rows a call reads are
+bounded by the connection's `max-response-bytes` (default 16 MiB); a larger result fails the call. Selecting
 without a partition key reads the whole table; give a partition key, and `ALLOW FILTERING` only on purpose.
 
 ### Result types
@@ -330,7 +344,7 @@ Inputs of every operation:
 |---|---|---|
 | `connection` | `default` | Name of the connection. |
 | `consistencyLevel` | connection's `default-consistency-level` | See "Consistency". |
-| `timeout` | connection `default-timeout` | Seconds (at least 1), client-side limit of the call. |
+| `timeout` | connection `default-timeout` | Seconds (at least 1, at most 3600), client-side limit of the whole call: preparing each statement, executing it and fetching each further page share it. |
 
 Per operation:
 
@@ -349,15 +363,17 @@ Per operation:
 | batch | `statements` | required | Connector: list of `{statement, parameters \| values}`. Delegate: literal CQL text, statements separated by `;`. |
 | batch | `batchType` | `LOGGED` | `LOGGED`, `UNLOGGED` or `COUNTER`. |
 
-An input that the operation does not read fails the call.
+An input that the operation does not read fails the call. `connection`, `consistencyLevel` and
+`serialConsistencyLevel` take their default only when the input is absent: given but `null` or blank (an expression
+that evaluated to nothing) fails the call with "Input '<name>' is empty; leave it out ...".
 
 ### Outputs
 
 | Operation | Outputs |
 |---|---|
 | execute | `applied` (`true` unless a conditional statement was not applied) |
-| select | `result`, `count` (rows in `result`), `hasMore`, `pagingState` (`null` on the last page) |
-| lwt | `applied`, `existing` (the current row when not applied) |
+| select | `result`, `count` (rows in `result`; can be 0 on the last page of a paged read), `hasMore`, `pagingState` (`null` on the last page) |
+| lwt | `applied`, `existing` (the current row when not applied); both unset when the result has no `[applied]` column, see "Errors" |
 | batch | `applied`, `statementCount` |
 
 ### Errors
@@ -374,10 +390,17 @@ DEBUG log of `io.github.kthoms.operaton.connector.cassandra.CassandraOperations`
 `emptyResultErrorCode` is set and the result is empty.
 
 Once Cassandra confirmed a write, no later step of the call fails the job, because a retry would repeat the write. The
-only such step is converting the current row after a failed condition (see "Execute and lightweight transactions"):
-`existing` stays unset and a WARN is logged; nothing was written in that case. A statement sent to `cassandra-lwt`
-that is not a conditional INSERT, UPDATE, DELETE or batch is refused before the write, so it does not belong here. A startup failure of a connection names
-the connection and the kind of the driver error; the driver's own text (node addresses, server answers) is in the log.
+one exception to the rule is safe: when the condition of an LWT failed, nothing was written, so a current row that
+cannot be read (or is larger than `max-response-bytes`) fails the call ("the condition failed and the current row
+could not be read (<kind>)", the cause in the DEBUG log). A statement sent to `cassandra-lwt` that is not a conditional
+INSERT, UPDATE, DELETE or batch is refused before the write. Should the server still answer a statement with an `IF`
+clause without an `[applied]` column, the statement has run: `applied` and `existing` are both left unset (`null`) and
+a WARN names the connection, because failing would make a retry run it again.
+
+A call that runs out of its time limit fails with the driver's `DriverTimeoutException` ("failed
+(DriverTimeoutException)"), or, when nothing is left of it before the next round trip starts, with "ran out of its time
+limit of <n> s before <step>". A startup failure of a connection names the connection and the kind of the driver error;
+the driver's own text (node addresses, server answers) is in the log.
 
 ## Configuration
 
@@ -394,17 +417,19 @@ Java).
 | `connections.<name>.tls` | boolean | `false` | Encrypt the connection, with host name verification. |
 | `connections.<name>.tls-ca-file` | path | JVM trust store | PEM file with the CA certificate(s); replaces the trust store. |
 | `connections.<name>.tls-allow-invalid-hostnames` | boolean | `false` | Skip the host name check; weakens TLS, leave off in production. |
-| `connections.<name>.allow-insecure-transport` | boolean | `false` | Accept clear text to a non-loopback host (without `tls`). |
-| `connections.<name>.connect-timeout` | duration | driver default | Timeout to open a connection. |
+| `connections.<name>.allow-insecure-transport` | boolean | `false` | Accept clear text to a non-loopback host (without `tls`). Without it and without `tls`, the contact points must be loopback and a node the driver discovers that is not on loopback is ignored (never connected to; one WARN per node). |
+| `connections.<name>.connect-timeout` | duration | driver default | Timeout to open a connection (positive, at most 1 h). |
 | `connections.<name>.default-consistency-level` | string | driver default | Consistency level of calls that set none. |
 | `connections.<name>.default-max-rows` | int | `1000` | Row limit of a select when a call sets none (at least 1, at most `max-rows-limit`). |
 | `connections.<name>.max-rows-limit` | int | `10000` | Ceiling for the `maxRows` input of a call: a larger value fails the call. Bounds what one select loads into a process variable. |
-| `connections.<name>.default-timeout` | duration | `30s` | Client-side time limit of a call when it sets none (positive). |
-| `connections.<name>.max-batch-statements` | int | `100` | Most statements one `cassandra-batch` call may carry (at least 1); a longer list fails before anything is sent. |
-| `connections.<name>.bean-name` | string | | Use an existing Spring `CqlSession` bean instead (explicit; no bean is reachable unless named here). |
+| `connections.<name>.default-timeout` | duration | `30s` | Client-side time limit of a whole call when it sets none (positive, at most 1 h). |
+| `connections.<name>.max-batch-statements` | int | `100` | Most statements one `cassandra-batch` call may carry (at least 1, at most 65535, the protocol's limit); a longer list fails before anything is sent. |
+| `connections.<name>.max-response-bytes` | int | `16777216` (16 MiB) | Most bytes of values one call reads (the serialized size of every value of every row of a select, and of the current row of a failed LWT); a larger result fails the call. A session the connector builds also refuses a response frame above this plus 1 MiB. At least 65536, at most 268435456 (256 MiB). |
+| `connections.<name>.bean-name` | string | | Use an existing Spring `CqlSession` bean instead (explicit; no bean is reachable unless named here). Resolved by the Spring Boot starter only: in plain Java, pass the session in `sessions` (a registry with a `bean-name` and no session fails). |
 
 Either `contact-points` or `bean-name` per connection; invalid settings stop the startup. With `bean-name`, only the
-`default-*` limits, `max-rows-limit` and `max-batch-statements` apply: any property that would configure the session (`local-datacenter`, `keyspace`, `username`,
+`default-*` limits, `max-rows-limit`, `max-batch-statements` and `max-response-bytes` (counted by the connector; the
+session's frame limit stays its owner's) apply: any property that would configure the session (`local-datacenter`, `keyspace`, `username`,
 `password`, `tls`, `tls-ca-file`, `tls-allow-invalid-hostnames`, `allow-insecure-transport`, `connect-timeout`) fails
 the startup instead of being ignored. A shared session keeps the keyspace it was built with. The connection used by a
 call is its `connection` input, default `default`.
@@ -412,8 +437,12 @@ call is its `connection` input, default `default`.
 **Secrets.** Keep credentials in the engine or environment configuration (environment variables, a secret store), not
 in the model. The connector never logs the password and its `toString` hides it; the only log lines name the
 connection. Clear text to a host other than loopback is refused unless `allow-insecure-transport` is set, and then
-logs a warning. Every network call has an explicit time limit: the call's `timeout` (default `default-timeout`) covers
-preparing the statement and running it, and `connect-timeout` covers opening a connection. Client certificates (mutual
+logs a warning; without it, a session on loopback without TLS ignores every node the driver discovers that is not on
+loopback, so clear text never leaves the host. Every network call has an explicit time limit: one per call, the
+call's `timeout` (default `default-timeout`), started when the call starts and shared by every round trip of the call
+(preparing each statement, executing it, fetching each further page), and `connect-timeout` for opening a connection.
+A preparation that outlives the call's limit ends the call; the driver finishes it in the background within the
+session's own request timeout (`default-timeout` for a session the connector builds). Client certificates (mutual
 TLS) are not supported by the session the connector builds; for a cluster that requires them, pass a `CqlSession` the
 application builds (`bean-name`).
 
@@ -446,6 +475,7 @@ raises an alert above the device's limit, with PostgreSQL holding the engine dat
 ```bash
 cd connectors/cassandra                               # the extension's root, with its own Maven Wrapper
 docker compose -f example/compose.yaml up -d --wait
+docker compose -f example/compose.yaml wait cassandra-init   # until the schema is applied
 ./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
 ./mvnw -pl example spring-boot:run                    # Cockpit http://localhost:8080 (demo / demo)
 ./mvnw verify                                         # extension tests and Testcontainers end-to-end tests of the example
@@ -464,7 +494,7 @@ Tested against: a real Apache Cassandra 5 server (Testcontainers) for every oper
 Tests: marker scanner, value converter, registry and plugin unit tests; every operation against a real Cassandra 5
 (Testcontainers; one container per test JVM, one keyspace per test class, started with a 512 MB heap); engine tests with
 `ProcessEngineExtension` (connectors, delegates, LWT guard, batch, paging as process variables, empty-result error
-event, failed job with incident, injection refusal by the delegates including the batch delegate, a rolled back engine transaction that leaves the write in place); a test that no error message or chained exception quotes a hostile input; a test against a server with password authentication on and one against a server that stops answering; a shared-engine test (a plugin subclass registered by class name, no properties); a Spring Boot starter test and the example's end-to-end test.
+event, failed job with incident, one incident per documented error condition with its message, injection refusal by the delegates including the batch delegate, credential-like markers refused as process variables, a rolled back engine transaction that leaves the write in place); a test that no error message or chained exception quotes a hostile input; a test against a server with password authentication on and one against a server that stops answering (one time limit for a whole call, including a batch whose statements are prepared first); `max-response-bytes` at its exact boundary on a borrowed session; a shared-engine test (a plugin subclass registered by class name, no properties); a Spring Boot starter test and the example's end-to-end test.
 
 Design notes and best-guess decisions:
 
@@ -483,8 +513,11 @@ Design notes and best-guess decisions:
 - `maxRows` is always at least 1 and exceeding it fails loudly; paging (`paged`) is an explicit opt-in. The paging state
   is a `byte[]`, so no text variable (and no string variable limit) is involved.
 - No Spin or JSON result format: rows are maps, convertible with the engine's own variable tooling.
-- Everything read from outside is bounded: rows by `maxRows` (connection default 1000, ceiling `max-rows-limit` 10000), batch
-  entries by `max-batch-statements` (default 100), calls by timeouts; nothing is parsed from text except typed values the statement declares.
+- Everything read from outside is bounded: rows by `maxRows` (connection default 1000, ceiling `max-rows-limit` 10000),
+  the bytes of their values by `max-response-bytes` (16 MiB), batch entries by `max-batch-statements` (default 100,
+  ceiling 65535), calls by one time limit each (at most 1 h); nothing is parsed from text except typed values the
+  statement declares, and a `varint` takes at most 1000 digits (a number such as `1E+999999999` is refused before it
+  is expanded).
 - Delegates require literal statement text (`statement`, and `statements` of the batch delegate: an expression is refused),
   connectors cannot tell and trust the model (as the JDBC connector does).
 - `allow-insecure-transport` and `tls-allow-invalid-hostnames` are explicit opt-ins; clear text to loopback is allowed.

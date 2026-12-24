@@ -100,7 +100,7 @@ public final class CqlValues {
             return integral(type, value, what, Long.MIN_VALUE, Long.MAX_VALUE);
         }
         if (type.equals(DataTypes.VARINT)) {
-            return bigInteger(type, value, what);
+            return bigInteger(type, value, what, MAX_VARINT_DIGITS, "at most " + MAX_VARINT_DIGITS + " digits");
         }
         if (type.equals(DataTypes.FLOAT)) {
             return floating(type, value, what, true);
@@ -241,6 +241,21 @@ public final class CqlValues {
         return result;
     }
 
+    /**
+     * The size in bytes of the values of a row as the server sent them (the serialized form of every column; a null
+     * column counts 0). Callers sum it over a result to bound what one call loads into memory and into process variables.
+     */
+    public static long serializedSize(Row row) {
+        long size = 0;
+        for (int i = 0; i < row.getColumnDefinitions().size(); i++) {
+            ByteBuffer raw = row.getBytesUnsafe(i);
+            if (raw != null) {
+                size += raw.remaining();
+            }
+        }
+        return size;
+    }
+
     /** Converts a value read from the driver to a serializable Java value, see the class description. */
     public static Object fromCql(Object value) {
         if (value == null) {
@@ -365,26 +380,51 @@ public final class CqlValues {
         return exactBinary;
     }
 
+    /**
+     * Most decimal digits of a {@code varint} value. CQL itself has no limit; this one keeps a value such as
+     * {@code 1E+999999999} from being expanded into a billion-digit integer in memory.
+     */
+    public static final int MAX_VARINT_DIGITS = 1000;
+
     private static long integral(DataType type, Object value, String what, long min, long max) {
-        BigInteger integer = bigInteger(type, value, what);
+        String range = min + " to " + max;
+        BigInteger integer = bigInteger(type, value, what, String.valueOf(max).length(), range);
         if (integer.compareTo(BigInteger.valueOf(min)) < 0 || integer.compareTo(BigInteger.valueOf(max)) > 0) {
-            throw new CassandraConnectorException("'" + what + "' is outside the range of the CQL type "
-                    + type.asCql(false, false) + " (" + min + " to " + max + ")");
+            throw outOfRange(type, what, range);
         }
         return integer.longValueExact();
     }
 
-    private static BigInteger bigInteger(DataType type, Object value, String what) {
-        if (value instanceof BigInteger integer) {
-            return integer;
+    /**
+     * The whole number {@code value} is. The number of its digits is checked on the decimal form (precision minus
+     * scale, after stripping trailing zeros), before it is expanded into a {@link BigInteger}: an exponent such as
+     * {@code 1E+999999999} fails at once instead of building a huge integer, and {@code 1E-999999999} is no whole number.
+     *
+     * @param maxDigits most digits the type takes; more fail as out of range
+     * @param range the type's range, for the message
+     */
+    private static BigInteger bigInteger(DataType type, Object value, String what, int maxDigits, String range) {
+        BigDecimal decimal =
+                value instanceof BigInteger integer ? new BigDecimal(integer) : bigDecimal(type, value, what);
+        if (decimal.signum() == 0) {
+            return BigInteger.ZERO;
         }
-        BigDecimal decimal = bigDecimal(type, value, what);
-        try {
-            return decimal.toBigIntegerExact();
-        } catch (ArithmeticException e) {
+        BigDecimal stripped = decimal.stripTrailingZeros();
+        if (stripped.scale() > 0) {
             throw new CassandraConnectorException(
                     "'" + what + "' is not a whole number, for the CQL type " + type.asCql(false, false));
         }
+        // scale <= 0: the integer digits are the precision plus the trailing zeros the negative scale stands for
+        long digits = (long) stripped.precision() - stripped.scale();
+        if (digits > maxDigits) {
+            throw outOfRange(type, what, range);
+        }
+        return stripped.toBigIntegerExact();
+    }
+
+    private static CassandraConnectorException outOfRange(DataType type, String what, String range) {
+        return new CassandraConnectorException(
+                "'" + what + "' is outside the range of the CQL type " + type.asCql(false, false) + " (" + range + ")");
     }
 
     private static BigDecimal bigDecimal(DataType type, Object value, String what) {

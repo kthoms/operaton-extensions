@@ -20,12 +20,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.datastax.oss.driver.api.core.CqlSession;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.operaton.bpm.engine.runtime.Incident;
 import org.operaton.bpm.engine.runtime.Job;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
@@ -204,7 +210,7 @@ class CassandraConnectorEngineIT {
 
     @Test
     @Deployment(resources = "bpmn/cassandra-connector.bpmn")
-    void aFailedStatementFailsTheJobKeepsTheDriverExceptionAndEndsInAnIncident() {
+    void aFailedStatementFailsTheJobWithoutTheDriversTextAndEndsInAnIncident() {
         ProcessInstance instance = start("cql-failure", Map.of());
         String jobId = engine.getManagementService()
                 .createJobQuery()
@@ -214,8 +220,8 @@ class CassandraConnectorEngineIT {
 
         for (int attempt = 0; attempt < 3; attempt++) {
             assertThatThrownBy(() -> engine.getManagementService().executeJob(jobId))
-                    .hasStackTraceContaining("cassandra-execute on connection 'default' failed (InvalidQueryException)")
-                    .hasStackTraceContaining("failed (InvalidQueryException)");
+                    .hasStackTraceContaining(
+                            "cassandra-execute on connection 'default' failed (InvalidQueryException)");
         }
 
         Job job = engine.getManagementService().createJobQuery().jobId(jobId).singleResult();
@@ -329,5 +335,139 @@ class CassandraConnectorEngineIT {
         assertThatThrownBy(() -> start("delegate-missing-parameter", Map.of()))
                 .isInstanceOf(CassandraConnectorException.class)
                 .hasMessageContaining("Parameter 'id' (marker :id) has no value");
+    }
+
+    /** The documented error conditions, each with the incident message it must end in. */
+    static Stream<Arguments> documentedErrors() {
+        return Stream.of(
+                Arguments.of(
+                        "error-max-rows",
+                        "Input 'maxRows' is above the limit of 10000 (max-rows-limit of connection 'default'); read more"
+                                + " rows page by page with paged=true"),
+                Arguments.of(
+                        "error-foreign-paging-state",
+                        "cassandra-select on connection 'default' rejected its input (IllegalArgumentException)"),
+                Arguments.of("error-not-conditional", "cassandra-lwt needs a conditional statement"),
+                Arguments.of(
+                        "error-batch-limit",
+                        "Input 'statements' has 101 entries, more than the limit of 100 (max-batch-statements of"
+                                + " connection 'default')"),
+                Arguments.of("error-unknown-input", "Input 'batchType' is not used by cassandra-select"),
+                Arguments.of(
+                        "error-unknown-connection", "No Cassandra connection named 'archive'; configured: [default]"),
+                Arguments.of(
+                        "error-empty-connection",
+                        "Input 'connection' is empty; leave it out to use the connection 'default'"),
+                Arguments.of("error-timeout", "'timeout' must be at most 3600 seconds (one hour)"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("documentedErrors")
+    void everyDocumentedErrorConditionEndsInAnIncidentWithItsMessage(String process, String message) {
+        String deployment = engine.getRepositoryService()
+                .createDeployment()
+                .addClasspathResource("bpmn/cassandra-errors.bpmn")
+                .deploy()
+                .getId();
+        try {
+            Map<String, Object> variables = new HashMap<>();
+            variables.put("cursor", pagingStateOfAnotherStatement());
+            variables.put("noConnection", null);
+            List<Map<String, Object>> entries = new ArrayList<>();
+            for (int i = 0; i < 101; i++) {
+                entries.add(Map.of("statement", "INSERT INTO delegate_rows (id, label) VALUES (" + i + ", 'x')"));
+            }
+            variables.put("entries", entries);
+            ProcessInstance instance = start(process, variables);
+            String jobId = engine.getManagementService()
+                    .createJobQuery()
+                    .processInstanceId(instance.getId())
+                    .singleResult()
+                    .getId();
+
+            for (int attempt = 0; attempt < 3; attempt++) {
+                assertThatThrownBy(() -> engine.getManagementService().executeJob(jobId))
+                        .hasStackTraceContaining(message);
+            }
+
+            Incident incident = engine.getRuntimeService()
+                    .createIncidentQuery()
+                    .processInstanceId(instance.getId())
+                    .singleResult();
+            assertThat(incident.getIncidentType()).isEqualTo("failedJob");
+            assertThat(incident.getIncidentMessage()).contains(message);
+            // nothing of the failed calls reached the table: the batch over the limit was refused before sending
+            assertThat(ADMIN.execute("SELECT count(*) FROM " + KEYSPACE
+                                    + ".delegate_rows WHERE id = 100 ALLOW FILTERING")
+                            .one()
+                            .getLong(0))
+                    .isZero();
+        } finally {
+            engine.getRepositoryService().deleteDeployment(deployment, true);
+        }
+    }
+
+    /** A paging state of a statement other than the one the process runs. */
+    private static byte[] pagingStateOfAnotherStatement() {
+        for (int id = 1; id <= 3; id++) {
+            ADMIN.execute("INSERT INTO " + KEYSPACE + ".paged_bookings (bucket, id) VALUES ('other', " + id + ")");
+        }
+        CassandraConnectionProperties properties = TestCluster.properties();
+        properties.setKeyspace(KEYSPACE);
+        try (CassandraSessionRegistry registry =
+                new CassandraSessionRegistry(Map.of("default", properties), Map.of())) {
+            Map<String, Object> inputs = Map.of(
+                    "statement", "SELECT id FROM paged_bookings WHERE bucket = 'other'", "paged", true, "maxRows", 1);
+            Object state = new CassandraOperations(registry)
+                    .execute(CassandraOperation.SELECT, inputs, CassandraParameters.Lookup.of(Map.of()))
+                    .get("pagingState");
+            assertThat(state).isInstanceOf(byte[].class);
+            return (byte[]) state;
+        }
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/cassandra-delegate.bpmn")
+    void aDelegateNeverReadsACredentialLikeMarkerFromAProcessVariable() {
+        Map<String, Object> variables = new HashMap<>();
+        variables.put("sensitiveParameters", Map.of("id", 1));
+        variables.put("api_Token", "from-a-variable");
+        assertThatThrownBy(() -> start("delegate-sensitive-marker", variables))
+                .isInstanceOf(CassandraConnectorException.class)
+                .hasMessage("Marker 'api_Token' is not read from a process variable (its name contains token,"
+                        + " password, secret or url); give its value in the 'parameters' field");
+        assertThatThrownBy(() -> start("delegate-sensitive-batch-marker", Map.of("id", 9, "callbackUrl", "x")))
+                .isInstanceOf(CassandraConnectorException.class)
+                .hasMessageStartingWith("Marker 'callbackUrl' is not read from a process variable");
+        assertThat(ADMIN.execute("SELECT id FROM " + KEYSPACE + ".delegate_rows WHERE id = 9")
+                        .all())
+                .isEmpty();
+
+        // given explicitly in 'parameters' it is used
+        ProcessInstance explicit = start(
+                "delegate-sensitive-marker", Map.of("sensitiveParameters", Map.of("id", 1, "api_Token", "given")));
+        assertThat(variable(explicit, "row")).isEqualTo(List.of());
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/cassandra-delegate.bpmn")
+    @SuppressWarnings("unchecked")
+    void aQuotedMarkerReadsTheVariableOfItsNameWithoutQuotes() {
+        ADMIN.execute("INSERT INTO " + KEYSPACE + ".delegate_rows (id, label) VALUES (42, 'quoted')");
+
+        ProcessInstance instance = start("delegate-quoted-marker", Map.of("rowId", 42));
+
+        assertThat((Map<String, Object>) variable(instance, "row")).containsEntry("label", "quoted");
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/cassandra-delegate.bpmn")
+    void aConfiguredFieldThatEvaluatesToNullIsStillCheckedAgainstTheOperation() {
+        Map<String, Object> variables = new HashMap<>();
+        variables.put("noValue", null);
+
+        assertThatThrownBy(() -> start("delegate-null-field", variables))
+                .isInstanceOf(CassandraConnectorException.class)
+                .hasMessage("Input 'maxRows' is not used by cassandra-execute");
     }
 }

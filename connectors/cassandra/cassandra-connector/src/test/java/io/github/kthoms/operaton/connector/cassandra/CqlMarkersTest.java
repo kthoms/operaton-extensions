@@ -57,6 +57,9 @@ class CqlMarkersTest {
             SELECT a FROM t // ? :x                            | slash comment
             SELECT a /* ? :x */ FROM t                         | block comment
             INSERT INTO t (m) VALUES ({'a': 1, 'b': 2})        | map literal with a space after the colon
+            INSERT INTO t (m) VALUES ({'a':true, 'b':FALSE})   | boolean constants after a colon
+            INSERT INTO t (m) VALUES ({'a':null})              | null after a colon
+            INSERT INTO t (m) VALUES ({'a':NaN, 'b':Infinity}) | floating point constants after a colon
             CREATE TABLE t (id int PRIMARY KEY)                | no marker at all
             """)
     void ignoresWhatIsNoMarker(String cql, String why) {
@@ -102,6 +105,36 @@ class CqlMarkersTest {
         assertThat(CqlMarkers.split(" SELECT 1 ")).containsExactly("SELECT 1");
         assertThat(CqlMarkers.split(" ; ;; ")).isEmpty();
         assertThat(CqlMarkers.split("")).isEmpty();
+    }
+
+    @Test
+    void aConstantIsNoMarkerButANameThatStartsLikeOneIs() {
+        assertThat(CqlMarkers.scan("INSERT INTO t (m, a) VALUES ({'k':true}, :trueValue)")
+                        .named())
+                .containsExactly("trueValue");
+        assertThat(CqlMarkers.scan("UPDATE t SET a = :\"null\" WHERE k = :nullable")
+                        .named())
+                .containsExactly("\"null\"", "nullable");
+    }
+
+    @Test
+    void aFragmentOfOnlyCommentsIsNoStatement() {
+        assertThat(CqlMarkers.split("""
+                INSERT INTO a (x) VALUES (1);
+                -- the last statement is done
+                """)).containsExactly("INSERT INTO a (x) VALUES (1)");
+        assertThat(CqlMarkers.split("DELETE FROM a WHERE x = 1; /* trailing */ // and more\n ;"))
+                .containsExactly("DELETE FROM a WHERE x = 1");
+        assertThat(CqlMarkers.split("-- only a comment")).isEmpty();
+        // a literal is code, not a comment
+        assertThat(CqlMarkers.split("SELECT 1; '-- x'")).containsExactly("SELECT 1", "'-- x'");
+    }
+
+    @Test
+    void theVariableOfAMarkerIsItsNameWithoutQuotes() {
+        assertThat(CqlMarkers.variableName("deviceId")).isEqualTo("deviceId");
+        assertThat(CqlMarkers.variableName("\"Device Id\"")).isEqualTo("Device Id");
+        assertThat(CqlMarkers.variableName("\"say \"\"hi\"\"\"")).isEqualTo("say \"hi\"");
     }
 
     @Test

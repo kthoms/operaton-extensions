@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
@@ -40,8 +41,11 @@ import org.operaton.bpm.engine.delegate.JavaDelegate;
  * <p>The {@code statement} field must be literal text: CQL text taken from an expression (and so possibly built from
  * user input) is rejected, so process data cannot be spliced into the statement. Values reach the server as bound
  * variables for the {@code :name} markers of the statement, taken from the {@code parameters} field (an expression
- * returning a map) and otherwise from the process variable of the same name; a marker found in neither fails the
- * delegate.
+ * returning a map) and otherwise from the process variable of the same name (for {@code :"Name"} the variable
+ * {@code Name}); a marker found in neither fails the delegate. A marker whose name contains {@code token},
+ * {@code password}, {@code secret} or {@code url} (case-insensitive, ignoring {@code _}, {@code -} and {@code .}) is never
+ * read from a process variable: give it in the {@code parameters} field, so a credential or an address the model does
+ * not name explicitly cannot be picked up from whatever variable happens to carry that name.
  *
  * <p>The batch delegate follows the same rule for its {@code statements} field: literal text holding the statements of
  * the batch separated by {@code ;}. Each statement takes its values from the {@code :name} markers like any other
@@ -77,6 +81,9 @@ abstract class AbstractCassandraDelegate implements JavaDelegate {
     protected Expression appliedVariable;
     protected Expression existingVariable;
     protected Expression statementCountVariable;
+
+    /** Words that keep a marker from being read from a process variable, see the class description. */
+    private static final List<String> SENSITIVE_WORDS = List.of("token", "password", "secret", "url");
 
     private final CassandraOperation operation;
 
@@ -114,7 +121,8 @@ abstract class AbstractCassandraDelegate implements JavaDelegate {
                 .execute(
                         operation,
                         inputs,
-                        new CassandraParameters.Lookup(explicit, execution::hasVariable, execution::getVariable));
+                        new CassandraParameters.Lookup(
+                                explicit, name -> hasVariable(execution, name), execution::getVariable));
         for (Map.Entry<String, Expression> e : outputFields.entrySet()) {
             if (e.getValue() != null) {
                 execution.setVariable(CassandraParameters.text(eval(e.getValue(), execution)), outputs.get(e.getKey()));
@@ -169,10 +177,11 @@ abstract class AbstractCassandraDelegate implements JavaDelegate {
                 if (!own.add(internal)) {
                     continue;
                 }
+                String variable = CqlMarkers.variableName(written);
                 if (byInternal.containsKey(internal)) {
                     values.put(written, byInternal.get(internal));
-                } else if (execution.hasVariable(written)) {
-                    values.put(written, execution.getVariable(written));
+                } else if (hasVariable(execution, variable)) {
+                    values.put(written, execution.getVariable(variable));
                 } else {
                     throw new CassandraConnectorException("Parameter '" + written + "' (marker :" + written
                             + ") has no value; give it in 'parameters' or as a process variable");
@@ -198,11 +207,35 @@ abstract class AbstractCassandraDelegate implements JavaDelegate {
         return entries;
     }
 
+    /**
+     * Whether the process variable {@code name} can supply a marker's value; a sensitive marker name fails instead (see
+     * the class description).
+     */
+    private static boolean hasVariable(DelegateExecution execution, String name) {
+        if (isSensitive(name)) {
+            throw new CassandraConnectorException("Marker '" + name + "' is not read from a process variable (its name"
+                    + " contains token, password, secret or url); give its value in the 'parameters' field");
+        }
+        return execution.hasVariable(name);
+    }
+
+    static boolean isSensitive(String name) {
+        String normalized = name.toLowerCase(Locale.ROOT).replaceAll("[_\\-.\\s]", "");
+        for (String word : SENSITIVE_WORDS) {
+            if (normalized.contains(word)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static String internalName(String written) {
         try {
             return CqlIdentifier.fromCql(written).asInternal();
         } catch (IllegalArgumentException e) {
-            throw new CassandraConnectorException("A parameter or marker name is not a valid CQL identifier");
+            // the name comes from the model (a key of 'parameters' or a marker of the literal statement), not from data
+            throw new CassandraConnectorException(
+                    "The parameter or marker name '" + written + "' is not a valid CQL identifier");
         }
     }
 
@@ -219,11 +252,10 @@ abstract class AbstractCassandraDelegate implements JavaDelegate {
             throw new CassandraConnectorException("Field '" + name + "' must be literal CQL text, not an expression:"
                     + " pass data through :name markers and 'parameters' instead of building the statement from it");
         }
-        Object value = eval(field, execution);
-        if (value == null) {
-            return;
-        }
-        inputs.put(name, value);
+        // a configured field is passed on even when its expression evaluates to null: the operation then refuses a
+        // field
+        // it does not read, and an empty value where one is required, instead of silently taking a default
+        inputs.put(name, eval(field, execution));
     }
 
     private Map<String, Expression> outputFields() {

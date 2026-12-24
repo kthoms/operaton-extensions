@@ -109,6 +109,59 @@ class CqlValuesTest {
                 .hasMessageContaining("'p' is not a number for the CQL type int");
     }
 
+    @ParameterizedTest(name = "{0} refuses {1} without expanding it")
+    @CsvSource({
+        "varint, 1E+999999999",
+        "bigint, 1E+999999999",
+        "int, 1E+999999999",
+        "varint, -1E+999999999",
+        "tinyint, 1E+20"
+    })
+    void aHugeExponentIsOutOfRangeBeforeItIsExpanded(String type, String value) {
+        DataType cqlType = switch (type) {
+            case "tinyint" -> DataTypes.TINYINT;
+            case "int" -> DataTypes.INT;
+            case "bigint" -> DataTypes.BIGINT;
+            default -> DataTypes.VARINT;
+        };
+        long start = System.nanoTime();
+
+        assertThatThrownBy(() -> toCql(cqlType, value))
+                .isInstanceOf(CassandraConnectorException.class)
+                .hasMessageStartingWith("'p' is outside the range of the CQL type " + type);
+        assertThatThrownBy(() -> toCql(cqlType, new BigDecimal(value)))
+                .isInstanceOf(CassandraConnectorException.class)
+                .hasMessageStartingWith("'p' is outside the range of the CQL type " + type);
+        assertThat(java.time.Duration.ofNanos(System.nanoTime() - start)).isLessThan(java.time.Duration.ofSeconds(2));
+    }
+
+    @Test
+    void aTinyNegativeExponentIsNoWholeNumber() {
+        for (DataType type : List.of(DataTypes.VARINT, DataTypes.BIGINT, DataTypes.INT)) {
+            assertThatThrownBy(() -> toCql(type, "1E-999999999"))
+                    .isInstanceOf(CassandraConnectorException.class)
+                    .hasMessageStartingWith("'p' is not a whole number");
+        }
+    }
+
+    @Test
+    void varintsTakeUpToTheirDocumentedNumberOfDigits() {
+        String limit = "9".repeat(CqlValues.MAX_VARINT_DIGITS);
+        assertThat(toCql(DataTypes.VARINT, limit)).isEqualTo(new BigInteger(limit));
+        assertThat(toCql(DataTypes.VARINT, "-" + limit)).isEqualTo(new BigInteger("-" + limit));
+        assertThat(toCql(DataTypes.VARINT, "1E+999")).isEqualTo(BigInteger.TEN.pow(999));
+        assertThat(toCql(DataTypes.VARINT, "1.000E+3")).isEqualTo(BigInteger.valueOf(1000));
+        assertThat(toCql(DataTypes.VARINT, "0E+999999999")).isEqualTo(BigInteger.ZERO);
+        assertThat(toCql(DataTypes.INT, new BigDecimal("1200E-2"))).isEqualTo(12);
+        assertThatThrownBy(() -> toCql(DataTypes.VARINT, "1" + limit))
+                .isInstanceOf(CassandraConnectorException.class)
+                .hasMessage("'p' is outside the range of the CQL type varint (at most 1000 digits)");
+        assertThatThrownBy(() -> toCql(DataTypes.VARINT, new BigInteger("1" + limit)))
+                .hasMessage("'p' is outside the range of the CQL type varint (at most 1000 digits)");
+        assertThatThrownBy(() -> toCql(DataTypes.VARINT, "1E+1000"))
+                .hasMessage("'p' is outside the range of the CQL type varint (at most 1000 digits)");
+    }
+
     @Test
     void decimalsAndFloatingPoint() {
         assertThat(toCql(DataTypes.DECIMAL, new BigDecimal("1.10"))).isEqualTo(new BigDecimal("1.10"));

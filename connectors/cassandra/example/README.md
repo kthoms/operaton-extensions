@@ -35,13 +35,16 @@ JDK 21, Docker.
 
 ```bash
 cd connectors/cassandra                               # the extension's root, with its own Maven Wrapper
-docker compose -f example/compose.yaml up -d --wait   # PostgreSQL (engine) and Cassandra (sensors, schema from initdb/schema.cql)
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL (engine) and Cassandra (sensors)
+docker compose -f example/compose.yaml wait cassandra-init   # the schema from initdb/schema.cql is applied (exit code 0)
 ./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
 ./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
 
-Cassandra needs about a minute to be ready; `--wait` waits for it and for the schema job. Credentials (throwaway):
+Cassandra needs about a minute to be ready; `--wait` waits for it, but not for the one-off schema job, which starts
+only then: `wait cassandra-init` blocks until the job has finished and exits with its exit code (non-zero: see
+`docker compose -f example/compose.yaml logs cassandra-init`). Credentials (throwaway):
 PostgreSQL `operaton` / `operaton` on port 5432. The local Cassandra has no authentication and listens on `127.0.0.1`
 port 9042 only; a shared cluster needs `username`, `password` and `tls: true` in `application.yaml`.
 
@@ -67,15 +70,20 @@ before it finished, so the process stores the reading again (idempotent) and mar
 steps loses a reading or stores it twice; a retry of any step is safe. The test `aClaimedButUnfinishedEventIsCompletedByItsRedelivery`
 simulates the failed attempt.
 
-## Test it
+## How it works
+
+- The four service tasks in [`sensor-reading-intake.bpmn`](src/main/resources/bpmn/sensor-reading-intake.bpmn) are
+  connector calls (`cassandra-select`, `cassandra-lwt`, `cassandra-batch`, `cassandra-execute`); the error boundary
+  event catches the `emptyResultErrorCode` of the device lookup.
+- Connection: [`application.yaml`](src/main/resources/application.yaml)
+  (`operaton.extensions.connector.cassandra.connections.default.*`); the engine database is `spring.datasource`.
+- Schema: [`initdb/schema.cql`](initdb/schema.cql), applied by the `cassandra-init` service of `compose.yaml`.
+- The connector registers through the starter's auto-configuration; no Java code is needed.
+- [`ExampleApplicationIT`](src/test/java/io/github/kthoms/operaton/connector/cassandra/example/ExampleApplicationIT.java)
+  runs the cases of the walkthrough against Testcontainers.
+
+## Run the tests
 
 ```bash
 ./mvnw verify                 # from connectors/cassandra: the extension's tests and the example's Testcontainers integration tests, Docker required
 ```
-
-## What to look at
-
-[`sensor-reading-intake.bpmn`](src/main/resources/bpmn/sensor-reading-intake.bpmn) for the connector calls,
-[`application.yaml`](src/main/resources/application.yaml) for the connection, [`initdb/schema.cql`](initdb/schema.cql)
-for the schema and [`ExampleApplicationIT`](src/test/java/io/github/kthoms/operaton/connector/cassandra/example/ExampleApplicationIT.java)
-for the cases above.

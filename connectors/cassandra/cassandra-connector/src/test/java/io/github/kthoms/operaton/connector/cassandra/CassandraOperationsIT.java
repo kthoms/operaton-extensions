@@ -943,7 +943,7 @@ class CassandraOperationsIT extends AbstractCassandraIT {
     }
 
     @Test
-    void aPreparedStatementIsPreparedOnceAndReusedForTheSessionTimeLimitAndForAnotherOne() {
+    void aPreparedStatementIsPreparedOncePerSessionWhateverTheTimeLimitOfTheCall() {
         ddl("CREATE TABLE IF NOT EXISTS prep_cache (id int PRIMARY KEY, label text)");
         java.net.InetSocketAddress address = TestCluster.container().getContactPoint();
         try (CqlSession own = CqlSession.builder()
@@ -965,8 +965,8 @@ class CassandraOperationsIT extends AbstractCassandraIT {
                     .getDuration(com.datastax.oss.driver.api.core.config.DefaultDriverOption.REQUEST_TIMEOUT)
                     .toSeconds();
 
-            // the driver's prepared statement cache is keyed on statement text and execution profile: its size
-            // counts how often the same text was prepared under a profile that did not match an earlier one
+            // the driver's prepared statement cache is keyed on statement text and settings: its size counts how often
+            // the same text was prepared with settings that did not match an earlier preparation
             java.util.function.LongSupplier cached = () -> ((Number) ((com.codahale.metrics.Gauge<?>) own.getMetrics()
                                     .orElseThrow()
                                     .getSessionMetric(
@@ -985,11 +985,245 @@ class CassandraOperationsIT extends AbstractCassandraIT {
             }
             assertThat(cached.getAsLong()).as("session time limit").isEqualTo(1);
 
-            // another limit: one derived profile, reused, so the statement is prepared once more and then cached
+            // other limits, and the remainder of a call's limit differs on every call: still the one cache entry
             for (int i = 10; i < 14; i++) {
-                call(ops, CassandraOperation.EXECUTE, in("statement", insert, "id", i, "label", "b", "timeout", 7));
+                call(ops, CassandraOperation.EXECUTE, in("statement", insert, "id", i, "label", "b", "timeout", 7 + i));
             }
-            assertThat(cached.getAsLong()).as("other time limit").isEqualTo(2);
+            assertThat(cached.getAsLong()).as("other time limits").isEqualTo(1);
+            assertThat(admin.execute("SELECT count(*) FROM " + keyspace + ".prep_cache")
+                            .one()
+                            .getLong(0))
+                    .isEqualTo(7L);
         }
+    }
+
+    // ------------------------------------------------------------------ review round 1
+
+    @Test
+    void theValuesOfAResultAreBoundedByMaxResponseBytesEvenOnABorrowedSession() {
+        ddl("CREATE TABLE IF NOT EXISTS big_values (id int PRIMARY KEY, b blob)");
+        int cap = 64 * 1024;
+        call(
+                CassandraOperation.EXECUTE,
+                in("statement", "INSERT INTO big_values (id, b) VALUES (1, :b)", "b", new byte[cap]));
+        call(
+                CassandraOperation.EXECUTE,
+                in("statement", "INSERT INTO big_values (id, b) VALUES (2, :b)", "b", new byte[cap + 1]));
+        call(
+                CassandraOperation.EXECUTE,
+                in("statement", "INSERT INTO big_values (id, b) VALUES (3, :b)", "b", new byte[cap / 2]));
+        CassandraConnectionProperties limits = new CassandraConnectionProperties();
+        limits.setMaxResponseBytes(cap);
+        // the test's own session: the driver's frame limit is not ours, only the operations' count bounds it
+        try (CassandraSessionRegistry borrowed =
+                new CassandraSessionRegistry(Map.of("default", limits), Map.of("default", admin))) {
+            CassandraOperations bounded = new CassandraOperations(borrowed);
+            String one = "SELECT b FROM " + keyspace + ".big_values WHERE id = :id";
+
+            // exactly the limit passes
+            assertThat(call(bounded, CassandraOperation.SELECT, in("statement", one, "id", 1)))
+                    .containsEntry("count", 1);
+            // one byte over fails and names the limit
+            assertThatThrownBy(() -> call(bounded, CassandraOperation.SELECT, in("statement", one, "id", 2)))
+                    .isExactlyInstanceOf(CassandraConnectorException.class)
+                    .hasMessage("The result of the statement holds more than 65536 bytes of values"
+                            + " (max-response-bytes of connection 'default'); select fewer columns or rows, or read"
+                            + " page by page with a smaller maxRows");
+            // the sum over rows counts, not a single row: 65536 + 32768
+            assertThatThrownBy(() -> call(
+                            bounded,
+                            CassandraOperation.SELECT,
+                            in("statement", "SELECT b FROM " + keyspace + ".big_values WHERE id IN (1, 3)")))
+                    .hasMessageStartingWith("The result of the statement holds more than 65536 bytes of values");
+            // and a paged read the same
+            assertThatThrownBy(() ->
+                            call(bounded, CassandraOperation.SELECT, in("statement", one, "id", 2, "paged", true)))
+                    .hasMessageStartingWith("The result of the statement holds more than 65536 bytes of values");
+        }
+        assertThat(admin.isClosed()).isFalse();
+    }
+
+    @Test
+    void aPagedSelectRaisesTheEmptyResultErrorOnlyForTheFirstPage() {
+        fill("empty_last_page", 10);
+        String select = "SELECT n FROM empty_last_page WHERE pk = 'p'";
+        List<Integer> counts = new ArrayList<>();
+        Object state = null;
+        int calls = 0;
+        do {
+            Map<String, Object> inputs =
+                    in("statement", select, "paged", true, "maxRows", 5, "emptyResultErrorCode", "NOT_FOUND");
+            if (state != null) {
+                inputs.put("pagingState", state);
+            }
+            Map<String, Object> out = call(CassandraOperation.SELECT, inputs);
+            counts.add((Integer) out.get("count"));
+            state = out.get("pagingState");
+            calls++;
+        } while (state != null && calls < 5);
+
+        assertThat(state).isNull();
+        assertThat(counts.stream().mapToInt(Integer::intValue).sum()).isEqualTo(10);
+        assertThat(counts.subList(0, 2)).containsExactly(5, 5);
+        // whether the server knows after the 2nd page that nothing follows is its choice: a 3rd, empty page is legal
+        // and must not raise the error
+        assertThat(counts.size()).isBetween(2, 3);
+        if (counts.size() == 3) {
+            assertThat(counts.get(2)).isZero();
+        }
+        // a first read that finds nothing still raises it
+        ddl("CREATE TABLE IF NOT EXISTS empty_first_page (pk text, n int, PRIMARY KEY (pk, n))");
+        assertThatThrownBy(() -> call(
+                        CassandraOperation.SELECT,
+                        in(
+                                "statement",
+                                "SELECT n FROM empty_first_page WHERE pk = 'p'",
+                                "paged",
+                                true,
+                                "maxRows",
+                                5,
+                                "emptyResultErrorCode",
+                                "NOT_FOUND")))
+                .isInstanceOfSatisfying(
+                        BpmnError.class, e -> assertThat(e.getErrorCode()).isEqualTo("NOT_FOUND"));
+    }
+
+    @Test
+    void anLwtWhoseCurrentRowCannotBeReadFailsAndNamesTheCause() {
+        ddl("CREATE TYPE IF NOT EXISTS lwt_note (text_value text)");
+        ddl("CREATE TABLE IF NOT EXISTS lwt_unreadable (k int PRIMARY KEY, note frozen<lwt_note>, b blob)");
+        admin.execute("INSERT INTO " + keyspace + ".lwt_unreadable (k, note) VALUES (1, {text_value: 'n'})");
+        String claim = "INSERT INTO " + keyspace + ".lwt_unreadable (k) VALUES (:k) IF NOT EXISTS";
+        // an application's codec on its own session that cannot decode the column, the driver's path of a row that
+        // cannot be converted; the session is the test's, so the codec reaches no other test
+        java.net.InetSocketAddress address = TestCluster.container().getContactPoint();
+        try (CqlSession own = CqlSession.builder()
+                        .addContactPoint(address)
+                        .withLocalDatacenter(TestCluster.container().getLocalDatacenter())
+                        .build();
+                CassandraSessionRegistry borrowed = new CassandraSessionRegistry(Map.of(), Map.of("default", own))) {
+            com.datastax.oss.driver.api.core.type.UserDefinedType note = own.getMetadata()
+                    .getKeyspace(keyspace)
+                    .orElseThrow()
+                    .getUserDefinedType("lwt_note")
+                    .orElseThrow();
+            ((com.datastax.oss.driver.api.core.type.codec.registry.MutableCodecRegistry)
+                            own.getContext().getCodecRegistry())
+                    .register(new UndecodableCodec(note));
+
+            assertThatThrownBy(() -> call(
+                            new CassandraOperations(borrowed), CassandraOperation.LWT, in("statement", claim, "k", 1)))
+                    .isExactlyInstanceOf(CassandraConnectorException.class)
+                    .hasMessageStartingWith(
+                            "cassandra-lwt on connection 'default': the condition failed and the current"
+                                    + " row could not be read (IllegalStateException); nothing was written")
+                    .hasNoCause();
+        }
+
+        // a current row above max-response-bytes is not read either
+        admin.execute(com.datastax.oss.driver.api.core.cql.SimpleStatement.newInstance(
+                "INSERT INTO " + keyspace + ".lwt_unreadable (k, b) VALUES (2, ?)",
+                java.nio.ByteBuffer.wrap(new byte[64 * 1024 + 1])));
+        CassandraConnectionProperties limits = new CassandraConnectionProperties();
+        limits.setMaxResponseBytes(64 * 1024);
+        try (CassandraSessionRegistry bounded =
+                new CassandraSessionRegistry(Map.of("default", limits), Map.of("default", admin))) {
+            assertThatThrownBy(() -> call(
+                            new CassandraOperations(bounded), CassandraOperation.LWT, in("statement", claim, "k", 2)))
+                    .isExactlyInstanceOf(CassandraConnectorException.class)
+                    .hasMessageStartingWith(
+                            "cassandra-lwt on connection 'default': the condition failed and the current"
+                                    + " row could not be read (more than 65536 bytes of values, max-response-bytes); nothing"
+                                    + " was written");
+        }
+        assertThat(admin.execute("SELECT count(*) FROM " + keyspace + ".lwt_unreadable")
+                        .one()
+                        .getLong(0))
+                .isEqualTo(2L);
+    }
+
+    /** A codec for a user defined type that cannot decode it, as a broken application codec would. */
+    private static final class UndecodableCodec
+            implements com.datastax.oss.driver.api.core.type.codec.TypeCodec<String> {
+
+        private final com.datastax.oss.driver.api.core.type.DataType type;
+
+        UndecodableCodec(com.datastax.oss.driver.api.core.type.DataType type) {
+            this.type = type;
+        }
+
+        @Override
+        public com.datastax.oss.driver.api.core.type.reflect.GenericType<String> getJavaType() {
+            return com.datastax.oss.driver.api.core.type.reflect.GenericType.STRING;
+        }
+
+        @Override
+        public com.datastax.oss.driver.api.core.type.DataType getCqlType() {
+            return type;
+        }
+
+        @Override
+        public java.nio.ByteBuffer encode(
+                String value, com.datastax.oss.driver.api.core.ProtocolVersion protocolVersion) {
+            throw new UnsupportedOperationException("not implemented: the test only reads");
+        }
+
+        @Override
+        public String decode(
+                java.nio.ByteBuffer bytes, com.datastax.oss.driver.api.core.ProtocolVersion protocolVersion) {
+            throw new IllegalStateException("cannot decode");
+        }
+
+        @Override
+        public String format(String value) {
+            throw new UnsupportedOperationException("not implemented: the test only reads");
+        }
+
+        @Override
+        public String parse(String value) {
+            throw new UnsupportedOperationException("not implemented: the test only reads");
+        }
+    }
+
+    @Test
+    void anEmptyConnectionOrConsistencyInputFailsInsteadOfTakingTheDefault() {
+        String select = "SELECT now() FROM system.local";
+        for (String input : List.of("connection", "consistencyLevel", "serialConsistencyLevel")) {
+            for (Object empty : new Object[] {null, "", "  "}) {
+                Map<String, Object> inputs = in("statement", "INSERT INTO empty_inputs (k) VALUES (1)");
+                inputs.put(input, empty);
+                assertThatThrownBy(() -> call(CassandraOperation.EXECUTE, inputs))
+                        .as(input + "=" + empty)
+                        .isExactlyInstanceOf(CassandraConnectorException.class)
+                        .hasMessageStartingWith("Input '" + input + "' is empty; leave it out");
+            }
+        }
+        // absent: the defaults
+        assertThat(call(CassandraOperation.SELECT, in("statement", select))).containsEntry("count", 1);
+    }
+
+    @Test
+    void aSessionWithoutTlsOnLoopbackConnectsWithoutTheInsecureTransportOptIn() {
+        CassandraConnectionProperties properties = TestCluster.properties();
+        properties.setAllowInsecureTransport(false);
+        properties.setContactPoints(
+                List.of("127.0.0.1:" + TestCluster.container().getContactPoint().getPort()));
+        try (CassandraSessionRegistry loopback =
+                new CassandraSessionRegistry(Map.of("default", properties), Map.of())) {
+            // the node the driver found is the loopback contact point: the evaluator leaves it to the policy
+            assertThat(call(
+                            new CassandraOperations(loopback),
+                            CassandraOperation.SELECT,
+                            in("statement", "SELECT release_version FROM system.local", "resultFormat", "SINGLE_ROW")))
+                    .containsEntry("count", 1);
+        }
+    }
+
+    @Test
+    void aTimeoutAboveOneHourIsRefused() {
+        assertThatThrownBy(() -> call(
+                        CassandraOperation.SELECT, in("statement", "SELECT now() FROM system.local", "timeout", 3601)))
+                .isExactlyInstanceOf(CassandraConnectorException.class)
+                .hasMessage("'timeout' must be at most 3600 seconds (one hour)");
     }
 }

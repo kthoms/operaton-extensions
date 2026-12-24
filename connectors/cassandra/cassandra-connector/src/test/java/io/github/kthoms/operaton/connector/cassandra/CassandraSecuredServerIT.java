@@ -153,4 +153,62 @@ class CassandraSecuredServerIT {
             }
         }
     }
+
+    @Test
+    void oneTimeLimitCoversEveryRoundTripOfACallFromTheFirstPreparationToTheExecution() {
+        CassandraConnectionProperties properties = properties(USER, PASSWORD);
+        properties.setDefaultTimeout(Duration.ofSeconds(60));
+        try (CassandraSessionRegistry registry =
+                new CassandraSessionRegistry(Map.of("default", properties), Map.of())) {
+            CassandraOperations operations = new CassandraOperations(registry);
+            operations.execute(
+                    CassandraOperation.EXECUTE,
+                    inputs(
+                            "statement",
+                            "CREATE KEYSPACE IF NOT EXISTS deadline WITH replication ="
+                                    + " {'class': 'SimpleStrategy', 'replication_factor': 1}"),
+                    CassandraParameters.Lookup.of(Map.of()));
+            operations.execute(
+                    CassandraOperation.EXECUTE,
+                    inputs("statement", "CREATE TABLE IF NOT EXISTS deadline.t (k int PRIMARY KEY, v int)"),
+                    CassandraParameters.Lookup.of(Map.of()));
+            // two statements never prepared before (a cold prepare cache): each needs a round trip of its own
+            List<Map<String, Object>> entries = List.of(
+                    Map.of(
+                            "statement",
+                            "INSERT INTO deadline.t (k, v) VALUES (:k, :v)",
+                            "parameters",
+                            Map.of("k", 1, "v", 1)),
+                    Map.of(
+                            "statement",
+                            "UPDATE deadline.t SET v = :v WHERE k = :k",
+                            "parameters",
+                            Map.of("k", 2, "v", 2)));
+
+            container
+                    .getDockerClient()
+                    .pauseContainerCmd(container.getContainerId())
+                    .exec();
+            long start = System.nanoTime();
+            try {
+                assertThatThrownBy(() -> operations.execute(
+                                CassandraOperation.BATCH,
+                                inputs("statements", entries, "timeout", 1),
+                                CassandraParameters.Lookup.of(Map.of())))
+                        .isExactlyInstanceOf(CassandraConnectorException.class)
+                        .hasMessageStartingWith(
+                                "cassandra-batch on connection 'default' failed (DriverTimeoutException)");
+                Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
+                // the whole call ends at about its limit of 1 s, not 1 s per preparation plus 1 s for the batch
+                assertThat(elapsed)
+                        .isGreaterThanOrEqualTo(Duration.ofMillis(900))
+                        .isLessThan(Duration.ofMillis(2500));
+            } finally {
+                container
+                        .getDockerClient()
+                        .unpauseContainerCmd(container.getContainerId())
+                        .exec();
+            }
+        }
+    }
 }

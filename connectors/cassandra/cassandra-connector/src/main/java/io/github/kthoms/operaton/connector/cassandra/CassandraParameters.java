@@ -15,6 +15,8 @@
  */
 package io.github.kthoms.operaton.connector.cassandra;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -128,34 +130,71 @@ public final class CassandraParameters {
         throw new CassandraConnectorException("'" + what + "' must be true or false");
     }
 
-    /** A positive integer, or null if {@code value} is null. */
+    /** Largest value of the {@code timeout} input, in seconds (one hour). */
+    public static final int MAX_TIMEOUT_SECONDS = 3600;
+
+    /**
+     * A positive integer, or null if {@code value} is null. The value is checked as the exact number it is, before it is
+     * narrowed to an {@code int}: a fraction, a number below 1 and a number above {@link Integer#MAX_VALUE} all fail
+     * (so a {@code long} such as {@code -4294967295} never wraps around to a valid value).
+     */
     public static Integer positiveInteger(String what, Object value) {
         if (value == null) {
             return null;
         }
-        int parsed;
-        if (value instanceof Number n) {
-            if (n.doubleValue() != n.longValue() || n.longValue() > Integer.MAX_VALUE) {
-                throw new CassandraConnectorException("'" + what + "' must be a positive integer that fits an int");
-            }
-            parsed = n.intValue();
-        } else {
-            try {
-                parsed = Integer.parseInt(value.toString().trim());
-            } catch (NumberFormatException e) {
-                // the NumberFormatException quotes the text, so it is not chained
-                throw new CassandraConnectorException("'" + what + "' must be an integer");
-            }
+        BigDecimal exact = exactNumber(what, value);
+        if (exact.signum() != 0 && exact.stripTrailingZeros().scale() > 0) {
+            throw new CassandraConnectorException("'" + what + "' must be a whole number");
         }
-        if (parsed < 1) {
+        if (exact.compareTo(BigDecimal.ONE) < 0) {
             throw new CassandraConnectorException("'" + what + "' must be at least 1");
         }
-        return parsed;
+        if (exact.compareTo(BigDecimal.valueOf(Integer.MAX_VALUE)) > 0) {
+            throw new CassandraConnectorException("'" + what + "' must be a positive integer that fits an int");
+        }
+        return exact.intValueExact();
     }
 
-    /** The timeout in whole seconds as a duration, or null if {@code value} is null. */
+    /** The exact value of a number or of integer text; messages never quote the value. */
+    private static BigDecimal exactNumber(String what, Object value) {
+        if (value instanceof BigDecimal decimal) {
+            return decimal;
+        }
+        if (value instanceof BigInteger integer) {
+            return new BigDecimal(integer);
+        }
+        if (value instanceof Long || value instanceof Integer || value instanceof Short || value instanceof Byte) {
+            return BigDecimal.valueOf(((Number) value).longValue());
+        }
+        if (value instanceof Double || value instanceof Float) {
+            double d = ((Number) value).doubleValue();
+            if (!Double.isFinite(d)) {
+                throw new CassandraConnectorException("'" + what + "' must be an integer");
+            }
+            return new BigDecimal(value.toString());
+        }
+        if (value instanceof Number) {
+            throw new CassandraConnectorException("'" + what + "' must be an integer, but is a "
+                    + value.getClass().getName());
+        }
+        try {
+            return new BigDecimal(new BigInteger(value.toString().trim()));
+        } catch (NumberFormatException e) {
+            // the NumberFormatException quotes the text, so it is not chained
+            throw new CassandraConnectorException("'" + what + "' must be an integer");
+        }
+    }
+
+    /**
+     * The timeout in whole seconds as a duration, or null if {@code value} is null; at least 1 and at most
+     * {@value #MAX_TIMEOUT_SECONDS}.
+     */
     public static Duration seconds(String what, Object value) {
         Integer seconds = positiveInteger(what, value);
+        if (seconds != null && seconds > MAX_TIMEOUT_SECONDS) {
+            throw new CassandraConnectorException(
+                    "'" + what + "' must be at most " + MAX_TIMEOUT_SECONDS + " seconds (one hour)");
+        }
         return seconds == null ? null : Duration.ofSeconds(seconds);
     }
 

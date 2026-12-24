@@ -31,6 +31,7 @@ public class CassandraConnectionProperties {
     public static final int DEFAULT_MAX_ROWS_LIMIT = 10_000;
     public static final int DEFAULT_MAX_BATCH_STATEMENTS = 100;
     public static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(30);
+    public static final int DEFAULT_MAX_RESPONSE_BYTES = 16 * 1024 * 1024;
 
     private List<String> contactPoints = new ArrayList<>();
     private String localDatacenter;
@@ -47,6 +48,7 @@ public class CassandraConnectionProperties {
     private int maxRowsLimit = DEFAULT_MAX_ROWS_LIMIT;
     private Duration defaultTimeout = DEFAULT_TIMEOUT;
     private int maxBatchStatements = DEFAULT_MAX_BATCH_STATEMENTS;
+    private int maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES;
     private String beanName;
 
     /** Contact points as {@code host} or {@code host:port} (port 9042 by default; IPv6 as {@code [::1]:9042}). */
@@ -134,7 +136,7 @@ public class CassandraConnectionProperties {
         this.allowInsecureTransport = allowInsecureTransport;
     }
 
-    /** Time to establish a connection to a node; unset: the driver's default (5 s). */
+    /** Time to establish a connection to a node; unset: the driver's default (5 s). Positive, at most one hour. */
     public Duration getConnectTimeout() {
         return connectTimeout;
     }
@@ -152,7 +154,10 @@ public class CassandraConnectionProperties {
         this.defaultConsistencyLevel = defaultConsistencyLevel;
     }
 
-    /** Most statements one {@code cassandra-batch} call may carry; a larger list fails before anything is sent. */
+    /**
+     * Most statements one {@code cassandra-batch} call may carry; a larger list fails before anything is sent. At least 1,
+     * at most 65535 (the native protocol's limit).
+     */
     public int getMaxBatchStatements() {
         return maxBatchStatements;
     }
@@ -182,7 +187,10 @@ public class CassandraConnectionProperties {
         this.maxRowsLimit = maxRowsLimit;
     }
 
-    /** Client-side time limit of one call when it sets none; must be positive. */
+    /**
+     * Client-side time limit of one call when it sets none, for all its round trips together (preparing, executing,
+     * fetching pages); positive, at most one hour.
+     */
     public Duration getDefaultTimeout() {
         return defaultTimeout;
     }
@@ -191,7 +199,23 @@ public class CassandraConnectionProperties {
         this.defaultTimeout = defaultTimeout;
     }
 
-    /** Name of an existing {@code CqlSession} bean to use instead of building one (Spring Boot starter only). */
+    /**
+     * Most bytes of values one call may read: the serialized size of the values of every row a select reads (and of the
+     * current row an LWT returns) is summed, and a larger result fails the call. A session the connector builds also
+     * refuses a response frame larger than this plus 1 MiB of headroom. Default 16 MiB; at least 64 KiB, at most 256 MiB.
+     */
+    public int getMaxResponseBytes() {
+        return maxResponseBytes;
+    }
+
+    public void setMaxResponseBytes(int maxResponseBytes) {
+        this.maxResponseBytes = maxResponseBytes;
+    }
+
+    /**
+     * Name of an existing {@code CqlSession} bean to use instead of building one. Resolved by the Spring Boot starter
+     * only: a registry built in plain Java with a bean name and no session in {@code sessions} fails.
+     */
     public String getBeanName() {
         return beanName;
     }
@@ -208,6 +232,7 @@ public class CassandraConnectionProperties {
         CassandraConnectionProperties copy = new CassandraConnectionProperties();
         copy.contactPoints = new ArrayList<>(contactPoints);
         copy.maxBatchStatements = maxBatchStatements;
+        copy.maxResponseBytes = maxResponseBytes;
         copy.localDatacenter = localDatacenter;
         copy.keyspace = keyspace;
         copy.username = username;

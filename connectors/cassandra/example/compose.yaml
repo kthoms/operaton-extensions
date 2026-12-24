@@ -1,9 +1,10 @@
 # Copyright 2026 the Operaton Extensions contributors
 # SPDX-License-Identifier: Apache-2.0
 
-# Local services for running the example: docker compose up -d --wait
+# Local services for running the example: docker compose up -d --wait, then docker compose wait cassandra-init
 # PostgreSQL holds the engine's database; Cassandra holds the sensor data (schema from initdb/schema.cql,
-# applied once by the cassandra-init service after Cassandra reports healthy).
+# applied once by the cassandra-init service after Cassandra reports healthy). --wait does not wait for that one-off
+# job; "wait cassandra-init" blocks until it has finished and exits with its exit code.
 services:
   postgres:
     image: postgres:17-alpine

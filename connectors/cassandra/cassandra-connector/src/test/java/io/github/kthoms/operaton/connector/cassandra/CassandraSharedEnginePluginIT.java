@@ -32,7 +32,7 @@ import org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin;
  * The shared-engine installation the README documents: {@code bpm-platform.xml} can set only text, number and boolean
  * plugin properties, so the connections come from a subclass that the container instantiates by its class name.
  */
-class CassandraSharedEnginePluginTest {
+class CassandraSharedEnginePluginIT {
 
     /** The subclass a shared engine registers in {@code bpm-platform.xml}. */
     public static class SensorsCassandraPlugin extends CassandraConnectorPlugin {
