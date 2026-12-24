@@ -145,7 +145,7 @@ final class InterchangeReader {
             }
             interchange = new LinkedHashMap<>();
             interchange.put("standard", standard);
-            interchange.put("version", String.join(":", reader.getVersion()));
+            interchange.put("version", bound(String.join(":", reader.getVersion()), 20, "interchange syntax version"));
             Map<String, Object> delimiters = new LinkedHashMap<>();
             Map<String, Character> found = reader.getDelimiters();
             delimiter(delimiters, "segment", found.get(Delimiters.SEGMENT));
@@ -252,7 +252,14 @@ final class InterchangeReader {
             boolean x12 = Model.X12.equals(standard);
             if (x12 ? "ISA".equals(tag) : "UNB".equals(tag)) {
                 interchange.put("header", done);
-                interchange.put("controlNumber", Model.element(done, x12 ? 12 : 4));
+                interchange.put(
+                        "controlNumber",
+                        bound(
+                                Model.element(done, x12 ? 12 : 4),
+                                x12 ? 9 : 14,
+                                x12
+                                        ? "ISA13 (interchange control number)"
+                                        : "UNB 0020 (interchange control reference)"));
                 interchange.put("sender", party(done, x12 ? 4 : 1, x12));
                 interchange.put("receiver", party(done, x12 ? 6 : 2, x12));
             } else if (!x12 && "UNA".equals(tag)) {
@@ -265,7 +272,16 @@ final class InterchangeReader {
                 interchange.put("trailer", done);
             } else if (x12 ? "GS".equals(tag) : "UNG".equals(tag)) {
                 group.put("header", done);
-                group.put("controlNumber", Model.element(done, x12 ? 5 : 4));
+                group.put(
+                        "controlNumber",
+                        bound(
+                                Model.element(done, x12 ? 5 : 4),
+                                x12 ? 9 : 14,
+                                x12 ? "GS06 (group control number)" : "UNG 0048 (group reference number)"));
+                if (x12) {
+                    bound(Model.element(done, 1), 15, "GS02 (application sender's code)");
+                    bound(Model.element(done, 2), 15, "GS03 (application receiver's code)");
+                }
             } else if (x12 ? "GE".equals(tag) : "UNE".equals(tag)) {
                 if (group != null) {
                     group.put("trailer", done);
@@ -274,15 +290,18 @@ final class InterchangeReader {
             } else if (x12 ? "ST".equals(tag) : "UNH".equals(tag)) {
                 transaction.put("header", done);
                 if (x12) {
-                    transaction.put("type", Model.element(done, 0));
-                    transaction.put("controlNumber", Model.element(done, 1));
+                    transaction.put("type", bound(Model.element(done, 0), 3, "ST01 (transaction set identifier)"));
+                    transaction.put(
+                            "controlNumber", bound(Model.element(done, 1), 9, "ST02 (transaction set control number)"));
                     Map<String, Object> groupHeader = group == null ? null : (Map<String, Object>) group.get("header");
-                    transaction.put("version", Model.element(groupHeader, 7));
+                    transaction.put("version", bound(Model.element(groupHeader, 7), 12, "GS08 (version identifier)"));
                 } else {
-                    transaction.put("controlNumber", Model.element(done, 0));
-                    transaction.put("type", Model.component(done, 1, 0));
-                    String version = Model.component(done, 1, 1);
-                    String release = Model.component(done, 1, 2);
+                    transaction.put(
+                            "controlNumber", bound(Model.element(done, 0), 14, "UNH 0062 (message reference number)"));
+                    transaction.put(
+                            "type", bound(Model.component(done, 1, 0), 6, "UNH S009 0065 (message type identifier)"));
+                    String version = bound(Model.component(done, 1, 1), 3, "UNH S009 0052 (message version number)");
+                    String release = bound(Model.component(done, 1, 2), 3, "UNH S009 0054 (message release number)");
                     transaction.put("version", (version == null ? "" : version) + (release == null ? "" : release));
                 }
             } else if (x12 ? "SE".equals(tag) : "UNT".equals(tag)) {
@@ -299,11 +318,35 @@ final class InterchangeReader {
 
         private Map<String, Object> party(Map<String, Object> header, int index, boolean x12) {
             Map<String, Object> party = new LinkedHashMap<>();
-            String id = x12 ? Model.element(header, index + 1) : Model.component(header, index, 0);
-            String qualifier = x12 ? Model.element(header, index) : Model.component(header, index, 1);
+            String role = index == (x12 ? 4 : 1) ? "sender" : "receiver";
+            String id = bound(
+                    x12 ? Model.element(header, index + 1) : Model.component(header, index, 0),
+                    x12 ? 15 : 35,
+                    x12
+                            ? (index == 4 ? "ISA06 (interchange sender id)" : "ISA08 (interchange receiver id)")
+                            : (index == 1
+                                    ? "UNB S002 0004 (sender identification)"
+                                    : "UNB S003 0010 (recipient identification)"));
+            String qualifier = bound(
+                    x12 ? Model.element(header, index) : Model.component(header, index, 1),
+                    x12 ? 2 : 4,
+                    "the %s qualifier of the interchange header".formatted(role));
             party.put("id", id == null ? "" : id.trim());
             party.put("qualifier", qualifier == null ? "" : qualifier.trim());
             return party;
+        }
+
+        /**
+         * Refuses an identifier longer than the standard's maximum for the element (the lengths of StAEDI's bundled
+         * control schemas: X12 {@code common.xml}, EDIFACT {@code v4.xml}), because it ends up in output variables and
+         * in the error report. The message names the element, never the value.
+         */
+        private String bound(String value, int max, String element) {
+            if (value != null && value.length() > max) {
+                throw new EdiDataException(
+                        "The %s is longer than the maximum of %d characters of the standard".formatted(element, max));
+            }
+            return value;
         }
 
         void error(EDIStreamEvent event, EDIStreamValidationError error, Location location) {

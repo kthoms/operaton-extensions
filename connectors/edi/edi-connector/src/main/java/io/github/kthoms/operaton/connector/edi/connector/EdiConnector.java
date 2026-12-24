@@ -75,8 +75,8 @@ public class EdiConnector extends AbstractConnector<EdiRequest, EdiResponse> {
     /** Finds the plugin, also inside the composite plugin that Spring Boot wraps plugins in. */
     private static EdiConnectorPlugin find(List<ProcessEnginePlugin> plugins) {
         for (ProcessEnginePlugin plugin : plugins) {
-            if (plugin instanceof EdiConnectorPlugin iso) {
-                return iso;
+            if (plugin instanceof EdiConnectorPlugin edi) {
+                return edi;
             }
             if (plugin instanceof CompositeProcessEnginePlugin composite) {
                 EdiConnectorPlugin nested = find(composite.getPlugins());

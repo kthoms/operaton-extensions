@@ -6,11 +6,14 @@
  */
 package io.github.kthoms.operaton.connector.edi.connector;
 
+import io.github.kthoms.operaton.connector.edi.message.EdiOperationException;
 import io.github.kthoms.operaton.connector.edi.message.EdiService;
 import io.github.kthoms.operaton.connector.edi.operation.EdiAction;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
 
@@ -38,6 +41,13 @@ import org.operaton.bpm.engine.delegate.JavaDelegate;
  */
 public class EdiDelegate implements JavaDelegate {
 
+    /**
+     * Local variable names (compared in lower case) that the delegate refuses: they hint at credentials or endpoints,
+     * which this connector never uses (it makes no network call) and which must not travel as input parameters, where
+     * history and incidents would keep them.
+     */
+    static final Set<String> REFUSED_NAMES = Set.of("token", "password", "secret", "url");
+
     private final EdiService service;
 
     public EdiDelegate(EdiService service) {
@@ -46,6 +56,13 @@ public class EdiDelegate implements JavaDelegate {
 
     @Override
     public void execute(DelegateExecution execution) {
+        for (String name : execution.getVariableNamesLocal()) {
+            if (REFUSED_NAMES.contains(name.toLowerCase(Locale.ROOT))) {
+                throw new EdiOperationException(
+                        "The local variable '%s' is refused: the edi delegate takes no credentials or endpoints; remove it from the input parameters"
+                                .formatted(name));
+            }
+        }
         Map<String, Object> parameters = new HashMap<>();
         for (String name : EdiAction.PARAMETERS) {
             if (execution.hasVariableLocal(name)) {

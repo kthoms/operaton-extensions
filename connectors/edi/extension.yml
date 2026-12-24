@@ -14,7 +14,7 @@ operatonVersion: "2.2"
 technologies:
   - { name: "UN/EDIFACT" }
   - { name: "ANSI X12" }
-  - { name: "StAEDI" }
+  - { name: "StAEDI", version: "1.28", property: staedi.version }
 tags:
   - { label: "Java", category: runtime }
   - { label: "Incubating", category: concept }

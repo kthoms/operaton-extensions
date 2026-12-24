@@ -15,6 +15,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.operaton.bpm.engine.runtime.Incident;
@@ -166,6 +167,103 @@ class ProcessTest {
     }
 
     // ---- round 2: bad input
+
+    /**
+     * A header identifier of the standard's maximum length (the lengths of StAEDI's bundled control schemas) and the
+     * document that holds the given value there.
+     */
+    private record Bound(String name, int max, boolean numeric, UnaryOperator<String> in) {
+        /** The X12 ISA is fixed width: one value longer makes the header not well-formed, so it never reaches the model. */
+        boolean fixedWidth() {
+            return name.startsWith("ISA");
+        }
+
+        String document(String value) {
+            return in.apply(value);
+        }
+    }
+
+    private static String filler(int length, boolean numeric) {
+        return (numeric ? "1234567890123456" : "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABC").substring(0, length);
+    }
+
+    private static final List<Bound> BOUNDS = List.of(
+            new Bound(
+                    "UNB S002 0004",
+                    35,
+                    false,
+                    v -> ORDERS.replace("UNOC:3+4012345000009:14+", "UNOC:3+" + v + ":14+")),
+            new Bound("UNB S003 0010", 35, false, v -> ORDERS.replace("+4098765000008:14+", "+" + v + ":14+")),
+            new Bound("UNB 0020", 14, true, v -> ORDERS.replace("IC-1001", v)),
+            new Bound(
+                    "UNH 0062",
+                    14,
+                    true,
+                    v -> ORDERS.replace("UNH+1+", "UNH+" + v + "+").replace("UNT+12+1", "UNT+12+" + v)),
+            new Bound("ISA06", 15, false, v -> PURCHASE_ORDER.replace("*14*4012345000009  *", "*14*" + v + "*")),
+            new Bound("ISA08", 15, false, v -> PURCHASE_ORDER.replace("*14*4098765000008  *", "*14*" + v + "*")),
+            new Bound(
+                    "ISA13",
+                    9,
+                    true,
+                    v -> PURCHASE_ORDER.replace("000000905*0*", v + "*0*").replace("IEA*1*000000905", "IEA*1*" + v)),
+            new Bound("GS02", 15, false, v -> PURCHASE_ORDER.replace("GS*PO*4012345000009*", "GS*PO*" + v + "*")),
+            new Bound("GS03", 15, false, v -> PURCHASE_ORDER.replace("*4098765000008*20261224", "*" + v + "*20261224")),
+            new Bound(
+                    "GS06",
+                    9,
+                    true,
+                    v -> PURCHASE_ORDER
+                            .replace("0830*905*X", "0830*" + v + "*X")
+                            .replace("GE*1*905", "GE*1*" + v)),
+            new Bound(
+                    "ST02",
+                    9,
+                    true,
+                    v -> PURCHASE_ORDER.replace("ST*850*0001", "ST*850*" + v).replace("SE*5*0001", "SE*5*" + v)));
+
+    @Test
+    @Deployment(resources = {"bpmn/parse-delegate.bpmn", "bpmn/parse-delegate-summary.bpmn"})
+    void aHeaderIdentifierIsAcceptedAtTheMaximumLengthAndRefusedOneLonger() {
+        for (Bound bound : BOUNDS) {
+            String atMax = filler(bound.max(), bound.numeric());
+            String over = filler(bound.max() + 1, bound.numeric());
+
+            ProcessInstance accepted = engine.getRuntimeService()
+                    .startProcessInstanceByKey("parse-delegate", order(bound.document(atMax)));
+            assertThat(variable(accepted, "interchange"))
+                    .as(bound.name() + " at its maximum")
+                    .isNotNull();
+
+            String refused = bound.document(over);
+            if (bound.fixedWidth()) {
+                ProcessInstance broken =
+                        engine.getRuntimeService().startProcessInstanceByKey("parse-delegate-summary", order(refused));
+                assertThat(variable(broken, "valid"))
+                        .as(bound.name() + " one over: not well-formed")
+                        .isEqualTo(false);
+                assertThat(variable(broken, "interchangeCount"))
+                        .as(bound.name() + " one over: nothing stored")
+                        .isEqualTo(0);
+                continue;
+            }
+            assertThatThrownBy(() ->
+                            engine.getRuntimeService().startProcessInstanceByKey("parse-delegate", order(refused)))
+                    .as(bound.name() + " one over its maximum")
+                    .hasMessageContaining(bound.name())
+                    .hasMessageContaining("is longer than the maximum of " + bound.max() + " characters")
+                    .hasMessageNotContaining(over);
+        }
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/parse-delegate-secret.bpmn")
+    void theDelegateRefusesALocalVariableThatLooksLikeACredentialAndNamesItNotItsValue() {
+        assertThatThrownBy(() ->
+                        engine.getRuntimeService().startProcessInstanceByKey("parse-delegate-secret", order(ORDERS)))
+                .hasMessageContaining("The local variable 'Token' is refused")
+                .hasMessageNotContaining("s3cret-value");
+    }
 
     @Test
     @Deployment(resources = "bpmn/parse-connector.bpmn")

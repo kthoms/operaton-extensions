@@ -146,14 +146,27 @@ final class InterchangeWriter {
                             Math.max(e.getLocation().getElementPosition(), 0),
                             Math.max(e.getLocation().getComponentPosition(), 0)));
         } catch (IllegalArgumentException e) {
-            // thrown for a value that holds a delimiter the standard cannot escape (X12); its text names the delimiter
-            // only
+            if (!isUnescapableDelimiter(e)) {
+                // not the partner's data: a defect of this connector or of the runtime; fail the call, not routable
+                throw EdiOperationException.libraryFailure("The interchange cannot be written", e);
+            }
+            // thrown by StAEDI for a value that holds a delimiter the standard cannot escape (X12); its text names the
+            // delimiter only
             throw new EdiDataException(
                     "The interchange cannot be written: a value contains a delimiter that cannot be escaped",
                     new EdiOperationException.LibraryFailure(e));
         } catch (EDISchemaException | EDIStreamException | IllegalStateException e) {
-            throw EdiDataException.libraryFailure("The interchange cannot be written", e);
+            throw EdiOperationException.libraryFailure("The interchange cannot be written", e);
         }
+    }
+
+    /** Whether StAEDI itself refused a value for holding a separator it has no escape for ({@code writeElementData}). */
+    static boolean isUnescapableDelimiter(IllegalArgumentException e) {
+        StackTraceElement[] frames = e.getStackTrace();
+        return frames.length > 0
+                && frames[0].getClassName().startsWith("io.xlate.edi.")
+                && e.getMessage() != null
+                && e.getMessage().startsWith("Value contains separator");
     }
 
     private void transaction(

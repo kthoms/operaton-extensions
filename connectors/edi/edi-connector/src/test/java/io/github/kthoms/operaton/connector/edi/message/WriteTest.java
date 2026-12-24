@@ -292,6 +292,18 @@ class WriteTest {
     }
 
     @Test
+    void onlyStaediRefusalOfASeparatorIsADataFailureOfTheWriter() {
+        // an IllegalArgumentException of the connector or the runtime (not raised in io.xlate.edi) is not the partner's
+        // data
+        // and is not routable as a BPMN error
+        assertThat(InterchangeWriter.isUnescapableDelimiter(
+                        new IllegalArgumentException("Value contains separator: *")))
+                .isFalse();
+        assertThat(InterchangeWriter.isUnescapableDelimiter(new IllegalArgumentException()))
+                .isFalse();
+    }
+
+    @Test
     void aMissingControlNumberIsRefused() {
         Map<String, Object> interchange = model(ORDERS);
         transaction(interchange).remove("header");
