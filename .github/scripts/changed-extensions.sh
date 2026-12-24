@@ -9,7 +9,8 @@
 #
 # All extensions (that exist at <head-ref>) are selected when
 #   - <base-ref> is empty, all zeros (a new branch) or not known to the repository,
-#   - a shared build input changed: parent/, compatibility/, the root pom.xml, the Maven wrapper
+#   - a shared build input changed: parent/, compatibility/, the root pom.xml (except a change that
+#     only adds or removes <module>tools/<name></module> lines, which selects nothing), the Maven wrapper
 #     (mvnw, mvnw.cmd, .mvn/), .github/workflows/build.yml or a script every build or the matrix
 #     computation runs (BUILD_SCRIPTS_RE below). A script only the client builds or only the Maven
 #     builds run selects those. The other scripts (release, manifest and catalog tooling) are
@@ -17,11 +18,14 @@
 # A change to plugins/pom.xml, connectors/pom.xml or clients/pom.xml selects every extension of
 # that kind (every Maven client, for clients/pom.xml) — unless every added or removed line of the
 # diff is a whole <module>...</module> entry (what tools/new-extension.sh does for every new
-# extension, anywhere in the file): that selects nothing by itself, because the new or removed
-# extension's own files already select it (or, for a removal, there is nothing left to build). Any
-# other change to those files (a property, a comment, a module line split across several lines)
-# still selects every extension of that kind. A change to tools/rest-client/ selects the REST API
-# clients whose code it generates (clients/*-rest, except the ones built with Maven).
+# extension, anywhere in the file): that selects nothing beyond the registered extensions themselves
+# (whose own files select them anyway; for a removal there is nothing left to build). An added
+# <module> line that names no extension (no <kinds>/<name>/extension.yml at <head-ref>) fails the
+# selection: such a module breaks every Maven build. Any other change to those files (a property, a
+# comment, a module line split across several lines) still selects every extension of that kind. A
+# change to tools/rest-client/ selects the REST API clients whose code it generates (clients/*-rest,
+# except the ones built with Maven). A change to tools/bridge-generator/ (not Markdown-only; Markdown
+# under src/ counts) selects every bridge plugin (plugins/*-bridge).
 # A change inside an extension selects it, unless every changed file of it is documentation or
 # metadata that no build reads: Markdown files and its docs/ folder (outside any src/ folder; a
 # client's own README.md and CHANGELOG.md excepted, which its package carries), origin.yml (the
@@ -111,15 +115,33 @@ clients_built_with() { # maven | other
   done <<<"$ALL_EXTENSIONS"
 }
 
-# true when every added/removed line of <file>'s diff (FROM..HEAD) is a <module>...</module> entry
-# (or blank): an aggregator POM's module-list edit, nothing a build reads
-modules_only_change() {
-  local file="$1" other
-  other="$(git diff --no-renames "$FROM" "$HEAD" -- "$file" \
-    | grep -E '^[+-]' \
-    | grep -Ev '^(\+\+\+ |--- )' \
-    | grep -Ev '^[+-][[:space:]]*<module>[^<]+</module>[[:space:]]*$' || true)"
-  [ -z "$other" ]
+# aggregator_modules <file> [<line-regex> [<prefix>]]: the modules whose <module> line the change to the
+# aggregator <file> adds or removes, one per line, as +<prefix><name> or -<prefix><name> (default prefix:
+# the kind folder of <file>)
+# (exit 0); exit 1 when it changes anything but such lines and blank lines; exit 2 when its diff cannot
+# be read
+# in a variable: a backslash before < in a literal [[ =~ ]] pattern is a word boundary on some platforms
+MODULE_LINE_RE='^[[:space:]]*<module>([A-Za-z0-9][A-Za-z0-9._-]*)</module>[[:space:]]*$'
+# a tool registered in the root reactor (tools/<name>): its own path rules below select what it builds
+TOOL_MODULE_LINE_RE='^[[:space:]]*<module>(tools/[A-Za-z0-9][A-Za-z0-9._-]*)</module>[[:space:]]*$'
+aggregator_modules() { # <file>
+  local file="$1" re="${2:-$MODULE_LINE_RE}" prefix="${3-${1%%/*}/}" diff line sign in_hunk=false
+  diff="$(git -c core.quotePath=false diff -U0 --no-renames "$FROM" "$HEAD" -- "$file")" || return 2
+  while IFS= read -r line; do
+    case "$line" in
+      @@*) in_hunk=true; continue ;;
+    esac
+    # before the first hunk: the diff header (its ---/+++ lines included); in a hunk (-U0, no context lines)
+    # every line is an added or removed one, whatever its text starts with
+    [ "$in_hunk" = true ] || continue
+    case "$line" in
+      [+-]*) sign="${line:0:1}" line="${line:1}" ;;
+      *) continue ;; # "\ No newline at end of file"
+    esac
+    [[ "$line" =~ ^[[:space:]]*$ ]] && continue
+    [[ "$line" =~ $re ]] || return 1
+    echo "$sign$prefix${BASH_REMATCH[1]}"
+  done <<<"$diff"
 }
 
 # true when the change to <file> of <ext> needs no build
@@ -147,7 +169,24 @@ all_for() { # <reason>: without the marker, select every extension now (nothing 
 while IFS= read -r f; do
   [ -n "$f" ] || continue
   case "$f" in
-    parent/* | compatibility/* | pom.xml | mvnw | mvnw.cmd | .mvn/* | .github/workflows/build.yml)
+    pom.xml)
+      rc=0
+      tools="$(aggregator_modules "$f" "$TOOL_MODULE_LINE_RE" "")" || rc=$?
+      if [ "$rc" -eq 0 ]; then
+        while IFS= read -r m; do # a registered tool must exist: a module path to nowhere breaks every build
+          case "$m" in
+            +*) git cat-file -e "$HEAD:${m:1}/pom.xml" 2>/dev/null ||
+                  die "$f registers <module>${m:1}</module>, but ${m:1}/pom.xml does not exist at $HEAD" ;;
+          esac
+        done <<<"$tools"
+        echo "$f: only <module> lines of tools/ changed; the tools' own changes select what they build" >&2
+      elif [ "$rc" -eq 1 ]; then
+        BUILD_FILES+=("$f")
+        all_for "shared build input '$f' changed"
+      else
+        die "$f: cannot read its diff between $FROM and $HEAD"
+      fi ;;
+    parent/* | compatibility/* | mvnw | mvnw.cmd | .mvn/* | .github/workflows/build.yml)
       BUILD_FILES+=("$f")
       all_for "shared build input '$f' changed" ;;
     .github/scripts/*)
@@ -165,27 +204,44 @@ $(printf '%s\n' "$ALL_EXTENSIONS" | grep -E '^(plugins|connectors)/' || true)
 $(clients_built_with maven)"
       fi ;;
     tools/rest-client/*)
-      case "$f" in *.md) continue ;; esac
+      case "$f" in */src/*) ;; *.md) continue ;; esac # Markdown under src/ may be read by the build
       BUILD_FILES+=("$f")
       clients="$(clients_built_with other)" # on its own: a failure must not end in the filter's || true
       SELECTED="$SELECTED
 $(grep -E -- '-rest$' <<<"$clients" || true)" ;;
-    clients/pom.xml)
-      if modules_only_change "$f"; then
-        echo "$f: only the module list changed, no build needed" >&2
-      else
+    tools/bridge-generator/*)
+      case "$f" in */src/*) ;; *.md) continue ;; esac # Markdown under src/ may be read by the build
+      BUILD_FILES+=("$f")
+      SELECTED="$SELECTED
+$(printf '%s\n' "$ALL_EXTENSIONS" | grep -E '^plugins/[^/]+-bridge$' || true)" ;;
+    plugins/pom.xml | connectors/pom.xml | clients/pom.xml)
+      rc=0
+      modules="$(aggregator_modules "$f")" || rc=$?
+      if [ "$rc" -eq 0 ]; then
+        echo "$f: only <module> lines changed: selecting the registered extensions among them (none for a deleted one)" >&2
+        counted=false
+        while IFS= read -r m; do
+          [ -n "$m" ] || continue
+          if grep -qxF -- "${m:1}" <<<"$ALL_EXTENSIONS"; then
+            # it selects a build, so [skip-build] must see it (re-registering an existing extension changes no file of it)
+            [ "$counted" = true ] || { BUILD_FILES+=("$f"); counted=true; }
+            SELECTED="$SELECTED
+${m:1}"
+          elif [ "${m:0:1}" = + ]; then # a module path to nowhere, or to a folder that is no extension
+            die "$f registers <module>${m#*/}</module>, but ${m:1}/extension.yml does not exist at $HEAD"
+          fi # a removed module of a deleted extension: nothing to build
+        done <<<"$modules"
+      elif [ "$rc" -eq 1 ] && [ "$f" = clients/pom.xml ]; then
         BUILD_FILES+=("$f")
         SELECTED="$SELECTED
 $(clients_built_with maven)"
-      fi ;;
-    plugins/pom.xml | connectors/pom.xml)
-      if modules_only_change "$f"; then
-        echo "$f: only the module list changed, no build needed" >&2
-      else
+      elif [ "$rc" -eq 1 ]; then
         BUILD_FILES+=("$f")
         kinds="${f%%/*}"
         SELECTED="$SELECTED
 $(printf '%s\n' "$ALL_EXTENSIONS" | grep "^$kinds/" || true)"
+      else
+        die "$f: cannot read its diff between $FROM and $HEAD"
       fi ;;
     plugins/*/* | connectors/*/* | clients/*/*)
       ext="$(echo "$f" | cut -d/ -f1-2)"
