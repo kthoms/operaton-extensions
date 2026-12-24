@@ -1,0 +1,480 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.azurestoragequeue;
+
+import com.azure.core.credential.TokenCredential;
+import com.azure.core.http.HttpClient;
+import com.azure.core.http.jdk.httpclient.JdkHttpClientBuilder;
+import com.azure.core.util.ClientOptions;
+import com.azure.core.util.Context;
+import com.azure.identity.ClientSecretCredentialBuilder;
+import com.azure.identity.DefaultAzureCredentialBuilder;
+import com.azure.identity.ManagedIdentityCredentialBuilder;
+import com.azure.storage.common.StorageSharedKeyCredential;
+import com.azure.storage.common.policy.RequestRetryOptions;
+import com.azure.storage.common.policy.RetryPolicyType;
+import com.azure.storage.queue.QueueAsyncClient;
+import com.azure.storage.queue.QueueClient;
+import com.azure.storage.queue.QueueClientBuilder;
+import com.azure.storage.queue.models.PeekedMessageItem;
+import com.azure.storage.queue.models.QueueMessageItem;
+import com.azure.storage.queue.models.SendMessageResult;
+import io.github.kthoms.operaton.connector.azurestoragequeue.internal.Failures;
+import io.github.kthoms.operaton.connector.azurestoragequeue.internal.QueueNames;
+import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import reactor.core.publisher.Mono;
+
+/**
+ * One configured Azure Queue Storage connection: the storage account, the credentials and the client settings from which
+ * the clients of the queues are created. Instances are created by {@link QueueConnectionRegistry}.
+ *
+ * <p>All queue clients of a connection share one HTTP client. Queue clients are cached per queue name and are cheap, but
+ * the cache is not bounded: queue names should be a fixed set, not derived from process data. A queue name is checked
+ * against the naming rules of the service before a client is created.
+ *
+ * <p>Every synchronous call has the deadline {@code call-timeout}, the retries of the client included. A failed call is
+ * an {@link AzureStorageQueueException} that names the connection, the operation and the HTTP status and error code of
+ * the service; the exception of the client library is never chained or logged, because its message quotes the request
+ * URL (which may carry a SAS signature) and the service's answer.
+ *
+ * <p><b>Closing</b> waits, up to {@code call-timeout}, for the after-commit sends still in flight; a send not confirmed by
+ * then is reported as failed to the {@code DeliveryFailureHandler} (it may still arrive).
+ *
+ * <p>Thread-safe: queue clients live in a concurrent map and are created atomically; everything else is immutable.
+ */
+public final class QueueConnection implements AutoCloseable {
+
+    private static final Logger LOG = LoggerFactory.getLogger(QueueConnection.class);
+
+    /** The sync and async client of one queue. */
+    private record Clients(QueueClient sync, QueueAsyncClient async) {}
+
+    private final String name;
+    private final QueueConnectionConfig config;
+    private final HttpClient http;
+    private final RequestRetryOptions retryOptions;
+    private final TokenCredential tokenCredential;
+    private final ConcurrentMap<String, Clients> queues = new ConcurrentHashMap<>();
+    private final Set<String> ensured = ConcurrentHashMap.newKeySet();
+    private volatile boolean closed;
+    private final AtomicBoolean closeStarted = new AtomicBoolean();
+    /** After-commit sends in flight, with the failure each is completed with when closing cuts it off. */
+    private final Map<CompletableFuture<?>, Supplier<? extends Throwable>> pending = new ConcurrentHashMap<>();
+
+    QueueConnection(String name, QueueConnectionConfig config) {
+        this.name = name;
+        this.config = config;
+        this.http = new JdkHttpClientBuilder()
+                .connectionTimeout(config.getConnectTimeout())
+                .responseTimeout(config.getCallTimeout())
+                .readTimeout(config.getCallTimeout())
+                .writeTimeout(config.getCallTimeout())
+                .build();
+        long callMillis = config.getCallTimeout().toMillis();
+        this.retryOptions = new RequestRetryOptions(
+                RetryPolicyType.EXPONENTIAL,
+                config.getMaxTries(),
+                (Integer) (int) Math.max(1, (callMillis + 999) / 1000),
+                config.getRetryDelay().toMillis(),
+                callMillis,
+                null);
+        this.tokenCredential = usesIdentity(config) ? tokenCredentialOf(name, config) : null;
+    }
+
+    private static boolean usesIdentity(QueueConnectionConfig config) {
+        return config.getConnectionString() == null && config.getAccountKey() == null && config.getSasToken() == null;
+    }
+
+    /** The Azure identity credential a connection without key, SAS token or connection string uses. */
+    private static TokenCredential tokenCredentialOf(String name, QueueConnectionConfig config) {
+        try {
+            if (config.getClientSecret() != null) {
+                ClientSecretCredentialBuilder builder = new ClientSecretCredentialBuilder()
+                        .tenantId(config.getTenantId())
+                        .clientId(config.getClientId())
+                        .clientSecret(config.getClientSecret());
+                if (config.getAuthorityHost() != null) {
+                    builder.authorityHost(config.getAuthorityHost());
+                }
+                return builder.build();
+            }
+            if (config.isManagedIdentity()) {
+                ManagedIdentityCredentialBuilder builder = new ManagedIdentityCredentialBuilder();
+                if (config.getClientId() != null) {
+                    builder.clientId(config.getClientId());
+                }
+                return builder.build();
+            }
+            DefaultAzureCredentialBuilder builder = new DefaultAzureCredentialBuilder();
+            if (config.getTenantId() != null) {
+                builder.tenantId(config.getTenantId());
+            }
+            if (config.getClientId() != null) {
+                builder.managedIdentityClientId(config.getClientId());
+            }
+            if (config.getAuthorityHost() != null) {
+                builder.authorityHost(config.getAuthorityHost());
+            }
+            return builder.build();
+        } catch (RuntimeException e) {
+            // not chained: the message of the client may quote the secret
+            throw new AzureStorageQueueException("Azure Queue Storage connection '" + name
+                    + "': the Azure identity settings are not valid (" + Failures.reason(e) + ")");
+        }
+    }
+
+    /** The name this connection is configured under. */
+    public String name() {
+        return name;
+    }
+
+    /**
+     * A copy of the validated configuration: changing it does not change this connection, so a caller can never bypass
+     * validation through it.
+     */
+    public QueueConnectionConfig config() {
+        return config.copy();
+    }
+
+    private QueueClientBuilder builderOf(String queue) {
+        QueueClientBuilder builder = new QueueClientBuilder()
+                .httpClient(http)
+                .retryOptions(retryOptions)
+                .clientOptions(new ClientOptions().setApplicationId("operaton-azure-storage-queue"))
+                .queueName(queue);
+        if (config.getConnectionString() != null) {
+            return builder.connectionString(config.getConnectionString());
+        }
+        String endpoint = config.getEndpoint() != null
+                ? config.getEndpoint()
+                : "https://" + config.getAccountName() + ".queue.core.windows.net";
+        builder.endpoint(endpoint);
+        if (config.getAccountKey() != null) {
+            return builder.credential(new StorageSharedKeyCredential(config.getAccountName(), config.getAccountKey()));
+        }
+        if (config.getSasToken() != null) {
+            return builder.sasToken(config.getSasToken());
+        }
+        return builder.credential(tokenCredential);
+    }
+
+    private Clients clients(String queue) {
+        if (closed) {
+            throw new AzureStorageQueueException("Azure Queue Storage connection '" + name + "' is closed");
+        }
+        QueueNames.check(queue);
+        Clients clients = queues.computeIfAbsent(queue, this::createClients);
+        if (closed) {
+            queues.remove(queue, clients);
+            throw new AzureStorageQueueException("Azure Queue Storage connection '" + name + "' is closed");
+        }
+        return clients;
+    }
+
+    private Clients createClients(String queue) {
+        try {
+            QueueClientBuilder builder = builderOf(queue);
+            return new Clients(builder.buildClient(), builder.buildAsyncClient());
+        } catch (RuntimeException e) {
+            // not chained: the message of the client may quote the connection string, which holds the key
+            throw new AzureStorageQueueException("Cannot create the client of a queue (Azure Queue Storage connection '"
+                    + name + "'): " + Failures.reason(e));
+        }
+    }
+
+    /**
+     * The asynchronous client of a queue, for the after-commit sends.
+     *
+     * @throws IllegalArgumentException when the name is not a valid queue name
+     * @throws AzureStorageQueueException when the connection is closed or the client cannot be created
+     */
+    public QueueAsyncClient asyncClient(String queue) {
+        return clients(queue).async();
+    }
+
+    /**
+     * Creates the queue when the connection is configured with {@code create-queues} and has not checked it yet; an empty
+     * {@link Mono} otherwise. Does not block.
+     */
+    public Mono<Void> ensureQueueAsync(String queue) {
+        if (!config.isCreateQueues() || ensured.contains(queue)) {
+            return Mono.empty();
+        }
+        return clients(queue)
+                .async()
+                .createIfNotExists()
+                .doOnSuccess(created -> ensured.add(queue))
+                .then();
+    }
+
+    private void ensureQueue(String queue) {
+        if (config.isCreateQueues() && !ensured.contains(queue)) {
+            call(
+                    "create the queue",
+                    () -> clients(queue)
+                            .sync()
+                            .createIfNotExistsWithResponse(null, config.getCallTimeout(), Context.NONE));
+            ensured.add(queue);
+        }
+    }
+
+    /**
+     * Runs a call of the client library and turns its failure into an {@link AzureStorageQueueException} without the
+     * library's message.
+     */
+    private <T> T call(String operation, Supplier<T> call) {
+        try {
+            return call.get();
+        } catch (AzureStorageQueueException | IllegalArgumentException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            throw failure(operation, e);
+        }
+    }
+
+    AzureStorageQueueException failure(String operation, Throwable cause) {
+        return new AzureStorageQueueException(
+                "Azure Queue Storage connection '" + name + "': " + operation + " failed: " + Failures.reason(cause));
+    }
+
+    /**
+     * Receives up to {@code max} messages. They are invisible to other consumers for {@code visibility}.
+     *
+     * @throws IllegalArgumentException for an invalid queue name or count
+     * @throws AzureStorageQueueException when the call fails; an empty queue is an empty list
+     */
+    public List<ReceivedMessage> receive(String queue, int max, Duration visibility) {
+        checkMax(max);
+        ensureQueue(queue);
+        return call("receive", () -> {
+            List<ReceivedMessage> messages = new ArrayList<>();
+            for (QueueMessageItem item :
+                    clients(queue).sync().receiveMessages(max, visibility, config.getCallTimeout(), Context.NONE)) {
+                messages.add(new ReceivedMessage(
+                        item.getMessageId(),
+                        item.getPopReceipt(),
+                        item.getMessageText(),
+                        item.getDequeueCount(),
+                        instant(item.getInsertionTime()),
+                        instant(item.getExpirationTime()),
+                        instant(item.getTimeNextVisible())));
+                if (messages.size() >= max) {
+                    break;
+                }
+            }
+            return messages;
+        });
+    }
+
+    /**
+     * Reads up to {@code max} messages from the front of the queue without changing them.
+     *
+     * @throws IllegalArgumentException for an invalid queue name or count
+     * @throws AzureStorageQueueException when the call fails; an empty queue is an empty list
+     */
+    public List<ReceivedMessage> peek(String queue, int max) {
+        checkMax(max);
+        ensureQueue(queue);
+        return call("peek", () -> {
+            List<ReceivedMessage> messages = new ArrayList<>();
+            for (PeekedMessageItem item :
+                    clients(queue).sync().peekMessages(max, config.getCallTimeout(), Context.NONE)) {
+                messages.add(new ReceivedMessage(
+                        item.getMessageId(),
+                        null,
+                        item.getMessageText(),
+                        item.getDequeueCount(),
+                        instant(item.getInsertionTime()),
+                        instant(item.getExpirationTime()),
+                        null));
+                if (messages.size() >= max) {
+                    break;
+                }
+            }
+            return messages;
+        });
+    }
+
+    /**
+     * Deletes a received message.
+     *
+     * @return {@code true} when deleted; {@code false} when the service no longer knows the message or the pop receipt
+     *     (the visibility timeout ran out and the message was received again, or it was deleted)
+     * @throws AzureStorageQueueException for any other failure
+     */
+    public boolean delete(String queue, String messageId, String popReceipt) {
+        ensureQueue(queue);
+        try {
+            clients(queue)
+                    .sync()
+                    .deleteMessageWithResponse(messageId, popReceipt, config.getCallTimeout(), Context.NONE);
+            return true;
+        } catch (AzureStorageQueueException | IllegalArgumentException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            if (isGone(e)) {
+                return false;
+            }
+            throw failure("delete", e);
+        }
+    }
+
+    /**
+     * Sets when a received message becomes visible again; zero makes it visible at once.
+     *
+     * @return {@code true} when changed; {@code false} when the service no longer knows the message or the pop receipt
+     */
+    public boolean setVisibility(String queue, String messageId, String popReceipt, Duration visibility) {
+        try {
+            clients(queue)
+                    .sync()
+                    .updateMessageWithResponse(
+                            messageId, popReceipt, null, visibility, config.getCallTimeout(), Context.NONE);
+            return true;
+        } catch (AzureStorageQueueException | IllegalArgumentException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            if (isGone(e)) {
+                return false;
+            }
+            throw failure("update the visibility of a message", e);
+        }
+    }
+
+    /**
+     * Adds a text to a queue and waits for the answer (the consumer's move to a poison queue).
+     *
+     * @return the id the service assigned
+     */
+    public String send(String queue, String wireText) {
+        ensureQueue(queue);
+        return call("send", () -> {
+            SendMessageResult result = clients(queue)
+                    .sync()
+                    .sendMessageWithResponse(wireText, null, null, config.getCallTimeout(), Context.NONE)
+                    .getValue();
+            return result.getMessageId();
+        });
+    }
+
+    /**
+     * Checks that a queue exists and can be read, to fail at startup and not when the first message should arrive. Peeks
+     * one message (the message stays where it is).
+     *
+     * @throws AzureStorageQueueException when the queue does not exist, access is denied or the account is unreachable
+     */
+    public void requireReadable(String queue, Duration timeout) {
+        ensureQueue(queue);
+        try {
+            clients(queue)
+                    .sync()
+                    .peekMessages(1, timeout, Context.NONE)
+                    .iterator()
+                    .hasNext();
+        } catch (AzureStorageQueueException | IllegalArgumentException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            throw failure("check the queue", e);
+        }
+    }
+
+    private static boolean isGone(Throwable e) {
+        int status = Failures.status(e);
+        String code = Failures.errorCode(e);
+        return status == 404 || "PopReceiptMismatch".equals(code) || "MessageNotFound".equals(code);
+    }
+
+    private void checkMax(int max) {
+        if (max < 1 || max > config.getMaxReceiveMessages()) {
+            throw new IllegalArgumentException("the number of messages must be between 1 and "
+                    + config.getMaxReceiveMessages() + " (max-receive-messages of the connection)");
+        }
+    }
+
+    private static java.time.Instant instant(OffsetDateTime time) {
+        return time == null ? null : time.toInstant();
+    }
+
+    /**
+     * Registers an after-commit send in flight, so that {@link #close()} waits for it and, when the wait runs out,
+     * completes it with the given failure (which reports it). Not API.
+     */
+    public void track(CompletableFuture<?> send, Supplier<? extends Throwable> failureOnClose) {
+        pending.put(send, failureOnClose);
+        send.whenComplete((result, failure) -> pending.remove(send));
+    }
+
+    /** The number of after-commit sends in flight, for tests. */
+    int pendingSends() {
+        return pending.size();
+    }
+
+    @Override
+    public void close() {
+        if (!closeStarted.compareAndSet(false, true)) {
+            return;
+        }
+        drain(config.getCallTimeout());
+        closed = true;
+        failPending();
+        queues.clear();
+    }
+
+    /** Waits until no after-commit send is in flight, at most {@code bound}. */
+    private void drain(Duration bound) {
+        long deadline = System.nanoTime() + bound.toNanos();
+        while (!pending.isEmpty()) {
+            long left = deadline - System.nanoTime();
+            if (left <= 0) {
+                return;
+            }
+            CompletableFuture<?>[] waiting = pending.keySet().toArray(new CompletableFuture<?>[0]);
+            try {
+                CompletableFuture.allOf(waiting).get(left, TimeUnit.NANOSECONDS);
+            } catch (ExecutionException e) {
+                // a failed send was reported by its own listener; keep waiting for the others
+                LOG.debug("An after-commit send of Azure Queue Storage connection '{}' failed while closing", name);
+            } catch (TimeoutException e) {
+                return;
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+    }
+
+    /** Completes the sends that are still in flight with their failure, which reports each of them. */
+    private void failPending() {
+        List<Map.Entry<CompletableFuture<?>, Supplier<? extends Throwable>>> left = List.copyOf(pending.entrySet());
+        if (left.isEmpty()) {
+            return;
+        }
+        LOG.error(
+                "Azure Queue Storage connection '{}' closes with {} after-commit message(s) that the service did not"
+                        + " confirm within {}; each is reported as failed to the delivery failure handler and may still"
+                        + " arrive or be lost",
+                name,
+                left.size(),
+                config.getCallTimeout());
+        for (Map.Entry<CompletableFuture<?>, Supplier<? extends Throwable>> entry : left) {
+            entry.getKey().completeExceptionally(entry.getValue().get());
+        }
+    }
+}
