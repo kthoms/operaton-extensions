@@ -18,7 +18,7 @@ Plain engine or any application that registers engine plugins:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.ftp</groupId>
   <artifactId>ftp-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -42,7 +42,7 @@ Spring Boot (auto-configuration, delegate beans, inbound pollers):
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.ftp</groupId>
   <artifactId>ftp-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 

@@ -37,7 +37,7 @@ Plain engine (Java 17, Operaton 2.0 to 2.2); `VERSION` stands for the released v
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.payments</groupId>
   <artifactId>payments-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -70,7 +70,7 @@ Spring Boot: the starter registers the registry, the plugin, the delegate beans 
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.payments</groupId>
   <artifactId>payments-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -88,7 +88,7 @@ operaton.extensions.connector.payments:
 
 The endpoint is off by default because it needs a public URL. Without `notification.enabled` the application never serves a notification. While the process engine is still starting the endpoint answers `503` (the provider retries). The endpoint authenticates every delivery itself and must be reachable without a login: with Spring Security on the class path permit the path and exempt it from CSRF protection, and keep any filter in front of it from reading the body (for example through `getParameter`): Adyen's and PayPal's checks need the raw bytes of the body.
 
-**Shared engine / distribution** (`lib/` folder and `bpm-platform.xml`): put `payments-connector-VERSION.jar` into the engine's `lib/` folder together with the Connect plugin (and Spin JSON, see above) and register the plugin in `bpm-platform.xml`. Plugin `<properties>` there are plain values and cannot describe a map of `PaymentsConfig` beans with durations and lists, so register a small subclass of `PaymentsPlugin` whose constructor sets the connections, reading the secrets from the environment:
+**Shared engine / distribution** (`lib/` folder and `bpm-platform.xml`): put `payments-connector-0.1.0.jar` into the engine's `lib/` folder together with the Connect plugin (and Spin JSON, see above) and register the plugin in `bpm-platform.xml`. Plugin `<properties>` there are plain values and cannot describe a map of `PaymentsConfig` beans with durations and lists, so register a small subclass of `PaymentsPlugin` whose constructor sets the connections, reading the secrets from the environment:
 
 ```java
 public class EnvPaymentsPlugin extends PaymentsPlugin {

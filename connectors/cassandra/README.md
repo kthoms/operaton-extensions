@@ -47,7 +47,7 @@ Plain engine:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.cassandra</groupId>
   <artifactId>cassandra-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -80,7 +80,7 @@ Spring Boot:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.cassandra</groupId>
   <artifactId>cassandra-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
