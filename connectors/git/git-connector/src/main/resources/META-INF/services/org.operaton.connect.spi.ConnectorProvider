@@ -1,0 +1,12 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+io.github.kthoms.operaton.connector.git.connector.GitCloneConnectorProvider
+io.github.kthoms.operaton.connector.git.connector.GitPullConnectorProvider
+io.github.kthoms.operaton.connector.git.connector.GitReadFileConnectorProvider
+io.github.kthoms.operaton.connector.git.connector.GitWriteFileConnectorProvider
+io.github.kthoms.operaton.connector.git.connector.GitCommitConnectorProvider
+io.github.kthoms.operaton.connector.git.connector.GitTagConnectorProvider
+io.github.kthoms.operaton.connector.git.connector.GitPushConnectorProvider
+io.github.kthoms.operaton.connector.git.connector.GitLogConnectorProvider
+io.github.kthoms.operaton.connector.git.connector.GitCleanupConnectorProvider

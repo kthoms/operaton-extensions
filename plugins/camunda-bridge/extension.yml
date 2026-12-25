@@ -1,0 +1,26 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+id: camunda-bridge
+kind: plugin
+title: "Bridge for Camunda 7 extensions"
+shortDescription: "Verified with the listed Camunda 7 Community Hub extensions (keycloak, mail, mockito, process-test-coverage, custom-batch-core, bpmn-driven-testing, bpm-data; except camunda-bpm-mail-core-jakarta, camunda-platform-7-keycloak-jwt and camunda-platform-7-custom-batch-spring): runs them unchanged on Operaton 2.0, 2.1 and 2.2."
+icon: "🧩"
+buildSystem: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating
+operatonVersion: "2.2"
+tags:
+  - { label: "Java", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: maven, groupId: "io.github.kthoms.operaton.plugin.camunda-bridge", artifactId: camunda-bridge-plugin }
+  - { type: maven, groupId: "io.github.kthoms.operaton.plugin.camunda-bridge", artifactId: camunda-bridge-plugin-spring-boot-starter, label: "Spring Boot starter" }
+  - { type: maven, groupId: "io.github.kthoms.operaton.plugin.camunda-bridge", artifactId: camunda-bridge-plugin-connect, label: "Connect support" }
+  - { type: maven, groupId: "io.github.kthoms.operaton.plugin.camunda-bridge", artifactId: camunda-bridge-plugin-spring, label: "Spring support" }
+  - { type: maven, groupId: "io.github.kthoms.operaton.plugin.camunda-bridge", artifactId: camunda-bridge-plugin-test, label: "Test support" }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/HEAD/plugins/camunda-bridge/README.md"

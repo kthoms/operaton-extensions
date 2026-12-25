@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
+             targetNamespace="http://operaton.org/test">
+  <error id="rejected" errorCode="rejected"/>
+  <process id="autoMocked" isExecutable="true">
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="check"/>
+    <serviceTask id="check" camunda:delegateExpression="${checkDelegate}">
+      <extensionElements>
+        <camunda:executionListener event="end" delegateExpression="${auditListener}"/>
+      </extensionElements>
+    </serviceTask>
+    <boundaryEvent id="onRejected" attachedToRef="check">
+      <errorEventDefinition errorRef="rejected"/>
+    </boundaryEvent>
+    <sequenceFlow id="f2" sourceRef="check" targetRef="approved"/>
+    <sequenceFlow id="f3" sourceRef="onRejected" targetRef="rejectedTask"/>
+    <userTask id="approved"/>
+    <userTask id="rejectedTask"/>
+  </process>
+</definitions>

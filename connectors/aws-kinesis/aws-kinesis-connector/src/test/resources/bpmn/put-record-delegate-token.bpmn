@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/test">
+  <process id="put-record-delegate-token" isExecutable="true" operaton:historyTimeToLive="1">
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="put"/>
+    <serviceTask id="put" name="Put" operaton:delegateExpression="${kinesisPutRecord}">
+      <extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="connection">aws</operaton:inputParameter>
+          <operaton:inputParameter name="stream">${stream}</operaton:inputParameter>
+          <operaton:inputParameter name="data">${payload}</operaton:inputParameter>
+          <operaton:inputParameter name="partitionKey">${partition}</operaton:inputParameter>
+          <operaton:inputParameter name="token">${secretToken}</operaton:inputParameter>
+          <operaton:inputParameter name="deliveryMode">${execution.getVariable('mode')}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f2" sourceRef="put" targetRef="end"/>
+    <endEvent id="end"/>
+  </process>
+</definitions>

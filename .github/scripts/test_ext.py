@@ -1249,6 +1249,54 @@ class BuildSelectionTest(unittest.TestCase):
                              check=True, capture_output=True, text=True).stdout
         self.assertEqual(json.loads(out), ["connectors/s3"])
 
+    def test_the_cap_on_wide_selections(self):
+        """--cap 10 3 (build.yml): more than 10 selected extensions build 3 of them, spread over the list."""
+        def run(*args, base=None, check=True):
+            return subprocess.run(["bash", ".github/scripts/changed-extensions.sh", *args, base or self.base, "HEAD"],
+                                  cwd=self.dir, check=check, capture_output=True, text=True)
+        every = sorted(str(m.parent.relative_to(self.dir)) for m in self.dir.glob("*/*/extension.yml"))
+        self.assertGreater(len(every), 10, "the clone must hold more than 10 extensions for this test")
+        # a narrow change is untouched by the cap: one extension, and exactly 10
+        self.change({"connectors/s3/s3-connector/src/main/java/X.java": lambda t: "class X {}\n"})
+        self.assertEqual(json.loads(run("--cap", "10", "3").stdout), ["connectors/s3"])
+        ten = every[:10]
+        self.git("reset", "-q", "--hard", self.base)
+        self.change({f"{e}/src-x/Y.java": (lambda t: "class Y {}\n") for e in ten})
+        self.assertEqual(json.loads(run("--cap", "10", "3").stdout), json.loads(run().stdout))
+        # eleven, and a shared build input (all): 3 of them, distinct, sorted, a subset, the rest named in a warning
+        for name, edits in (("eleven", {f"{e}/src-x/Y.java": (lambda t: "class Y {}\n") for e in every[:11]}),
+                            ("parent", {"parent/pom.xml": lambda t: t + "\n<x/>\n"}),
+                            ("parent again", {"parent/pom.xml": lambda t: t + "\n<y/>\n"})):
+            with self.subTest(name):
+                self.git("reset", "-q", "--hard", self.base)
+                self.change(edits)
+                uncapped = json.loads(run().stdout)
+                self.assertGreater(len(uncapped), 10)
+                out = run("--cap", "10", "3")
+                capped = json.loads(out.stdout)
+                self.assertEqual(len(capped), 3)
+                self.assertEqual(capped, sorted(set(capped)))
+                self.assertTrue(set(capped) <= set(uncapped))
+                self.assertIn(f"{len(uncapped)} extensions selected", out.stderr)
+                for left_out in sorted(set(uncapped) - set(capped)):
+                    self.assertIn(left_out, out.stderr)
+                # the same head picks the same ones
+                self.assertEqual(json.loads(run("--cap", "10", "3").stdout), capped)
+                # spread evenly from an offset taken from the head commit: successive wide changes rotate
+                n = len(uncapped)
+                offset = int(self.git("rev-parse", "HEAD").strip()[:7], 16) % n
+                self.assertEqual(capped, sorted(uncapped[(offset + i * n // 3) % n] for i in range(3)))
+        # with the skip marker honoured nothing is selected, so nothing is sampled
+        self.git("reset", "-q", "--hard", self.base)
+        self.change({"parent/pom.xml": lambda t: t.replace("?>\n", "?>\n<!-- Copyright x -->\n", 1)})
+        self.assertEqual(json.loads(run("--skip-build-marker", "--cap", "10", "3").stdout), [])
+        # bad arguments fail loudly
+        for args in (["--cap", "10"], ["--cap", "x", "3"], ["--cap", "10", "0"], ["--cap", "10", "03"], ["--cap", "010", "3"], ["--cap", "3", "5"], ["--bogus"]):
+            with self.subTest(args=args):
+                bad = run(*args, check=False)
+                self.assertNotEqual(bad.returncode, 0)
+                self.assertEqual(bad.stdout, "")
+
     def test_the_skip_build_marker(self):
         """--skip-build-marker ([skip-build] in build.yml): no build only for leading comment blocks."""
         def run(*args):

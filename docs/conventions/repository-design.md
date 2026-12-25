@@ -226,7 +226,7 @@ below.
 ## CI (`build.yml`)
 
 - Runs on pull requests to `main` and `release`, and on pushes to both.
-- `.github/scripts/changed-extensions.sh <base> <head>` lists the extensions whose tree changed.
+- `.github/scripts/changed-extensions.sh [--skip-build-marker] [--cap <threshold> <sample>] <base> <head>` lists the extensions whose tree changed.
   A change to `parent/`, `compatibility/`, the root `pom.xml`, the Maven wrapper, the build
   workflow or a script the build runs (`lib.sh`, `mvn-retry.sh`, `client-build.sh`,
   `operaton-engine.sh` and the three matrix scripts) selects **all** extensions. A change to an
@@ -264,6 +264,17 @@ below.
   the default version: the full extension including `example/` (Testcontainers ITs, Docker
   available on the runner).
 - A final `build-result` job is the single required check.
+- **Wide changes build a sample (an accepted gap).** When a change selects more than 10 extensions
+  (a change to `parent/`, `compatibility/`, `build.yml`, a build script, or many extensions at once),
+  `changed-extensions.sh --cap 10 3` keeps 3 of them, spread evenly over the sorted list from an
+  offset taken from the head commit id, so that successive wide changes build different ones. Every
+  selected extension runs once per declared minor, and GitHub refuses a matrix of more than 256 jobs:
+  every extension at its declared minors (310 jobs, December 2026) once left the `compat` job
+  unstarted and `build-result` red. The extensions left out are named in a `::warning::` of the
+  changes job and are not built by that run, nor later unless a change selects them again: an
+  extension that does not change stays unverified against that shared change. A release still runs the tests of what it
+  releases, but only at the default Operaton version (`release-extension.yml`: `deploy`), not at
+  every declared minor.
 - **`[skip-build]`** in a pull request's title (or in a pushed head commit's message, so the squash
   commit of such a pull request skips too) asks to skip the extension builds (`compat`, `full`) of a
   license-header change. It is honoured only when every changed file that would select a build

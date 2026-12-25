@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_contract-intake" targetNamespace="http://operaton.org/extensions/webdav/example">
+  <bpmn:process id="contract-intake" name="Contract scan intake" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="start" name="Contract scan arrived" operaton:asyncBefore="true"/>
+    <bpmn:serviceTask id="registerContract" name="Register contract" operaton:delegateExpression="${contractRegistrar}"/>
+    <bpmn:serviceTask id="createFolder" name="Create customer folder">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="path">/contracts/${customer}</operaton:inputParameter>
+            <operaton:outputParameter name="folderCreated">${created}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>webdav-mkcol</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="storeContract" name="Store contract scan">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="path">/contracts/${customer}/${webdavFileName}</operaton:inputParameter>
+            <operaton:inputParameter name="content">${execution.getVariableTyped('webdavFile')}</operaton:inputParameter>
+            <operaton:inputParameter name="overwrite">true</operaton:inputParameter>
+            <operaton:outputParameter name="storedPath">${path}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>webdav-put</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end" name="Contract stored"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="registerContract"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="registerContract" targetRef="createFolder"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="createFolder" targetRef="storeContract"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="storeContract" targetRef="end"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="contract-intake">
+      <bpmndi:BPMNShape id="start_di" bpmnElement="start"><dc:Bounds x="152" y="102" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="129" y="145" width="82" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="registerContract_di" bpmnElement="registerContract"><dc:Bounds x="250" y="80" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="createFolder_di" bpmnElement="createFolder"><dc:Bounds x="410" y="80" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="storeContract_di" bpmnElement="storeContract"><dc:Bounds x="570" y="80" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="end_di" bpmnElement="end"><dc:Bounds x="732" y="102" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="713" y="145" width="75" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1"><di:waypoint x="188" y="120"/><di:waypoint x="250" y="120"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2"><di:waypoint x="350" y="120"/><di:waypoint x="410" y="120"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3"><di:waypoint x="510" y="120"/><di:waypoint x="570" y="120"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f4_di" bpmnElement="f4"><di:waypoint x="670" y="120"/><di:waypoint x="732" y="120"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_sensor_reading_intake" targetNamespace="http://operaton.org/extensions/cassandra/example">
+  <bpmn:process id="sensor-reading-intake" name="Sensor reading intake" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="readingReceived" name="Reading received"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="readingReceived" targetRef="lookupDevice"/>
+    <bpmn:serviceTask id="lookupDevice" name="Look up device">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>cassandra-select</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="statement">SELECT device_id, name, alert_above FROM devices WHERE device_id = :deviceId</operaton:inputParameter>
+            <operaton:inputParameter name="deviceId">${deviceId}</operaton:inputParameter>
+            <operaton:inputParameter name="resultFormat">SINGLE_ROW</operaton:inputParameter>
+            <operaton:inputParameter name="emptyResultErrorCode">UNKNOWN_DEVICE</operaton:inputParameter>
+            <operaton:outputParameter name="device">${result}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="unknownDevice" attachedToRef="lookupDevice">
+      <bpmn:errorEventDefinition errorRef="unknownDeviceError"/>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="f9" sourceRef="unknownDevice" targetRef="deviceRejected"/>
+    <bpmn:endEvent id="deviceRejected" name="Device rejected"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="lookupDevice" targetRef="claimEvent"/>
+    <bpmn:serviceTask id="claimEvent" name="Claim event (once only)">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>cassandra-lwt</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="statement">INSERT INTO events_seen (event_id, device_id, status) VALUES (:eventId, :deviceId, 'RECEIVED') IF NOT EXISTS</operaton:inputParameter>
+            <operaton:inputParameter name="eventId">${eventId}</operaton:inputParameter>
+            <operaton:inputParameter name="deviceId">${deviceId}</operaton:inputParameter>
+            <operaton:inputParameter name="serialConsistencyLevel">LOCAL_SERIAL</operaton:inputParameter>
+            <operaton:outputParameter name="firstDelivery">${applied}</operaton:outputParameter>
+            <operaton:outputParameter name="earlierClaim">${existing}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f3" sourceRef="claimEvent" targetRef="firstDelivery"/>
+    <bpmn:exclusiveGateway id="firstDelivery" name="Reading still to store?" default="f5"/>
+    <bpmn:sequenceFlow id="f4" name="yes" sourceRef="firstDelivery" targetRef="storeReading">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${firstDelivery || earlierClaim.status == 'RECEIVED'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f5" name="no" sourceRef="firstDelivery" targetRef="duplicateIgnored"/>
+    <bpmn:endEvent id="duplicateIgnored" name="Duplicate ignored"/>
+    <bpmn:serviceTask id="storeReading" name="Store reading">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>cassandra-batch</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="statements">
+              <operaton:list>
+                <operaton:map>
+                  <operaton:entry key="statement">INSERT INTO readings (device_id, ts, reading) VALUES (:deviceId, :ts, :reading)</operaton:entry>
+                  <operaton:entry key="parameters">
+                    <operaton:map>
+                      <operaton:entry key="deviceId">${deviceId}</operaton:entry>
+                      <operaton:entry key="ts">${ts}</operaton:entry>
+                      <operaton:entry key="reading">${reading}</operaton:entry>
+                    </operaton:map>
+                  </operaton:entry>
+                </operaton:map>
+                <operaton:map>
+                  <operaton:entry key="statement">INSERT INTO latest_readings (device_id, ts, reading) VALUES (:deviceId, :ts, :reading)</operaton:entry>
+                  <operaton:entry key="parameters">
+                    <operaton:map>
+                      <operaton:entry key="deviceId">${deviceId}</operaton:entry>
+                      <operaton:entry key="ts">${ts}</operaton:entry>
+                      <operaton:entry key="reading">${reading}</operaton:entry>
+                    </operaton:map>
+                  </operaton:entry>
+                </operaton:map>
+              </operaton:list>
+            </operaton:inputParameter>
+            <operaton:inputParameter name="consistencyLevel">LOCAL_QUORUM</operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f10" sourceRef="storeReading" targetRef="markStored"/>
+    <bpmn:serviceTask id="markStored" name="Mark event stored">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>cassandra-lwt</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="statement">UPDATE events_seen SET status = 'STORED' WHERE event_id = :eventId IF status = 'RECEIVED'</operaton:inputParameter>
+            <operaton:inputParameter name="eventId">${eventId}</operaton:inputParameter>
+            <operaton:inputParameter name="serialConsistencyLevel">LOCAL_SERIAL</operaton:inputParameter>
+            <operaton:outputParameter name="markedStored">${applied}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f6" sourceRef="markStored" targetRef="overLimit"/>
+    <bpmn:exclusiveGateway id="overLimit" name="Over limit?" default="f7"/>
+    <bpmn:sequenceFlow id="f7" name="no" sourceRef="overLimit" targetRef="readingStored"/>
+    <bpmn:sequenceFlow id="f8" name="yes" sourceRef="overLimit" targetRef="alertRaised">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${reading &gt; device.alert_above}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:endEvent id="readingStored" name="Reading stored"/>
+    <bpmn:endEvent id="alertRaised" name="Alert raised"/>
+  </bpmn:process>
+  <bpmn:error id="unknownDeviceError" name="Unknown device" errorCode="UNKNOWN_DEVICE"/>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="sensor-reading-intake">
+      <bpmndi:BPMNShape id="received_di" bpmnElement="readingReceived">
+        <dc:Bounds x="152" y="182" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="124" y="225" width="92" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="lookup_di" bpmnElement="lookupDevice">
+        <dc:Bounds x="240" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="rejectedBoundary_di" bpmnElement="unknownDevice">
+        <dc:Bounds x="272" y="222" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="claim_di" bpmnElement="claimEvent">
+        <dc:Bounds x="400" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="first_di" bpmnElement="firstDelivery" isMarkerVisible="true">
+        <dc:Bounds x="560" y="175" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="540" y="139" width="90" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="store_di" bpmnElement="storeReading">
+        <dc:Bounds x="670" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="mark_di" bpmnElement="markStored">
+        <dc:Bounds x="830" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="over_di" bpmnElement="overLimit" isMarkerVisible="true">
+        <dc:Bounds x="990" y="175" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="975" y="139" width="80" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="stored_di" bpmnElement="readingStored">
+        <dc:Bounds x="1102" y="182" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1082" y="225" width="76" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="alert_di" bpmnElement="alertRaised">
+        <dc:Bounds x="997" y="322" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="982" y="365" width="66" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="dup_di" bpmnElement="duplicateIgnored">
+        <dc:Bounds x="567" y="322" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="540" y="365" width="90" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="rej_di" bpmnElement="deviceRejected">
+        <dc:Bounds x="272" y="322" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="252" y="365" width="76" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1">
+        <di:waypoint x="188" y="200"/>
+        <di:waypoint x="240" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2">
+        <di:waypoint x="340" y="200"/>
+        <di:waypoint x="400" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3">
+        <di:waypoint x="500" y="200"/>
+        <di:waypoint x="560" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f4_di" bpmnElement="f4">
+        <di:waypoint x="610" y="200"/>
+        <di:waypoint x="670" y="200"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="620" y="182" width="20" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f5_di" bpmnElement="f5">
+        <di:waypoint x="585" y="225"/>
+        <di:waypoint x="585" y="322"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="592" y="265" width="15" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f10_di" bpmnElement="f10">
+        <di:waypoint x="770" y="200"/>
+        <di:waypoint x="830" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f6_di" bpmnElement="f6">
+        <di:waypoint x="930" y="200"/>
+        <di:waypoint x="990" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f7_di" bpmnElement="f7">
+        <di:waypoint x="1040" y="200"/>
+        <di:waypoint x="1102" y="200"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1062" y="182" width="20" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f8_di" bpmnElement="f8">
+        <di:waypoint x="1015" y="225"/>
+        <di:waypoint x="1015" y="322"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1022" y="265" width="20" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f9_di" bpmnElement="f9">
+        <di:waypoint x="290" y="258"/>
+        <di:waypoint x="290" y="322"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
