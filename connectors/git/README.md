@@ -25,7 +25,7 @@ Plain engine or any application that registers engine plugins:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.git</groupId>
   <artifactId>git-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -49,7 +49,7 @@ Spring Boot (auto-configuration, the `GitRepositories` bean and the delegate bea
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.git</groupId>
   <artifactId>git-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 <dependency>
   <groupId>org.operaton.bpm</groupId>
