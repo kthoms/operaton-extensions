@@ -96,6 +96,7 @@
     <module>webdav</module>
     <module>payments</module>
     <module>cassandra</module>
+    <module>aws-kinesis</module>
     <!-- extensions:end -->
   </modules>
 </project>

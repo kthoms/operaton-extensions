@@ -1,0 +1,31 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+# Local services for running the example: docker compose up -d --wait
+# PostgreSQL on 5432 (operaton/operaton/operaton); LocalStack (Kinesis and DynamoDB) on http://localhost:4566
+# (credentials test/test). Other host ports: POSTGRES_PORT and LOCALSTACK_PORT (the application reads the same names). localstack/init-aws.sh creates the streams sensor-readings and device-commands at startup.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: operaton
+      POSTGRES_USER: operaton
+      POSTGRES_PASSWORD: operaton
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U operaton"]
+      interval: 5s
+      retries: 10
+  localstack:
+    image: localstack/localstack:3.8
+    environment:
+      SERVICES: kinesis,dynamodb
+    ports:
+      - "127.0.0.1:${LOCALSTACK_PORT:-4566}:4566"
+    volumes:
+      - ./localstack/init-aws.sh:/etc/localstack/init/ready.d/10-init.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/init-done"]
+      interval: 5s
+      retries: 20

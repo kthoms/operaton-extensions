@@ -1,0 +1,49 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:${POSTGRES_PORT:5432}/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      aws-kinesis:
+        default-connection: aws
+        connections:
+          aws:
+            # LocalStack from compose.yaml; omit endpoint and keys for AWS (default credentials chain)
+            endpoint: http://localhost:${LOCALSTACK_PORT:4566}
+            region: us-east-1
+            access-key: test
+            secret-key: test
+            # the consumer's checkpoints and shard leases live in this DynamoDB table; the example lets the
+            # connector create it, in production create it with your infrastructure tooling and leave this off
+            checkpoint-table: operaton-example-checkpoints
+            create-checkpoint-table: true
+        subscriptions:
+          # a sensor reading starts an alert process; a reading is read once the stream has it (EARLIEST) and the
+          # checkpoint makes a restart go on after the last handled reading
+          - name: readings
+            stream: sensor-readings
+            action: start-process
+            process-definition-key: alert-process
+            business-key: "$.deviceId"
+            variables:
+              deviceId: "$.deviceId"
+              temperature: "$.temperature"
+            start-position: EARLIEST
+            poll-interval: 1s
+
+# The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
+# Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.
+server:
+  port: ${SERVER_PORT:8080}
+  address: ${SERVER_ADDRESS:127.0.0.1}
