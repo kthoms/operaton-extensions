@@ -11,7 +11,7 @@ import org.finos.fluxnova.bpm.engine.impl.interceptor.Session;
 import org.finos.fluxnova.bpm.engine.impl.interceptor.SessionFactory;
 
 /**
- * The session factory of Fluxnova 7's engine. Backed: the static SQL fragment maps (all 42 of Fluxnova 7.24's, the four
+ * The session factory of Fluxnova 7's engine. Backed: the static SQL fragment maps (all 42 of Camunda 7.24's, the four
  * the bpmn-driven-testing plugin writes for H2 2 among them: {@code databaseSpecificTrueConstant},
  * {@code databaseSpecificFalseConstant}, {@code databaseSpecificBitAnd2}, {@code databaseSpecificBitAnd3}) and
  * {@code SUPPORTED_DATABASES}. Each map is a live view of the map Operaton's {@code DbSqlSessionFactory} uses, which

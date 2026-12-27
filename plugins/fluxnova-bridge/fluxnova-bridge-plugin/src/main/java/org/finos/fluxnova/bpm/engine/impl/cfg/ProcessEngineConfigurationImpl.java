@@ -1702,8 +1702,8 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
         throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "isDisableExceptionCode");
     }
 
-    public boolean isDisableStrictCamundaFormParsing() {
-        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "isDisableStrictCamundaFormParsing");
+    public boolean isDisableStrictFluxnovaFormParsing() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "isDisableStrictFluxnovaFormParsing");
     }
 
     public boolean isDmnEnabled() {
@@ -2097,8 +2097,8 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
         throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setDisableStrictCallActivityValidation");
     }
 
-    public ProcessEngineConfigurationImpl setDisableStrictCamundaFormParsing(boolean disableStrictCamundaFormParsing) {
-        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setDisableStrictCamundaFormParsing");
+    public ProcessEngineConfigurationImpl setDisableStrictFluxnovaFormParsing(boolean disableStrictCamundaFormParsing) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setDisableStrictFluxnovaFormParsing");
     }
 
     public void setDmnEnabled(boolean dmnEnabled) {
@@ -2824,4 +2824,492 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
     public List<HistoryLevel> getCustomHistoryLevels() {
         throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getCustomHistoryLevels");
     }
+
+    /**
+     * Fluxnova 7 only (3.0.0+), absent from Camunda 7.24; no verified family references any of these
+     * (ProcessEngineConfigurationImpl's remaining closure-required members: the generator requires every
+     * member whose signature uses only already-known types, whether or not any verified family calls it).
+     */
+    protected org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor actualCommandExecutor;
+
+    protected org.finos.fluxnova.bpm.engine.impl.interceptor.CommandContextFactory commandContextFactory;
+
+    protected java.util.List<org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor> commandInterceptorsTxRequired;
+
+    protected java.util.List<org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor> commandInterceptorsTxRequiresNew;
+
+    protected org.finos.fluxnova.bpm.engine.ConfigurationService configurationService;
+
+    protected java.util.List<org.finos.fluxnova.bpm.engine.impl.form.engine.FormEngine> customFormEngines;
+
+    protected java.util.Map<java.lang.String, java.lang.Class<? extends org.finos.fluxnova.bpm.engine.impl.form.validator.FormFieldValidator>> customFormFieldValidators;
+
+    protected java.util.List<org.finos.fluxnova.bpm.engine.impl.form.type.AbstractFormFieldType> customFormTypes;
+
+    protected java.util.List<org.finos.fluxnova.bpm.engine.impl.history.handler.HistoryEventHandler> customHistoryEventHandlers;
+
+    protected java.util.List<org.finos.fluxnova.bpm.engine.impl.incident.IncidentHandler> customIncidentHandlers;
+
+    protected java.util.List<org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor> customPostCommandInterceptorsTxRequired;
+
+    protected java.util.List<org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor> customPostCommandInterceptorsTxRequiresNew;
+
+    protected java.util.List<org.finos.fluxnova.bpm.engine.impl.persistence.deploy.Deployer> customPostDeployers;
+
+    protected java.util.List<org.finos.fluxnova.bpm.engine.impl.migration.validation.instance.MigratingActivityInstanceValidator> customPostMigratingActivityInstanceValidators;
+
+    protected java.util.List<org.finos.fluxnova.bpm.engine.impl.migration.validation.activity.MigrationActivityValidator> customPostMigrationActivityValidators;
+
+    protected java.util.List<org.finos.fluxnova.bpm.engine.impl.migration.validation.instruction.MigrationInstructionValidator> customPostMigrationInstructionValidators;
+
+    protected java.util.List<org.finos.fluxnova.bpm.engine.impl.variable.serializer.TypedValueSerializer> customPostVariableSerializers;
+
+    protected java.util.List<org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor> customPreCommandInterceptorsTxRequired;
+
+    protected java.util.List<org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor> customPreCommandInterceptorsTxRequiresNew;
+
+    protected java.util.List<org.finos.fluxnova.bpm.engine.impl.persistence.deploy.Deployer> customPreDeployers;
+
+    protected java.util.List<org.finos.fluxnova.bpm.engine.impl.migration.validation.instance.MigratingActivityInstanceValidator> customPreMigratingActivityInstanceValidators;
+
+    protected java.util.List<org.finos.fluxnova.bpm.engine.impl.migration.validation.activity.MigrationActivityValidator> customPreMigrationActivityValidators;
+
+    protected java.util.List<org.finos.fluxnova.bpm.engine.impl.migration.validation.instruction.MigrationInstructionValidator> customPreMigrationInstructionValidators;
+
+    protected java.util.List<org.finos.fluxnova.bpm.engine.impl.variable.serializer.TypedValueSerializer> customPreVariableSerializers;
+
+    protected org.finos.fluxnova.bpm.engine.impl.jobexecutor.RejectedJobsHandler customRejectedJobsHandler;
+
+    protected java.util.List<org.finos.fluxnova.bpm.engine.impl.persistence.deploy.Deployer> deployers;
+
+    protected org.finos.fluxnova.bpm.engine.impl.jobexecutor.FailedJobCommandFactory failedJobCommandFactory;
+
+    protected org.finos.fluxnova.bpm.engine.impl.variable.serializer.VariableSerializerFactory fallbackSerializerFactory;
+
+    protected java.util.Map<java.lang.String, org.finos.fluxnova.bpm.engine.impl.form.engine.FormEngine> formEngines;
+
+    protected org.finos.fluxnova.bpm.engine.impl.history.handler.HistoryEventHandler historyEventHandler;
+
+    protected org.finos.fluxnova.bpm.engine.impl.cfg.IdGenerator idGenerator;
+
+    protected java.util.Map<java.lang.String, org.finos.fluxnova.bpm.engine.impl.incident.IncidentHandler> incidentHandlers;
+
+    protected org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor jobExecutor;
+
+    protected java.lang.String loggingContextRootProcessInstanceId;
+
+    protected java.util.List<org.finos.fluxnova.bpm.engine.impl.migration.validation.instance.MigratingActivityInstanceValidator> migratingActivityInstanceValidators;
+
+    protected java.util.List<org.finos.fluxnova.bpm.engine.impl.migration.validation.instruction.MigrationInstructionValidator> migrationInstructionValidators;
+
+    protected java.util.List<org.finos.fluxnova.bpm.engine.impl.scripting.engine.ResolverFactory> resolverFactories;
+
+    protected java.util.List<org.finos.fluxnova.bpm.engine.impl.scripting.env.ScriptEnvResolver> scriptEnvResolvers;
+
+    protected org.finos.fluxnova.bpm.engine.impl.telemetry.dto.TelemetryDataImpl telemetryData;
+
+    protected org.finos.fluxnova.bpm.engine.impl.cfg.TransactionContextFactory transactionContextFactory;
+
+    protected org.finos.fluxnova.bpm.engine.impl.variable.serializer.VariableSerializers variableSerializers;
+
+    public void addIncidentHandler(org.finos.fluxnova.bpm.engine.impl.incident.IncidentHandler arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "addIncidentHandler");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl clearCustomMdcProperties() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "clearCustomMdcProperties");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.interceptor.CommandContextFactory getCommandContextFactory() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getCommandContextFactory");
+    }
+
+    public java.util.List<org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor> getCommandInterceptorsTxRequired() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getCommandInterceptorsTxRequired");
+    }
+
+    public java.util.List<org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor> getCommandInterceptorsTxRequiresNew() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getCommandInterceptorsTxRequiresNew");
+    }
+
+    public org.finos.fluxnova.bpm.engine.ConfigurationService getConfigurationService() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getConfigurationService");
+    }
+
+    public java.util.List<org.finos.fluxnova.bpm.engine.impl.form.engine.FormEngine> getCustomFormEngines() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getCustomFormEngines");
+    }
+
+    public java.util.Map<java.lang.String, java.lang.Class<? extends org.finos.fluxnova.bpm.engine.impl.form.validator.FormFieldValidator>> getCustomFormFieldValidators() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getCustomFormFieldValidators");
+    }
+
+    public java.util.List<org.finos.fluxnova.bpm.engine.impl.form.type.AbstractFormFieldType> getCustomFormTypes() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getCustomFormTypes");
+    }
+
+    public java.util.List<org.finos.fluxnova.bpm.engine.impl.history.handler.HistoryEventHandler> getCustomHistoryEventHandlers() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getCustomHistoryEventHandlers");
+    }
+
+    public java.util.List<org.finos.fluxnova.bpm.engine.impl.incident.IncidentHandler> getCustomIncidentHandlers() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getCustomIncidentHandlers");
+    }
+
+    public java.util.List<org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor> getCustomPostCommandInterceptorsTxRequired() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getCustomPostCommandInterceptorsTxRequired");
+    }
+
+    public java.util.List<org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor> getCustomPostCommandInterceptorsTxRequiresNew() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getCustomPostCommandInterceptorsTxRequiresNew");
+    }
+
+    public java.util.List<org.finos.fluxnova.bpm.engine.impl.persistence.deploy.Deployer> getCustomPostDeployers() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getCustomPostDeployers");
+    }
+
+    public java.util.List<org.finos.fluxnova.bpm.engine.impl.migration.validation.instance.MigratingActivityInstanceValidator> getCustomPostMigratingActivityInstanceValidators() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getCustomPostMigratingActivityInstanceValidators");
+    }
+
+    public java.util.List<org.finos.fluxnova.bpm.engine.impl.migration.validation.activity.MigrationActivityValidator> getCustomPostMigrationActivityValidators() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getCustomPostMigrationActivityValidators");
+    }
+
+    public java.util.List<org.finos.fluxnova.bpm.engine.impl.migration.validation.instruction.MigrationInstructionValidator> getCustomPostMigrationInstructionValidators() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getCustomPostMigrationInstructionValidators");
+    }
+
+    public java.util.List<org.finos.fluxnova.bpm.engine.impl.variable.serializer.TypedValueSerializer> getCustomPostVariableSerializers() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getCustomPostVariableSerializers");
+    }
+
+    public java.util.List<org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor> getCustomPreCommandInterceptorsTxRequired() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getCustomPreCommandInterceptorsTxRequired");
+    }
+
+    public java.util.List<org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor> getCustomPreCommandInterceptorsTxRequiresNew() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getCustomPreCommandInterceptorsTxRequiresNew");
+    }
+
+    public java.util.List<org.finos.fluxnova.bpm.engine.impl.persistence.deploy.Deployer> getCustomPreDeployers() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getCustomPreDeployers");
+    }
+
+    public java.util.List<org.finos.fluxnova.bpm.engine.impl.migration.validation.instance.MigratingActivityInstanceValidator> getCustomPreMigratingActivityInstanceValidators() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getCustomPreMigratingActivityInstanceValidators");
+    }
+
+    public java.util.List<org.finos.fluxnova.bpm.engine.impl.migration.validation.activity.MigrationActivityValidator> getCustomPreMigrationActivityValidators() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getCustomPreMigrationActivityValidators");
+    }
+
+    public java.util.List<org.finos.fluxnova.bpm.engine.impl.migration.validation.instruction.MigrationInstructionValidator> getCustomPreMigrationInstructionValidators() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getCustomPreMigrationInstructionValidators");
+    }
+
+    public java.util.List<org.finos.fluxnova.bpm.engine.impl.variable.serializer.TypedValueSerializer> getCustomPreVariableSerializers() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getCustomPreVariableSerializers");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.jobexecutor.RejectedJobsHandler getCustomRejectedJobsHandler() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getCustomRejectedJobsHandler");
+    }
+
+    /** Fluxnova 7 only (3.0.0+), absent from Camunda 7.24; implemented by {@code StandaloneProcessEngineConfiguration}. */
+    protected abstract java.util.Collection<? extends org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor>
+            getDefaultCommandInterceptorsTxRequired();
+
+    protected abstract java.util.Collection<? extends org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor>
+            getDefaultCommandInterceptorsTxRequiresNew();
+
+    protected java.util.Collection<? extends org.finos.fluxnova.bpm.engine.impl.persistence.deploy.Deployer> getDefaultDeployers() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getDefaultDeployers");
+    }
+
+    public java.util.List<org.finos.fluxnova.bpm.engine.impl.migration.validation.instance.MigratingActivityInstanceValidator> getDefaultMigratingActivityInstanceValidators() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getDefaultMigratingActivityInstanceValidators");
+    }
+
+    public java.util.List<org.finos.fluxnova.bpm.engine.impl.migration.validation.activity.MigrationActivityValidator> getDefaultMigrationActivityValidators() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getDefaultMigrationActivityValidators");
+    }
+
+    public java.util.List<org.finos.fluxnova.bpm.engine.impl.migration.validation.instruction.MigrationInstructionValidator> getDefaultMigrationInstructionValidators() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getDefaultMigrationInstructionValidators");
+    }
+
+    public java.util.List<org.finos.fluxnova.bpm.engine.impl.persistence.deploy.Deployer> getDeployers() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getDeployers");
+    }
+
+    public java.util.List<org.finos.fluxnova.bpm.engine.impl.scripting.env.ScriptEnvResolver> getEnvScriptResolvers() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getEnvScriptResolvers");
+    }
+
+    protected org.finos.fluxnova.bpm.engine.impl.interceptor.ExceptionCodeInterceptor getExceptionCodeInterceptor() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getExceptionCodeInterceptor");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.jobexecutor.FailedJobCommandFactory getFailedJobCommandFactory() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getFailedJobCommandFactory");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.variable.serializer.VariableSerializerFactory getFallbackSerializerFactory() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getFallbackSerializerFactory");
+    }
+
+    public java.util.Map<java.lang.String, org.finos.fluxnova.bpm.engine.impl.form.engine.FormEngine> getFormEngines() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getFormEngines");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.history.handler.HistoryEventHandler getHistoryEventHandler() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getHistoryEventHandler");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.cfg.IdGenerator getIdGenerator() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getIdGenerator");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.incident.IncidentHandler getIncidentHandler(java.lang.String arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getIncidentHandler");
+    }
+
+    public java.util.Map<java.lang.String, org.finos.fluxnova.bpm.engine.impl.incident.IncidentHandler> getIncidentHandlers() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getIncidentHandlers");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor getJobExecutor() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getJobExecutor");
+    }
+
+    public java.lang.String getLoggingContextRootProcessInstanceId() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getLoggingContextRootProcessInstanceId");
+    }
+
+    public java.util.List<org.finos.fluxnova.bpm.engine.impl.migration.validation.instance.MigratingActivityInstanceValidator> getMigratingActivityInstanceValidators() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getMigratingActivityInstanceValidators");
+    }
+
+    public java.util.List<org.finos.fluxnova.bpm.engine.impl.migration.validation.instruction.MigrationInstructionValidator> getMigrationInstructionValidators() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getMigrationInstructionValidators");
+    }
+
+    public java.lang.String getProcessEngineDisplayName() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getProcessEngineDisplayName");
+    }
+
+    public java.lang.String getProcessEngineGroup() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getProcessEngineGroup");
+    }
+
+    public java.lang.String getProcessEngineGroupDisplayName() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getProcessEngineGroupDisplayName");
+    }
+
+    public java.util.List<org.finos.fluxnova.bpm.engine.impl.scripting.engine.ResolverFactory> getResolverFactories() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getResolverFactories");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.telemetry.dto.TelemetryDataImpl getTelemetryData() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getTelemetryData");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.cfg.TransactionContextFactory getTransactionContextFactory() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getTransactionContextFactory");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.variable.serializer.VariableSerializers getVariableSerializers() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getVariableSerializers");
+    }
+
+    protected org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor initInterceptorChain(java.util.List<org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor> arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "initInterceptorChain");
+    }
+
+    protected void initVariableInterceptors() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "initVariableInterceptors");
+    }
+
+    public boolean isEnableScriptPreprocessing() {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "isEnableScriptPreprocessing");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl setCommandContextFactory(org.finos.fluxnova.bpm.engine.impl.interceptor.CommandContextFactory arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCommandContextFactory");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl setCommandInterceptorsTxRequired(java.util.List<org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor> arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCommandInterceptorsTxRequired");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl setCommandInterceptorsTxRequiresNew(java.util.List<org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor> arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCommandInterceptorsTxRequiresNew");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl setConfigurationService(org.finos.fluxnova.bpm.engine.ConfigurationService arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setConfigurationService");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl setCustomFormEngines(java.util.List<org.finos.fluxnova.bpm.engine.impl.form.engine.FormEngine> arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCustomFormEngines");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl setCustomFormTypes(java.util.List<org.finos.fluxnova.bpm.engine.impl.form.type.AbstractFormFieldType> arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCustomFormTypes");
+    }
+
+    public void setCustomHistoryEventHandlers(java.util.List<org.finos.fluxnova.bpm.engine.impl.history.handler.HistoryEventHandler> arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCustomHistoryEventHandlers");
+    }
+
+    public void setCustomIncidentHandlers(java.util.List<org.finos.fluxnova.bpm.engine.impl.incident.IncidentHandler> arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCustomIncidentHandlers");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl setCustomPostCommandInterceptorsTxRequired(java.util.List<org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor> arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCustomPostCommandInterceptorsTxRequired");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl setCustomPostCommandInterceptorsTxRequiresNew(java.util.List<org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor> arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCustomPostCommandInterceptorsTxRequiresNew");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl setCustomPostDeployers(java.util.List<org.finos.fluxnova.bpm.engine.impl.persistence.deploy.Deployer> arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCustomPostDeployers");
+    }
+
+    public void setCustomPostMigratingActivityInstanceValidators(java.util.List<org.finos.fluxnova.bpm.engine.impl.migration.validation.instance.MigratingActivityInstanceValidator> arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCustomPostMigratingActivityInstanceValidators");
+    }
+
+    public void setCustomPostMigrationActivityValidators(java.util.List<org.finos.fluxnova.bpm.engine.impl.migration.validation.activity.MigrationActivityValidator> arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCustomPostMigrationActivityValidators");
+    }
+
+    public void setCustomPostMigrationInstructionValidators(java.util.List<org.finos.fluxnova.bpm.engine.impl.migration.validation.instruction.MigrationInstructionValidator> arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCustomPostMigrationInstructionValidators");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl setCustomPostVariableSerializers(java.util.List<org.finos.fluxnova.bpm.engine.impl.variable.serializer.TypedValueSerializer> arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCustomPostVariableSerializers");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl setCustomPreCommandInterceptorsTxRequired(java.util.List<org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor> arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCustomPreCommandInterceptorsTxRequired");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl setCustomPreCommandInterceptorsTxRequiresNew(java.util.List<org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor> arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCustomPreCommandInterceptorsTxRequiresNew");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl setCustomPreDeployers(java.util.List<org.finos.fluxnova.bpm.engine.impl.persistence.deploy.Deployer> arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCustomPreDeployers");
+    }
+
+    public void setCustomPreMigratingActivityInstanceValidators(java.util.List<org.finos.fluxnova.bpm.engine.impl.migration.validation.instance.MigratingActivityInstanceValidator> arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCustomPreMigratingActivityInstanceValidators");
+    }
+
+    public void setCustomPreMigrationActivityValidators(java.util.List<org.finos.fluxnova.bpm.engine.impl.migration.validation.activity.MigrationActivityValidator> arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCustomPreMigrationActivityValidators");
+    }
+
+    public void setCustomPreMigrationInstructionValidators(java.util.List<org.finos.fluxnova.bpm.engine.impl.migration.validation.instruction.MigrationInstructionValidator> arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCustomPreMigrationInstructionValidators");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl setCustomPreVariableSerializers(java.util.List<org.finos.fluxnova.bpm.engine.impl.variable.serializer.TypedValueSerializer> arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCustomPreVariableSerializers");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl setCustomRejectedJobsHandler(org.finos.fluxnova.bpm.engine.impl.jobexecutor.RejectedJobsHandler arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCustomRejectedJobsHandler");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl setDeployers(java.util.List<org.finos.fluxnova.bpm.engine.impl.persistence.deploy.Deployer> arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setDeployers");
+    }
+
+    public void setEnableScriptPreprocessing(boolean arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setEnableScriptPreprocessing");
+    }
+
+    public void setEnvScriptResolvers(java.util.List<org.finos.fluxnova.bpm.engine.impl.scripting.env.ScriptEnvResolver> arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setEnvScriptResolvers");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl setFailedJobCommandFactory(org.finos.fluxnova.bpm.engine.impl.jobexecutor.FailedJobCommandFactory arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setFailedJobCommandFactory");
+    }
+
+    public void setFallbackSerializerFactory(org.finos.fluxnova.bpm.engine.impl.variable.serializer.VariableSerializerFactory arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setFallbackSerializerFactory");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl setFormEngines(java.util.Map<java.lang.String, org.finos.fluxnova.bpm.engine.impl.form.engine.FormEngine> arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setFormEngines");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl setHistoryEventHandler(org.finos.fluxnova.bpm.engine.impl.history.handler.HistoryEventHandler arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setHistoryEventHandler");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl setIdGenerator(org.finos.fluxnova.bpm.engine.impl.cfg.IdGenerator arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setIdGenerator");
+    }
+
+    public void setIncidentHandlers(java.util.Map<java.lang.String, org.finos.fluxnova.bpm.engine.impl.incident.IncidentHandler> arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setIncidentHandlers");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl setJobExecutor(org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setJobExecutor");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl setLoggingContextRootProcessInstanceId(java.lang.String arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setLoggingContextRootProcessInstanceId");
+    }
+
+    public void setMigratingActivityInstanceValidators(java.util.List<org.finos.fluxnova.bpm.engine.impl.migration.validation.instance.MigratingActivityInstanceValidator> arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setMigratingActivityInstanceValidators");
+    }
+
+    public void setMigrationInstructionValidators(java.util.List<org.finos.fluxnova.bpm.engine.impl.migration.validation.instruction.MigrationInstructionValidator> arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setMigrationInstructionValidators");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl setProcessEngineDisplayName(java.lang.String arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setProcessEngineDisplayName");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl setProcessEngineGroup(java.lang.String arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setProcessEngineGroup");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl setProcessEngineGroupDisplayName(java.lang.String arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setProcessEngineGroupDisplayName");
+    }
+
+    public void setResolverFactories(java.util.List<org.finos.fluxnova.bpm.engine.impl.scripting.engine.ResolverFactory> arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setResolverFactories");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl setTelemetryData(org.finos.fluxnova.bpm.engine.impl.telemetry.dto.TelemetryDataImpl arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setTelemetryData");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl setTransactionContextFactory(org.finos.fluxnova.bpm.engine.impl.cfg.TransactionContextFactory arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setTransactionContextFactory");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl setVariableTypes(org.finos.fluxnova.bpm.engine.impl.variable.serializer.VariableSerializers arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setVariableTypes");
+    }
+
+    public void setCustomFormFieldValidators(
+            java.util.Map<java.lang.String, java.lang.Class<? extends org.finos.fluxnova.bpm.engine.impl.form.validator.FormFieldValidator>> arg0) {
+        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setCustomFormFieldValidators");
+    }
+
 }

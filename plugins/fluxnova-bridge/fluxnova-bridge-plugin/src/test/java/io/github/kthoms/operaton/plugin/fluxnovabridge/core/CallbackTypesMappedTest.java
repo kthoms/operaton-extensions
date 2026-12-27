@@ -54,7 +54,7 @@ class CallbackTypesMappedTest {
                 }
                 collect(method.getGenericReturnType(), types);
                 for (Class<?> type : types) {
-                    if (!type.getName().startsWith("org.fluxnova.")) {
+                    if (!type.getName().startsWith("org.finos.fluxnova.")) {
                         continue;
                     }
                     String site = callback.getSimpleName() + "#" + method.getName() + ": " + type.getName();

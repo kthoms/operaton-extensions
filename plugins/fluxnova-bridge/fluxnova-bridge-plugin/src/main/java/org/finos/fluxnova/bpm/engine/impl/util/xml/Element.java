@@ -80,6 +80,23 @@ public class Element {
         throw NotImplemented.of(Element.class, "elementsNS");
     }
 
+    /** Fluxnova 7 only (3.0.0+), absent from Camunda 7.24; no verified family references any of these. */
+    public List<Element> elementsNS(Namespace namespace, String tagName) {
+        throw NotImplemented.of(Element.class, "elementsNS");
+    }
+
+    public Element elementNS(Namespace namespace, String tagName) {
+        throw NotImplemented.of(Element.class, "elementNS");
+    }
+
+    public String attributeNS(Namespace namespace, String name) {
+        throw NotImplemented.of(Element.class, "attributeNS");
+    }
+
+    public String attributeNS(Namespace namespace, String name, String defaultValue) {
+        throw NotImplemented.of(Element.class, "attributeNS");
+    }
+
     public int getColumn() {
         throw NotImplemented.of(Element.class, "getColumn");
     }

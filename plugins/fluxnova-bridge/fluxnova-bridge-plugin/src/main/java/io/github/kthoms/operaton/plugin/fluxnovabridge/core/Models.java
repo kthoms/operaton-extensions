@@ -35,27 +35,28 @@ import org.xml.sax.SAXException;
  * path as released) and Operaton's, as an XML round trip: the model is written by one side and read by the other.
  *
  * <p>Towards Fluxnova 7, Operaton's extension namespaces ({@code http://operaton.org/schema/1.0/bpmn}, {@code /cmmn},
- * {@code /dmn}, which Operaton writes for {@code operaton:} attributes and elements) are rewritten to the Fluxnova
- * namespaces Fluxnova 7 reads ({@code http://fluxnova.org/schema/1.0/...}) on the parsed document: element and attribute
- * names and {@code xmlns} declarations, never text or other attribute values. Towards Operaton nothing is rewritten:
- * Operaton reads the Fluxnova namespaces as they are.
+ * {@code /dmn}, which Operaton writes for {@code operaton:} attributes and elements) are rewritten to the namespaces
+ * Fluxnova 7 reads ({@code http://camunda.org/schema/1.0/...}, unchanged from Camunda 7.24: Fluxnova kept the BPMN,
+ * CMMN and DMN extension namespaces for file compatibility even though its Java model API is renamed) on the parsed
+ * document: element and attribute names and {@code xmlns} declarations, never text or other attribute values. Towards
+ * Operaton nothing is rewritten: Operaton reads the Camunda namespaces as they are.
  *
  * <p>Model instances are mutable, so they are registered with value semantics ({@link Bridge#registerValue}): each
  * conversion reads the model as it is now.
  */
 public final class Models {
 
-    /** The fluxnova namespace for an Operaton one, {@code null} for any other namespace and for none. */
+    /** The Camunda namespace Fluxnova 7 reads for an Operaton one, {@code null} for any other namespace and for none. */
     private static String fluxnovaFor(String namespace) {
         return namespace == null ? null : NAMESPACES.get(namespace);
     }
 
     private static final String OPERATON_SCHEMA = "http://operaton.org/schema/1.0/";
-    private static final String FLUXNOVA_SCHEMA = "http://fluxnova.org/schema/1.0/";
+    private static final String CAMUNDA_SCHEMA = "http://camunda.org/schema/1.0/";
     private static final Map<String, String> NAMESPACES = Map.of(
-            OPERATON_SCHEMA + "bpmn", FLUXNOVA_SCHEMA + "bpmn",
-            OPERATON_SCHEMA + "cmmn", FLUXNOVA_SCHEMA + "cmmn",
-            OPERATON_SCHEMA + "dmn", FLUXNOVA_SCHEMA + "dmn");
+            OPERATON_SCHEMA + "bpmn", CAMUNDA_SCHEMA + "bpmn",
+            OPERATON_SCHEMA + "cmmn", CAMUNDA_SCHEMA + "cmmn",
+            OPERATON_SCHEMA + "dmn", CAMUNDA_SCHEMA + "dmn");
 
     private Models() {}
 

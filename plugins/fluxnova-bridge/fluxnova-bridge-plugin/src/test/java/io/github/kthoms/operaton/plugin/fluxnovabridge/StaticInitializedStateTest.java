@@ -23,7 +23,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * The state the Fluxnova 7.24 static initializers of the hand-written types set up, which the bridge's copies must hold
+ * The state the Camunda 7.24 static initializers of the hand-written types set up, which the bridge's copies must hold
  * too (found by comparing each hand-written type's {@code static {}} in the 7.24 jar with the bridge source: swept
  * types with a non-trivial initializer are {@code JobManager}, {@code ProcessEngineConfigurationImpl} and
  * {@code Permissions}; {@code Permissions} delegates to Operaton's enum, so its values are Operaton's). Task 8 added
@@ -97,7 +97,7 @@ class StaticInitializedStateTest {
     }
 
     /**
-     * The values of Fluxnova 7.24's four fragment maps for the six databases it has (read from the 7.24 jar with
+     * The values of Camunda 7.24's four fragment maps for the six databases it has (read from the 7.24 jar with
      * {@code fluxnova-engine-7.24.0}); Operaton's maps hold the same for those keys (and more for MariaDB).
      */
     @Test

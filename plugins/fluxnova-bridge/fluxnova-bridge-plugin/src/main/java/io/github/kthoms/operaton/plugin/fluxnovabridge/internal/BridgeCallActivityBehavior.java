@@ -9,7 +9,7 @@ import org.operaton.bpm.engine.delegate.Expression;
 import org.operaton.bpm.engine.impl.bpmn.behavior.CallActivityBehavior;
 
 /**
- * A call activity with {@code fluxnova:variableMappingClass} or {@code fluxnova:variableMappingDelegateExpression}:
+ * A call activity with {@code camunda:variableMappingClass} or {@code camunda:variableMappingDelegateExpression}:
  * Operaton's behaviour, where a Fluxnova 7 {@code DelegateVariableMapping} (instantiated from the class, or the
  * expression's value) is adapted; any other mapping follows Operaton's own rules.
  */

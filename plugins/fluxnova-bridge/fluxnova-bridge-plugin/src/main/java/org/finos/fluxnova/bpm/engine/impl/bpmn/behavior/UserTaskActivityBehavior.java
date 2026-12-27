@@ -6,34 +6,51 @@ package org.finos.fluxnova.bpm.engine.impl.bpmn.behavior;
 
 import io.github.kthoms.operaton.plugin.fluxnovabridge.core.FacadeConstruction;
 import io.github.kthoms.operaton.plugin.fluxnovabridge.core.NotImplemented;
-import org.finos.fluxnova.bpm.engine.impl.pvm.delegate.ActivityBehavior;
+import org.finos.fluxnova.bpm.engine.impl.el.ExpressionManager;
 import org.finos.fluxnova.bpm.engine.impl.pvm.delegate.ActivityExecution;
 import org.finos.fluxnova.bpm.engine.impl.task.TaskDefinition;
 
 /**
- * A user task's behaviour. In Fluxnova 7 it is an {@code ActivityBehavior} through its superclasses (not bridged: no
- * extension references them); the bridge declares the interface here, so the behaviour an {@code ActivityImpl} returns
+ * A user task's behaviour. In Fluxnova 7 it extends {@code TaskActivityBehavior} (not bridged beyond the skeleton: no
+ * extension references it directly); the bridge keeps that supertype, so the behaviour an {@code ActivityImpl} returns
  * can be cast to it, as extensions do to reach the task definition.
  */
-public class UserTaskActivityBehavior implements ActivityBehavior {
+public class UserTaskActivityBehavior extends TaskActivityBehavior {
     /**
      * The constructor of the bridge facade ({@code UserTaskActivityBehaviorFacade}, the Fluxnova 7 view of an
      * Operaton user task behaviour): the fields stay unset, the facade overrides every member it backs.
      */
     protected UserTaskActivityBehavior(FacadeConstruction facadeConstruction) {
-        java.util.Objects.requireNonNull(facadeConstruction, "facadeConstruction");
+        super(facadeConstruction);
     }
 
     protected UserTaskActivityBehavior() {
         throw NotImplemented.of(UserTaskActivityBehavior.class, "<init>");
     }
 
-    @Override
-    public void execute(ActivityExecution execution) {
-        throw NotImplemented.of(UserTaskActivityBehavior.class, "execute");
+    /** Fluxnova 7 only (3.0.0+), absent from Camunda 7.24; no verified family references it. */
+    public UserTaskActivityBehavior(ExpressionManager expressionManager, TaskDefinition taskDefinition) {
+        throw NotImplemented.of(UserTaskActivityBehavior.class, "<init>");
     }
 
     public TaskDefinition getTaskDefinition() {
         throw NotImplemented.of(UserTaskActivityBehavior.class, "getTaskDefinition");
+    }
+
+    /** Fluxnova 7 only (3.0.0+), absent from Camunda 7.24; no verified family references any of these. */
+    public void performExecution(ActivityExecution execution) throws Exception {
+        throw NotImplemented.of(UserTaskActivityBehavior.class, "performExecution");
+    }
+
+    public void signal(ActivityExecution execution, String signalName, Object signalData) throws Exception {
+        throw NotImplemented.of(UserTaskActivityBehavior.class, "signal");
+    }
+
+    public void migrateScope(ActivityExecution execution) {
+        throw NotImplemented.of(UserTaskActivityBehavior.class, "migrateScope");
+    }
+
+    public ExpressionManager getExpressionManager() {
+        throw NotImplemented.of(UserTaskActivityBehavior.class, "getExpressionManager");
     }
 }

@@ -235,7 +235,7 @@ public final class DelegateSwapParseListener implements BpmnParseListener {
             }
         }
         throw new IllegalStateException("Fluxnova 7 bridge: Operaton parsed a service-task-like behaviour on element "
-                + element.attribute("id") + ", but neither it nor its messageEventDefinition has fluxnova:" + attribute);
+                + element.attribute("id") + ", but neither it nor its messageEventDefinition has camunda:" + attribute);
     }
 
     private void swapVariableMapping(Element element, ActivityImpl activity, CallActivityBehavior behavior) {
@@ -260,7 +260,7 @@ public final class DelegateSwapParseListener implements BpmnParseListener {
 
     /**
      * Swaps the execution listeners of a scope or transition in place. A delegate-expression listener is matched to
-     * the next {@code fluxnova:executionListener} element of the same event with the same expression text (transition
+     * the next {@code camunda:executionListener} element of the same event with the same expression text (transition
      * listeners have no event attribute); one that matches no element (added by another plugin) is left alone.
      */
     private void swapExecutionListeners(Element element, CoreModelElement scope, boolean transition) {

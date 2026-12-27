@@ -13,7 +13,7 @@ import org.operaton.bpm.engine.impl.bpmn.parser.FieldDeclaration;
 import org.operaton.bpm.engine.impl.util.ClassDelegateUtil;
 
 /**
- * {@code fluxnova:class} on an execution listener naming a Fluxnova 7 {@code ExecutionListener} or {@code JavaDelegate}:
+ * {@code camunda:class} on an execution listener naming a Fluxnova 7 {@code ExecutionListener} or {@code JavaDelegate}:
  * Operaton's listener with only the instance hook replaced (a {@code JavaDelegate} runs as Operaton runs one there).
  */
 public class BridgeClassDelegateExecutionListener extends ClassDelegateExecutionListener {

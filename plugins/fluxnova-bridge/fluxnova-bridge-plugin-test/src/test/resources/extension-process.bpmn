@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
-             xmlns:fluxnova="http://fluxnova.org/schema/1.0/bpmn"
+             xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
              targetNamespace="http://operaton.org/test">
   <process id="extensionProcess" isExecutable="true">
     <startEvent id="start"/>

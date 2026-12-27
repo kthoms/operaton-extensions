@@ -65,7 +65,7 @@ class ModelsTest {
             </definitions>
             """;
 
-    private static final String FLUXNOVA = "http://fluxnova.org/schema/1.0";
+    private static final String CAMUNDA = "http://camunda.org/schema/1.0";
     private static final String OPERATON = "http://operaton.org/schema/1.0";
 
     private ProcessEngine engine;
@@ -94,8 +94,8 @@ class ModelsTest {
                 .fluxnovaAssignee("ada")
                 .endEvent("end")
                 .done();
-        CmmnModelInstance cmmn = Cmmn.readModelFromStream(stream(CMMN.formatted("fluxnova", FLUXNOVA)));
-        DmnModelInstance dmn = Dmn.readModelFromStream(stream(DMN.formatted("fluxnova", FLUXNOVA)));
+        CmmnModelInstance cmmn = Cmmn.readModelFromStream(stream(CMMN.formatted("camunda", CAMUNDA)));
+        DmnModelInstance dmn = Dmn.readModelFromStream(stream(DMN.formatted("camunda", CAMUNDA)));
 
         repository
                 .createDeployment()
@@ -138,17 +138,17 @@ class ModelsTest {
                 Dmn.convertToString(dmnBack),
                 org.operaton.bpm.model.dmn.Dmn.convertToString(
                         operatonRepository.getDmnModelInstance(decisionDefinitionId)));
-        // and it carries every element deployed, fluxnova: attributes included
+        // and it carries every element deployed, camunda: attributes included
         for (String id : List.of("start", "work", "approve", "end")) {
             assertThat((Object) bpmnBack.getModelElementById(id)).as(id).isNotNull();
         }
-        assertThat(Bpmn.convertToString(bpmnBack)).contains("fluxnova:historyTimeToLive=\"30\"");
+        assertThat(Bpmn.convertToString(bpmnBack)).contains("camunda:historyTimeToLive=\"30\"");
         assertThat(((ServiceTask) bpmnBack.getModelElementById("work")).isFluxnovaAsyncBefore())
                 .isTrue();
         assertThat(((UserTask) bpmnBack.getModelElementById("approve")).getFluxnovaAssignee())
                 .isEqualTo("ada");
 
-        // the engine read the fluxnova: attributes: asyncBefore makes a job, the assignee lands on the task
+        // the engine read the camunda: attributes: asyncBefore makes a job, the assignee lands on the task
         String instanceId = engine.getRuntimeService()
                 .startProcessInstanceByKey("foreignProcess")
                 .getId();
@@ -174,7 +174,7 @@ class ModelsTest {
     }
 
     @Test
-    void operatonNamespaceBecomesFluxnovaTowardsForeign() {
+    void operatonNamespaceBecomesCamundaTowardsForeign() {
         org.operaton.bpm.model.bpmn.BpmnModelInstance operatonBpmn =
                 org.operaton.bpm.model.bpmn.Bpmn.createExecutableProcess("operatonProcess")
                         .operatonHistoryTimeToLive(30)
@@ -197,24 +197,24 @@ class ModelsTest {
         ServiceTask work = foreign.getModelElementById("work");
         assertThat(work.getFluxnovaClass()).isEqualTo("com.example.Work");
         assertThat(work.isFluxnovaAsyncBefore()).isTrue();
-        assertThat(work.getAttributeValueNs(FLUXNOVA + "/bpmn", "class")).isEqualTo("com.example.Work");
+        assertThat(work.getAttributeValueNs(CAMUNDA + "/bpmn", "class")).isEqualTo("com.example.Work");
         String foreignXml = Bpmn.convertToString(foreign);
-        assertThat(foreignXml).contains(FLUXNOVA + "/bpmn").doesNotContain(OPERATON);
+        assertThat(foreignXml).contains(CAMUNDA + "/bpmn").doesNotContain(OPERATON);
 
         // CMMN and DMN the same way
         CmmnModelInstance cmmn = Models.toForeign(
                 org.operaton.bpm.model.cmmn.Cmmn.readModelFromStream(stream(CMMN.formatted("operaton", OPERATON))));
         assertThat(((HumanTask) cmmn.getModelElementById("review")).getFluxnovaAssignee())
                 .isEqualTo("ada");
-        assertThat(Cmmn.convertToString(cmmn)).contains(FLUXNOVA + "/cmmn").doesNotContain(OPERATON);
+        assertThat(Cmmn.convertToString(cmmn)).contains(CAMUNDA + "/cmmn").doesNotContain(OPERATON);
         DmnModelInstance dmn = Models.toForeign(
                 org.operaton.bpm.model.dmn.Dmn.readModelFromStream(stream(DMN.formatted("operaton", OPERATON))));
         assertThat(((Input) dmn.getModelElementById("season")).getFluxnovaInputVariable())
                 .isEqualTo("s");
         assertThat(((Decision) dmn.getModelElementById("dish")).getName()).isEqualTo("Dish");
-        assertThat(Dmn.convertToString(dmn)).contains(FLUXNOVA + "/dmn").doesNotContain(OPERATON);
+        assertThat(Dmn.convertToString(dmn)).contains(CAMUNDA + "/dmn").doesNotContain(OPERATON);
 
-        // towards Operaton the fluxnova: attributes are understood as they are
+        // towards Operaton the camunda: attributes are understood as they are
         org.operaton.bpm.model.bpmn.BpmnModelInstance back = Models.toOperaton(foreign);
         org.operaton.bpm.model.bpmn.instance.ServiceTask operatonWork = back.getModelElementById("work");
         assertThat(operatonWork.getOperatonClass()).isEqualTo("com.example.Work");

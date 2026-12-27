@@ -19,7 +19,7 @@ class NotYetMappedTest {
     void everyListedTypeIsMappedOnlyByItsPlaceholder() throws Exception {
         assertThat(HandwrittenRegistrations.NOT_YET_MAPPED).isNotEmpty().doesNotHaveDuplicates();
         for (Class<?> foreign : HandwrittenRegistrations.NOT_YET_MAPPED) {
-            Class<?> operaton = Class.forName("org.operaton" + foreign.getName().substring("org.fluxnova".length()));
+            Class<?> operaton = Class.forName("org.operaton" + foreign.getName().substring("org.finos.fluxnova".length()));
             Object value = mock(operaton);
             assertThatThrownBy(() -> Bridge.toForeign(value, foreign))
                     .as(foreign.getName())
@@ -42,7 +42,7 @@ class NotYetMappedTest {
         narrow.addAll(HandwrittenRegistrations.OWN_TYPE_ONLY);
         int checkedInterfaces = 0;
         for (Class<?> foreign : narrow) {
-            Class<?> operaton = Class.forName("org.operaton" + foreign.getName().substring("org.fluxnova".length()));
+            Class<?> operaton = Class.forName("org.operaton" + foreign.getName().substring("org.finos.fluxnova".length()));
             Object value = mock(operaton);
             for (Class<?> type : interfacesOf(operaton)) {
                 if (!type.getName().startsWith("org.operaton.")) {
@@ -50,7 +50,7 @@ class NotYetMappedTest {
                 }
                 Class<?> counterpart;
                 try {
-                    counterpart = Class.forName("org.fluxnova" + type.getName().substring("org.operaton".length()));
+                    counterpart = Class.forName("org.finos.fluxnova" + type.getName().substring("org.operaton".length()));
                 } catch (ClassNotFoundException e) {
                     continue; // no Fluxnova 7 counterpart: nothing to shadow
                 }
@@ -124,7 +124,7 @@ class NotYetMappedTest {
      * execution entity gets the own-type-only {@code ExecutionEntityFacade}: the interface mappings of
      * {@code DelegateExecution} and {@code ProcessInstance} both apply and neither is more specific, so without it the
      * conversion fails as ambiguous. The facade is a Fluxnova 7 {@code ExecutionEntity} as the bridge declares it (also a
-     * {@code DelegateExecution}, as in CIB seven 2.2 and Fluxnova 7.24: the bridge's skeleton had dropped the
+     * {@code DelegateExecution}, as in CIB seven 2.2 and Camunda 7.24: the bridge's skeleton had dropped the
      * supertypes), backs the {@code DelegateExecution} members and the engine services through the wrapped execution,
      * and fails loudly on every other member.
      */

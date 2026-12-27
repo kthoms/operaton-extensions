@@ -4,7 +4,7 @@
      its plan model crosses to the listeners by its place in the document, but not run (the engine cannot run a plan
      model without an id: its case execution has no current activity). -->
 <definitions xmlns="http://www.omg.org/spec/CMMN/20151109/MODEL"
-             xmlns:fluxnova="http://fluxnova.org/schema/1.0/cmmn"
+             xmlns:camunda="http://camunda.org/schema/1.0/cmmn"
              targetNamespace="http://operaton.org/test">
   <case id="claim">
     <casePlanModel id="claimPlan" name="Claim plan" autoComplete="true">

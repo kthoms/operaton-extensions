@@ -14,7 +14,7 @@ import org.operaton.bpm.engine.impl.pvm.delegate.ActivityExecution;
 import org.operaton.bpm.engine.impl.util.ClassDelegateUtil;
 
 /**
- * {@code fluxnova:class} on a service-task-like element naming a Fluxnova 7 {@code JavaDelegate}: Operaton's behaviour
+ * {@code camunda:class} on a service-task-like element naming a Fluxnova 7 {@code JavaDelegate}: Operaton's behaviour
  * with only the instance hook replaced. The delegate is instantiated per execution with its fields injected (as
  * Fluxnova 7 expressions) and runs as Operaton runs a {@code JavaDelegate}; error propagation, signals and async
  * continuations stay Operaton's.

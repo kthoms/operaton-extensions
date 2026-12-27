@@ -41,7 +41,7 @@ class TestApiFacadesTest {
                 <process id="jobs" isExecutable="true">
                   <startEvent id="start"/>
                   <sequenceFlow id="f1" sourceRef="start" targetRef="work"/>
-                  <serviceTask id="work" fluxnova:asyncBefore="true" fluxnova:expression="${true}"/>
+                  <serviceTask id="work" camunda:asyncBefore="true" camunda:expression="${true}"/>
                   <sequenceFlow id="f2" sourceRef="work" targetRef="wait"/>
                   <intermediateCatchEvent id="wait">
                     <timerEventDefinition><timeDuration>P1D</timeDuration></timerEventDefinition>

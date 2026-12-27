@@ -16,7 +16,7 @@ import org.finos.fluxnova.bpm.engine.variable.impl.VariableMapImpl;
 
 /**
  * The Fluxnova 7 view of an Operaton execution entity, as {@code Context.getBpmnExecutionContext().getExecution()}
- * returns it. As in Fluxnova 7.24 it is also a {@code DelegateExecution} (through {@code ActivityExecution}): every
+ * returns it. As in Camunda 7.24 it is also a {@code DelegateExecution} (through {@code ActivityExecution}): every
  * member of {@code DelegateExecution}, its super interfaces {@code VariableScope}, {@code BaseDelegateExecution},
  * {@code BpmnModelExecutionContext} and {@code ProcessEngineServicesAware} is backed through the wrapped Operaton
  * execution (which is one too), by the generated {@code DelegateExecutionFacade}. It serves only a slot of the entity

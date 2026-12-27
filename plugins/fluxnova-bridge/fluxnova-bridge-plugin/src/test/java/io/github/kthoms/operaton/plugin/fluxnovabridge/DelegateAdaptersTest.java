@@ -134,7 +134,7 @@ class DelegateAdaptersTest {
     void classDelegateRuns() {
         deploy(
                 "class.bpmn",
-                around("classDelegate", "<serviceTask id=\"work\" fluxnova:class=\"reference.GreetingDelegate\"/>"));
+                around("classDelegate", "<serviceTask id=\"work\" camunda:class=\"reference.GreetingDelegate\"/>"));
 
         String id = startWithName("classDelegate");
 
@@ -142,12 +142,12 @@ class DelegateAdaptersTest {
         assertThat(activeActivities(id)).containsExactly("wait");
     }
 
-    /** Round 1 boundary contract: a {@code fluxnova:class} delegate of the {@code org.fluxnova} types is swapped in. */
+    /** Round 1 boundary contract: a {@code camunda:class} delegate of the {@code org.fluxnova} types is swapped in. */
     @Test
     void fluxnovaTypedDelegateIsSwapped() {
         deploy(
                 "typed.bpmn",
-                around("fluxnovaTyped", "<serviceTask id=\"work\" fluxnova:class=\"reference.DoneDelegate\"/>"));
+                around("fluxnovaTyped", "<serviceTask id=\"work\" camunda:class=\"reference.DoneDelegate\"/>"));
 
         String id = runtime.startProcessInstanceByKey("fluxnovaTyped").getId();
 
@@ -158,9 +158,9 @@ class DelegateAdaptersTest {
     @Test
     void fieldInjectionReachesForeignDelegate() {
         deploy("field.bpmn", around("fieldInjection", """
-                <serviceTask id="work" fluxnova:class="reference.GreetingDelegate">
+                <serviceTask id="work" camunda:class="reference.GreetingDelegate">
                   <extensionElements>
-                    <fluxnova:field name="greetingPrefix" stringValue="Hi"/>
+                    <camunda:field name="greetingPrefix" stringValue="Hi"/>
                   </extensionElements>
                 </serviceTask>
                 """));
@@ -173,11 +173,11 @@ class DelegateAdaptersTest {
     @Test
     void delegateExpressionRuns() {
         deploy("expression.bpmn", around("delegateExpression", """
-                <serviceTask id="work" fluxnova:delegateExpression="${greeter}">
+                <serviceTask id="work" camunda:delegateExpression="${greeter}">
                   <extensionElements>
-                    <fluxnova:field name="greetingPrefix">
-                      <fluxnova:expression>${'Hey'}</fluxnova:expression>
-                    </fluxnova:field>
+                    <camunda:field name="greetingPrefix">
+                      <camunda:expression>${'Hey'}</camunda:expression>
+                    </camunda:field>
                   </extensionElements>
                 </serviceTask>
                 """));
@@ -185,7 +185,7 @@ class DelegateAdaptersTest {
                 "expression-plain.bpmn",
                 around(
                         "delegateExpressionPlain",
-                        "<serviceTask id=\"work\" fluxnova:delegateExpression=\"${greeter}\"/>"));
+                        "<serviceTask id=\"work\" camunda:delegateExpression=\"${greeter}\"/>"));
 
         String withField = startWithName("delegateExpression");
         assertThat(runtime.getVariable(withField, "greeting")).isEqualTo("Hey Ada");
@@ -197,12 +197,12 @@ class DelegateAdaptersTest {
     @Test
     void operatonDelegateExpressionKeepsItsStringAndExpressionFields() {
         deploy("plain.bpmn", around("plainFields", """
-                <serviceTask id="work" fluxnova:delegateExpression="${plainDelegate}">
+                <serviceTask id="work" camunda:delegateExpression="${plainDelegate}">
                   <extensionElements>
-                    <fluxnova:field name="fixed" stringValue="S"/>
-                    <fluxnova:field name="computed">
-                      <fluxnova:expression>${name}</fluxnova:expression>
-                    </fluxnova:field>
+                    <camunda:field name="fixed" stringValue="S"/>
+                    <camunda:field name="computed">
+                      <camunda:expression>${name}</camunda:expression>
+                    </camunda:field>
                   </extensionElements>
                 </serviceTask>
                 """));
@@ -215,10 +215,10 @@ class DelegateAdaptersTest {
     @Test
     void operatonCaseListenerDelegateExpressionKeepsItsStringAndExpressionFields() {
         runCase("plainCase", """
-                <fluxnova:caseExecutionListener event="create" delegateExpression="${plainCaseListener}">
-                  <fluxnova:field name="fixed" stringValue="S"/>
-                  <fluxnova:field name="computed"><fluxnova:expression>${'E'}</fluxnova:expression></fluxnova:field>
-                </fluxnova:caseExecutionListener>
+                <camunda:caseExecutionListener event="create" delegateExpression="${plainCaseListener}">
+                  <camunda:field name="fixed" stringValue="S"/>
+                  <camunda:field name="computed"><camunda:expression>${'E'}</camunda:expression></camunda:field>
+                </camunda:caseExecutionListener>
                 """);
 
         assertThat(Recorder.events()).containsExactly("plain:S/E");
@@ -232,9 +232,9 @@ class DelegateAdaptersTest {
                   <sequenceFlow id="f1" sourceRef="start" targetRef="task1"/>
                   <userTask id="task1">
                     <extensionElements>
-                      <fluxnova:executionListener event="start" class="reference.AuditListener"/>
-                      <fluxnova:executionListener event="end" class="reference.AuditListener"/>
-                      <fluxnova:taskListener event="create" class="reference.AssignListener"/>
+                      <camunda:executionListener event="start" class="reference.AuditListener"/>
+                      <camunda:executionListener event="end" class="reference.AuditListener"/>
+                      <camunda:taskListener event="create" class="reference.AssignListener"/>
                     </extensionElements>
                   </userTask>
                   <sequenceFlow id="f2" sourceRef="task1" targetRef="end"/>
@@ -256,9 +256,9 @@ class DelegateAdaptersTest {
                 <process id="mixed" isExecutable="true">
                   <startEvent id="start"/>
                   <sequenceFlow id="f1" sourceRef="start" targetRef="operaton"/>
-                  <serviceTask id="operaton" fluxnova:class="%s"/>
+                  <serviceTask id="operaton" camunda:class="%s"/>
                   <sequenceFlow id="f2" sourceRef="operaton" targetRef="foreign"/>
-                  <serviceTask id="foreign" fluxnova:class="reference.GreetingDelegate"/>
+                  <serviceTask id="foreign" camunda:class="reference.GreetingDelegate"/>
                   <sequenceFlow id="f3" sourceRef="foreign" targetRef="wait"/>
                   <userTask id="wait"/>
                 </process>
@@ -276,7 +276,7 @@ class DelegateAdaptersTest {
                 <process id="bpmnError" isExecutable="true">
                   <startEvent id="start"/>
                   <sequenceFlow id="f1" sourceRef="start" targetRef="work"/>
-                  <serviceTask id="work" fluxnova:class="reference.ThrowingDelegate"/>
+                  <serviceTask id="work" camunda:class="reference.ThrowingDelegate"/>
                   <boundaryEvent id="onError" attachedToRef="work">
                     <errorEventDefinition errorRef="E1"/>
                   </boundaryEvent>
@@ -312,7 +312,7 @@ class DelegateAdaptersTest {
                 "failing.bpmn",
                 around(
                         "failing",
-                        "<serviceTask id=\"work\" fluxnova:asyncBefore=\"true\" fluxnova:class=\"reference.FailingDelegate\"/>"));
+                        "<serviceTask id=\"work\" camunda:asyncBefore=\"true\" camunda:class=\"reference.FailingDelegate\"/>"));
         String id = runtime.startProcessInstanceByKey("failing").getId();
         Job job = management.createJobQuery().processInstanceId(id).singleResult();
         management.setJobRetries(job.getId(), 1);
@@ -339,12 +339,12 @@ class DelegateAdaptersTest {
     void checkedExceptionFromForeignDelegatePropagatesUnchanged() {
         deploy(
                 "checked.bpmn",
-                around("checkedForeign", "<serviceTask id=\"work\" fluxnova:class=\"reference.CheckedDelegate\"/>"));
+                around("checkedForeign", "<serviceTask id=\"work\" camunda:class=\"reference.CheckedDelegate\"/>"));
         deploy(
                 "checked-operaton.bpmn",
                 around(
                         "checkedOperaton",
-                        "<serviceTask id=\"work\" fluxnova:class=\"" + OperatonCheckedDelegate.class.getName()
+                        "<serviceTask id=\"work\" camunda:class=\"" + OperatonCheckedDelegate.class.getName()
                                 + "\"/>"));
 
         Throwable foreign = catchThrowable(() -> runtime.startProcessInstanceByKey("checkedForeign"));
@@ -373,24 +373,24 @@ class DelegateAdaptersTest {
         return Stream.of(
                 Arguments.of(
                         "JavaDelegate",
-                        "<serviceTask id=\"work\" fluxnova:delegateExpression=\"${bean}\">%s</serviceTask>",
+                        "<serviceTask id=\"work\" camunda:delegateExpression=\"${bean}\">%s</serviceTask>",
                         new OperatonFieldDelegate(),
                         "delegate:x"),
                 Arguments.of(
                         "ExecutionListener",
-                        "<task id=\"work\"><extensionElements><fluxnova:executionListener event=\"start\""
-                                + " delegateExpression=\"${bean}\">%s</fluxnova:executionListener></extensionElements></task>",
+                        "<task id=\"work\"><extensionElements><camunda:executionListener event=\"start\""
+                                + " delegateExpression=\"${bean}\">%s</camunda:executionListener></extensionElements></task>",
                         new OperatonFieldExecutionListener(),
                         "listener:x"),
                 Arguments.of(
                         "TaskListener",
-                        "<userTask id=\"work\"><extensionElements><fluxnova:taskListener event=\"create\""
-                                + " delegateExpression=\"${bean}\">%s</fluxnova:taskListener></extensionElements></userTask>",
+                        "<userTask id=\"work\"><extensionElements><camunda:taskListener event=\"create\""
+                                + " delegateExpression=\"${bean}\">%s</camunda:taskListener></extensionElements></userTask>",
                         new OperatonFieldTaskListener(),
                         "task:x"),
                 Arguments.of(
                         "ActivityBehavior",
-                        "<serviceTask id=\"work\" fluxnova:delegateExpression=\"${bean}\">%s</serviceTask>",
+                        "<serviceTask id=\"work\" camunda:delegateExpression=\"${bean}\">%s</serviceTask>",
                         new OperatonFieldBehavior(),
                         "behavior:x"));
     }
@@ -398,7 +398,7 @@ class DelegateAdaptersTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("operatonDelegateExpressions")
     void operatonDelegateExpressionUnaffected(String kind, String element, Object bean, String expected) {
-        String field = "<fluxnova:field name=\"label\" stringValue=\"x\"/>";
+        String field = "<camunda:field name=\"label\" stringValue=\"x\"/>";
         String fieldInElement =
                 kind.endsWith("Listener") ? field : "<extensionElements>" + field + "</extensionElements>";
         String xml = BridgeEngines.bpmn(around("operatonExpression", element.formatted(fieldInElement)));
@@ -425,15 +425,15 @@ class DelegateAdaptersTest {
     @Test
     void unloadableClassLeftToOperaton() {
         deploy("unloadable.bpmn", around("unloadableListener", """
-                <serviceTask id="work" fluxnova:class="reference.GreetingDelegate">
+                <serviceTask id="work" camunda:class="reference.GreetingDelegate">
                   <extensionElements>
-                    <fluxnova:executionListener event="start" class="reference.AlsoMissing"/>
+                    <camunda:executionListener event="start" class="reference.AlsoMissing"/>
                   </extensionElements>
                 </serviceTask>
                 """));
         deploy(
                 "unloadable-task.bpmn",
-                around("unloadableTask", "<serviceTask id=\"work\" fluxnova:class=\"reference.DoesNotExist\"/>"));
+                around("unloadableTask", "<serviceTask id=\"work\" camunda:class=\"reference.DoesNotExist\"/>"));
 
         // deployment succeeded; at run time Operaton's own class delegates fail with Operaton's own message
         Throwable listener = catchThrowable(() -> runtime.startProcessInstanceByKey("unloadableListener"));
@@ -459,10 +459,10 @@ class DelegateAdaptersTest {
         deploy("process-listener.bpmn", """
                 <process id="processListener" isExecutable="true">
                   <extensionElements>
-                    <fluxnova:executionListener event="start" class="reference.AuditListener"/>
-                    <fluxnova:executionListener event="start" class="%1$s"/>
-                    <fluxnova:executionListener event="end" class="reference.AuditListener"/>
-                    <fluxnova:executionListener event="end" class="%1$s"/>
+                    <camunda:executionListener event="start" class="reference.AuditListener"/>
+                    <camunda:executionListener event="start" class="%1$s"/>
+                    <camunda:executionListener event="end" class="reference.AuditListener"/>
+                    <camunda:executionListener event="end" class="%1$s"/>
                   </extensionElements>
                   <startEvent id="start"/>
                   <sequenceFlow id="f1" sourceRef="start" targetRef="end"/>
@@ -485,13 +485,13 @@ class DelegateAdaptersTest {
 
     @Test
     void listenerOnEveryElementTypeSwapped() {
-        String l = "<extensionElements><fluxnova:executionListener event=\"start\" class=\"reference.AuditListener\"/>"
+        String l = "<extensionElements><camunda:executionListener event=\"start\" class=\"reference.AuditListener\"/>"
                 + "</extensionElements>";
         deploy("everything.bpmn", """
                 <process id="everything" isExecutable="true">
                   <startEvent id="start">%1$s</startEvent>
                   <sequenceFlow id="f1" sourceRef="start" targetRef="task">
-                    <extensionElements><fluxnova:executionListener event="take" class="reference.AuditListener"/></extensionElements>
+                    <extensionElements><camunda:executionListener event="take" class="reference.AuditListener"/></extensionElements>
                   </sequenceFlow>
                   <task id="task">%1$s</task>
                   <sequenceFlow id="f2" sourceRef="task" targetRef="manual"/>
@@ -499,11 +499,11 @@ class DelegateAdaptersTest {
                   <sequenceFlow id="f3" sourceRef="manual" targetRef="script"/>
                   <scriptTask id="script" scriptFormat="juel">%1$s<script>${true}</script></scriptTask>
                   <sequenceFlow id="f4" sourceRef="script" targetRef="send"/>
-                  <sendTask id="send" fluxnova:expression="${true}">%1$s</sendTask>
+                  <sendTask id="send" camunda:expression="${true}">%1$s</sendTask>
                   <sequenceFlow id="f5" sourceRef="send" targetRef="rule"/>
-                  <businessRuleTask id="rule" fluxnova:expression="${true}">%1$s</businessRuleTask>
+                  <businessRuleTask id="rule" camunda:expression="${true}">%1$s</businessRuleTask>
                   <sequenceFlow id="f6" sourceRef="rule" targetRef="service"/>
-                  <serviceTask id="service" fluxnova:expression="${true}">%1$s</serviceTask>
+                  <serviceTask id="service" camunda:expression="${true}">%1$s</serviceTask>
                   <sequenceFlow id="f7" sourceRef="service" targetRef="throw"/>
                   <intermediateThrowEvent id="throw">%1$s</intermediateThrowEvent>
                   <sequenceFlow id="f8" sourceRef="throw" targetRef="xor"/>
@@ -527,7 +527,7 @@ class DelegateAdaptersTest {
                   <sequenceFlow id="f13" sourceRef="tx" targetRef="call"/>
                   <callActivity id="call" calledElement="callee">%1$s</callActivity>
                   <sequenceFlow id="f14" sourceRef="call" targetRef="mi"/>
-                  <serviceTask id="mi" fluxnova:expression="${true}">%1$s
+                  <serviceTask id="mi" camunda:expression="${true}">%1$s
                     <multiInstanceLoopCharacteristics isSequential="true">
                       <loopCardinality>2</loopCardinality>
                     </multiInstanceLoopCharacteristics>
@@ -608,9 +608,9 @@ class DelegateAdaptersTest {
         deploy("timeout.bpmn", around("timeout", """
                 <userTask id="work">
                   <extensionElements>
-                    <fluxnova:taskListener event="timeout" id="reminder" class="reference.TaskAuditListener">
+                    <camunda:taskListener event="timeout" id="reminder" class="reference.TaskAuditListener">
                       <timerEventDefinition><timeDuration>PT1H</timeDuration></timerEventDefinition>
-                    </fluxnova:taskListener>
+                    </camunda:taskListener>
                   </extensionElements>
                 </userTask>
                 """));
@@ -625,7 +625,7 @@ class DelegateAdaptersTest {
     @Test
     void multiInstanceServiceTaskWithForeignDelegate() {
         deploy("mi.bpmn", around("multiInstance", """
-                <serviceTask id="work" fluxnova:class="reference.CountingDelegate">
+                <serviceTask id="work" camunda:class="reference.CountingDelegate">
                   <multiInstanceLoopCharacteristics isSequential="true">
                     <loopCardinality>3</loopCardinality>
                   </multiInstanceLoopCharacteristics>
@@ -657,10 +657,10 @@ class DelegateAdaptersTest {
                 <process id="bpmnErrorSubclass" isExecutable="true">
                   <startEvent id="start"/>
                   <sequenceFlow id="f1" sourceRef="start" targetRef="work"/>
-                  <serviceTask id="work" fluxnova:class="reference.SubclassedBpmnErrorDelegate"/>
+                  <serviceTask id="work" camunda:class="reference.SubclassedBpmnErrorDelegate"/>
                   <boundaryEvent id="onError" attachedToRef="work">
-                    <errorEventDefinition errorRef="E1" fluxnova:errorCodeVariable="code"
-                                          fluxnova:errorMessageVariable="message"/>
+                    <errorEventDefinition errorRef="E1" camunda:errorCodeVariable="code"
+                                          camunda:errorMessageVariable="message"/>
                   </boundaryEvent>
                   <sequenceFlow id="f2" sourceRef="work" targetRef="end"/>
                   <endEvent id="end"/>
@@ -683,11 +683,11 @@ class DelegateAdaptersTest {
                 <process id="miError" isExecutable="true">
                   <startEvent id="start"/>
                   <sequenceFlow id="f1" sourceRef="start" targetRef="work"/>
-                  <serviceTask id="work" fluxnova:class="reference.ThrowOnSecondDelegate">
+                  <serviceTask id="work" camunda:class="reference.ThrowOnSecondDelegate">
                     <extensionElements>
-                      <fluxnova:failedJobRetryTimeCycle>R3/PT1M</fluxnova:failedJobRetryTimeCycle>
+                      <camunda:failedJobRetryTimeCycle>R3/PT1M</camunda:failedJobRetryTimeCycle>
                     </extensionElements>
-                    <multiInstanceLoopCharacteristics isSequential="true" fluxnova:asyncBefore="true">
+                    <multiInstanceLoopCharacteristics isSequential="true" camunda:asyncBefore="true">
                       <loopCardinality>3</loopCardinality>
                     </multiInstanceLoopCharacteristics>
                   </serviceTask>
@@ -747,8 +747,8 @@ class DelegateAdaptersTest {
     @ParameterizedTest
     @ValueSource(
             strings = {
-                "fluxnova:variableMappingClass=\"reference.MappingDelegate\"",
-                "fluxnova:variableMappingDelegateExpression=\"${mapper}\""
+                "camunda:variableMappingClass=\"reference.MappingDelegate\"",
+                "camunda:variableMappingDelegateExpression=\"${mapper}\""
             })
     void callActivityVariableMappingDelegateRuns(String mapping) {
         deploy("mapping.bpmn", """
@@ -786,16 +786,16 @@ class DelegateAdaptersTest {
         BridgeEngines.deploy(engine, "audit.cmmn", """
                 <?xml version="1.0" encoding="UTF-8"?>
                 <definitions xmlns="http://www.omg.org/spec/CMMN/20151109/MODEL"
-                             xmlns:fluxnova="http://fluxnova.org/schema/1.0/cmmn"
+                             xmlns:camunda="http://camunda.org/schema/1.0/cmmn"
                              targetNamespace="http://operaton.org/test">
                   <case id="auditCase">
                     <casePlanModel id="plan">
                       <planItem id="PI_review" definitionRef="review"/>
                       <humanTask id="review">
                         <extensionElements>
-                          <fluxnova:caseExecutionListener event="create" class="reference.CaseAuditListener"/>
-                          <fluxnova:variableListener event="create" class="reference.CaseVariableAuditListener"/>
-                          <fluxnova:taskListener event="create" class="reference.AssignListener"/>
+                          <camunda:caseExecutionListener event="create" class="reference.CaseAuditListener"/>
+                          <camunda:variableListener event="create" class="reference.CaseVariableAuditListener"/>
+                          <camunda:taskListener event="create" class="reference.AssignListener"/>
                         </extensionElements>
                       </humanTask>
                     </casePlanModel>
@@ -823,7 +823,7 @@ class DelegateAdaptersTest {
                 "guard.bpmn",
                 around(
                         "guarded",
-                        "<serviceTask id=\"work\" fluxnova:expression=\"${guard.check(execution)}\" fluxnova:resultVariable=\"ok\"/>"));
+                        "<serviceTask id=\"work\" camunda:expression=\"${guard.check(execution)}\" camunda:resultVariable=\"ok\"/>"));
 
         String id = runtime.startProcessInstanceByKey("guarded").getId();
 
@@ -839,9 +839,9 @@ class DelegateAdaptersTest {
                   <sequenceFlow id="f1" sourceRef="start" targetRef="before"/>
                   <userTask id="before"/>
                   <sequenceFlow id="f2" sourceRef="before" targetRef="mark"/>
-                  <serviceTask id="mark" fluxnova:class="reference.MarkerDelegate"/>
+                  <serviceTask id="mark" camunda:class="reference.MarkerDelegate"/>
                   <sequenceFlow id="f3" sourceRef="mark" targetRef="fail"/>
-                  <serviceTask id="fail" fluxnova:class="reference.FailingDelegate"/>
+                  <serviceTask id="fail" camunda:class="reference.FailingDelegate"/>
                   <sequenceFlow id="f4" sourceRef="fail" targetRef="end"/>
                   <endEvent id="end"/>
                 </process>
@@ -865,7 +865,7 @@ class DelegateAdaptersTest {
                 "ole.bpmn",
                 around(
                         "optimisticLocking",
-                        "<serviceTask id=\"work\" fluxnova:asyncBefore=\"true\" fluxnova:class=\"reference.OptimisticLockingDelegate\"/>"));
+                        "<serviceTask id=\"work\" camunda:asyncBefore=\"true\" camunda:class=\"reference.OptimisticLockingDelegate\"/>"));
         String id = runtime.startProcessInstanceByKey("optimisticLocking").getId();
         Job job = management.createJobQuery().processInstanceId(id).singleResult();
 
@@ -888,9 +888,9 @@ class DelegateAdaptersTest {
     @Test
     void executionIdentityStableAcrossListenerAndDelegate() {
         deploy("identity.bpmn", around("identity", """
-                <serviceTask id="work" fluxnova:class="reference.IdentityDelegate">
+                <serviceTask id="work" camunda:class="reference.IdentityDelegate">
                   <extensionElements>
-                    <fluxnova:executionListener event="start" class="reference.IdentityListener"/>
+                    <camunda:executionListener event="start" class="reference.IdentityListener"/>
                   </extensionElements>
                 </serviceTask>
                 """));
@@ -912,7 +912,7 @@ class DelegateAdaptersTest {
         String key = "coerced-" + bean;
         deploy(
                 key + ".bpmn",
-                around(key, "<serviceTask id=\"work\" fluxnova:expression=\"${" + bean + ".check(execution, 5)}\"/>"));
+                around(key, "<serviceTask id=\"work\" camunda:expression=\"${" + bean + ".check(execution, 5)}\"/>"));
 
         runtime.startProcessInstanceByKey(key);
 
@@ -930,55 +930,55 @@ class DelegateAdaptersTest {
     }
 
     static Stream<Arguments> foreignListenerBeansWithFields() {
-        String field = "<fluxnova:field name=\"label\" stringValue=\"x\"/>";
+        String field = "<camunda:field name=\"label\" stringValue=\"x\"/>";
         return Stream.of(
                 Arguments.of(
                         "execution listener",
                         (Runnable) () -> runBpmn(
                                 "labelExecution",
                                 "<task id=\"work\"><extensionElements>"
-                                        + "<fluxnova:executionListener event=\"start\" delegateExpression=\"${labelExecutionListener}\">"
-                                        + field + "</fluxnova:executionListener></extensionElements></task>"),
+                                        + "<camunda:executionListener event=\"start\" delegateExpression=\"${labelExecutionListener}\">"
+                                        + field + "</camunda:executionListener></extensionElements></task>"),
                         "execution:x"),
                 Arguments.of(
                         "task listener",
                         (Runnable) () -> runBpmn(
                                 "labelTask",
                                 "<userTask id=\"work\"><extensionElements>"
-                                        + "<fluxnova:taskListener event=\"create\" delegateExpression=\"${labelTaskListener}\">"
-                                        + field + "</fluxnova:taskListener></extensionElements></userTask>"),
+                                        + "<camunda:taskListener event=\"create\" delegateExpression=\"${labelTaskListener}\">"
+                                        + field + "</camunda:taskListener></extensionElements></userTask>"),
                         "task:x"),
                 Arguments.of(
                         "JavaDelegate as execution listener (delegateExpression)",
                         (Runnable) () -> runBpmn(
                                 "labelDelegateExpression",
                                 "<task id=\"work\"><extensionElements>"
-                                        + "<fluxnova:executionListener event=\"start\" delegateExpression=\"${labelDelegate}\">"
-                                        + field + "</fluxnova:executionListener></extensionElements></task>"),
+                                        + "<camunda:executionListener event=\"start\" delegateExpression=\"${labelDelegate}\">"
+                                        + field + "</camunda:executionListener></extensionElements></task>"),
                         "delegate:x"),
                 Arguments.of(
                         "JavaDelegate as execution listener (class)",
                         (Runnable) () -> runBpmn(
                                 "labelDelegateClass",
                                 "<task id=\"work\"><extensionElements>"
-                                        + "<fluxnova:executionListener event=\"start\" class=\"reference.LabelDelegate\">"
-                                        + field + "</fluxnova:executionListener></extensionElements></task>"),
+                                        + "<camunda:executionListener event=\"start\" class=\"reference.LabelDelegate\">"
+                                        + field + "</camunda:executionListener></extensionElements></task>"),
                         "delegate:x"),
                 Arguments.of(
                         "CMMN case execution listener",
                         (Runnable) () -> runCase(
                                 "labelCase",
-                                "<fluxnova:caseExecutionListener event=\"create\""
+                                "<camunda:caseExecutionListener event=\"create\""
                                         + " delegateExpression=\"${labelCaseExecutionListener}\">" + field
-                                        + "</fluxnova:caseExecutionListener>"),
+                                        + "</camunda:caseExecutionListener>"),
                         "case:x"),
                 Arguments.of(
                         "CMMN case variable listener",
                         (Runnable) () -> runCase(
                                 "labelVariable",
-                                "<fluxnova:variableListener event=\"create\""
+                                "<camunda:variableListener event=\"create\""
                                         + " delegateExpression=\"${labelCaseVariableListener}\">" + field
-                                        + "</fluxnova:variableListener>"),
+                                        + "</camunda:variableListener>"),
                         "variable:x"));
     }
 
@@ -1015,7 +1015,7 @@ class DelegateAdaptersTest {
                 "static-init.bpmn",
                 around(
                         "staticInit",
-                        "<serviceTask id=\"work\" fluxnova:class=\"" + StaticInitDelegate.class.getName() + "\"/>"));
+                        "<serviceTask id=\"work\" camunda:class=\"" + StaticInitDelegate.class.getName() + "\"/>"));
         // a class literal loads the class without initializing it
 
         assertThat(StaticInitProbe.delegateInitialized).isFalse();

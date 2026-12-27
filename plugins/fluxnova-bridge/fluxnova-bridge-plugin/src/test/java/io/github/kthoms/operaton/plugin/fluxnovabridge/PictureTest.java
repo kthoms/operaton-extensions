@@ -10,7 +10,7 @@ import java.io.IOException;
 import org.finos.fluxnova.bpm.engine.identity.Picture;
 import org.junit.jupiter.api.Test;
 
-/** {@code Picture} is a plain data holder, as in Fluxnova 7.24.0. */
+/** {@code Picture} is a plain data holder, as in Camunda 7.24.0. */
 class PictureTest {
 
     private final byte[] bytes = {1, 2, 3, 4};

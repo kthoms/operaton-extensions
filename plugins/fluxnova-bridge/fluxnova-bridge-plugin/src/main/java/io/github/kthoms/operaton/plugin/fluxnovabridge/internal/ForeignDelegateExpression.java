@@ -12,7 +12,7 @@ import org.operaton.bpm.engine.impl.bpmn.parser.FieldDeclaration;
 import org.operaton.bpm.engine.impl.el.Expression;
 
 /**
- * The {@code fluxnova:delegateExpression} of a rebuilt delegate-expression behaviour or listener: evaluates the
+ * The {@code camunda:delegateExpression} of a rebuilt delegate-expression behaviour or listener: evaluates the
  * expression once per call, injects the element's fields into the result (as Fluxnova 7 expressions when the result is
  * a Fluxnova 7 object, the way {@code ClassDelegateUtil} does), and returns a Fluxnova 7 callback of the element's kind
  * as the Operaton callback it stands for. The Operaton behaviour or listener around it is built with no field

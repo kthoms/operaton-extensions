@@ -168,9 +168,20 @@ public class ProcessEngineImpl implements ProcessEngine {
         throw NotImplemented.of(ProcessEngineImpl.class, "getTaskService");
     }
 
-    /** Declared as in Fluxnova 7.24; nothing reads or writes it: the engine is Operaton's, behind the facade. */
+    /** Declared as in Camunda 7.24; nothing reads or writes it: the engine is Operaton's, behind the facade. */
     protected ExpressionManager expressionManager;
 
-    /** Declared as in Fluxnova 7.24; nothing reads or writes it: the engine is Operaton's, behind the facade. */
+    /** Declared as in Camunda 7.24; nothing reads or writes it: the engine is Operaton's, behind the facade. */
     protected HistoryLevel historyLevel;
+
+    /**
+     * Fluxnova 7 only (3.0.0+), absent from Camunda 7.24; no verified family references any of these.
+     */
+    protected org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor jobExecutor;
+
+    protected org.finos.fluxnova.bpm.engine.impl.cfg.TransactionContextFactory transactionContextFactory;
+
+    public String getEngineName() {
+        throw NotImplemented.of(ProcessEngineImpl.class, "getEngineName");
+    }
 }

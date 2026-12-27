@@ -7,7 +7,7 @@ package org.finos.fluxnova.bpm.engine.identity;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 
-/** A picture: its bytes and MIME type (a plain data holder, as in Fluxnova 7.24.0). */
+/** A picture: its bytes and MIME type (a plain data holder, as in Camunda 7.24.0). */
 public class Picture {
     protected byte[] bytes;
 

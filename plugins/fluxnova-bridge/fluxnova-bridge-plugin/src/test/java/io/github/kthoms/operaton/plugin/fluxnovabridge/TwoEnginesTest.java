@@ -22,7 +22,7 @@ class TwoEnginesTest {
             <process id="greet" isExecutable="true">
               <startEvent id="start"/>
               <sequenceFlow id="f1" sourceRef="start" targetRef="greetTask"/>
-              <serviceTask id="greetTask" fluxnova:class="reference.GreetingDelegate"/>
+              <serviceTask id="greetTask" camunda:class="reference.GreetingDelegate"/>
               <sequenceFlow id="f2" sourceRef="greetTask" targetRef="wait"/>
               <userTask id="wait"/>
               <sequenceFlow id="f3" sourceRef="wait" targetRef="end"/>

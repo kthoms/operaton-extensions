@@ -43,6 +43,9 @@
     <fluxnova-feel-engine.version>3.0.0</fluxnova-feel-engine.version>
     <!-- Set true in the verification modules, which carry the foreign engine on purpose -->
     <fluxnova.ban.skip>false</fluxnova.ban.skip>
+    <!-- JUnit 4 for ProcessEngineRule (fluxnova-bpm-junit5's predecessor API, still bridged); an optional dependency
+         of the core (EPL-1.0, never pulled in transitively). The user's tests that use the rule have it already -->
+    <junit4.version>4.13.2</junit4.version>
 
     <!-- Versions of the verified Fluxnova extension families the bridge is verified with (Maven Central, checked
          2026-12-27). Declared here, used by the verification modules; the dependencies are added with them. -->

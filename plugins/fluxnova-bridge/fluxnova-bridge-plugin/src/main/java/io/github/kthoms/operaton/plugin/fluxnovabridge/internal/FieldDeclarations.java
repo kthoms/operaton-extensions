@@ -14,7 +14,7 @@ import org.operaton.bpm.engine.impl.el.FixedValue;
 import org.operaton.bpm.engine.impl.util.xml.Element;
 
 /**
- * Re-reads the {@code fluxnova:field} children of an element with the rules of Operaton's
+ * Re-reads the {@code camunda:field} children of an element with the rules of Operaton's
  * {@code BpmnParse.parseFieldDeclarations}: the fields live under {@code extensionElements} (or directly under the
  * element when it has none); each has a {@code name} and either a string ({@code stringValue} attribute or
  * {@code string} child, a {@link FixedValue}) or an expression ({@code expression} attribute or child, created by the

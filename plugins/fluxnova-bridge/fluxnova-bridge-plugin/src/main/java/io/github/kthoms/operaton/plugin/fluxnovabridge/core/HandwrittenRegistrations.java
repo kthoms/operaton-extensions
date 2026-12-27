@@ -712,7 +712,7 @@ public final class HandwrittenRegistrations {
             throw new IllegalStateException("stale NOT_YET_MAPPED entry " + foreign.getName()
                     + ": the type is mapped now, remove it from HandwrittenRegistrations.NOT_YET_MAPPED");
         }
-        String operatonName = "org.operaton" + foreign.getName().substring("org.fluxnova".length());
+        String operatonName = "org.operaton" + foreign.getName().substring("org.finos.fluxnova".length());
         Class<?> operaton;
         try {
             operaton = Class.forName(operatonName, false, HandwrittenRegistrations.class.getClassLoader());

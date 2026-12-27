@@ -55,12 +55,12 @@ final class BridgeEngines {
                 .deploy();
     }
 
-    /** A CMMN definitions document with the fluxnova extension namespace: case {@code key}, one human task. */
+    /** A CMMN definitions document with the Camunda extension namespace: case {@code key}, one human task. */
     static String cmmnWithHumanTask(String key, String humanTaskExtensions) {
         return """
                 <?xml version="1.0" encoding="UTF-8"?>
                 <definitions xmlns="http://www.omg.org/spec/CMMN/20151109/MODEL"
-                             xmlns:fluxnova="http://fluxnova.org/schema/1.0/cmmn"
+                             xmlns:camunda="http://camunda.org/schema/1.0/cmmn"
                              targetNamespace="http://operaton.org/test">
                   <case id="%s">
                     <casePlanModel id="plan">
@@ -76,12 +76,12 @@ final class BridgeEngines {
                 """.formatted(key, humanTaskExtensions);
     }
 
-    /** A BPMN definitions document with the fluxnova extension namespace around the given process XML. */
+    /** A BPMN definitions document with the Camunda extension namespace around the given process XML. */
     static String bpmn(String processXml) {
         return """
                 <?xml version="1.0" encoding="UTF-8"?>
                 <definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
-                             xmlns:fluxnova="http://fluxnova.org/schema/1.0/bpmn"
+                             xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
                              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
                              targetNamespace="http://operaton.org/test">
                   <error id="E1" errorCode="E1"/>

@@ -56,6 +56,14 @@
       <artifactId>fluxnova-dmn-model</artifactId>
       <version>${fluxnova.version}</version>
     </dependency>
+    <!-- Fluxnova 7's own shaded EL implementation (org.finos.fluxnova.bpm.impl.juel.jakarta.el): AbstractVariableScope
+         exposes it directly in getCachedElContext/setCachedElContext, unlike Camunda 7.24 which uses the JDK's own
+         javax.el API there -->
+    <dependency>
+      <groupId>org.finos.fluxnova.bpm.juel</groupId>
+      <artifactId>fluxnova-juel</artifactId>
+      <version>${fluxnova.version}</version>
+    </dependency>
     <!-- Spin values cross the boundary when both sides have Spin: optional, users who need it have it already -->
     <dependency>
       <groupId>org.finos.fluxnova.spin</groupId>
@@ -80,6 +88,15 @@
       <groupId>org.operaton.bpm</groupId>
       <artifactId>operaton-engine-plugin-spin</artifactId>
       <scope>provided</scope>
+      <optional>true</optional>
+    </dependency>
+
+    <!-- ProcessEngineRule (org.finos.fluxnova.bpm.engine.test.ProcessEngineRule): a user's tests that use it have
+         JUnit 4 already -->
+    <dependency>
+      <groupId>junit</groupId>
+      <artifactId>junit</artifactId>
+      <version>${junit4.version}</version>
       <optional>true</optional>
     </dependency>
 

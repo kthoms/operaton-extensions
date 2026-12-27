@@ -25,7 +25,7 @@ public class BatchJobDeclaration extends JobDeclaration<BatchJobContext, Message
         implements Adapter<org.operaton.bpm.engine.impl.batch.BatchJobDeclaration> {
 
     /**
-     * The methods Fluxnova 7.24's {@code JobDeclaration.createJobInstance} calls on {@code this} (read from its bytecode),
+     * The methods Camunda 7.24's {@code JobDeclaration.createJobInstance} calls on {@code this} (read from its bytecode),
      * with their parameter count.
      */
     private static final java.util.Map<String, Integer> CREATE_JOB_INSTANCE_HOOKS = java.util.Map.of(

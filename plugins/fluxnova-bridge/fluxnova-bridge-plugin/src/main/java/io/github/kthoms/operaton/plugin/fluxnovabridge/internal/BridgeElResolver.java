@@ -63,7 +63,7 @@ final class BridgeElResolver extends ELResolver {
     }
 
     private static boolean isForeignType(Class<?> type) {
-        return type.getName().startsWith("org.fluxnova.");
+        return type.getName().startsWith("org.finos.fluxnova.");
     }
 
     /**

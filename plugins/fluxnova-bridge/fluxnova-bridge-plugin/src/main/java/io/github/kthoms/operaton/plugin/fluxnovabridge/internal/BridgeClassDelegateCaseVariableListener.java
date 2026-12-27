@@ -11,7 +11,7 @@ import org.operaton.bpm.engine.impl.util.ClassDelegateUtil;
 import org.operaton.bpm.engine.impl.variable.listener.ClassDelegateCaseVariableListener;
 
 /**
- * {@code fluxnova:class} on a CMMN variable listener naming a Fluxnova 7 {@code CaseVariableListener}: Operaton's
+ * {@code camunda:class} on a CMMN variable listener naming a Fluxnova 7 {@code CaseVariableListener}: Operaton's
  * listener with only the instance hook replaced.
  */
 public class BridgeClassDelegateCaseVariableListener extends ClassDelegateCaseVariableListener {

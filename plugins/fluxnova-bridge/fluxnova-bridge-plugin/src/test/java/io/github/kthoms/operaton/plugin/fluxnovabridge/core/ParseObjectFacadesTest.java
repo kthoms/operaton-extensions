@@ -123,7 +123,7 @@ class ParseObjectFacadesTest {
     }
 
     private static void collect(Class<?> type, List<Class<?>> all) {
-        if (type.getName().startsWith("org.fluxnova.") && !all.contains(type)) {
+        if (type.getName().startsWith("org.finos.fluxnova.") && !all.contains(type)) {
             all.add(type);
         }
         for (Class<?> parent : type.getInterfaces()) {

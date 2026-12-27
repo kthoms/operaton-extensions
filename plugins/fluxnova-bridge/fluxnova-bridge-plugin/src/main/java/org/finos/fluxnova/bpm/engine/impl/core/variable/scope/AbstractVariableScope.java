@@ -14,6 +14,7 @@ import java.util.Objects;
 import java.util.Set;
 import io.github.kthoms.operaton.plugin.fluxnovabridge.core.NotImplemented;
 import org.finos.fluxnova.bpm.engine.delegate.VariableScope;
+import org.finos.fluxnova.bpm.impl.juel.jakarta.el.ELContext;
 import org.finos.fluxnova.bpm.engine.impl.core.variable.CoreVariableInstance;
 import org.finos.fluxnova.bpm.engine.variable.VariableOptions;
 import org.finos.fluxnova.bpm.engine.variable.Variables;
@@ -440,5 +441,56 @@ public abstract class AbstractVariableScope implements Serializable, VariableSco
         for (Map.Entry<String, ?> variable : variables.entrySet()) {
             setVariableLocal(variable.getKey(), variable.getValue(), skipJavaSerializationFormatCheck);
         }
+    }
+
+    /**
+     * Fluxnova 7 only (3.0.0+), absent from Camunda 7.24; no verified family references any of these (their only
+     * mentions in foreign-references.txt are the type itself and the overrides above).
+     */
+    protected ELContext cachedElContext;
+
+    public ELContext getCachedElContext() {
+        throw NotImplemented.of(AbstractVariableScope.class, "getCachedElContext");
+    }
+
+    public void setCachedElContext(ELContext cachedElContext) {
+        throw NotImplemented.of(AbstractVariableScope.class, "setCachedElContext");
+    }
+
+    public void setVariableInternal(
+            String variableName, Object value, boolean sourceActivityVariableScope, boolean isTransient) {
+        throw NotImplemented.of(AbstractVariableScope.class, "setVariableInternal");
+    }
+
+    public void setVariableInternal(
+            String variableName,
+            Object value,
+            boolean sourceActivityVariableScope,
+            boolean isTransient,
+            boolean skipJavaSerializationFormatCheck) {
+        throw NotImplemented.of(AbstractVariableScope.class, "setVariableInternal");
+    }
+
+    public void setVariableLocalInternal(
+            String variableName, Object value, boolean sourceActivityVariableScope, boolean isTransient) {
+        throw NotImplemented.of(AbstractVariableScope.class, "setVariableLocalInternal");
+    }
+
+    public void setVariableLocalInternal(
+            String variableName,
+            Object value,
+            boolean sourceActivityVariableScope,
+            boolean isTransient,
+            boolean skipJavaSerializationFormatCheck) {
+        throw NotImplemented.of(AbstractVariableScope.class, "setVariableLocalInternal");
+    }
+
+    public void setVariablesInternal(Map<String, ?> variables, boolean isTransient, boolean skipJavaSerializationFormatCheck) {
+        throw NotImplemented.of(AbstractVariableScope.class, "setVariablesInternal");
+    }
+
+    public void setVariablesLocalInternal(
+            Map<String, ?> variables, boolean isTransient, boolean skipJavaSerializationFormatCheck) {
+        throw NotImplemented.of(AbstractVariableScope.class, "setVariablesLocalInternal");
     }
 }

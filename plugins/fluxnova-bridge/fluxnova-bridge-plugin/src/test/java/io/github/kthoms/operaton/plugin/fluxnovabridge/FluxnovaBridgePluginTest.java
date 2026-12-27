@@ -141,13 +141,13 @@ class FluxnovaBridgePluginTest {
                 .addClasspathResource("callbacks/catalog.cmmn")
                 .deploy();
 
-        // parseCompensateEventDefinition is declared but never called, by Fluxnova 7.24's BpmnParse as by Operaton's
+        // parseCompensateEventDefinition is declared but never called, by Camunda 7.24's BpmnParse as by Operaton's
         java.util.Set<String> bpmnCallbacks =
                 callbackNames(org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener.class);
         bpmnCallbacks.remove("parseCompensateEventDefinition");
         assertThat(plugin.bpmnCallbacks()).isEqualTo(bpmnCallbacks);
         // transformEventListener is declared but never reached: no event listener item handler is registered, in
-        // Fluxnova 7.24's DefaultCmmnElementHandlerRegistry as in Operaton's, so an event listener plan item is skipped
+        // Camunda 7.24's DefaultCmmnElementHandlerRegistry as in Operaton's, so an event listener plan item is skipped
         java.util.Set<String> cmmnCallbacks =
                 callbackNames(org.finos.fluxnova.bpm.engine.impl.cmmn.transformer.CmmnTransformListener.class);
         cmmnCallbacks.remove("transformEventListener");
@@ -311,14 +311,14 @@ class FluxnovaBridgePluginTest {
                         new LabelCaseExecutionListener()));
         cfg.getProcessEnginePlugins().add(bridge(shared, onlySecond));
         ProcessEngine engine = build(cfg);
-        String field = "<fluxnova:field name=\"label\" stringValue=\"x\"/>";
+        String field = "<camunda:field name=\"label\" stringValue=\"x\"/>";
         BridgeEngines.deploy(engine, "two.bpmn", BridgeEngines.bpmn("""
                 <process id="two" isExecutable="true">
                   <startEvent id="start"/>
                   <sequenceFlow id="f1" sourceRef="start" targetRef="work"/>
                   <userTask id="work">
                     <extensionElements>
-                      <fluxnova:taskListener event="create" delegateExpression="${labelTaskListener}">%s</fluxnova:taskListener>
+                      <camunda:taskListener event="create" delegateExpression="${labelTaskListener}">%s</camunda:taskListener>
                     </extensionElements>
                   </userTask>
                 </process>
@@ -328,8 +328,8 @@ class FluxnovaBridgePluginTest {
                 "two.cmmn",
                 BridgeEngines.cmmnWithHumanTask(
                         "twoCase",
-                        "<fluxnova:caseExecutionListener event=\"create\" delegateExpression=\"${labelCaseListener}\">"
-                                + field + "</fluxnova:caseExecutionListener>"));
+                        "<camunda:caseExecutionListener event=\"create\" delegateExpression=\"${labelCaseListener}\">"
+                                + field + "</camunda:caseExecutionListener>"));
 
         engine.getRuntimeService().startProcessInstanceByKey("two");
         engine.getCaseService().createCaseInstanceByKey("twoCase");
@@ -357,7 +357,7 @@ class FluxnovaBridgePluginTest {
                 <process id="greet" isExecutable="true">
                   <startEvent id="start"/>
                   <sequenceFlow id="f1" sourceRef="start" targetRef="work"/>
-                  <serviceTask id="work" fluxnova:class="reference.GreetingDelegate"/>
+                  <serviceTask id="work" camunda:class="reference.GreetingDelegate"/>
                   <sequenceFlow id="f2" sourceRef="work" targetRef="wait"/>
                   <userTask id="wait"/>
                 </process>
@@ -367,7 +367,7 @@ class FluxnovaBridgePluginTest {
                 "audit.cmmn",
                 BridgeEngines.cmmnWithHumanTask(
                         "auditCase",
-                        "<fluxnova:caseExecutionListener event=\"create\" class=\"reference.CaseAuditListener\"/>"));
+                        "<camunda:caseExecutionListener event=\"create\" class=\"reference.CaseAuditListener\"/>"));
 
         String id = engine.getRuntimeService()
                 .startProcessInstanceByKey("greet", Map.of("name", "Ada"))

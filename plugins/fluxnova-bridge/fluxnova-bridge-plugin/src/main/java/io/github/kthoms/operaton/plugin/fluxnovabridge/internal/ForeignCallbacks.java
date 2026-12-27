@@ -111,7 +111,7 @@ final class ForeignCallbacks {
     private static String missingForeignType(LinkageError linkage) {
         if (linkage instanceof NoClassDefFoundError && linkage.getMessage() != null) {
             String missing = linkage.getMessage().replace('/', '.');
-            if (missing.startsWith("org.fluxnova.")) {
+            if (missing.startsWith("org.finos.fluxnova.")) {
                 return missing;
             }
         }
@@ -135,13 +135,13 @@ final class ForeignCallbacks {
         return loaders;
     }
 
-    /** Whether the object implements any Fluxnova 7 interface or class (an {@code org.fluxnova.} type). */
+    /** Whether the object implements any Fluxnova 7 interface or class (an {@code org.finos.fluxnova.} type). */
     static boolean isForeign(Object value) {
         if (value == null) {
             return false;
         }
         for (Class<?> type = value.getClass(); type != null; type = type.getSuperclass()) {
-            if (type.getName().startsWith("org.fluxnova.") || implementsForeign(type.getInterfaces())) {
+            if (type.getName().startsWith("org.finos.fluxnova.") || implementsForeign(type.getInterfaces())) {
                 return true;
             }
         }
@@ -150,7 +150,7 @@ final class ForeignCallbacks {
 
     private static boolean implementsForeign(Class<?>[] interfaces) {
         for (Class<?> type : interfaces) {
-            if (type.getName().startsWith("org.fluxnova.") || implementsForeign(type.getInterfaces())) {
+            if (type.getName().startsWith("org.finos.fluxnova.") || implementsForeign(type.getInterfaces())) {
                 return true;
             }
         }

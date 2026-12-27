@@ -62,7 +62,7 @@ class ForeignCallbacksTest {
                 <process id="%s" isExecutable="true">
                   <startEvent id="start"/>
                   <sequenceFlow id="toWork" sourceRef="start" targetRef="work"/>
-                  <serviceTask id="work" fluxnova:class="%s"/>
+                  <serviceTask id="work" camunda:class="%s"/>
                   <sequenceFlow id="toEnd" sourceRef="work" targetRef="end"/>
                   <endEvent id="end"/>
                 </process>

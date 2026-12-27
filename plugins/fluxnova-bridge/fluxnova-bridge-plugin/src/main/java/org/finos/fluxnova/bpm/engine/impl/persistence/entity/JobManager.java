@@ -31,7 +31,7 @@ public class JobManager extends AbstractManager {
     public static QueryOrderingProperty JOB_DUEDATE_ORDERING_PROPERTY = ordering(JobQueryProperty.DUEDATE);
 
     static {
-        // as Fluxnova 7.24's static initializer: the job acquisition order is priority and type descending, due date
+        // as Camunda 7.24's static initializer: the job acquisition order is priority and type descending, due date
         // ascending
         JOB_PRIORITY_ORDERING_PROPERTY.setDirection(Direction.DESCENDING);
         JOB_TYPE_ORDERING_PROPERTY.setDirection(Direction.DESCENDING);

@@ -50,7 +50,19 @@ public class CommandContext {
 
     protected boolean userOperationLogEnabled;
 
+    /** Fluxnova 7 only (3.0.0+), absent from Camunda 7.24; no verified family references it. */
+    protected org.finos.fluxnova.bpm.engine.impl.cfg.TransactionContext transactionContext;
+
+    protected org.finos.fluxnova.bpm.engine.impl.jobexecutor.FailedJobCommandFactory failedJobCommandFactory;
+
     public CommandContext(ProcessEngineConfigurationImpl processEngineConfiguration) {
+        throw NotImplemented.of(CommandContext.class, "<init>");
+    }
+
+    /** Fluxnova 7 only (3.0.0+), absent from Camunda 7.24; no verified family references it. */
+    public CommandContext(
+            ProcessEngineConfigurationImpl processEngineConfiguration,
+            org.finos.fluxnova.bpm.engine.impl.cfg.TransactionContextFactory transactionContextFactory) {
         throw NotImplemented.of(CommandContext.class, "<init>");
     }
 
@@ -240,5 +252,14 @@ public class CommandContext {
 
     public BatchManager getBatchManager() {
         throw NotImplemented.of(CommandContext.class, "getBatchManager");
+    }
+
+    /** Fluxnova 7 only (3.0.0+), absent from Camunda 7.24; no verified family references either. */
+    public org.finos.fluxnova.bpm.engine.impl.cfg.TransactionContext getTransactionContext() {
+        throw NotImplemented.of(CommandContext.class, "getTransactionContext");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.jobexecutor.FailedJobCommandFactory getFailedJobCommandFactory() {
+        throw NotImplemented.of(CommandContext.class, "getFailedJobCommandFactory");
     }
 }

@@ -39,7 +39,7 @@ public class SpringTransactionsProcessEngineConfiguration extends ProcessEngineC
 
     /**
      * Sets the data source on the Operaton configuration, which wraps it in a {@code TransactionAwareDataSourceProxy}
-     * (as Fluxnova 7.24's does), and keeps the mirrored protected {@code dataSource} field in step with that proxy:
+     * (as Camunda 7.24's does), and keeps the mirrored protected {@code dataSource} field in step with that proxy:
      * before {@code init()} the getter reads the field, and {@code init()} copies the field onto the host, so a field
      * left behind would hide the setter's value or overwrite it.
      */
@@ -132,5 +132,20 @@ public class SpringTransactionsProcessEngineConfiguration extends ProcessEngineC
         } catch (RuntimeException bridgeError) {
             throw Exceptions.toForeign(bridgeError);
         }
+    }
+
+    /** Fluxnova 7 only (3.0.0+), absent from Camunda 7.24; no verified family references either. */
+    @Override
+    protected java.util.Collection<? extends org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor>
+            getDefaultCommandInterceptorsTxRequired() {
+        throw NotImplemented.of(
+                SpringTransactionsProcessEngineConfiguration.class, "getDefaultCommandInterceptorsTxRequired");
+    }
+
+    @Override
+    protected java.util.Collection<? extends org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor>
+            getDefaultCommandInterceptorsTxRequiresNew() {
+        throw NotImplemented.of(
+                SpringTransactionsProcessEngineConfiguration.class, "getDefaultCommandInterceptorsTxRequiresNew");
     }
 }

@@ -45,7 +45,7 @@ public class CompositeProcessEnginePlugin extends AbstractProcessEnginePlugin {
         return this;
     }
 
-    /** The plugins: the live list, as in Fluxnova 7.24 (changes to it change what the composite runs). */
+    /** The plugins: the live list, as in Camunda 7.24 (changes to it change what the composite runs). */
     public List<ProcessEnginePlugin> getPlugins() {
         return plugins;
     }

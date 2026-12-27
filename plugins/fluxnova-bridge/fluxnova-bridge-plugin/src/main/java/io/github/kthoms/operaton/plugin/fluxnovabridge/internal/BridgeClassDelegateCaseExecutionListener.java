@@ -11,7 +11,7 @@ import org.operaton.bpm.engine.impl.cmmn.listener.ClassDelegateCaseExecutionList
 import org.operaton.bpm.engine.impl.util.ClassDelegateUtil;
 
 /**
- * {@code fluxnova:class} on a CMMN case execution listener naming a Fluxnova 7 {@code CaseExecutionListener}: Operaton's
+ * {@code camunda:class} on a CMMN case execution listener naming a Fluxnova 7 {@code CaseExecutionListener}: Operaton's
  * listener with only the instance hook replaced.
  */
 public class BridgeClassDelegateCaseExecutionListener extends ClassDelegateCaseExecutionListener {

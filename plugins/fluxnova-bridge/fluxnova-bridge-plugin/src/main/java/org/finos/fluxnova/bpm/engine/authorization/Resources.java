@@ -48,9 +48,15 @@ public enum Resources implements Resource {
 
     HISTORIC_PROCESS_INSTANCE,
 
-    SYSTEM;
+    SYSTEM,
+
+    /** Fluxnova 7 only (3.0.0+), absent from Operaton's own authorization model; no Operaton constant to back it. */
+    VARIABLE;
 
     private org.operaton.bpm.engine.authorization.Resources operaton() {
+        if (this == VARIABLE) {
+            throw io.github.kthoms.operaton.plugin.fluxnovabridge.core.NotImplemented.of(Resources.class, "VARIABLE");
+        }
         return org.operaton.bpm.engine.authorization.Resources.valueOf(name());
     }
 

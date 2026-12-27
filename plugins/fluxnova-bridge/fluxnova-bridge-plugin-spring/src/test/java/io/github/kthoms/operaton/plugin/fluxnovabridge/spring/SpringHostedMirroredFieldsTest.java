@@ -23,7 +23,7 @@ import org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy;
 /**
  * The mirrored protected fields on the hosted Spring configuration ({@code new SpringProcessEngineConfiguration()}):
  * what an extension sets through a Fluxnova 7 setter is what the getter returns before {@code init()} and after the
- * build, as in Fluxnova 7. The Spring data source is the one exception to identity: Fluxnova 7.24's Spring configuration
+ * build, as in Fluxnova 7. The Spring data source is the one exception to identity: Camunda 7.24's Spring configuration
  * wraps it in a {@link TransactionAwareDataSourceProxy} on the setter and returns the proxy, and so does the bridge.
  */
 class SpringHostedMirroredFieldsTest {

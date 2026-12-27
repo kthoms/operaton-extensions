@@ -49,10 +49,10 @@ public final class DbEntityManagerFacade extends DbEntityManager
     }
 
     static Class<? extends org.operaton.bpm.engine.impl.db.DbEntity> operatonEntityClass(String name) {
-        if (!name.startsWith("org.fluxnova.")) {
+        if (!name.startsWith("org.finos.fluxnova.")) {
             throw new IllegalArgumentException("not a Fluxnova 7 engine entity class: " + name);
         }
-        String operatonName = "org.operaton." + name.substring("org.fluxnova.".length());
+        String operatonName = "org.operaton." + name.substring("org.finos.fluxnova.".length());
         try {
             return Class.forName(operatonName, false, DbEntityManagerFacade.class.getClassLoader())
                     .asSubclass(org.operaton.bpm.engine.impl.db.DbEntity.class);

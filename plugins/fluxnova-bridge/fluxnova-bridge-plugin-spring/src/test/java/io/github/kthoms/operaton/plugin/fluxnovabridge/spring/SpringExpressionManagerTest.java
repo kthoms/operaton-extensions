@@ -130,8 +130,8 @@ class SpringExpressionManagerTest {
             <?xml version="1.0" encoding="UTF-8"?>
             <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
                 xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-                xmlns:fluxnova="http://fluxnova.org/schema/1.0/bpmn" targetNamespace="test">
-              <bpmn:process id="bean" isExecutable="true" fluxnova:historyTimeToLive="1">
+                xmlns:camunda="http://camunda.org/schema/1.0/bpmn" targetNamespace="test">
+              <bpmn:process id="bean" isExecutable="true" camunda:historyTimeToLive="1">
                 <bpmn:startEvent id="Start"/>
                 <bpmn:exclusiveGateway id="Gateway" default="Other"/>
                 <bpmn:userTask id="Passed"/>

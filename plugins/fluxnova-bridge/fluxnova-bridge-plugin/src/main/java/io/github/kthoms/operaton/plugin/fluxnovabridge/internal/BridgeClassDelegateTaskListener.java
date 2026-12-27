@@ -11,7 +11,7 @@ import org.operaton.bpm.engine.impl.task.listener.ClassDelegateTaskListener;
 import org.operaton.bpm.engine.impl.util.ClassDelegateUtil;
 
 /**
- * {@code fluxnova:class} on a task listener (BPMN user task or CMMN human task, timeout listeners included) naming a
+ * {@code camunda:class} on a task listener (BPMN user task or CMMN human task, timeout listeners included) naming a
  * Fluxnova 7 {@code TaskListener}: Operaton's listener with only the instance hook replaced.
  */
 public class BridgeClassDelegateTaskListener extends ClassDelegateTaskListener {

@@ -9,6 +9,7 @@ import io.github.kthoms.operaton.plugin.fluxnovabridge.core.Bridge;
 import io.github.kthoms.operaton.plugin.fluxnovabridge.core.ConvertingList;
 import io.github.kthoms.operaton.plugin.fluxnovabridge.core.Exceptions;
 import io.github.kthoms.operaton.plugin.fluxnovabridge.core.FacadeConstruction;
+import io.github.kthoms.operaton.plugin.fluxnovabridge.core.NotImplemented;
 import io.github.kthoms.operaton.plugin.fluxnovabridge.internal.IdentityProviderSessionFactory;
 import java.util.List;
 import java.util.Objects;
@@ -430,5 +431,19 @@ public final class ProcessEngineConfigurationImplFacade extends ProcessEngineCon
         }
         return new ConvertingList<>(
                 foreign, f -> Bridge.toOperaton(f, operatonType), o -> Bridge.toForeign(o, foreignType));
+    }
+
+    /** Fluxnova 7 only (3.0.0+), absent from Camunda 7.24; no verified family references either. */
+    @Override
+    protected List<org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor>
+            getDefaultCommandInterceptorsTxRequired() {
+        throw NotImplemented.of(ProcessEngineConfigurationImplFacade.class, "getDefaultCommandInterceptorsTxRequired");
+    }
+
+    @Override
+    protected List<org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor>
+            getDefaultCommandInterceptorsTxRequiresNew() {
+        throw NotImplemented.of(
+                ProcessEngineConfigurationImplFacade.class, "getDefaultCommandInterceptorsTxRequiresNew");
     }
 }

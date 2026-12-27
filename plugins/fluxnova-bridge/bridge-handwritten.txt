@@ -51,7 +51,18 @@ org.finos.fluxnova.bpm.engine.task.IdentityLinkType
 # HandwrittenRegistrations and facades: the swap, plugin, behavior and timer types). Ported by Task 3 (core, wiring, delegate
 # swap), Task 4 (starter) and Task 3/8 (test support); dropped from the template: types reached only from the CIB-seven-only
 # reactor, scenario and jgiven extensions (DurationHelper, AbstractCmmnTransformListener):
+# org.finos.fluxnova.bpm.engine.variable.VariableOptions is intentionally NOT listed here: real Fluxnova 7 bytecode
+# on the classpath (fluxnova-commons-typed-values, e.g. PrimitiveValueTypeImpl$NumberTypeImpl#createValue) calls its
+# own static factories at runtime, so the bridge module must physically BE that class (same binary name, shadowing
+# the real one by classpath order), not a facade compared against it; ApiComparison#bridge() rejects any type also
+# found outside the bridge modules, which this one always is. See VariableOptions.java's own header for the real
+# class's verified bytecode (fields, constructors, factories) this hand-written file mirrors exactly.
 org.finos.fluxnova.bpm.engine.impl.ProcessEngineImpl
+org.finos.fluxnova.bpm.engine.impl.batch.BatchEntity
+org.finos.fluxnova.bpm.engine.impl.batch.BatchJobDeclaration
+org.finos.fluxnova.bpm.engine.impl.bpmn.behavior.AbstractBpmnActivityBehavior
+org.finos.fluxnova.bpm.engine.impl.bpmn.behavior.FlowNodeActivityBehavior
+org.finos.fluxnova.bpm.engine.impl.bpmn.behavior.TaskActivityBehavior
 org.finos.fluxnova.bpm.engine.impl.bpmn.behavior.UserTaskActivityBehavior
 org.finos.fluxnova.bpm.engine.impl.bpmn.helper.BpmnProperties
 org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener
@@ -76,12 +87,17 @@ org.finos.fluxnova.bpm.engine.impl.event.CompensationEventHandler
 org.finos.fluxnova.bpm.engine.impl.history.HistoryLevel
 org.finos.fluxnova.bpm.engine.impl.interceptor.CommandContext
 org.finos.fluxnova.bpm.engine.impl.persistence.entity.AuthorizationEntity
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.ByteArrayEntity
 org.finos.fluxnova.bpm.engine.impl.persistence.entity.EventSubscriptionEntity
 org.finos.fluxnova.bpm.engine.impl.persistence.entity.ExecutionEntity
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.GroupEntity
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.JobDefinitionEntity
 org.finos.fluxnova.bpm.engine.impl.persistence.entity.ProcessDefinitionEntity
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.UserEntity
 org.finos.fluxnova.bpm.engine.impl.pvm.process.ActivityImpl
 org.finos.fluxnova.bpm.engine.impl.pvm.process.ProcessDefinitionImpl
 org.finos.fluxnova.bpm.engine.impl.pvm.process.ScopeImpl
 org.finos.fluxnova.bpm.engine.impl.pvm.process.TransitionImpl
 org.finos.fluxnova.bpm.engine.impl.task.TaskDefinition
 org.finos.fluxnova.bpm.engine.impl.util.xml.Element
+org.finos.fluxnova.bpm.engine.test.ProcessEngineRule

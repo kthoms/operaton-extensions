@@ -8,7 +8,7 @@ import io.github.kthoms.operaton.plugin.fluxnovabridge.core.FacadeConstruction;
 import io.github.kthoms.operaton.plugin.fluxnovabridge.core.NotImplemented;
 
 public class StandaloneProcessEngineConfiguration extends ProcessEngineConfigurationImpl {
-    protected StandaloneProcessEngineConfiguration() {
+    public StandaloneProcessEngineConfiguration() {
         throw NotImplemented.of(StandaloneProcessEngineConfiguration.class, "<init>");
     }
 
@@ -17,5 +17,17 @@ public class StandaloneProcessEngineConfiguration extends ProcessEngineConfigura
             FacadeConstruction facadeConstruction,
             org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl host) {
         super(facadeConstruction, host);
+    }
+
+    /** Fluxnova 7 only (3.0.0+), absent from Camunda 7.24; no verified family references either. */
+    protected java.util.Collection<? extends org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor>
+            getDefaultCommandInterceptorsTxRequired() {
+        throw NotImplemented.of(StandaloneProcessEngineConfiguration.class, "getDefaultCommandInterceptorsTxRequired");
+    }
+
+    protected java.util.Collection<? extends org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor>
+            getDefaultCommandInterceptorsTxRequiresNew() {
+        throw NotImplemented.of(
+                StandaloneProcessEngineConfiguration.class, "getDefaultCommandInterceptorsTxRequiresNew");
     }
 }

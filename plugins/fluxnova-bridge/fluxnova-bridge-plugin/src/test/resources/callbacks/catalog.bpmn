@@ -2,7 +2,7 @@
 <!-- Every BPMN element kind a parse listener has a callback for, in two runnable processes. -->
 <definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
              xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-             xmlns:fluxnova="http://fluxnova.org/schema/1.0/bpmn"
+             xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
              targetNamespace="http://operaton.org/test">
   <message id="paid" name="paid"/>
   <signal id="shipped" name="shipped"/>
@@ -12,15 +12,15 @@
   <process id="catalog" isExecutable="true">
     <startEvent id="start"/>
     <sequenceFlow id="f1" sourceRef="start" targetRef="send"/>
-    <sendTask id="send" fluxnova:expression="${true}">
+    <sendTask id="send" camunda:expression="${true}">
       <extensionElements>
-        <fluxnova:inputOutput>
-          <fluxnova:inputParameter name="amount">42</fluxnova:inputParameter>
-        </fluxnova:inputOutput>
+        <camunda:inputOutput>
+          <camunda:inputParameter name="amount">42</camunda:inputParameter>
+        </camunda:inputOutput>
       </extensionElements>
     </sendTask>
     <sequenceFlow id="f2" sourceRef="send" targetRef="rule"/>
-    <businessRuleTask id="rule" fluxnova:expression="${true}"/>
+    <businessRuleTask id="rule" camunda:expression="${true}"/>
     <sequenceFlow id="f3" sourceRef="rule" targetRef="plain"/>
     <task id="plain">
       <multiInstanceLoopCharacteristics isSequential="true">
@@ -110,12 +110,12 @@
     </intermediateCatchEvent>
     <sequenceFlow id="f23" sourceRef="shippedCatch" targetRef="goCatch"/>
     <intermediateCatchEvent id="goCatch">
-      <conditionalEventDefinition fluxnova:variableName="go">
+      <conditionalEventDefinition camunda:variableName="go">
         <condition xsi:type="tFormalExpression">${execution.getVariable('go') == true}</condition>
       </conditionalEventDefinition>
     </intermediateCatchEvent>
     <sequenceFlow id="f24" sourceRef="goCatch" targetRef="script"/>
-    <scriptTask id="script" scriptFormat="juel" fluxnova:resultVariable="scripted">
+    <scriptTask id="script" scriptFormat="juel" camunda:resultVariable="scripted">
       <script>${'done'}</script>
     </scriptTask>
     <sequenceFlow id="f25" sourceRef="script" targetRef="end"/>
@@ -134,7 +134,7 @@
   <process id="helper" isExecutable="true">
     <startEvent id="helperStart"/>
     <sequenceFlow id="h1" sourceRef="helperStart" targetRef="helperTask"/>
-    <serviceTask id="helperTask" fluxnova:expression="${true}"/>
+    <serviceTask id="helperTask" camunda:expression="${true}"/>
     <sequenceFlow id="h2" sourceRef="helperTask" targetRef="helperEnd"/>
     <endEvent id="helperEnd"/>
   </process>
