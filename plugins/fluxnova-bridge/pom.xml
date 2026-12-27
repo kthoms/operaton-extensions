@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>io.github.kthoms.operaton.extensions</groupId>
+    <artifactId>operaton-extensions-parent</artifactId>
+    <version>1-SNAPSHOT</version>
+    <relativePath>../../parent/pom.xml</relativePath>
+  </parent>
+
+  <!-- Extension aggregator: holds the extension's version; never deployed. Metadata: extension.yml -->
+  <groupId>io.github.kthoms.operaton.plugin.fluxnova-bridge</groupId>
+  <artifactId>fluxnova-bridge-plugin-parent</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+
+  <name>Operaton Bridge for Fluxnova extensions</name>
+  <description>Lets the released FINOS Fluxnova extensions that are listed in the README run unchanged on Operaton 2.x.</description>
+
+  <modules>
+    <module>fluxnova-bridge-plugin</module>
+    <module>fluxnova-bridge-plugin-connect</module>
+    <module>fluxnova-bridge-plugin-spring</module>
+    <module>fluxnova-bridge-plugin-spring-boot-starter</module>
+    <module>fluxnova-bridge-plugin-test</module>
+    <module>fluxnova-bridge-plugin-verification</module>
+    <module>fluxnova-bridge-plugin-verification-mcp</module>
+    <module>fluxnova-bridge-plugin-verification-testing</module>
+    <module>example</module>
+  </modules>
+
+  <properties>
+    <!-- The mirrored Fluxnova version (tag v3.1.1). Dependabot ignores the Fluxnova groups one by one
+         (.github/dependabot.yml): changed only by regenerating and re-verifying -->
+    <fluxnova.version>3.1.1</fluxnova.version>
+    <!-- Set true in the verification modules, which carry the foreign engine on purpose -->
+    <fluxnova.ban.skip>false</fluxnova.ban.skip>
+
+    <!-- Versions of the verified Fluxnova extension families the bridge is verified with (Maven Central, checked
+         2026-12-27). Declared here, used by the verification modules; the dependencies are added with them. -->
+    <!-- org.finos.fluxnova.bpm:fluxnova-engine-plugins-ai-mcp-server, fluxnova-engine-plugins-ai-mcp-start-event -->
+    <fluxnova-ai-mcp.version>2.0.0</fluxnova-ai-mcp.version>
+    <!-- org.finos.fluxnova.bpm.test:fluxnova-bpm-testing, -mockito, -process-coverage, -regression -->
+    <fluxnova-bpm-testing.version>2.0.0</fluxnova-bpm-testing.version>
+  </properties>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-deploy-plugin</artifactId>
+        <inherited>false</inherited>
+        <configuration>
+          <skip>true</skip>
+        </configuration>
+      </plugin>
+      <!-- The bridge jars contain the Fluxnova engine API implemented over Operaton: the foreign engine itself must
+           never be on a module's classpath, or the two would collide. Skipped in the verification modules
+           (fluxnova.ban.skip), which exclude it from each extension and prove its absence in ForeignEngineAbsentTest. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>ban-foreign-engine</id>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <skip>${fluxnova.ban.skip}</skip>
+              <rules>
+                <bannedDependencies>
+                  <excludes>
+                    <exclude>org.finos.fluxnova.bpm:fluxnova-engine*</exclude>
+                    <exclude>org.finos.fluxnova.bpm:fluxnova-bpm-junit5</exclude>
+                    <exclude>org.finos.fluxnova.bpm:fluxnova-bpm-assert*</exclude>
+                    <exclude>org.finos.fluxnova.bpm.springboot:*</exclude>
+                    <exclude>org.finos.fluxnova.bpm.dmn:*</exclude>
+                  </excludes>
+                  <message>The Fluxnova engine is implemented by the bridge; it must not be on the classpath.</message>
+                </bannedDependencies>
+              </rules>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>
