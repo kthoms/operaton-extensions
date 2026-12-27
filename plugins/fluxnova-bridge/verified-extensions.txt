@@ -1,0 +1,12 @@
+# The FINOS Fluxnova extensions the bridge is verified with, one line per verified artifact:
+#   groupId:artifactId:version <VerificationTest class>
+# plus `except <groupId:artifactId> <reason>` for an artifact that cannot be made to pass or to run next to the bridge.
+# Versions read from Maven Central (repo1 maven-metadata.xml); the claim is "Verified with the listed FINOS Fluxnova
+# extensions", never "all Fluxnova extensions".
+# Every released artifact of a verified family is either listed here (each by a test that loads and uses it) or has
+# an except line; artifacts outside the claim are named in the README's Compatibility section.
+# Kept equal to the README's Compatibility list, the fluxnova-*.version properties of pom.xml and the
+# *VerificationTest classes by ReadmeClaimMatchesVerificationTest.
+org.finos.fluxnova.bpm:fluxnova-engine-plugins-ai-mcp-server:2.0.0 AiMcpVerificationTest
+org.finos.fluxnova.bpm:fluxnova-engine-plugins-ai-mcp-start-event:2.0.0 AiMcpVerificationTest
+except org.finos.fluxnova.plugins:fluxnova-backward-compatibility-plugin:1.0.0 preInit references the real engine's ScriptPreprocessor type, banned from this bridge's classpath: registering the plugin crashes with NoClassDefFoundError before the bridge's own NotImplemented guard on setEnableScriptPreprocessing is ever reached (BackwardCompatibilityPluginRequiresScriptPreprocessingTest)
