@@ -9,4 +9,8 @@
 # *VerificationTest classes by ReadmeClaimMatchesVerificationTest.
 org.finos.fluxnova.bpm:fluxnova-engine-plugins-ai-mcp-server:2.0.0 AiMcpVerificationTest
 org.finos.fluxnova.bpm:fluxnova-engine-plugins-ai-mcp-start-event:2.0.0 AiMcpVerificationTest
+org.finos.fluxnova.bpm.test:fluxnova-bpm-testing:2.0.0 RegressionAggregateTest
+org.finos.fluxnova.bpm.test:fluxnova-bpm-testing-mockito:2.0.0 MockitoVerificationTest
+org.finos.fluxnova.bpm.test:fluxnova-bpm-testing-process-coverage:2.0.0 ProcessCoverageVerificationTest
+org.finos.fluxnova.bpm.test:fluxnova-bpm-testing-regression:2.0.0 RegressionAggregateTest
 except org.finos.fluxnova.plugins:fluxnova-backward-compatibility-plugin:1.0.0 preInit references the real engine's ScriptPreprocessor type, banned from this bridge's classpath: registering the plugin crashes with NoClassDefFoundError before the bridge's own NotImplemented guard on setEnableScriptPreprocessing is ever reached (BackwardCompatibilityPluginRequiresScriptPreprocessingTest)
