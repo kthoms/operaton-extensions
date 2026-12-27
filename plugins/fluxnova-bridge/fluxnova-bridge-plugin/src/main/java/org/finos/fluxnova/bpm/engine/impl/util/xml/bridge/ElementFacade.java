@@ -12,6 +12,7 @@ import io.github.kthoms.operaton.plugin.fluxnovabridge.core.FacadeConstruction;
 import java.util.List;
 import java.util.Objects;
 import org.finos.fluxnova.bpm.engine.impl.util.xml.Element;
+import org.finos.fluxnova.bpm.engine.impl.util.xml.Namespace;
 
 /**
  * The Fluxnova 7 view of an Operaton parsed XML element, as a parse listener receives it: attributes by name, the child
@@ -52,6 +53,84 @@ public final class ElementFacade extends Element implements Adapter<org.operaton
         } catch (RuntimeException bridgeError) {
             throw Exceptions.toForeign(bridgeError);
         }
+    }
+
+    @Override
+    public List<Element> elements(String tagName) {
+        try {
+            return new ConvertingList<Element, org.operaton.bpm.engine.impl.util.xml.Element>(
+                    delegate.elements(tagName),
+                    operaton -> Bridge.toForeign(operaton, Element.class),
+                    foreign -> Bridge.toOperaton(foreign, org.operaton.bpm.engine.impl.util.xml.Element.class));
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public List<Element> elementsNS(Namespace namespace, String tagName) {
+        try {
+            return new ConvertingList<Element, org.operaton.bpm.engine.impl.util.xml.Element>(
+                    delegate.elementsNS(toOperatonNamespace(namespace), tagName),
+                    operaton -> Bridge.toForeign(operaton, Element.class),
+                    foreign -> Bridge.toOperaton(foreign, org.operaton.bpm.engine.impl.util.xml.Element.class));
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public Element element(String tagName) {
+        try {
+            return Bridge.toForeign(delegate.element(tagName), Element.class);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public Element elementNS(Namespace namespace, String tagName) {
+        try {
+            return Bridge.toForeign(delegate.elementNS(toOperatonNamespace(namespace), tagName), Element.class);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public String attribute(String name, String defaultValue) {
+        try {
+            return delegate.attribute(name, defaultValue);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public String attributeNS(Namespace namespace, String name) {
+        try {
+            return delegate.attributeNS(toOperatonNamespace(namespace), name);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public String attributeNS(Namespace namespace, String name, String defaultValue) {
+        try {
+            return delegate.attributeNS(toOperatonNamespace(namespace), name, defaultValue);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    /**
+     * {@link Namespace} has no Operaton counterpart to bridge (a plain value type, ported identically on both
+     * sides): translate its fields directly rather than through the {@code Bridge} conversion registry.
+     */
+    private static org.operaton.bpm.engine.impl.util.xml.Namespace toOperatonNamespace(Namespace namespace) {
+        return new org.operaton.bpm.engine.impl.util.xml.Namespace(
+                namespace.getNamespaceUri(), namespace.getAlternativeUri());
     }
 
     @Override

@@ -86,7 +86,6 @@ org.finos.fluxnova.bpm.engine.impl.util.ClassLoaderUtil referenced (referenced b
 org.finos.fluxnova.bpm.engine.impl.util.ExceptionUtil referenced (referenced by the extensions)
 org.finos.fluxnova.bpm.engine.impl.util.IoUtil referenced (referenced by the extensions)
 org.finos.fluxnova.bpm.engine.impl.util.ReflectUtil referenced (referenced by the extensions)
-org.finos.fluxnova.bpm.engine.impl.util.xml.Namespace referenced (referenced by the extensions)
 org.finos.fluxnova.bpm.engine.impl.variable.serializer.AbstractObjectValueSerializer referenced (referenced by the extensions)
 org.finos.fluxnova.bpm.engine.impl.variable.serializer.AbstractSerializableValueSerializer referenced (referenced by the extensions)
 org.finos.fluxnova.bpm.engine.impl.variable.serializer.DefaultVariableSerializers referenced (referenced by the extensions)

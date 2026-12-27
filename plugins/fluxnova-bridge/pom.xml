@@ -53,6 +53,13 @@
     <fluxnova-ai-mcp.version>2.0.0</fluxnova-ai-mcp.version>
     <!-- org.finos.fluxnova.bpm.test:fluxnova-bpm-testing, -mockito, -process-coverage, -regression -->
     <fluxnova-bpm-testing.version>2.0.0</fluxnova-bpm-testing.version>
+    <!-- org.finos.fluxnova.plugins:fluxnova-backward-compatibility-plugin (an except artifact, Global Constraints):
+         its expected-failure test proves the named Fluxnova-only script-preprocessing hook is genuinely absent -->
+    <fluxnova-backward-compatibility-plugin.version>1.0.0</fluxnova-backward-compatibility-plugin.version>
+    <!-- the AI plugins family's own Spring Boot starter dependency (fluxnova-engine-plugins-ai-mcp-server's POM),
+         pulled only into the AI/MCP verification module for a real Spring Boot auto-configuration context-load
+         test; not a Fluxnova artifact, so Dependabot may bump it freely -->
+    <spring-ai-mcp.version>2.0.0</spring-ai-mcp.version>
   </properties>
 
   <build>

@@ -169,6 +169,17 @@ public final class ProcessDefinitionEntityFacade extends ProcessDefinitionEntity
     }
 
     @Override
+    public org.finos.fluxnova.bpm.engine.impl.pvm.process.ProcessDefinitionImpl getProcessDefinition() {
+        try {
+            return io.github.kthoms.operaton.plugin.fluxnovabridge.core.Bridge.toForeign(
+                    delegate.getProcessDefinition(),
+                    org.finos.fluxnova.bpm.engine.impl.pvm.process.ProcessDefinitionImpl.class);
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
     public java.util.List<org.finos.fluxnova.bpm.engine.impl.pvm.process.ActivityImpl> getActivities() {
         try {
             return io.github.kthoms.operaton.plugin.fluxnovabridge.core.Bridge.toForeign(

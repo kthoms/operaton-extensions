@@ -143,5 +143,6 @@ org.finos.fluxnova.bpm.engine.impl.task.TaskDefinition
 org.finos.fluxnova.bpm.engine.impl.util.ClockUtil
 org.finos.fluxnova.bpm.engine.impl.util.StringUtil
 org.finos.fluxnova.bpm.engine.impl.util.xml.Element
+org.finos.fluxnova.bpm.engine.impl.util.xml.Namespace
 org.finos.fluxnova.bpm.engine.impl.variable.VariableDeclaration
 org.finos.fluxnova.bpm.engine.test.ProcessEngineRule
