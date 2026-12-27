@@ -35,9 +35,10 @@
   <dependencies>
     <dependency>
       <groupId>io.github.kthoms.operaton.plugin.fluxnova-bridge</groupId>
-      <artifactId>fluxnova-bridge-plugin</artifactId>
+      <artifactId>fluxnova-bridge-plugin-spring</artifactId>
       <version>${project.version}</version>
     </dependency>
+
     <!-- The host application provides Operaton and Spring Boot (CODE-12) -->
     <dependency>
       <groupId>org.operaton.bpm</groupId>

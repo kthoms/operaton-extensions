@@ -1,0 +1,10 @@
+{
+  "properties": [
+    {
+      "name": "operaton.extensions.plugin.fluxnova-bridge.enabled",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "Whether the Bridge for Fluxnova 7 extensions is configured: the bridge plugin, the Fluxnova 7 plugin beans it runs and the Fluxnova 7 views of the engine and its services."
+    }
+  ]
+}
