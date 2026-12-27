@@ -9,7 +9,6 @@ import io.github.kthoms.operaton.connector.azureservicebus.AzureServiceBusConnec
 import io.github.kthoms.operaton.connector.azureservicebus.delegate.ServiceBusSendDelegate;
 import io.github.kthoms.operaton.connector.azureservicebus.inbound.InboundSubscription;
 import io.github.kthoms.operaton.connector.azureservicebus.outbound.DeliveryFailureHandler;
-import java.time.Duration;
 import java.util.List;
 import org.operaton.bpm.engine.ProcessEngine;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -54,8 +53,8 @@ public class AzureServiceBusConnectorAutoConfiguration {
                 .map(AzureServiceBusConnectorProperties.Subscription::toSubscription)
                 .toList();
         plugin.setSubscriptions(subscriptions);
-        Duration shutdownTimeout = properties.getConsumer().getShutdownTimeout();
-        plugin.setShutdownTimeoutMillis(shutdownTimeout.toMillis());
+        // the Duration itself is checked (null, bounds, overflow), never converted to millis first
+        plugin.setShutdownTimeout(properties.getConsumer().getShutdownTimeout());
         // Spring resolves ${serviceBusSend} from the context, and the lifecycle below starts the subscribers
         plugin.setRegisterDelegateBeans(false);
         plugin.setAutoStartConsumers(false);

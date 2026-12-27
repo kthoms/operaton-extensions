@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_key-derive-signal-mixed" targetNamespace="http://operaton.org/extensions/a2a/test">
+  <!-- Throws the signal in a job (continuing the waiting instances, which send), then sends itself with the same activity id -->
+  <bpmn:signal id="sig" name="keyDeriveSignal"/>
+  <bpmn:process id="key-derive-signal-mixed" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start" operaton:asyncBefore="true"/>
+    <bpmn:intermediateThrowEvent id="throw"><bpmn:signalEventDefinition signalRef="sig"/></bpmn:intermediateThrowEvent>
+    <bpmn:serviceTask id="send" operaton:class="io.github.kthoms.operaton.connector.a2a.KeyProbe$Record"/>
+    <bpmn:serviceTask id="fail" operaton:class="io.github.kthoms.operaton.connector.a2a.KeyProbe$Fail"/>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="throw"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="throw" targetRef="send"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="send" targetRef="fail"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="fail" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

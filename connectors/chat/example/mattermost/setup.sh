@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Prepares the Mattermost of compose.yaml for the example: admin user, team "demo", channel
 # "approvals" and a personal access token. Prints the environment for the application:
 #

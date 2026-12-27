@@ -210,7 +210,7 @@ class StripeAccountConfigTest {
 
         StripeAccountConfig copy = original.copy();
 
-        assertThat(fields).isEqualTo(11);
+        assertThat(fields).isEqualTo(13);
         assertThat(copy).isNotSameAs(original);
         for (Field field : StripeAccountConfig.class.getDeclaredFields()) {
             if (!Modifier.isStatic(field.getModifiers())) {
@@ -232,6 +232,9 @@ class StripeAccountConfigTest {
         }
         if (type == long.class) {
             return 12345L;
+        }
+        if (type == java.util.List.class) {
+            return java.util.List.of("changed-value");
         }
         throw new IllegalStateException("no non-default value for " + type + ": extend nonDefault and copy()");
     }

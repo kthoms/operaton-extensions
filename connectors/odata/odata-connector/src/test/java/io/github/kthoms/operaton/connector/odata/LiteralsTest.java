@@ -155,6 +155,25 @@ class LiteralsTest {
     }
 
     @Test
+    void anIntegerThatWouldExpandPastTheLimitIsRefusedWithoutExpandingIt() {
+        for (String text : List.of("1e500000000", "-1e500000000")) {
+            org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(
+                    Duration.ofSeconds(1),
+                    () -> assertThatThrownBy(() -> bind("N eq @n:int", map("n", new BigDecimal(text))))
+                            .as(text)
+                            .isInstanceOf(ODataException.class)
+                            .hasMessageContaining("the value of")
+                            .hasMessageContaining("1000 digits")
+                            .hasMessageNotContaining("500000000"));
+        }
+    }
+
+    @Test
+    void anIntegerOfExactlyTheLimitIsEncodedExactly() {
+        assertThat(bind("N eq @n:int", map("n", new BigDecimal("1E+999")))).isEqualTo("N eq 1" + "0".repeat(999));
+    }
+
+    @Test
     void notANumberAndInfinityAreRefused() {
         assertThatThrownBy(() -> bind("A eq @v", map("v", Double.NaN))).hasMessageContaining("not a finite number");
         assertThatThrownBy(() -> bind("A eq @v", map("v", Double.POSITIVE_INFINITY)))

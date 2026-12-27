@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_git-push-unread-connector" targetNamespace="http://operaton.org/extensions/git/test">
+  <bpmn:process id="git-push-unread-connector" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="clone" name="Clone">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:outputParameter name="workspace">${workspace}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>git-clone</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="write" name="Write">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="workspace">${workspace}</operaton:inputParameter>
+            <operaton:inputParameter name="path">unread.txt</operaton:inputParameter>
+            <operaton:inputParameter name="content">x</operaton:inputParameter>
+            <operaton:inputParameter name="commitMessage">Unread</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>git-write-file</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="push" name="Push">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="workspace">${workspace}</operaton:inputParameter>
+            <operaton:outputParameter name="pushedCommit">${commitId}</operaton:outputParameter>
+            <operaton:outputParameter name="pushedUpToDate">${upToDate}</operaton:outputParameter>
+            <operaton:outputParameter name="pushedBranch">${branch}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>git-push</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f_start_clone" sourceRef="start" targetRef="clone"/>
+    <bpmn:sequenceFlow id="f_clone_write" sourceRef="clone" targetRef="write"/>
+    <bpmn:sequenceFlow id="f_write_push" sourceRef="write" targetRef="push"/>
+    <bpmn:sequenceFlow id="f_push_end" sourceRef="push" targetRef="end"/>
+    <bpmn:endEvent id="end"/>
+  </bpmn:process>
+</bpmn:definitions>

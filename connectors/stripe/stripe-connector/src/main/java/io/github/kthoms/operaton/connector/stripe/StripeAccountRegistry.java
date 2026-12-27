@@ -4,10 +4,13 @@
  */
 package io.github.kthoms.operaton.connector.stripe;
 
+import io.github.kthoms.operaton.connector.stripe.internal.CallContext;
+import io.github.kthoms.operaton.connector.stripe.internal.CallPasses;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.impl.cfg.CompositeProcessEnginePlugin;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin;
@@ -17,7 +20,8 @@ import org.operaton.bpm.engine.impl.context.Context;
  * The named Stripe accounts of one process engine. Validated when constructed (a configuration error stops
  * the engine at startup); no network access happens before the first call.
  *
- * <p>Thread-safe: the configuration is copied and validated once and the clients are immutable.
+ * <p>Thread-safe: the configuration is copied and validated once and the clients are immutable; the pass counter of
+ * the derived idempotency keys synchronizes itself.
  */
 public final class StripeAccountRegistry {
 
@@ -30,6 +34,7 @@ public final class StripeAccountRegistry {
     private final Map<String, StripeClient> clients = new LinkedHashMap<>();
     private final String defaultAccount;
     private final int stringVariableLimit;
+    private final CallPasses passes = new CallPasses();
 
     /**
      * @param configs the accounts by name; at least one
@@ -79,6 +84,25 @@ public final class StripeAccountRegistry {
                     + "' is not configured; configured: " + clients.keySet());
         }
         this.defaultAccount = defaultAccount == null || defaultAccount.isBlank() ? null : defaultAccount;
+        if (clients.size() > 1) {
+            clients.forEach((name, client) -> {
+                if (!client.config().getAllowedRoutingParameters().isEmpty() && !name.equals(this.defaultAccount)) {
+                    throw new StripeException("Stripe account '" + name + "' sets allowed-routing-parameters, so it"
+                            + " must be the default-account: a call that names an account is refused for such an"
+                            + " account, because a process variable could name it");
+                }
+            });
+        }
+    }
+
+    /** The context of a delegate's execution, counting calls in this registry's (so this engine's) pass counter. Not API. */
+    public CallContext callContext(DelegateExecution execution) {
+        return CallContext.of(execution, passes);
+    }
+
+    /** The context of the activity the engine is executing now, counted like {@link #callContext}. Not API. */
+    public CallContext callContextFromEngine() {
+        return CallContext.fromEngine(passes);
     }
 
     /** Longest text a delegate stores as a string variable. */

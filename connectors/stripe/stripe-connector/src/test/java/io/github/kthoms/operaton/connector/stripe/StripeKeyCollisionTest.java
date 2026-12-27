@@ -26,10 +26,11 @@ import org.operaton.bpm.engine.runtime.ProcessInstance;
 import org.operaton.bpm.engine.test.junit5.ProcessEngineExtension;
 
 /**
- * The derived idempotency key names the job, the activity and the pass. A write that the same execution passes twice
- * (loop) or that sibling executions of one activity make (multi-instance, parallel branches) must not send one key
- * twice, or Stripe returns the first answer for the second write; and the retry of a failed job must send the keys of
- * its first attempt again, or a write that succeeded before the failure is carried out twice.
+ * The derived idempotency key names the job, the place of the call in the process and the pass. A write that the
+ * same execution passes twice (loop) or that sibling executions of one activity make (multi-instance, parallel
+ * branches) must not send one key twice, or Stripe returns the first answer for the second write; and the retry of a
+ * failed job must send the keys of its first attempt again, or a write that succeeded before the failure is carried
+ * out twice.
  */
 class StripeKeyCollisionTest {
 

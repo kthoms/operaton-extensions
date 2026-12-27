@@ -55,8 +55,14 @@ class OrderImportIT {
     @ServiceConnection
     static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:17-alpine");
 
+    // atmoz/sftp:debian (Debian 13, OpenSSH 10.0p2) pinned by digest: the floating :alpine tag moved to
+    // OpenSSH 10.6, whose pre-auth seccomp sandbox is fatal since 10.4, so its amd64-only image fails
+    // every login when emulated on arm64 hosts (prctl(PR_SET_SECCOMP): Invalid argument [preauth])
+    private static final String SFTP_IMAGE =
+            "atmoz/sftp@sha256:c460b4d1e358a5eb7a7be41f9f66f8dea86bc39e66f3b0747d054df18d6a33ce";
+
     @Container
-    static GenericContainer<?> sftp = new GenericContainer<>(DockerImageName.parse("atmoz/sftp:alpine"))
+    static GenericContainer<?> sftp = new GenericContainer<>(DockerImageName.parse(SFTP_IMAGE))
             .withExposedPorts(22)
             .withCommand("partner:partner:::inbox,archive,rejected,reports")
             .withCopyFileToContainer(

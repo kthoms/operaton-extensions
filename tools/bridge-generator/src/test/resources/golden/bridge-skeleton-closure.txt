@@ -1,0 +1,7 @@
+fixture.foreign.api.impl.CoreContext referenced (supertype of fixture.foreign.api.impl.ExecContext)
+fixture.foreign.api.impl.CoreExec declaration (type parameter bound of fixture.foreign.api.impl.CoreContext)
+fixture.foreign.api.impl.ExecContext referenced (referenced by the extensions)
+fixture.foreign.api.impl.ExecEntity declaration (supertype of fixture.foreign.api.impl.ExecContext)
+fixture.foreign.api.impl.ExecMid declaration (supertype of fixture.foreign.api.impl.ExecEntity)
+fixture.foreign.api.impl.Marker full (supertype of fixture.foreign.api.Lonely)
+fixture.foreign.api.impl.TaskEntity declaration (fixture.foreign.api.TaskService#entityOf(java.lang.String))

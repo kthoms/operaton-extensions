@@ -8,9 +8,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -142,6 +144,10 @@ class A2aOutboundEngineTest {
         String first = sends.get(0).body().at("/params/message/messageId").asText();
         String second = sends.get(1).body().at("/params/message/messageId").asText();
         assertThat(first).hasSize(36).isEqualTo(second);
+        // the plain case keeps the id of earlier versions, so a job that failed before an upgrade retries with it
+        assertThat(first)
+                .isEqualTo(UUID.nameUUIDFromBytes(("job:" + jobId + ":ask").getBytes(StandardCharsets.UTF_8))
+                        .toString());
         assertThat(taskService.createTaskQuery().singleResult().getName()).isEqualTo("Review answer");
     }
 

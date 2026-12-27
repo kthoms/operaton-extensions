@@ -21,7 +21,7 @@ import org.operaton.bpm.engine.runtime.Incident;
  * would leave rows in {@code ACT_HI_JOB_LOG} (and, after failed retries, in {@code ACT_HI_INCIDENT}) for ever.
  *
  * <p>This is the only place that uses these engine internals, which are not public API and identical in Operaton
- * 2.0.0, 2.1.6 and 2.2.2: {@code HistoricJobLogManager#deleteHistoricJobLogByJobId}, {@code IncidentManager} and
+ * 2.0.0, 2.1.6 and 2.2.3: {@code HistoricJobLogManager#deleteHistoricJobLogByJobId}, {@code IncidentManager} and
  * {@code HistoricIncidentManager}. The risk: a minor that renames or removes one breaks the build of that minor, which
  * is the signal to fix it here.
  *

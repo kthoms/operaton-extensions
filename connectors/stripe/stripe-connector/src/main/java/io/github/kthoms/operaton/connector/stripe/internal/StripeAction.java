@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.stripe.internal;
 
+import io.github.kthoms.operaton.connector.stripe.StripeAccountConfig;
 import io.github.kthoms.operaton.connector.stripe.StripeAccountRegistry;
 import io.github.kthoms.operaton.connector.stripe.StripeApiException;
 import io.github.kthoms.operaton.connector.stripe.StripeClient;
@@ -60,7 +61,7 @@ public enum StripeAction {
             f("captureMethod", Type.STRING, false),
             f("receiptEmail", Type.STRING, false),
             f("automaticPaymentMethods", Type.AUTOMATIC_PAYMENT_METHODS, false),
-            f("returnUrl", Type.STRING, false),
+            f("returnUrl", Type.REDIRECT_URL, false),
             f("offSession", Type.BOOLEAN, false),
             f("metadata", Type.OBJECT, false)),
     PAYMENT_INTENT_RETRIEVE("stripe-payment-intent-retrieve", "GET", "/v1/payment_intents/", "paymentIntentId", null),
@@ -89,8 +90,8 @@ public enum StripeAction {
             null,
             null,
             f("mode", Type.STRING, true),
-            f("successUrl", Type.STRING, false),
-            f("cancelUrl", Type.STRING, false),
+            f("successUrl", Type.REDIRECT_URL, false),
+            f("cancelUrl", Type.REDIRECT_URL, false),
             f("customer", Type.STRING, false),
             f("customerEmail", Type.STRING, false),
             f("clientReferenceId", Type.STRING, false),
@@ -116,7 +117,9 @@ public enum StripeAction {
         /** A currency code, sent in lower case as Stripe documents it. */
         CURRENCY,
         /** A boolean sent as {@code automatic_payment_methods[enabled]}. */
-        AUTOMATIC_PAYMENT_METHODS
+        AUTOMATIC_PAYMENT_METHODS,
+        /** A text naming a page the customer's browser is sent to; it must lie under an allowed redirect URL. */
+        REDIRECT_URL
     }
 
     private record Field(String name, Type type, boolean required) {}
@@ -191,7 +194,7 @@ public enum StripeAction {
         }
         for (Field field : fields) {
             Object value = raw.get(field.name());
-            if (field.type() == Type.STRING && value != null) {
+            if ((field.type() == Type.STRING || field.type() == Type.REDIRECT_URL) && value != null) {
                 longest = Math.max(longest, value.toString().length());
             }
         }
@@ -254,7 +257,14 @@ public enum StripeAction {
             }
         }
         Set<String> bpmnErrorOn = bpmnErrorOn(params);
-        StripeClient client = registry.account(params.string("account"));
+        String named = params.string("account");
+        StripeClient client = registry.account(named);
+        if (named != null && !client.config().getAllowedRoutingParameters().isEmpty()) {
+            // a parameter can be a process variable: a variable must not pick the account that allows routing
+            throw new StripeException(id + ": Stripe account '" + client.account() + "' allows money-routing"
+                    + " parameters and is therefore used only as the default account; leave parameter 'account' out"
+                    + " (an operator makes it the default-account)");
+        }
 
         String requestPath = path;
         if (idParameter != null) {
@@ -265,7 +275,7 @@ public enum StripeAction {
             }
             requestPath = path + URLEncoder.encode(resourceId, StandardCharsets.UTF_8);
         }
-        List<Map.Entry<String, String>> form = form(params);
+        List<Map.Entry<String, String>> form = form(params, client);
         if (!method.equals("POST") && params.string("idempotencyKey") != null) {
             throw new StripeException(id + ": parameter 'idempotencyKey' is only for writes; a read sends no key");
         }
@@ -283,7 +293,8 @@ public enum StripeAction {
         return result(reply, idempotencyKey);
     }
 
-    private List<Map.Entry<String, String>> form(StripeParams params) {
+    private List<Map.Entry<String, String>> form(StripeParams params, StripeClient client) {
+        StripeAccountConfig account = client.config();
         List<Map.Entry<String, String>> form = new ArrayList<>();
         if (validation != null) {
             validation.accept(params);
@@ -310,6 +321,13 @@ public enum StripeAction {
                     Boolean value = params.bool(field.name());
                     add(form, key, value == null ? null : value.toString());
                 }
+                case REDIRECT_URL -> {
+                    String value = params.string(field.name());
+                    if (value != null) {
+                        checkRedirect("parameter '" + field.name() + "'", value, account, client.account());
+                    }
+                    add(form, key, value);
+                }
                 case AUTOMATIC_PAYMENT_METHODS -> {
                     Boolean value = params.bool(field.name());
                     add(form, key + "[enabled]", value == null ? null : value.toString());
@@ -317,7 +335,13 @@ public enum StripeAction {
                 case OBJECT -> {
                     Object value = params.structure(field.name());
                     if (value != null) {
+                        int from = form.size();
                         FormEncoder.flatten(id, key, value, form);
+                        if (!field.name().equals("metadata")) {
+                            for (Map.Entry<String, String> entry : form.subList(from, form.size())) {
+                                checkRouting(entry, account, client.account());
+                            }
+                        }
                     }
                 }
             }
@@ -342,6 +366,7 @@ public enum StripeAction {
                 FormEncoder.flatten(id, text, value, more);
             });
             for (Map.Entry<String, String> entry : more) {
+                checkRouting(entry, account, client.account());
                 for (String named : given) {
                     if (overlaps(entry.getKey(), named)) {
                         throw new StripeException(id + ": 'parameters' sets '" + entry.getKey() + "', which overlaps '"
@@ -352,6 +377,55 @@ public enum StripeAction {
             form.addAll(more);
         }
         return form;
+    }
+
+    /**
+     * Refuses a {@code parameters} entry that sets a {@link StripeAccountConfig#ROUTING_PARAMETERS money-routing
+     * field} the account does not allow, at any nesting level ({@code transfer_data[destination]}, {@code
+     * payment_intent_data[transfer_data][destination]}) and in any letter case, and checks a {@link
+     * StripeAccountConfig#REDIRECT_PARAMETERS redirect field} against the allowed redirect URLs. The keys inside
+     * {@code metadata} are free-form names of the caller and are not read as Stripe fields. The messages name the
+     * field, never its value.
+     */
+    private void checkRouting(Map.Entry<String, String> entry, StripeAccountConfig account, String accountName) {
+        boolean allowedSubtree = false;
+        for (String segment : segments(entry.getKey())) {
+            String name = segment.strip().toLowerCase(Locale.ROOT);
+            if (name.equals("metadata")) {
+                return;
+            }
+            // the parts of a routing field the account allows are allowed with it (transfer_data[destination])
+            if (!allowedSubtree && StripeAccountConfig.ROUTING_PARAMETERS.contains(name)) {
+                if (!account.getAllowedRoutingParameters().contains(name)) {
+                    throw new StripeException(id + ": 'parameters' sets '" + entry.getKey() + "', which routes money"
+                            + " to or from another account ('" + name + "'); Stripe account '" + accountName + "' does"
+                            + " not allow it (an operator lists it in the account setting allowed-routing-parameters)");
+                }
+                allowedSubtree = true;
+            }
+            if (StripeAccountConfig.REDIRECT_PARAMETERS.contains(name)) {
+                checkRedirect("'parameters' entry '" + entry.getKey() + "'", entry.getValue(), account, accountName);
+            }
+        }
+    }
+
+    private void checkRedirect(String what, String url, StripeAccountConfig account, String accountName) {
+        if (!RedirectUrls.isAllowed(url, account.getAllowedRedirectUrls())) {
+            throw new StripeException(id + ": " + what + " is not an https URL under one of the allowed redirect URLs"
+                    + " of Stripe account '" + accountName + "' (an operator lists them in the account setting"
+                    + " allowed-redirect-urls; user info, encoded hosts and dot segments are refused)");
+        }
+    }
+
+    /** The names in a form key: {@code transfer_data}, {@code destination} for {@code transfer_data[destination]}. */
+    private static List<String> segments(String key) {
+        List<String> names = new ArrayList<>();
+        for (String part : key.split("[\\[\\]]")) {
+            if (!part.isEmpty()) {
+                names.add(part);
+            }
+        }
+        return names;
     }
 
     /**

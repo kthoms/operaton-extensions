@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.kthoms.operaton.connector.azureservicebus.AzureConnectionRegistry;
 import io.github.kthoms.operaton.connector.azureservicebus.AzureServiceBusConnectorPlugin;
+import io.github.kthoms.operaton.connector.azureservicebus.AzureServiceBusException;
 import io.github.kthoms.operaton.connector.azureservicebus.delegate.ServiceBusSendDelegate;
 import io.github.kthoms.operaton.connector.azureservicebus.inbound.InboundAction;
 import io.github.kthoms.operaton.connector.azureservicebus.inbound.InboundSubscription;
@@ -184,9 +185,67 @@ class AzureServiceBusConnectorAutoConfigurationTest {
                         P + "connections.main.connection-string=" + CONNECTION_STRING,
                         P + "connections.main.emulator=true",
                         P + "connections.main.send-timeout=0s")
+                .run(
+                        context -> assertThat(context.getStartupFailure())
+                                .hasRootCauseMessage(
+                                        "Azure Service Bus connection 'main': send-timeout must be between PT1S and PT10M, was PT0S"));
+    }
+
+    @Test
+    void anOverTheBoundSettingStopsTheApplicationAtStartup() {
+        runner.withPropertyValues(
+                        P + "connections.main.connection-string=" + CONNECTION_STRING,
+                        P + "connections.main.emulator=true",
+                        P + "connections.main.send-timeout=11m")
+                .run(
+                        context -> assertThat(context.getStartupFailure())
+                                .hasRootCauseMessage(
+                                        "Azure Service Bus connection 'main': send-timeout must be between PT1S and PT10M, was PT11M"));
+    }
+
+    @Test
+    void aRetryDelayOfSendTimeoutOrMoreStopsTheApplicationAtStartup() {
+        runner.withPropertyValues(
+                        P + "connections.main.connection-string=" + CONNECTION_STRING,
+                        P + "connections.main.emulator=true",
+                        P + "connections.main.send-timeout=5s",
+                        P + "connections.main.retry-delay=5s")
                 .run(context -> assertThat(context.getStartupFailure())
-                        .hasRootCauseMessage(
-                                "Azure Service Bus connection 'main': send-timeout must be at least PT1S, was PT0S"));
+                        .rootCause()
+                        .hasMessageContaining("retry-delay must be positive and less than send-timeout")
+                        .hasMessageContaining("was PT5S"));
+    }
+
+    @Test
+    void aShutdownTimeoutOutsideItsBoundsStopsTheApplicationAtStartup() {
+        for (String bad : new String[] {"11m", "0s", "600001ms", "9223372036854775807s", "-5s", "500us"}) {
+            runner.withPropertyValues(
+                            P + "connections.main.connection-string=" + CONNECTION_STRING,
+                            P + "connections.main.emulator=true",
+                            P + "consumer.shutdown-timeout=" + bad)
+                    .run(
+                            context -> assertThat(context.getStartupFailure())
+                                    .as("shutdown-timeout=" + bad)
+                                    .rootCause()
+                                    .isInstanceOf(AzureServiceBusException.class)
+                                    .hasMessageContaining(
+                                            "operaton.extensions.connector.azure-service-bus.consumer.shutdown-timeout must be between"));
+        }
+    }
+
+    @Test
+    void anOverTheBoundSubscriptionSettingStopsTheApplicationAtStartup() {
+        runner.withPropertyValues(
+                        P + "connections.main.connection-string=" + CONNECTION_STRING,
+                        P + "connections.main.emulator=true",
+                        P + "subscriptions[0].name=orders",
+                        P + "subscriptions[0].queue=order-placed",
+                        P + "subscriptions[0].action=start-process",
+                        P + "subscriptions[0].process-definition-key=order-process",
+                        P + "subscriptions[0].prefetch-count=8001")
+                .run(context -> assertThat(context.getStartupFailure())
+                        .rootCause()
+                        .hasMessageContaining("prefetch-count must be between 0 and 8000, was 8001"));
     }
 
     @Test

@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
 <definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:operaton="http://operaton.org/schema/1.0/dmn"
              id="token-echo-definitions" name="Token echo" namespace="http://operaton.org/extensions/secrets-provider/test">
   <decision id="token-echo" name="Token echo" operaton:historyTimeToLive="P1D">

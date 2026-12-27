@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd">
+
+  <!-- The n8n configuration points at a WireMock server; TestN8nConfig builds it from the port that AbstractEngineTest publishes -->
+  <bean id="processEngineConfiguration" class="org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration">
+    <property name="jdbcUrl" value="jdbc:h2:mem:operaton;DB_CLOSE_DELAY=1000" />
+    <property name="databaseSchemaUpdate" value="true" />
+    <property name="jobExecutorActivate" value="false" />
+    <property name="history" value="full" />
+    <property name="processEnginePlugins">
+      <list>
+        <bean class="org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin"/>
+        <bean class="org.operaton.spin.plugin.impl.SpinProcessEnginePlugin"/>
+        <bean class="io.github.kthoms.operaton.connector.n8n.N8nPlugin">
+          <property name="config">
+            <bean class="io.github.kthoms.operaton.connector.n8n.TestN8nConfig" factory-method="config"/>
+          </property>
+        </bean>
+      </list>
+    </property>
+  </bean>
+</beans>

@@ -1,4 +1,7 @@
 #!/bin/bash
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Runs inside LocalStack once DynamoDB is ready: creates the shipment-tracking table, then signals readiness.
 set -euo pipefail
 awslocal dynamodb create-table \

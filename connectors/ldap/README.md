@@ -98,7 +98,7 @@ operaton:
           default:
             url: ldaps://ldap.example.org
             bind-dn: cn=svc-operaton,ou=services,dc=example,dc=org
-            bind-password: ${LDAP_PASSWORD}
+            bind-password: ${LDAP_PASSWORD:}
             base-dn: dc=example,dc=org
 ```
 

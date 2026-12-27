@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/operaton
@@ -28,3 +31,8 @@ operaton:
               traceparent: "header:traceparent?"
             on-poison: dead-letter
             dead-letter-topic: order-placed.dlt
+
+# The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
+# Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

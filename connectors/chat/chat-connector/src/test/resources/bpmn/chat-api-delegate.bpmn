@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_chat-api-delegate" targetNamespace="http://operaton.org/extensions/chat/test">
   <!-- A post with a 10 character text through the Slack or Mattermost API: the assumed answer bound is 1024 + 6 x 10 -->
   <bpmn:process id="chat-api-delegate" isExecutable="true" operaton:historyTimeToLive="P1D">

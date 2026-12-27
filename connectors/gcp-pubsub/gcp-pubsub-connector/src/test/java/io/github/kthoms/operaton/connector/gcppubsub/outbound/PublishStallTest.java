@@ -38,7 +38,7 @@ class PublishStallTest {
     static ProcessEngineExtension engine =
             ProcessEngineExtension.builder().closeEngineAfterAllTests().build();
 
-    /** Publishes through the real publisher, except the message with the body {@code stuck}, which never completes. */
+    /** Publishes through the real publisher the way the connector does ({@code publishAtOnce}), except the message with the body {@code stuck}, which never completes. */
     private static final class StuckOnce implements MessageSender.PublishCall {
         final SettableApiFuture<String> never = SettableApiFuture.create();
         final List<Publisher> used = new CopyOnWriteArrayList<>();
@@ -46,7 +46,9 @@ class PublishStallTest {
         @Override
         public com.google.api.core.ApiFuture<String> publish(Publisher publisher, PubsubMessage message) {
             used.add(publisher);
-            return message.getData().toStringUtf8().equals("stuck") ? never : publisher.publish(message);
+            return message.getData().toStringUtf8().equals("stuck")
+                    ? never
+                    : MessageSender.publishAtOnce(publisher, message);
         }
     }
 

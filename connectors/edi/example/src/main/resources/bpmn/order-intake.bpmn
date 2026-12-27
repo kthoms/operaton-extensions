@@ -1,0 +1,214 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_order_intake" targetNamespace="http://operaton.org/extensions/edi-example">
+  <bpmn:process id="order-intake" name="Order intake" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="start" name="Order received">
+      <bpmn:outgoing>f1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="receiveOrder"/>
+    <bpmn:serviceTask id="receiveOrder" name="Receive order" operaton:delegateExpression="${receiveOrder}">
+      <bpmn:incoming>f1</bpmn:incoming>
+      <bpmn:outgoing>f2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f2" sourceRef="receiveOrder" targetRef="checkOrder"/>
+    <bpmn:serviceTask id="checkOrder" name="Check order is EDIFACT">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">VALIDATE</operaton:inputParameter>
+            <operaton:inputParameter name="documentVariable">order</operaton:inputParameter>
+            <operaton:inputParameter name="failOnInvalid">true</operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorCode">ORDER_UNREADABLE</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>edi</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f2</bpmn:incoming>
+      <bpmn:outgoing>f11</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f11" sourceRef="checkOrder" targetRef="acknowledge"/>
+    <bpmn:serviceTask id="acknowledge" name="Acknowledge order (CONTRL)">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">ACKNOWLEDGE</operaton:inputParameter>
+            <operaton:inputParameter name="documentVariable">order</operaton:inputParameter>
+            <operaton:inputParameter name="schema">${schema}</operaton:inputParameter>
+            <operaton:inputParameter name="controlNumber">${acknowledgementNumber}</operaton:inputParameter>
+            <operaton:inputParameter name="fileName">contrl.edi</operaton:inputParameter>
+            <operaton:inputParameter name="resultVariable">acknowledgement</operaton:inputParameter>
+            <operaton:outputParameter name="accepted">${accepted}</operaton:outputParameter>
+            <operaton:outputParameter name="acknowledgementType">${acknowledgementType}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>edi</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f11</bpmn:incoming>
+      <bpmn:outgoing>f3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="unreadableBoundary" name="Not readable" attachedToRef="checkOrder">
+      <bpmn:outgoing>f10</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="unreadable_def" errorRef="Error_unreadable"/>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="f3" sourceRef="acknowledge" targetRef="accepted"/>
+    <bpmn:exclusiveGateway id="accepted" name="Order accepted?" default="f9">
+      <bpmn:incoming>f3</bpmn:incoming>
+      <bpmn:outgoing>f4</bpmn:outgoing>
+      <bpmn:outgoing>f9</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="f4" name="yes" sourceRef="accepted" targetRef="parseOrder">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${accepted}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f9" name="no" sourceRef="accepted" targetRef="orderRejected"/>
+    <bpmn:serviceTask id="parseOrder" name="Read order">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">PARSE</operaton:inputParameter>
+            <operaton:inputParameter name="documentVariable">order</operaton:inputParameter>
+            <operaton:inputParameter name="schema">${schema}</operaton:inputParameter>
+            <operaton:outputParameter name="orderInterchange">${interchange}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>edi</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f4</bpmn:incoming>
+      <bpmn:outgoing>f5</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f5" sourceRef="parseOrder" targetRef="buildResponse"/>
+    <bpmn:serviceTask id="buildResponse" name="Build ORDRSP" operaton:delegateExpression="${buildResponse}">
+      <bpmn:incoming>f5</bpmn:incoming>
+      <bpmn:outgoing>f6</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f6" sourceRef="buildResponse" targetRef="writeResponse"/>
+    <bpmn:serviceTask id="writeResponse" name="Write ORDRSP">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">WRITE</operaton:inputParameter>
+            <operaton:inputParameter name="interchange">${response}</operaton:inputParameter>
+            <operaton:inputParameter name="encoding">ISO-8859-1</operaton:inputParameter>
+            <operaton:inputParameter name="fileName">ordrsp.edi</operaton:inputParameter>
+            <operaton:inputParameter name="resultVariable">orderResponse</operaton:inputParameter>
+            <operaton:outputParameter name="responseSegments">${segmentCount}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>edi</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f6</bpmn:incoming>
+      <bpmn:outgoing>f7</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f7" sourceRef="writeResponse" targetRef="sendResponse"/>
+    <bpmn:userTask id="sendResponse" name="Send ORDRSP to the buyer" operaton:candidateGroups="sales">
+      <bpmn:incoming>f7</bpmn:incoming>
+      <bpmn:outgoing>f8</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="f8" sourceRef="sendResponse" targetRef="responseSent"/>
+    <bpmn:endEvent id="responseSent" name="Order confirmed">
+      <bpmn:incoming>f8</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="orderRejected" name="Order rejected (CONTRL sent)">
+      <bpmn:incoming>f9</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="orderUnreadable" name="Order unreadable">
+      <bpmn:incoming>f10</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="f10" sourceRef="unreadableBoundary" targetRef="orderUnreadable"/>
+  </bpmn:process>
+  <bpmn:error id="Error_unreadable" name="Order unreadable" errorCode="ORDER_UNREADABLE"/>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="order-intake">
+      <bpmndi:BPMNShape id="start_di" bpmnElement="start">
+        <dc:Bounds x="152" y="182" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="receiveOrder_di" bpmnElement="receiveOrder">
+        <dc:Bounds x="240" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="checkOrder_di" bpmnElement="checkOrder">
+        <dc:Bounds x="390" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="acknowledge_di" bpmnElement="acknowledge">
+        <dc:Bounds x="540" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="accepted_di" bpmnElement="accepted" isMarkerVisible="true">
+        <dc:Bounds x="695" y="175" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="parseOrder_di" bpmnElement="parseOrder">
+        <dc:Bounds x="800" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="buildResponse_di" bpmnElement="buildResponse">
+        <dc:Bounds x="950" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="writeResponse_di" bpmnElement="writeResponse">
+        <dc:Bounds x="1100" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sendResponse_di" bpmnElement="sendResponse">
+        <dc:Bounds x="1250" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="responseSent_di" bpmnElement="responseSent">
+        <dc:Bounds x="1402" y="182" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="unreadableBoundary_di" bpmnElement="unreadableBoundary">
+        <dc:Bounds x="422" y="222" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="orderUnreadable_di" bpmnElement="orderUnreadable">
+        <dc:Bounds x="422" y="340" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="orderRejected_di" bpmnElement="orderRejected">
+        <dc:Bounds x="702" y="340" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1">
+        <di:waypoint x="188" y="200"/>
+        <di:waypoint x="240" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2">
+        <di:waypoint x="340" y="200"/>
+        <di:waypoint x="390" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f11_di" bpmnElement="f11">
+        <di:waypoint x="490" y="200"/>
+        <di:waypoint x="540" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3">
+        <di:waypoint x="640" y="200"/>
+        <di:waypoint x="695" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f4_di" bpmnElement="f4">
+        <di:waypoint x="745" y="200"/>
+        <di:waypoint x="800" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f5_di" bpmnElement="f5">
+        <di:waypoint x="900" y="200"/>
+        <di:waypoint x="950" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f6_di" bpmnElement="f6">
+        <di:waypoint x="1050" y="200"/>
+        <di:waypoint x="1100" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f7_di" bpmnElement="f7">
+        <di:waypoint x="1200" y="200"/>
+        <di:waypoint x="1250" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f8_di" bpmnElement="f8">
+        <di:waypoint x="1350" y="200"/>
+        <di:waypoint x="1402" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f9_di" bpmnElement="f9">
+        <di:waypoint x="720" y="225"/>
+        <di:waypoint x="720" y="340"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f10_di" bpmnElement="f10">
+        <di:waypoint x="440" y="258"/>
+        <di:waypoint x="440" y="340"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

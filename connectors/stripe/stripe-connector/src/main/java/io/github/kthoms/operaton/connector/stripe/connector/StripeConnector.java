@@ -6,7 +6,6 @@ package io.github.kthoms.operaton.connector.stripe.connector;
 
 import io.github.kthoms.operaton.connector.stripe.StripeAccountRegistry;
 import io.github.kthoms.operaton.connector.stripe.StripeException;
-import io.github.kthoms.operaton.connector.stripe.internal.CallContext;
 import io.github.kthoms.operaton.connector.stripe.internal.StripeAction;
 import java.util.Map;
 import java.util.Set;
@@ -37,12 +36,13 @@ public final class StripeConnector extends AbstractConnector<StripeRequest, Stri
                 new AbstractRequestInvocation<>(this, request, requestInterceptors) {
                     @Override
                     public Object invokeTarget() {
+                        StripeAccountRegistry registry = StripeAccountRegistry.current();
                         return action.execute(
-                                StripeAccountRegistry.current(),
+                                registry,
                                 request.getRequestParameters(),
                                 true,
                                 Set.of(),
-                                CallContext.fromEngine());
+                                registry.callContextFromEngine());
                     }
                 };
         try {

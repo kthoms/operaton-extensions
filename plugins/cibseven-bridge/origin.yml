@@ -1,0 +1,9 @@
+# Upstream source of this port; read by tools/backport/backport_check.py.
+# See docs/conventions/licensing-and-attribution.md#ports-and-direct-copies.
+repo: cibseven/cibseven
+path: engine
+license: Apache-2.0
+track: releases
+ported: v2.2.0
+reviewed: v2.2.0
+archived: false

@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 io.github.kthoms.operaton.connector.github.connector.IssueCreateConnectorProvider
 io.github.kthoms.operaton.connector.github.connector.IssueUpdateConnectorProvider
 io.github.kthoms.operaton.connector.github.connector.IssueCloseConnectorProvider

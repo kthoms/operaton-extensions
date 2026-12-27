@@ -1,0 +1,18 @@
+{
+  "request": {
+    "method": "POST",
+    "urlPath": "/api/v2/token/new/"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "access": "demo-access-token",
+      "access_expires": 86400,
+      "refresh": "demo-refresh-token",
+      "refresh_expires": 2592000
+    }
+  }
+}

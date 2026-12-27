@@ -1,0 +1,31 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      aws-eventbridge:
+        # LocalStack from compose.yaml with its throwaway credentials; for AWS omit endpoint, access-key and secret-key
+        # (default credentials chain) and set the region
+        endpoint: http://localhost:4566
+        region: us-east-1
+        access-key: test
+        secret-key: test
+        # the bus of a call that names none; the process names `orders` itself
+        default-event-bus: orders
+
+# The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
+# Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

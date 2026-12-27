@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Local services for running the example: docker compose -f example/compose.yaml up -d --wait
 # PostgreSQL on 5432 and WireMock as a fake Telegram Bot API on http://localhost:8089
 # (the requests the process made: http://localhost:8089/__admin/requests). The fake never delivers an update, so

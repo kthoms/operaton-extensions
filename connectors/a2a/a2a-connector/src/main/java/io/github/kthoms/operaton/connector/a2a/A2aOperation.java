@@ -7,6 +7,7 @@ package io.github.kthoms.operaton.connector.a2a;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import io.github.kthoms.operaton.connector.a2a.internal.JobMessageKey;
 import io.github.kthoms.operaton.connector.a2a.internal.Json;
 import io.github.kthoms.operaton.connector.a2a.internal.LongText;
 import java.nio.charset.StandardCharsets;
@@ -23,6 +24,8 @@ import org.operaton.bpm.engine.delegate.BpmnError;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.impl.context.Context;
+import org.operaton.bpm.engine.impl.interceptor.CommandContext;
+import org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity;
 import org.operaton.bpm.engine.impl.persistence.entity.JobEntity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -172,7 +175,7 @@ public enum A2aOperation {
         if (endpoint.tenant() != null) {
             params.put("tenant", endpoint.tenant());
         }
-        params.set("message", message(inputs, execution));
+        params.set("message", message(inputs, execution, service));
         ObjectNode configuration = params.putObject("configuration");
         configuration.put("returnImmediately", true);
         List<String> modes = stringList(inputs.get(ACCEPTED_OUTPUT_MODES), ACCEPTED_OUTPUT_MODES);
@@ -321,9 +324,9 @@ public enum A2aOperation {
 
     // ---------------------------------------------------------------- building the message
 
-    private static ObjectNode message(Map<String, Object> inputs, DelegateExecution execution) {
+    private static ObjectNode message(Map<String, Object> inputs, DelegateExecution execution, A2aService service) {
         ObjectNode message = Json.MAPPER.createObjectNode();
-        message.put("messageId", messageId(inputs, execution));
+        message.put("messageId", messageId(inputs, execution, service));
         message.put("role", ROLE_USER);
         ArrayNode parts = message.putArray("parts");
         String text = string(inputs, MESSAGE);
@@ -367,33 +370,46 @@ public enum A2aOperation {
     /**
      * The messageId: the input, else a name-based UUID that is stable across the retries of one job.
      *
-     * <p>Inside a job (an {@code asyncBefore} task, a retry after an incident) the key is the job id plus the
-     * activity id: the job keeps its id when it is retried, so an agent that deduplicates by messageId does
-     * not start a second task, and a new visit of the activity (a loop) is a new job and gets a new id. The
-     * activity instance id cannot serve there, because it is generated inside the job's transaction, which
-     * rolls back on a failure. Outside a job (the call runs in the caller's transaction) the key is the
-     * activity instance, so each execution of the task sends a new id.
+     * <p>Inside a job (an {@code asyncBefore} task, a retry after an incident) the UUID is named from the job id and
+     * the place of the send in the process ({@link JobMessageKey}): the activity and the number of its send in this
+     * run of the job (the first one keeps the id of 0.2.0), or, in an instance a signal or message thrown in the job
+     * continues, its root process instance and the path to the send.
+     * The job keeps its id when it is retried and runs the same steps again, so an agent that deduplicates by
+     * messageId does not start a second task; every send within one run (a loop back to the task, the items of a
+     * multi-instance activity, the children of a call activity, the instances a signal continues) gets its own id.
+     * The activity instance id cannot serve there, because it is generated inside the job's transaction, which
+     * rolls back on a failure. Outside a job (the call runs in the caller's transaction) the key is the activity
+     * instance, so each execution of the task sends a new id.
      */
-    private static String messageId(Map<String, Object> inputs, DelegateExecution execution) {
+    private static String messageId(Map<String, Object> inputs, DelegateExecution execution, A2aService service) {
         String given = string(inputs, MESSAGE_ID);
         if (given != null) {
             return given;
         }
         if (execution != null) {
-            String key = null;
-            // a DelegateExecution exists only inside an engine command, so there is always a command context
-            JobEntity job = Context.getCommandContext().getCurrentJob();
-            if (job != null) {
-                key = "job:" + job.getId() + ":" + execution.getCurrentActivityId();
-            } else if (execution.getActivityInstanceId() != null) {
-                key = execution.getProcessInstanceId() + ":" + execution.getActivityInstanceId();
-            }
-            if (key != null) {
-                return UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8))
-                        .toString();
-            }
+            return derivedMessageId(execution, service);
         }
         return UUID.randomUUID().toString();
+    }
+
+    /** The default messageId of a send by {@code execution} (see {@link #messageId}); visible for the key tests. */
+    static String derivedMessageId(DelegateExecution execution, A2aService service) {
+        String key;
+        // a DelegateExecution exists only inside an engine command, so there is always a command context
+        CommandContext commandContext = Context.getCommandContext();
+        JobEntity job = commandContext.getCurrentJob();
+        if (job != null) {
+            if (!(execution instanceof ExecutionEntity entity)) {
+                throw new A2aException("Cannot derive a messageId from an execution of type "
+                        + execution.getClass().getName() + "; set the input messageId");
+            }
+            key = JobMessageKey.derive(entity, job, commandContext, service.messagePasses());
+        } else if (execution.getActivityInstanceId() != null) {
+            key = execution.getProcessInstanceId() + ":" + execution.getActivityInstanceId();
+        } else {
+            return UUID.randomUUID().toString();
+        }
+        return UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8)).toString();
     }
 
     private static ObjectNode part(Object item) {

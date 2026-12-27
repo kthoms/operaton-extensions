@@ -11,6 +11,7 @@ import java.util.Set;
 import org.operaton.bpm.engine.impl.cfg.CompositeProcessEnginePlugin;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin;
+import org.operaton.bpm.engine.impl.context.BpmnExecutionContext;
 import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity;
 
@@ -133,7 +134,9 @@ public final class PagerDutyRegistry {
     /** The process instance id of the current execution, or {@code null} outside a process instance. */
     private static String processInstanceId() {
         try {
-            ExecutionEntity execution = Context.getBpmnExecutionContext().getExecution();
+            // 2.0 and 2.1 return no execution context outside an activity; 2.2 throws (below)
+            BpmnExecutionContext context = Context.getBpmnExecutionContext();
+            ExecutionEntity execution = context == null ? null : context.getExecution();
             return execution == null ? null : execution.getProcessInstanceId();
         } catch (IllegalStateException e) {
             // no command context: the client reports the missing dedup key as a parameter error

@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 io.github.kthoms.operaton.connector.elasticsearch.connect.ElasticsearchConnectorProviders$Index
 io.github.kthoms.operaton.connector.elasticsearch.connect.ElasticsearchConnectorProviders$Get
 io.github.kthoms.operaton.connector.elasticsearch.connect.ElasticsearchConnectorProviders$Update

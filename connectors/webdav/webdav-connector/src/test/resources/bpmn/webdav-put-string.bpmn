@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_webdav-put-string" targetNamespace="http://operaton.org/extensions/webdav/test">
+  <bpmn:process id="webdav-put-string" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="put" name="put">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="path">${dir}/note.txt</operaton:inputParameter>
+            <operaton:inputParameter name="content">${text}</operaton:inputParameter>
+            <operaton:inputParameter name="createParents">true</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>webdav-put</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="put"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="put" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

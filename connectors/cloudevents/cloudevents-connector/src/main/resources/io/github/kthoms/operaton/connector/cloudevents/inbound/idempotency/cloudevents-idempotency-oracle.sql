@@ -1,3 +1,6 @@
+-- Copyright 2026 the Operaton Extensions contributors
+-- SPDX-License-Identifier: Apache-2.0
+
 -- Idempotency keys of the Operaton CloudEvents connector, Oracle. See cloudevents-idempotency.sql.
 CREATE TABLE OPERATON_CLOUDEVENTS_IDEMPOTENCY (
   ROUTE_ VARCHAR2(64) NOT NULL,

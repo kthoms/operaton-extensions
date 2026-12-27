@@ -1,0 +1,35 @@
+Operaton FTP connector
+Copyright 2026 the Operaton Extensions contributors
+
+Licensed under the Apache License, Version 2.0.
+
+This extension contains code ported from CIB seven connect/ai-agent
+https://github.com/cibseven/cibseven/tree/main/connect/ai-agent
+Apache License 2.0, Copyright CIB software GmbH and/or licensed to CIB software GmbH
+The upstream LICENSE at v3.0.0 has no copyright line. The NOTICE file of that project (root NOTICE at v3.0.0),
+reproduced as Apache License 2.0 section 4(d) requires:
+
+    Camunda
+    Copyright 2013-2025 Camunda Services GmbH
+
+    This product includes software developed by The Apache Software
+    Foundation (http://www.apache.org/).
+
+    This product includes software developed by Odysseus Software GmbH
+    (http://www.odysseus.de/).
+
+    This product includes software developed by Quartz
+    (http://www.quartz-scheduler.org/)
+
+Source: https://github.com/cibseven/cibseven/blob/v3.0.0/NOTICE
+
+Ported files (original header kept, "Ported from" line added):
+- ftp-connector/src/main/java/io/github/kthoms/operaton/connector/ftp/internal/LongText.java
+  (from AgentResponseImpl via connectors/ai-llm internal/LongText.java: texts over the string-variable-limit
+  stored as JSON object values)
+
+Third-party libraries (used as dependencies, not copied)
+- Apache Commons Net (FTP and FTPS client): Apache License 2.0, The Apache Software Foundation
+- Apache MINA FtpServer (embedded test server, test scope only, not shipped): Apache License 2.0, The Apache Software Foundation
+- Testcontainers (test scope only, not shipped): MIT License, Testcontainers contributors
+- vsftpd 3.0.5 in the container image garethflowers/ftp-server:0.10.0 (a server for the integration tests and the example, started as a container, not shipped and not linked): GNU General Public License v2 (vsftpd), Alpine Linux base image; the connector does not contain or link any of it

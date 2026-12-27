@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_row4" targetNamespace="http://operaton.org/extensions/open-banking/test/key">
+  <!-- row 4: a called process with a parallel multi-instance task (3 items), called twice -->
+  <bpmn:process id="key-called-twice" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:task id="begin" operaton:asyncBefore="true"/>
+    <bpmn:callActivity id="callFirst" calledElement="key-mi-child"/>
+    <bpmn:callActivity id="callSecond" calledElement="key-mi-child"/>
+    <bpmn:serviceTask id="fail" operaton:class="io.github.kthoms.operaton.connector.openbanking.KeyRecorder$Failer"/>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="begin"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="begin" targetRef="callFirst"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="callFirst" targetRef="callSecond"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="callSecond" targetRef="fail"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="fail" targetRef="end"/>
+  </bpmn:process>
+  <bpmn:process id="key-mi-child" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="childStart"/>
+    <bpmn:serviceTask id="record" operaton:class="io.github.kthoms.operaton.connector.openbanking.KeyRecorder">
+      <bpmn:multiInstanceLoopCharacteristics><bpmn:loopCardinality>3</bpmn:loopCardinality></bpmn:multiInstanceLoopCharacteristics>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="childEnd"/>
+    <bpmn:sequenceFlow id="c1" sourceRef="childStart" targetRef="record"/>
+    <bpmn:sequenceFlow id="c2" sourceRef="record" targetRef="childEnd"/>
+  </bpmn:process>
+</bpmn:definitions>

@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 id: java-rest
 kind: client-sdk
 title: "Java REST API Client"

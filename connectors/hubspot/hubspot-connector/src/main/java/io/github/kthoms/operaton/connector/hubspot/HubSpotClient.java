@@ -626,6 +626,10 @@ public final class HubSpotClient {
             return value.toString();
         }
         if (value instanceof BigDecimal decimal) {
+            if (!Json.withinExpansion(decimal)) {
+                throw new HubSpotException(params.operation() + ": a filter '" + key
+                        + "' is a number whose exponent expands to more than 1000 digits, the limit");
+            }
             return decimal.toPlainString();
         }
         if (value instanceof Double d && (d.isNaN() || d.isInfinite())

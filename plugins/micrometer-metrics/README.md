@@ -167,7 +167,7 @@ Design notes and decisions (best guesses, made without asking):
 - Engine-specific `engine` tag instead of a per-meter registration of the engine name in the meter name.
 - Known limitations: counters reset when the node restarts; no tenant tag (tenants would multiply cardinality); the plugin removes
   its meters on `close()` or within one poll interval after the engine is closed, but not for engines that were never registered
-  in `ProcessEngines`; verified with Operaton 2.0.0, 2.1.6 and 2.2.2 only (1.x not tried).
+  in `ProcessEngines`; verified with Operaton 2.0.0, 2.1.6 and 2.2.3 only (1.x not tried).
 
 ## Internal API
 

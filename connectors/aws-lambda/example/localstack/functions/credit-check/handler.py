@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 """Credit check of the order example: approves orders up to the customer's limit, raises CreditRejected above it.
 
 An unknown customer is not handled on purpose: the KeyError is a bug in the function, and the process must show it

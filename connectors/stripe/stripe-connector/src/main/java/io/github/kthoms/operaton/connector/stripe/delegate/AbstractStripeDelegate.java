@@ -6,7 +6,6 @@ package io.github.kthoms.operaton.connector.stripe.delegate;
 
 import io.github.kthoms.operaton.connector.stripe.StripeAccountRegistry;
 import io.github.kthoms.operaton.connector.stripe.StripeException;
-import io.github.kthoms.operaton.connector.stripe.internal.CallContext;
 import io.github.kthoms.operaton.connector.stripe.internal.StripeAction;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -86,7 +85,7 @@ public abstract class AbstractStripeDelegate implements JavaDelegate {
             }
         }
         Map<String, Object> result =
-                action.execute(accounts, parameters, true, DELEGATE_ONLY, CallContext.of(execution));
+                action.execute(accounts, parameters, true, DELEGATE_ONLY, accounts.callContext(execution));
         writeResults(execution, parameters, result, limit, configuration);
     }
 

@@ -22,6 +22,18 @@ public class AzureConnectionConfig {
     /** The shortest send timeout. */
     public static final Duration MIN_SEND_TIMEOUT = Duration.ofSeconds(1);
 
+    /**
+     * The longest send timeout. The SDK sets no maximum (it is the AMQP try timeout); this is an operational ceiling: a
+     * send runs on a job executor thread, and a send that may block it for longer than this is a misconfiguration.
+     */
+    public static final Duration MAX_SEND_TIMEOUT = Duration.ofMinutes(10);
+
+    /**
+     * The longest startup timeout; an operational ceiling: the startup check holds the application start this long at
+     * most per inbound queue or subscription.
+     */
+    public static final Duration MAX_STARTUP_TIMEOUT = Duration.ofMinutes(10);
+
     /** The default of {@link #getMaxBodyBytes()}: a Standard tier message may be 256 KB including its headers. */
     public static final int DEFAULT_MAX_BODY_BYTES = 230_000;
 
@@ -80,7 +92,7 @@ public class AzureConnectionConfig {
     }
 
     /**
-     * The longest a send may take, retries included; the call fails after that. At least 1 second, default 30 seconds.
+     * The longest a send may take, retries included; the call fails after that. 1 second to 10 minutes, default 30 seconds.
      */
     public Duration getSendTimeout() {
         return sendTimeout;
@@ -99,7 +111,8 @@ public class AzureConnectionConfig {
         this.maxRetries = maxRetries;
     }
 
-    /** The delay before the first retry; it grows exponentially. Default 800 ms. */
+    /** The delay before the first retry; it grows exponentially. Positive and less than {@code send-timeout}
+     * (the client clamps the delay to it, so a delay of that size would mean no retry), default 800 ms. */
     public Duration getRetryDelay() {
         return retryDelay;
     }
@@ -123,7 +136,7 @@ public class AzureConnectionConfig {
 
     /**
      * The longest checking an inbound queue or subscription at startup may take (a namespace that does not answer
-     * fails the start after that). At least 1 second, default 60 seconds.
+     * fails the start after that). 1 second to 10 minutes, default 60 seconds.
      */
     public Duration getStartupTimeout() {
         return startupTimeout;
@@ -191,19 +204,29 @@ public class AzureConnectionConfig {
         if (transport == null) {
             throw new AzureServiceBusException(where + "transport must not be null");
         }
-        if (sendTimeout == null || sendTimeout.compareTo(MIN_SEND_TIMEOUT) < 0) {
-            throw new AzureServiceBusException(
-                    where + "send-timeout must be at least " + MIN_SEND_TIMEOUT + ", was " + sendTimeout);
+        if (sendTimeout == null
+                || sendTimeout.compareTo(MIN_SEND_TIMEOUT) < 0
+                || sendTimeout.compareTo(MAX_SEND_TIMEOUT) > 0) {
+            throw new AzureServiceBusException(where + "send-timeout must be between " + MIN_SEND_TIMEOUT + " and "
+                    + MAX_SEND_TIMEOUT + ", was " + sendTimeout);
         }
         if (maxRetries < 0 || maxRetries > 10) {
             throw new AzureServiceBusException(where + "max-retries must be between 0 and 10, was " + maxRetries);
         }
-        if (retryDelay == null || retryDelay.isNegative() || retryDelay.isZero()) {
-            throw new AzureServiceBusException(where + "retry-delay must be positive, was " + retryDelay);
+        if (retryDelay == null
+                || retryDelay.isNegative()
+                || retryDelay.isZero()
+                || retryDelay.compareTo(sendTimeout) >= 0) {
+            // the client clamps every delay to send-timeout and the whole send is cut off after it, so a delay of
+            // send-timeout or more would mean no retry at all (send-timeout is at most 10 minutes, checked above)
+            throw new AzureServiceBusException(where + "retry-delay must be positive and less than send-timeout ("
+                    + sendTimeout + "), was " + retryDelay);
         }
-        if (startupTimeout == null || startupTimeout.compareTo(MIN_SEND_TIMEOUT) < 0) {
-            throw new AzureServiceBusException(
-                    where + "startup-timeout must be at least " + MIN_SEND_TIMEOUT + ", was " + startupTimeout);
+        if (startupTimeout == null
+                || startupTimeout.compareTo(MIN_SEND_TIMEOUT) < 0
+                || startupTimeout.compareTo(MAX_STARTUP_TIMEOUT) > 0) {
+            throw new AzureServiceBusException(where + "startup-timeout must be between " + MIN_SEND_TIMEOUT + " and "
+                    + MAX_STARTUP_TIMEOUT + ", was " + startupTimeout);
         }
         if (maxBodyBytes < 1 || maxBodyBytes > MAX_MAX_BODY_BYTES) {
             throw new AzureServiceBusException(

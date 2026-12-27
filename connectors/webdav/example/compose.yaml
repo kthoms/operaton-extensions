@@ -1,0 +1,34 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+# Local services for running the example: docker compose up -d --wait
+# WebDAV stand-in: Apache httpd with mod_dav on http://127.0.0.1:8081/dav/, user demo / password demo (throwaway
+# values, see webdav/htpasswd). Folders: /inbox /processed /rejected /contracts.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: operaton
+      POSTGRES_USER: operaton
+      POSTGRES_PASSWORD: operaton
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U operaton"]
+      interval: 5s
+      retries: 10
+  webdav:
+    image: httpd:2.4.62
+    command: >
+      sh -c "mkdir -p /usr/local/apache2/htdocs/dav/inbox /usr/local/apache2/htdocs/dav/processed
+      /usr/local/apache2/htdocs/dav/rejected /usr/local/apache2/htdocs/dav/contracts
+      && chown -R daemon:daemon /usr/local/apache2/htdocs && exec httpd-foreground"
+    ports:
+      - "127.0.0.1:8081:80"
+    volumes:
+      - ./webdav/httpd.conf:/usr/local/apache2/conf/httpd.conf:ro
+      - ./webdav/htpasswd:/usr/local/apache2/conf/htpasswd:ro
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/80'"]
+      interval: 5s
+      retries: 10

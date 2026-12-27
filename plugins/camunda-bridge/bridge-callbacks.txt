@@ -1,0 +1,15 @@
+# Foreign callback interfaces: implemented by the extensions, called by the engine (reverse adapters).
+org.camunda.bpm.engine.delegate.JavaDelegate
+org.camunda.bpm.engine.delegate.ExecutionListener
+org.camunda.bpm.engine.delegate.TaskListener
+org.camunda.bpm.engine.delegate.CaseExecutionListener
+org.camunda.bpm.engine.delegate.DelegateListener
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener
+org.camunda.bpm.engine.impl.cmmn.transformer.CmmnTransformListener
+org.camunda.bpm.engine.impl.cfg.ProcessEnginePlugin
+org.camunda.bpm.engine.impl.event.EventHandler
+org.camunda.bpm.engine.impl.interceptor.SessionFactory
+org.camunda.bpm.engine.impl.interceptor.Session
+org.camunda.bpm.engine.impl.identity.ReadOnlyIdentityProvider
+org.camunda.bpm.engine.impl.jobexecutor.JobHandler
+org.camunda.bpm.engine.impl.batch.BatchJobHandler

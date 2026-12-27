@@ -203,6 +203,11 @@ jobs:
       - name: Build, test and stage (Maven)
         if: steps.plan.outputs.build == 'maven'
         run: |
+          if [[ "$EXT" == plugins/*-bridge ]]; then
+            # the bridges' shared generator (tools/bridge-generator, never released) is a test dependency of the
+            # bridge's verification module and not part of the extension's reactor: build, test and install it first
+            .github/scripts/mvn-retry.sh -B -ntp -pl tools/bridge-generator -am install
+          fi
           .github/scripts/mvn-retry.sh -B -ntp -f "$EXT/pom.xml" -Prelease deploy \
             -DaltDeploymentRepository="local::file:${GITHUB_WORKSPACE}/${EXT}/target/staging-deploy"
           # JReleaser reads the staging repository from a fixed path (.github/jreleaser/jreleaser.yml)

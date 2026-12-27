@@ -1,0 +1,7 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+io.github.kthoms.operaton.connector.azurestoragequeue.connector.QueueConnectorProviders$Send
+io.github.kthoms.operaton.connector.azurestoragequeue.connector.QueueConnectorProviders$Receive
+io.github.kthoms.operaton.connector.azurestoragequeue.connector.QueueConnectorProviders$Peek
+io.github.kthoms.operaton.connector.azurestoragequeue.connector.QueueConnectorProviders$Delete

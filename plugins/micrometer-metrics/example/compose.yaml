@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Local services for running the example: docker compose up -d --wait
 #   PostgreSQL  localhost:5432  (operaton / operaton)
 #   Prometheus  http://localhost:9090  scrapes the application on the host at :8080/actuator/prometheus

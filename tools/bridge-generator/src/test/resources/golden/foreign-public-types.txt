@@ -1,0 +1,17 @@
+fixture.foreign.api.BpmnError
+fixture.foreign.api.Bridged
+fixture.foreign.api.CamundaFormField
+fixture.foreign.api.DelegateExecution
+fixture.foreign.api.Lonely
+fixture.foreign.api.NotFoundException
+fixture.foreign.api.Priority
+fixture.foreign.api.ProcessEngineConfiguration
+fixture.foreign.api.ProcessEngineConfiguration$Hook
+fixture.foreign.api.ProcessEngineConfiguration$Listener
+fixture.foreign.api.ProcessEngineException
+fixture.foreign.api.Query
+fixture.foreign.api.Task
+fixture.foreign.api.TaskListener
+fixture.foreign.api.TaskQuery
+fixture.foreign.api.TaskService
+fixture.foreign.api.XmlHandler

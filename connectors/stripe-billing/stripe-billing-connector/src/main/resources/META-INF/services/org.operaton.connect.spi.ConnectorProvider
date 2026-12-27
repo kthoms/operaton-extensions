@@ -1,0 +1,12 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+io.github.kthoms.operaton.connector.stripebilling.connector.SubscriptionCreateConnectorProvider
+io.github.kthoms.operaton.connector.stripebilling.connector.SubscriptionUpdateConnectorProvider
+io.github.kthoms.operaton.connector.stripebilling.connector.SubscriptionCancelConnectorProvider
+io.github.kthoms.operaton.connector.stripebilling.connector.SubscriptionCancelAtPeriodEndConnectorProvider
+io.github.kthoms.operaton.connector.stripebilling.connector.SubscriptionRetrieveConnectorProvider
+io.github.kthoms.operaton.connector.stripebilling.connector.PaymentIntentCaptureConnectorProvider
+io.github.kthoms.operaton.connector.stripebilling.connector.PaymentIntentCancelConnectorProvider
+io.github.kthoms.operaton.connector.stripebilling.connector.PayoutCreateConnectorProvider
+io.github.kthoms.operaton.connector.stripebilling.connector.PayoutRetrieveConnectorProvider

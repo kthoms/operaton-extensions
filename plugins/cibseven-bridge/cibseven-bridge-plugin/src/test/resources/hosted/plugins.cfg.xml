@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A CIB seven camunda.cfg.xml listing a CIB seven and an Operaton plugin: HostedConfigurationTest. -->
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd">
+
+  <bean id="processEngineConfiguration" class="org.cibseven.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration">
+    <property name="processEngineName" value="cb-hosted-xml-plugins" />
+    <property name="jdbcUrl" value="jdbc:h2:mem:cb-hosted-xml-plugins;DB_CLOSE_DELAY=1000" />
+    <property name="authorizationEnabled" value="true" />
+    <property name="processEnginePlugins">
+      <list>
+        <bean class="io.github.kthoms.operaton.plugin.cibsevenbridge.core.HostedConfigurationTest$ForeignRecordingPlugin" />
+        <bean class="io.github.kthoms.operaton.plugin.cibsevenbridge.core.HostedConfigurationTest$OperatonRecordingPlugin" />
+      </list>
+    </property>
+  </bean>
+</beans>

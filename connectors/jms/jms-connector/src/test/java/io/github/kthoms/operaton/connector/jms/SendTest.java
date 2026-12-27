@@ -229,6 +229,36 @@ class SendTest {
     }
 
     @Test
+    void aPropertyNumberThatWouldExpandPastTheLimitIsRefusedWithoutExpandingIt() {
+        for (String text : new String[] {"1e500000000", "-1e500000000"}) {
+            JmsSendConnector connector = new JmsSendConnector();
+            connector.setBrokers(PLUGIN.getBrokers());
+            var request = connector
+                    .createRequest()
+                    .with("broker", "main")
+                    .destination(ArtemisBroker.unique("big"))
+                    .body("x")
+                    .properties(Map.of("big", new java.math.BigDecimal(text)));
+            org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(
+                    Duration.ofSeconds(1),
+                    () -> assertThatThrownBy(request::execute)
+                            .as(text)
+                            .hasStackTraceContaining("property 'big'")
+                            .hasStackTraceContaining("1000 digits")
+                            .hasMessageNotContaining("500000000"));
+        }
+    }
+
+    @Test
+    void aPropertyNumberOfExactlyTheLimitIsEncodedExactly() throws ReflectiveOperationException {
+        var method = SendAction.class.getDeclaredMethod("propertyValue", String.class, Object.class);
+        method.setAccessible(true);
+
+        assertThat(method.invoke(null, "big", new java.math.BigDecimal("1E+999")))
+                .isEqualTo("1" + "0".repeat(999));
+    }
+
+    @Test
     void afterCommitOutsideAnEngineCommandFails() {
         assertThatThrownBy(() -> PLUGIN.getBrokers()
                         .get("main")

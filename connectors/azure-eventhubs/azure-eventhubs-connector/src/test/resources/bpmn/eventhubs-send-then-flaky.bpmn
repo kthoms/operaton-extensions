@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/test">
+  <process id="eventhubs-send-then-flaky" isExecutable="true" operaton:historyTimeToLive="1">
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="send"/>
+    <serviceTask id="send" name="Send event" operaton:asyncBefore="true" operaton:exclusive="true">
+      <extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="connection">azure</operaton:inputParameter>
+            <operaton:inputParameter name="eventHub">${execution.getVariable('eventHub')}</operaton:inputParameter>
+            <operaton:inputParameter name="message">${execution.getVariable('message')}</operaton:inputParameter>
+            <operaton:inputParameter name="messages">${execution.getVariable('messages')}</operaton:inputParameter>
+            <operaton:inputParameter name="messageId">${execution.getVariable('messageId')}</operaton:inputParameter>
+            <operaton:inputParameter name="partitionKey">${execution.getVariable('partitionKey')}</operaton:inputParameter>
+            <operaton:inputParameter name="contentType">${execution.getVariable('contentType')}</operaton:inputParameter>
+            <operaton:inputParameter name="correlationId">${execution.getVariable('correlationId')}</operaton:inputParameter>
+            <operaton:inputParameter name="properties">${execution.getVariable('properties')}</operaton:inputParameter>
+            <operaton:inputParameter name="deliveryMode">${execution.getVariable('deliveryMode')}</operaton:inputParameter>
+            <operaton:outputParameter name="count">${count}</operaton:outputParameter>
+            <operaton:outputParameter name="confirmed">${confirmed}</operaton:outputParameter>
+            <operaton:outputParameter name="messageId">${messageId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>eventhubs-send</operaton:connectorId>
+        </operaton:connector>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f2" sourceRef="send" targetRef="flaky"/>
+    <serviceTask id="flaky" name="Fails once" operaton:class="io.github.kthoms.operaton.connector.azureeventhubs.FlakyDelegate"/>
+    <sequenceFlow id="f3" sourceRef="flaky" targetRef="end"/>
+    <endEvent id="end"/>
+  </process>
+</definitions>

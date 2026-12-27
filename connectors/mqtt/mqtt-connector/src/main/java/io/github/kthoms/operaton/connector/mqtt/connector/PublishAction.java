@@ -285,8 +285,20 @@ public final class PublishAction {
             if (value == null) {
                 throw new IllegalArgumentException("MQTT: user property '%s' has no value".formatted(name));
             }
+            if (value instanceof BigDecimal decimal && expandsPastLimit(decimal)) {
+                throw new IllegalArgumentException(
+                        "MQTT: user property '%s' is a number whose plain text would exceed 1000 digits, the limit"
+                                .formatted(name));
+            }
             properties.put(name, value instanceof BigDecimal decimal ? decimal.toPlainString() : Values.toText(value));
         }
+    }
+
+    /** Refuses a decimal whose plain text would exceed 1000 digits: {@code 1e500000000} is 12 characters but expands to about 500 MB. */
+    private static boolean expandsPastLimit(BigDecimal decimal) {
+        long scale = decimal.scale();
+        long integerDigits = (long) decimal.precision() - scale;
+        return Math.abs(scale) > 1000 || integerDigits > 1000;
     }
 
     private static void addIfPresent(Map<String, String> properties, String name, String value) {

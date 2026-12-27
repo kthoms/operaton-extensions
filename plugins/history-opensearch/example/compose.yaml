@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Local services for running the example: docker compose up -d --wait
 # Add OpenSearch Dashboards (http://localhost:5601): docker compose --profile dashboards up -d --wait
 services:

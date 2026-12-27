@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Local services for running the example: docker compose up -d --wait
 # Lambda: LocalStack on http://127.0.0.1:4566 (loopback only: it holds the Docker socket) (credentials test/test), functions credit-check and notify-warehouse
 # created at startup from ./localstack/functions. LocalStack starts the function runtimes as containers,

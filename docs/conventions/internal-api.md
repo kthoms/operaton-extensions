@@ -80,9 +80,17 @@ maintainer said yes, in the same pull request that first needs the type.
 | `org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin` | `CODE-6` requires every plugin class to extend it; there is no public base class to extend instead | pre-approved: no alternative, mandated by `CODE-6` |
 | `org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin` | the plugin interface registered through `processEnginePlugins` (`CODE-6`); there is no public interface to register instead | pre-approved: no alternative, mandated by `CODE-6` |
 | `org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl` | the parameter type of the plugin lifecycle hooks (`preInit`, `postInit`, `postProcessEngineBuild`), and general use by the plugin from then on (stored as a field and read or called later: command executor, history level, managers and other configuration it exposes) — this is the established, repository-wide pattern, not a one-off | pre-approved: no alternative, mandated by `CODE-6` |
+| `org.operaton.bpm.engine.impl.el.ExpressionManager` | registering an expression function (`addFunction`) | Approved: maintainer, 2026-12-23, #267, scope: registering expression functions (feature-flags) |
+| `org.operaton.bpm.engine.impl.context.Context` | a static expression function reaches the engine configuration and the current execution of the running command | Approved: maintainer, 2026-12-23, #267, scope: registering expression functions (feature-flags) |
+| `org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity` | the current execution handed to the function, to read the business key, ids, tenant and variables | Approved: maintainer, 2026-12-23, #267, scope: registering expression functions (feature-flags) |
+| `org.operaton.bpm.engine.impl.cfg.CompositeProcessEnginePlugin` | finding a plugin instance in the engine's plugin list: the Spring Boot starter registers plugin beans inside it, so a lookup unwraps `getPlugins()` | Approved: maintainer, 2026-12-23, #267, scope: finding a plugin instance in the engine's plugin list (feature-flags) |
+| any type under `org.operaton.bpm.**.impl` | `*-bridge` plugins only: a bridge backs the mirrored platform's internal types, which extensions subclass, with Operaton's | Approved: maintainer, 2026-12-23, #377, scope: `*-bridge` plugins only, each use listed per package in the bridge README |
 
-These three are the mechanism `CODE-6` itself requires, not a discretionary choice between
-internal and public API, so they needed no separate maintainer sign-off.
+The first three are the mechanism `CODE-6` itself requires, not a discretionary choice between
+internal and public API, so they needed no separate maintainer sign-off. The `*-bridge` row is a
+scoped, maintainer-approved exception: only the `*-bridge` plugins (for example
+`plugins/cibseven-bridge`) may use any Operaton `impl` type, and each one is still listed per package
+in the bridge README's `## Internal API`.
 
 Every other `impl` type used by one of the 26 plugins in the repository at the time of writing
 (`ClockUtil`, `CommandContext`, `JobHandler`, `HistoryEventHandler`, the business-calendar types and

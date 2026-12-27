@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_wa" targetNamespace="http://operaton.org/extensions/whatsapp-business/test">
+  <bpmn:message id="replyMessage" name="whatsappReply"/>
+  <bpmn:message id="statusMessage" name="whatsappStatus"/>
+  <bpmn:process id="wa-delegate" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="send" operaton:class="io.github.kthoms.operaton.connector.whatsappbusiness.delegate.WhatsappDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="to">${to}</operaton:inputParameter>
+          <operaton:inputParameter name="text">${text}</operaton:inputParameter>
+          <operaton:inputParameter name="accessToken">${accessTokenLocal}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="send"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="send" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

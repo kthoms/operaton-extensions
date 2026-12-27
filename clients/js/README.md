@@ -125,7 +125,7 @@ Verified by the integration tests (`npm run test:integration`) against `operaton
 | -------- | ------------------------------------------------ |
 | 2.0      | `operaton/operaton:2.0.0` (12 integration tests) |
 | 2.1      | `operaton/operaton:2.1.6` (12 integration tests) |
-| 2.2      | `operaton/operaton:2.2.2` (12 integration tests) |
+| 2.2      | `operaton/operaton:2.2.3` (12 integration tests) |
 
 Node.js 22 or newer. Operaton 1.x is not claimed.
 
@@ -143,7 +143,7 @@ npm run lint               # eslint, prettier --check, tsc --noEmit
 npm test                   # unit tests (vitest, mocked fetch), no engine needed
 npm run build              # tsup: ESM + CJS + .d.ts in dist/
 # integration tests: a real engine, deploys BPMN over REST, runs the client end to end
-docker run -d --rm --name operaton-it -p 127.0.0.1:8080:8080 operaton/operaton:2.2.2
+docker run -d --rm --name operaton-it -p 127.0.0.1:8080:8080 operaton/operaton:2.2.3
 OPERATON_URL=http://localhost:8080/engine-rest npm run test:integration
 docker stop operaton-it
 ```

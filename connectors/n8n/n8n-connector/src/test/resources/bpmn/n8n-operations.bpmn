@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_n8n-operations" targetNamespace="http://operaton.org/extensions/n8n/test">
+  <bpmn:process id="n8n-connector-trigger" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-trigger"/>
+    <bpmn:serviceTask id="trigger-task" name="Trigger onboarding workflow">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">trigger</operaton:inputParameter>
+            <operaton:inputParameter name="webhook">onboarding</operaton:inputParameter>
+            <operaton:inputParameter name="includeResponse">true</operaton:inputParameter>
+            <operaton:inputParameter name="payload"><operaton:map><operaton:entry key="employee">${employee}</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:outputParameter name="n8nStatusCode">${statusCode}</operaton:outputParameter>
+            <operaton:outputParameter name="n8nExecutionId">${executionId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>n8n</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-trigger"/>
+    <bpmn:sequenceFlow id="t1" sourceRef="start-trigger" targetRef="trigger-task"/>
+    <bpmn:sequenceFlow id="t2" sourceRef="trigger-task" targetRef="end-trigger"/>
+  </bpmn:process>
+  <bpmn:process id="n8n-delegate-trigger" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-dtrigger"/>
+    <bpmn:serviceTask id="dtrigger-task" name="Trigger audit workflow" operaton:asyncBefore="true" operaton:class="io.github.kthoms.operaton.connector.n8n.delegate.N8nDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">trigger</operaton:inputParameter>
+          <operaton:inputParameter name="webhook">audit</operaton:inputParameter>
+          <operaton:inputParameter name="variables">employee,department</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-dtrigger"/>
+    <bpmn:sequenceFlow id="dt1" sourceRef="start-dtrigger" targetRef="dtrigger-task"/>
+    <bpmn:sequenceFlow id="dt2" sourceRef="dtrigger-task" targetRef="end-dtrigger"/>
+  </bpmn:process>
+  <bpmn:process id="n8n-delegate-execution" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-dexec"/>
+    <bpmn:serviceTask id="dexec-task" name="Read execution" operaton:class="io.github.kthoms.operaton.connector.n8n.delegate.N8nDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">get-execution</operaton:inputParameter>
+          <operaton:inputParameter name="executionId">${executionId}</operaton:inputParameter>
+          <operaton:inputParameter name="includeData">true</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-dexec"/>
+    <bpmn:sequenceFlow id="de1" sourceRef="start-dexec" targetRef="dexec-task"/>
+    <bpmn:sequenceFlow id="de2" sourceRef="dexec-task" targetRef="end-dexec"/>
+  </bpmn:process>
+  <bpmn:process id="n8n-connector-execution" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-cexec"/>
+    <bpmn:serviceTask id="cexec-task" name="Read execution">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">get-execution</operaton:inputParameter>
+            <operaton:inputParameter name="executionId">${executionId}</operaton:inputParameter>
+            <operaton:outputParameter name="executionStatus">${executionStatus}</operaton:outputParameter>
+            <operaton:outputParameter name="finished">${finished}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>n8n</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-cexec"/>
+    <bpmn:sequenceFlow id="ce1" sourceRef="start-cexec" targetRef="cexec-task"/>
+    <bpmn:sequenceFlow id="ce2" sourceRef="cexec-task" targetRef="end-cexec"/>
+  </bpmn:process>
+  <bpmn:process id="n8n-connector-multi" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-multi"/>
+    <bpmn:serviceTask id="multi-task" name="Trigger once per item">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">trigger</operaton:inputParameter>
+            <operaton:inputParameter name="webhook">onboarding</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>n8n</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:multiInstanceLoopCharacteristics isSequential="true">
+        <bpmn:loopCardinality>2</bpmn:loopCardinality>
+      </bpmn:multiInstanceLoopCharacteristics>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-multi"/>
+    <bpmn:sequenceFlow id="m1" sourceRef="start-multi" targetRef="multi-task"/>
+    <bpmn:sequenceFlow id="m2" sourceRef="multi-task" targetRef="end-multi"/>
+  </bpmn:process>
+  <bpmn:process id="n8n-connector-cyrillic" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-cyr"/>
+    <bpmn:serviceTask id="задача-n8n" name="Trigger from a Cyrillic activity">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">trigger</operaton:inputParameter>
+            <operaton:inputParameter name="webhook">onboarding</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>n8n</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-cyr"/>
+    <bpmn:sequenceFlow id="cy1" sourceRef="start-cyr" targetRef="задача-n8n"/>
+    <bpmn:sequenceFlow id="cy2" sourceRef="задача-n8n" targetRef="end-cyr"/>
+  </bpmn:process>
+</bpmn:definitions>

@@ -67,6 +67,38 @@ public final class ServiceBusProcessConsumer implements AutoCloseable {
     /** Default time {@link #close()} waits for the handlers. */
     public static final Duration DEFAULT_SHUTDOWN_TIMEOUT = Duration.ofSeconds(30);
 
+    /** The shortest {@code shutdown-timeout}: 1 millisecond. */
+    public static final Duration MIN_SHUTDOWN_TIMEOUT = Duration.ofMillis(1);
+
+    /** The longest {@code shutdown-timeout}: an operational ceiling, 10 minutes. */
+    public static final Duration MAX_SHUTDOWN_TIMEOUT = Duration.ofMinutes(10);
+
+    /** The property key {@link #checkShutdownTimeout(Duration)} names in its message. */
+    static final String SHUTDOWN_TIMEOUT_KEY =
+            "operaton.extensions.connector.azure-service-bus.consumer.shutdown-timeout";
+
+    /**
+     * Checks a shutdown timeout: not null, 1 millisecond to 10 minutes. Every way to a consumer, and the plugin's
+     * setters, go through this one check; it works on the Duration itself, because {@code toMillis()} of a huge value
+     * overflows and truncation can let a value just over the bound through.
+     *
+     * @param shutdownTimeout the value to check
+     * @return the same value
+     * @throws AzureServiceBusException when it is null or outside the range, naming the property key
+     */
+    public static Duration checkShutdownTimeout(Duration shutdownTimeout) {
+        if (shutdownTimeout == null) {
+            throw new AzureServiceBusException(SHUTDOWN_TIMEOUT_KEY + " must be set (between " + MIN_SHUTDOWN_TIMEOUT
+                    + " and " + MAX_SHUTDOWN_TIMEOUT + "), was empty");
+        }
+        if (shutdownTimeout.compareTo(MIN_SHUTDOWN_TIMEOUT) < 0
+                || shutdownTimeout.compareTo(MAX_SHUTDOWN_TIMEOUT) > 0) {
+            throw new AzureServiceBusException(SHUTDOWN_TIMEOUT_KEY + " must be between " + MIN_SHUTDOWN_TIMEOUT
+                    + " and " + MAX_SHUTDOWN_TIMEOUT + ", was " + shutdownTimeout);
+        }
+        return shutdownTimeout;
+    }
+
     /** The dead-letter reason of a poison message. */
     public static final String DEAD_LETTER_REASON = "operaton-mapping-failure";
 
@@ -113,7 +145,7 @@ public final class ServiceBusProcessConsumer implements AutoCloseable {
         this.subscription = subscription;
         this.connection = connection;
         this.handler = handler;
-        this.shutdownTimeout = shutdownTimeout;
+        this.shutdownTimeout = checkShutdownTimeout(shutdownTimeout);
     }
 
     /**
@@ -164,7 +196,6 @@ public final class ServiceBusProcessConsumer implements AutoCloseable {
         Objects.requireNonNull(subscription, "subscription");
         Objects.requireNonNull(connection, "connection");
         Objects.requireNonNull(runtimeService, "runtimeService");
-        Objects.requireNonNull(shutdownTimeout, "shutdownTimeout");
         return create(
                 subscription,
                 connection,

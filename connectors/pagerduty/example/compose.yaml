@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Local services for running the example: docker compose up -d --wait
 # PostgreSQL 5432, WireMock as a fake PagerDuty Events API on http://localhost:8089
 # (requests: http://localhost:8089/__admin/requests; deployment id "deploy-rejected" is answered with HTTP 400).

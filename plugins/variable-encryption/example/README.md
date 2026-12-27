@@ -6,7 +6,7 @@ delegate and the clerk keep working with the plain values.
 
 ## What it shows
 
-* The Spring Boot starter configuring the plugin (`application.yaml`): a demo key `demo-2026-01` and the names
+* The Spring Boot starter configuring the plugin (`application.yaml`): a key `demo-2026-01` read from `APP_ENCRYPTION_KEY` and the names
   `iban`, `birthDate`, `applicantProfile` (a JSON object variable) to encrypt. `passportNumber` is encrypted because
   the code tags it with `EncryptedVariables.encrypted(...)`; `product` and `ibanValid` stay plain.
 * The raw database rows next to the API view: `GET /api/applications/{id}/stored` shows what `ACT_RU_VARIABLE`,
@@ -29,14 +29,21 @@ JDK 21, Docker.
 
 ```bash
 cd plugins/variable-encryption                                  # the extension's root, with its own Maven Wrapper
+# The example ships no encryption key: without APP_ENCRYPTION_KEY the plugin refuses to start.
+# Generate one into example/.env (git-ignored) and load it in every terminal that runs the example:
+(umask 077; printf 'export APP_ENCRYPTION_KEY=%s\n' "$(openssl rand -base64 32)" > example/.env)
+. example/.env
 docker compose -f example/compose.yaml up -d --wait   # PostgreSQL on 5432 (throwaway credentials operaton/operaton)
 ./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
 ./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo; clerk: alice / alice)
 ```
 
-The demo key in `application.yaml` is for the example only; set `APP_ENCRYPTION_KEY` (Base64 of 32 random
-bytes, `openssl rand -base64 32`) to use your own, and never commit a real key.
+`APP_ENCRYPTION_KEY` is the Base64 of 32 random bytes (AES-256). Data encrypted with one key cannot be read
+after the key changes (reading fails with an unknown-key or integrity error), so keep `example/.env` for as long as
+the example's database lives. To start over with a new key, remove the database
+(`docker compose -f example/compose.yaml down -v`), generate a new `example/.env` and start again. Never commit a
+real key.
 
 ## Walkthrough
 
@@ -75,6 +82,6 @@ the marker `$operaton-ve$1$demo-2026-01` for the encrypted variables and plain t
 ./mvnw verify   # Testcontainers integration test on PostgreSQL, Docker required
 ```
 
-`AccountApplicationIT` runs the process and asserts through JDBC that no plaintext of the IBAN, name, address, tax
+`UnsetKeyIT` asserts that the application refuses to start when `APP_ENCRYPTION_KEY` is unset. `AccountApplicationIT` sets its own random key and runs the process and asserts through JDBC that no plaintext of the IBAN, name, address, tax
 id, birth date or passport number appears in any variable row, history row or byte array, that the engine API
 returns the plain values (also from the history after the instance ended), and that a tampered ciphertext fails.

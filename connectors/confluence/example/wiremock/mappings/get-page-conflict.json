@@ -1,0 +1,31 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/wiki/api/v2/pages/4712"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "id": "4712",
+      "status": "current",
+      "title": "Release 1.0.0-conflict",
+      "spaceId": "98",
+      "parentId": null,
+      "version": {
+        "number": 7
+      },
+      "body": {
+        "storage": {
+          "representation": "storage",
+          "value": "<p>Release notes</p>"
+        }
+      },
+      "_links": {
+        "webui": "/spaces/DOC/pages/4712/Release+1.0.0-conflict"
+      }
+    }
+  }
+}

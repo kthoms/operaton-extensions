@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Local services for running the example: docker compose up -d --wait
 # PostgreSQL on 5432 and a single-node k3s cluster whose API server is on 6443. k3s writes its kubeconfig to
 # example/k3s/kubeconfig.yaml (throwaway credentials of this local cluster; the file is not committed). The cluster

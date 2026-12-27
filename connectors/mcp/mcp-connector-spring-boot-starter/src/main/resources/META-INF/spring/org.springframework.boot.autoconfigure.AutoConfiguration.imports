@@ -1,2 +1,5 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 io.github.kthoms.operaton.connector.mcp.spring.McpConnectorAutoConfiguration
 io.github.kthoms.operaton.connector.mcp.spring.McpServerAutoConfiguration

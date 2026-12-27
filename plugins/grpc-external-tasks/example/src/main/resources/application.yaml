@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/operaton
@@ -22,6 +25,13 @@ operaton:
         # tls.key-store (and tls.client-auth for mutual TLS), see the README
         host: 127.0.0.1
         port: 9090
-        # throwaway token of the engine user "worker" (see WorkerSeed); real tokens come from a secret store
+        # the token of the engine user "worker" (see WorkerSeed), from GRPC_WORKER_TOKEN; it has no published
+        # default: unset, it is blank and the plugin refuses to start (at least 16 characters). Real tokens come
+        # from a secret store
         bearer-tokens:
-          worker: warehouse-worker-token-do-not-use-in-production
+          worker: ${GRPC_WORKER_TOKEN:}
+
+# The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
+# Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

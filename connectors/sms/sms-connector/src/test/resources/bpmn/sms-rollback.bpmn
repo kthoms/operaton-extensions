@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_sms-rollback" targetNamespace="http://operaton.org/extensions/sms/test">
   <!-- Queues an SMS, then fails in the same transaction: no job may remain and nothing may be sent -->
   <bpmn:process id="sms-rollback" isExecutable="true" operaton:historyTimeToLive="P1D">

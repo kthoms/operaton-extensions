@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Upstream source of this port; read by tools/backport/backport_check.py.
 # See docs/conventions/licensing-and-attribution.md#ports-and-direct-copies.
 repo: camunda-community-hub/camunda-platform-7-mail

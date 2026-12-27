@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="claim-settlement-definitions" targetNamespace="https://github.com/kthoms/operaton-extensions/history-archive-s3">
   <bpmn:process id="claim-settlement" name="Claim settlement" isExecutable="true" operaton:historyTimeToLive="P1D">
     <bpmn:startEvent id="claim-reported" name="Claim reported">

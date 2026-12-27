@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd">
+
+  <!-- The providers point at an in-JVM WireMock server; EngineConfigs builds them from the port AbstractPushEngineTest publishes -->
+  <bean id="processEngineConfiguration" class="org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration">
+    <property name="jdbcUrl" value="jdbc:h2:mem:operaton-push;DB_CLOSE_DELAY=1000" />
+    <property name="databaseSchemaUpdate" value="true" />
+    <property name="jobExecutorActivate" value="false" />
+    <property name="history" value="full" />
+    <property name="processEnginePlugins">
+      <list>
+        <bean class="org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin"/>
+        <bean class="io.github.kthoms.operaton.connector.pushnotifications.PushNotificationsPlugin">
+          <property name="defaultConfig" value="fcm"/>
+          <property name="sleeper"><bean class="io.github.kthoms.operaton.connector.pushnotifications.EngineConfigs" factory-method="sleeper"/></property>
+          <property name="providers">
+            <map>
+              <entry key="fcm"><bean class="io.github.kthoms.operaton.connector.pushnotifications.EngineConfigs" factory-method="fcm"/></entry>
+              <entry key="fcm-slow"><bean class="io.github.kthoms.operaton.connector.pushnotifications.EngineConfigs" factory-method="fcmSlow"/></entry>
+              <entry key="fcm-oauth"><bean class="io.github.kthoms.operaton.connector.pushnotifications.EngineConfigs" factory-method="fcmOauth"/></entry>
+              <entry key="ios"><bean class="io.github.kthoms.operaton.connector.pushnotifications.EngineConfigs" factory-method="apns"/></entry>
+            </map>
+          </property>
+        </bean>
+      </list>
+    </property>
+  </bean>
+</beans>

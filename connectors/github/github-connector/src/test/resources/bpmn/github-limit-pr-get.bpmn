@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_github-limit-pr-get" targetNamespace="http://operaton.org/extensions/github/test">
   <!-- the user task makes the engine flush the variables to the database before the test reads them -->
   <bpmn:process id="github-limit-pr-get" isExecutable="true" operaton:historyTimeToLive="P1D">

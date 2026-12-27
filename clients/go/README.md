@@ -149,7 +149,7 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 | Operaton | Verified with |
 |---|---|
-| 2.2 | `operaton/operaton` latest 2.2.x (2.2.2) |
+| 2.2 | `operaton/operaton` latest 2.2.x (2.2.3) |
 | 2.1 | `operaton/operaton` latest 2.1.x (2.1.6) |
 | 2.0 | `operaton/operaton` 2.0.0 |
 
@@ -167,7 +167,7 @@ Run everything inside `clients/go`. CI uses `actions/setup-go` natively and the 
 ```bash
 go vet ./... && test -z "$(gofmt -l .)"      # lint
 go test -race ./...                          # unit tests (httptest fake engine, no Docker)
-docker run -d --rm -p 127.0.0.1:8080:8080 operaton/operaton:2.2.2
+docker run -d --rm -p 127.0.0.1:8080:8080 operaton/operaton:2.2.3
 OPERATON_URL=http://localhost:8080/engine-rest go test -tags=integration ./...   # needs a running engine
 ```
 
@@ -180,7 +180,7 @@ Without a local Go installation (how this module was developed) use the official
 
 ```bash
 docker network create opx-go
-docker run -d --rm --name operaton-go --network opx-go operaton/operaton:2.2.2
+docker run -d --rm --name operaton-go --network opx-go operaton/operaton:2.2.3
 docker run --rm --network opx-go -e GOTOOLCHAIN=local -e OPERATON_URL=http://operaton-go:8080/engine-rest \
   -v "$PWD/../..":/src -w /src/clients/go golang:1.25 go test -tags=integration -race ./...
 ```

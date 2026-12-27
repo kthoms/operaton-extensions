@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Local services for running the example: docker compose up -d --wait
 # PostgreSQL on 5432 (operaton/operaton/operaton); LocalStack (SQS and SNS) on http://localhost:4566 (credentials test/test).
 # localstack/init-aws.sh creates the queues, the dead-letter queue and the topic with its two subscriptions at startup.

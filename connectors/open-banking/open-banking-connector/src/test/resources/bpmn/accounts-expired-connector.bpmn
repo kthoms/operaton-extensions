@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_accounts-expired-connector" targetNamespace="http://operaton.org/extensions/open-banking/test">
+  <!-- An expired consent becomes the BPMN error OPEN_BANKING_CONSENT_EXPIRED the model catches -->
+  <bpmn:error id="Error_expired" name="Consent expired" errorCode="OPEN_BANKING_CONSENT_EXPIRED"/>
+  <bpmn:process id="accounts-expired-connector" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="listAccounts" name="List accounts" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="consentId">${consentId}</operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorOn">CONSENT_EXPIRED</operaton:inputParameter>
+            <operaton:outputParameter name="accountIds">${accountIds}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>open-banking-accounts-list</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="expired" name="Consent expired" attachedToRef="listAccounts">
+      <bpmn:errorEventDefinition id="ErrorEventDefinition_expired" errorRef="Error_expired" operaton:errorMessageVariable="expiredMessage"/>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="listed"/>
+    <bpmn:endEvent id="renewalNeeded"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="listAccounts"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="listAccounts" targetRef="listed"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="expired" targetRef="renewalNeeded"/>
+  </bpmn:process>
+</bpmn:definitions>

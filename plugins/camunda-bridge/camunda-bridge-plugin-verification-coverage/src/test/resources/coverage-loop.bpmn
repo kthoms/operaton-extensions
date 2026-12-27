@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
+             targetNamespace="http://operaton.org/test">
+  <!-- 4 flow nodes and 4 sequence flows; a test that loops once through the review walks 3 of each -->
+  <process id="coverageLoop" isExecutable="true" camunda:historyTimeToLive="180">
+    <startEvent id="start"/>
+    <sequenceFlow id="toDecide" sourceRef="start" targetRef="decide"/>
+    <exclusiveGateway id="decide"/>
+    <sequenceFlow id="toReview" sourceRef="decide" targetRef="review">
+      <conditionExpression>${!done}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="toEnd" sourceRef="decide" targetRef="end">
+      <conditionExpression>${done}</conditionExpression>
+    </sequenceFlow>
+    <userTask id="review"/>
+    <sequenceFlow id="backToDecide" sourceRef="review" targetRef="decide"/>
+    <endEvent id="end"/>
+  </process>
+</definitions>

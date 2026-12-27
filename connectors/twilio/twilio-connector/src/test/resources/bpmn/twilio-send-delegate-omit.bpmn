@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_twilio-send-delegate-omit" targetNamespace="http://operaton.org/extensions/twilio/test">
   <!-- A write through the delegate that omits the errorMessage result, then a wait so that the stored variables can be read as typed values -->
   <bpmn:process id="twilio-send-delegate-omit" isExecutable="true" operaton:historyTimeToLive="P1D">

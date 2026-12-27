@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 id: grpc-external-tasks
 kind: plugin
 title: "gRPC External Tasks Plugin"

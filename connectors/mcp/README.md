@@ -171,7 +171,7 @@ operaton.extensions.connector.mcp:
   server:
     enabled: true
     name: Purchasing assistant
-    bearer-tokens: ${AGENT_TOKEN}
+    bearer-tokens: ${AGENT_TOKEN:}
     tools:
       request_purchase:
         process-definition-key: purchase-request

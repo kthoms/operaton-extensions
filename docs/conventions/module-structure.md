@@ -25,6 +25,14 @@ lower-case kebab-case, starting with a letter (`kafka`, `history-cleanup-metrics
 Sub-packages (`...kafka.internal`, `...kafka.config`) are free. Types in a package named
 `internal` are not API and may change in any release.
 
+**Exception, `*-bridge` plugins** (`plugins/cibseven-bridge` and its siblings): a bridge may have a
+second package root, the mirrored platform's own packages (for example `org.cibseven.bpm.engine`), for
+facade types only: the declarations of the foreign API that the bridge jars contain so that unchanged
+foreign extensions link against them. Everything else (wiring, adapters, conversions) stays in the
+extension's own package `io.github.kthoms.operaton.plugin.<name without dashes>`. Every file in a
+foreign package says in its header where it is derived from, and the extension's `NOTICE` carries the
+attribution.
+
 ## Clients
 
 A client lives in `clients/<language>/` (`js`, `python`, `go`, `rust`, `dotnet`, `bash`), is not part of the Maven

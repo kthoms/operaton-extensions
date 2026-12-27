@@ -1,0 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+io.github.kthoms.operaton.connector.influxdb.connect.InfluxdbConnectorProviders$Write
+io.github.kthoms.operaton.connector.influxdb.connect.InfluxdbConnectorProviders$Query
+io.github.kthoms.operaton.connector.influxdb.connect.InfluxdbConnectorProviders$Delete

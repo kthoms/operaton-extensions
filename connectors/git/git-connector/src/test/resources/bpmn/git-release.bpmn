@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_git-release" targetNamespace="http://operaton.org/extensions/git/test">
+  <bpmn:process id="git-release" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="clone" name="Clone">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="repository">r</operaton:inputParameter>
+            <operaton:outputParameter name="workspace">${workspace}</operaton:outputParameter>
+            <operaton:outputParameter name="branch">${branch}</operaton:outputParameter>
+            <operaton:outputParameter name="clonedCommit">${commitId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>git-clone</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="write" name="Write">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="workspace">${workspace}</operaton:inputParameter>
+            <operaton:inputParameter name="path">deploy/values.yaml</operaton:inputParameter>
+            <operaton:inputParameter name="content">${content}</operaton:inputParameter>
+            <operaton:inputParameter name="commitMessage">${message}</operaton:inputParameter>
+            <operaton:outputParameter name="committed">${committed}</operaton:outputParameter>
+            <operaton:outputParameter name="writtenCommit">${commitId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>git-write-file</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="tag" name="Tag">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="workspace">${workspace}</operaton:inputParameter>
+            <operaton:inputParameter name="name">${tag}</operaton:inputParameter>
+            <operaton:inputParameter name="message">Release ${tag}</operaton:inputParameter>
+            <operaton:outputParameter name="tagCreated">${created}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>git-tag</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="push" name="Push">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="workspace">${workspace}</operaton:inputParameter>
+            <operaton:inputParameter name="branch">main</operaton:inputParameter>
+            <operaton:inputParameter name="tag">${tag}</operaton:inputParameter>
+            <operaton:outputParameter name="pushedCommit">${commitId}</operaton:outputParameter>
+            <operaton:outputParameter name="upToDate">${upToDate}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>git-push</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="log" name="Log">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="workspace">${workspace}</operaton:inputParameter>
+            <operaton:inputParameter name="since">HEAD~1</operaton:inputParameter>
+            <operaton:outputParameter name="commitCount">${commitCount}</operaton:outputParameter>
+            <operaton:outputParameter name="truncated">${truncated}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>git-log</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="cleanup" name="Cleanup">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="workspace">${workspace}</operaton:inputParameter>
+            <operaton:outputParameter name="deleted">${deleted}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>git-cleanup</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f_start_clone" sourceRef="start" targetRef="clone"/>
+    <bpmn:sequenceFlow id="f_clone_write" sourceRef="clone" targetRef="write"/>
+    <bpmn:sequenceFlow id="f_write_tag" sourceRef="write" targetRef="tag"/>
+    <bpmn:sequenceFlow id="f_tag_push" sourceRef="tag" targetRef="push"/>
+    <bpmn:sequenceFlow id="f_push_log" sourceRef="push" targetRef="log"/>
+    <bpmn:sequenceFlow id="f_log_cleanup" sourceRef="log" targetRef="cleanup"/>
+    <bpmn:sequenceFlow id="f_cleanup_end" sourceRef="cleanup" targetRef="end"/>
+    <bpmn:endEvent id="end"/>
+  </bpmn:process>
+</bpmn:definitions>

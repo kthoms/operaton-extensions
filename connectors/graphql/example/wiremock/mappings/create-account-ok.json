@@ -1,0 +1,16 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "POST",
+    "url": "/graphql",
+    "headers": { "Authorization": { "equalTo": "Bearer demo-token" } },
+    "bodyPatterns": [
+      { "equalToJson": "{\"operationName\": \"CreateAccount\", \"variables\": {\"input\": {\"customerId\": \"C-1\"}}}", "ignoreExtraElements": true }
+    ]
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/graphql-response+json" },
+    "jsonBody": { "data": { "createAccount": { "id": "A-1001", "status": "ACTIVE" } } }
+  }
+}

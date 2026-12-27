@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 # Ported from https://github.com/camunda-community-hub/camunda-platform-7-graphql (Apache-2.0)
 
 "A running (or just ended) execution of a process definition."

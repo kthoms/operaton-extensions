@@ -31,7 +31,7 @@ A Rust toolchain (stable), Docker.
 From this folder (`clients/rust-rest/example`):
 
 ```bash
-docker compose up -d --wait   # Operaton 2.2.2 on http://localhost:8080 (demo / demo)
+docker compose up -d --wait   # Operaton 2.2.3 on http://localhost:8080 (demo / demo)
 cargo run                     # runs the scenario (uses the client from the folder above)
 ```
 

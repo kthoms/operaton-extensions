@@ -49,7 +49,7 @@ operaton:
         default-workspace: support
         workspaces:
           support:
-            token: ${NOTION_TOKEN}
+            token: ${NOTION_TOKEN:}
 ```
 
 **Shared engine / distribution**: put `notion-connector-0.1.0.jar` into the engine's `lib/` folder and register the plugin in `bpm-platform.xml`. Plugin `<properties>` there are plain values and cannot describe the `workspaces` map, so register a small subclass of `NotionPlugin` whose constructor calls `setWorkspaces(...)` as in the code above (reading the token from the environment).

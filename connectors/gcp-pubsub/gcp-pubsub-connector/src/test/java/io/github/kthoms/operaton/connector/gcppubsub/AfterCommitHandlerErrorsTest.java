@@ -82,6 +82,9 @@ class AfterCommitHandlerErrorsTest {
             await().atMost(Duration.ofSeconds(10))
                     .untilAsserted(() -> assertThat(appender.list)
                             .filteredOn(e -> e.getLevel() == Level.ERROR)
+                            // only the handler lines: the sender may also log "got no answer" for a publish that
+                            // stalled, which is a separate, legitimate report of that publish
+                            .filteredOn(e -> e.getFormattedMessage().contains("delivery failure handler threw"))
                             .hasSize(2)
                             .allSatisfy(event -> {
                                 assertThat(event.getFormattedMessage())
@@ -91,6 +94,7 @@ class AfterCommitHandlerErrorsTest {
                                 assertThat(event.getThrowableProxy()).isNotNull();
                             }));
             assertThat(appender.list.stream()
+                            .filter(e -> e.getFormattedMessage().contains("delivery failure handler threw"))
                             .map(e -> e.getThrowableProxy().getClassName())
                             .toList())
                     .containsExactlyInAnyOrder("java.lang.NoClassDefFoundError", "java.io.IOException");

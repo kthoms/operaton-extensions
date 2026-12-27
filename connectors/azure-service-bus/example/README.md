@@ -26,10 +26,14 @@ JDK 21, Docker (Compose, and Testcontainers for the tests).
 ```bash
 cd connectors/azure-service-bus                       # the extension's root, with its own Maven Wrapper
 docker compose -f example/compose.yaml up -d --wait   # PostgreSQL and the Service Bus emulator (localhost:5672) with its queues and topic
+# wait (at most 3 minutes) until the emulator has created its entities and accepts connections:
+bash -c 'end=$((SECONDS+180)); until docker compose -f example/compose.yaml logs servicebus 2>&1 | grep -q "Emulator Service is Successfully Up"; do [ $SECONDS -lt $end ] || { echo "emulator not up after 180 s" >&2; exit 1; }; sleep 2; done; echo "emulator is up"'
 ./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
 ./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
+
+`up --wait` waits for PostgreSQL and SQL Server to be healthy, but only for the emulator's container to run: the emulator image has no shell to run a health check with, and it needs about 30 seconds more (creating its entities) before it accepts connections. The wait command above blocks until the log shows `Emulator Service is Successfully Up` (and fails after 3 minutes); start the application only after it printed `emulator is up` (an application started earlier can fail its startup check of the queues and stop).
 
 The emulator stores its state in SQL Server, which runs on amd64 only. On Apple Silicon start the services with `SQL_IMAGE=mcr.microsoft.com/azure-sql-edge:latest docker compose -f example/compose.yaml up -d --wait`. The queues `order-placed` and `shipments` (`MaxDeliveryCount` 3) and the topic `order-events` with the subscriptions `notifications` and `audit` are declared in `servicebus/Config.json`, which the emulator reads at start; the emulator has no management API. The database credentials are `operaton` / `operaton` and the SQL Server password and the emulator's connection string key are fixed development values (throwaway); the ports are published on `127.0.0.1` only, so that nobody else on the network can send to the emulator with that public key.
 

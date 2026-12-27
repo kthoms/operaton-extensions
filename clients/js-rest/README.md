@@ -35,7 +35,7 @@ Node.js 22 or newer (`fetch`, `File`, `AbortSignal.any`). ESM and CommonJS both 
 ### A first program
 
 Needs an engine on `http://localhost:8080/engine-rest` (`docker run --rm -p 127.0.0.1:8080:8080
-operaton/operaton:2.2.2`). Save it as `first.mjs` and run `node first.mjs`:
+operaton/operaton:2.2.3`). Save it as `first.mjs` and run `node first.mjs`:
 
 ```js
 import {

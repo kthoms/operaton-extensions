@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd">
+
+  <bean id="processEngineConfiguration" class="org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration">
+    <property name="jdbcUrl" value="jdbc:h2:mem:operaton;DB_CLOSE_DELAY=1000" />
+    <property name="databaseSchemaUpdate" value="true" />
+    <property name="jobExecutorActivate" value="false" />
+    <property name="history" value="full" />
+    <property name="processEnginePlugins">
+      <list>
+        <bean class="org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin"/>
+        <bean class="org.operaton.spin.plugin.impl.SpinProcessEnginePlugin"/>
+        <!-- The endpoints point at a WireMock server and a real GraphQL server; TestEndpoints builds them from the ports AbstractEngineTest publishes -->
+        <bean class="io.github.kthoms.operaton.connector.graphql.GraphqlPlugin">
+          <property name="defaultEndpoint" value="shop"/>
+          <property name="endpoints">
+            <map>
+              <entry key="shop"><bean class="io.github.kthoms.operaton.connector.graphql.TestEndpoints" factory-method="shop"/></entry>
+              <entry key="small"><bean class="io.github.kthoms.operaton.connector.graphql.TestEndpoints" factory-method="small"/></entry>
+              <entry key="real"><bean class="io.github.kthoms.operaton.connector.graphql.TestEndpoints" factory-method="real"/></entry>
+            </map>
+          </property>
+        </bean>
+      </list>
+    </property>
+  </bean>
+</beans>

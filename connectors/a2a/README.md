@@ -82,10 +82,10 @@ is the card itself); the first `JSONRPC` interface with protocol version `1.0` i
 Inputs (literals or expressions): `connection` or `url` (exactly one); `message` (text part); `data` (a map or
 JSON string, sent as a data part); `parts` (list of maps with exactly one of `text`, `url`, `raw` (base64),
 `data`, plus `mediaType`, `filename`, `metadata`); `contextId` and `taskId` (continue a conversation or answer an
-input-required task); `referenceTaskIds`; `messageId` (default: a UUID derived from the job id and the activity id when the task runs in a job, so
-a retried job re-sends the same id and an agent that deduplicates by `messageId` does not start a second task; outside
-a job it is derived from the activity instance, so every execution sends a new id; a loop without `asyncBefore` on the
-task repeats the id inside one job, so set `asyncBefore` on a task in a loop or pass an explicit `messageId`); `metadata` (map or JSON string; an A2A agent offering several skills
+input-required task); `referenceTaskIds`; `messageId` (default: a UUID derived from the job and the place of the send in the process when the task runs in a
+job, see "Default messageId" below, so a retried job re-sends the same id and an agent that deduplicates by `messageId`
+does not start a second task; outside a job it is derived from the activity instance, so every execution sends a new
+id); `metadata` (map or JSON string; an A2A agent offering several skills
 usually reads `skillId` from it); `acceptedOutputModes`; `historyLength`; `headers` (extra non-secret headers);
 `waitTimeout` and `pollInterval` (ISO-8601 durations); `onAgentFailure`; `errorVariablePrefix` (default `a2a`).
 
@@ -93,6 +93,61 @@ Outputs: `responseType` (`task` or `message`), `taskId`, `contextId`, `state` (`
 for a direct message), `text` (the artifacts' text, else the status message's), `statusMessage`, `artifactText`,
 `artifacts` (JSON array as a string), `task` (the whole task as a JSON string). Absent values are null. An output
 longer than `max-result-chars` fails the call.
+
+#### Default messageId
+
+In a job the default `messageId` is a name-based UUID (version 3). The first send of an activity within one run of the
+job is named `job:<job>:<activity>`, the id of 0.2.0, when it is in the plain case: in the job's own process instance,
+in one of its parent instances, or in a process instance the job created (the items of a multi-instance activity, the
+children of a call activity, a process a delegate starts, the instance of a timer start event). The engine makes those
+sends in the same order on every run of the job, and the retry of a failed job keeps the job's id, so it sends the same
+ids. 0.2.0 gave every further send of that activity in the run the same id, which an agent that deduplicates by
+`messageId` (this connector's own server does) answered with the first task, dropping the message. Each of them now gets
+its own id: the `n`-th send of the activity in the run (counted over every send of the activity in the run, wherever it
+is made) is named `job:<job>:<process instance of the job>:<activity>:<n>` (the process instance is empty for a timer
+start event's job).
+
+A send in a process instance that existed before the job and is neither the job's own instance nor a parent of it (a
+waiting instance that a signal or message thrown in the job continues, or a process called under such an instance) is
+made in the order in which the engine delivers the event, and that order changes when instances start or stop waiting
+between two runs. Such a send is named `job:<job>:<root>:<path>:<n>`, even the first send of its activity. `root` is
+the root process instance of that instance. `path` is the way from the root process to the send: for each process level
+the definition key with `#<loop counter>` for every multi-instance execution on the way, the call activity between two
+levels, and the sending activity last; it always holds a `/`, which an activity id never does. `n` counts the sends of
+that root and path within the run. Each receiving instance thus keeps its id whatever other instances receive the same
+event.
+
+**Breaking (the connector is incubating).** A job that failed under 0.2.0 and is retried after the upgrade sends new ids
+in two cases. (a) The further sends of an activity in one run (a loop, multi-instance items, call-activity children)
+get their own ids: their messages reach the agent for the first time, which is the fix (0.2.0 lost them), but an agent
+that took the 0.2.0 message as the request for all of them now gets the others in addition. (b) A send in a receiving
+instance gets a new id even when it was the first of its activity: an agent that already took the 0.2.0 message starts
+a second task for it. Before upgrading, find the failed jobs of processes that send to an agent from a loop, a
+multi-instance activity or a called process, or that throw a signal or message to processes that send (Cockpit's
+incidents, or `managementService.createJobQuery().withException()`), and let them finish or resolve their incidents on
+0.2.0. Every other send keeps the id 0.2.0 sent.
+
+**Limits of the derived id.** It names a position, not the data. (1) A multi-instance collection that evaluates
+differently on the retry reuses the id of item *i* for another element, and an agent that deduplicates by `messageId`
+drops it silently. (2) A model change between the runs (a redeploy that renames activities under a call activity bound
+to the latest version, a process instance migration) produces new ids, so the agent starts a second task. (3) Some sends
+are told apart only by the order in which the engine delivers one signal or message to them: several sends of one
+activity in the job's own instance, its parents or instances the job created (tokens waiting at catch events there),
+and several tokens of one receiving instance with the same path (two tokens waiting at the same catch event). That order
+holds while the set of waiting subscriptions does not change between the runs; no id tells such tokens apart across
+runs, because the engine ends their waiting executions on delivery and continues the last one on the process instance
+itself. Receivers in different process instances that existed before the job are not affected: each is anchored at its
+own root instance. (4) The counter of the plain case counts every send of the activity in the run, the sends in
+receiving instances included: a plain send made after receivers' sends with the same activity id gets another `n` when
+the number of receivers changes between the runs. Give the task in the receiving process another id than the one in the
+throwing process. (5) A delegate whose number of sends depends on time, randomness or external reads shifts `n`. (6) A
+retry under a new job id (Cockpit's restart, an instance modification, a new timer cycle) is new work and gets new ids.
+(7) Job and process instance ids are unique per database only: engines with the numeric default id generator
+(`DbIdGenerator`, the default of the plain engine) that call the same agent can derive the same id after a restore from
+backup or in a second database; use the UUID id generator (`operaton.bpm.id-generator=strong`, the default of the Spring
+Boot starter).
+**Mitigation for all of these:** set `messageId` yourself from business data, for example
+`order-${orderId}-research-${loopCounter}`; the id then names the work, not its position.
 
 #### Long texts and the string variable limit
 
@@ -132,7 +187,7 @@ operaton.extensions.connector.a2a:
     enabled: true
     name: Operaton demo agent
     description: Researches markets and approves expenses.
-    bearer-tokens: ${AGENT_TOKEN}
+    bearer-tokens: ${AGENT_TOKEN:}
     skills:
       approve-expense:
         process-definition-key: expense-approval
@@ -167,10 +222,10 @@ reversible to the token. A client in `clients.<name>.token` is identified by its
 `a2aClient` variable:
 
 ```yaml
-    bearer-tokens: ${PARTNER_TOKEN}          # client-<12 hex digits of its SHA-256>
+    bearer-tokens: ${PARTNER_TOKEN:}          # client-<12 hex digits of its SHA-256>
     clients:
       billing-agent:
-        token: ${BILLING_TOKEN}              # client billing-agent
+        token: ${BILLING_TOKEN:}              # client billing-agent
 ```
 
 A token that appears twice (in the list, in two clients, or in both), a token with leading or trailing whitespace, or two tokens whose derived ids coincide (the first 48 bits of their hashes) fails the startup. To **revoke** a token, remove
@@ -288,3 +343,24 @@ Design notes and guesses:
   and its endpoint must stay on that origin, so a forged card cannot move calls to another host); an inbound process
   incident keeps the task `working` (A2A has no stuck state) and is reported in its status message, the incident
   itself is handled in Cockpit.
+
+### Internal API
+
+Internal types used by the production code (`src/main`), per [internal-api.md](../../docs/conventions/internal-api.md).
+The key derivation is confined to `internal/JobMessageKey.java` and `internal/MessagePasses.java`, called from
+`A2aOperation#derivedMessageId`. Every Operaton minor this extension declares (2.0, 2.1, 2.2) runs the engine tests that
+exercise this code (`A2aOutboundEngineTest`: a retried job sends the same id, the plain case the id of earlier versions;
+`A2aKeyDerivationTest`: multi-instance, loops, call activities, a called child that existed before the job, a process
+started by a delegate, a signal throw and a timer start in one job, distinct ids, the same ids on a retry, and 0.2.0's
+id for the first send of an activity in the plain case, checked against a copy of the 0.2.0 code). CI verifies every declared minor.
+
+| Type | Used for | Public alternative considered | Whitelisted |
+|---|---|---|---|
+| `org.operaton.bpm.engine.impl.context.Context` | the running command's `CommandContext`, `BpmnExecutionContext` and engine configuration | none: a connector's `execute` receives only the `ConnectorRequest` | n/a (the whitelist rule covers plugins) |
+| `org.operaton.bpm.engine.impl.context.BpmnExecutionContext` | the execution of the activity that runs the connector | none for a connector | n/a (the whitelist rule covers plugins) |
+| `org.operaton.bpm.engine.impl.interceptor.CommandContext` | `getCurrentJob()` (the job id of the messageId) and the key of the per-run counters that number the sends of one activity (and, for receiving instances, of one root and path) | `DelegateExecution` exposes no job; the `Job` API has no "current job" | n/a (the whitelist rule covers plugins) |
+| `org.operaton.bpm.engine.impl.persistence.entity.JobEntity` | the id and process instance id of the current job, and `getExecution()`, from which the job's parent instances are found | `Job` (public) is the same data, but only `CommandContext#getCurrentJob` returns it | n/a (the whitelist rule covers plugins) |
+| `org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity` | `getCurrentActivityId()`, `getProcessInstance()`, `getSuperExecution()`, `getId()`: whether the send is in the job's own instance, a parent of it or an instance the job created; for a receiving instance also `getParent()`, `getVariableLocal("loopCounter")`, `getProcessDefinition().getKey()`: the path up to its root process instance | `DelegateExecution` has no super execution or definition key of each level | n/a (the whitelist rule covers plugins) |
+| `org.operaton.bpm.engine.impl.db.entitymanager.DbEntityManager` (`CommandContext#getDbEntityManager`) and `org.operaton.bpm.engine.impl.db.entitymanager.cache.DbEntityCache` | `DbEntityCache#isTransient(process instance)`, for each instance from the send up through its super processes: tells an instance that existed before the job from one the job created, whose id is new on every run | none: the public API cannot tell whether an instance was created in the running command | n/a (the whitelist rule covers plugins) |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl`, `AbstractProcessEnginePlugin`, `ProcessEnginePlugin`, `CompositeProcessEnginePlugin` | the plugin itself, finding it among the engine's plugins, and the variable serializers for long texts | none: an engine plugin is defined by these types | n/a (the whitelist rule covers plugins) |
+| `org.operaton.bpm.engine.impl.MessageCorrelationBuilderImpl` | `executionsOnly()`: a follow-up message correlates only to waiting executions (`server/A2aServer.java`) | the public `MessageCorrelationBuilder` has no such switch | n/a (the whitelist rule covers plugins) |

@@ -54,8 +54,8 @@ operaton:
           itsm:
             auth: oauth-client-credentials
             instance-url: https://acme.service-now.com
-            client-id: ${SERVICENOW_CLIENT_ID}
-            client-secret: ${SERVICENOW_CLIENT_SECRET}
+            client-id: ${SERVICENOW_CLIENT_ID:}
+            client-secret: ${SERVICENOW_CLIENT_SECRET:}
             allowed-tables: incident, sc_request, change_request
 ```
 

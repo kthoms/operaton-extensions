@@ -183,7 +183,7 @@ Spring Boot prefix `operaton.extensions.connector.chat.`; on a plain engine the 
 | `channels.<name>.retry-delay` | `PT1S` | Wait after a 429 without `Retry-After`. |
 | `channels.<name>.max-call-duration` | `PT4M` | The longest one call may take across all attempts, including the waits between them: no retry starts when it could not finish inside it (the wait plus one `request-timeout` must still fit). At least `request-timeout`, otherwise the engine refuses to start; at most `PT1H`. The default is above the worst case of the default retry settings (210 s), so it does not shorten a call that ran before this setting existed. |
 
-Configuration is validated at startup; an unused or contradictory setting (a token on a webhook, `team` on Slack, a Teams `default-channel`) stops the start. Keep secrets in the environment or a secret store, for example `token: ${SLACK_BOT_TOKEN}`.
+Configuration is validated at startup; an unused or contradictory setting (a token on a webhook, `team` on Slack, a Teams `default-channel`) stops the start. Keep secrets in the environment or a secret store, for example `token: ${SLACK_BOT_TOKEN:}`.
 
 ## Compatibility
 
