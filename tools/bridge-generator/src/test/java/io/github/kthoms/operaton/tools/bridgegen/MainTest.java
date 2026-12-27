@@ -159,6 +159,38 @@ class MainTest {
     }
 
     @Test
+    void ignoreReferencesOnAClassAlsoTakesADoublyNestedInnerClass() throws Exception {
+        Path work = TestSupport.workDir("main-ignored-nested-inner-class");
+        List<String> args = TestSupport.apiArgs(work);
+        TestSupport.write(
+                work.resolve("references.txt"),
+                TestSupport.REFERENCES
+                        + "fixture.foreign.ignored.Absent$Inner$Innermost\n"
+                        + "fixture.foreign.ignored.Absent$Inner$Innermost#run()V\n");
+        args.addAll(List.of("--ignore-references", "fixture.foreign.ignored.Absent"));
+        TestSupport.Result result = TestSupport.run(work, args);
+        assertThat(result.exitCode()).as(result.stderr()).isZero();
+        assertThat(Files.readString(work.resolve("gen/bridge-ignored-references.txt")))
+                .as("a class nested two levels below the ignored class is skipped too")
+                .isEqualTo("fixture.foreign.ignored.Absent$Inner$Innermost 2\n");
+    }
+
+    @Test
+    void ignoreReferencesOnAClassDoesNotTakeASiblingWithTheSamePrefix() throws Exception {
+        Path work = TestSupport.workDir("main-ignored-inner-class-prefix-collision");
+        List<String> args = TestSupport.apiArgs(work);
+        TestSupport.write(
+                work.resolve("references.txt"),
+                TestSupport.REFERENCES + "fixture.foreign.ignored.AbsentOther$Inner#run()V\n");
+        args.addAll(List.of("--ignore-references", "fixture.foreign.ignored.Absent"));
+        TestSupport.Result failing = TestSupport.run(work, args);
+        assertThat(failing.exitCode()).isEqualTo(1);
+        assertThat(failing.stderr())
+                .as("AbsentOther$Inner is not an inner class of Absent: its own glob does not cover it")
+                .contains("fixture.foreign.ignored.AbsentOther$Inner");
+    }
+
+    @Test
     void ignoreReferencesTakesOneMemberAndKeepsTheTypeAndItsOtherMembers() throws Exception {
         Path work = TestSupport.workDir("main-ignored-member");
         List<String> args = TestSupport.apiArgs(work);
