@@ -25,12 +25,17 @@ import org.junit.jupiter.api.io.TempDir;
  * runtime library happens to be on the test class path) and then fails at runtime on Fluxnova's jakarta-based engine,
  * not at compile time. This scans the raw bytes of every compiled {@code org/finos/fluxnova/**} class file (constant
  * pool UTF8 entries, which is where every class, method and field reference descriptor lives) for the three
- * disallowed descriptor prefixes. {@code javax.script/sql/naming/management/xml} are JDK packages, unaffected, and
- * not scanned for.
+ * disallowed descriptor prefixes. The tokens are the bare internal names ({@code javax/servlet}, not {@code
+ * Ljavax/servlet}): a field or method descriptor still matches ({@code Ljavax/transaction/...;} contains {@code
+ * javax/transaction} as a substring), and so does a bare CONSTANT_Class entry, which stores an internal name with
+ * no {@code L}/{@code ;} wrapper (used for a superclass, an interface, a {@code catch}, an {@code instanceof} or a
+ * {@code checkcast} — for example a class that {@code extends} or implements {@code javax.el.ELResolver}, whose
+ * constant pool holds the bare entry {@code javax/el/ELResolver}, never {@code Ljavax/el/ELResolver;}).
+ * {@code javax.script/sql/naming/management/xml} are JDK packages, unaffected, and not scanned for.
  */
 class NoJavaxServletOrTransactionReferenceTest {
 
-    private static final List<String> DISALLOWED = List.of("Ljavax/servlet", "Ljavax/transaction", "Ljavax/el");
+    private static final List<String> DISALLOWED = List.of("javax/servlet", "javax/transaction", "javax/el");
 
     /** The published modules' compiled output, scanned for their own {@code org/finos/fluxnova/**} classes. */
     private static final List<String> BRIDGE_ARTIFACTS = List.of(
@@ -57,7 +62,10 @@ class NoJavaxServletOrTransactionReferenceTest {
         assertThat(found).as("compiled classes referencing javax.servlet/transaction/el").isEmpty();
     }
 
-    /** The red anchor: a class file with a disallowed descriptor in its constant pool is reported by file and token. */
+    /**
+     * The red anchor: a class file with a disallowed descriptor (a field/method descriptor, {@code L...;}-wrapped)
+     * in its constant pool is reported by file and token.
+     */
     @Test
     void aClassFileWithADisallowedDescriptorIsReported(@TempDir Path dir) throws IOException {
         Path file = dir.resolve("Evil.class");
@@ -66,7 +74,23 @@ class NoJavaxServletOrTransactionReferenceTest {
         List<String> found = new ArrayList<>();
         scanFile(file, "evil", found);
 
-        assertThat(found).containsExactly("evil/Evil.class: Ljavax/transaction");
+        assertThat(found).containsExactly("evil/Evil.class: javax/transaction");
+    }
+
+    /**
+     * The second red anchor: a bare CONSTANT_Class entry (no {@code L}/{@code ;} wrapper), as used for a superclass
+     * or interface reference, a {@code catch}, an {@code instanceof} or a {@code checkcast} — for example a class
+     * that extends {@code javax.el.ELResolver} — is reported too, not only an {@code L...;} descriptor.
+     */
+    @Test
+    void aClassFileWithABareConstantClassEntryIsReported(@TempDir Path dir) throws IOException {
+        Path file = dir.resolve("EvilResolver.class");
+        Files.write(file, ("junk before javax/el/ELResolver junk after").getBytes(StandardCharsets.UTF_8));
+
+        List<String> found = new ArrayList<>();
+        scanFile(file, "evil", found);
+
+        assertThat(found).containsExactly("evil/EvilResolver.class: javax/el");
     }
 
     @Test
