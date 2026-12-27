@@ -5,7 +5,12 @@ org.finos.fluxnova.bpm.application.ProcessApplicationInterface 4
 org.finos.fluxnova.bpm.application.ProcessApplicationReference 1
 org.finos.fluxnova.bpm.application.impl.ProcessApplicationReferenceImpl 2
 org.finos.fluxnova.bpm.application.impl.ServletProcessApplication 2
+org.finos.fluxnova.bpm.engine.spring.SpringExpressionManager 2
+org.finos.fluxnova.bpm.engine.spring.SpringProcessEngineConfiguration 9
+org.finos.fluxnova.bpm.engine.test.Deployment 2
+org.finos.fluxnova.bpm.engine.test.ProcessEngineRule 15
 org.finos.fluxnova.bpm.engine.test.assertions.ProcessEngineTests 3
 org.finos.fluxnova.bpm.engine.test.assertions.bpmn.BpmnAwareTests 4
+org.finos.fluxnova.bpm.engine.test.junit5.ProcessEngineExtension 15
 org.finos.fluxnova.bpm.engine.test.mock.MockElResolver 2
 org.finos.fluxnova.bpm.engine.test.mock.Mocks 4

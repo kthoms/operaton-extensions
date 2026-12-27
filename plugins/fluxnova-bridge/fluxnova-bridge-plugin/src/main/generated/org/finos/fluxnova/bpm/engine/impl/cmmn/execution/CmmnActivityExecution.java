@@ -6,6 +6,8 @@ package org.finos.fluxnova.bpm.engine.impl.cmmn.execution;
 import java.util.List;
 import org.finos.fluxnova.bpm.engine.delegate.DelegateCaseExecution;
 import org.finos.fluxnova.bpm.engine.impl.cmmn.model.CmmnActivity;
+import org.finos.fluxnova.bpm.engine.impl.pvm.PvmProcessDefinition;
+import org.finos.fluxnova.bpm.engine.impl.pvm.PvmProcessInstance;
 
 public interface CmmnActivityExecution extends DelegateCaseExecution {
     void close();
@@ -15,6 +17,13 @@ public interface CmmnActivityExecution extends DelegateCaseExecution {
     List<CmmnExecution> createChildExecutions(List<CmmnActivity> arg0);
 
     void createSentryParts();
+
+    PvmProcessInstance createSubProcessInstance(PvmProcessDefinition arg0);
+
+    PvmProcessInstance createSubProcessInstance(PvmProcessDefinition arg0, String arg1);
+
+    PvmProcessInstance createSubProcessInstance(PvmProcessDefinition arg0, String arg1,
+            String arg2);
 
     void disable();
 

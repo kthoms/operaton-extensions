@@ -6,6 +6,8 @@ package org.finos.fluxnova.bpm.engine.impl.pvm.delegate;
 import java.util.List;
 import java.util.Map;
 import org.finos.fluxnova.bpm.engine.delegate.DelegateExecution;
+import org.finos.fluxnova.bpm.engine.impl.pvm.PvmProcessDefinition;
+import org.finos.fluxnova.bpm.engine.impl.pvm.PvmProcessInstance;
 import org.finos.fluxnova.bpm.engine.impl.pvm.process.ScopeImpl;
 import org.finos.fluxnova.bpm.engine.impl.pvm.process.TransitionImpl;
 import org.finos.fluxnova.bpm.engine.impl.pvm.runtime.PvmExecutionImpl;
@@ -14,6 +16,13 @@ public interface ActivityExecution extends DelegateExecution {
     Map<ScopeImpl, PvmExecutionImpl> createActivityExecutionMapping();
 
     ActivityExecution createExecution();
+
+    PvmProcessInstance createSubProcessInstance(PvmProcessDefinition arg0);
+
+    PvmProcessInstance createSubProcessInstance(PvmProcessDefinition arg0, String arg1);
+
+    PvmProcessInstance createSubProcessInstance(PvmProcessDefinition arg0, String arg1,
+            String arg2);
 
     void destroy();
 

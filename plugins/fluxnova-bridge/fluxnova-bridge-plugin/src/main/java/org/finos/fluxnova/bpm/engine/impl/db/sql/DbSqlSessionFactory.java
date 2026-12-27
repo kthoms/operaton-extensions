@@ -196,6 +196,9 @@ public class DbSqlSessionFactory implements SessionFactory {
             "databaseSpecificAuthCheckMethodSuffix",
             org.operaton.bpm.engine.impl.db.sql.DbSqlSessionFactory.getDatabaseSpecificAuthCheckMethodSuffix());
 
+    /** Fluxnova 7 only (3.0.0+): no Operaton equivalent map to mirror, so this one is empty (no SQL of this bridge's). */
+    public static final Map<String, String> databaseSpecificCoalesceForEndDate = Map.of();
+
     public static final String DB2 = "db2";
 
     public static final String H2 = "h2";
@@ -317,6 +320,8 @@ public class DbSqlSessionFactory implements SessionFactory {
 
     protected boolean dmnEnabled;
 
+    protected org.finos.fluxnova.bpm.engine.impl.cfg.IdGenerator idGenerator;
+
     protected Map<Class<?>, String> insertStatements;
 
     protected boolean isDbHistoryUsed;
@@ -354,6 +359,10 @@ public class DbSqlSessionFactory implements SessionFactory {
 
     public String getDeleteStatement(Class<?> persistentObjectClass) {
         throw NotImplemented.of(DbSqlSessionFactory.class, "getDeleteStatement");
+    }
+
+    public org.finos.fluxnova.bpm.engine.impl.cfg.IdGenerator getIdGenerator() {
+        throw NotImplemented.of(DbSqlSessionFactory.class, "getIdGenerator");
     }
 
     public Map<Class<?>, String> getDeleteStatements() {
@@ -446,6 +455,10 @@ public class DbSqlSessionFactory implements SessionFactory {
 
     public void setDmnEnabled(boolean dmnEnabled) {
         throw NotImplemented.of(DbSqlSessionFactory.class, "setDmnEnabled");
+    }
+
+    public void setIdGenerator(org.finos.fluxnova.bpm.engine.impl.cfg.IdGenerator idGenerator) {
+        throw NotImplemented.of(DbSqlSessionFactory.class, "setIdGenerator");
     }
 
     public void setInsertStatements(Map<Class<?>, String> insertStatements) {

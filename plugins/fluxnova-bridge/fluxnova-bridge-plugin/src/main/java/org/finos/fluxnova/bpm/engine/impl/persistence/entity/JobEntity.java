@@ -142,6 +142,10 @@ public abstract class JobEntity extends AcquirableJobEntity implements Serializa
         throw NotImplemented.of(JobEntity.class, "getExceptionByteArrayId");
     }
 
+    public Throwable getException() {
+        throw NotImplemented.of(JobEntity.class, "getException");
+    }
+
     public String getExceptionMessage() {
         throw NotImplemented.of(JobEntity.class, "getExceptionMessage");
     }
@@ -282,6 +286,10 @@ public abstract class JobEntity extends AcquirableJobEntity implements Serializa
 
     public void setDeploymentId(String deploymentId) {
         throw NotImplemented.of(JobEntity.class, "setDeploymentId");
+    }
+
+    public void setException(Throwable exception) {
+        throw NotImplemented.of(JobEntity.class, "setException");
     }
 
     public void setExceptionMessage(String exceptionMessage) {

@@ -6,10 +6,11 @@ package org.finos.fluxnova.bpm.engine.impl;
 import io.github.kthoms.operaton.plugin.fluxnovabridge.core.NotImplemented;
 import java.util.Date;
 import java.util.List;
+import org.finos.fluxnova.bpm.engine.impl.interceptor.CommandContext;
 import org.finos.fluxnova.bpm.engine.repository.ProcessDefinition;
 import org.finos.fluxnova.bpm.engine.repository.ProcessDefinitionQuery;
 
-public class ProcessDefinitionQueryImpl implements ProcessDefinitionQuery {
+public class ProcessDefinitionQueryImpl extends AbstractQuery<ProcessDefinitionQuery, ProcessDefinition> implements ProcessDefinitionQuery {
     protected ProcessDefinitionQueryImpl() {
         throw NotImplemented.of(ProcessDefinitionQueryImpl.class, "<init>");
     }
@@ -190,31 +191,11 @@ public class ProcessDefinitionQueryImpl implements ProcessDefinitionQuery {
         throw NotImplemented.of(ProcessDefinitionQueryImpl.class, "startableByUser");
     }
 
-    public ProcessDefinitionQuery asc() {
-        throw NotImplemented.of(ProcessDefinitionQueryImpl.class, "asc");
+    public long executeCount(CommandContext commandContext) {
+        throw NotImplemented.of(ProcessDefinitionQueryImpl.class, "executeCount");
     }
 
-    public ProcessDefinitionQuery desc() {
-        throw NotImplemented.of(ProcessDefinitionQueryImpl.class, "desc");
-    }
-
-    public ProcessDefinition singleResult() {
-        throw NotImplemented.of(ProcessDefinitionQueryImpl.class, "singleResult");
-    }
-
-    public List<ProcessDefinition> list() {
-        throw NotImplemented.of(ProcessDefinitionQueryImpl.class, "list");
-    }
-
-    public List<ProcessDefinition> listPage(int firstResult, int maxResults) {
-        throw NotImplemented.of(ProcessDefinitionQueryImpl.class, "listPage");
-    }
-
-    public long count() {
-        throw NotImplemented.of(ProcessDefinitionQueryImpl.class, "count");
-    }
-
-    public List<ProcessDefinition> unlimitedList() {
-        throw NotImplemented.of(ProcessDefinitionQueryImpl.class, "unlimitedList");
+    public List<ProcessDefinition> executeList(CommandContext commandContext, Page page) {
+        throw NotImplemented.of(ProcessDefinitionQueryImpl.class, "executeList");
     }
 }

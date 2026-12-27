@@ -4,4 +4,5 @@
 package org.finos.fluxnova.bpm.engine.impl.jobexecutor;
 
 public interface JobHandlerConfiguration {
+    String toCanonicalString();
 }

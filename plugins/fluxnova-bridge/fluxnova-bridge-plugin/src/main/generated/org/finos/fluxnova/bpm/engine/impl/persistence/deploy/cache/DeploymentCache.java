@@ -4,6 +4,8 @@
 package org.finos.fluxnova.bpm.engine.impl.persistence.deploy.cache;
 
 import io.github.kthoms.operaton.plugin.fluxnovabridge.core.NotImplemented;
+import java.util.List;
+import org.finos.fluxnova.bpm.engine.impl.persistence.deploy.Deployer;
 import org.finos.fluxnova.bpm.engine.impl.persistence.entity.ProcessDefinitionEntity;
 import org.finos.fluxnova.bpm.engine.repository.DecisionDefinition;
 import org.finos.fluxnova.bpm.model.bpmn.BpmnModelInstance;
@@ -19,10 +21,6 @@ public class DeploymentCache {
         throw NotImplemented.of(DeploymentCache.class, "addProcessDefinition");
     }
 
-    public void discardFluxnovaFormDefinitionCache() {
-        throw NotImplemented.of(DeploymentCache.class, "discardFluxnovaFormDefinitionCache");
-    }
-
     public void discardCaseDefinitionCache() {
         throw NotImplemented.of(DeploymentCache.class, "discardCaseDefinitionCache");
     }
@@ -33,6 +31,10 @@ public class DeploymentCache {
 
     public void discardDecisionRequirementsDefinitionCache() {
         throw NotImplemented.of(DeploymentCache.class, "discardDecisionRequirementsDefinitionCache");
+    }
+
+    public void discardFluxnovaFormDefinitionCache() {
+        throw NotImplemented.of(DeploymentCache.class, "discardFluxnovaFormDefinitionCache");
     }
 
     public void discardProcessDefinitionCache() {
@@ -123,10 +125,6 @@ public class DeploymentCache {
         throw NotImplemented.of(DeploymentCache.class, "removeAllDecisionRequirementsDefinitionsByDeploymentId");
     }
 
-    public void removeFluxnovaFormDefinition(String fluxnovaFormDefinitionId) {
-        throw NotImplemented.of(DeploymentCache.class, "removeFluxnovaFormDefinition");
-    }
-
     public void removeCaseDefinition(String caseDefinitionId) {
         throw NotImplemented.of(DeploymentCache.class, "removeCaseDefinition");
     }
@@ -143,6 +141,10 @@ public class DeploymentCache {
         throw NotImplemented.of(DeploymentCache.class, "removeDeployment");
     }
 
+    public void removeFluxnovaFormDefinition(String camundaFormDefinitionId) {
+        throw NotImplemented.of(DeploymentCache.class, "removeFluxnovaFormDefinition");
+    }
+
     public void removeProcessDefinition(String processDefinitionId) {
         throw NotImplemented.of(DeploymentCache.class, "removeProcessDefinition");
     }
@@ -150,5 +152,9 @@ public class DeploymentCache {
     public ProcessDefinitionEntity resolveProcessDefinition(
             ProcessDefinitionEntity processDefinition) {
         throw NotImplemented.of(DeploymentCache.class, "resolveProcessDefinition");
+    }
+
+    public void setDeployers(List<Deployer> deployers) {
+        throw NotImplemented.of(DeploymentCache.class, "setDeployers");
     }
 }

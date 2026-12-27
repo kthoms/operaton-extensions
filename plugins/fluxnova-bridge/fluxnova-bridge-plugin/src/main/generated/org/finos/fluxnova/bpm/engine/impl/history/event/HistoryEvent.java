@@ -6,11 +6,12 @@ package org.finos.fluxnova.bpm.engine.impl.history.event;
 import io.github.kthoms.operaton.plugin.fluxnovabridge.core.NotImplemented;
 import java.io.Serializable;
 import java.util.Date;
+import org.finos.fluxnova.bpm.engine.impl.db.DbEntity;
 
 /**
  * Not generated (hand-write them): ACTIVITY_EVENT_TYPE_END (java.lang.String, static, not a compile-time constant), ACTIVITY_EVENT_TYPE_START (java.lang.String, static, not a compile-time constant), ACTIVITY_EVENT_TYPE_UPDATE (java.lang.String, static, not a compile-time constant), FORM_PROPERTY_UPDATE (java.lang.String, static, not a compile-time constant), IDENTITY_LINK_ADD (java.lang.String, static, not a compile-time constant), IDENTITY_LINK_DELETE (java.lang.String, static, not a compile-time constant), INCIDENT_CREATE (java.lang.String, static, not a compile-time constant), INCIDENT_DELETE (java.lang.String, static, not a compile-time constant), INCIDENT_RESOLVE (java.lang.String, static, not a compile-time constant), TASK_EVENT_TYPE_COMPLETE (java.lang.String, static, not a compile-time constant), TASK_EVENT_TYPE_CREATE (java.lang.String, static, not a compile-time constant), TASK_EVENT_TYPE_DELETE (java.lang.String, static, not a compile-time constant), TASK_EVENT_TYPE_UPDATE (java.lang.String, static, not a compile-time constant), VARIABLE_EVENT_TYPE_CREATE (java.lang.String, static, not a compile-time constant), VARIABLE_EVENT_TYPE_DELETE (java.lang.String, static, not a compile-time constant), VARIABLE_EVENT_TYPE_UPDATE (java.lang.String, static, not a compile-time constant).
  */
-public class HistoryEvent implements Serializable {
+public class HistoryEvent implements Serializable, DbEntity {
     protected String caseDefinitionId;
 
     protected String caseDefinitionKey;

@@ -25,6 +25,8 @@ public class DbEntityManager implements Session {
 
     protected boolean isIgnoreForeignKeysForNextFlush;
 
+    protected org.finos.fluxnova.bpm.engine.impl.cfg.IdGenerator idGenerator;
+
     /** The bridge facade's constructor ({@code DbEntityManagerFacade}): the facade overrides every member it backs. */
     protected DbEntityManager(FacadeConstruction facadeConstruction) {
         java.util.Objects.requireNonNull(facadeConstruction, "facadeConstruction");

@@ -8,6 +8,8 @@ import java.sql.SQLException;
 import java.util.function.Supplier;
 import org.finos.fluxnova.bpm.engine.ProcessEngineException;
 import org.finos.fluxnova.bpm.engine.ProcessEnginePersistenceException;
+import org.finos.fluxnova.bpm.engine.impl.persistence.entity.ByteArrayEntity;
+import org.finos.fluxnova.bpm.engine.repository.ResourceType;
 
 public class ExceptionUtil {
     public static final String PERSISTENCE_CONNECTION_ERROR_CLASS = "08";
@@ -40,11 +42,24 @@ public class ExceptionUtil {
         throw NotImplemented.of(ExceptionUtil.class, "checkValueTooLongException");
     }
 
+    public static ByteArrayEntity createExceptionByteArray(String name, byte[] byteArray,
+            ResourceType type) {
+        throw NotImplemented.of(ExceptionUtil.class, "createExceptionByteArray");
+    }
+
+    public static ByteArrayEntity createJobExceptionByteArray(byte[] byteArray, ResourceType type) {
+        throw NotImplemented.of(ExceptionUtil.class, "createJobExceptionByteArray");
+    }
+
     public static <T> T doWithExceptionWrapper(Supplier<T> supplier) {
         throw NotImplemented.of(ExceptionUtil.class, "doWithExceptionWrapper");
     }
 
     public static String getExceptionStacktrace(Throwable exception) {
+        throw NotImplemented.of(ExceptionUtil.class, "getExceptionStacktrace");
+    }
+
+    public static String getExceptionStacktrace(ByteArrayEntity byteArray) {
         throw NotImplemented.of(ExceptionUtil.class, "getExceptionStacktrace");
     }
 
