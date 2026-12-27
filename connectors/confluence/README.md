@@ -26,7 +26,7 @@ The connectors are registered through the Operaton Connect SPI (`META-INF/servic
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.confluence</groupId>
   <artifactId>confluence-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 <dependency>
   <groupId>org.operaton.bpm</groupId>
@@ -42,7 +42,7 @@ Configure at least one instance (see Configuration); the application refuses to 
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.confluence</groupId>
   <artifactId>confluence-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -59,7 +59,7 @@ configuration.getProcessEnginePlugins().add(confluence);
 // ... after the engine is closed: confluence.close();
 ```
 
-**Shared engine / distribution**: put `confluence-connector-VERSION.jar` into the engine's `lib/`. The plugin's `instances` are objects, which the engine's `bpm-platform.xml` property mapping (text, int, long, float, boolean only) cannot set, so a shared engine needs a small subclass of `ConfluenceConnectorPlugin` that builds its instances in the constructor from environment variables, registered in `bpm-platform.xml` by its class name:
+**Shared engine / distribution**: put `confluence-connector-0.1.0.jar` into the engine's `lib/`. The plugin's `instances` are objects, which the engine's `bpm-platform.xml` property mapping (text, int, long, float, boolean only) cannot set, so a shared engine needs a small subclass of `ConfluenceConnectorPlugin` that builds its instances in the constructor from environment variables, registered in `bpm-platform.xml` by its class name:
 
 ```java
 public class EnvConfluenceConnectorPlugin extends ConfluenceConnectorPlugin {

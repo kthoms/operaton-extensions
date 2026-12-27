@@ -1,0 +1,35 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+
+# The Git connector: one named repository, "deployments", on the Gitea of compose.yaml. The remote and
+# the credentials are configuration, never process data. The password is the throwaway one of
+# gitea/bootstrap.sh; a real deployment uses an access token from the environment or a secret store.
+operaton.extensions.connector.git:
+  default-repository: deployments
+  repositories:
+    deployments:
+      url: ${GIT_URL:http://127.0.0.1:3000/demo/deployments.git}
+      username: ${GIT_USERNAME:demo}
+      token: ${GIT_TOKEN:demo-password-123}
+      author-name: Release Bot
+      author-email: release-bot@example.com
+      clone-depth: 10
+      timeout: PT15S
+
+# The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
+# Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

@@ -1,0 +1,16 @@
+{
+  "request": { "method": "GET", "urlPathPattern": "/v2/payments/tr_[A-Za-z0-9]+" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "resource": "payment",
+      "id": "{{request.path.[2]}}",
+      "status": "paid",
+      "amount": { "value": "49.90", "currency": "EUR" },
+      "amountRefunded": { "value": "0.00", "currency": "EUR" },
+      "metadata": { "reference": "{{regexExtract request.path.[2] '(?<=tr_).+'}}" }
+    },
+    "transformers": ["response-template"]
+  }
+}

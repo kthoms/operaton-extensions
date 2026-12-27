@@ -1,0 +1,48 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+  sql:
+    init:
+      mode: always
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      webdav:
+        default-server: files
+        servers:
+          files:
+            # the WebDAV stand-in of compose.yaml (Apache httpd with mod_dav); user and password are throwaway
+            # values of that stand-in. A real server is https; plain http is accepted for a loopback IP only.
+            base-url: http://127.0.0.1:8081/dav/
+            username: demo
+            password: demo
+            max-download-bytes: 5242880
+            max-upload-bytes: 5242880
+        inbound:
+          contracts:
+            server: files
+            directory: /inbox
+            glob: "contract-*.pdf"
+            poll-interval: PT10S
+            stable-polls: 2
+            completion: move
+            processed-directory: /processed
+            failed-directory: /rejected
+            process-definition-key: contract-intake
+            business-key-pattern: "(contract-.*)\\.pdf"
+
+# The demo web apps, and any REST API, accept the demo user or no login: listen on loopback only.
+# Set SERVER_ADDRESS (for example 0.0.0.0) only on a machine nobody else can reach.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

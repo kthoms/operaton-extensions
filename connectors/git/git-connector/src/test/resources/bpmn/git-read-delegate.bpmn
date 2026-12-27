@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_git-read-delegate" targetNamespace="http://operaton.org/extensions/git/test">
+  <bpmn:process id="git-read-delegate" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="clone" name="Clone" operaton:class="io.github.kthoms.operaton.connector.git.delegate.GitDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">clone</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">c</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="read" name="Read" operaton:class="io.github.kthoms.operaton.connector.git.delegate.GitDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">read-file</operaton:inputParameter>
+          <operaton:inputParameter name="workspace">${cWorkspace}</operaton:inputParameter>
+          <operaton:inputParameter name="path">${path}</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">file</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f_start_clone" sourceRef="start" targetRef="clone"/>
+    <bpmn:sequenceFlow id="f_clone_read" sourceRef="clone" targetRef="read"/>
+    <bpmn:sequenceFlow id="f_read_end" sourceRef="read" targetRef="end"/>
+    <bpmn:endEvent id="end"/>
+  </bpmn:process>
+</bpmn:definitions>

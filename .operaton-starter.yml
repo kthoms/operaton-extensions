@@ -26,6 +26,7 @@ extensions:
   - include: connectors/amqp/extension.yml
   - include: connectors/aws-dynamodb/extension.yml
   - include: connectors/aws-eventbridge/extension.yml
+  - include: connectors/aws-kinesis/extension.yml
   - include: connectors/aws-lambda/extension.yml
   - include: connectors/aws-sqs-sns/extension.yml
   - include: connectors/azure-blob/extension.yml
@@ -34,6 +35,7 @@ extensions:
   - include: connectors/azure-storage-queue/extension.yml
   - include: connectors/bigquery/extension.yml
   - include: connectors/camel/extension.yml
+  - include: connectors/cassandra/extension.yml
   - include: connectors/chat/extension.yml
   - include: connectors/cloudevents/extension.yml
   - include: connectors/confluence/extension.yml
@@ -42,8 +44,10 @@ extensions:
   - include: connectors/e-invoice/extension.yml
   - include: connectors/edi/extension.yml
   - include: connectors/elasticsearch/extension.yml
+  - include: connectors/ftp/extension.yml
   - include: connectors/gcp-pubsub/extension.yml
   - include: connectors/gcs/extension.yml
+  - include: connectors/git/extension.yml
   - include: connectors/github/extension.yml
   - include: connectors/gitlab/extension.yml
   - include: connectors/google-workspace/extension.yml
@@ -65,11 +69,13 @@ extensions:
   - include: connectors/msgraph/extension.yml
   - include: connectors/n8n/extension.yml
   - include: connectors/nats/extension.yml
+  - include: connectors/neo4j/extension.yml
   - include: connectors/notion/extension.yml
   - include: connectors/odata/extension.yml
   - include: connectors/open-banking/extension.yml
   - include: connectors/opensearch/extension.yml
   - include: connectors/pagerduty/extension.yml
+  - include: connectors/payments/extension.yml
   - include: connectors/pdf/extension.yml
   - include: connectors/pulsar/extension.yml
   - include: connectors/push-notifications/extension.yml
@@ -88,6 +94,7 @@ extensions:
   - include: connectors/tika/extension.yml
   - include: connectors/twilio/extension.yml
   - include: connectors/vector-store/extension.yml
+  - include: connectors/webdav/extension.yml
   - include: connectors/webhook/extension.yml
   - include: connectors/whatsapp-business/extension.yml
   - include: connectors/zendesk/extension.yml

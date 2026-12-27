@@ -22,7 +22,7 @@ Maven (embedded engine):
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.influxdb</groupId>
   <artifactId>influxdb-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -49,7 +49,7 @@ Call `plugin.close()` after closing the engine: it closes the HTTP clients and i
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.influxdb</groupId>
   <artifactId>influxdb-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -66,7 +66,7 @@ operaton:
             token: ${INFLUXDB_TOKEN}
 ```
 
-**Shared engine / distribution**: put `influxdb-connector-VERSION.jar` into the engine's `lib/` folder and register the plugin in `bpm-platform.xml`. Plugin `<properties>` there are plain values and cannot describe the connections map, so register a small subclass whose constructor builds the connections, reading the token from the environment:
+**Shared engine / distribution**: put `influxdb-connector-0.1.0.jar` into the engine's `lib/` folder and register the plugin in `bpm-platform.xml`. Plugin `<properties>` there are plain values and cannot describe the connections map, so register a small subclass whose constructor builds the connections, reading the token from the environment:
 
 ```java
 public class EnvInfluxdbPlugin extends InfluxdbPlugin {
