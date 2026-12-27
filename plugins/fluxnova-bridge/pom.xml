@@ -38,6 +38,9 @@
     <!-- The mirrored Fluxnova version (tag v3.1.1). Dependabot ignores the Fluxnova groups one by one
          (.github/dependabot.yml): changed only by regenerating and re-verifying -->
     <fluxnova.version>3.1.1</fluxnova.version>
+    <!-- fluxnova-engine 3.1.1's FEEL dependency (org.finos.fluxnova.feel:feel-engine, classifier scala-shaded,
+         pinned independently by upstream's own BOM): scan-foreign hierarchy lookup only, never on a class path -->
+    <fluxnova-feel-engine.version>3.0.0</fluxnova-feel-engine.version>
     <!-- Set true in the verification modules, which carry the foreign engine on purpose -->
     <fluxnova.ban.skip>false</fluxnova.ban.skip>
 

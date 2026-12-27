@@ -1,0 +1,1221 @@
+org.finos.fluxnova.bpm.application.AbstractProcessApplication
+org.finos.fluxnova.bpm.application.AbstractProcessApplication#<init>()V
+org.finos.fluxnova.bpm.application.AbstractProcessApplication#FIELD isDeployed:Z
+org.finos.fluxnova.bpm.application.AbstractProcessApplication#autodetectProcessApplicationName()Ljava/lang/String; override
+org.finos.fluxnova.bpm.application.AbstractProcessApplication#deploy()V
+org.finos.fluxnova.bpm.application.AbstractProcessApplication#getProcessApplicationClassloader()Ljava/lang/ClassLoader;
+org.finos.fluxnova.bpm.application.AbstractProcessApplication#getProperties()Ljava/util/Map; override
+org.finos.fluxnova.bpm.application.AbstractProcessApplication#getVariableSerializers()Lorg/finos/fluxnova/bpm/engine/impl/variable/serializer/VariableSerializers;
+org.finos.fluxnova.bpm.application.AbstractProcessApplication#setDefaultDeployToEngineName(Ljava/lang/String;)V
+org.finos.fluxnova.bpm.application.AbstractProcessApplication#setVariableSerializers(Lorg/finos/fluxnova/bpm/engine/impl/variable/serializer/VariableSerializers;)V
+org.finos.fluxnova.bpm.application.AbstractProcessApplication#undeploy()V
+org.finos.fluxnova.bpm.application.ProcessApplicationElResolver
+org.finos.fluxnova.bpm.application.ProcessApplicationElResolver#getElResolver(Lorg/finos/fluxnova/bpm/application/AbstractProcessApplication;)Lorg/finos/fluxnova/bpm/impl/juel/jakarta/el/ELResolver; override
+org.finos.fluxnova.bpm.application.ProcessApplicationElResolver#getPrecedence()Ljava/lang/Integer; override
+org.finos.fluxnova.bpm.application.ProcessApplicationInfo
+org.finos.fluxnova.bpm.application.ProcessApplicationInterface
+org.finos.fluxnova.bpm.application.ProcessApplicationInterface#getProperties()Ljava/util/Map; override
+org.finos.fluxnova.bpm.application.ProcessApplicationInterface#getRawObject()Lorg/finos/fluxnova/bpm/application/ProcessApplicationInterface;
+org.finos.fluxnova.bpm.application.ProcessApplicationInterface#getReference()Lorg/finos/fluxnova/bpm/application/ProcessApplicationReference; override
+org.finos.fluxnova.bpm.application.ProcessApplicationReference
+org.finos.fluxnova.bpm.application.impl.ProcessApplicationReferenceImpl
+org.finos.fluxnova.bpm.application.impl.ProcessApplicationReferenceImpl#<init>(Lorg/finos/fluxnova/bpm/application/AbstractProcessApplication;)V
+org.finos.fluxnova.bpm.application.impl.ServletProcessApplication
+org.finos.fluxnova.bpm.application.impl.ServletProcessApplication#getServletContext()Ljakarta/servlet/ServletContext;
+org.finos.fluxnova.bpm.container.RuntimeContainerDelegate
+org.finos.fluxnova.bpm.container.RuntimeContainerDelegate#FIELD INSTANCE:Lorg/finos/fluxnova/bpm/container/RuntimeContainerDelegate$RuntimeContainerDelegateInstance;
+org.finos.fluxnova.bpm.container.RuntimeContainerDelegate#registerProcessEngine(Lorg/finos/fluxnova/bpm/engine/ProcessEngine;)V
+org.finos.fluxnova.bpm.container.RuntimeContainerDelegate#unregisterProcessEngine(Lorg/finos/fluxnova/bpm/engine/ProcessEngine;)V
+org.finos.fluxnova.bpm.container.RuntimeContainerDelegate$RuntimeContainerDelegateInstance
+org.finos.fluxnova.bpm.container.RuntimeContainerDelegate$RuntimeContainerDelegateInstance#get()Lorg/finos/fluxnova/bpm/container/RuntimeContainerDelegate;
+org.finos.fluxnova.bpm.container.impl.plugin.BpmPlatformPlugin
+org.finos.fluxnova.bpm.container.impl.plugin.BpmPlatformPlugin#postProcessApplicationDeploy(Lorg/finos/fluxnova/bpm/application/ProcessApplicationInterface;)V override
+org.finos.fluxnova.bpm.container.impl.plugin.BpmPlatformPlugin#postProcessApplicationUndeploy(Lorg/finos/fluxnova/bpm/application/ProcessApplicationInterface;)V override
+org.finos.fluxnova.bpm.engine.ArtifactFactory
+org.finos.fluxnova.bpm.engine.ArtifactFactory#getArtifact(Ljava/lang/Class;)Ljava/lang/Object;
+org.finos.fluxnova.bpm.engine.ArtifactFactory#getArtifact(Ljava/lang/Class;)Ljava/lang/Object; override
+org.finos.fluxnova.bpm.engine.AuthorizationService
+org.finos.fluxnova.bpm.engine.AuthorizationService#createAuthorizationQuery()Lorg/finos/fluxnova/bpm/engine/authorization/AuthorizationQuery;
+org.finos.fluxnova.bpm.engine.AuthorizationService#saveAuthorization(Lorg/finos/fluxnova/bpm/engine/authorization/Authorization;)Lorg/finos/fluxnova/bpm/engine/authorization/Authorization;
+org.finos.fluxnova.bpm.engine.CaseService
+org.finos.fluxnova.bpm.engine.CaseService#createCaseInstanceByKey(Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)Lorg/finos/fluxnova/bpm/engine/runtime/CaseInstance;
+org.finos.fluxnova.bpm.engine.CaseService#getVariable(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Object;
+org.finos.fluxnova.bpm.engine.CaseService#getVariableLocal(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Object;
+org.finos.fluxnova.bpm.engine.CaseService#getVariables(Ljava/lang/String;)Ljava/util/Map;
+org.finos.fluxnova.bpm.engine.CaseService#getVariables(Ljava/lang/String;Ljava/util/Collection;)Ljava/util/Map;
+org.finos.fluxnova.bpm.engine.CaseService#getVariablesLocal(Ljava/lang/String;)Ljava/util/Map;
+org.finos.fluxnova.bpm.engine.CaseService#getVariablesLocal(Ljava/lang/String;Ljava/util/Collection;)Ljava/util/Map;
+org.finos.fluxnova.bpm.engine.CaseService#getVariablesLocalTyped(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/variable/VariableMap;
+org.finos.fluxnova.bpm.engine.CaseService#getVariablesTyped(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/variable/VariableMap;
+org.finos.fluxnova.bpm.engine.CaseService#removeVariable(Ljava/lang/String;Ljava/lang/String;)V
+org.finos.fluxnova.bpm.engine.CaseService#removeVariableLocal(Ljava/lang/String;Ljava/lang/String;)V
+org.finos.fluxnova.bpm.engine.CaseService#setVariable(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Object;)V
+org.finos.fluxnova.bpm.engine.CaseService#setVariableLocal(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Object;)V
+org.finos.fluxnova.bpm.engine.DecisionService
+org.finos.fluxnova.bpm.engine.ExternalTaskService
+org.finos.fluxnova.bpm.engine.FilterService
+org.finos.fluxnova.bpm.engine.FilterService#createFilterQuery()Lorg/finos/fluxnova/bpm/engine/filter/FilterQuery;
+org.finos.fluxnova.bpm.engine.FilterService#newTaskFilter(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/filter/Filter;
+org.finos.fluxnova.bpm.engine.FilterService#saveFilter(Lorg/finos/fluxnova/bpm/engine/filter/Filter;)Lorg/finos/fluxnova/bpm/engine/filter/Filter;
+org.finos.fluxnova.bpm.engine.FormService
+org.finos.fluxnova.bpm.engine.HistoryService
+org.finos.fluxnova.bpm.engine.HistoryService#createHistoricVariableInstanceQuery()Lorg/finos/fluxnova/bpm/engine/history/HistoricVariableInstanceQuery;
+org.finos.fluxnova.bpm.engine.IdentityService
+org.finos.fluxnova.bpm.engine.IdentityService#createGroupQuery()Lorg/finos/fluxnova/bpm/engine/identity/GroupQuery;
+org.finos.fluxnova.bpm.engine.IdentityService#createMembership(Ljava/lang/String;Ljava/lang/String;)V
+org.finos.fluxnova.bpm.engine.IdentityService#createUserQuery()Lorg/finos/fluxnova/bpm/engine/identity/UserQuery;
+org.finos.fluxnova.bpm.engine.IdentityService#newGroup(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/identity/Group;
+org.finos.fluxnova.bpm.engine.IdentityService#newUser(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/identity/User;
+org.finos.fluxnova.bpm.engine.IdentityService#saveGroup(Lorg/finos/fluxnova/bpm/engine/identity/Group;)V
+org.finos.fluxnova.bpm.engine.IdentityService#saveUser(Lorg/finos/fluxnova/bpm/engine/identity/User;)V
+org.finos.fluxnova.bpm.engine.ManagementService
+org.finos.fluxnova.bpm.engine.ManagementService#createJobQuery()Lorg/finos/fluxnova/bpm/engine/runtime/JobQuery;
+org.finos.fluxnova.bpm.engine.ManagementService#executeJob(Ljava/lang/String;)V
+org.finos.fluxnova.bpm.engine.ProcessEngine
+org.finos.fluxnova.bpm.engine.ProcessEngine#getAuthorizationService()Lorg/finos/fluxnova/bpm/engine/AuthorizationService;
+org.finos.fluxnova.bpm.engine.ProcessEngine#getCaseService()Lorg/finos/fluxnova/bpm/engine/CaseService;
+org.finos.fluxnova.bpm.engine.ProcessEngine#getDecisionService()Lorg/finos/fluxnova/bpm/engine/DecisionService;
+org.finos.fluxnova.bpm.engine.ProcessEngine#getExternalTaskService()Lorg/finos/fluxnova/bpm/engine/ExternalTaskService;
+org.finos.fluxnova.bpm.engine.ProcessEngine#getFilterService()Lorg/finos/fluxnova/bpm/engine/FilterService;
+org.finos.fluxnova.bpm.engine.ProcessEngine#getFormService()Lorg/finos/fluxnova/bpm/engine/FormService;
+org.finos.fluxnova.bpm.engine.ProcessEngine#getHistoryService()Lorg/finos/fluxnova/bpm/engine/HistoryService;
+org.finos.fluxnova.bpm.engine.ProcessEngine#getIdentityService()Lorg/finos/fluxnova/bpm/engine/IdentityService;
+org.finos.fluxnova.bpm.engine.ProcessEngine#getManagementService()Lorg/finos/fluxnova/bpm/engine/ManagementService;
+org.finos.fluxnova.bpm.engine.ProcessEngine#getName()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.ProcessEngine#getProcessEngineConfiguration()Lorg/finos/fluxnova/bpm/engine/ProcessEngineConfiguration;
+org.finos.fluxnova.bpm.engine.ProcessEngine#getRepositoryService()Lorg/finos/fluxnova/bpm/engine/RepositoryService;
+org.finos.fluxnova.bpm.engine.ProcessEngine#getRuntimeService()Lorg/finos/fluxnova/bpm/engine/RuntimeService;
+org.finos.fluxnova.bpm.engine.ProcessEngine#getTaskService()Lorg/finos/fluxnova/bpm/engine/TaskService;
+org.finos.fluxnova.bpm.engine.ProcessEngineConfiguration
+org.finos.fluxnova.bpm.engine.ProcessEngineConfiguration#FIELD transactionsExternallyManaged:Z
+org.finos.fluxnova.bpm.engine.ProcessEngineConfiguration#buildProcessEngine()Lorg/finos/fluxnova/bpm/engine/ProcessEngine; override
+org.finos.fluxnova.bpm.engine.ProcessEngineConfiguration#getAuthorizationCheckRevokes()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.ProcessEngineConfiguration#getHistory()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.ProcessEngineConfiguration#isAuthorizationEnabled()Z
+org.finos.fluxnova.bpm.engine.ProcessEngineConfiguration#isAuthorizationEnabledForCustomCode()Z
+org.finos.fluxnova.bpm.engine.ProcessEngineConfiguration#setAuthorizationCheckRevokes(Ljava/lang/String;)V
+org.finos.fluxnova.bpm.engine.ProcessEngineConfiguration#setAuthorizationEnabled(Z)Lorg/finos/fluxnova/bpm/engine/ProcessEngineConfiguration;
+org.finos.fluxnova.bpm.engine.ProcessEngineConfiguration#setAuthorizationEnabledForCustomCode(Z)Lorg/finos/fluxnova/bpm/engine/ProcessEngineConfiguration;
+org.finos.fluxnova.bpm.engine.ProcessEngineConfiguration#setDataSource(Ljavax/sql/DataSource;)Lorg/finos/fluxnova/bpm/engine/ProcessEngineConfiguration; override
+org.finos.fluxnova.bpm.engine.ProcessEngineConfiguration#setDefaultNumberOfRetries(I)V
+org.finos.fluxnova.bpm.engine.ProcessEngineConfiguration#setJdbcBatchProcessing(Z)Lorg/finos/fluxnova/bpm/engine/ProcessEngineConfiguration;
+org.finos.fluxnova.bpm.engine.ProcessEngineConfiguration#setJobExecutorAcquireByPriority(Z)V
+org.finos.fluxnova.bpm.engine.ProcessEngineConfiguration#setJobExecutorDeploymentAware(Z)Lorg/finos/fluxnova/bpm/engine/ProcessEngineConfiguration;
+org.finos.fluxnova.bpm.engine.ProcessEngineConfiguration#setTenantCheckEnabled(Z)Lorg/finos/fluxnova/bpm/engine/ProcessEngineConfiguration;
+org.finos.fluxnova.bpm.engine.ProcessEngineException
+org.finos.fluxnova.bpm.engine.ProcessEngineException#<init>(Ljava/lang/String;)V
+org.finos.fluxnova.bpm.engine.ProcessEngineException#<init>(Ljava/lang/String;Ljava/lang/Throwable;)V
+org.finos.fluxnova.bpm.engine.ProcessEnginePersistenceException
+org.finos.fluxnova.bpm.engine.ProcessEngineServices
+org.finos.fluxnova.bpm.engine.ProcessEngineServices#getAuthorizationService()Lorg/finos/fluxnova/bpm/engine/AuthorizationService; override
+org.finos.fluxnova.bpm.engine.ProcessEngineServices#getCaseService()Lorg/finos/fluxnova/bpm/engine/CaseService; override
+org.finos.fluxnova.bpm.engine.ProcessEngineServices#getDecisionService()Lorg/finos/fluxnova/bpm/engine/DecisionService; override
+org.finos.fluxnova.bpm.engine.ProcessEngineServices#getExternalTaskService()Lorg/finos/fluxnova/bpm/engine/ExternalTaskService; override
+org.finos.fluxnova.bpm.engine.ProcessEngineServices#getFilterService()Lorg/finos/fluxnova/bpm/engine/FilterService; override
+org.finos.fluxnova.bpm.engine.ProcessEngineServices#getFormService()Lorg/finos/fluxnova/bpm/engine/FormService; override
+org.finos.fluxnova.bpm.engine.ProcessEngineServices#getHistoryService()Lorg/finos/fluxnova/bpm/engine/HistoryService; override
+org.finos.fluxnova.bpm.engine.ProcessEngineServices#getIdentityService()Lorg/finos/fluxnova/bpm/engine/IdentityService; override
+org.finos.fluxnova.bpm.engine.ProcessEngineServices#getManagementService()Lorg/finos/fluxnova/bpm/engine/ManagementService; override
+org.finos.fluxnova.bpm.engine.ProcessEngineServices#getRepositoryService()Lorg/finos/fluxnova/bpm/engine/RepositoryService;
+org.finos.fluxnova.bpm.engine.ProcessEngineServices#getRepositoryService()Lorg/finos/fluxnova/bpm/engine/RepositoryService; override
+org.finos.fluxnova.bpm.engine.ProcessEngineServices#getRuntimeService()Lorg/finos/fluxnova/bpm/engine/RuntimeService;
+org.finos.fluxnova.bpm.engine.ProcessEngineServices#getRuntimeService()Lorg/finos/fluxnova/bpm/engine/RuntimeService; override
+org.finos.fluxnova.bpm.engine.ProcessEngineServices#getTaskService()Lorg/finos/fluxnova/bpm/engine/TaskService; override
+org.finos.fluxnova.bpm.engine.ProcessEngines
+org.finos.fluxnova.bpm.engine.ProcessEngines#registerProcessEngine(Lorg/finos/fluxnova/bpm/engine/ProcessEngine;)V
+org.finos.fluxnova.bpm.engine.ProcessEngines#unregister(Lorg/finos/fluxnova/bpm/engine/ProcessEngine;)V
+org.finos.fluxnova.bpm.engine.RepositoryService
+org.finos.fluxnova.bpm.engine.RepositoryService#createDeployment()Lorg/finos/fluxnova/bpm/engine/repository/DeploymentBuilder;
+org.finos.fluxnova.bpm.engine.RepositoryService#createDeploymentQuery()Lorg/finos/fluxnova/bpm/engine/repository/DeploymentQuery;
+org.finos.fluxnova.bpm.engine.RepositoryService#createProcessDefinitionQuery()Lorg/finos/fluxnova/bpm/engine/repository/ProcessDefinitionQuery;
+org.finos.fluxnova.bpm.engine.RepositoryService#deleteDeployment(Ljava/lang/String;Z)V
+org.finos.fluxnova.bpm.engine.RepositoryService#getBpmnModelInstance(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/model/bpmn/BpmnModelInstance;
+org.finos.fluxnova.bpm.engine.RepositoryService#getProcessDefinition(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/repository/ProcessDefinition;
+org.finos.fluxnova.bpm.engine.RuntimeService
+org.finos.fluxnova.bpm.engine.RuntimeService#correlateMessage(Ljava/lang/String;)V
+org.finos.fluxnova.bpm.engine.RuntimeService#correlateMessage(Ljava/lang/String;Ljava/lang/String;)V
+org.finos.fluxnova.bpm.engine.RuntimeService#createMessageCorrelation(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/runtime/MessageCorrelationBuilder;
+org.finos.fluxnova.bpm.engine.RuntimeService#createProcessInstanceByKey(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/runtime/ProcessInstantiationBuilder;
+org.finos.fluxnova.bpm.engine.RuntimeService#getVariable(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Object;
+org.finos.fluxnova.bpm.engine.RuntimeService#getVariableLocal(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Object;
+org.finos.fluxnova.bpm.engine.RuntimeService#getVariableLocalTyped(Ljava/lang/String;Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/variable/value/TypedValue;
+org.finos.fluxnova.bpm.engine.RuntimeService#getVariableLocalTyped(Ljava/lang/String;Ljava/lang/String;Z)Lorg/finos/fluxnova/bpm/engine/variable/value/TypedValue;
+org.finos.fluxnova.bpm.engine.RuntimeService#getVariableTyped(Ljava/lang/String;Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/variable/value/TypedValue;
+org.finos.fluxnova.bpm.engine.RuntimeService#getVariableTyped(Ljava/lang/String;Ljava/lang/String;Z)Lorg/finos/fluxnova/bpm/engine/variable/value/TypedValue;
+org.finos.fluxnova.bpm.engine.RuntimeService#getVariables(Ljava/lang/String;)Ljava/util/Map;
+org.finos.fluxnova.bpm.engine.RuntimeService#getVariables(Ljava/lang/String;Ljava/util/Collection;)Ljava/util/Map;
+org.finos.fluxnova.bpm.engine.RuntimeService#getVariablesLocal(Ljava/lang/String;)Ljava/util/Map;
+org.finos.fluxnova.bpm.engine.RuntimeService#getVariablesLocal(Ljava/lang/String;Ljava/util/Collection;)Ljava/util/Map;
+org.finos.fluxnova.bpm.engine.RuntimeService#getVariablesLocalTyped(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/variable/VariableMap;
+org.finos.fluxnova.bpm.engine.RuntimeService#getVariablesLocalTyped(Ljava/lang/String;Ljava/util/Collection;Z)Lorg/finos/fluxnova/bpm/engine/variable/VariableMap;
+org.finos.fluxnova.bpm.engine.RuntimeService#getVariablesLocalTyped(Ljava/lang/String;Z)Lorg/finos/fluxnova/bpm/engine/variable/VariableMap;
+org.finos.fluxnova.bpm.engine.RuntimeService#getVariablesTyped(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/variable/VariableMap;
+org.finos.fluxnova.bpm.engine.RuntimeService#getVariablesTyped(Ljava/lang/String;Ljava/util/Collection;Z)Lorg/finos/fluxnova/bpm/engine/variable/VariableMap;
+org.finos.fluxnova.bpm.engine.RuntimeService#getVariablesTyped(Ljava/lang/String;Z)Lorg/finos/fluxnova/bpm/engine/variable/VariableMap;
+org.finos.fluxnova.bpm.engine.RuntimeService#removeVariable(Ljava/lang/String;Ljava/lang/String;)V
+org.finos.fluxnova.bpm.engine.RuntimeService#removeVariableLocal(Ljava/lang/String;Ljava/lang/String;)V
+org.finos.fluxnova.bpm.engine.RuntimeService#setVariable(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Object;)V
+org.finos.fluxnova.bpm.engine.RuntimeService#setVariableLocal(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Object;)V
+org.finos.fluxnova.bpm.engine.RuntimeService#startProcessInstanceByKey(Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)Lorg/finos/fluxnova/bpm/engine/runtime/ProcessInstance;
+org.finos.fluxnova.bpm.engine.RuntimeService#startProcessInstanceByKey(Ljava/lang/String;Ljava/util/Map;)Lorg/finos/fluxnova/bpm/engine/runtime/ProcessInstance;
+org.finos.fluxnova.bpm.engine.TaskService
+org.finos.fluxnova.bpm.engine.TaskService#complete(Ljava/lang/String;)V
+org.finos.fluxnova.bpm.engine.TaskService#complete(Ljava/lang/String;Ljava/util/Map;)V
+org.finos.fluxnova.bpm.engine.TaskService#getVariable(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Object;
+org.finos.fluxnova.bpm.engine.TaskService#getVariableLocal(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Object;
+org.finos.fluxnova.bpm.engine.TaskService#getVariables(Ljava/lang/String;)Ljava/util/Map;
+org.finos.fluxnova.bpm.engine.TaskService#getVariables(Ljava/lang/String;Ljava/util/Collection;)Ljava/util/Map;
+org.finos.fluxnova.bpm.engine.TaskService#getVariablesLocal(Ljava/lang/String;)Ljava/util/Map;
+org.finos.fluxnova.bpm.engine.TaskService#getVariablesLocal(Ljava/lang/String;Ljava/util/Collection;)Ljava/util/Map;
+org.finos.fluxnova.bpm.engine.TaskService#getVariablesLocalTyped(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/variable/VariableMap;
+org.finos.fluxnova.bpm.engine.TaskService#getVariablesTyped(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/variable/VariableMap;
+org.finos.fluxnova.bpm.engine.TaskService#removeVariable(Ljava/lang/String;Ljava/lang/String;)V
+org.finos.fluxnova.bpm.engine.TaskService#removeVariableLocal(Ljava/lang/String;Ljava/lang/String;)V
+org.finos.fluxnova.bpm.engine.TaskService#setVariable(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Object;)V
+org.finos.fluxnova.bpm.engine.TaskService#setVariableLocal(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Object;)V
+org.finos.fluxnova.bpm.engine.authorization.Authorization
+org.finos.fluxnova.bpm.engine.authorization.AuthorizationQuery
+org.finos.fluxnova.bpm.engine.authorization.AuthorizationQuery#count()J
+org.finos.fluxnova.bpm.engine.authorization.AuthorizationQuery#groupIdIn([Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/authorization/AuthorizationQuery;
+org.finos.fluxnova.bpm.engine.authorization.AuthorizationQuery#resourceId(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/authorization/AuthorizationQuery;
+org.finos.fluxnova.bpm.engine.authorization.AuthorizationQuery#resourceType(Lorg/finos/fluxnova/bpm/engine/authorization/Resource;)Lorg/finos/fluxnova/bpm/engine/authorization/AuthorizationQuery;
+org.finos.fluxnova.bpm.engine.authorization.Groups
+org.finos.fluxnova.bpm.engine.authorization.Permission
+org.finos.fluxnova.bpm.engine.authorization.Permissions
+org.finos.fluxnova.bpm.engine.authorization.Permissions#FIELD ALL:Lorg/finos/fluxnova/bpm/engine/authorization/Permissions;
+org.finos.fluxnova.bpm.engine.authorization.Resource
+org.finos.fluxnova.bpm.engine.authorization.Resources
+org.finos.fluxnova.bpm.engine.authorization.Resources#values()[Lorg/finos/fluxnova/bpm/engine/authorization/Resources;
+org.finos.fluxnova.bpm.engine.batch.Batch
+org.finos.fluxnova.bpm.engine.batch.BatchQuery
+org.finos.fluxnova.bpm.engine.batch.BatchStatistics
+org.finos.fluxnova.bpm.engine.batch.BatchStatisticsQuery
+org.finos.fluxnova.bpm.engine.batch.history.HistoricBatch
+org.finos.fluxnova.bpm.engine.batch.history.HistoricBatchQuery
+org.finos.fluxnova.bpm.engine.delegate.BaseDelegateExecution
+org.finos.fluxnova.bpm.engine.delegate.BaseDelegateExecution#getBusinessKey()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.BaseDelegateExecution#getEventName()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.BaseDelegateExecution#getId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.BaseDelegateExecution#getId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.BpmnError
+org.finos.fluxnova.bpm.engine.delegate.BpmnError#<init>(Ljava/lang/String;)V
+org.finos.fluxnova.bpm.engine.delegate.BpmnError#<init>(Ljava/lang/String;Ljava/lang/String;)V
+org.finos.fluxnova.bpm.engine.delegate.BpmnModelExecutionContext#getBpmnModelElementInstance()Lorg/finos/fluxnova/bpm/model/bpmn/instance/FlowElement; override
+org.finos.fluxnova.bpm.engine.delegate.BpmnModelExecutionContext#getBpmnModelInstance()Lorg/finos/fluxnova/bpm/model/bpmn/BpmnModelInstance; override
+org.finos.fluxnova.bpm.engine.delegate.CaseVariableListener
+org.finos.fluxnova.bpm.engine.delegate.CmmnModelExecutionContext#getCmmnModelElementInstance()Lorg/finos/fluxnova/bpm/model/cmmn/instance/CmmnElement; override
+org.finos.fluxnova.bpm.engine.delegate.CmmnModelExecutionContext#getCmmnModelInstance()Lorg/finos/fluxnova/bpm/model/cmmn/CmmnModelInstance; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateCaseExecution
+org.finos.fluxnova.bpm.engine.delegate.DelegateCaseExecution#getActivityId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateCaseExecution#getActivityName()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateCaseExecution#getCaseBusinessKey()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateCaseExecution#getCaseDefinitionId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.DelegateCaseExecution#getCaseDefinitionId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateCaseExecution#getCaseInstanceId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.DelegateCaseExecution#getCaseInstanceId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateCaseExecution#getEventName()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateCaseExecution#getId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.DelegateCaseExecution#getId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateCaseExecution#getParentId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateCaseExecution#getTenantId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.DelegateCaseExecution#getTenantId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateCaseExecution#isActive()Z override
+org.finos.fluxnova.bpm.engine.delegate.DelegateCaseExecution#isAvailable()Z override
+org.finos.fluxnova.bpm.engine.delegate.DelegateCaseExecution#isClosed()Z override
+org.finos.fluxnova.bpm.engine.delegate.DelegateCaseExecution#isCompleted()Z override
+org.finos.fluxnova.bpm.engine.delegate.DelegateCaseExecution#isDisabled()Z override
+org.finos.fluxnova.bpm.engine.delegate.DelegateCaseExecution#isEnabled()Z override
+org.finos.fluxnova.bpm.engine.delegate.DelegateCaseExecution#isFailed()Z override
+org.finos.fluxnova.bpm.engine.delegate.DelegateCaseExecution#isSuspended()Z override
+org.finos.fluxnova.bpm.engine.delegate.DelegateCaseExecution#isTerminated()Z override
+org.finos.fluxnova.bpm.engine.delegate.DelegateCaseVariableInstance
+org.finos.fluxnova.bpm.engine.delegate.DelegateCaseVariableInstance#getEventName()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateCaseVariableInstance#getSourceExecution()Lorg/finos/fluxnova/bpm/engine/delegate/BaseDelegateExecution; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateCaseVariableInstance#getSourceExecution()Lorg/finos/fluxnova/bpm/engine/delegate/DelegateCaseExecution; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#createIncident(Ljava/lang/String;Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/runtime/Incident; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#createIncident(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/runtime/Incident; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#getActivityInstanceId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#getActivityInstanceId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#getBpmnModelElementInstance()Lorg/finos/fluxnova/bpm/model/bpmn/instance/FlowElement;
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#getBpmnModelInstance()Lorg/finos/fluxnova/bpm/model/bpmn/BpmnModelInstance;
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#getBusinessKey()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#getCurrentActivityId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#getCurrentActivityId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#getCurrentActivityName()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#getCurrentActivityName()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#getCurrentTransitionId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#getCurrentTransitionId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#getEventName()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#getId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#getParentActivityInstanceId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#getParentActivityInstanceId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#getParentId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#getParentId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#getProcessBusinessKey()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#getProcessBusinessKey()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#getProcessDefinitionId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#getProcessDefinitionId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#getProcessEngineServices()Lorg/finos/fluxnova/bpm/engine/ProcessEngineServices;
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#getProcessInstance()Lorg/finos/fluxnova/bpm/engine/delegate/DelegateExecution; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#getProcessInstanceId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#getProcessInstanceId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#getSuperExecution()Lorg/finos/fluxnova/bpm/engine/delegate/DelegateExecution; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#getTenantId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#getTenantId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#getVariable(Ljava/lang/String;)Ljava/lang/Object;
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#isCanceled()Z override
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#resolveIncident(Ljava/lang/String;)V override
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#setProcessBusinessKey(Ljava/lang/String;)V override
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#setVariable(Ljava/lang/String;Ljava/lang/Object;)V
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#setVariable(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/String;)V override
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#setVariableLocal(Ljava/lang/String;Ljava/lang/Object;)V
+org.finos.fluxnova.bpm.engine.delegate.DelegateExecution#setVariables(Ljava/util/Map;)V
+org.finos.fluxnova.bpm.engine.delegate.DelegateListener
+org.finos.fluxnova.bpm.engine.delegate.DelegateListener#notify(Lorg/finos/fluxnova/bpm/engine/delegate/BaseDelegateExecution;)V override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#addCandidateGroup(Ljava/lang/String;)V override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#addCandidateGroups(Ljava/util/Collection;)V override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#addCandidateUser(Ljava/lang/String;)V override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#addCandidateUsers(Ljava/util/Collection;)V override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#addGroupIdentityLink(Ljava/lang/String;Ljava/lang/String;)V override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#addUserIdentityLink(Ljava/lang/String;Ljava/lang/String;)V override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#complete()V override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#deleteCandidateGroup(Ljava/lang/String;)V override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#deleteCandidateUser(Ljava/lang/String;)V override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#deleteGroupIdentityLink(Ljava/lang/String;Ljava/lang/String;)V override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#deleteUserIdentityLink(Ljava/lang/String;Ljava/lang/String;)V override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getAssignee()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getAssignee()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getBpmnModelElementInstance()Lorg/finos/fluxnova/bpm/model/bpmn/instance/FlowElement; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getBpmnModelElementInstance()Lorg/finos/fluxnova/bpm/model/bpmn/instance/UserTask; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getCandidates()Ljava/util/Set;
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getCandidates()Ljava/util/Set; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getCaseDefinitionId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getCaseDefinitionId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getCaseExecution()Lorg/finos/fluxnova/bpm/engine/delegate/DelegateCaseExecution; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getCaseExecutionId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getCaseExecutionId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getCaseInstanceId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getCaseInstanceId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getCreateTime()Ljava/util/Date;
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getCreateTime()Ljava/util/Date; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getDeleteReason()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getDeleteReason()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getDescription()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getDescription()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getDueDate()Ljava/util/Date;
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getDueDate()Ljava/util/Date; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getEventName()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getEventName()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getExecution()Lorg/finos/fluxnova/bpm/engine/delegate/DelegateExecution; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getExecutionId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getExecutionId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getFollowUpDate()Ljava/util/Date;
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getFollowUpDate()Ljava/util/Date; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getLastUpdated()Ljava/util/Date;
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getLastUpdated()Ljava/util/Date; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getName()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getName()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getOwner()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getOwner()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getPriority()I
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getPriority()I override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getProcessDefinitionId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getProcessDefinitionId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getProcessInstanceId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getProcessInstanceId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getTaskDefinitionKey()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getTaskDefinitionKey()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getTenantId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#getTenantId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#setAssignee(Ljava/lang/String;)V override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#setDescription(Ljava/lang/String;)V override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#setDueDate(Ljava/util/Date;)V override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#setFollowUpDate(Ljava/util/Date;)V override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#setName(Ljava/lang/String;)V override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#setOwner(Ljava/lang/String;)V override
+org.finos.fluxnova.bpm.engine.delegate.DelegateTask#setPriority(I)V override
+org.finos.fluxnova.bpm.engine.delegate.DelegateVariableInstance#getEventName()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.DelegateVariableInstance#getSourceExecution()Lorg/finos/fluxnova/bpm/engine/delegate/BaseDelegateExecution; override
+org.finos.fluxnova.bpm.engine.delegate.ExecutionListener
+org.finos.fluxnova.bpm.engine.delegate.ExecutionListener#notify(Lorg/finos/fluxnova/bpm/engine/delegate/BaseDelegateExecution;)V override
+org.finos.fluxnova.bpm.engine.delegate.ExecutionListener#notify(Lorg/finos/fluxnova/bpm/engine/delegate/DelegateExecution;)V
+org.finos.fluxnova.bpm.engine.delegate.ExecutionListener#notify(Lorg/finos/fluxnova/bpm/engine/delegate/DelegateExecution;)V override
+org.finos.fluxnova.bpm.engine.delegate.JavaDelegate
+org.finos.fluxnova.bpm.engine.delegate.JavaDelegate#execute(Lorg/finos/fluxnova/bpm/engine/delegate/DelegateExecution;)V
+org.finos.fluxnova.bpm.engine.delegate.JavaDelegate#execute(Lorg/finos/fluxnova/bpm/engine/delegate/DelegateExecution;)V override
+org.finos.fluxnova.bpm.engine.delegate.ProcessEngineServicesAware
+org.finos.fluxnova.bpm.engine.delegate.ProcessEngineServicesAware#getProcessEngine()Lorg/finos/fluxnova/bpm/engine/ProcessEngine;
+org.finos.fluxnova.bpm.engine.delegate.ProcessEngineServicesAware#getProcessEngine()Lorg/finos/fluxnova/bpm/engine/ProcessEngine; override
+org.finos.fluxnova.bpm.engine.delegate.ProcessEngineServicesAware#getProcessEngineServices()Lorg/finos/fluxnova/bpm/engine/ProcessEngineServices;
+org.finos.fluxnova.bpm.engine.delegate.ProcessEngineServicesAware#getProcessEngineServices()Lorg/finos/fluxnova/bpm/engine/ProcessEngineServices; override
+org.finos.fluxnova.bpm.engine.delegate.TaskListener
+org.finos.fluxnova.bpm.engine.delegate.TaskListener#notify(Lorg/finos/fluxnova/bpm/engine/delegate/DelegateTask;)V
+org.finos.fluxnova.bpm.engine.delegate.TaskListener#notify(Lorg/finos/fluxnova/bpm/engine/delegate/DelegateTask;)V override
+org.finos.fluxnova.bpm.engine.delegate.VariableScope
+org.finos.fluxnova.bpm.engine.delegate.VariableScope#getVariable(Ljava/lang/String;)Ljava/lang/Object;
+org.finos.fluxnova.bpm.engine.delegate.VariableScope#getVariableLocal(Ljava/lang/String;)Ljava/lang/Object;
+org.finos.fluxnova.bpm.engine.delegate.VariableScope#getVariableScopeKey()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.delegate.VariableScope#getVariablesLocalTyped()Lorg/finos/fluxnova/bpm/engine/variable/VariableMap;
+org.finos.fluxnova.bpm.engine.delegate.VariableScope#getVariablesTyped()Lorg/finos/fluxnova/bpm/engine/variable/VariableMap;
+org.finos.fluxnova.bpm.engine.delegate.VariableScope#removeVariable(Ljava/lang/String;)V
+org.finos.fluxnova.bpm.engine.delegate.VariableScope#removeVariableLocal(Ljava/lang/String;)V
+org.finos.fluxnova.bpm.engine.delegate.VariableScope#setVariable(Ljava/lang/String;Ljava/lang/Object;)V
+org.finos.fluxnova.bpm.engine.delegate.VariableScope#setVariableLocal(Ljava/lang/String;Ljava/lang/Object;)V
+org.finos.fluxnova.bpm.engine.delegate.VariableScope#setVariables(Ljava/util/Map;)V
+org.finos.fluxnova.bpm.engine.delegate.VariableScope#setVariablesLocal(Ljava/util/Map;)V
+org.finos.fluxnova.bpm.engine.externaltask.ExternalTask
+org.finos.fluxnova.bpm.engine.externaltask.ExternalTaskQuery
+org.finos.fluxnova.bpm.engine.externaltask.LockedExternalTask
+org.finos.fluxnova.bpm.engine.externaltask.LockedExternalTask#getActivityId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.externaltask.LockedExternalTask#getActivityInstanceId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.externaltask.LockedExternalTask#getBusinessKey()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.externaltask.LockedExternalTask#getCreateTime()Ljava/util/Date; override
+org.finos.fluxnova.bpm.engine.externaltask.LockedExternalTask#getErrorDetails()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.externaltask.LockedExternalTask#getErrorMessage()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.externaltask.LockedExternalTask#getExecutionId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.externaltask.LockedExternalTask#getExtensionProperties()Ljava/util/Map; override
+org.finos.fluxnova.bpm.engine.externaltask.LockedExternalTask#getId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.externaltask.LockedExternalTask#getLockExpirationTime()Ljava/util/Date; override
+org.finos.fluxnova.bpm.engine.externaltask.LockedExternalTask#getPriority()J override
+org.finos.fluxnova.bpm.engine.externaltask.LockedExternalTask#getProcessDefinitionId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.externaltask.LockedExternalTask#getProcessDefinitionKey()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.externaltask.LockedExternalTask#getProcessDefinitionVersionTag()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.externaltask.LockedExternalTask#getProcessInstanceId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.externaltask.LockedExternalTask#getRetries()Ljava/lang/Integer; override
+org.finos.fluxnova.bpm.engine.externaltask.LockedExternalTask#getTenantId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.externaltask.LockedExternalTask#getTopicName()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.externaltask.LockedExternalTask#getVariables()Lorg/finos/fluxnova/bpm/engine/variable/VariableMap;
+org.finos.fluxnova.bpm.engine.externaltask.LockedExternalTask#getVariables()Lorg/finos/fluxnova/bpm/engine/variable/VariableMap; override
+org.finos.fluxnova.bpm.engine.externaltask.LockedExternalTask#getWorkerId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.filter.Filter
+org.finos.fluxnova.bpm.engine.filter.Filter#getId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.filter.Filter#getName()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.filter.FilterQuery
+org.finos.fluxnova.bpm.engine.filter.FilterQuery#count()J
+org.finos.fluxnova.bpm.engine.filter.FilterQuery#filterName(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/filter/FilterQuery;
+org.finos.fluxnova.bpm.engine.form.FluxnovaFormRef
+org.finos.fluxnova.bpm.engine.history.HistoricActivityInstance
+org.finos.fluxnova.bpm.engine.history.HistoricActivityInstanceQuery
+org.finos.fluxnova.bpm.engine.history.HistoricActivityStatistics
+org.finos.fluxnova.bpm.engine.history.HistoricActivityStatisticsQuery
+org.finos.fluxnova.bpm.engine.history.HistoricCaseActivityInstance
+org.finos.fluxnova.bpm.engine.history.HistoricCaseActivityInstanceQuery
+org.finos.fluxnova.bpm.engine.history.HistoricCaseInstance
+org.finos.fluxnova.bpm.engine.history.HistoricCaseInstanceQuery
+org.finos.fluxnova.bpm.engine.history.HistoricDecisionInstance
+org.finos.fluxnova.bpm.engine.history.HistoricDecisionInstanceQuery
+org.finos.fluxnova.bpm.engine.history.HistoricDetail
+org.finos.fluxnova.bpm.engine.history.HistoricDetailQuery
+org.finos.fluxnova.bpm.engine.history.HistoricIdentityLinkLog
+org.finos.fluxnova.bpm.engine.history.HistoricIdentityLinkLogQuery
+org.finos.fluxnova.bpm.engine.history.HistoricIncident
+org.finos.fluxnova.bpm.engine.history.HistoricIncidentQuery
+org.finos.fluxnova.bpm.engine.history.HistoricJobLog
+org.finos.fluxnova.bpm.engine.history.HistoricJobLogQuery
+org.finos.fluxnova.bpm.engine.history.HistoricProcessInstance
+org.finos.fluxnova.bpm.engine.history.HistoricProcessInstanceQuery
+org.finos.fluxnova.bpm.engine.history.HistoricTaskInstance
+org.finos.fluxnova.bpm.engine.history.HistoricTaskInstanceQuery
+org.finos.fluxnova.bpm.engine.history.HistoricVariableInstance
+org.finos.fluxnova.bpm.engine.history.HistoricVariableInstance#getName()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.history.HistoricVariableInstance#getValue()Ljava/lang/Object;
+org.finos.fluxnova.bpm.engine.history.HistoricVariableInstanceQuery
+org.finos.fluxnova.bpm.engine.history.HistoricVariableInstanceQuery#executionIdIn([Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/history/HistoricVariableInstanceQuery;
+org.finos.fluxnova.bpm.engine.history.HistoricVariableInstanceQuery#list()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.history.HistoricVariableInstanceQuery#processInstanceId(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/history/HistoricVariableInstanceQuery;
+org.finos.fluxnova.bpm.engine.history.HistoricVariableInstanceQuery#singleResult()Ljava/lang/Object;
+org.finos.fluxnova.bpm.engine.history.HistoricVariableInstanceQuery#variableName(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/history/HistoricVariableInstanceQuery;
+org.finos.fluxnova.bpm.engine.history.UserOperationLogEntry
+org.finos.fluxnova.bpm.engine.history.UserOperationLogQuery
+org.finos.fluxnova.bpm.engine.identity.Group
+org.finos.fluxnova.bpm.engine.identity.Group#setName(Ljava/lang/String;)V
+org.finos.fluxnova.bpm.engine.identity.Group#setType(Ljava/lang/String;)V
+org.finos.fluxnova.bpm.engine.identity.GroupQuery
+org.finos.fluxnova.bpm.engine.identity.GroupQuery#count()J
+org.finos.fluxnova.bpm.engine.identity.GroupQuery#groupId(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/identity/GroupQuery;
+org.finos.fluxnova.bpm.engine.identity.Tenant
+org.finos.fluxnova.bpm.engine.identity.TenantQuery
+org.finos.fluxnova.bpm.engine.identity.User
+org.finos.fluxnova.bpm.engine.identity.User#getEmail()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.identity.User#getFirstName()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.identity.User#getId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.identity.User#getId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.identity.User#getLastName()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.identity.User#getPassword()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.identity.User#setEmail(Ljava/lang/String;)V override
+org.finos.fluxnova.bpm.engine.identity.User#setFirstName(Ljava/lang/String;)V override
+org.finos.fluxnova.bpm.engine.identity.User#setId(Ljava/lang/String;)V override
+org.finos.fluxnova.bpm.engine.identity.User#setLastName(Ljava/lang/String;)V override
+org.finos.fluxnova.bpm.engine.identity.User#setPassword(Ljava/lang/String;)V override
+org.finos.fluxnova.bpm.engine.identity.UserQuery
+org.finos.fluxnova.bpm.engine.identity.UserQuery#singleResult()Ljava/lang/Object;
+org.finos.fluxnova.bpm.engine.identity.UserQuery#userId(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/identity/UserQuery;
+org.finos.fluxnova.bpm.engine.impl.DefaultArtifactFactory
+org.finos.fluxnova.bpm.engine.impl.DefaultArtifactFactory#<init>()V
+org.finos.fluxnova.bpm.engine.impl.ManagementServiceImpl
+org.finos.fluxnova.bpm.engine.impl.ManagementServiceImpl#addApplicationServerInfoToTelemetry(Ljava/lang/String;)V
+org.finos.fluxnova.bpm.engine.impl.ProcessEngineImpl
+org.finos.fluxnova.bpm.engine.impl.ProcessEngineImpl#close()V
+org.finos.fluxnova.bpm.engine.impl.ProcessEngineImpl#getName()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.impl.ProcessEngineImpl#getProcessEngineConfiguration()Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.finos.fluxnova.bpm.engine.impl.bpmn.behavior.AbstractBpmnActivityBehavior#signal(Lorg/finos/fluxnova/bpm/engine/impl/pvm/delegate/ActivityExecution;Ljava/lang/String;Ljava/lang/Object;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.behavior.FlowNodeActivityBehavior
+org.finos.fluxnova.bpm.engine.impl.bpmn.behavior.FlowNodeActivityBehavior#execute(Lorg/finos/fluxnova/bpm/engine/delegate/BaseDelegateExecution;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.behavior.FlowNodeActivityBehavior#execute(Lorg/finos/fluxnova/bpm/engine/impl/pvm/delegate/ActivityExecution;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.behavior.FlowNodeActivityBehavior#leave(Lorg/finos/fluxnova/bpm/engine/impl/pvm/delegate/ActivityExecution;)V
+org.finos.fluxnova.bpm.engine.impl.bpmn.behavior.FlowNodeActivityBehavior#signal(Lorg/finos/fluxnova/bpm/engine/impl/pvm/delegate/ActivityExecution;Ljava/lang/String;Ljava/lang/Object;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.behavior.ReceiveTaskActivityBehavior
+org.finos.fluxnova.bpm.engine.impl.bpmn.behavior.ReceiveTaskActivityBehavior#<init>()V
+org.finos.fluxnova.bpm.engine.impl.bpmn.behavior.ReceiveTaskActivityBehavior#signal(Lorg/finos/fluxnova/bpm/engine/impl/pvm/delegate/ActivityExecution;Ljava/lang/String;Ljava/lang/Object;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.behavior.TaskActivityBehavior#execute(Lorg/finos/fluxnova/bpm/engine/delegate/BaseDelegateExecution;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.behavior.TaskActivityBehavior#execute(Lorg/finos/fluxnova/bpm/engine/impl/pvm/delegate/ActivityExecution;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.behavior.UserTaskActivityBehavior
+org.finos.fluxnova.bpm.engine.impl.bpmn.behavior.UserTaskActivityBehavior#getTaskDefinition()Lorg/finos/fluxnova/bpm/engine/impl/task/TaskDefinition;
+org.finos.fluxnova.bpm.engine.impl.bpmn.helper.BpmnProperties
+org.finos.fluxnova.bpm.engine.impl.bpmn.helper.BpmnProperties#FIELD COMPENSATION_BOUNDARY_EVENT:Lorg/finos/fluxnova/bpm/engine/impl/core/model/PropertyKey;
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#<init>()V
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseBoundaryErrorEventDefinition(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;ZLorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseBoundaryEvent(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseBoundaryMessageEventDefinition(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;ZLorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseBoundarySignalEventDefinition(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;ZLorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseBoundaryTimerEventDefinition(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;ZLorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseBusinessRuleTask(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseCallActivity(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseCompensateEventDefinition(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseEndEvent(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseEventBasedGateway(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseExclusiveGateway(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseInclusiveGateway(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseIntermediateCatchEvent(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseIntermediateMessageCatchEventDefinition(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseIntermediateSignalCatchEventDefinition(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseIntermediateThrowEvent(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseIntermediateTimerEventDefinition(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseManualTask(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseMultiInstanceLoopCharacteristics(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseParallelGateway(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseProcess(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/persistence/entity/ProcessDefinitionEntity;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseReceiveTask(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseScriptTask(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseSendTask(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseSequenceFlow(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/TransitionImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseServiceTask(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseStartEvent(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseSubProcess(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseTask(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseTransaction(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseUserTask(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseBoundaryErrorEventDefinition(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;ZLorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseBoundaryEvent(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseBoundaryMessageEventDefinition(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;ZLorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseBoundarySignalEventDefinition(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;ZLorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseBoundaryTimerEventDefinition(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;ZLorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseBusinessRuleTask(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseCallActivity(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseCompensateEventDefinition(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseEndEvent(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseEventBasedGateway(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseExclusiveGateway(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseInclusiveGateway(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseIntermediateCatchEvent(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseIntermediateMessageCatchEventDefinition(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseIntermediateSignalCatchEventDefinition(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseIntermediateThrowEvent(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseIntermediateTimerEventDefinition(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseManualTask(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseMultiInstanceLoopCharacteristics(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseParallelGateway(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseProcess(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/persistence/entity/ProcessDefinitionEntity;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseReceiveTask(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseScriptTask(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseSendTask(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseSequenceFlow(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/TransitionImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseServiceTask(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseStartEvent(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseSubProcess(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseTask(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseTransaction(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseUserTask(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.DefaultFailedJobParseListener
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.DefaultFailedJobParseListener#<init>()V
+org.finos.fluxnova.bpm.engine.impl.cfg.AbstractProcessEnginePlugin
+org.finos.fluxnova.bpm.engine.impl.cfg.AbstractProcessEnginePlugin#<init>()V
+org.finos.fluxnova.bpm.engine.impl.cfg.AbstractProcessEnginePlugin#postInit(Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.cfg.AbstractProcessEnginePlugin#postProcessEngineBuild(Lorg/finos/fluxnova/bpm/engine/ProcessEngine;)V override
+org.finos.fluxnova.bpm.engine.impl.cfg.AbstractProcessEnginePlugin#preInit(Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.cfg.AbstractProcessEnginePlugin#toString()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.impl.cfg.CompositeProcessEnginePlugin
+org.finos.fluxnova.bpm.engine.impl.cfg.CompositeProcessEnginePlugin#<init>(Ljava/util/List;)V
+org.finos.fluxnova.bpm.engine.impl.cfg.IdGenerator
+org.finos.fluxnova.bpm.engine.impl.cfg.IdGenerator#getNextId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#<init>()V
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#FIELD DEFAULT_BEANS_MAP:Ljava/util/Map;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#FIELD artifactFactory:Lorg/finos/fluxnova/bpm/engine/ArtifactFactory;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#FIELD beans:Ljava/util/Map;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#FIELD commandContextFactory:Lorg/finos/fluxnova/bpm/engine/impl/interceptor/CommandContextFactory;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#FIELD transactionContextFactory:Lorg/finos/fluxnova/bpm/engine/impl/cfg/TransactionContextFactory;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#buildProcessEngine()Lorg/finos/fluxnova/bpm/engine/ProcessEngine;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#buildProcessEngine()Lorg/finos/fluxnova/bpm/engine/ProcessEngine; override
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getBeans()Ljava/util/Map;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCommandExecutorSchemaOperations()Lorg/finos/fluxnova/bpm/engine/impl/interceptor/CommandExecutor;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCommandExecutorTxRequired()Lorg/finos/fluxnova/bpm/engine/impl/interceptor/CommandExecutor;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCommandExecutorTxRequiresNew()Lorg/finos/fluxnova/bpm/engine/impl/interceptor/CommandExecutor;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCustomBatchJobHandlers()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCustomEventHandlers()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCustomFormEngines()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCustomFormFieldValidators()Ljava/util/Map;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCustomFormTypes()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCustomHistoryEventHandlers()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCustomHistoryLevels()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCustomIncidentHandlers()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCustomJobHandlers()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCustomPostBPMNParseListeners()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCustomPostCmmnTransformListeners()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCustomPostCommandInterceptorsTxRequired()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCustomPostCommandInterceptorsTxRequiresNew()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCustomPostDeployers()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCustomPostMigratingActivityInstanceValidators()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCustomPostMigrationActivityValidators()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCustomPostMigrationInstructionValidators()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCustomPostVariableSerializers()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCustomPreBPMNParseListeners()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCustomPreCmmnTransformListeners()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCustomPreCommandInterceptorsTxRequired()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCustomPreCommandInterceptorsTxRequiresNew()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCustomPreDeployers()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCustomPreMigratingActivityInstanceValidators()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCustomPreMigrationActivityValidators()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCustomPreMigrationInstructionValidators()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCustomPreVariableSerializers()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCustomSessionFactories()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getDatabaseSchema()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getDatabaseTablePrefix()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getDefaultCharset()Ljava/nio/charset/Charset;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getDefaultCommandInterceptorsTxRequired()Ljava/util/Collection; override
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getDefaultCommandInterceptorsTxRequiresNew()Ljava/util/Collection; override
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getDefaultSerializationFormat()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getDeserializationTypeValidator()Lorg/finos/fluxnova/bpm/engine/runtime/DeserializationTypeValidator;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getEnvScriptResolvers()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getEventHandler(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/impl/event/EventHandler;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getExceptionCodeInterceptor()Lorg/finos/fluxnova/bpm/engine/impl/interceptor/ExceptionCodeInterceptor;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getExpressionManager()Lorg/finos/fluxnova/bpm/engine/impl/el/ExpressionManager;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getProcessEnginePlugins()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getResolverFactories()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getTelemetryData()Lorg/finos/fluxnova/bpm/engine/impl/telemetry/dto/TelemetryDataImpl;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getValueTypeResolver()Lorg/finos/fluxnova/bpm/engine/variable/type/ValueTypeResolver;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getVariableSerializers()Lorg/finos/fluxnova/bpm/engine/impl/variable/serializer/VariableSerializers;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#init()V
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#init()V override
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#initArtifactFactory()V override
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#initScripting()V
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#initScripting()V override
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#initTransactionContextFactory()V override
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#isDbMetricsReporterActivate()Z
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#isDeserializationTypeValidationEnabled()Z
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#isDisableExceptionCode()Z
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#isMetricsEnabled()Z
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setClassLoader(Ljava/lang/ClassLoader;)Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setCustomBatchJobHandlers(Ljava/util/List;)V
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setCustomEventHandlers(Ljava/util/List;)V
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setCustomFormEngines(Ljava/util/List;)Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setCustomFormFieldValidators(Ljava/util/Map;)V
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setCustomFormTypes(Ljava/util/List;)Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setCustomHistoryLevels(Ljava/util/List;)Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setCustomIncidentHandlers(Ljava/util/List;)V
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setCustomJobHandlers(Ljava/util/List;)Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setCustomPostBPMNParseListeners(Ljava/util/List;)V
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setCustomPostCmmnTransformListeners(Ljava/util/List;)V
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setCustomPostCommandInterceptorsTxRequired(Ljava/util/List;)Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setCustomPostCommandInterceptorsTxRequiresNew(Ljava/util/List;)Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setCustomPostDeployers(Ljava/util/List;)Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setCustomPostMigratingActivityInstanceValidators(Ljava/util/List;)V
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setCustomPostMigrationActivityValidators(Ljava/util/List;)V
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setCustomPostMigrationInstructionValidators(Ljava/util/List;)V
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setCustomPostVariableSerializers(Ljava/util/List;)Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setCustomPreBPMNParseListeners(Ljava/util/List;)V
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setCustomPreCmmnTransformListeners(Ljava/util/List;)V
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setCustomPreCommandInterceptorsTxRequired(Ljava/util/List;)Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setCustomPreCommandInterceptorsTxRequiresNew(Ljava/util/List;)Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setCustomPreDeployers(Ljava/util/List;)Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setCustomPreMigratingActivityInstanceValidators(Ljava/util/List;)V
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setCustomPreMigrationActivityValidators(Ljava/util/List;)V
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setCustomPreMigrationInstructionValidators(Ljava/util/List;)V
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setCustomPreVariableSerializers(Ljava/util/List;)Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setCustomSessionFactories(Ljava/util/List;)Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setDataSource(Ljavax/sql/DataSource;)Lorg/finos/fluxnova/bpm/engine/ProcessEngineConfiguration; override
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setDataSource(Ljavax/sql/DataSource;)Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setDataSource(Ljavax/sql/DataSource;)Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl; override
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setDatabaseSchema(Ljava/lang/String;)V
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setDatabaseSchemaUpdate(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setDatabaseTablePrefix(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/ProcessEngineConfiguration;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setDatabaseType(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setDbMetricsReporterActivate(Z)Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setDefaultSerializationFormat(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setExpressionManager(Lorg/finos/fluxnova/bpm/engine/impl/el/ExpressionManager;)Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setFailedJobCommandFactory(Lorg/finos/fluxnova/bpm/engine/impl/jobexecutor/FailedJobCommandFactory;)Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setFallbackSerializerFactory(Lorg/finos/fluxnova/bpm/engine/impl/variable/serializer/VariableSerializerFactory;)V
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setHistory(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setIdGenerator(Lorg/finos/fluxnova/bpm/engine/impl/cfg/IdGenerator;)Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setJobExecutor(Lorg/finos/fluxnova/bpm/engine/impl/jobexecutor/JobExecutor;)Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setJobExecutorActivate(Z)Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setMetricsEnabled(Z)Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setProcessEngineName(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setTransactionsExternallyManaged(Z)Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEnginePlugin
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEnginePlugin#postInit(Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEnginePlugin#postProcessEngineBuild(Lorg/finos/fluxnova/bpm/engine/ProcessEngine;)V override
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEnginePlugin#preInit(Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration
+org.finos.fluxnova.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration#<init>()V
+org.finos.fluxnova.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration#init()V
+org.finos.fluxnova.bpm.engine.impl.cfg.StandaloneProcessEngineConfiguration
+org.finos.fluxnova.bpm.engine.impl.cfg.TransactionContext
+org.finos.fluxnova.bpm.engine.impl.cfg.TransactionContext#addTransactionListener(Lorg/finos/fluxnova/bpm/engine/impl/cfg/TransactionState;Lorg/finos/fluxnova/bpm/engine/impl/cfg/TransactionListener;)V override
+org.finos.fluxnova.bpm.engine.impl.cfg.TransactionContext#commit()V override
+org.finos.fluxnova.bpm.engine.impl.cfg.TransactionContext#isTransactionActive()Z override
+org.finos.fluxnova.bpm.engine.impl.cfg.TransactionContext#rollback()V override
+org.finos.fluxnova.bpm.engine.impl.cfg.TransactionContextFactory
+org.finos.fluxnova.bpm.engine.impl.cfg.TransactionContextFactory#openTransactionContext(Lorg/finos/fluxnova/bpm/engine/impl/interceptor/CommandContext;)Lorg/finos/fluxnova/bpm/engine/impl/cfg/TransactionContext; override
+org.finos.fluxnova.bpm.engine.impl.cfg.TransactionListener
+org.finos.fluxnova.bpm.engine.impl.cfg.TransactionListener#execute(Lorg/finos/fluxnova/bpm/engine/impl/interceptor/CommandContext;)V
+org.finos.fluxnova.bpm.engine.impl.cfg.TransactionState
+org.finos.fluxnova.bpm.engine.impl.cfg.TransactionState#FIELD COMMITTED:Lorg/finos/fluxnova/bpm/engine/impl/cfg/TransactionState;
+org.finos.fluxnova.bpm.engine.impl.cfg.TransactionState#FIELD COMMITTING:Lorg/finos/fluxnova/bpm/engine/impl/cfg/TransactionState;
+org.finos.fluxnova.bpm.engine.impl.cfg.TransactionState#FIELD ROLLED_BACK:Lorg/finos/fluxnova/bpm/engine/impl/cfg/TransactionState;
+org.finos.fluxnova.bpm.engine.impl.cfg.TransactionState#FIELD ROLLINGBACK:Lorg/finos/fluxnova/bpm/engine/impl/cfg/TransactionState;
+org.finos.fluxnova.bpm.engine.impl.cfg.TransactionState#equals(Ljava/lang/Object;)Z
+org.finos.fluxnova.bpm.engine.impl.cmmn.entity.runtime.CaseExecutionEntity
+org.finos.fluxnova.bpm.engine.impl.cmmn.entity.runtime.CaseExecutionEntity#<init>()V
+org.finos.fluxnova.bpm.engine.impl.cmmn.entity.runtime.CaseExecutionEntity#FIELD activityId:Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.impl.cmmn.entity.runtime.CaseExecutionEntity#toString()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.impl.cmmn.execution.CaseExecutionState
+org.finos.fluxnova.bpm.engine.impl.cmmn.execution.CaseExecutionState#FIELD ACTIVE:Lorg/finos/fluxnova/bpm/engine/impl/cmmn/execution/CaseExecutionState;
+org.finos.fluxnova.bpm.engine.impl.cmmn.execution.CaseExecutionState#FIELD AVAILABLE:Lorg/finos/fluxnova/bpm/engine/impl/cmmn/execution/CaseExecutionState;
+org.finos.fluxnova.bpm.engine.impl.cmmn.execution.CaseExecutionState#FIELD CLOSED:Lorg/finos/fluxnova/bpm/engine/impl/cmmn/execution/CaseExecutionState;
+org.finos.fluxnova.bpm.engine.impl.cmmn.execution.CaseExecutionState#FIELD COMPLETED:Lorg/finos/fluxnova/bpm/engine/impl/cmmn/execution/CaseExecutionState;
+org.finos.fluxnova.bpm.engine.impl.cmmn.execution.CaseExecutionState#FIELD DISABLED:Lorg/finos/fluxnova/bpm/engine/impl/cmmn/execution/CaseExecutionState;
+org.finos.fluxnova.bpm.engine.impl.cmmn.execution.CaseExecutionState#FIELD ENABLED:Lorg/finos/fluxnova/bpm/engine/impl/cmmn/execution/CaseExecutionState;
+org.finos.fluxnova.bpm.engine.impl.cmmn.execution.CaseExecutionState#FIELD FAILED:Lorg/finos/fluxnova/bpm/engine/impl/cmmn/execution/CaseExecutionState;
+org.finos.fluxnova.bpm.engine.impl.cmmn.execution.CaseExecutionState#FIELD SUSPENDED:Lorg/finos/fluxnova/bpm/engine/impl/cmmn/execution/CaseExecutionState;
+org.finos.fluxnova.bpm.engine.impl.cmmn.execution.CaseExecutionState#FIELD TERMINATED:Lorg/finos/fluxnova/bpm/engine/impl/cmmn/execution/CaseExecutionState;
+org.finos.fluxnova.bpm.engine.impl.cmmn.execution.CaseExecutionState#getStateCode()I
+org.finos.fluxnova.bpm.engine.impl.cmmn.execution.CmmnActivityExecution#disable()V override
+org.finos.fluxnova.bpm.engine.impl.cmmn.execution.CmmnActivityExecution#enable()V override
+org.finos.fluxnova.bpm.engine.impl.cmmn.execution.CmmnActivityExecution#reenable()V override
+org.finos.fluxnova.bpm.engine.impl.cmmn.execution.CmmnExecution
+org.finos.fluxnova.bpm.engine.impl.cmmn.execution.CmmnExecution#FIELD currentState:I
+org.finos.fluxnova.bpm.engine.impl.cmmn.execution.CmmnExecution#disable()V override
+org.finos.fluxnova.bpm.engine.impl.cmmn.execution.CmmnExecution#enable()V override
+org.finos.fluxnova.bpm.engine.impl.cmmn.execution.CmmnExecution#getCurrentState()Lorg/finos/fluxnova/bpm/engine/impl/cmmn/execution/CaseExecutionState;
+org.finos.fluxnova.bpm.engine.impl.cmmn.execution.CmmnExecution#reenable()V override
+org.finos.fluxnova.bpm.engine.impl.cmmn.execution.CmmnExecution#toString()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.impl.context.BpmnExecutionContext
+org.finos.fluxnova.bpm.engine.impl.context.BpmnExecutionContext#getExecution()Lorg/finos/fluxnova/bpm/engine/impl/core/instance/CoreExecution;
+org.finos.fluxnova.bpm.engine.impl.context.Context
+org.finos.fluxnova.bpm.engine.impl.context.Context#getBpmnExecutionContext()Lorg/finos/fluxnova/bpm/engine/impl/context/BpmnExecutionContext;
+org.finos.fluxnova.bpm.engine.impl.context.Context#getExecutionContext()Lorg/finos/fluxnova/bpm/engine/impl/context/ExecutionContext;
+org.finos.fluxnova.bpm.engine.impl.context.Context#getProcessEngineConfiguration()Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.finos.fluxnova.bpm.engine.impl.context.ExecutionContext
+org.finos.fluxnova.bpm.engine.impl.context.ExecutionContext#getExecution()Lorg/finos/fluxnova/bpm/engine/impl/core/instance/CoreExecution;
+org.finos.fluxnova.bpm.engine.impl.context.ExecutionContext#getProcessInstance()Lorg/finos/fluxnova/bpm/engine/impl/persistence/entity/ExecutionEntity;
+org.finos.fluxnova.bpm.engine.impl.core.delegate.CoreActivityBehavior#execute(Lorg/finos/fluxnova/bpm/engine/delegate/BaseDelegateExecution;)V override
+org.finos.fluxnova.bpm.engine.impl.core.instance.CoreExecution
+org.finos.fluxnova.bpm.engine.impl.core.instance.CoreExecution#FIELD id:Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.impl.core.model.CoreModelElement
+org.finos.fluxnova.bpm.engine.impl.core.model.CoreModelElement#addBuiltInListener(Ljava/lang/String;Lorg/finos/fluxnova/bpm/engine/delegate/DelegateListener;)V
+org.finos.fluxnova.bpm.engine.impl.core.model.CoreModelElement#addListener(Ljava/lang/String;Lorg/finos/fluxnova/bpm/engine/delegate/DelegateListener;)V
+org.finos.fluxnova.bpm.engine.impl.core.model.PropertyKey
+org.finos.fluxnova.bpm.engine.impl.core.model.PropertyKey#getName()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.impl.core.variable.CoreVariableInstance
+org.finos.fluxnova.bpm.engine.impl.core.variable.scope.AbstractVariableScope
+org.finos.fluxnova.bpm.engine.impl.core.variable.scope.AbstractVariableScope#<init>()V
+org.finos.fluxnova.bpm.engine.impl.core.variable.scope.AbstractVariableScope#getParentVariableScope()Lorg/finos/fluxnova/bpm/engine/impl/core/variable/scope/AbstractVariableScope; override
+org.finos.fluxnova.bpm.engine.impl.core.variable.scope.AbstractVariableScope#getVariableInstanceFactory()Lorg/finos/fluxnova/bpm/engine/impl/core/variable/scope/VariableInstanceFactory; override
+org.finos.fluxnova.bpm.engine.impl.core.variable.scope.AbstractVariableScope#getVariableInstanceLifecycleListeners()Ljava/util/List; override
+org.finos.fluxnova.bpm.engine.impl.core.variable.scope.AbstractVariableScope#getVariableScopeKey()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.impl.core.variable.scope.AbstractVariableScope#getVariableStore()Lorg/finos/fluxnova/bpm/engine/impl/core/variable/scope/VariableStore; override
+org.finos.fluxnova.bpm.engine.impl.core.variable.scope.AbstractVariableScope#setVariable(Ljava/lang/String;Ljava/lang/Object;)V
+org.finos.fluxnova.bpm.engine.impl.core.variable.scope.AbstractVariableScope#setVariableLocal(Ljava/lang/String;Ljava/lang/Object;)V
+org.finos.fluxnova.bpm.engine.impl.core.variable.scope.AbstractVariableScope#setVariables(Ljava/util/Map;)V
+org.finos.fluxnova.bpm.engine.impl.core.variable.scope.AbstractVariableScope#setVariablesLocal(Ljava/util/Map;)V
+org.finos.fluxnova.bpm.engine.impl.core.variable.scope.SimpleVariableInstance
+org.finos.fluxnova.bpm.engine.impl.core.variable.scope.SimpleVariableInstance#<init>(Ljava/lang/String;Lorg/finos/fluxnova/bpm/engine/variable/value/TypedValue;)V
+org.finos.fluxnova.bpm.engine.impl.core.variable.scope.VariableInstanceFactory
+org.finos.fluxnova.bpm.engine.impl.core.variable.scope.VariableInstanceFactory#build(Ljava/lang/String;Lorg/finos/fluxnova/bpm/engine/variable/value/TypedValue;ZZ)Lorg/finos/fluxnova/bpm/engine/impl/core/variable/CoreVariableInstance; override
+org.finos.fluxnova.bpm.engine.impl.core.variable.scope.VariableInstanceLifecycleListener
+org.finos.fluxnova.bpm.engine.impl.core.variable.scope.VariableStore
+org.finos.fluxnova.bpm.engine.impl.core.variable.scope.VariableStore#<init>()V
+org.finos.fluxnova.bpm.engine.impl.diagnostics.FluxnovaIntegration
+org.finos.fluxnova.bpm.engine.impl.el.ExpressionManager
+org.finos.fluxnova.bpm.engine.impl.el.ExpressionManager#addFunction(Ljava/lang/String;Ljava/lang/reflect/Method;)V
+org.finos.fluxnova.bpm.engine.impl.el.JuelExpressionManager
+org.finos.fluxnova.bpm.engine.impl.el.JuelExpressionManager#<init>(Ljava/util/Map;)V
+org.finos.fluxnova.bpm.engine.impl.el.JuelExpressionManager#FIELD beans:Ljava/util/Map;
+org.finos.fluxnova.bpm.engine.impl.el.JuelExpressionManager#createElResolver()Lorg/finos/fluxnova/bpm/impl/juel/jakarta/el/ELResolver; override
+org.finos.fluxnova.bpm.engine.impl.el.ReadOnlyMapELResolver
+org.finos.fluxnova.bpm.engine.impl.el.ReadOnlyMapELResolver#<init>(Ljava/util/Map;)V
+org.finos.fluxnova.bpm.engine.impl.el.VariableContextElResolver
+org.finos.fluxnova.bpm.engine.impl.el.VariableContextElResolver#<init>()V
+org.finos.fluxnova.bpm.engine.impl.el.VariableScopeElResolver
+org.finos.fluxnova.bpm.engine.impl.el.VariableScopeElResolver#<init>()V
+org.finos.fluxnova.bpm.engine.impl.event.CompensationEventHandler
+org.finos.fluxnova.bpm.engine.impl.event.CompensationEventHandler#<init>()V
+org.finos.fluxnova.bpm.engine.impl.event.CompensationEventHandler#handleEvent(Lorg/finos/fluxnova/bpm/engine/impl/persistence/entity/EventSubscriptionEntity;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/String;Lorg/finos/fluxnova/bpm/engine/impl/interceptor/CommandContext;)V
+org.finos.fluxnova.bpm.engine.impl.event.CompensationEventHandler#handleEvent(Lorg/finos/fluxnova/bpm/engine/impl/persistence/entity/EventSubscriptionEntity;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/String;Lorg/finos/fluxnova/bpm/engine/impl/interceptor/CommandContext;)V override
+org.finos.fluxnova.bpm.engine.impl.event.EventHandler
+org.finos.fluxnova.bpm.engine.impl.event.EventHandler#handleEvent(Lorg/finos/fluxnova/bpm/engine/impl/persistence/entity/EventSubscriptionEntity;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/String;Lorg/finos/fluxnova/bpm/engine/impl/interceptor/CommandContext;)V override
+org.finos.fluxnova.bpm.engine.impl.history.HistoryLevel
+org.finos.fluxnova.bpm.engine.impl.history.HistoryLevel#FIELD HISTORY_LEVEL_ACTIVITY:Lorg/finos/fluxnova/bpm/engine/impl/history/HistoryLevel;
+org.finos.fluxnova.bpm.engine.impl.history.HistoryLevel#FIELD HISTORY_LEVEL_AUDIT:Lorg/finos/fluxnova/bpm/engine/impl/history/HistoryLevel;
+org.finos.fluxnova.bpm.engine.impl.history.HistoryLevel#FIELD HISTORY_LEVEL_FULL:Lorg/finos/fluxnova/bpm/engine/impl/history/HistoryLevel;
+org.finos.fluxnova.bpm.engine.impl.history.HistoryLevel#FIELD HISTORY_LEVEL_NONE:Lorg/finos/fluxnova/bpm/engine/impl/history/HistoryLevel;
+org.finos.fluxnova.bpm.engine.impl.history.HistoryLevel#getId()I
+org.finos.fluxnova.bpm.engine.impl.history.HistoryLevel#getName()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.impl.history.event.HistoryEvent
+org.finos.fluxnova.bpm.engine.impl.history.handler.HistoryEventHandler
+org.finos.fluxnova.bpm.engine.impl.history.handler.HistoryEventHandler#getClass()Ljava/lang/Class;
+org.finos.fluxnova.bpm.engine.impl.history.handler.HistoryEventHandler#handleEvent(Lorg/finos/fluxnova/bpm/engine/impl/history/event/HistoryEvent;)V override
+org.finos.fluxnova.bpm.engine.impl.history.handler.HistoryEventHandler#handleEvents(Ljava/util/List;)V override
+org.finos.fluxnova.bpm.engine.impl.interceptor.Command
+org.finos.fluxnova.bpm.engine.impl.interceptor.CommandContext
+org.finos.fluxnova.bpm.engine.impl.interceptor.CommandContextFactory
+org.finos.fluxnova.bpm.engine.impl.interceptor.CommandContextInterceptor
+org.finos.fluxnova.bpm.engine.impl.interceptor.CommandContextInterceptor#<init>(Lorg/finos/fluxnova/bpm/engine/impl/interceptor/CommandContextFactory;Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;)V
+org.finos.fluxnova.bpm.engine.impl.interceptor.CommandContextInterceptor#<init>(Lorg/finos/fluxnova/bpm/engine/impl/interceptor/CommandContextFactory;Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;Z)V
+org.finos.fluxnova.bpm.engine.impl.interceptor.CommandCounterInterceptor
+org.finos.fluxnova.bpm.engine.impl.interceptor.CommandCounterInterceptor#<init>(Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;)V
+org.finos.fluxnova.bpm.engine.impl.interceptor.CommandExecutor
+org.finos.fluxnova.bpm.engine.impl.interceptor.CommandExecutor#execute(Lorg/finos/fluxnova/bpm/engine/impl/interceptor/Command;)Ljava/lang/Object;
+org.finos.fluxnova.bpm.engine.impl.interceptor.CommandExecutor#execute(Lorg/finos/fluxnova/bpm/engine/impl/interceptor/Command;)Ljava/lang/Object; override
+org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor
+org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor#<init>()V
+org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor#FIELD next:Lorg/finos/fluxnova/bpm/engine/impl/interceptor/CommandExecutor;
+org.finos.fluxnova.bpm.engine.impl.interceptor.ExceptionCodeInterceptor
+org.finos.fluxnova.bpm.engine.impl.interceptor.LogInterceptor
+org.finos.fluxnova.bpm.engine.impl.interceptor.LogInterceptor#<init>()V
+org.finos.fluxnova.bpm.engine.impl.interceptor.ProcessApplicationContextInterceptor
+org.finos.fluxnova.bpm.engine.impl.interceptor.ProcessApplicationContextInterceptor#<init>(Lorg/finos/fluxnova/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;)V
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.DefaultFailedJobCommandFactory
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.DefaultFailedJobCommandFactory#<init>()V
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.FailedJobCommandFactory
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor#<init>()V
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor#FIELD rejectedJobsHandler:Lorg/finos/fluxnova/bpm/engine/impl/jobexecutor/RejectedJobsHandler;
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor#executeJobs(Ljava/util/List;Lorg/finos/fluxnova/bpm/engine/impl/ProcessEngineImpl;)V override
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor#getExecuteJobsRunnable(Ljava/util/List;Lorg/finos/fluxnova/bpm/engine/impl/ProcessEngineImpl;)Ljava/lang/Runnable;
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor#getLockOwner()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor#getLockTimeInMillis()I
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor#getMaxJobsPerAcquisition()I
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor#getName()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor#getProcessEngines()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor#getWaitTimeInMillis()I
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor#isActive()Z
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor#logJobExecutionInfo(Lorg/finos/fluxnova/bpm/engine/impl/ProcessEngineImpl;IIII)V
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor#logRejectedExecution(Lorg/finos/fluxnova/bpm/engine/impl/ProcessEngineImpl;I)V
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor#setBackoffDecreaseThreshold(I)V
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor#setBackoffTimeInMillis(I)V
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor#setLockTimeInMillis(I)V
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor#setMaxBackoff(J)V
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor#setMaxJobsPerAcquisition(I)V
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor#setMaxWait(J)V
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor#setRejectedJobsHandler(Lorg/finos/fluxnova/bpm/engine/impl/jobexecutor/RejectedJobsHandler;)V
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor#setWaitIncreaseFactor(F)V
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor#setWaitTimeInMillis(I)V
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor#start()V
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor#startExecutingJobs()V override
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor#startJobAcquisitionThread()V
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor#stopExecutingJobs()V override
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor#stopJobAcquisitionThread()V
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobHandler
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobHandler#getType()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.NotifyAcquisitionRejectedJobsHandler
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.NotifyAcquisitionRejectedJobsHandler#<init>()V
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.RejectedJobsHandler
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.RejectedJobsHandler#jobsRejected(Ljava/util/List;Lorg/finos/fluxnova/bpm/engine/impl/ProcessEngineImpl;Lorg/finos/fluxnova/bpm/engine/impl/jobexecutor/JobExecutor;)V
+org.finos.fluxnova.bpm.engine.impl.persistence.StrongUuidGenerator
+org.finos.fluxnova.bpm.engine.impl.persistence.StrongUuidGenerator#<init>()V
+org.finos.fluxnova.bpm.engine.impl.persistence.StrongUuidGenerator#getNextId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.AuthorizationEntity
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.AuthorizationEntity#<init>(I)V
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.AuthorizationEntity#addPermission(Lorg/finos/fluxnova/bpm/engine/authorization/Permission;)V
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.AuthorizationEntity#setGroupId(Ljava/lang/String;)V
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.AuthorizationEntity#setResource(Lorg/finos/fluxnova/bpm/engine/authorization/Resource;)V
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.AuthorizationEntity#setResourceId(Ljava/lang/String;)V
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.EventSubscriptionEntity
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.EventSubscriptionEntity#getActivity()Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ActivityImpl;
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.ExecutionEntity
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.ExecutionEntity#getId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.ExecutionEntity#getProcessEngineServices()Lorg/finos/fluxnova/bpm/engine/ProcessEngineServices;
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.ExecutionEntity#getVariable(Ljava/lang/String;)Ljava/lang/Object;
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.ExecutionEntity#getVariableNames()Ljava/util/Set;
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.ExecutionEntity#setVariable(Ljava/lang/String;Ljava/lang/Object;)V
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.ProcessDefinitionEntity
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.ProcessDefinitionEntity#getKey()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.impl.pvm.delegate.ActivityBehavior
+org.finos.fluxnova.bpm.engine.impl.pvm.delegate.ActivityBehavior#execute(Lorg/finos/fluxnova/bpm/engine/delegate/BaseDelegateExecution;)V override
+org.finos.fluxnova.bpm.engine.impl.pvm.delegate.ActivityBehavior#execute(Lorg/finos/fluxnova/bpm/engine/impl/pvm/delegate/ActivityExecution;)V override
+org.finos.fluxnova.bpm.engine.impl.pvm.delegate.ActivityExecution
+org.finos.fluxnova.bpm.engine.impl.pvm.delegate.SignallableActivityBehavior#signal(Lorg/finos/fluxnova/bpm/engine/impl/pvm/delegate/ActivityExecution;Ljava/lang/String;Ljava/lang/Object;)V override
+org.finos.fluxnova.bpm.engine.impl.pvm.process.ActivityImpl
+org.finos.fluxnova.bpm.engine.impl.pvm.process.ActivityImpl#addListener(Ljava/lang/String;Lorg/finos/fluxnova/bpm/engine/delegate/DelegateListener;)V
+org.finos.fluxnova.bpm.engine.impl.pvm.process.ActivityImpl#getActivityBehavior()Lorg/finos/fluxnova/bpm/engine/impl/pvm/delegate/ActivityBehavior;
+org.finos.fluxnova.bpm.engine.impl.pvm.process.ActivityImpl#getActivityId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.impl.pvm.process.ActivityImpl#getId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.impl.pvm.process.ActivityImpl#getProcessDefinition()Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ProcessDefinitionImpl;
+org.finos.fluxnova.bpm.engine.impl.pvm.process.ActivityImpl#getProperty(Ljava/lang/String;)Ljava/lang/Object;
+org.finos.fluxnova.bpm.engine.impl.pvm.process.ProcessDefinitionImpl
+org.finos.fluxnova.bpm.engine.impl.pvm.process.ScopeImpl
+org.finos.fluxnova.bpm.engine.impl.pvm.process.ScopeImpl#getProcessDefinition()Lorg/finos/fluxnova/bpm/engine/impl/pvm/process/ProcessDefinitionImpl;
+org.finos.fluxnova.bpm.engine.impl.pvm.process.TransitionImpl
+org.finos.fluxnova.bpm.engine.impl.pvm.process.TransitionImpl#addListener(Ljava/lang/String;Lorg/finos/fluxnova/bpm/engine/delegate/DelegateListener;)V
+org.finos.fluxnova.bpm.engine.impl.scripting.engine.Resolver
+org.finos.fluxnova.bpm.engine.impl.scripting.engine.Resolver#containsKey(Ljava/lang/Object;)Z override
+org.finos.fluxnova.bpm.engine.impl.scripting.engine.Resolver#get(Ljava/lang/Object;)Ljava/lang/Object; override
+org.finos.fluxnova.bpm.engine.impl.scripting.engine.Resolver#keySet()Ljava/util/Set; override
+org.finos.fluxnova.bpm.engine.impl.scripting.engine.ResolverFactory
+org.finos.fluxnova.bpm.engine.impl.scripting.engine.ResolverFactory#createResolver(Lorg/finos/fluxnova/bpm/engine/delegate/VariableScope;)Lorg/finos/fluxnova/bpm/engine/impl/scripting/engine/Resolver; override
+org.finos.fluxnova.bpm.engine.impl.scripting.env.ScriptEnvResolver
+org.finos.fluxnova.bpm.engine.impl.scripting.env.ScriptEnvResolver#resolve(Ljava/lang/String;)[Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.impl.task.TaskDefinition
+org.finos.fluxnova.bpm.engine.impl.task.TaskDefinition#addBuiltInTaskListener(Ljava/lang/String;Lorg/finos/fluxnova/bpm/engine/delegate/TaskListener;)V
+org.finos.fluxnova.bpm.engine.impl.task.TaskDefinition#addTaskListener(Ljava/lang/String;Lorg/finos/fluxnova/bpm/engine/delegate/TaskListener;)V
+org.finos.fluxnova.bpm.engine.impl.telemetry.dto.InternalsImpl
+org.finos.fluxnova.bpm.engine.impl.telemetry.dto.InternalsImpl#getFluxnovaIntegration()Ljava/util/Set;
+org.finos.fluxnova.bpm.engine.impl.telemetry.dto.ProductImpl
+org.finos.fluxnova.bpm.engine.impl.telemetry.dto.ProductImpl#getInternals()Lorg/finos/fluxnova/bpm/engine/impl/telemetry/dto/InternalsImpl;
+org.finos.fluxnova.bpm.engine.impl.telemetry.dto.TelemetryDataImpl
+org.finos.fluxnova.bpm.engine.impl.telemetry.dto.TelemetryDataImpl#getProduct()Lorg/finos/fluxnova/bpm/engine/impl/telemetry/dto/ProductImpl;
+org.finos.fluxnova.bpm.engine.impl.util.ClassLoaderUtil
+org.finos.fluxnova.bpm.engine.impl.util.ClassLoaderUtil#getClassloader(Ljava/lang/Class;)Ljava/lang/ClassLoader;
+org.finos.fluxnova.bpm.engine.impl.util.ExceptionUtil
+org.finos.fluxnova.bpm.engine.impl.util.ExceptionUtil#wrapPersistenceException(Ljava/lang/Exception;)Lorg/finos/fluxnova/bpm/engine/ProcessEnginePersistenceException;
+org.finos.fluxnova.bpm.engine.impl.util.IoUtil
+org.finos.fluxnova.bpm.engine.impl.util.IoUtil#closeSilently(Ljava/io/Closeable;)V
+org.finos.fluxnova.bpm.engine.impl.util.ReflectUtil
+org.finos.fluxnova.bpm.engine.impl.util.ReflectUtil#getMethod(Ljava/lang/Class;Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;
+org.finos.fluxnova.bpm.engine.impl.util.xml.Element
+org.finos.fluxnova.bpm.engine.impl.util.xml.Element#attribute(Ljava/lang/String;)Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.impl.util.xml.Element#attributeNS(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Namespace;Ljava/lang/String;)Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.impl.util.xml.Element#element(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;
+org.finos.fluxnova.bpm.engine.impl.util.xml.Element#elementNS(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Namespace;Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Element;
+org.finos.fluxnova.bpm.engine.impl.util.xml.Element#elements()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.util.xml.Element#elementsNS(Lorg/finos/fluxnova/bpm/engine/impl/util/xml/Namespace;Ljava/lang/String;)Ljava/util/List;
+org.finos.fluxnova.bpm.engine.impl.util.xml.Element#getTagName()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.impl.util.xml.Element#getText()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.impl.util.xml.Namespace
+org.finos.fluxnova.bpm.engine.impl.util.xml.Namespace#<init>(Ljava/lang/String;Ljava/lang/String;)V
+org.finos.fluxnova.bpm.engine.impl.variable.serializer.AbstractObjectValueSerializer
+org.finos.fluxnova.bpm.engine.impl.variable.serializer.AbstractObjectValueSerializer#<init>(Ljava/lang/String;)V
+org.finos.fluxnova.bpm.engine.impl.variable.serializer.AbstractObjectValueSerializer#deserializeFromByteArray([BLjava/lang/String;)Ljava/lang/Object; override
+org.finos.fluxnova.bpm.engine.impl.variable.serializer.AbstractObjectValueSerializer#getTypeNameForDeserialized(Ljava/lang/Object;)Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.impl.variable.serializer.AbstractObjectValueSerializer#isSerializationTextBased()Z override
+org.finos.fluxnova.bpm.engine.impl.variable.serializer.AbstractObjectValueSerializer#serializeToByteArray(Ljava/lang/Object;)[B override
+org.finos.fluxnova.bpm.engine.impl.variable.serializer.AbstractSerializableValueSerializer
+org.finos.fluxnova.bpm.engine.impl.variable.serializer.AbstractSerializableValueSerializer#<init>(Lorg/finos/fluxnova/bpm/engine/variable/type/SerializableValueType;Ljava/lang/String;)V
+org.finos.fluxnova.bpm.engine.impl.variable.serializer.AbstractSerializableValueSerializer#FIELD serializationDataFormat:Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.impl.variable.serializer.AbstractSerializableValueSerializer#canSerializeValue(Ljava/lang/Object;)Z override
+org.finos.fluxnova.bpm.engine.impl.variable.serializer.AbstractSerializableValueSerializer#createDeserializedValue(Ljava/lang/Object;Ljava/lang/String;Lorg/finos/fluxnova/bpm/engine/impl/variable/serializer/ValueFields;Z)Lorg/finos/fluxnova/bpm/engine/variable/value/SerializableValue; override
+org.finos.fluxnova.bpm.engine.impl.variable.serializer.AbstractSerializableValueSerializer#createSerializedValue(Ljava/lang/String;Lorg/finos/fluxnova/bpm/engine/impl/variable/serializer/ValueFields;Z)Lorg/finos/fluxnova/bpm/engine/variable/value/SerializableValue; override
+org.finos.fluxnova.bpm.engine.impl.variable.serializer.AbstractSerializableValueSerializer#deserializeFromByteArray([BLorg/finos/fluxnova/bpm/engine/impl/variable/serializer/ValueFields;)Ljava/lang/Object; override
+org.finos.fluxnova.bpm.engine.impl.variable.serializer.AbstractSerializableValueSerializer#isSerializationTextBased()Z override
+org.finos.fluxnova.bpm.engine.impl.variable.serializer.AbstractSerializableValueSerializer#serializeToByteArray(Ljava/lang/Object;)[B override
+org.finos.fluxnova.bpm.engine.impl.variable.serializer.AbstractSerializableValueSerializer#updateTypedValue(Lorg/finos/fluxnova/bpm/engine/variable/value/SerializableValue;Ljava/lang/String;)V override
+org.finos.fluxnova.bpm.engine.impl.variable.serializer.AbstractSerializableValueSerializer#writeToValueFields(Lorg/finos/fluxnova/bpm/engine/variable/value/SerializableValue;Lorg/finos/fluxnova/bpm/engine/impl/variable/serializer/ValueFields;[B)V override
+org.finos.fluxnova.bpm.engine.impl.variable.serializer.DefaultVariableSerializers
+org.finos.fluxnova.bpm.engine.impl.variable.serializer.DefaultVariableSerializers#<init>()V
+org.finos.fluxnova.bpm.engine.impl.variable.serializer.JavaObjectSerializer
+org.finos.fluxnova.bpm.engine.impl.variable.serializer.TypedValueSerializer
+org.finos.fluxnova.bpm.engine.impl.variable.serializer.TypedValueSerializer#convertToTypedValue(Lorg/finos/fluxnova/bpm/engine/variable/impl/value/UntypedValueImpl;)Lorg/finos/fluxnova/bpm/engine/variable/value/TypedValue; override
+org.finos.fluxnova.bpm.engine.impl.variable.serializer.TypedValueSerializer#getName()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.impl.variable.serializer.ValueFields
+org.finos.fluxnova.bpm.engine.impl.variable.serializer.ValueFields#setByteArrayValue([B)V
+org.finos.fluxnova.bpm.engine.impl.variable.serializer.VariableSerializerFactory
+org.finos.fluxnova.bpm.engine.impl.variable.serializer.VariableSerializerFactory#getSerializer(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/impl/variable/serializer/TypedValueSerializer; override
+org.finos.fluxnova.bpm.engine.impl.variable.serializer.VariableSerializerFactory#getSerializer(Lorg/finos/fluxnova/bpm/engine/variable/value/TypedValue;)Lorg/finos/fluxnova/bpm/engine/impl/variable/serializer/TypedValueSerializer; override
+org.finos.fluxnova.bpm.engine.impl.variable.serializer.VariableSerializers
+org.finos.fluxnova.bpm.engine.impl.variable.serializer.VariableSerializers#addSerializer(Lorg/finos/fluxnova/bpm/engine/impl/variable/serializer/TypedValueSerializer;)Lorg/finos/fluxnova/bpm/engine/impl/variable/serializer/VariableSerializers;
+org.finos.fluxnova.bpm.engine.impl.variable.serializer.VariableSerializers#addSerializer(Lorg/finos/fluxnova/bpm/engine/impl/variable/serializer/TypedValueSerializer;I)Lorg/finos/fluxnova/bpm/engine/impl/variable/serializer/VariableSerializers;
+org.finos.fluxnova.bpm.engine.impl.variable.serializer.VariableSerializers#getSerializerIndexByName(Ljava/lang/String;)I
+org.finos.fluxnova.bpm.engine.management.ActivityStatistics
+org.finos.fluxnova.bpm.engine.management.ActivityStatisticsQuery
+org.finos.fluxnova.bpm.engine.management.DeploymentStatistics
+org.finos.fluxnova.bpm.engine.management.DeploymentStatisticsQuery
+org.finos.fluxnova.bpm.engine.management.JobDefinition
+org.finos.fluxnova.bpm.engine.management.JobDefinitionQuery
+org.finos.fluxnova.bpm.engine.management.ProcessDefinitionStatistics
+org.finos.fluxnova.bpm.engine.management.ProcessDefinitionStatisticsQuery
+org.finos.fluxnova.bpm.engine.query.Query
+org.finos.fluxnova.bpm.engine.query.Query#count()J
+org.finos.fluxnova.bpm.engine.query.Query#list()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.query.Query#listPage(II)Ljava/util/List;
+org.finos.fluxnova.bpm.engine.query.Query#singleResult()Ljava/lang/Object;
+org.finos.fluxnova.bpm.engine.repository.CaseDefinition
+org.finos.fluxnova.bpm.engine.repository.CaseDefinitionQuery
+org.finos.fluxnova.bpm.engine.repository.DecisionDefinition
+org.finos.fluxnova.bpm.engine.repository.DecisionDefinitionQuery
+org.finos.fluxnova.bpm.engine.repository.Deployment
+org.finos.fluxnova.bpm.engine.repository.Deployment#getId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.repository.DeploymentBuilder
+org.finos.fluxnova.bpm.engine.repository.DeploymentBuilder#addInputStream(Ljava/lang/String;Ljava/io/InputStream;)Lorg/finos/fluxnova/bpm/engine/repository/DeploymentBuilder;
+org.finos.fluxnova.bpm.engine.repository.DeploymentBuilder#addModelInstance(Ljava/lang/String;Lorg/finos/fluxnova/bpm/model/bpmn/BpmnModelInstance;)Lorg/finos/fluxnova/bpm/engine/repository/DeploymentBuilder;
+org.finos.fluxnova.bpm.engine.repository.DeploymentBuilder#addZipInputStream(Ljava/util/zip/ZipInputStream;)Lorg/finos/fluxnova/bpm/engine/repository/DeploymentBuilder;
+org.finos.fluxnova.bpm.engine.repository.DeploymentBuilder#deploy()Lorg/finos/fluxnova/bpm/engine/repository/Deployment;
+org.finos.fluxnova.bpm.engine.repository.DeploymentBuilder#enableDuplicateFiltering(Z)Lorg/finos/fluxnova/bpm/engine/repository/DeploymentBuilder;
+org.finos.fluxnova.bpm.engine.repository.DeploymentBuilder#name(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/repository/DeploymentBuilder;
+org.finos.fluxnova.bpm.engine.repository.DeploymentBuilder#tenantId(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/repository/DeploymentBuilder;
+org.finos.fluxnova.bpm.engine.repository.DeploymentQuery
+org.finos.fluxnova.bpm.engine.repository.DeploymentQuery#list()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.repository.ProcessDefinition
+org.finos.fluxnova.bpm.engine.repository.ProcessDefinition#getDescription()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.repository.ProcessDefinition#getId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.repository.ProcessDefinition#getKey()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.repository.ProcessDefinition#getVersionTag()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.repository.ProcessDefinition#getVersionTag()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.repository.ProcessDefinition#hasStartFormKey()Z override
+org.finos.fluxnova.bpm.engine.repository.ProcessDefinition#isStartableInTasklist()Z override
+org.finos.fluxnova.bpm.engine.repository.ProcessDefinition#isSuspended()Z override
+org.finos.fluxnova.bpm.engine.repository.ProcessDefinitionQuery
+org.finos.fluxnova.bpm.engine.repository.ProcessDefinitionQuery#latestVersion()Lorg/finos/fluxnova/bpm/engine/repository/ProcessDefinitionQuery;
+org.finos.fluxnova.bpm.engine.repository.ProcessDefinitionQuery#list()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.repository.ProcessDefinitionQuery#processDefinitionKey(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/repository/ProcessDefinitionQuery;
+org.finos.fluxnova.bpm.engine.repository.ProcessDefinitionQuery#singleResult()Ljava/lang/Object;
+org.finos.fluxnova.bpm.engine.repository.ResourceDefinition#getCategory()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.repository.ResourceDefinition#getDeploymentId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.repository.ResourceDefinition#getDiagramResourceName()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.repository.ResourceDefinition#getHistoryTimeToLive()Ljava/lang/Integer; override
+org.finos.fluxnova.bpm.engine.repository.ResourceDefinition#getId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.repository.ResourceDefinition#getKey()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.repository.ResourceDefinition#getName()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.repository.ResourceDefinition#getResourceName()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.repository.ResourceDefinition#getTenantId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.repository.ResourceDefinition#getVersion()I override
+org.finos.fluxnova.bpm.engine.runtime.ActivityInstantiationBuilder
+org.finos.fluxnova.bpm.engine.runtime.CaseExecution
+org.finos.fluxnova.bpm.engine.runtime.CaseExecution#getActivityDescription()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.CaseExecution#getActivityId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.CaseExecution#getActivityName()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.CaseExecution#getActivityType()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.CaseExecution#getCaseDefinitionId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.CaseExecution#getCaseInstanceId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.CaseExecution#getId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.CaseExecution#getParentId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.CaseExecution#getTenantId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.CaseExecution#isActive()Z override
+org.finos.fluxnova.bpm.engine.runtime.CaseExecution#isAvailable()Z override
+org.finos.fluxnova.bpm.engine.runtime.CaseExecution#isDisabled()Z override
+org.finos.fluxnova.bpm.engine.runtime.CaseExecution#isEnabled()Z override
+org.finos.fluxnova.bpm.engine.runtime.CaseExecution#isRequired()Z override
+org.finos.fluxnova.bpm.engine.runtime.CaseExecution#isTerminated()Z override
+org.finos.fluxnova.bpm.engine.runtime.CaseExecutionQuery
+org.finos.fluxnova.bpm.engine.runtime.CaseInstance
+org.finos.fluxnova.bpm.engine.runtime.CaseInstance#getBusinessKey()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.CaseInstance#isCompleted()Z override
+org.finos.fluxnova.bpm.engine.runtime.CaseInstanceQuery
+org.finos.fluxnova.bpm.engine.runtime.DeserializationTypeValidator
+org.finos.fluxnova.bpm.engine.runtime.DeserializationTypeValidator#validate(Ljava/lang/String;)Z
+org.finos.fluxnova.bpm.engine.runtime.EventSubscription
+org.finos.fluxnova.bpm.engine.runtime.EventSubscriptionQuery
+org.finos.fluxnova.bpm.engine.runtime.Execution
+org.finos.fluxnova.bpm.engine.runtime.Execution#getId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.Execution#getProcessDefinitionKey()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.Execution#getProcessInstanceId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.Execution#getTenantId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.Execution#isEnded()Z override
+org.finos.fluxnova.bpm.engine.runtime.Execution#isSuspended()Z override
+org.finos.fluxnova.bpm.engine.runtime.ExecutionQuery
+org.finos.fluxnova.bpm.engine.runtime.Incident
+org.finos.fluxnova.bpm.engine.runtime.Incident#getActivityId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.Incident#getAnnotation()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.Incident#getCauseIncidentId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.Incident#getConfiguration()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.Incident#getExecutionId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.Incident#getFailedActivityId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.Incident#getHistoryConfiguration()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.Incident#getId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.Incident#getIncidentMessage()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.Incident#getIncidentTimestamp()Ljava/util/Date; override
+org.finos.fluxnova.bpm.engine.runtime.Incident#getIncidentType()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.Incident#getJobDefinitionId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.Incident#getProcessDefinitionId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.Incident#getProcessInstanceId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.Incident#getRootCauseIncidentId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.Incident#getTenantId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.IncidentQuery
+org.finos.fluxnova.bpm.engine.runtime.Job
+org.finos.fluxnova.bpm.engine.runtime.Job#getId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.runtime.JobQuery
+org.finos.fluxnova.bpm.engine.runtime.JobQuery#list()Ljava/util/List;
+org.finos.fluxnova.bpm.engine.runtime.JobQuery#processInstanceId(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/runtime/JobQuery;
+org.finos.fluxnova.bpm.engine.runtime.MessageCorrelationBuilder
+org.finos.fluxnova.bpm.engine.runtime.ProcessInstance
+org.finos.fluxnova.bpm.engine.runtime.ProcessInstance#getBusinessKey()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.ProcessInstance#getCaseInstanceId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.ProcessInstance#getId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.runtime.ProcessInstance#getProcessDefinitionId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.ProcessInstance#getRootProcessInstanceId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.ProcessInstance#isSuspended()Z override
+org.finos.fluxnova.bpm.engine.runtime.ProcessInstanceQuery
+org.finos.fluxnova.bpm.engine.runtime.ProcessInstanceWithVariables
+org.finos.fluxnova.bpm.engine.runtime.ProcessInstanceWithVariables#getId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.runtime.ProcessInstanceWithVariables#getVariables()Lorg/finos/fluxnova/bpm/engine/variable/VariableMap;
+org.finos.fluxnova.bpm.engine.runtime.ProcessInstantiationBuilder
+org.finos.fluxnova.bpm.engine.runtime.ProcessInstantiationBuilder#businessKey(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/engine/runtime/ProcessInstantiationBuilder;
+org.finos.fluxnova.bpm.engine.runtime.ProcessInstantiationBuilder#executeWithVariablesInReturn()Lorg/finos/fluxnova/bpm/engine/runtime/ProcessInstanceWithVariables;
+org.finos.fluxnova.bpm.engine.runtime.ProcessInstantiationBuilder#setVariables(Ljava/util/Map;)Lorg/finos/fluxnova/bpm/engine/runtime/ActivityInstantiationBuilder;
+org.finos.fluxnova.bpm.engine.runtime.VariableInstance
+org.finos.fluxnova.bpm.engine.runtime.VariableInstance#getActivityInstanceId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.VariableInstance#getBatchId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.VariableInstance#getCaseExecutionId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.VariableInstance#getCaseInstanceId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.VariableInstance#getErrorMessage()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.VariableInstance#getExecutionId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.VariableInstance#getId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.VariableInstance#getName()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.VariableInstance#getProcessDefinitionId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.VariableInstance#getProcessInstanceId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.VariableInstance#getTaskId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.VariableInstance#getTenantId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.VariableInstance#getTypeName()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.runtime.VariableInstance#getTypedValue()Lorg/finos/fluxnova/bpm/engine/variable/value/TypedValue; override
+org.finos.fluxnova.bpm.engine.runtime.VariableInstance#getValue()Ljava/lang/Object; override
+org.finos.fluxnova.bpm.engine.runtime.VariableInstance#isRestricted()Z override
+org.finos.fluxnova.bpm.engine.runtime.VariableInstanceQuery
+org.finos.fluxnova.bpm.engine.task.DelegationState
+org.finos.fluxnova.bpm.engine.task.IdentityLink
+org.finos.fluxnova.bpm.engine.task.IdentityLink#getGroupId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.task.IdentityLink#getGroupId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.task.IdentityLink#getId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.task.IdentityLink#getProcessDefId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.task.IdentityLink#getTaskId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.task.IdentityLink#getTenantId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.task.IdentityLink#getType()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.task.IdentityLink#getType()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.task.IdentityLink#getUserId()Ljava/lang/String;
+org.finos.fluxnova.bpm.engine.task.IdentityLink#getUserId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.task.IdentityLinkType
+org.finos.fluxnova.bpm.engine.task.Task
+org.finos.fluxnova.bpm.engine.task.Task#delegate(Ljava/lang/String;)V override
+org.finos.fluxnova.bpm.engine.task.Task#getAssignee()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.task.Task#getCaseDefinitionId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.task.Task#getCaseExecutionId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.task.Task#getCaseInstanceId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.task.Task#getCreateTime()Ljava/util/Date; override
+org.finos.fluxnova.bpm.engine.task.Task#getDelegationState()Lorg/finos/fluxnova/bpm/engine/task/DelegationState; override
+org.finos.fluxnova.bpm.engine.task.Task#getDescription()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.task.Task#getDueDate()Ljava/util/Date; override
+org.finos.fluxnova.bpm.engine.task.Task#getExecutionId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.task.Task#getFluxnovaFormRef()Lorg/finos/fluxnova/bpm/engine/form/FluxnovaFormRef; override
+org.finos.fluxnova.bpm.engine.task.Task#getFollowUpDate()Ljava/util/Date; override
+org.finos.fluxnova.bpm.engine.task.Task#getFormKey()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.task.Task#getId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.task.Task#getLastUpdated()Ljava/util/Date; override
+org.finos.fluxnova.bpm.engine.task.Task#getName()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.task.Task#getOwner()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.task.Task#getParentTaskId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.task.Task#getPriority()I override
+org.finos.fluxnova.bpm.engine.task.Task#getProcessDefinitionId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.task.Task#getProcessInstanceId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.task.Task#getTaskDefinitionKey()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.task.Task#getTaskState()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.task.Task#getTenantId()Ljava/lang/String; override
+org.finos.fluxnova.bpm.engine.task.Task#hasAttachment()Z override
+org.finos.fluxnova.bpm.engine.task.Task#hasComment()Z override
+org.finos.fluxnova.bpm.engine.task.Task#isSuspended()Z override
+org.finos.fluxnova.bpm.engine.task.Task#setAssignee(Ljava/lang/String;)V override
+org.finos.fluxnova.bpm.engine.task.Task#setCaseInstanceId(Ljava/lang/String;)V override
+org.finos.fluxnova.bpm.engine.task.Task#setDelegationState(Lorg/finos/fluxnova/bpm/engine/task/DelegationState;)V override
+org.finos.fluxnova.bpm.engine.task.Task#setDescription(Ljava/lang/String;)V override
+org.finos.fluxnova.bpm.engine.task.Task#setDueDate(Ljava/util/Date;)V override
+org.finos.fluxnova.bpm.engine.task.Task#setFollowUpDate(Ljava/util/Date;)V override
+org.finos.fluxnova.bpm.engine.task.Task#setName(Ljava/lang/String;)V override
+org.finos.fluxnova.bpm.engine.task.Task#setOwner(Ljava/lang/String;)V override
+org.finos.fluxnova.bpm.engine.task.Task#setParentTaskId(Ljava/lang/String;)V override
+org.finos.fluxnova.bpm.engine.task.Task#setPriority(I)V override
+org.finos.fluxnova.bpm.engine.task.Task#setTaskState(Ljava/lang/String;)V override
+org.finos.fluxnova.bpm.engine.task.Task#setTenantId(Ljava/lang/String;)V override
+org.finos.fluxnova.bpm.engine.task.TaskQuery
+org.finos.fluxnova.bpm.engine.test.assertions.ProcessEngineTests
+org.finos.fluxnova.bpm.engine.test.assertions.ProcessEngineTests#historyService()Lorg/finos/fluxnova/bpm/engine/HistoryService;
+org.finos.fluxnova.bpm.engine.test.assertions.ProcessEngineTests#managementService()Lorg/finos/fluxnova/bpm/engine/ManagementService;
+org.finos.fluxnova.bpm.engine.test.assertions.bpmn.BpmnAwareTests
+org.finos.fluxnova.bpm.engine.test.assertions.bpmn.BpmnAwareTests#execute(Lorg/finos/fluxnova/bpm/engine/runtime/Job;)V
+org.finos.fluxnova.bpm.engine.test.assertions.bpmn.BpmnAwareTests#job(Lorg/finos/fluxnova/bpm/engine/runtime/ProcessInstance;)Lorg/finos/fluxnova/bpm/engine/runtime/Job;
+org.finos.fluxnova.bpm.engine.test.assertions.bpmn.BpmnAwareTests#repositoryService()Lorg/finos/fluxnova/bpm/engine/RepositoryService;
+org.finos.fluxnova.bpm.engine.test.mock.MockElResolver
+org.finos.fluxnova.bpm.engine.test.mock.MockElResolver#<init>()V
+org.finos.fluxnova.bpm.engine.test.mock.Mocks
+org.finos.fluxnova.bpm.engine.test.mock.Mocks#get(Ljava/lang/Object;)Ljava/lang/Object;
+org.finos.fluxnova.bpm.engine.test.mock.Mocks#register(Ljava/lang/String;Ljava/lang/Object;)V
+org.finos.fluxnova.bpm.engine.test.mock.Mocks#reset()V
+org.finos.fluxnova.bpm.model.bpmn.Bpmn
+org.finos.fluxnova.bpm.model.bpmn.Bpmn#convertToString(Lorg/finos/fluxnova/bpm/model/bpmn/BpmnModelInstance;)Ljava/lang/String;
+org.finos.fluxnova.bpm.model.bpmn.Bpmn#createExecutableProcess(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/model/bpmn/builder/ProcessBuilder;
+org.finos.fluxnova.bpm.model.bpmn.BpmnModelInstance
+org.finos.fluxnova.bpm.model.bpmn.BpmnModelInstance#getModelElementsByType(Ljava/lang/Class;)Ljava/util/Collection;
+org.finos.fluxnova.bpm.model.bpmn.builder.AbstractCatchEventBuilder
+org.finos.fluxnova.bpm.model.bpmn.builder.AbstractEndEventBuilder
+org.finos.fluxnova.bpm.model.bpmn.builder.AbstractFlowNodeBuilder
+org.finos.fluxnova.bpm.model.bpmn.builder.AbstractFlowNodeBuilder#endEvent(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/model/bpmn/builder/EndEventBuilder;
+org.finos.fluxnova.bpm.model.bpmn.builder.AbstractFlowNodeBuilder#intermediateCatchEvent()Lorg/finos/fluxnova/bpm/model/bpmn/builder/IntermediateCatchEventBuilder;
+org.finos.fluxnova.bpm.model.bpmn.builder.AbstractFlowNodeBuilder#serviceTask(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/model/bpmn/builder/ServiceTaskBuilder;
+org.finos.fluxnova.bpm.model.bpmn.builder.AbstractProcessBuilder
+org.finos.fluxnova.bpm.model.bpmn.builder.AbstractServiceTaskBuilder
+org.finos.fluxnova.bpm.model.bpmn.builder.AbstractThrowEventBuilder
+org.finos.fluxnova.bpm.model.bpmn.builder.EndEventBuilder
+org.finos.fluxnova.bpm.model.bpmn.builder.EndEventBuilder#done()Lorg/finos/fluxnova/bpm/model/bpmn/BpmnModelInstance;
+org.finos.fluxnova.bpm.model.bpmn.builder.EndEventBuilder#error(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/model/bpmn/builder/AbstractEndEventBuilder;
+org.finos.fluxnova.bpm.model.bpmn.builder.EndEventBuilder#escalation(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/model/bpmn/builder/AbstractThrowEventBuilder;
+org.finos.fluxnova.bpm.model.bpmn.builder.IntermediateCatchEventBuilder
+org.finos.fluxnova.bpm.model.bpmn.builder.IntermediateCatchEventBuilder#message(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/model/bpmn/builder/AbstractCatchEventBuilder;
+org.finos.fluxnova.bpm.model.bpmn.builder.IntermediateCatchEventBuilder#signal(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/model/bpmn/builder/AbstractCatchEventBuilder;
+org.finos.fluxnova.bpm.model.bpmn.builder.IntermediateCatchEventBuilder#timerWithDate(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/model/bpmn/builder/AbstractCatchEventBuilder;
+org.finos.fluxnova.bpm.model.bpmn.builder.IntermediateCatchEventBuilder#timerWithDuration(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/model/bpmn/builder/AbstractCatchEventBuilder;
+org.finos.fluxnova.bpm.model.bpmn.builder.ProcessBuilder
+org.finos.fluxnova.bpm.model.bpmn.builder.ProcessBuilder#fluxnovaHistoryTimeToLive(Ljava/lang/Integer;)Lorg/finos/fluxnova/bpm/model/bpmn/builder/AbstractProcessBuilder;
+org.finos.fluxnova.bpm.model.bpmn.builder.ProcessBuilder#startEvent(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/model/bpmn/builder/StartEventBuilder;
+org.finos.fluxnova.bpm.model.bpmn.builder.ServiceTaskBuilder
+org.finos.fluxnova.bpm.model.bpmn.builder.ServiceTaskBuilder#fluxnovaDelegateExpression(Ljava/lang/String;)Lorg/finos/fluxnova/bpm/model/bpmn/builder/AbstractServiceTaskBuilder;
+org.finos.fluxnova.bpm.model.bpmn.builder.StartEventBuilder
+org.finos.fluxnova.bpm.model.bpmn.impl.BpmnModelConstants
+org.finos.fluxnova.bpm.model.bpmn.instance.ExtensionElements
+org.finos.fluxnova.bpm.model.bpmn.instance.ExtensionElements#getDomElement()Lorg/finos/fluxnova/bpm/model/xml/instance/DomElement;
+org.finos.fluxnova.bpm.model.bpmn.instance.FlowElement
+org.finos.fluxnova.bpm.model.bpmn.instance.FlowElement#getElementType()Lorg/finos/fluxnova/bpm/model/xml/type/ModelElementType;
+org.finos.fluxnova.bpm.model.bpmn.instance.FlowNode
+org.finos.fluxnova.bpm.model.bpmn.instance.IntermediateThrowEvent
+org.finos.fluxnova.bpm.model.bpmn.instance.IntermediateThrowEvent#getElementType()Lorg/finos/fluxnova/bpm/model/xml/type/ModelElementType;
+org.finos.fluxnova.bpm.model.bpmn.instance.IntermediateThrowEvent#getEventDefinitions()Ljava/util/Collection;
+org.finos.fluxnova.bpm.model.bpmn.instance.IntermediateThrowEvent#getId()Ljava/lang/String;
+org.finos.fluxnova.bpm.model.bpmn.instance.LinkEventDefinition
+org.finos.fluxnova.bpm.model.bpmn.instance.LinkEventDefinition#getName()Ljava/lang/String;
+org.finos.fluxnova.bpm.model.bpmn.instance.Process
+org.finos.fluxnova.bpm.model.bpmn.instance.Process#getId()Ljava/lang/String;
+org.finos.fluxnova.bpm.model.bpmn.instance.Process#isExecutable()Z
+org.finos.fluxnova.bpm.model.bpmn.instance.Script
+org.finos.fluxnova.bpm.model.bpmn.instance.SequenceFlow
+org.finos.fluxnova.bpm.model.bpmn.instance.SequenceFlow#getSource()Lorg/finos/fluxnova/bpm/model/bpmn/instance/FlowNode;
+org.finos.fluxnova.bpm.model.bpmn.instance.StartEvent
+org.finos.fluxnova.bpm.model.bpmn.instance.StartEvent#getAttributeValueNs(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+org.finos.fluxnova.bpm.model.bpmn.instance.StartEvent#getExtensionElements()Lorg/finos/fluxnova/bpm/model/bpmn/instance/ExtensionElements;
+org.finos.fluxnova.bpm.model.bpmn.instance.UserTask
+org.finos.fluxnova.bpm.model.bpmn.instance.fluxnova.FluxnovaExecutionListener
+org.finos.fluxnova.bpm.model.cmmn.CmmnModelInstance
+org.finos.fluxnova.bpm.model.cmmn.instance.CmmnElement
+org.finos.fluxnova.bpm.model.xml.instance.DomElement
+org.finos.fluxnova.bpm.model.xml.instance.DomElement#getAttribute(Ljava/lang/String;)Ljava/lang/String;
+org.finos.fluxnova.bpm.model.xml.instance.DomElement#getChildElements()Ljava/util/List;
+org.finos.fluxnova.bpm.model.xml.instance.DomElement#getLocalName()Ljava/lang/String;
+org.finos.fluxnova.bpm.model.xml.instance.DomElement#getNamespaceURI()Ljava/lang/String;
+org.finos.fluxnova.bpm.model.xml.instance.ModelElementInstance
+org.finos.fluxnova.bpm.model.xml.instance.ModelElementInstance#getParentElement()Lorg/finos/fluxnova/bpm/model/xml/instance/ModelElementInstance;
+org.finos.fluxnova.bpm.model.xml.type.ModelElementType
+org.finos.fluxnova.bpm.model.xml.type.ModelElementType#getTypeName()Ljava/lang/String;
+org.finos.fluxnova.connect.plugin.impl.ConnectProcessEnginePlugin
+org.finos.fluxnova.connect.plugin.impl.ConnectProcessEnginePlugin#<init>()V

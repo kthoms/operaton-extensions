@@ -133,6 +133,19 @@
                   <artifactId>fluxnova-bpm-assert</artifactId>
                   <version>${fluxnova.version}</version>
                 </artifactItem>
+                <!-- DMN is out of this bridge's scope (fluxnova-dmn-junit5 is an exception, Global Constraints), but
+                     DecisionService's return types are part of the generated engine API surface and need to exist
+                     on the bridge (NotImplemented-backed): same role as camunda-engine-dmn/-feel-api in camunda-bridge -->
+                <artifactItem>
+                  <groupId>org.finos.fluxnova.bpm.dmn</groupId>
+                  <artifactId>fluxnova-engine-dmn</artifactId>
+                  <version>${fluxnova.version}</version>
+                </artifactItem>
+                <artifactItem>
+                  <groupId>org.finos.fluxnova.bpm.dmn</groupId>
+                  <artifactId>fluxnova-engine-feel-api</artifactId>
+                  <version>${fluxnova.version}</version>
+                </artifactItem>
                 <artifactItem>
                   <groupId>org.finos.fluxnova.commons</groupId>
                   <artifactId>fluxnova-commons-typed-values</artifactId>
@@ -178,6 +191,21 @@
                   <artifactId>fluxnova-spin-dataformat-json-jackson</artifactId>
                   <version>${fluxnova.version}</version>
                 </artifactItem>
+                <!-- vendored JUEL (EL) implementation fluxnova-engine depends on; a standalone library on the
+                     bridge's class path as released -->
+                <artifactItem>
+                  <groupId>org.finos.fluxnova.bpm.juel</groupId>
+                  <artifactId>fluxnova-juel</artifactId>
+                  <version>${fluxnova.version}</version>
+                </artifactItem>
+                <!-- fluxnova-engine-plugin-connect: not bridged (Global Constraints' named exceptions), but
+                     ConnectProcessEnginePlugin is referenced by the verified families, so its jar is a library
+                     input so the reference resolves to the real, unmodified Fluxnova type -->
+                <artifactItem>
+                  <groupId>org.finos.fluxnova.bpm</groupId>
+                  <artifactId>fluxnova-engine-plugin-connect</artifactId>
+                  <version>${fluxnova.version}</version>
+                </artifactItem>
                 <artifactItem>
                   <groupId>org.operaton.bpm</groupId>
                   <artifactId>operaton-engine</artifactId>
@@ -187,6 +215,97 @@
                   <groupId>org.operaton.commons</groupId>
                   <artifactId>operaton-commons-typed-values</artifactId>
                   <version>${bridge.generation.operaton.version}</version>
+                </artifactItem>
+              </artifactItems>
+            </configuration>
+          </execution>
+          <!-- The released jars of every verified family, scanned by tools/bridge-generator/scan/scan.py into foreign-references.txt (copied, never on a class path) -->
+          <execution>
+            <id>scan-input</id>
+            <goals>
+              <goal>copy</goal>
+            </goals>
+            <phase>generate-test-resources</phase>
+            <configuration>
+              <outputDirectory>${project.build.directory}/scan-input</outputDirectory>
+              <stripVersion>true</stripVersion>
+              <artifactItems>
+                <artifactItem>
+                  <groupId>org.finos.fluxnova.bpm</groupId>
+                  <artifactId>fluxnova-engine-plugins-ai-mcp-server</artifactId>
+                  <version>${fluxnova-ai-mcp.version}</version>
+                </artifactItem>
+                <artifactItem>
+                  <groupId>org.finos.fluxnova.bpm</groupId>
+                  <artifactId>fluxnova-engine-plugins-ai-mcp-start-event</artifactId>
+                  <version>${fluxnova-ai-mcp.version}</version>
+                </artifactItem>
+                <artifactItem>
+                  <groupId>org.finos.fluxnova.bpm.test</groupId>
+                  <artifactId>fluxnova-bpm-testing</artifactId>
+                  <version>${fluxnova-bpm-testing.version}</version>
+                </artifactItem>
+                <artifactItem>
+                  <groupId>org.finos.fluxnova.bpm.test</groupId>
+                  <artifactId>fluxnova-bpm-testing-mockito</artifactId>
+                  <version>${fluxnova-bpm-testing.version}</version>
+                </artifactItem>
+                <artifactItem>
+                  <groupId>org.finos.fluxnova.bpm.test</groupId>
+                  <artifactId>fluxnova-bpm-testing-process-coverage</artifactId>
+                  <version>${fluxnova-bpm-testing.version}</version>
+                </artifactItem>
+                <artifactItem>
+                  <groupId>org.finos.fluxnova.bpm.test</groupId>
+                  <artifactId>fluxnova-bpm-testing-regression</artifactId>
+                  <version>${fluxnova-bpm-testing.version}</version>
+                </artifactItem>
+              </artifactItems>
+            </configuration>
+          </execution>
+          <!-- Fluxnova engine supertypes the verified families' own classes extend that generator-input does not
+               carry (engine-spring, the Spring Boot starter): foreign jars for scan.py's hierarchy lookup only,
+               never on a class path and never a generation input -->
+          <execution>
+            <id>scan-foreign</id>
+            <goals>
+              <goal>copy</goal>
+            </goals>
+            <phase>generate-test-resources</phase>
+            <configuration>
+              <outputDirectory>${project.build.directory}/scan-foreign</outputDirectory>
+              <stripVersion>true</stripVersion>
+              <artifactItems>
+                <artifactItem>
+                  <groupId>org.finos.fluxnova.bpm</groupId>
+                  <artifactId>fluxnova-engine-spring</artifactId>
+                  <version>${fluxnova.version}</version>
+                </artifactItem>
+                <artifactItem>
+                  <groupId>org.finos.fluxnova.bpm.springboot</groupId>
+                  <artifactId>fluxnova-bpm-spring-boot-starter</artifactId>
+                  <version>${fluxnova.version}</version>
+                </artifactItem>
+                <artifactItem>
+                  <groupId>org.finos.fluxnova.bpm.juel</groupId>
+                  <artifactId>fluxnova-juel</artifactId>
+                  <version>${fluxnova.version}</version>
+                </artifactItem>
+                <artifactItem>
+                  <groupId>org.finos.fluxnova.bpm</groupId>
+                  <artifactId>fluxnova-engine-plugin-spin</artifactId>
+                  <version>${fluxnova.version}</version>
+                </artifactItem>
+                <artifactItem>
+                  <groupId>org.finos.fluxnova.feel</groupId>
+                  <artifactId>feel-engine</artifactId>
+                  <version>${fluxnova-feel-engine.version}</version>
+                  <classifier>scala-shaded</classifier>
+                </artifactItem>
+                <artifactItem>
+                  <groupId>org.finos.fluxnova.commons</groupId>
+                  <artifactId>fluxnova-commons-utils</artifactId>
+                  <version>${fluxnova.version}</version>
                 </artifactItem>
               </artifactItems>
             </configuration>
