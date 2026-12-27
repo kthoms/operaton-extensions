@@ -46,7 +46,8 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 
 /**
- * The released process-test-coverage 3.0.1 of the Camunda 7 Community Hub (its JUnit 5 extension, JUnit 4 rule and Spring test
+ * The released process-test-coverage 3.0.1 of the Camunda 7 Community Hub (its JUnit 5 extension, JUnit 4 rule and
+ * Spring test
  * listener with the Spring Boot starter), unchanged, on an Operaton engine through the bridge: each fixture is run
  * as its user would run it, and the coverage report it writes ({@code target/process-test-coverage/<test
  * class>/report.json}) is read back with the extension's own reader.
@@ -81,7 +82,8 @@ class ProcessTestCoverageVerificationTest {
             "spring_test.common.BaseProcessEngineCoverageTestExecutionListener", "spring-test-common");
 
     /**
-     * What Maven resolves for the nine coordinates {@code org.camunda.community.process_test_coverage:camunda-process-test-coverage-*:3.0.1}:
+     * What Maven resolves for the nine coordinates {@code
+     * org.camunda.community.process_test_coverage:camunda-process-test-coverage-*:3.0.1}:
      * eight of them are relocation POMs to {@code io.holunda.c7:c7-process-test-coverage-*:2025.12.2} (the same
      * packages), only {@code -junit4-platform-7} is a real 3.0.1 jar. The default surefire execution runs with
      * what Maven resolves, the execution {@code literal-3.0.1} with the nine 3.0.1 jars themselves.
@@ -122,10 +124,12 @@ class ProcessTestCoverageVerificationTest {
     /**
      * Every artifact of the extension resolves to its own jar, so that the other tests of this class run on all of
      * them: core (the coverage model the assertions read), engine-platform-7 (the parse listener and configuration
-     * the engines in {@code subclassInitHookAndFieldReachEngine} and {@code springConfigurationSubclassesInstallCoverage}
+     * the engines in {@code subclassInitHookAndFieldReachEngine} and {@code
+     * springConfigurationSubclassesInstallCoverage}
      * install), junit4-platform-7 (the rule), junit5-common (the extension builder), junit5-platform-7 (the
      * extension), report-generator (the report the assertions read), spring-test-platform-7 and spring-test-common
-     * (the listener {@code springTestListenerReportsCoverage} runs) and starter-platform-7 (the auto-configuration list).
+     * (the listener {@code springTestListenerReportsCoverage} runs) and starter-platform-7 (the auto-configuration
+     * list).
      */
     @Test
     void everyArtifactOfTheExtensionIsOnTheClassPathAndUsed() throws ClassNotFoundException, IOException {
@@ -192,7 +196,8 @@ class ProcessTestCoverageVerificationTest {
      * The compensation boundary event is counted when the extension's handler overrides the method the engine calls.
      * The relocated jar's {@code CompensationEventCoverageHandler} overrides the six-argument
      * {@code handleEvent}, which Camunda 7.24 (and so the bridge) calls. The 3.0.1 jar's handler overrides the
-     * five-argument variant of the Camunda version the extension is compiled against (7.20.0, `camunda.compile.version` in the
+     * five-argument variant of the Camunda version the extension is compiled against (7.20.0, `camunda.compile.version`
+     * in the
      * root POM of 3.0.1), which 7.24 does not have and nothing calls: the compensation runs, the
      * boundary event is not counted. {@link #compensationHandlerOverridesTheMethodTheEngineCalls} shows the cause.
      */

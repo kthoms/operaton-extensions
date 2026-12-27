@@ -38,7 +38,8 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * The released Camunda 7 mail Spring Boot starter (camunda-bpm-mail-spring-boot-starter): its auto-configuration binds the
+ * The released Camunda 7 mail Spring Boot starter (camunda-bpm-mail-spring-boot-starter): its auto-configuration binds
+ * the
  * {@code camunda.bpm.plugin.mail.*} properties, provides the mail configuration, the mail service and the notification
  * service, and the mail it sends reaches the mail server (Mailpit). The starter loads no engine class, so it runs on
  * Operaton as it is.
@@ -102,8 +103,8 @@ class MailStarterVerificationTest {
                     MailNotificationService service = context.getBean(MailNotificationService.class);
                     // the exact bean class of the released starter, not a stand-in
                     assertThat(service.getClass().getName())
-                            .isEqualTo(
-                                    "org.camunda.bpm.extension.mail.spring.boot.MailConnectorConfiguration$SpringBootMailNotificationService");
+                            .isEqualTo("org.camunda.bpm.extension.mail.spring.boot.MailConnectorConfiguration"
+                                    + "$SpringBootMailNotificationService");
                     await().atMost(Duration.ofSeconds(10))
                             .untilAsserted(() -> assertThat(service.isRunning()).isTrue());
                 });

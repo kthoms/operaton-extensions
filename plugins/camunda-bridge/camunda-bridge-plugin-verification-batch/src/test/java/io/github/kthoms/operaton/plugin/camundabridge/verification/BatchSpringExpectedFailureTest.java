@@ -30,7 +30,8 @@ import org.springframework.transaction.interceptor.TransactionProxyFactoryBean;
 
 /**
  * The released camunda-platform-7-custom-batch-spring 1.20.1 on Operaton, through the bridge:
- * {@code FailsafeCustomBatchJobHandler} cannot run, and these tests assert the exact failure, as the evidence behind the
+ * {@code FailsafeCustomBatchJobHandler} cannot run, and these tests assert the exact failure, as the evidence behind
+ * the
  * artifact's {@code except} line (they do not count as verification).
  *
  * <p>The handler runs each item through a {@code TransactionProxyFactoryBean} whose target is a lambda

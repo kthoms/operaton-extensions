@@ -18,7 +18,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * The generator the Maven plugin runs ({@code bpmn-driven-testing-maven-plugin:1.6.0}, goal {@code generator}; the plugin
+ * The generator the Maven plugin runs ({@code bpmn-driven-testing-maven-plugin:1.6.0}, goal {@code generator}; the
+ * plugin
  * has no {@code failOnError} parameter) fails loudly on a BPMN file it cannot read: a build with a malformed
  * {@code broken.bpmn} next to {@code order.bpmn} stops at the generator. Run here through the {@link Generator} class
  * the plugin calls, on a copy of each fixture, so the module's own build stays green. The mojo ({@code GeneratorMojo}

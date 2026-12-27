@@ -110,7 +110,9 @@ class ExceptionsTest {
         assertThat(Exceptions.toForeign(wrapper)).isSameAs(original);
     }
 
-    /** Exceptions of a pair whose classes compare by message, as an exception with a value-based {@code equals} would. */
+    /**
+     * Exceptions of a pair whose classes compare by message, as an exception with a value-based {@code equals} would.
+     */
     static class ValueEqualsOperaton extends RuntimeException {
         ValueEqualsOperaton(String message, Throwable cause) {
             super(message, cause);

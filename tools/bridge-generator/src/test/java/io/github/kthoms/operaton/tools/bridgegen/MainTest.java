@@ -142,6 +142,23 @@ class MainTest {
     }
 
     @Test
+    void ignoreReferencesOnAClassAlsoTakesItsInnerClasses() throws Exception {
+        Path work = TestSupport.workDir("main-ignored-inner-class");
+        List<String> args = TestSupport.apiArgs(work);
+        TestSupport.write(
+                work.resolve("references.txt"),
+                TestSupport.REFERENCES
+                        + "fixture.foreign.ignored.Absent$Inner\n"
+                        + "fixture.foreign.ignored.Absent$Inner#run()V\n");
+        args.addAll(List.of("--ignore-references", "fixture.foreign.ignored.Absent"));
+        TestSupport.Result result = TestSupport.run(work, args);
+        assertThat(result.exitCode()).as(result.stderr()).isZero();
+        assertThat(Files.readString(work.resolve("gen/bridge-ignored-references.txt")))
+                .as("the inner class is skipped by the glob of its outer class")
+                .isEqualTo("fixture.foreign.ignored.Absent$Inner 2\n");
+    }
+
+    @Test
     void ignoreReferencesTakesOneMemberAndKeepsTheTypeAndItsOtherMembers() throws Exception {
         Path work = TestSupport.workDir("main-ignored-member");
         List<String> args = TestSupport.apiArgs(work);

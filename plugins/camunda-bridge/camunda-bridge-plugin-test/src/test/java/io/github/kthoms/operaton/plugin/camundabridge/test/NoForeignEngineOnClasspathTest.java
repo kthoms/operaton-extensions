@@ -11,7 +11,10 @@ import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** Repeats on every build what the Enforcer rule ban-foreign-engine guarantees: the foreign engine is not on the classpath. */
+/**
+ * Repeats on every build what the Enforcer rule ban-foreign-engine guarantees: the foreign engine is not on the
+ * classpath.
+ */
 class NoForeignEngineOnClasspathTest {
 
     @Test
