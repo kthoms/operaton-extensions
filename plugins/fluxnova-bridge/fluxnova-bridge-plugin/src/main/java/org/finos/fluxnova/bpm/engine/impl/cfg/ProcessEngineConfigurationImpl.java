@@ -2933,7 +2933,10 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
     }
 
     public org.finos.fluxnova.bpm.engine.ConfigurationService getConfigurationService() {
-        throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getConfigurationService");
+        if (configurationService == null) {
+            configurationService = new org.finos.fluxnova.bpm.engine.impl.ConfigurationServiceImpl();
+        }
+        return configurationService;
     }
 
     public java.util.List<org.finos.fluxnova.bpm.engine.impl.form.engine.FormEngine> getCustomFormEngines() {

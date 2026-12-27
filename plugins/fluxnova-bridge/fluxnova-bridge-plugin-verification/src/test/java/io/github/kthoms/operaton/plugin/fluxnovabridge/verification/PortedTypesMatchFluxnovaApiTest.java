@@ -33,7 +33,7 @@ import org.objectweb.asm.tree.ClassNode;
 class PortedTypesMatchFluxnovaApiTest {
 
     /** Pinned: the types and members {@code everyFluxnovaMemberExists} compares (a fresh count after each change). */
-    private static final int TYPES_COMPARED = 132;
+    private static final int TYPES_COMPARED = 134;
 
     private static final int REQUIRED_MEMBERS_CHECKED = 3225;
 

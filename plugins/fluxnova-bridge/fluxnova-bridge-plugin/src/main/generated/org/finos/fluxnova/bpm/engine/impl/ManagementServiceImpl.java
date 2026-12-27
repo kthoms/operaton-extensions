@@ -34,7 +34,7 @@ import org.finos.fluxnova.bpm.engine.runtime.JobQuery;
 import org.finos.fluxnova.bpm.engine.runtime.ProcessInstanceQuery;
 import org.finos.fluxnova.bpm.engine.telemetry.TelemetryData;
 
-public class ManagementServiceImpl implements ManagementService {
+public class ManagementServiceImpl extends ServiceImpl implements ManagementService {
     protected ProcessEngineConfiguration processEngineConfiguration;
 
     public ManagementServiceImpl(ProcessEngineConfiguration processEngineConfiguration) {

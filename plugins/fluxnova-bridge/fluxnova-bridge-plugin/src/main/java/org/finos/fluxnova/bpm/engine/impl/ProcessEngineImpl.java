@@ -105,7 +105,10 @@ public class ProcessEngineImpl implements ProcessEngine {
     }
 
     public ConfigurationService getConfigurationService() {
-        throw NotImplemented.of(ProcessEngineImpl.class, "getConfigurationService");
+        if (configurationService == null) {
+            configurationService = new ConfigurationServiceImpl();
+        }
+        return configurationService;
     }
 
     public DecisionService getDecisionService() {

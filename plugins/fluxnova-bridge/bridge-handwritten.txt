@@ -58,12 +58,14 @@ org.finos.fluxnova.bpm.engine.task.IdentityLinkType
 # found outside the bridge modules, which this one always is. See VariableOptions.java's own header for the real
 # class's verified bytecode (fields, constructors, factories) this hand-written file mirrors exactly.
 org.finos.fluxnova.bpm.engine.impl.AbstractQuery
+org.finos.fluxnova.bpm.engine.impl.ConfigurationServiceImpl
 org.finos.fluxnova.bpm.engine.impl.Direction
 org.finos.fluxnova.bpm.engine.impl.GroupQueryImpl
 org.finos.fluxnova.bpm.engine.impl.GroupQueryProperty
 org.finos.fluxnova.bpm.engine.impl.Page
 org.finos.fluxnova.bpm.engine.impl.ProcessEngineImpl
 org.finos.fluxnova.bpm.engine.impl.QueryOrderingProperty
+org.finos.fluxnova.bpm.engine.impl.ServiceImpl
 org.finos.fluxnova.bpm.engine.impl.TenantQueryImpl
 org.finos.fluxnova.bpm.engine.impl.UserQueryImpl
 org.finos.fluxnova.bpm.engine.impl.UserQueryProperty
