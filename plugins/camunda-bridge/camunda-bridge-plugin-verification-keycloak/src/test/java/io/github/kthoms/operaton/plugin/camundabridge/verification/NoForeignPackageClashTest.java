@@ -26,7 +26,8 @@ import org.junit.jupiter.api.io.TempDir;
  * Split packages: the bridge jars declare the Camunda engine, Spring Boot starter and JUnit 5 packages. No other jar
  * on the class path may hold a class under them, or two jars would share a package and the first one on the class
  * path would win silently. The foreign standalone libraries own {@code org/camunda/bpm/model/},
- * {@code org/camunda/connect/}, {@code org/camunda/spin/} and {@code org/camunda/commons/}, and {@code org.camunda.feel}
+ * {@code org/camunda/connect/}, {@code org/camunda/spin/} and {@code org/camunda/commons/}, and {@code
+ * org.camunda.feel}
  * comes from the Operaton engine: all legal, and not listed here. Two released libraries legally hold a package under a
  * mirrored one, listed in {@link #OWNERS}.
  *
@@ -63,7 +64,7 @@ class NoForeignPackageClashTest {
                 .map(Path::of)
                 .toList();
         // the property must really list the test classpath, or the assertion below proves nothing
-        assertThat(classpath.stream().map(entry -> entry.getFileName().toString()))
+        assertThat(classpath.stream().map(entry -> fileName(entry)))
                 .anyMatch(name -> name.startsWith("junit-jupiter-api"));
 
         assertThat(clashes(classpath))
@@ -71,7 +72,10 @@ class NoForeignPackageClashTest {
                 .isEmpty();
     }
 
-    /** The red anchor: a jar that is not the bridge's, with an entry in a mirrored package, is reported by jar and entry. */
+    /**
+     * The red anchor: a jar that is not the bridge's, with an entry in a mirrored package, is reported by jar and
+     * entry.
+     */
     @Test
     void aForeignJarWithAMirroredEntryIsReported(@TempDir Path dir) throws IOException {
         Path engine = jar(dir, "camunda-engine-7.24.0.jar", "org/camunda/bpm/engine/impl/ProcessEngineImpl.class");
@@ -146,13 +150,22 @@ class NoForeignPackageClashTest {
         assertThat(clashes(List.of(classes))).containsExactly("classes: org/camunda/bpm/engine/impl/Other.class");
     }
 
+    /** The last name element of a class path entry; a root-only path has none, which is a broken class path. */
+    private static String fileName(Path entry) {
+        Path name = entry.getFileName();
+        if (name == null) {
+            throw new IllegalStateException("class path entry without a file name (a root path?): " + entry);
+        }
+        return name.toString();
+    }
+
     private static List<String> clashes(List<Path> classpath) {
         List<String> found = new ArrayList<>();
         for (Path entry : classpath) {
             if (isBridge(entry)) {
                 continue;
             }
-            String name = entry.getFileName().toString();
+            String name = fileName(entry);
             if (Files.isDirectory(entry)) {
                 scanDirectory(entry, name, found);
             } else if (Files.isRegularFile(entry)) {
@@ -163,11 +176,12 @@ class NoForeignPackageClashTest {
     }
 
     /**
-     * A bridge entry is a jar {@code <artifactId>-<version>.jar} of a published bridge module, or in a reactor build the
+     * A bridge entry is a jar {@code <artifactId>-<version>.jar} of a published bridge module, or in a reactor build
+     * the
      * {@code target/classes} or {@code target/test-classes} folder of one.
      */
     private static boolean isBridge(Path entry) {
-        String name = entry.getFileName().toString();
+        String name = fileName(entry);
         if (Files.isDirectory(entry)) {
             Path target = entry.getParent();
             Path module = target == null ? null : target.getParent();

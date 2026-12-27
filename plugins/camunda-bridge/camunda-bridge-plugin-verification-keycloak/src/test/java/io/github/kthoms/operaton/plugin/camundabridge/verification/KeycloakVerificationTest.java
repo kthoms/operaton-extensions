@@ -36,7 +36,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.MountableFile;
 
 /**
- * The released Camunda 7 Keycloak identity provider (camunda-platform-7-keycloak) on an Operaton engine, wired the way its README
+ * The released Camunda 7 Keycloak identity provider (camunda-platform-7-keycloak) on an Operaton engine, wired the way
+ * its README
  * does it: the {@code KeycloakIdentityProviderPlugin} in the engine's plugin list (here: given to the bridge), with the
  * issuer and admin URLs of the realm and a client whose service account may view users and query groups.
  *

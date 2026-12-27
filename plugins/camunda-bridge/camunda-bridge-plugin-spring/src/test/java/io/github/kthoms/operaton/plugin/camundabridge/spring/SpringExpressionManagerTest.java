@@ -138,7 +138,8 @@ class SpringExpressionManagerTest {
                 <bpmn:userTask id="Failed"/>
                 <bpmn:sequenceFlow id="F1" sourceRef="Start" targetRef="Gateway"/>
                 <bpmn:sequenceFlow id="Check" sourceRef="Gateway" targetRef="Passed">
-                  <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${checker.pass()}</bpmn:conditionExpression>
+                  <bpmn:conditionExpression
+                    xsi:type="bpmn:tFormalExpression">${checker.pass()}</bpmn:conditionExpression>
                 </bpmn:sequenceFlow>
                 <bpmn:sequenceFlow id="Other" sourceRef="Gateway" targetRef="Failed"/>
               </bpmn:process>

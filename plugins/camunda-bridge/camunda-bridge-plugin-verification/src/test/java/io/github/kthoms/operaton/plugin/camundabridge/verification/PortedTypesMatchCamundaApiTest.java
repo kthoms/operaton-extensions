@@ -33,8 +33,10 @@ import org.objectweb.asm.tree.ClassNode;
 class PortedTypesMatchCamundaApiTest {
 
     /** Pinned: the types and members {@code everyCamundaMemberExists} compares (a fresh count after each change).
-     * Task 8 (bpmn-driven-testing): 124 -> 128 types and 2786 -> 2921 members, because {@code CallableElementActivityBehavior},
-     * {@code DbSqlSessionFactory}, {@code EventType} and {@code HistoryLevel} moved from generated to hand-written and are
+     * Task 8 (bpmn-driven-testing): 124 -> 128 types and 2786 -> 2921 members, because {@code
+     * CallableElementActivityBehavior},
+     * {@code DbSqlSessionFactory}, {@code EventType} and {@code HistoryLevel} moved from generated to hand-written and
+     * are
      * now compared in full (with the 42 static fragment maps and {@code SUPPORTED_DATABASES}).
      */
     private static final int TYPES_COMPARED = 128;
@@ -42,8 +44,10 @@ class PortedTypesMatchCamundaApiTest {
     private static final int REQUIRED_MEMBERS_CHECKED = 2921;
 
     /**
-     * Pinned: the bridge infrastructure members of these foreign types that {@code noMemberCamundaLacks} admits although
-     * Camunda lacks them and they follow neither the {@code bridge*} naming nor the facade-marker constructor convention.
+     * Pinned: the bridge infrastructure members of these foreign types that {@code noMemberCamundaLacks} admits
+     * although
+     * Camunda lacks them and they follow neither the {@code bridge*} naming nor the facade-marker constructor
+     * convention.
      * An entry no type uses any more fails the test too.
      */
     private static final Set<String> INFRASTRUCTURE = Set.of(
