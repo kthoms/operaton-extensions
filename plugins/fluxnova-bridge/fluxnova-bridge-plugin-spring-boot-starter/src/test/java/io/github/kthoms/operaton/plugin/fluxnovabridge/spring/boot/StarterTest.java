@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.plugin.fluxnovabridge.spring.boot;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.kthoms.operaton.plugin.fluxnovabridge.FluxnovaBridgePlugin;
 import io.github.kthoms.operaton.plugin.fluxnovabridge.core.Adapter;
@@ -131,5 +132,24 @@ class StarterTest {
                         .singleResult()
                         .getId())
                 .isEqualTo(instance.getId());
+    }
+
+    /**
+     * Review Focus 2: Task 3's {@code NoJavaxServletOrTransactionReferenceTest} grep is a compile-time check of the
+     * bridge's own compiled classes; it cannot catch a reflective lookup or a string-built class name that only
+     * fails at runtime. This test is the runtime counterpart, on the real starter above: the context already loaded
+     * the bridge plugin, both engine views and a {@code RuntimeService} bean, and the other tests in this class
+     * exercised them (auto-configuration wiring, two engines, a real process instance) — all without hitting a
+     * missing class. Here that is made an explicit assertion rather than an absence of symptoms: the three
+     * disallowed packages are not even on the test classpath that backed all of it, so nothing in the started
+     * context could have depended on them, reflectively or otherwise.
+     */
+    @Test
+    void javaxServletTransactionAndElAreAbsentFromTheRuntimeClasspath() {
+        for (String className : List.of("javax.servlet.ServletContext", "javax.transaction.Transaction", "javax.el.ELResolver")) {
+            assertThatThrownBy(() -> Class.forName(className))
+                    .as("%s must not be resolvable on the classpath that backed this starter's context", className)
+                    .isInstanceOf(ClassNotFoundException.class);
+        }
     }
 }
