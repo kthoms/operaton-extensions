@@ -57,9 +57,35 @@ the engine boundary, the connect, Spring, starter and test modules) is ported fr
 repository, itself ported from Camunda 7.24.0 (see plugins/camunda-bridge/NOTICE and the root NOTICE entry for
 camunda/camunda-bpm-platform), by a mechanical rename of the Camunda packages to the Fluxnova ones, a javax ->
 jakarta rewrite of every carried-over servlet/transaction/EL reference, and correction where Fluxnova 3.1.1 differs
-from Camunda 7.24. Where a file in a foreign package carries over a body from Camunda's own source or from CIB
-seven (via plugins/camunda-bridge), it keeps that attribution, plus a second "Ported from" line naming the hop
-through plugins/camunda-bridge.
+from Camunda 7.24. Where a file in a foreign package carries over a body from Camunda's own source (reached via
+plugins/camunda-bridge), it keeps that attribution: a second header line naming the Camunda upstream directly
+(`// Ported from https://github.com/camunda/camunda-bpm-platform ...`), and, where the body in turn came from CIB
+seven's source (also via plugins/camunda-bridge), a third line naming that upstream
+(`// Ported from https://github.com/cibseven/cibseven ...`). The 21 files below carry the three-hop (Fluxnova ->
+Camunda -> CIB seven) header; every other hand-written file in a foreign package that is not Fluxnova-only carries
+the two-hop (Fluxnova -> Camunda) header instead:
+
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/BpmnParseException.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/ProcessEngineException.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/WrongDbException.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/authorization/MissingAuthorization.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/delegate/BpmnError.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/impl/AbstractQuery.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/impl/GroupQueryImpl.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/impl/Page.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/impl/QueryOrderingProperty.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/impl/TenantQueryImpl.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/impl/UserQueryImpl.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/impl/cfg/AbstractProcessEnginePlugin.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/impl/cfg/CompositeProcessEnginePlugin.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/impl/core/model/PropertyKey.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/impl/core/variable/scope/AbstractVariableScope.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/impl/core/variable/scope/VariableStore.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/impl/db/ListQueryParameterObject.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/migration/MigratingProcessInstanceValidationException.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/migration/MigrationPlanValidationException.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/test/ProcessEngineRule.java
+  fluxnova-bridge-plugin-spring-boot-starter/src/main/java/org/finos/fluxnova/bpm/spring/boot/starter/configuration/impl/AbstractFluxnovaConfiguration.java
 
 Third-party libraries used as released (compile dependencies, not copied)
 =========================================================================

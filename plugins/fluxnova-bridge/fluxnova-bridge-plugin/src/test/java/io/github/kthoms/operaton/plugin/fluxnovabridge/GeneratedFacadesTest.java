@@ -256,8 +256,18 @@ class GeneratedFacadesTest {
         String threeHopCopyright = "// Copyright FINOS and Fluxnova contributors, derived from Camunda Services GmbH"
                 + " and CIB seven contributors; modifications for Operaton by the operaton-extensions authors.";
         String notice = Files.readString(EXTENSION.resolve("NOTICE"), StandardCharsets.UTF_8);
+        // the NOTICE's per-file list of three-hop (Fluxnova -> Camunda -> CIB seven) files, filtered to the ones
+        // this module's own tree holds (the NOTICE also lists files of other fluxnova-bridge-plugin-* modules)
+        String modulePrefix = "fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/";
+        List<String> noticeThreeHopFiles = notice.lines()
+                .map(String::strip)
+                .filter(l -> l.startsWith(modulePrefix))
+                .map(l -> l.substring("fluxnova-bridge-plugin/".length()))
+                .sorted()
+                .toList();
+
         List<String> unattributed = new ArrayList<>();
-        boolean threeHopFileExists = false;
+        List<String> threeHopFiles = new ArrayList<>();
         try (Stream<Path> files = Files.walk(Path.of("src", "main", "java", "org", "finos", "fluxnova"))) {
             for (Path file : files.filter(f -> f.toString().endsWith(".java")).toList()) {
                 List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
@@ -276,12 +286,17 @@ class GeneratedFacadesTest {
                 if (!(fluxnova || twoHop || threeHop) || lines.stream().anyMatch(l -> l.startsWith("// GENERATED"))) {
                     unattributed.add(file.toString());
                 }
-                threeHopFileExists |= threeHop;
+                if (threeHop) {
+                    threeHopFiles.add(file.toString().replace(java.io.File.separatorChar, '/'));
+                }
             }
         }
         assertThat(unattributed).isEmpty();
-        assertThat(threeHopFileExists).isTrue();
+        assertThat(threeHopFiles).as("the three-hop files this module holds").isNotEmpty();
         assertThat(notice).contains("Provenance of the hand-written runtime");
+        assertThat(threeHopFiles.stream().sorted().toList())
+                .as("every three-hop file of this module is named in the NOTICE's per-file list, and vice versa")
+                .isEqualTo(noticeThreeHopFiles);
     }
 
     @Test
