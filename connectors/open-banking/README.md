@@ -24,7 +24,7 @@ The connectors are registered through the Operaton Connect SPI (`META-INF/servic
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.open-banking</groupId>
   <artifactId>open-banking-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 <dependency>
   <groupId>org.operaton.bpm</groupId>
@@ -40,7 +40,7 @@ Configure at least one connection (see Configuration); the application refuses t
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.open-banking</groupId>
   <artifactId>open-banking-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -57,7 +57,7 @@ configuration.getProcessEnginePlugins().add(openBanking);
 
 **Long results need Spin JSON (optional)**: a delegate stores a text longer than the `string-variable-limit` (default 2000 characters; a transaction list easily is) as a JSON object value, which needs `operaton-engine-plugin-spin` and `org.operaton.spin:operaton-spin-dataformat-json-jackson` in the engine. Without them such a read fails the task with an explanation (nothing is stored, a retry is harmless), and a consent creation is refused before the call when the limit is below 256 characters. Connector tasks map their results themselves and do not need it.
 
-**Shared engine / distribution**: put `open-banking-connector-VERSION.jar` into the engine's `lib/`. The plugin's `connections` are objects, which the `bpm-platform.xml` property mapping (text, int, long, float, boolean only) cannot set, so a shared engine needs a small subclass of `OpenBankingPlugin` that builds its connections in the constructor from environment variables and is registered in `bpm-platform.xml` by its class name, with no `<properties>` (the tests build an engine with exactly this class, `SharedEnginePluginTest`):
+**Shared engine / distribution**: put `open-banking-connector-0.1.0.jar` into the engine's `lib/`. The plugin's `connections` are objects, which the `bpm-platform.xml` property mapping (text, int, long, float, boolean only) cannot set, so a shared engine needs a small subclass of `OpenBankingPlugin` that builds its connections in the constructor from environment variables and is registered in `bpm-platform.xml` by its class name, with no `<properties>` (the tests build an engine with exactly this class, `SharedEnginePluginTest`):
 
 ```java
 public class EnvOpenBankingPlugin extends OpenBankingPlugin {

@@ -1,0 +1,22 @@
+{
+  "request": {
+    "method": "PUT",
+    "url": "/wiki/api/v2/pages/4712"
+  },
+  "response": {
+    "status": 409,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "errors": [
+        {
+          "status": 409,
+          "code": "CONFLICT",
+          "title": "Version conflict",
+          "detail": "The page was changed after version 7"
+        }
+      ]
+    }
+  }
+}

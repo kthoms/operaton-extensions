@@ -46,10 +46,6 @@ public class TaskDefinition {
         java.util.Objects.requireNonNull(facadeConstruction, "facadeConstruction");
     }
 
-    protected TaskDefinition() {
-        throw NotImplemented.of(TaskDefinition.class, "<init>");
-    }
-
     public void addBuiltInTaskListener(String eventName, TaskListener taskListener) {
         throw NotImplemented.of(TaskDefinition.class, "addBuiltInTaskListener");
     }

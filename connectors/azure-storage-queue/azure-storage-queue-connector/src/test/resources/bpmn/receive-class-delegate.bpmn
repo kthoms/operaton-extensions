@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/test">
+  <process id="receive-class-delegate" isExecutable="true" operaton:historyTimeToLive="1">
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="step"/>
+    <serviceTask id="step" name="io.github.kthoms.operaton.connector.azurestoragequeue.delegate.QueueReceiveDelegate" operaton:class="io.github.kthoms.operaton.connector.azurestoragequeue.delegate.QueueReceiveDelegate">
+      <extensionElements>
+        <operaton:inputOutput>
+            <operaton:inputParameter name="connection">${execution.getVariable('connection')}</operaton:inputParameter>
+            <operaton:inputParameter name="queue">${execution.getVariable('queue')}</operaton:inputParameter>
+            <operaton:inputParameter name="maxMessages">${execution.getVariable('maxMessages')}</operaton:inputParameter>
+            <operaton:inputParameter name="visibilityTimeout">${execution.getVariable('visibilityTimeout')}</operaton:inputParameter>
+            <operaton:inputParameter name="resultPrefix">${execution.getVariable('resultPrefix')}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f2" sourceRef="step" targetRef="end"/>
+    <endEvent id="end"/>
+  </process>
+</definitions>

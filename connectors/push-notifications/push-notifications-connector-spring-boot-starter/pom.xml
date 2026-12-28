@@ -9,7 +9,7 @@
   <parent>
     <groupId>io.github.kthoms.operaton.connector.push-notifications</groupId>
     <artifactId>push-notifications-connector-parent</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.2.0-SNAPSHOT</version>
   </parent>
 
   <!-- Auto-configuration and property binding only, no logic (STRUCT-7) -->

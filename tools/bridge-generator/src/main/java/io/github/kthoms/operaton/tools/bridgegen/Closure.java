@@ -66,8 +66,9 @@ final class Closure {
         /**
          * Reads {@code owner} and {@code owner#member} lines (binary names, as {@code scan.py} prints them, a field as
          * {@code owner#FIELD name:desc}); a trailing marker (such as {@code override}) and {@code #} comment lines are
-         * ignored; a line whose type or owner is in a package matching one of {@code ignored} is skipped and counted in
-         * {@link #ignored()}.
+         * ignored; a line whose type or owner is in a package, or is a class (or an inner class of a class),
+         * matching one of {@code ignored} (or is exactly one of its {@code owner#member} entries) is skipped and
+         * counted in {@link #ignored()}.
          */
         static References read(Path file, List<java.util.regex.Pattern> ignored) {
             Set<String> types = new TreeSet<>();
@@ -93,7 +94,16 @@ final class Closure {
                 String owner = (hash < 0 ? entry : entry.substring(0, hash)).replace('.', '/');
                 int slash = owner.lastIndexOf('/');
                 String pkg = (slash < 0 ? "" : owner.substring(0, slash).replace('/', '.')) + ".";
-                if (ignored.stream().anyMatch(p -> p.matcher(pkg).matches())) {
+                String key = entry;
+                String cls = owner.replace('/', '.') + ".";
+                int dollar = owner.indexOf('$');
+                // a class glob also takes the inner classes (Outer$Inner) of the class it names
+                String outer = dollar < 0 ? cls : owner.substring(0, dollar).replace('/', '.') + ".";
+                if (ignored.stream()
+                        .anyMatch(p -> p.matcher(pkg).matches()
+                                || p.matcher(cls).matches()
+                                || p.matcher(outer).matches()
+                                || p.matcher(key).matches())) {
                     skipped.merge(owner.replace('/', '.'), 1, Integer::sum);
                     continue;
                 }

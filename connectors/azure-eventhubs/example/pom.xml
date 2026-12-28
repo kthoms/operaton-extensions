@@ -9,7 +9,7 @@
   <parent>
     <groupId>io.github.kthoms.operaton.connector.azure-eventhubs</groupId>
     <artifactId>azure-eventhubs-connector-parent</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.2.0-SNAPSHOT</version>
   </parent>
 
   <!-- Runnable example of the extension. Never released. See docs/conventions/examples.md -->
@@ -23,7 +23,7 @@
     <maven.javadoc.skip>true</maven.javadoc.skip>
     <maven.source.skip>true</maven.source.skip>
     <!-- runs EventTool, the README's sender: ./mvnw -q -pl example compile exec:java -Devent.hub=... -->
-    <exec-maven-plugin.version>3.5.1</exec-maven-plugin.version>
+    <exec-maven-plugin.version>3.8.0</exec-maven-plugin.version>
   </properties>
 
   <dependencyManagement>

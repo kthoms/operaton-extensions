@@ -29,7 +29,7 @@ Plain engine:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.whatsapp-business</groupId>
   <artifactId>whatsapp-business-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -61,7 +61,7 @@ Spring Boot: the starter registers the plugin, the delegate bean `whatsappDelega
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.whatsapp-business</groupId>
   <artifactId>whatsapp-business-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -276,7 +276,7 @@ The tests run against a stub of the Graph API (see Development), shaped after th
 ```bash
 cd connectors/whatsapp-business   # the extension's root, with its own Maven Wrapper
 ./mvnw -B verify
-./mvnw -B -pl whatsapp-business-connector,whatsapp-business-connector-spring-boot-starter -am verify -Doperaton.version=2.2.2   # one Operaton version
+./mvnw -B -pl whatsapp-business-connector,whatsapp-business-connector-spring-boot-starter -am verify -Doperaton.version=2.2.3   # one Operaton version
 ```
 
 ### Tests

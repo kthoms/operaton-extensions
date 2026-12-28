@@ -14,6 +14,7 @@ import java.nio.charset.Charset;
 import java.sql.DatabaseMetaData;
 import java.sql.SQLException;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
@@ -48,6 +49,37 @@ import org.cibseven.bpm.engine.repository.DeploymentHandlerFactory;
  * Not generated (hand-write them): DEFAULT_BEANS_MAP (java.util.Map, static, not a compile-time constant), HISTORYLEVEL_ACTIVITY (int, static, not a compile-time constant), HISTORYLEVEL_AUDIT (int, static, not a compile-time constant), HISTORYLEVEL_FULL (int, static, not a compile-time constant), HISTORYLEVEL_NONE (int, static, not a compile-time constant), ISOLATION_LEVEL_CONSTANT_NAMES (java.util.Map, static, not a compile-time constant), LOG (org.cibseven.bpm.engine.impl.cfg.ConfigurationLogger, static, not a compile-time constant), cachedSqlSessionFactory (org.apache.ibatis.session.SqlSessionFactory, static, not a compile-time constant), databaseTypeMappings (java.util.Properties, static, not a compile-time constant).
  */
 public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfiguration {
+    public static final int HISTORYLEVEL_NONE = 0;
+
+    public static final int HISTORYLEVEL_ACTIVITY = 1;
+
+    public static final int HISTORYLEVEL_AUDIT = 2;
+
+    public static final int HISTORYLEVEL_FULL = 3;
+
+    protected static final Map<Object, Object> DEFAULT_BEANS_MAP = new HashMap<>();
+
+    protected static final Map<Integer, String> ISOLATION_LEVEL_CONSTANT_NAMES =
+            Map.of(2, "READ_COMMITTED", 1, "READ_UNCOMMITTED", 4, "REPEATABLE_READ", 8, "SERIALIZABLE");
+
+    protected static Properties databaseTypeMappings = new Properties();
+
+    static {
+        databaseTypeMappings.setProperty("H2", "h2");
+        databaseTypeMappings.setProperty("MySQL", "mysql");
+        databaseTypeMappings.setProperty("MariaDB", "mariadb");
+        databaseTypeMappings.setProperty("Oracle", "oracle");
+        databaseTypeMappings.setProperty("PostgreSQL", "postgres");
+        databaseTypeMappings.setProperty("Microsoft SQL Server", "mssql");
+        for (String db2 : new String[] {
+            "DB2", "DB2/NT", "DB2/NT64", "DB2 UDP", "DB2/LINUX", "DB2/LINUX390", "DB2/LINUXX8664", "DB2/LINUXZ64",
+            "DB2/400 SQL", "DB2/6000", "DB2 UDB iSeries", "DB2/AIX64", "DB2/HPUX", "DB2/HP64", "DB2/SUN", "DB2/SUN64",
+            "DB2/PTX", "DB2/2"
+        }) {
+            databaseTypeMappings.setProperty(db2, "db2");
+        }
+    }
+
     public static final String DB_SCHEMA_UPDATE_CREATE = "create";
 
     public static final String DB_SCHEMA_UPDATE_DROP_CREATE = "drop-create";

@@ -1,0 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+io.github.kthoms.operaton.connector.neo4j.connect.Neo4jConnectorProviders$Query
+io.github.kthoms.operaton.connector.neo4j.connect.Neo4jConnectorProviders$Write
+io.github.kthoms.operaton.connector.neo4j.connect.Neo4jConnectorProviders$Value

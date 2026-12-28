@@ -48,6 +48,7 @@
     <module>template-engines</module>
     <module>cibseven-bridge</module>
     <module>feature-flags</module>
+    <module>camunda-bridge</module>
     <!-- extensions:end -->
   </modules>
 </project>

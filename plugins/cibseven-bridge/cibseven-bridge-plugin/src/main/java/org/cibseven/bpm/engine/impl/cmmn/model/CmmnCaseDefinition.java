@@ -15,11 +15,6 @@ public class CmmnCaseDefinition extends CmmnActivity {
         super(facadeConstruction);
     }
 
-    protected CmmnCaseDefinition() {
-        super((String) bridgeNotImplemented("<init>"), (CmmnCaseDefinition) null);
-        throw NotImplemented.of(CmmnCaseDefinition.class, "<init>");
-    }
-
     private static <T> T bridgeNotImplemented(String member) {
         throw NotImplemented.of(CmmnCaseDefinition.class, member);
     }

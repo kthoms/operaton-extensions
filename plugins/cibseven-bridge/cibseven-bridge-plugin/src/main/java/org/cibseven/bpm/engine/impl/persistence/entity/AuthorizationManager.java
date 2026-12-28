@@ -5,6 +5,7 @@ package org.cibseven.bpm.engine.impl.persistence.entity;
 
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.FacadeConstruction;
 import io.github.kthoms.operaton.plugin.cibsevenbridge.core.NotImplemented;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -14,6 +15,7 @@ import org.cibseven.bpm.engine.authorization.Resource;
 import org.cibseven.bpm.engine.authorization.Resources;
 import org.cibseven.bpm.engine.impl.AbstractQuery;
 import org.cibseven.bpm.engine.impl.ProcessDefinitionQueryImpl;
+import org.cibseven.bpm.engine.impl.db.ListQueryParameterObject;
 import org.cibseven.bpm.engine.impl.identity.Authentication;
 
 /**
@@ -26,6 +28,8 @@ import org.cibseven.bpm.engine.impl.identity.Authentication;
  * {@code NotImplemented}.
  */
 public class AuthorizationManager {
+    protected static final List<String> EMPTY_LIST = new ArrayList<>();
+
     protected Set<String> availableAuthorizedGroupIds;
 
     protected Boolean isRevokeAuthCheckUsed;
@@ -164,5 +168,21 @@ public class AuthorizationManager {
 
     public void validateResourceCompatibility(AuthorizationEntity authorization) {
         throw NotImplemented.of(AuthorizationManager.class, "validateResourceCompatibility");
+    }
+
+    public void configureQuery(ListQueryParameterObject query) {
+        throw NotImplemented.of(AuthorizationManager.class, "configureQuery");
+    }
+
+    public void configureQueryHistoricFinishedInstanceReport(ListQueryParameterObject query, Resource resource) {
+        throw NotImplemented.of(AuthorizationManager.class, "configureQueryHistoricFinishedInstanceReport");
+    }
+
+    public void configureConditionalEventSubscriptionQuery(ListQueryParameterObject query) {
+        throw NotImplemented.of(AuthorizationManager.class, "configureConditionalEventSubscriptionQuery");
+    }
+
+    public void configureExternalTaskFetch(ListQueryParameterObject parameter) {
+        throw NotImplemented.of(AuthorizationManager.class, "configureExternalTaskFetch");
     }
 }

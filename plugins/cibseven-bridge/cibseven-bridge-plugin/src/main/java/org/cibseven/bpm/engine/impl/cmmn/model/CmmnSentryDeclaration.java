@@ -22,10 +22,6 @@ public class CmmnSentryDeclaration implements Serializable {
         java.util.Objects.requireNonNull(facadeConstruction, "facadeConstruction");
     }
 
-    protected CmmnSentryDeclaration() {
-        throw NotImplemented.of(CmmnSentryDeclaration.class, "<init>");
-    }
-
     public String getId() {
         throw NotImplemented.of(CmmnSentryDeclaration.class, "getId");
     }

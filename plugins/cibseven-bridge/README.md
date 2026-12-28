@@ -479,6 +479,7 @@ in a Spring Boot application. Run it from the extension's root with its own `./m
 ```bash
 cd plugins/cibseven-bridge                           # the extension's root, with its own Maven Wrapper
 docker compose -f example/compose.yaml up -d --wait   # Mailpit: SMTP on 1025, web UI on http://localhost:8025
+(cd ../.. && ./mvnw -B -ntp -pl tools/bridge-generator -am install)   # once: the shared generator, needed by the build
 ./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
 ./mvnw -pl example spring-boot:run
 curl -X POST 'http://localhost:8080/orders/42?customerEmail=ada@example.org'   # the mail shows in Mailpit
@@ -489,7 +490,9 @@ Its README shows the process model, the walkthrough and how the code uses the ex
 ## Development
 
 ```bash
-cd plugins/cibseven-bridge   # the extension's root, with its own Maven Wrapper
+./mvnw -B -ntp -pl tools/bridge-generator -am install   # once, from the repository's root: the shared generator is
+                                                        # a test dependency of the verification module, never released
+cd plugins/cibseven-bridge              # the extension's root, with its own Maven Wrapper
 ./mvnw -B verify
 ```
 
@@ -591,7 +594,8 @@ The API declarations derive from CIB seven 2.2.0 (tag `v2.2.0`, Apache-2.0); see
 re-implementation: the CIB seven classes in the bridge jars carry the API signatures only (every file in a foreign
 package starts with the "Derived from" header), the implementation behind them is written for Operaton. The CIB seven
 version is mirrored in `cibseven.version` of the aggregator POM; Dependabot ignores `org.cibseven.*` because
-the mirrored and the verified versions are pinned facts, changed only by regenerating and re-verifying.
+the mirrored and the verified versions are pinned facts, changed only by regenerating and re-verifying. Dependabot raises no security update for the ignored group either: when CIB seven
+releases a security fix, check it by hand and regenerate the bridge.
 
 ### Convention exceptions
 

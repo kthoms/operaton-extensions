@@ -54,6 +54,17 @@ updates:
       # extension versions: pinned facts, changed only by regenerating and re-verifying the bridge.
       - dependency-name: "org.cibseven.*"
       - dependency-name: "org.cibseven.community.*"
+      # The Camunda 7 bridge mirrors one Camunda version (camunda.version) and verifies named Community Hub
+      # extension versions: pinned facts, changed only by regenerating and re-verifying the bridge. Named group by group,
+      # never org.camunda.*, which would also silence org.camunda.feel, a dependency of the Operaton engine.
+      - dependency-name: "org.camunda.bpm:*"
+      - dependency-name: "org.camunda.bpm.*:*"
+      - dependency-name: "org.camunda.commons:*"
+      - dependency-name: "org.camunda.connect:*"
+      - dependency-name: "org.camunda.spin:*"
+      - dependency-name: "org.camunda.community:*"
+      - dependency-name: "org.camunda.community.*:*"
+      - dependency-name: "io.holunda.data:*"
     # One pull request per library across all extensions, examples and the parent (group-by
     # dependency-name): without it Dependabot opens one pull request per library per folder.
     groups:
@@ -237,6 +248,17 @@ updates:
       # extension versions: pinned facts, changed only by regenerating and re-verifying the bridge.
       - dependency-name: "org.cibseven.*"
       - dependency-name: "org.cibseven.community.*"
+      # The Camunda 7 bridge mirrors one Camunda version (camunda.version) and verifies named Community Hub
+      # extension versions: pinned facts, changed only by regenerating and re-verifying the bridge. Named group by group,
+      # never org.camunda.*, which would also silence org.camunda.feel, a dependency of the Operaton engine.
+      - dependency-name: "org.camunda.bpm:*"
+      - dependency-name: "org.camunda.bpm.*:*"
+      - dependency-name: "org.camunda.commons:*"
+      - dependency-name: "org.camunda.connect:*"
+      - dependency-name: "org.camunda.spin:*"
+      - dependency-name: "org.camunda.community:*"
+      - dependency-name: "org.camunda.community.*:*"
+      - dependency-name: "io.holunda.data:*"
     groups:
       libraries:
         group-by: dependency-name

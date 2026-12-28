@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_cassandra_rollback" targetNamespace="http://operaton.org/extensions/cassandra/test">
+  <bpmn:process id="write-then-fail" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="rbStart"/>
+    <bpmn:sequenceFlow id="r1" sourceRef="rbStart" targetRef="write"/>
+    <bpmn:serviceTask id="write" name="Write to Cassandra">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>cassandra-execute</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="statement">INSERT INTO rollback_probe (id, note) VALUES (:id, 'written')</operaton:inputParameter>
+            <operaton:inputParameter name="id">${probeId}</operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="r2" sourceRef="write" targetRef="boom"/>
+    <bpmn:serviceTask id="boom" name="Fail after the write" operaton:expression="${noSuchBean.go()}"/>
+    <bpmn:sequenceFlow id="r3" sourceRef="boom" targetRef="rbEnd"/>
+    <bpmn:endEvent id="rbEnd"/>
+  </bpmn:process>
+</bpmn:definitions>

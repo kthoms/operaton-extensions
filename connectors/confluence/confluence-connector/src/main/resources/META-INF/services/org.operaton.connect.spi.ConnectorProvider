@@ -1,0 +1,9 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+io.github.kthoms.operaton.connector.confluence.connector.CreatePageConnectorProvider
+io.github.kthoms.operaton.connector.confluence.connector.GetPageConnectorProvider
+io.github.kthoms.operaton.connector.confluence.connector.UpdatePageConnectorProvider
+io.github.kthoms.operaton.connector.confluence.connector.SearchConnectorProvider
+io.github.kthoms.operaton.connector.confluence.connector.AddCommentConnectorProvider
+io.github.kthoms.operaton.connector.confluence.connector.AddAttachmentConnectorProvider

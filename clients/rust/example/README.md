@@ -20,7 +20,7 @@ Rust stable (edition 2021), Docker.
 ## Run it
 
 ```bash
-docker compose up -d --wait             # Operaton 2.2.2 on http://localhost:8080 (demo / demo)
+docker compose up -d --wait             # Operaton 2.2.3 on http://localhost:8080 (demo / demo)
 cargo run --bin deploy_and_start        # deploys the BPMN, starts TX-1001 (small) and TX-1002 (risky)
 cargo run --bin worker                  # processes both, Ctrl-C to stop
 ```
