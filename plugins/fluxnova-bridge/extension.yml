@@ -4,7 +4,7 @@
 id: fluxnova-bridge
 kind: plugin
 title: "Bridge for Fluxnova extensions"
-shortDescription: "Verified with the listed FINOS Fluxnova extensions (AI plugins, the testing family; except fluxnova-backward-compatibility-plugin, fluxnova-dmn-junit5, fluxnova-engine-plugin-connect/-spin and the superseded fluxnova-bpm-testing:1.0.1): runs them unchanged on Operaton 2.0, 2.1 and 2.2."
+shortDescription: "Verified with the listed FINOS Fluxnova extensions (AI plugins, the testing family; except fluxnova-backward-compatibility-plugin, fluxnova-dmn-junit5, fluxnova-engine-plugin-connect, fluxnova-engine-plugin-spin and the superseded fluxnova-bpm-testing:1.0.1): runs them unchanged on Operaton 2.0, 2.1 and 2.2."
 icon: "🧩"
 buildSystem: maven
 compatibility: [2.0, 2.1, 2.2]

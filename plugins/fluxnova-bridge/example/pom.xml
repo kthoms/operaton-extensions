@@ -12,12 +12,21 @@
     <version>0.1.0-SNAPSHOT</version>
   </parent>
 
-  <!-- Runnable example of the extension. Never released. See docs/conventions/examples.md -->
+  <!-- Runnable example of the extension. Never released. See docs/conventions/examples.md.
+       Exercises every SPI kind the spec requires (Review Focus 6): the AI/MCP start-event plugin and its parse
+       listener trigger the process (engine plugin + parse listener, already proven in Task 5); the fixture process
+       adds a Fluxnova-typed delegate (Task 3 Step 5's swap, reused, not reimplemented), an ExecutionListener and a
+       TaskListener (new), a Connector reached through org.finos.fluxnova.connect.Connectors (new), and a Spin-style
+       json DataFormat round trip through the bridge (new). -->
   <artifactId>fluxnova-bridge-plugin-example</artifactId>
   <packaging>jar</packaging>
   <name>Operaton Bridge for Fluxnova extensions - Example</name>
 
   <properties>
+    <!-- the AI/MCP plugin artifacts match the parent's "fluxnova-engine*" ban-foreign-engine glob by artifactId
+         alone; this example excludes the actual foreign engine itself from every dependency below (see the AI/MCP
+         verification module, which has the same need). -->
+    <fluxnova.ban.skip>true</fluxnova.ban.skip>
     <maven.deploy.skip>true</maven.deploy.skip>
     <maven.install.skip>true</maven.install.skip>
     <maven.javadoc.skip>true</maven.javadoc.skip>
@@ -42,9 +51,78 @@
       <artifactId>fluxnova-bridge-plugin-spring-boot-starter</artifactId>
       <version>${project.version}</version>
     </dependency>
+    <!-- the Fluxnova connector reached through the service task (connector provider SPI) -->
+    <dependency>
+      <groupId>io.github.kthoms.operaton.plugin.fluxnova-bridge</groupId>
+      <artifactId>fluxnova-bridge-plugin-connect</artifactId>
+      <version>${project.version}</version>
+    </dependency>
     <dependency>
       <groupId>org.operaton.bpm.springboot</groupId>
       <artifactId>operaton-bpm-spring-boot-starter-webapp</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.operaton.bpm</groupId>
+      <artifactId>operaton-engine-plugin-connect</artifactId>
+    </dependency>
+    <!-- Operaton's own Spin plugin and json data format: the bridge converts a Fluxnova Spin JSON value into this
+         data format at the engine boundary (SpinConversions) -->
+    <dependency>
+      <groupId>org.operaton.bpm</groupId>
+      <artifactId>operaton-engine-plugin-spin</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.operaton.spin</groupId>
+      <artifactId>operaton-spin-dataformat-json-jackson</artifactId>
+    </dependency>
+    <!-- Fluxnova's own Spin library (optional on the bridge core, required here to build a Spin JSON value) -->
+    <dependency>
+      <groupId>org.finos.fluxnova.spin</groupId>
+      <artifactId>fluxnova-spin-core</artifactId>
+      <version>${fluxnova.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.finos.fluxnova.spin</groupId>
+      <artifactId>fluxnova-spin-dataformat-json-jackson</artifactId>
+      <version>${fluxnova.version}</version>
+      <exclusions>
+        <!-- the host's Jackson (Operaton's) stays: two Jackson lines break the FEEL engine -->
+        <exclusion>
+          <groupId>com.fasterxml.jackson.core</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <!-- the verified AI plugins family, triggering the fixture process through its MCP tool, without the foreign
+         engine (fluxnova-engine is 'provided' in their own POMs; excluded here too, for safety) -->
+    <dependency>
+      <groupId>org.finos.fluxnova.bpm</groupId>
+      <artifactId>fluxnova-engine-plugins-ai-mcp-server</artifactId>
+      <version>${fluxnova-ai-mcp.version}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>org.finos.fluxnova.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.finos.fluxnova.bpm</groupId>
+      <artifactId>fluxnova-engine-plugins-ai-mcp-start-event</artifactId>
+      <version>${fluxnova-ai-mcp.version}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>org.finos.fluxnova.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <!-- the AI plugins family's own released Spring Boot MCP server starter: provides the McpSyncServer bean that
+         fluxnova-engine-plugins-ai-mcp-server's own auto-configuration turns into a ToolRegistry bean -->
+    <dependency>
+      <groupId>org.springframework.ai</groupId>
+      <artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
+      <version>${spring-ai-mcp.version}</version>
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>

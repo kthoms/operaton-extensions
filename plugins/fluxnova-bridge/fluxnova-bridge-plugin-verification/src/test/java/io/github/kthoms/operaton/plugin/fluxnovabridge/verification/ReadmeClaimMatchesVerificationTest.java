@@ -76,8 +76,9 @@ class ReadmeClaimMatchesVerificationTest {
     private static final Pattern EXCEPT_LINE =
             Pattern.compile("^except (?<ga>[^:\\s]+:[^:\\s]+)(?::(?<version>[^\\s]+))? (?<reason>\\S.*)$");
 
+    /** Same looser {@code \w+Test} suffix as {@link #LIST_LINE}, for the same {@code RegressionAggregateTest} reason. */
     private static final Pattern README_ITEM =
-            Pattern.compile("^- `(?<gav>[^`]+)` \\(`(?<test>\\w+VerificationTest)`\\)$");
+            Pattern.compile("^- `(?<gav>[^`]+)` \\(`(?<test>\\w+Test)`\\)$");
 
     private static final Pattern CHECK_DATE =
             Pattern.compile("checked on (\\d{4}-\\d{2}-\\d{2}) on Operaton 2\\.0, 2\\.1 and\\s+2\\.2");
@@ -103,7 +104,13 @@ class ReadmeClaimMatchesVerificationTest {
 
     private static final String MODULE_PREFIX = "fluxnova-bridge-plugin-verification-";
 
-    private static final List<String> OUTSIDE_BLOCKS = List.of("build-tooling");
+    /**
+     * {@code superseded-artifact-ids}: a predecessor artifactId of a now-excepted testing-family artifact
+     * (the old id {@code bpm-testing}, superseded by {@code fluxnova-bpm-testing}), named only because the except
+     * line for {@code fluxnova-bpm-testing:1.0.1} mentions it verbatim in its reason (see
+     * {@link #readmeStatesTheClaimTheCheckDateAndTheExceptions()}); it is not itself excepted at a pinned version.
+     */
+    private static final List<String> OUTSIDE_BLOCKS = List.of("build-tooling", "superseded-artifact-ids");
 
     private static final Pattern FLUXNOVA_COORDINATE =
             Pattern.compile("(org\\.finos\\.fluxnova(?:\\.[A-Za-z0-9_.-]*)?):([A-Za-z0-9_.-]+)");
