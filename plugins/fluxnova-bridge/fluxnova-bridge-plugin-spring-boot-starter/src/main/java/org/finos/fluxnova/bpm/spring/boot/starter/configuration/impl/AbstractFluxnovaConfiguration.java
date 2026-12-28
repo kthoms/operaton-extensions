@@ -1,8 +1,10 @@
+// spotless:off
 // Ported from https://github.com/finos/fluxnova-bpm-platform (Apache-2.0), tag v3.1.1, API signatures only.
 // Ported from https://github.com/camunda/camunda-bpm-platform (Apache-2.0), tag 7.24.0, API signatures only.
 // Ported from https://github.com/cibseven/cibseven (Apache-2.0), tag v2.2.0 (method bodies).
 // Copyright FINOS and Fluxnova contributors, derived from Camunda Services GmbH and CIB seven contributors; modifications for Operaton by the operaton-extensions authors.
 // HAND-WRITTEN
+// spotless:on
 package org.finos.fluxnova.bpm.spring.boot.starter.configuration.impl;
 
 import java.util.Map;

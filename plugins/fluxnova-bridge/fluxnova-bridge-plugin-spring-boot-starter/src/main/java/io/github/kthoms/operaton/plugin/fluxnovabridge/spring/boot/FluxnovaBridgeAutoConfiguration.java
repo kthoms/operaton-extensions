@@ -70,37 +70,43 @@ public class FluxnovaBridgeAutoConfiguration {
 
         @Bean
         @ConditionalOnMissingBean
-        org.finos.fluxnova.bpm.engine.RepositoryService fluxnovaRepositoryService(org.finos.fluxnova.bpm.engine.ProcessEngine engine) {
+        org.finos.fluxnova.bpm.engine.RepositoryService fluxnovaRepositoryService(
+                org.finos.fluxnova.bpm.engine.ProcessEngine engine) {
             return engine.getRepositoryService();
         }
 
         @Bean
         @ConditionalOnMissingBean
-        org.finos.fluxnova.bpm.engine.RuntimeService fluxnovaRuntimeService(org.finos.fluxnova.bpm.engine.ProcessEngine engine) {
+        org.finos.fluxnova.bpm.engine.RuntimeService fluxnovaRuntimeService(
+                org.finos.fluxnova.bpm.engine.ProcessEngine engine) {
             return engine.getRuntimeService();
         }
 
         @Bean
         @ConditionalOnMissingBean
-        org.finos.fluxnova.bpm.engine.TaskService fluxnovaTaskService(org.finos.fluxnova.bpm.engine.ProcessEngine engine) {
+        org.finos.fluxnova.bpm.engine.TaskService fluxnovaTaskService(
+                org.finos.fluxnova.bpm.engine.ProcessEngine engine) {
             return engine.getTaskService();
         }
 
         @Bean
         @ConditionalOnMissingBean
-        org.finos.fluxnova.bpm.engine.HistoryService fluxnovaHistoryService(org.finos.fluxnova.bpm.engine.ProcessEngine engine) {
+        org.finos.fluxnova.bpm.engine.HistoryService fluxnovaHistoryService(
+                org.finos.fluxnova.bpm.engine.ProcessEngine engine) {
             return engine.getHistoryService();
         }
 
         @Bean
         @ConditionalOnMissingBean
-        org.finos.fluxnova.bpm.engine.IdentityService fluxnovaIdentityService(org.finos.fluxnova.bpm.engine.ProcessEngine engine) {
+        org.finos.fluxnova.bpm.engine.IdentityService fluxnovaIdentityService(
+                org.finos.fluxnova.bpm.engine.ProcessEngine engine) {
             return engine.getIdentityService();
         }
 
         @Bean
         @ConditionalOnMissingBean
-        org.finos.fluxnova.bpm.engine.ManagementService fluxnovaManagementService(org.finos.fluxnova.bpm.engine.ProcessEngine engine) {
+        org.finos.fluxnova.bpm.engine.ManagementService fluxnovaManagementService(
+                org.finos.fluxnova.bpm.engine.ProcessEngine engine) {
             return engine.getManagementService();
         }
 
@@ -113,13 +119,15 @@ public class FluxnovaBridgeAutoConfiguration {
 
         @Bean
         @ConditionalOnMissingBean
-        org.finos.fluxnova.bpm.engine.FormService fluxnovaFormService(org.finos.fluxnova.bpm.engine.ProcessEngine engine) {
+        org.finos.fluxnova.bpm.engine.FormService fluxnovaFormService(
+                org.finos.fluxnova.bpm.engine.ProcessEngine engine) {
             return engine.getFormService();
         }
 
         @Bean
         @ConditionalOnMissingBean
-        org.finos.fluxnova.bpm.engine.FilterService fluxnovaFilterService(org.finos.fluxnova.bpm.engine.ProcessEngine engine) {
+        org.finos.fluxnova.bpm.engine.FilterService fluxnovaFilterService(
+                org.finos.fluxnova.bpm.engine.ProcessEngine engine) {
             return engine.getFilterService();
         }
 
@@ -132,13 +140,15 @@ public class FluxnovaBridgeAutoConfiguration {
 
         @Bean
         @ConditionalOnMissingBean
-        org.finos.fluxnova.bpm.engine.CaseService fluxnovaCaseService(org.finos.fluxnova.bpm.engine.ProcessEngine engine) {
+        org.finos.fluxnova.bpm.engine.CaseService fluxnovaCaseService(
+                org.finos.fluxnova.bpm.engine.ProcessEngine engine) {
             return engine.getCaseService();
         }
 
         @Bean
         @ConditionalOnMissingBean
-        org.finos.fluxnova.bpm.engine.DecisionService fluxnovaDecisionService(org.finos.fluxnova.bpm.engine.ProcessEngine engine) {
+        org.finos.fluxnova.bpm.engine.DecisionService fluxnovaDecisionService(
+                org.finos.fluxnova.bpm.engine.ProcessEngine engine) {
             return engine.getDecisionService();
         }
     }

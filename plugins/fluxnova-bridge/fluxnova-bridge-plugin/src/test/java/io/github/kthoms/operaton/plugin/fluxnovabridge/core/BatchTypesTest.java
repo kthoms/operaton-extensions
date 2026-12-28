@@ -75,13 +75,14 @@ class BatchTypesTest {
             }
 
             @Override
-            protected org.finos.fluxnova.bpm.engine.impl.persistence.entity.ExecutionEntity resolveExecution(Object context) {
+            protected org.finos.fluxnova.bpm.engine.impl.persistence.entity.ExecutionEntity resolveExecution(
+                    Object context) {
                 throw new AssertionError("not reached");
             }
 
             @Override
-            protected org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobHandlerConfiguration resolveJobHandlerConfiguration(
-                    Object context) {
+            protected org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobHandlerConfiguration
+                    resolveJobHandlerConfiguration(Object context) {
                 throw new AssertionError("not reached");
             }
         };
@@ -136,8 +137,9 @@ class BatchTypesTest {
 
     @Test
     void theHookListIsWhatFluxnova7sCreateJobInstanceCalls() throws Exception {
-        java.lang.reflect.Field hooks = org.finos.fluxnova.bpm.engine.impl.batch.BatchJobDeclaration.class.getDeclaredField(
-                "CREATE_JOB_INSTANCE_HOOKS");
+        java.lang.reflect.Field hooks =
+                org.finos.fluxnova.bpm.engine.impl.batch.BatchJobDeclaration.class.getDeclaredField(
+                        "CREATE_JOB_INSTANCE_HOOKS");
         hooks.setAccessible(true);
 
         assertThat(((java.util.Map<?, ?>) hooks.get(null)).keySet().stream().map(String::valueOf))
@@ -175,7 +177,8 @@ class BatchTypesTest {
         }
     }
 
-    static final class OverridesResolveJobDefinitionId extends org.finos.fluxnova.bpm.engine.impl.batch.BatchJobDeclaration {
+    static final class OverridesResolveJobDefinitionId
+            extends org.finos.fluxnova.bpm.engine.impl.batch.BatchJobDeclaration {
         OverridesResolveJobDefinitionId() {
             super("hook");
         }
@@ -199,7 +202,8 @@ class BatchTypesTest {
         }
     }
 
-    static final class OverridesResolveJobHandlerType extends org.finos.fluxnova.bpm.engine.impl.batch.BatchJobDeclaration {
+    static final class OverridesResolveJobHandlerType
+            extends org.finos.fluxnova.bpm.engine.impl.batch.BatchJobDeclaration {
         OverridesResolveJobHandlerType() {
             super("hook");
         }
@@ -263,7 +267,8 @@ class BatchTypesTest {
         }
 
         @Override
-        protected void postInitialize(org.finos.fluxnova.bpm.engine.impl.batch.BatchJobContext context, MessageEntity job) {
+        protected void postInitialize(
+                org.finos.fluxnova.bpm.engine.impl.batch.BatchJobContext context, MessageEntity job) {
             throw new AssertionError("not reached");
         }
     }

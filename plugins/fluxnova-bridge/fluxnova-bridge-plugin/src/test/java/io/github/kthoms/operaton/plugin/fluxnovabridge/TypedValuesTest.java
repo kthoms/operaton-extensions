@@ -239,7 +239,9 @@ class TypedValuesTest {
                         .create());
         Object read = runtime.getVariable(processInstanceId, "spinOperaton");
         assertThat(read).isInstanceOf(org.finos.fluxnova.spin.json.SpinJsonNode.class);
-        assertThat(((org.finos.fluxnova.spin.json.SpinJsonNode) read).prop("age").numberValue())
+        assertThat(((org.finos.fluxnova.spin.json.SpinJsonNode) read)
+                        .prop("age")
+                        .numberValue())
                 .isEqualTo(36);
         TypedValue serialized = runtime.getVariableTyped(processInstanceId, "spinOperaton", false);
         assertThat(((org.finos.fluxnova.spin.json.SpinJsonNode) serialized.getValue())

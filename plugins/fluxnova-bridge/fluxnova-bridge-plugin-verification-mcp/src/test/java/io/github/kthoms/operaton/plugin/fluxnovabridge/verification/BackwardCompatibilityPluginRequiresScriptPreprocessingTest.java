@@ -37,12 +37,15 @@ class BackwardCompatibilityPluginRequiresScriptPreprocessingTest {
     void facadeHasNoScriptPreprocessorAccessors() throws ReflectiveOperationException {
         Class<?> facade = Class.forName("org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl");
 
-        assertThatThrownBy(() -> facade.getMethod("getScriptPreprocessors"))
-                .isInstanceOf(NoSuchMethodException.class);
+        assertThatThrownBy(() -> facade.getMethod("getScriptPreprocessors")).isInstanceOf(NoSuchMethodException.class);
         assertThatThrownBy(() -> facade.getMethod("setScriptPreprocessors", List.class))
                 .isInstanceOf(NoSuchMethodException.class);
-        assertThatThrownBy(() -> facade.getMethod("addScriptPreprocessor", Class.forName(
-                        "org.finos.fluxnova.bpm.engine.impl.scripting.preprocessor.ScriptPreprocessor", false, facade.getClassLoader())))
+        assertThatThrownBy(() -> facade.getMethod(
+                        "addScriptPreprocessor",
+                        Class.forName(
+                                "org.finos.fluxnova.bpm.engine.impl.scripting.preprocessor.ScriptPreprocessor",
+                                false,
+                                facade.getClassLoader())))
                 .isInstanceOfAny(NoSuchMethodException.class, ClassNotFoundException.class);
 
         // setEnableScriptPreprocessing exists (the released plugin calls it first): it is declared, but every body

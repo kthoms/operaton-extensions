@@ -54,8 +54,11 @@ class ExampleApplicationIT {
         Object result = tool.handler().execute(Map.of("name", "Ada"));
         assertThat(result).isNotNull();
 
-        Task confirmation = taskService.createTaskQuery().taskDefinitionKey("confirm").singleResult();
-        assertThat(confirmation).as("the process reached the confirmation user task").isNotNull();
+        Task confirmation =
+                taskService.createTaskQuery().taskDefinitionKey("confirm").singleResult();
+        assertThat(confirmation)
+                .as("the process reached the confirmation user task")
+                .isNotNull();
         assertThat(variable(confirmation.getProcessInstanceId(), "taskListenerFired"))
                 .as("the Fluxnova-typed TaskListener recorded its invocation")
                 .isEqualTo(Boolean.TRUE);

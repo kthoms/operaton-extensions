@@ -34,7 +34,8 @@ final class ModelElements {
             FOREIGN_MODELS = new WeakIdentityMap<>();
     /** The Operaton model each converted Fluxnova 7 model came from or became (weak: the first map keeps it). */
     private static final WeakIdentityMap<
-                    org.finos.fluxnova.bpm.model.xml.ModelInstance, WeakReference<org.operaton.bpm.model.xml.ModelInstance>>
+                    org.finos.fluxnova.bpm.model.xml.ModelInstance,
+                    WeakReference<org.operaton.bpm.model.xml.ModelInstance>>
             OPERATON_MODELS = new WeakIdentityMap<>();
 
     private static final Object LOCK = new Object();
@@ -53,18 +54,24 @@ final class ModelElements {
             pair(
                     org.finos.fluxnova.bpm.model.cmmn.instance.Definitions.class,
                     org.operaton.bpm.model.cmmn.instance.Definitions.class),
-            pair(org.finos.fluxnova.bpm.model.cmmn.instance.Case.class, org.operaton.bpm.model.cmmn.instance.Case.class),
+            pair(
+                    org.finos.fluxnova.bpm.model.cmmn.instance.Case.class,
+                    org.operaton.bpm.model.cmmn.instance.Case.class),
             pair(
                     org.finos.fluxnova.bpm.model.cmmn.instance.PlanItem.class,
                     org.operaton.bpm.model.cmmn.instance.PlanItem.class),
-            pair(org.finos.fluxnova.bpm.model.cmmn.instance.Stage.class, org.operaton.bpm.model.cmmn.instance.Stage.class),
+            pair(
+                    org.finos.fluxnova.bpm.model.cmmn.instance.Stage.class,
+                    org.operaton.bpm.model.cmmn.instance.Stage.class),
             pair(
                     org.finos.fluxnova.bpm.model.cmmn.instance.CasePlanModel.class,
                     org.operaton.bpm.model.cmmn.instance.CasePlanModel.class),
             pair(
                     org.finos.fluxnova.bpm.model.cmmn.impl.instance.CasePlanModel.class,
                     org.operaton.bpm.model.cmmn.impl.instance.CasePlanModel.class),
-            pair(org.finos.fluxnova.bpm.model.cmmn.instance.Task.class, org.operaton.bpm.model.cmmn.instance.Task.class),
+            pair(
+                    org.finos.fluxnova.bpm.model.cmmn.instance.Task.class,
+                    org.operaton.bpm.model.cmmn.instance.Task.class),
             pair(
                     org.finos.fluxnova.bpm.model.cmmn.instance.HumanTask.class,
                     org.operaton.bpm.model.cmmn.instance.HumanTask.class),
@@ -83,7 +90,9 @@ final class ModelElements {
             pair(
                     org.finos.fluxnova.bpm.model.cmmn.instance.Milestone.class,
                     org.operaton.bpm.model.cmmn.instance.Milestone.class),
-            pair(org.finos.fluxnova.bpm.model.cmmn.instance.Sentry.class, org.operaton.bpm.model.cmmn.instance.Sentry.class));
+            pair(
+                    org.finos.fluxnova.bpm.model.cmmn.instance.Sentry.class,
+                    org.operaton.bpm.model.cmmn.instance.Sentry.class));
 
     private ModelElements() {}
 
@@ -130,7 +139,8 @@ final class ModelElements {
                 dom = dom.getParentElement()) {
             path.add(0, dom.getParentElement().getChildElements().indexOf(dom));
         }
-        org.finos.fluxnova.bpm.model.xml.instance.DomElement dom = target.getDocument().getRootElement();
+        org.finos.fluxnova.bpm.model.xml.instance.DomElement dom =
+                target.getDocument().getRootElement();
         for (int index : path) {
             dom = dom.getChildElements().get(index);
         }
@@ -140,7 +150,8 @@ final class ModelElements {
             throw new IllegalStateException("the converted Fluxnova 7 model has no element type for "
                     + dom.getNamespaceURI() + ":" + dom.getLocalName());
         }
-        for (org.finos.fluxnova.bpm.model.xml.instance.ModelElementInstance candidate : target.getModelElementsByType(type)) {
+        for (org.finos.fluxnova.bpm.model.xml.instance.ModelElementInstance candidate :
+                target.getModelElementsByType(type)) {
             if (candidate.getDomElement().equals(dom)) {
                 return candidate;
             }

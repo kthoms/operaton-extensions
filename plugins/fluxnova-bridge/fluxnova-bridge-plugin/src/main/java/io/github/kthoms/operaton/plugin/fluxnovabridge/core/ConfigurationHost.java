@@ -13,7 +13,8 @@ package io.github.kthoms.operaton.plugin.fluxnovabridge.core;
  * Fluxnova 7 object it is bound to; unlike a facade it keeps the identity {@code equals} of the Operaton
  * configuration it is, there being no other object it stands for.
  */
-public interface ConfigurationHost extends Adapter<org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl> {
+public interface ConfigurationHost
+        extends Adapter<org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl> {
 
     /**
      * Binds the Fluxnova 7 configuration this host serves; called once, by the Fluxnova 7 base constructor.

@@ -30,7 +30,8 @@ import org.operaton.bpm.engine.impl.interceptor.CommandContext;
  * does) or inside one (without an executor) behaves alike.
  */
 public final class IdentityProviderAdapter
-        implements ReadOnlyIdentityProvider, Adapter<org.finos.fluxnova.bpm.engine.impl.identity.ReadOnlyIdentityProvider> {
+        implements ReadOnlyIdentityProvider,
+                Adapter<org.finos.fluxnova.bpm.engine.impl.identity.ReadOnlyIdentityProvider> {
 
     private final org.finos.fluxnova.bpm.engine.impl.identity.ReadOnlyIdentityProvider delegate;
 

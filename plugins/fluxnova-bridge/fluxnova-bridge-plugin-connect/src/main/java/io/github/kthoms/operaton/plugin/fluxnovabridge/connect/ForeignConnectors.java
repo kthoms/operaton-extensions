@@ -32,7 +32,8 @@ public final class ForeignConnectors extends Connectors {
      * bridge registered earlier are skipped.
      */
     public static synchronized void registerAll() {
-        for (org.finos.fluxnova.connect.spi.Connector<?> foreign : org.finos.fluxnova.connect.Connectors.getAvailableConnectors()) {
+        for (org.finos.fluxnova.connect.spi.Connector<?> foreign :
+                org.finos.fluxnova.connect.Connectors.getAvailableConnectors()) {
             String id = foreign.getId();
             Connector<?> existing = Connectors.getConnector(id);
             if (existing == null) {

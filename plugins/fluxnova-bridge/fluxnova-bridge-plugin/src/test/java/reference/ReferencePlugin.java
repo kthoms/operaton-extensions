@@ -48,7 +48,8 @@ public class ReferencePlugin extends AbstractProcessEnginePlugin {
                 @Override
                 public void parseProcess(
                         org.finos.fluxnova.bpm.engine.impl.util.xml.Element processElement,
-                        org.finos.fluxnova.bpm.engine.impl.persistence.entity.ProcessDefinitionEntity processDefinition) {
+                        org.finos.fluxnova.bpm.engine.impl.persistence.entity.ProcessDefinitionEntity
+                                processDefinition) {
                     Recorder.record("parsed:" + processElement.attribute("id"));
                 }
             });

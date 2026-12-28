@@ -53,8 +53,8 @@ class NoForeignPackageClashTest {
      * converts at that boundary and declares no class there). Each entry covers its package only, never the jar as
      * a whole.
      */
-    private static final List<String[]> OWNERS =
-            List.<String[]>of(new String[] {"fluxnova-commons-typed-values-", "org/finos/fluxnova/bpm/engine/variable/"});
+    private static final List<String[]> OWNERS = List.<String[]>of(
+            new String[] {"fluxnova-commons-typed-values-", "org/finos/fluxnova/bpm/engine/variable/"});
 
     @Test
     void noJarButTheBridgeAndTheStandaloneLibrariesOwnMirroredPackages() {
@@ -73,11 +73,11 @@ class NoForeignPackageClashTest {
     /** The red anchor: a jar that is not the bridge's, with an entry in a mirrored package, is reported by jar and entry. */
     @Test
     void aForeignJarWithAMirroredEntryIsReported(@TempDir Path dir) throws IOException {
-        Path engine = jar(dir, "fluxnova-engine-3.1.1.jar", "org/finos/fluxnova/bpm/engine/impl/ProcessEngineImpl.class");
+        Path engine =
+                jar(dir, "fluxnova-engine-3.1.1.jar", "org/finos/fluxnova/bpm/engine/impl/ProcessEngineImpl.class");
         Path starter =
                 jar(dir, "fluxnova-bpm-spring-boot-starter-3.1.1.jar", "org/finos/fluxnova/bpm/spring/boot/Foo.class");
-        Path junit5 =
-                jar(dir, "fluxnova-bpm-junit5-3.1.1.jar", "org/finos/fluxnova/bpm/engine/test/junit5/Bar.class");
+        Path junit5 = jar(dir, "fluxnova-bpm-junit5-3.1.1.jar", "org/finos/fluxnova/bpm/engine/test/junit5/Bar.class");
 
         assertThat(clashes(List.of(engine, starter, junit5)))
                 .containsExactly(
@@ -90,14 +90,16 @@ class NoForeignPackageClashTest {
     void aJarThatOnlyLooksLikeABridgeJarIsReported(@TempDir Path dir) throws IOException {
         Path evil = jar(dir, "fluxnova-bridge-plugin-evil-1.0.jar", "org/finos/fluxnova/bpm/engine/X.class");
 
-        assertThat(clashes(List.of(evil))).containsExactly("fluxnova-bridge-plugin-evil-1.0.jar: org/finos/fluxnova/bpm/engine/X.class");
+        assertThat(clashes(List.of(evil)))
+                .containsExactly("fluxnova-bridge-plugin-evil-1.0.jar: org/finos/fluxnova/bpm/engine/X.class");
     }
 
     @Test
     void aBridgeNameWithoutAMavenVersionIsReported(@TempDir Path dir) throws IOException {
         Path evil = jar(dir, "fluxnova-bridge-plugin-1-evil.jar", "org/finos/fluxnova/bpm/engine/X.class");
 
-        assertThat(clashes(List.of(evil))).containsExactly("fluxnova-bridge-plugin-1-evil.jar: org/finos/fluxnova/bpm/engine/X.class");
+        assertThat(clashes(List.of(evil)))
+                .containsExactly("fluxnova-bridge-plugin-1-evil.jar: org/finos/fluxnova/bpm/engine/X.class");
     }
 
     @Test
@@ -114,8 +116,10 @@ class NoForeignPackageClashTest {
 
     @Test
     void theTypedValuesLibraryOwnsTheVariablePackage(@TempDir Path dir) throws IOException {
-        Path typedValues =
-                jar(dir, "fluxnova-commons-typed-values-3.1.1.jar", "org/finos/fluxnova/bpm/engine/variable/Variables.class");
+        Path typedValues = jar(
+                dir,
+                "fluxnova-commons-typed-values-3.1.1.jar",
+                "org/finos/fluxnova/bpm/engine/variable/Variables.class");
 
         assertThat(clashes(List.of(typedValues))).isEmpty();
     }
@@ -127,7 +131,8 @@ class NoForeignPackageClashTest {
                 jar(dir, "fluxnova-commons-typed-values-3.1.1.jar", "org/finos/fluxnova/bpm/engine/impl/Sneaky.class");
 
         assertThat(clashes(List.of(typedValues)))
-                .containsExactly("fluxnova-commons-typed-values-3.1.1.jar: org/finos/fluxnova/bpm/engine/impl/Sneaky.class");
+                .containsExactly(
+                        "fluxnova-commons-typed-values-3.1.1.jar: org/finos/fluxnova/bpm/engine/impl/Sneaky.class");
     }
 
     @Test
@@ -137,7 +142,8 @@ class NoForeignPackageClashTest {
         Files.createDirectories(file.getParent());
         Files.writeString(file, "x");
 
-        assertThat(clashes(List.of(classes))).containsExactly("classes: org/finos/fluxnova/bpm/engine/impl/Other.class");
+        assertThat(clashes(List.of(classes)))
+                .containsExactly("classes: org/finos/fluxnova/bpm/engine/impl/Other.class");
     }
 
     private static List<String> clashes(List<Path> classpath) {

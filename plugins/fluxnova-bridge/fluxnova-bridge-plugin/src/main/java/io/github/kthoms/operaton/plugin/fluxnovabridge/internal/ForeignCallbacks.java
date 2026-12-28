@@ -207,7 +207,8 @@ final class ForeignCallbacks {
             case CASE_VARIABLE_LISTENER ->
                 new CaseVariableListenerAdapter((org.finos.fluxnova.bpm.engine.delegate.CaseVariableListener) value);
             case VARIABLE_MAPPING ->
-                new DelegateVariableMappingAdapter((org.finos.fluxnova.bpm.engine.delegate.DelegateVariableMapping) value);
+                new DelegateVariableMappingAdapter(
+                        (org.finos.fluxnova.bpm.engine.delegate.DelegateVariableMapping) value);
         };
     }
 }

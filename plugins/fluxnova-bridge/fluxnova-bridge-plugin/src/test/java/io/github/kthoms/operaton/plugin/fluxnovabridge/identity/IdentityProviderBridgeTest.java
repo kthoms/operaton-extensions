@@ -184,7 +184,8 @@ class IdentityProviderBridgeTest {
     @Test
     void aFluxnovaQueryRunsOnItsExecutorOrInTheCurrentCommand() {
         assertThat(Context.getCommandContext()).as("outside a command").isNull();
-        CommandExecutor executor = org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl.of(configuration)
+        CommandExecutor executor = org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl.of(
+                        configuration)
                 .getCommandExecutorTxRequired();
 
         FixtureIdentityProvider.FixtureUserQuery onExecutor = new FixtureIdentityProvider.FixtureUserQuery(executor);
@@ -234,7 +235,8 @@ class IdentityProviderBridgeTest {
         org.finos.fluxnova.bpm.engine.ProcessEngine foreign =
                 Bridge.toForeign(engine, org.finos.fluxnova.bpm.engine.ProcessEngine.class);
         org.finos.fluxnova.bpm.engine.impl.persistence.entity.AuthorizationEntity grant =
-                new org.finos.fluxnova.bpm.engine.impl.persistence.entity.AuthorizationEntity(Authorization.AUTH_TYPE_GRANT);
+                new org.finos.fluxnova.bpm.engine.impl.persistence.entity.AuthorizationEntity(
+                        Authorization.AUTH_TYPE_GRANT);
         grant.setGroupId("operators");
         grant.setResource(org.finos.fluxnova.bpm.engine.authorization.Resources.PROCESS_DEFINITION);
         grant.setResourceId("*");
@@ -296,17 +298,18 @@ class IdentityProviderBridgeTest {
         bridge.setForeignPlugins(List.of(new org.finos.fluxnova.bpm.engine.impl.cfg.AbstractProcessEnginePlugin() {
             @Override
             public void preInit(org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl foreign) {
-                foreign.setIdentityProviderSessionFactory(new org.finos.fluxnova.bpm.engine.impl.interceptor.SessionFactory() {
-                    @Override
-                    public Class<?> getSessionType() {
-                        return String.class;
-                    }
+                foreign.setIdentityProviderSessionFactory(
+                        new org.finos.fluxnova.bpm.engine.impl.interceptor.SessionFactory() {
+                            @Override
+                            public Class<?> getSessionType() {
+                                return String.class;
+                            }
 
-                    @Override
-                    public org.finos.fluxnova.bpm.engine.impl.interceptor.Session openSession() {
-                        throw new AssertionError("never opened");
-                    }
-                });
+                            @Override
+                            public org.finos.fluxnova.bpm.engine.impl.interceptor.Session openSession() {
+                                throw new AssertionError("never opened");
+                            }
+                        });
             }
         }));
         StandaloneInMemProcessEngineConfiguration cfg = new StandaloneInMemProcessEngineConfiguration();
@@ -328,17 +331,18 @@ class IdentityProviderBridgeTest {
         bridge.setForeignPlugins(List.of(new org.finos.fluxnova.bpm.engine.impl.cfg.AbstractProcessEnginePlugin() {
             @Override
             public void preInit(org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl foreign) {
-                foreign.setIdentityProviderSessionFactory(new org.finos.fluxnova.bpm.engine.impl.interceptor.SessionFactory() {
-                    @Override
-                    public Class<?> getSessionType() {
-                        return WritableSession.class;
-                    }
+                foreign.setIdentityProviderSessionFactory(
+                        new org.finos.fluxnova.bpm.engine.impl.interceptor.SessionFactory() {
+                            @Override
+                            public Class<?> getSessionType() {
+                                return WritableSession.class;
+                            }
 
-                    @Override
-                    public org.finos.fluxnova.bpm.engine.impl.interceptor.Session openSession() {
-                        throw new AssertionError("never opened");
-                    }
-                });
+                            @Override
+                            public org.finos.fluxnova.bpm.engine.impl.interceptor.Session openSession() {
+                                throw new AssertionError("never opened");
+                            }
+                        });
             }
         }));
         StandaloneInMemProcessEngineConfiguration cfg = new StandaloneInMemProcessEngineConfiguration();

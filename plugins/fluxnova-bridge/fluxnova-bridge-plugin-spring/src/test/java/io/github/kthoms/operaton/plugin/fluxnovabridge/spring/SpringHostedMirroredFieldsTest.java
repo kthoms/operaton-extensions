@@ -112,14 +112,16 @@ class SpringHostedMirroredFieldsTest {
                 new ArrayList<>(List.of(handlerOfType("spring-identity-batch")));
         List<org.finos.fluxnova.bpm.engine.impl.event.EventHandler> events = new ArrayList<>(
                 List.of(org.mockito.Mockito.mock(org.finos.fluxnova.bpm.engine.impl.event.EventHandler.class)));
-        List<org.finos.fluxnova.bpm.engine.impl.cmmn.transformer.CmmnTransformListener> cmmnPost = new ArrayList<>(List.of(
-                org.mockito.Mockito.mock(org.finos.fluxnova.bpm.engine.impl.cmmn.transformer.CmmnTransformListener.class)));
-        List<org.finos.fluxnova.bpm.engine.impl.cmmn.transformer.CmmnTransformListener> cmmnPre = new ArrayList<>(List.of(
-                org.mockito.Mockito.mock(org.finos.fluxnova.bpm.engine.impl.cmmn.transformer.CmmnTransformListener.class)));
-        List<org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener> bpmnPost = new ArrayList<>(
-                List.of(org.mockito.Mockito.mock(org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener.class)));
-        List<org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener> bpmnPre = new ArrayList<>(
-                List.of(org.mockito.Mockito.mock(org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener.class)));
+        List<org.finos.fluxnova.bpm.engine.impl.cmmn.transformer.CmmnTransformListener> cmmnPost =
+                new ArrayList<>(List.of(org.mockito.Mockito.mock(
+                        org.finos.fluxnova.bpm.engine.impl.cmmn.transformer.CmmnTransformListener.class)));
+        List<org.finos.fluxnova.bpm.engine.impl.cmmn.transformer.CmmnTransformListener> cmmnPre =
+                new ArrayList<>(List.of(org.mockito.Mockito.mock(
+                        org.finos.fluxnova.bpm.engine.impl.cmmn.transformer.CmmnTransformListener.class)));
+        List<org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener> bpmnPost = new ArrayList<>(List.of(
+                org.mockito.Mockito.mock(org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener.class)));
+        List<org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener> bpmnPre = new ArrayList<>(List.of(
+                org.mockito.Mockito.mock(org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener.class)));
         String schemaUpdate = new String("true");
         String jdbcUrl = new String("jdbc:h2:mem:cb-spring-identity-url");
         String name = new String("cb-spring-identity");
@@ -213,7 +215,9 @@ class SpringHostedMirroredFieldsTest {
                                 .orElse(null),
                         // after the build the Fluxnova 7 plugins run inside the bridge plugin, a composite of them
                         c -> c.getProcessEnginePlugins().stream()
-                                .filter(org.finos.fluxnova.bpm.engine.impl.cfg.CompositeProcessEnginePlugin.class::isInstance)
+                                .filter(
+                                        org.finos.fluxnova.bpm.engine.impl.cfg.CompositeProcessEnginePlugin.class
+                                                ::isInstance)
                                 .map(org.finos.fluxnova.bpm.engine.impl.cfg.CompositeProcessEnginePlugin.class::cast)
                                 .flatMap(composite -> composite.getPlugins().stream())
                                 .filter(p -> p == plugin)

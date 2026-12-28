@@ -77,8 +77,7 @@ class ReadmeClaimMatchesVerificationTest {
             Pattern.compile("^except (?<ga>[^:\\s]+:[^:\\s]+)(?::(?<version>[^\\s]+))? (?<reason>\\S.*)$");
 
     /** Same looser {@code \w+Test} suffix as {@link #LIST_LINE}, for the same {@code RegressionAggregateTest} reason. */
-    private static final Pattern README_ITEM =
-            Pattern.compile("^- `(?<gav>[^`]+)` \\(`(?<test>\\w+Test)`\\)$");
+    private static final Pattern README_ITEM = Pattern.compile("^- `(?<gav>[^`]+)` \\(`(?<test>\\w+Test)`\\)$");
 
     private static final Pattern CHECK_DATE =
             Pattern.compile("checked on (\\d{4}-\\d{2}-\\d{2}) on Operaton 2\\.0, 2\\.1 and\\s+2\\.2");

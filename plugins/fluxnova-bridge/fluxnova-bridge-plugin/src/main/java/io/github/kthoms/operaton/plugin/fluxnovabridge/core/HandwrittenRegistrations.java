@@ -270,7 +270,8 @@ public final class HandwrittenRegistrations {
                 o -> new org.finos.fluxnova.bpm.engine.impl.batch.BatchJobConfiguration(
                         ((org.operaton.bpm.engine.impl.batch.BatchJobConfiguration) o).getConfigurationByteArrayId()),
                 f -> new org.operaton.bpm.engine.impl.batch.BatchJobConfiguration(
-                        ((org.finos.fluxnova.bpm.engine.impl.batch.BatchJobConfiguration) f).getConfigurationByteArrayId()));
+                        ((org.finos.fluxnova.bpm.engine.impl.batch.BatchJobConfiguration) f)
+                                .getConfigurationByteArrayId()));
     }
 
     /**
@@ -588,8 +589,8 @@ public final class HandwrittenRegistrations {
         Exceptions.register(
                 org.finos.fluxnova.bpm.engine.MismatchingMessageCorrelationException.class,
                 org.operaton.bpm.engine.MismatchingMessageCorrelationException.class,
-                (source, message, cause) ->
-                        withCause(new org.finos.fluxnova.bpm.engine.MismatchingMessageCorrelationException(message), cause),
+                (source, message, cause) -> withCause(
+                        new org.finos.fluxnova.bpm.engine.MismatchingMessageCorrelationException(message), cause),
                 (source, message, cause) ->
                         withCause(new org.operaton.bpm.engine.MismatchingMessageCorrelationException(message), cause));
         Exceptions.register(
@@ -637,7 +638,8 @@ public final class HandwrittenRegistrations {
                 org.operaton.bpm.engine.BpmnParseException.class,
                 (source, message, cause) -> new org.finos.fluxnova.bpm.engine.BpmnParseException(
                         message,
-                        Bridge.toForeign(source.getElement(), org.finos.fluxnova.bpm.engine.impl.util.xml.Element.class),
+                        Bridge.toForeign(
+                                source.getElement(), org.finos.fluxnova.bpm.engine.impl.util.xml.Element.class),
                         cause),
                 (source, message, cause) -> new org.operaton.bpm.engine.BpmnParseException(
                         message,
@@ -792,7 +794,8 @@ public final class HandwrittenRegistrations {
                 org.finos.fluxnova.bpm.engine.authorization.MissingAuthorization.class);
         java.util.List<org.finos.fluxnova.bpm.engine.AuthorizationException> candidates = new java.util.ArrayList<>();
         if (missing.size() == 1) {
-            candidates.add(new org.finos.fluxnova.bpm.engine.AuthorizationException(source.getUserId(), missing.get(0)));
+            candidates.add(
+                    new org.finos.fluxnova.bpm.engine.AuthorizationException(source.getUserId(), missing.get(0)));
         }
         candidates.add(new org.finos.fluxnova.bpm.engine.AuthorizationException(source.getUserId(), missing));
         return matching(candidates, message);
@@ -836,7 +839,8 @@ public final class HandwrittenRegistrations {
                 message,
                 report.getResourceName(),
                 Bridge.toForeign(report.getErrors(), java.util.List.class, org.finos.fluxnova.bpm.engine.Problem.class),
-                Bridge.toForeign(report.getWarnings(), java.util.List.class, org.finos.fluxnova.bpm.engine.Problem.class));
+                Bridge.toForeign(
+                        report.getWarnings(), java.util.List.class, org.finos.fluxnova.bpm.engine.Problem.class));
     }
 
     @SuppressWarnings("unchecked")

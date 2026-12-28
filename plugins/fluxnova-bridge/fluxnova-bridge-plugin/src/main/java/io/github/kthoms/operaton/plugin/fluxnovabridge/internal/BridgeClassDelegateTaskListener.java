@@ -28,7 +28,8 @@ public class BridgeClassDelegateTaskListener extends ClassDelegateTaskListener {
         if (converted instanceof TaskListener listener) {
             return listener;
         }
-        throw new IllegalStateException("Fluxnova 7 bridge: " + className + " was swapped in as a Fluxnova 7 TaskListener"
-                + " at deployment, but its instance " + instance.getClass().getName() + " is none");
+        throw new IllegalStateException("Fluxnova 7 bridge: " + className
+                + " was swapped in as a Fluxnova 7 TaskListener" + " at deployment, but its instance "
+                + instance.getClass().getName() + " is none");
     }
 }

@@ -45,7 +45,8 @@ public final class IdentityProviderSessionFactory
             throw Exceptions.toOperaton(foreignError);
         }
         if (foreignType == null
-                || !org.finos.fluxnova.bpm.engine.impl.identity.ReadOnlyIdentityProvider.class.isAssignableFrom(foreignType)) {
+                || !org.finos.fluxnova.bpm.engine.impl.identity.ReadOnlyIdentityProvider.class.isAssignableFrom(
+                        foreignType)) {
             throw new IllegalStateException("Fluxnova 7 bridge: the identity provider session factory " + delegate
                     + " declares the session type " + (foreignType == null ? "null" : foreignType.getName())
                     + ", not a Fluxnova 7 ReadOnlyIdentityProvider");

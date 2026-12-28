@@ -40,14 +40,18 @@ class ConfigurationServiceIsExposedOrExceptedTest {
 
     @Test
     void noVerifiedFamilyReferencesTheConfigurationApi() throws IOException {
-        List<String> referencingLines = Files.readAllLines(Path.of("..", "foreign-references.txt"), StandardCharsets.UTF_8)
-                .stream()
-                .filter(line -> line.contains("ConfigurationService") || line.contains("ConfigurationCmd")
-                        || line.contains(".configuration.Configuration") || line.contains("ConfigurationEntity")
-                        || line.contains("ConfigurationManager"))
-                .toList();
+        List<String> referencingLines =
+                Files.readAllLines(Path.of("..", "foreign-references.txt"), StandardCharsets.UTF_8).stream()
+                        .filter(line -> line.contains("ConfigurationService")
+                                || line.contains("ConfigurationCmd")
+                                || line.contains(".configuration.Configuration")
+                                || line.contains("ConfigurationEntity")
+                                || line.contains("ConfigurationManager"))
+                        .toList();
 
-        assertThat(referencingLines).as("foreign-references.txt entries naming the Configuration API").isEmpty();
+        assertThat(referencingLines)
+                .as("foreign-references.txt entries naming the Configuration API")
+                .isEmpty();
     }
 
     @Test
@@ -67,7 +71,8 @@ class ConfigurationServiceIsExposedOrExceptedTest {
         engine = BridgeEngines.withBridge("configuration-service-config", Map.of());
         org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl foreign =
                 org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl.of(
-                        (org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl) engine.getProcessEngineConfiguration());
+                        (org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl)
+                                engine.getProcessEngineConfiguration());
 
         org.finos.fluxnova.bpm.engine.ConfigurationService configurationService = foreign.getConfigurationService();
 
@@ -75,7 +80,8 @@ class ConfigurationServiceIsExposedOrExceptedTest {
         assertEveryMemberThrowsNotImplemented(configurationService);
     }
 
-    private static void assertEveryMemberThrowsNotImplemented(org.finos.fluxnova.bpm.engine.ConfigurationService configurationService) {
+    private static void assertEveryMemberThrowsNotImplemented(
+            org.finos.fluxnova.bpm.engine.ConfigurationService configurationService) {
         assertThatThrownBy(() -> configurationService.createConfiguration("key", "name", "value"))
                 .isInstanceOf(UnsupportedOperationException.class)
                 .hasMessageContaining("not implemented in the Fluxnova")

@@ -401,7 +401,8 @@ public final class DelegateSwapParseListener implements BpmnParseListener {
     private ExpressionManager expressionManager() {
         ProcessEngineConfigurationImpl current = configuration.get();
         if (current == null) {
-            throw new IllegalStateException("Fluxnova 7 bridge: the engine configuration of this swap listener is gone");
+            throw new IllegalStateException(
+                    "Fluxnova 7 bridge: the engine configuration of this swap listener is gone");
         }
         ExpressionManager expressionManager = current.getExpressionManager();
         if (expressionManager == null) {

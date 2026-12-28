@@ -32,8 +32,7 @@ class AiMcpVerificationTest {
         }
     }
 
-    private static final String FIXTURE =
-            """
+    private static final String FIXTURE = """
             <definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
                          xmlns:mcp="http://fluxnova.finos.org/schema/1.0/ai/mcp"
                          targetNamespace="http://operaton.org/extensions/fluxnova-bridge/ai-mcp">
@@ -99,11 +98,12 @@ class AiMcpVerificationTest {
         assertThat(result).isNotNull();
         // the fixture has no wait state: the instance runs to completion inside executeWithVariablesInReturn, so it
         // is found in history, not among the running instances
-        assertThat(engine.getHistoryService().createHistoricProcessInstanceQuery().count())
+        assertThat(engine.getHistoryService()
+                        .createHistoricProcessInstanceQuery()
+                        .count())
                 .isEqualTo(1);
-        HistoricProcessInstance instance = engine.getHistoryService()
-                .createHistoricProcessInstanceQuery()
-                .singleResult();
+        HistoricProcessInstance instance =
+                engine.getHistoryService().createHistoricProcessInstanceQuery().singleResult();
         assertThat(instance.getProcessDefinitionKey()).isEqualTo("greetProcess");
         assertThat(instance.getEndTime()).isNotNull();
     }

@@ -33,7 +33,8 @@ public class BridgeClassDelegateActivityBehavior extends ClassDelegateActivityBe
         if (converted instanceof JavaDelegate javaDelegate) {
             return new ServiceTaskJavaDelegateActivityBehavior(javaDelegate);
         }
-        throw new IllegalStateException("Fluxnova 7 bridge: " + className + " was swapped in as a Fluxnova 7 JavaDelegate"
-                + " at deployment, but its instance " + instance.getClass().getName() + " is none");
+        throw new IllegalStateException("Fluxnova 7 bridge: " + className
+                + " was swapped in as a Fluxnova 7 JavaDelegate" + " at deployment, but its instance "
+                + instance.getClass().getName() + " is none");
     }
 }

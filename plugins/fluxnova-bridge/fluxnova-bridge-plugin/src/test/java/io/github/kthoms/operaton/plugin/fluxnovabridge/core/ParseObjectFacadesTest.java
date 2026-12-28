@@ -367,7 +367,8 @@ class ParseObjectFacadesTest {
         assertThat(facade.addProcessEnginePlugins(List.of(added))).isSameAs(facade);
         assertThat(composite.getPlugins()).hasSize(3);
         assertThat(Bridge.toForeign(
-                        composite.getPlugins().get(2), org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEnginePlugin.class))
+                        composite.getPlugins().get(2),
+                        org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEnginePlugin.class))
                 .isSameAs(added);
         // the earlier snapshot does not change; a new call sees the addition
         assertThat(before).hasSize(2);
@@ -400,7 +401,8 @@ class ParseObjectFacadesTest {
         assertThat(Bridge.toOperaton(
                         foreignIoMapping, org.operaton.bpm.engine.impl.core.variable.mapping.IoMapping.class))
                 .isSameAs(ioMapping);
-        assertThat(Bridge.toForeign(ioMapping, org.finos.fluxnova.bpm.engine.impl.core.variable.mapping.IoMapping.class))
+        assertThat(Bridge.toForeign(
+                        ioMapping, org.finos.fluxnova.bpm.engine.impl.core.variable.mapping.IoMapping.class))
                 .isSameAs(foreignIoMapping);
 
         var property = new org.operaton.bpm.engine.impl.variable.VariableDeclaration("amount", "integer");

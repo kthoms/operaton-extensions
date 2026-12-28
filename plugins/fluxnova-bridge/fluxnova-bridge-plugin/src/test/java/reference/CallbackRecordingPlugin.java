@@ -41,7 +41,8 @@ public class CallbackRecordingPlugin extends AbstractProcessEnginePlugin {
                             && args[0] instanceof org.finos.fluxnova.bpm.model.cmmn.instance.CasePlanModel model) {
                         synchronized (casePlanModels) {
                             casePlanModels.add(model.getName() + " id=" + model.getId() + " in "
-                                    + ((org.finos.fluxnova.bpm.model.cmmn.instance.Case) model.getParentElement()).getId());
+                                    + ((org.finos.fluxnova.bpm.model.cmmn.instance.Case) model.getParentElement())
+                                            .getId());
                         }
                     }
                     return record(cmmnCallbacks, method, proxy, args);

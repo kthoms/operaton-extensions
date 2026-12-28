@@ -19,7 +19,8 @@ class NotYetMappedTest {
     void everyListedTypeIsMappedOnlyByItsPlaceholder() throws Exception {
         assertThat(HandwrittenRegistrations.NOT_YET_MAPPED).isNotEmpty().doesNotHaveDuplicates();
         for (Class<?> foreign : HandwrittenRegistrations.NOT_YET_MAPPED) {
-            Class<?> operaton = Class.forName("org.operaton" + foreign.getName().substring("org.finos.fluxnova".length()));
+            Class<?> operaton =
+                    Class.forName("org.operaton" + foreign.getName().substring("org.finos.fluxnova".length()));
             Object value = mock(operaton);
             assertThatThrownBy(() -> Bridge.toForeign(value, foreign))
                     .as(foreign.getName())
@@ -42,7 +43,8 @@ class NotYetMappedTest {
         narrow.addAll(HandwrittenRegistrations.OWN_TYPE_ONLY);
         int checkedInterfaces = 0;
         for (Class<?> foreign : narrow) {
-            Class<?> operaton = Class.forName("org.operaton" + foreign.getName().substring("org.finos.fluxnova".length()));
+            Class<?> operaton =
+                    Class.forName("org.operaton" + foreign.getName().substring("org.finos.fluxnova".length()));
             Object value = mock(operaton);
             for (Class<?> type : interfacesOf(operaton)) {
                 if (!type.getName().startsWith("org.operaton.")) {
@@ -50,7 +52,8 @@ class NotYetMappedTest {
                 }
                 Class<?> counterpart;
                 try {
-                    counterpart = Class.forName("org.finos.fluxnova" + type.getName().substring("org.operaton".length()));
+                    counterpart =
+                            Class.forName("org.finos.fluxnova" + type.getName().substring("org.operaton".length()));
                 } catch (ClassNotFoundException e) {
                     continue; // no Fluxnova 7 counterpart: nothing to shadow
                 }
@@ -106,11 +109,12 @@ class NotYetMappedTest {
         assertThat(subscription.getEventName()).isEqualTo("order-placed");
         assertThat(subscription)
                 .isNotInstanceOf(org.finos.fluxnova.bpm.engine.impl.persistence.entity.EventSubscriptionEntity.class);
-        org.finos.fluxnova.bpm.engine.impl.persistence.entity.EventSubscriptionEntity facade =
-                Bridge.toForeign(entity, org.finos.fluxnova.bpm.engine.impl.persistence.entity.EventSubscriptionEntity.class);
+        org.finos.fluxnova.bpm.engine.impl.persistence.entity.EventSubscriptionEntity facade = Bridge.toForeign(
+                entity, org.finos.fluxnova.bpm.engine.impl.persistence.entity.EventSubscriptionEntity.class);
         assertThat(facade)
                 .isInstanceOf(
-                        org.finos.fluxnova.bpm.engine.impl.persistence.entity.bridge.EventSubscriptionEntityFacade.class);
+                        org.finos.fluxnova.bpm.engine.impl.persistence.entity.bridge.EventSubscriptionEntityFacade
+                                .class);
         assertThat(Bridge.toForeign(
                         entity, org.finos.fluxnova.bpm.engine.impl.persistence.entity.EventSubscriptionEntity.class))
                 .isSameAs(facade);
@@ -136,13 +140,15 @@ class NotYetMappedTest {
         Object untyped = Bridge.toForeign(execution, Object.class);
 
         assertThat(untyped)
-                .isExactlyInstanceOf(org.finos.fluxnova.bpm.engine.impl.persistence.entity.bridge.ExecutionEntityFacade.class)
+                .isExactlyInstanceOf(
+                        org.finos.fluxnova.bpm.engine.impl.persistence.entity.bridge.ExecutionEntityFacade.class)
                 .isInstanceOf(org.finos.fluxnova.bpm.engine.delegate.DelegateExecution.class)
                 .isSameAs(Bridge.toForeign(
                         execution, org.finos.fluxnova.bpm.engine.impl.persistence.entity.ExecutionEntity.class));
         // a member outside DelegateExecution (its engine services excepted) still fails loudly
         assertThatThrownBy(
-                        ((org.finos.fluxnova.bpm.engine.impl.persistence.entity.ExecutionEntity) untyped)::getSuperExecutionId)
+                        ((org.finos.fluxnova.bpm.engine.impl.persistence.entity.ExecutionEntity) untyped)
+                                ::getSuperExecutionId)
                 .isInstanceOf(UnsupportedOperationException.class)
                 .hasMessage("not implemented in the Fluxnova 7 bridge: ExecutionEntity#getSuperExecutionId");
     }
@@ -159,8 +165,8 @@ class NotYetMappedTest {
         org.mockito.Mockito.when(execution.getProcessInstanceId()).thenReturn("pi1");
         org.mockito.Mockito.when(execution.getVariable("answer")).thenReturn(42);
 
-        org.finos.fluxnova.bpm.engine.impl.persistence.entity.ExecutionEntity foreign =
-                Bridge.toForeign(execution, org.finos.fluxnova.bpm.engine.impl.persistence.entity.ExecutionEntity.class);
+        org.finos.fluxnova.bpm.engine.impl.persistence.entity.ExecutionEntity foreign = Bridge.toForeign(
+                execution, org.finos.fluxnova.bpm.engine.impl.persistence.entity.ExecutionEntity.class);
 
         assertThat(foreign.getId()).isEqualTo("e1");
         assertThat(foreign.getProcessInstanceId()).isEqualTo("pi1");

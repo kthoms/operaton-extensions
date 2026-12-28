@@ -72,6 +72,21 @@
           <skip>true</skip>
         </configuration>
       </plugin>
+      <!-- The Global Constraints' two/three-hop provenance header (naming FINOS, Fluxnova, Camunda Services GmbH
+           and, for a three-hop file, CIB seven) is longer than palantir-java-format's 120-column limit and would
+           otherwise be silently line-wrapped, breaking every exact-header-text check (GeneratedFacadesTest,
+           NOTICE cross-check). This extension alone opts in to spotless:off/spotless:on markers so its own
+           hand-written headers can be fenced from reformatting without changing the reviewed, plan-pinned text or
+           any other extension's build. -->
+      <plugin>
+        <groupId>com.diffplug.spotless</groupId>
+        <artifactId>spotless-maven-plugin</artifactId>
+        <configuration>
+          <java>
+            <toggleOffOn/>
+          </java>
+        </configuration>
+      </plugin>
       <!-- The bridge jars contain the Fluxnova engine API implemented over Operaton: the foreign engine itself must
            never be on a module's classpath, or the two would collide. Skipped in the verification modules
            (fluxnova.ban.skip), which exclude it from each extension and prove its absence in ForeignEngineAbsentTest. -->

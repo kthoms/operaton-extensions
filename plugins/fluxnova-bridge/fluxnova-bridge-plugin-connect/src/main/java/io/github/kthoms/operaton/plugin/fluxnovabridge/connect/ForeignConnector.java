@@ -53,7 +53,8 @@ final class ForeignConnector extends AbstractConnector<ConnectorRequest<ForeignR
     }
 
     /** Runs the interceptor chain, then the Fluxnova 7 connector. */
-    private static final class Invocation extends AbstractRequestInvocation<org.finos.fluxnova.connect.spi.Connector<?>> {
+    private static final class Invocation
+            extends AbstractRequestInvocation<org.finos.fluxnova.connect.spi.Connector<?>> {
 
         Invocation(
                 org.finos.fluxnova.connect.spi.Connector<?> target,

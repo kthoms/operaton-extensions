@@ -146,7 +146,8 @@ class StarterTest {
      */
     @Test
     void javaxServletTransactionAndElAreAbsentFromTheRuntimeClasspath() {
-        for (String className : List.of("javax.servlet.ServletContext", "javax.transaction.Transaction", "javax.el.ELResolver")) {
+        for (String className :
+                List.of("javax.servlet.ServletContext", "javax.transaction.Transaction", "javax.el.ELResolver")) {
             assertThatThrownBy(() -> Class.forName(className))
                     .as("%s must not be resolvable on the classpath that backed this starter's context", className)
                     .isInstanceOf(ClassNotFoundException.class);
