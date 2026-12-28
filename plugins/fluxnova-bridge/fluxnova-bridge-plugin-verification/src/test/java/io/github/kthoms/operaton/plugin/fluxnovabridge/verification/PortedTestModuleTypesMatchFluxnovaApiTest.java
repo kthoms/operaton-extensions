@@ -47,7 +47,8 @@ class PortedTestModuleTypesMatchFluxnovaApiTest {
     static void load() throws IOException {
         api = new ApiComparison();
         types = ApiComparison.sourceTypes(
-                Path.of("..", "fluxnova-bridge-plugin-test", "src", "main", "java"), "org.finos.fluxnova.bpm.engine.test");
+                Path.of("..", "fluxnova-bridge-plugin-test", "src", "main", "java"),
+                "org.finos.fluxnova.bpm.engine.test");
         assertThat(types).as("types of fluxnova-bridge-plugin-test").isNotEmpty();
     }
 

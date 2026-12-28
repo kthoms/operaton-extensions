@@ -33,6 +33,18 @@
     <maven-dependency-plugin.version>3.11.0</maven-dependency-plugin.version>
   </properties>
 
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-dependencies</artifactId>
+        <version>${spring-boot.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
   <dependencies>
     <dependency>
       <groupId>io.github.kthoms.operaton.plugin.fluxnova-bridge</groupId>
@@ -75,6 +87,49 @@
       <groupId>io.github.kthoms.operaton.plugin.fluxnova-bridge</groupId>
       <artifactId>fluxnova-bridge-plugin-test</artifactId>
       <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <!-- Claim-check falsifying evidence (Task 7 Steps 0a/0b), released and unmodified: the real engine (and the
+         real DMN engine) are deliberately NOT excluded here and NOT on any other module's classpath -
+         DmnJunit5RequiresUnbridgedDmnEngineTest and ConnectAndSpinPluginsRequireTheirOwnSpiTest prove each named
+         exception by running the actual released artifact against the bridge, not by asserting from the research
+         report. fluxnova-engine-dmn/fluxnova-engine are provided/test scope in these released POMs, so they are not
+         pulled in transitively; no exclusion is needed to keep them off this module's classpath. -->
+    <dependency>
+      <groupId>org.finos.fluxnova.bpm.dmn</groupId>
+      <artifactId>fluxnova-dmn-junit5</artifactId>
+      <version>${fluxnova.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.finos.fluxnova.bpm</groupId>
+      <artifactId>fluxnova-engine-plugin-connect</artifactId>
+      <version>${fluxnova.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.finos.fluxnova.bpm</groupId>
+      <artifactId>fluxnova-engine-plugin-spin</artifactId>
+      <version>${fluxnova.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <!-- the bridge's optional Spring registrations (HandwrittenRegistrations.registerOptionalModules) need
+         operaton-engine-spring and spring-context to register at all; without them Bridge.ensureRegistered()
+         itself fails before a foreign plugin runs, masking the Connect/Spin SPI gaps this module's claim-check
+         tests are after (same dependencies fluxnova-bridge-plugin-spring declares, test scope here) -->
+    <dependency>
+      <groupId>org.operaton.bpm</groupId>
+      <artifactId>operaton-engine-spring</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework</groupId>
+      <artifactId>spring-context</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework</groupId>
+      <artifactId>spring-tx</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>

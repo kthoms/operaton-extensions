@@ -58,8 +58,12 @@ class NoJavaxServletOrTransactionReferenceTest {
         }
         // a scan that found no bridge output at all would pass this assertion vacuously: say so first
         assertThat(found).isNotNull();
-        assertThat(scanned(BRIDGE_ARTIFACTS)).as("compiled bridge class files scanned").isTrue();
-        assertThat(found).as("compiled classes referencing javax.servlet/transaction/el").isEmpty();
+        assertThat(scanned(BRIDGE_ARTIFACTS))
+                .as("compiled bridge class files scanned")
+                .isTrue();
+        assertThat(found)
+                .as("compiled classes referencing javax.servlet/transaction/el")
+                .isEmpty();
     }
 
     /**
@@ -97,7 +101,9 @@ class NoJavaxServletOrTransactionReferenceTest {
     void aClassFileWithoutADisallowedDescriptorIsNotReported(@TempDir Path dir) throws IOException {
         Path file = dir.resolve("Fine.class");
         Files.write(
-                file, ("junk Ljakarta/servlet/ServletContext; and javax/sql/DataSource junk").getBytes(StandardCharsets.UTF_8));
+                file,
+                ("junk Ljakarta/servlet/ServletContext; and javax/sql/DataSource junk")
+                        .getBytes(StandardCharsets.UTF_8));
 
         List<String> found = new ArrayList<>();
         scanFile(file, "fine", found);
