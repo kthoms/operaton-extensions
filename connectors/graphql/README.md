@@ -21,7 +21,7 @@ Maven (embedded engine):
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.graphql</groupId>
   <artifactId>graphql-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -38,13 +38,13 @@ processEngineConfiguration.getProcessEnginePlugins().add(new GraphqlPlugin());
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.graphql</groupId>
   <artifactId>graphql-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
 Add `operaton-engine-plugin-connect` (the Connect plugin of Operaton) to the engine. For results longer than the string-variable limit as JSON values (see [Long results](#long-results)) the engine needs `operaton-engine-plugin-spin` with `operaton-spin-dataformat-json-jackson`.
 
-**Shared engine / distribution**: put `graphql-connector-VERSION.jar` into the engine's `lib/` folder (with the Connect plugin, and Spin JSON for long results, as above) and register the plugin in `bpm-platform.xml`. Plugin `<properties>` there are plain text, number and boolean values and cannot describe the endpoint map, so register a small subclass of `GraphqlPlugin` whose constructor builds the endpoints, reading the URL and the token from the environment:
+**Shared engine / distribution**: put `graphql-connector-0.1.0.jar` into the engine's `lib/` folder (with the Connect plugin, and Spin JSON for long results, as above) and register the plugin in `bpm-platform.xml`. Plugin `<properties>` there are plain text, number and boolean values and cannot describe the endpoint map, so register a small subclass of `GraphqlPlugin` whose constructor builds the endpoints, reading the URL and the token from the environment:
 
 ```java
 public class EnvGraphqlPlugin extends GraphqlPlugin {

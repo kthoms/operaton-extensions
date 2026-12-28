@@ -132,7 +132,8 @@ class QueryCriteriaCopyTest {
         Field foreignField = foreignField(captured.getClass(), field.getName());
         if (foreignField == null) {
             fail(
-                    "%s has no Camunda 7 counterpart: map it in the bridge query or list it in NOT_CRITERIA with a reason",
+                    "%s has no Camunda 7 counterpart: map it in the bridge query or list it in NOT_CRITERIA with a"
+                            + " reason",
                     name);
         }
         assertThat(get(foreignField, captured))

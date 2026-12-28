@@ -36,7 +36,8 @@ import org.objectweb.asm.tree.MethodNode;
  *
  * <p>A member is {@code name + descriptor} (the erased signature with the return type, as a call links to it) plus
  * whether it is static; a member both sides have must also agree on its access (public or protected), on
- * {@code abstract} and {@code final}, and on its declared exceptions ({@link #modifierMismatches}). Exempt from "the bridge has it": a Camunda member that {@code bridge-name-map.txt} records as
+ * {@code abstract} and {@code final}, and on its declared exceptions ({@link #modifierMismatches}). Exempt from "the
+ * bridge has it": a Camunda member that {@code bridge-name-map.txt} records as
  * {@code OMITTED (needs <type>)} (the type is outside the bridge's closure, so no extension can name the member).
  * Exempt from "Camunda has it": a constructor that takes the facade marker, a member whose name starts with
  * {@code bridge} (the convention for the bridge's own members in a foreign type), and the members of the caller's
@@ -53,11 +54,16 @@ final class ApiComparison {
     private static final Path NAME_MAP = Path.of("..", "bridge-name-map.txt");
 
     private final Set<String> omitted = new LinkedHashSet<>();
-    /** The members {@link #missingInBridge} found required, whether the bridge has them or not (for the tests' pins). */
+    /**
+     * The members {@link #missingInBridge} found required, whether the bridge has them or not (for the tests' pins).
+     */
     private int requiredMembersChecked;
     /** The types {@link #missingInBridge} compared. */
     private int typesCompared;
-    /** Per type named in foreign-references.txt: the members the extensions reference ({@code name+desc}, {@code FIELD n:d}). */
+    /**
+     * Per type named in foreign-references.txt: the members the extensions reference ({@code name+desc}, {@code FIELD
+     * n:d}).
+     */
     private final java.util.Map<String, Set<String>> referenced = new java.util.TreeMap<>();
 
     private final List<JarFile> jars = new ArrayList<>();

@@ -66,7 +66,7 @@ Plain engine:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.neo4j</groupId>
   <artifactId>neo4j-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -97,7 +97,7 @@ Spring Boot:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.neo4j</groupId>
   <artifactId>neo4j-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 

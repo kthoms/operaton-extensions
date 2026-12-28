@@ -312,7 +312,8 @@ class DelegateAdaptersTest {
                 "failing.bpmn",
                 around(
                         "failing",
-                        "<serviceTask id=\"work\" camunda:asyncBefore=\"true\" camunda:class=\"reference.FailingDelegate\"/>"));
+                        "<serviceTask id=\"work\" camunda:asyncBefore=\"true\""
+                                + " camunda:class=\"reference.FailingDelegate\"/>"));
         String id = runtime.startProcessInstanceByKey("failing").getId();
         Job job = management.createJobQuery().processInstanceId(id).singleResult();
         management.setJobRetries(job.getId(), 1);
@@ -379,13 +380,15 @@ class DelegateAdaptersTest {
                 Arguments.of(
                         "ExecutionListener",
                         "<task id=\"work\"><extensionElements><camunda:executionListener event=\"start\""
-                                + " delegateExpression=\"${bean}\">%s</camunda:executionListener></extensionElements></task>",
+                                + " delegateExpression=\"${bean}\">%s"
+                                + "</camunda:executionListener></extensionElements></task>",
                         new OperatonFieldExecutionListener(),
                         "listener:x"),
                 Arguments.of(
                         "TaskListener",
                         "<userTask id=\"work\"><extensionElements><camunda:taskListener event=\"create\""
-                                + " delegateExpression=\"${bean}\">%s</camunda:taskListener></extensionElements></userTask>",
+                                + " delegateExpression=\"${bean}\">%s"
+                                + "</camunda:taskListener></extensionElements></userTask>",
                         new OperatonFieldTaskListener(),
                         "task:x"),
                 Arguments.of(
@@ -491,7 +494,8 @@ class DelegateAdaptersTest {
                 <process id="everything" isExecutable="true">
                   <startEvent id="start">%1$s</startEvent>
                   <sequenceFlow id="f1" sourceRef="start" targetRef="task">
-                    <extensionElements><camunda:executionListener event="take" class="reference.AuditListener"/></extensionElements>
+                    <extensionElements><camunda:executionListener event="take"
+                      class="reference.AuditListener"/></extensionElements>
                   </sequenceFlow>
                   <task id="task">%1$s</task>
                   <sequenceFlow id="f2" sourceRef="task" targetRef="manual"/>
@@ -538,7 +542,8 @@ class DelegateAdaptersTest {
                   <eventBasedGateway id="ebg">%1$s</eventBasedGateway>
                   <sequenceFlow id="f17" sourceRef="ebg" targetRef="catchMessage"/>
                   <sequenceFlow id="f18" sourceRef="ebg" targetRef="catchTimer"/>
-                  <intermediateCatchEvent id="catchMessage">%1$s<messageEventDefinition messageRef="go"/></intermediateCatchEvent>
+                  <intermediateCatchEvent id="catchMessage">%1$s<messageEventDefinition
+                    messageRef="go"/></intermediateCatchEvent>
                   <intermediateCatchEvent id="catchTimer">
                     <timerEventDefinition><timeDuration>PT1H</timeDuration></timerEventDefinition>
                   </intermediateCatchEvent>
@@ -548,7 +553,8 @@ class DelegateAdaptersTest {
                   <receiveTask id="receive" messageRef="next">%1$s</receiveTask>
                   <sequenceFlow id="f21" sourceRef="receive" targetRef="guarded"/>
                   <userTask id="guarded"/>
-                  <boundaryEvent id="boundary" attachedToRef="guarded">%1$s<messageEventDefinition messageRef="leave"/></boundaryEvent>
+                  <boundaryEvent id="boundary" attachedToRef="guarded">%1$s<messageEventDefinition
+                    messageRef="leave"/></boundaryEvent>
                   <sequenceFlow id="f22" sourceRef="guarded" targetRef="normalEnd"/>
                   <endEvent id="normalEnd"/>
                   <sequenceFlow id="f23" sourceRef="boundary" targetRef="end"/>
@@ -823,7 +829,8 @@ class DelegateAdaptersTest {
                 "guard.bpmn",
                 around(
                         "guarded",
-                        "<serviceTask id=\"work\" camunda:expression=\"${guard.check(execution)}\" camunda:resultVariable=\"ok\"/>"));
+                        "<serviceTask id=\"work\" camunda:expression=\"${guard.check(execution)}\""
+                                + " camunda:resultVariable=\"ok\"/>"));
 
         String id = runtime.startProcessInstanceByKey("guarded").getId();
 
@@ -865,7 +872,8 @@ class DelegateAdaptersTest {
                 "ole.bpmn",
                 around(
                         "optimisticLocking",
-                        "<serviceTask id=\"work\" camunda:asyncBefore=\"true\" camunda:class=\"reference.OptimisticLockingDelegate\"/>"));
+                        "<serviceTask id=\"work\" camunda:asyncBefore=\"true\""
+                                + " camunda:class=\"reference.OptimisticLockingDelegate\"/>"));
         String id = runtime.startProcessInstanceByKey("optimisticLocking").getId();
         Job job = management.createJobQuery().processInstanceId(id).singleResult();
 
@@ -937,7 +945,8 @@ class DelegateAdaptersTest {
                         (Runnable) () -> runBpmn(
                                 "labelExecution",
                                 "<task id=\"work\"><extensionElements>"
-                                        + "<camunda:executionListener event=\"start\" delegateExpression=\"${labelExecutionListener}\">"
+                                        + "<camunda:executionListener event=\"start\""
+                                        + " delegateExpression=\"${labelExecutionListener}\">"
                                         + field + "</camunda:executionListener></extensionElements></task>"),
                         "execution:x"),
                 Arguments.of(
@@ -945,7 +954,8 @@ class DelegateAdaptersTest {
                         (Runnable) () -> runBpmn(
                                 "labelTask",
                                 "<userTask id=\"work\"><extensionElements>"
-                                        + "<camunda:taskListener event=\"create\" delegateExpression=\"${labelTaskListener}\">"
+                                        + "<camunda:taskListener event=\"create\""
+                                        + " delegateExpression=\"${labelTaskListener}\">"
                                         + field + "</camunda:taskListener></extensionElements></userTask>"),
                         "task:x"),
                 Arguments.of(
@@ -953,7 +963,8 @@ class DelegateAdaptersTest {
                         (Runnable) () -> runBpmn(
                                 "labelDelegateExpression",
                                 "<task id=\"work\"><extensionElements>"
-                                        + "<camunda:executionListener event=\"start\" delegateExpression=\"${labelDelegate}\">"
+                                        + "<camunda:executionListener event=\"start\""
+                                        + " delegateExpression=\"${labelDelegate}\">"
                                         + field + "</camunda:executionListener></extensionElements></task>"),
                         "delegate:x"),
                 Arguments.of(
@@ -961,7 +972,8 @@ class DelegateAdaptersTest {
                         (Runnable) () -> runBpmn(
                                 "labelDelegateClass",
                                 "<task id=\"work\"><extensionElements>"
-                                        + "<camunda:executionListener event=\"start\" class=\"reference.LabelDelegate\">"
+                                        + "<camunda:executionListener event=\"start\""
+                                        + " class=\"reference.LabelDelegate\">"
                                         + field + "</camunda:executionListener></extensionElements></task>"),
                         "delegate:x"),
                 Arguments.of(

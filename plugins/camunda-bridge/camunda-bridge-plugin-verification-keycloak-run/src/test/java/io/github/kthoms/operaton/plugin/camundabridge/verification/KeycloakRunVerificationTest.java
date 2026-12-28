@@ -36,7 +36,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.MountableFile;
 
 /**
- * The released Camunda 7 Keycloak identity provider as the jar for Camunda 7 Run (camunda-platform-7-keycloak-run) on an Operaton engine, wired the way its README
+ * The released Camunda 7 Keycloak identity provider as the jar for Camunda 7 Run (camunda-platform-7-keycloak-run) on
+ * an Operaton engine, wired the way its README
  * does it: the {@code KeycloakIdentityProviderPlugin} in the engine's plugin list (here: given to the bridge), with the
  * issuer and admin URLs of the realm and a client whose service account may view users and query groups.
  *
@@ -117,7 +118,10 @@ class KeycloakRunVerificationTest {
         assertThat(KEYCLOAK.isRunning()).as("Keycloak container is running").isTrue();
     }
 
-    /** The extension's classes come from the camunda-platform-7-keycloak-run jar this module declares, not from another artifact. */
+    /**
+     * The extension's classes come from the camunda-platform-7-keycloak-run jar this module declares, not from another
+     * artifact.
+     */
     @Test
     @Order(0)
     void theExtensionClassesComeFromTheJar() {

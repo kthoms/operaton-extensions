@@ -18,7 +18,8 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.context.ConfigurableApplicationContext;
 
 /**
- * The extension's Spring Boot 3 starter ({@code camunda-process-test-coverage-starter-platform-7}: an auto-configuration
+ * The extension's Spring Boot 3 starter ({@code camunda-process-test-coverage-starter-platform-7}: an
+ * auto-configuration
  * list naming {@code ProcessEngineCoverageConfiguration} of the spring-test artifact) on Spring Boot 4: it is active,
  * and the engine of the application carries the extension's parse listener and compensation handler; with its
  * auto-configuration excluded (the starter has no enabling property of its own: Spring Boot's own
@@ -29,7 +30,9 @@ class CoverageStarterTest {
     private static final String CONFIGURATION =
             "org.camunda.community.process_test_coverage.spring_test.platform7.ProcessEngineCoverageConfiguration";
 
-    /** The bean method {@code camundaConfiguration} returns an anonymous subclass of the starter's configuration base. */
+    /**
+     * The bean method {@code camundaConfiguration} returns an anonymous subclass of the starter's configuration base.
+     */
     private static final String CONFIGURATION_BEAN = CONFIGURATION + "$camundaConfiguration$1";
 
     private static final String PROPERTIES =

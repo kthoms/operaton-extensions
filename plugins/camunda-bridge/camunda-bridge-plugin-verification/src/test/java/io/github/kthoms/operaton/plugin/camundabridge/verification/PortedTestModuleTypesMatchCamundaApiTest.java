@@ -34,8 +34,10 @@ class PortedTestModuleTypesMatchCamundaApiTest {
     private static final int REQUIRED_MEMBERS_CHECKED = 73;
 
     /**
-     * Pinned: the bridge infrastructure members of these foreign types that {@code noMemberCamundaLacks} admits although
-     * Camunda lacks them and they follow neither the {@code bridge*} naming nor the facade-marker constructor convention.
+     * Pinned: the bridge infrastructure members of these foreign types that {@code noMemberCamundaLacks} admits
+     * although
+     * Camunda lacks them and they follow neither the {@code bridge*} naming nor the facade-marker constructor
+     * convention.
      * An entry no type uses any more fails the test too.
      */
     private static final Set<String> INFRASTRUCTURE = Set.of();

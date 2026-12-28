@@ -13,7 +13,9 @@ import org.operaton.connect.spi.ConnectorProvider;
 import org.operaton.connect.spi.ConnectorRequest;
 import org.operaton.connect.spi.ConnectorResponse;
 
-/** A native Operaton connector with the id of a Camunda 7 fixture connector, registered through Operaton's service file. */
+/**
+ * A native Operaton connector with the id of a Camunda 7 fixture connector, registered through Operaton's service file.
+ */
 public final class OperatonFixtureConnector implements ConnectorProvider {
 
     @Override
