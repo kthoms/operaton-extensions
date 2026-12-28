@@ -40,6 +40,8 @@ See `docs/conventions/examples.md`.
 ./mvnw verify                 # from plugins/fluxnova-bridge: the extension's tests and the example's Testcontainers integration tests, Docker required
 ```
 
+On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`.
+
 `ExampleApplicationIT` calls the AI/MCP tool registered for `greet`, confirms the user task once the Fluxnova-typed
 `TaskListener` recorded its invocation, and asserts: the process completes, the delegate's `greeting` variable, the
 `ExecutionListener`'s invocation, the connector's answer, and the round-tripped JSON document name.
