@@ -2,7 +2,7 @@
 # See docs/conventions/licensing-and-attribution.md#ports-and-direct-copies.
 repo: finos/fluxnova-bpm-platform
 license: Apache-2.0
-track: tags
+track: releases
 ported: v3.1.1
 reviewed: v3.1.1
 archived: false
