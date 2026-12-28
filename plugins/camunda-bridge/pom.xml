@@ -16,7 +16,7 @@
   <!-- Extension aggregator: holds the extension's version; never deployed. Metadata: extension.yml -->
   <groupId>io.github.kthoms.operaton.plugin.camunda-bridge</groupId>
   <artifactId>camunda-bridge-plugin-parent</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>0.2.0-SNAPSHOT</version>
   <packaging>pom</packaging>
 
   <name>Operaton Bridge for Camunda 7 extensions</name>
