@@ -31,7 +31,7 @@
   <properties>
     <!-- the version Spring Boot ${spring-boot.version} manages -->
     <cassandra-driver.version>4.19.4</cassandra-driver.version>
-    <jackson.version>2.22.1</jackson.version>
+    <jackson.version>2.22.4</jackson.version>
     <!-- jackson-annotations is released as x.y only (no 2.22.1 exists): keep this on the minor of jackson.version -->
     <jackson-annotations.version>2.23</jackson-annotations.version>
   </properties>
