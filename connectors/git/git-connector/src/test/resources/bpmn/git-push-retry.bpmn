@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_git-push-retry" targetNamespace="http://operaton.org/extensions/git/test">
+  <bpmn:process id="git-push-retry" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="clone" name="Clone">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:outputParameter name="workspace">${workspace}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>git-clone</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="write" name="Write">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="workspace">${workspace}</operaton:inputParameter>
+            <operaton:inputParameter name="path">retry.txt</operaton:inputParameter>
+            <operaton:inputParameter name="content">r</operaton:inputParameter>
+            <operaton:inputParameter name="commitMessage">Retry</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>git-write-file</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="push" name="Push" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="workspace">${workspace}</operaton:inputParameter>
+            <operaton:outputParameter name="pushedCommit">${commitId}</operaton:outputParameter>
+            <operaton:outputParameter name="pushedUpToDate">${upToDate}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>git-push</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="afterPush" name="afterPush" operaton:class="io.github.kthoms.operaton.connector.git.FailOnceDelegate">
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f_start_clone" sourceRef="start" targetRef="clone"/>
+    <bpmn:sequenceFlow id="f_clone_write" sourceRef="clone" targetRef="write"/>
+    <bpmn:sequenceFlow id="f_write_push" sourceRef="write" targetRef="push"/>
+    <bpmn:sequenceFlow id="f_push_afterPush" sourceRef="push" targetRef="afterPush"/>
+    <bpmn:sequenceFlow id="f_afterPush_end" sourceRef="afterPush" targetRef="end"/>
+    <bpmn:endEvent id="end"/>
+  </bpmn:process>
+</bpmn:definitions>

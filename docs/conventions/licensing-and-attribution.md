@@ -9,6 +9,7 @@ made under it.
 |---|---|---|
 | Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause | yes, with attribution | yes |
 | EPL-2.0 | no | yes |
+| MPL-2.0 (unmodified binary only, e.g. Saxon-HE via Mustang in `connectors/e-invoice`) | no | yes |
 | Other permissive licenses | ask in the PR first | ask in the PR first |
 
 Never copy, port or translate:
