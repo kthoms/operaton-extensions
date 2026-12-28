@@ -9,7 +9,7 @@
   <parent>
     <groupId>io.github.kthoms.operaton.plugin.camunda-bridge</groupId>
     <artifactId>camunda-bridge-plugin-parent</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.1-SNAPSHOT</version>
   </parent>
 
   <!-- Test-only module of the Camunda 7 bridge: never deployed, and the foreign engine is allowed here
@@ -83,6 +83,7 @@
     <dependency>
       <groupId>org.mockito</groupId>
       <artifactId>mockito-core</artifactId>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>org.operaton.bpm</groupId>
@@ -97,6 +98,7 @@
     <dependency>
       <groupId>org.slf4j</groupId>
       <artifactId>slf4j-api</artifactId>
+      <scope>test</scope>
     </dependency>
     <dependency>
       <groupId>ch.qos.logback</groupId>

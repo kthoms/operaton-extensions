@@ -28,7 +28,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.MountableFile;
 
 /**
- * What camunda-platform-7-keycloak-run adds to the plugin: the Spring Boot auto-configuration {@code KeycloakIdentityProvider}
+ * What camunda-platform-7-keycloak-run adds to the plugin: the Spring Boot auto-configuration {@code
+ * KeycloakIdentityProvider}
  * ({@code @ConfigurationProperties("plugin.identity.keycloak")}), which Camunda 7 Run picks up. In a Spring Boot 4
  * application with Operaton's starter and the bridge starter, configured only through those properties, the bean is
  * handed to the bridge as a Camunda 7 plugin and Operaton's identity service reads the realm's users and groups.

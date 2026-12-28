@@ -52,7 +52,8 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * The released Camunda 7 mail extension as its runnable jar (camunda-bpm-mail-extension-run) on an Operaton engine, wired the way its README does it:
+ * The released Camunda 7 mail extension as its runnable jar (camunda-bpm-mail-extension-run) on an Operaton engine,
+ * wired the way its README does it:
  * the connect engine plugin, the extension jar on the class path, and its configuration properties. The mail server is
  * Mailpit.
  */
@@ -120,7 +121,10 @@ class MailRunVerificationTest {
         assertThat(response.statusCode()).as("Mailpit DELETE /api/v1/messages").isEqualTo(200);
     }
 
-    /** The extension's classes come from the camunda-bpm-mail-extension-run jar this module declares, not from another artifact. */
+    /**
+     * The extension's classes come from the camunda-bpm-mail-extension-run jar this module declares, not from another
+     * artifact.
+     */
     @Test
     @Order(0)
     void theExtensionClassesComeFromTheJar() {

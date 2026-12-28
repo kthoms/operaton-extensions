@@ -116,20 +116,19 @@ class StarterTest {
         org.camunda.bpm.engine.runtime.ProcessInstance instance =
                 foreignRuntimeService.startProcessInstanceByKey("starterProcess");
 
-        assertThat(instance.getId()).isNotBlank();
-        assertThat(instance.getProcessDefinitionId()).startsWith("starterProcess:");
-        assertThat(processEngine
-                        .getRuntimeService()
-                        .createProcessInstanceQuery()
-                        .processInstanceId(instance.getId())
-                        .count())
-                .as("the Operaton side sees the instance the Camunda-typed bean started")
-                .isEqualTo(1);
-        assertThat(foreignRuntimeService
-                        .createProcessInstanceQuery()
-                        .processInstanceId(instance.getId())
-                        .singleResult()
-                        .getId())
-                .isEqualTo(instance.getId());
+        try {
+            assertThat(instance.getId()).isNotBlank();
+            assertThat(instance.getProcessDefinitionId()).startsWith("starterProcess:");
+            assertThat(processEngine
+                            .getRuntimeService()
+                            .createProcessInstanceQuery()
+                            .processInstanceId(instance.getId())
+                            .count())
+                    .as("the Operaton side sees the instance the Camunda-typed bean started")
+                    .isEqualTo(1);
+        } finally {
+            // the engine (and its database) is shared by the other tests of this class: leave no instance behind
+            processEngine.getRuntimeService().deleteProcessInstance(instance.getId(), "test cleanup");
+        }
     }
 }

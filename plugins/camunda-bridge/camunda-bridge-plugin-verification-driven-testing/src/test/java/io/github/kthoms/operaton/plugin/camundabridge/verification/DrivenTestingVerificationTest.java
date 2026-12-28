@@ -15,7 +15,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
- * The test cases bpmn-driven-testing 1.6.0 generated from {@code order.bpmn} (a user task, then an external service task
+ * The test cases bpmn-driven-testing 1.6.0 generated from {@code order.bpmn} (a user task, then an external service
+ * task
  * with an error boundary event; one test case per path) run on the bridge's engine: the generated classes are compiled
  * against {@code camunda-bridge-plugin} and {@code camunda-bpm-assert} 7.24.0, with no foreign engine on the class path
  * ({@link ForeignEngineAbsentTest}).

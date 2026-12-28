@@ -13,7 +13,8 @@ import org.springframework.web.client.RestTemplate;
 
 /**
  * Install requirement: camunda-platform-7-keycloak declares spring-web 6.2 (Spring Boot 3.5), which fails on the
- * Spring 7 core of the Operaton engine with {@code NoClassDefFoundError: org/springframework/util/MimeType$SpecificityComparator}.
+ * Spring 7 core of the Operaton engine with {@code NoClassDefFoundError:
+ * org/springframework/util/MimeType$SpecificityComparator}.
  * An Operaton application must manage spring-web to its Spring 7 generation (README, Install requirement). This module
  * does, and this test fails the day it stops: without a container, so that it is not hidden behind another failure.
  */

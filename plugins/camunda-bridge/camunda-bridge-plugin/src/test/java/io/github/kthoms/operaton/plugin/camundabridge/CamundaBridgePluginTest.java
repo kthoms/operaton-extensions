@@ -318,7 +318,8 @@ class CamundaBridgePluginTest {
                   <sequenceFlow id="f1" sourceRef="start" targetRef="work"/>
                   <userTask id="work">
                     <extensionElements>
-                      <camunda:taskListener event="create" delegateExpression="${labelTaskListener}">%s</camunda:taskListener>
+                      <camunda:taskListener event="create"
+                        delegateExpression="${labelTaskListener}">%s</camunda:taskListener>
                     </extensionElements>
                   </userTask>
                 </process>

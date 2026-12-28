@@ -37,7 +37,8 @@ import org.xml.sax.SAXException;
 /**
  * The compatibility claim is exactly what is verified: the README's list, {@code verified-extensions.txt}, the
  * Camunda 7 Community Hub artifacts and versions the verification modules declare as dependencies or build plugins
- * (through the version properties of the aggregator POM) and the existing {@code *VerificationTest} classes agree, entry by entry, and each
+ * (through the version properties of the aggregator POM) and the existing {@code *VerificationTest} classes agree,
+ * entry by entry, and each
  * test class lives in a module that declares the artifact it is listed for. An {@code except} line is in the README
  * with its reason, "Not supported: none" is there only when there is none, and every Hub coordinate the README names
  * is verified, excepted or outside the claim. The comparisons are plain functions, each driven by a fixture too.
@@ -264,7 +265,8 @@ class ReadmeClaimMatchesVerificationTest {
                   <dependencies>
                     <dependency><groupId>org.camunda.community.x</groupId><artifactId>real</artifactId>
                       <version>${x.version}</version></dependency>
-                    <dependency><groupId>org.other</groupId><artifactId>other</artifactId><version>1</version></dependency>
+                    <dependency><groupId>org.other</groupId><artifactId>other</artifactId>
+                      <version>1</version></dependency>
                   </dependencies>
                 </project>
                 """).getBytes(StandardCharsets.UTF_8)));

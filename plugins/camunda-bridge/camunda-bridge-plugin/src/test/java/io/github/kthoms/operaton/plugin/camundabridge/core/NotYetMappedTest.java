@@ -123,7 +123,8 @@ class NotYetMappedTest {
      * A request for {@code Object} (an untyped slot, such as the arguments of {@code handleEvent}) of an Operaton
      * execution entity gets the own-type-only {@code ExecutionEntityFacade}: the interface mappings of
      * {@code DelegateExecution} and {@code ProcessInstance} both apply and neither is more specific, so without it the
-     * conversion fails as ambiguous. The facade is a Camunda 7 {@code ExecutionEntity} as the bridge declares it (also a
+     * conversion fails as ambiguous. The facade is a Camunda 7 {@code ExecutionEntity} as the bridge declares it (also
+     * a
      * {@code DelegateExecution}, as in CIB seven 2.2 and Camunda 7.24: the bridge's skeleton had dropped the
      * supertypes), backs the {@code DelegateExecution} members and the engine services through the wrapped execution,
      * and fails loudly on every other member.

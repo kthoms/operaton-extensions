@@ -115,7 +115,8 @@ class ApiComparisonTest {
         assertThat(api.modifierMismatches(foreign, bridge))
                 .containsExactlyInAnyOrder(
                         DISPLAY
-                                + "#fixtureOpen(): Camunda [public throws java/io/IOException], bridge [protected final]",
+                                + "#fixtureOpen(): Camunda [public throws java/io/IOException], bridge [protected"
+                                + " final]",
                         DISPLAY + "#fixtureHook(): Camunda [protected], bridge [protected abstract]",
                         DISPLAY + "#fixtureField: Camunda [protected], bridge [protected final]");
     }

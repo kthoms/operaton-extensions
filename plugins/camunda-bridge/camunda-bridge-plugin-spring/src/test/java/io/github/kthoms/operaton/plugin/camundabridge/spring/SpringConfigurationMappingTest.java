@@ -155,7 +155,9 @@ class SpringConfigurationMappingTest {
         };
     }
 
-    /** A Spring configuration with what Operaton's Spring init needs: a data source, a transaction manager, a context. */
+    /**
+     * A Spring configuration with what Operaton's Spring init needs: a data source, a transaction manager, a context.
+     */
     private static SpringProcessEngineConfiguration runnable(
             SpringProcessEngineConfiguration configuration, String name) {
         javax.sql.DataSource dataSource = new org.springframework.jdbc.datasource.SimpleDriverDataSource(

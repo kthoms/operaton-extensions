@@ -79,7 +79,9 @@ class BatchVerificationTest {
         }
     }
 
-    /** Records, in {@code postInit} (the configuration is finished, the engine is not yet built), what the maps hold. */
+    /**
+     * Records, in {@code postInit} (the configuration is finished, the engine is not yet built), what the maps hold.
+     */
     static final class MapsProbe extends AbstractProcessEnginePlugin {
         volatile boolean inBatchHandlers;
         volatile boolean inJobHandlers;

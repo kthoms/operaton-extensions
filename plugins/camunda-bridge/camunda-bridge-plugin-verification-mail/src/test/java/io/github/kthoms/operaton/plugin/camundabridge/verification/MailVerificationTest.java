@@ -53,7 +53,8 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
- * The released Camunda 7 mail extension (camunda-bpm-mail-core) on an Operaton engine, wired the way its README does it:
+ * The released Camunda 7 mail extension (camunda-bpm-mail-core) on an Operaton engine, wired the way its README does
+ * it:
  * the connect engine plugin, the extension jar on the class path, and its configuration properties. The mail server is
  * Mailpit.
  */
@@ -224,7 +225,8 @@ class MailVerificationTest {
 
     /**
      * A failure of the released extension reaches the caller as the extension's own exception, with its cause chain
-     * intact: the bridge does not wrap what the foreign connector throws. Mailpit's POP3 serves INBOX only, so any other
+     * intact: the bridge does not wrap what the foreign connector throws. Mailpit's POP3 serves INBOX only, so any
+     * other
      * folder fails in the extension's mail service; the message names the rule, not the requested folder.
      */
     @Test

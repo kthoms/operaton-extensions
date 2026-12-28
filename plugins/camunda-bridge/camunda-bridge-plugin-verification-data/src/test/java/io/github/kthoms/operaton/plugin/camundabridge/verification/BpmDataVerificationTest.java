@@ -128,7 +128,8 @@ class BpmDataVerificationTest {
 
     @Test
     void guardListenerRejectsWrongType() {
-        // a guard on the type: an integer variable holding a string. The foreign exception names both types
+        // a guard on the type: an integer variable holding a string. The foreign exception names the expected type and
+        // the offending value
         DefaultGuardExecutionListener typed =
                 new DefaultGuardExecutionListener(List.of(CamundaBpmDataGuards.exists(QUANTITY)), true);
         ProcessEngine typedEngine = DataEngines.start("bpm-data-typed", Map.of("quantityGuard", typed), null);
