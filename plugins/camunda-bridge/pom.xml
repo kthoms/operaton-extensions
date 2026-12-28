@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>io.github.kthoms.operaton.extensions</groupId>
+    <artifactId>operaton-extensions-parent</artifactId>
+    <version>1-SNAPSHOT</version>
+    <relativePath>../../parent/pom.xml</relativePath>
+  </parent>
+
+  <!-- Extension aggregator: holds the extension's version; never deployed. Metadata: extension.yml -->
+  <groupId>io.github.kthoms.operaton.plugin.camunda-bridge</groupId>
+  <artifactId>camunda-bridge-plugin-parent</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+
+  <name>Operaton Bridge for Camunda 7 extensions</name>
+  <description>Lets the released Java extensions of the Camunda 7 Community Hub that are listed in the README run unchanged on Operaton 2.x.</description>
+
+  <modules>
+    <module>camunda-bridge-plugin</module>
+    <module>camunda-bridge-plugin-connect</module>
+    <module>camunda-bridge-plugin-spring</module>
+    <module>camunda-bridge-plugin-spring-boot-starter</module>
+    <module>camunda-bridge-plugin-test</module>
+    <module>camunda-bridge-plugin-verification</module>
+    <module>camunda-bridge-plugin-verification-mail</module>
+    <module>camunda-bridge-plugin-verification-mail-run</module>
+    <module>camunda-bridge-plugin-verification-data</module>
+    <module>camunda-bridge-plugin-verification-batch</module>
+    <module>camunda-bridge-plugin-verification-driven-testing</module>
+    <module>camunda-bridge-plugin-verification-coverage</module>
+    <module>camunda-bridge-plugin-verification-keycloak</module>
+    <module>camunda-bridge-plugin-verification-keycloak-run</module>
+    <module>camunda-bridge-plugin-verification-keycloak-all</module>
+    <module>camunda-bridge-plugin-verification-keycloak-jwt</module>
+    <module>example</module>
+  </modules>
+
+  <properties>
+    <!-- The mirrored Camunda 7 version (CE, tag 7.24.0). Dependabot ignores the Camunda groups one by one (.github/dependabot.yml; org.camunda.feel is not ignored): changed only by regenerating and re-verifying -->
+    <camunda.version>7.24.0</camunda.version>
+    <!-- Set true in the verification modules, which carry the foreign engine on purpose -->
+    <camunda.ban.skip>false</camunda.ban.skip>
+    <!-- JUnit 4 for Camunda's ProcessEngineRule; an optional dependency of the core (EPL-1.0, never pulled in
+         transitively). The user's tests that use the rule have it already -->
+    <junit4.version>4.13.2</junit4.version>
+
+    <!-- Versions of the Camunda 7 Community Hub extensions the bridge is verified with (Maven Central, checked 2026-12-24).
+         Declared here, used by the verification modules; the dependencies are added with them. -->
+    <!-- org.camunda.bpm.extension:camunda-platform-7-keycloak, -run, -all, -jwt -->
+    <camunda-keycloak.version>7.24.0</camunda-keycloak.version>
+    <!-- org.camunda.bpm.extension:camunda-bpm-mail-core, camunda-bpm-mail-spring-boot-starter, camunda-bpm-mail-extension-run
+         (the newest release; camunda-bpm-mail-core-jakarta is excepted: superseded, last release 7.19.2) -->
+    <camunda-mail.version>7.23.0</camunda-mail.version>
+    <!-- org.camunda.community.mockito:camunda-platform-7-mockito -->
+    <camunda-mockito.version>7.24.2</camunda-mockito.version>
+    <!-- org.camunda.community.process_test_coverage:camunda-process-test-coverage-core, -engine-platform-7, -junit4-platform-7,
+         -junit5-common, -junit5-platform-7, -report-generator, -spring-test-common, -spring-test-platform-7, -starter-platform-7 -->
+    <camunda-process-test-coverage.version>3.0.1</camunda-process-test-coverage.version>
+    <!-- org.camunda.community.batch:camunda-platform-7-custom-batch-core, camunda-platform-7-custom-batch-spring
+         (the spec names 1.20.2: tagged upstream, not on Maven Central) -->
+    <camunda-custom-batch.version>1.20.1</camunda-custom-batch.version>
+    <!-- org.camunda.community:bpmn-driven-testing-impl, bpmn-driven-testing-maven-plugin (the -8 artifacts are Camunda 8) -->
+    <camunda-bpmn-driven-testing.version>1.6.0</camunda-bpmn-driven-testing.version>
+    <!-- io.holunda.data:camunda-bpm-data: the newest release on Camunda CE 7.24.0 (io.holunda.c7._:c7-root 2026.12.1) -->
+    <camunda-bpm-data.version>2026.12.1</camunda-bpm-data.version>
+    <!-- org.camunda.bpm:camunda-bpm-assert (the released Camunda test library the generated and coverage code needs) -->
+    <camunda-bpm-assert.version>7.24.0</camunda-bpm-assert.version>
+  </properties>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-deploy-plugin</artifactId>
+        <inherited>false</inherited>
+        <configuration>
+          <skip>true</skip>
+        </configuration>
+      </plugin>
+      <!-- The bridge jars contain the Camunda engine API implemented over Operaton: the foreign engine itself must
+           never be on a module's classpath, or the two would collide. Skipped in the verification modules
+           (camunda.ban.skip), which exclude it from each extension and prove its absence in ForeignEngineAbsentTest. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>ban-foreign-engine</id>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <skip>${camunda.ban.skip}</skip>
+              <rules>
+                <bannedDependencies>
+                  <excludes>
+                    <exclude>org.camunda.bpm:camunda-engine*</exclude>
+                    <exclude>org.camunda.bpm:camunda-bpm-junit5</exclude>
+                    <exclude>org.camunda.bpm:camunda-bpm-assert*</exclude>
+                    <exclude>org.camunda.bpm.springboot:*</exclude>
+                    <exclude>org.camunda.bpm.dmn:*</exclude>
+                  </excludes>
+                  <message>The Camunda engine is implemented by the bridge; it must not be on the classpath.</message>
+                </bannedDependencies>
+              </rules>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

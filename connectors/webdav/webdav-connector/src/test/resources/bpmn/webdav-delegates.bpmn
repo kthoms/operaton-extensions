@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_webdav-delegates" targetNamespace="http://operaton.org/extensions/webdav/test">
+  <bpmn:process id="webdav-delegates" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="mkcol" name="mkcol" operaton:class="io.github.kthoms.operaton.connector.webdav.delegate.WebdavMkcolDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="path">${dir}/d</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">mk</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="put" name="put" operaton:class="io.github.kthoms.operaton.connector.webdav.delegate.WebdavPutDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="path">${dir}/d/${name}</operaton:inputParameter>
+          <operaton:inputParameter name="contentVariable">document</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="list" name="list" operaton:class="io.github.kthoms.operaton.connector.webdav.delegate.WebdavListDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="path">${dir}/d</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">listing</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="get" name="get" operaton:class="io.github.kthoms.operaton.connector.webdav.delegate.WebdavGetDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="path">${dir}/d/${name}</operaton:inputParameter>
+          <operaton:inputParameter name="targetVariable">fetched</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="copy" name="copy" operaton:class="io.github.kthoms.operaton.connector.webdav.delegate.WebdavCopyDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="source">${dir}/d/${name}</operaton:inputParameter>
+          <operaton:inputParameter name="target">${dir}/d/copy.csv</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">cp</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="move" name="move" operaton:class="io.github.kthoms.operaton.connector.webdav.delegate.WebdavMoveDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="source">${dir}/d/${name}</operaton:inputParameter>
+          <operaton:inputParameter name="target">${dir}/d/moved.csv</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">mv</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="delete" name="delete" operaton:class="io.github.kthoms.operaton.connector.webdav.delegate.WebdavDeleteDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="path">${dir}/d/moved.csv</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">del</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="mkcol"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="mkcol" targetRef="put"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="put" targetRef="list"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="list" targetRef="get"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="get" targetRef="copy"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="copy" targetRef="move"/>
+    <bpmn:sequenceFlow id="f6" sourceRef="move" targetRef="delete"/>
+    <bpmn:sequenceFlow id="f7" sourceRef="delete" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

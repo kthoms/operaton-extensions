@@ -1,0 +1,12 @@
+{
+  "mappings": [
+    {
+      "request": { "method": "GET", "url": "/calendars/team.ics" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "text/calendar; charset=utf-8" },
+        "bodyFileName": "team.ics"
+      }
+    }
+  ]
+}

@@ -26,6 +26,19 @@ Goal over time: "Is there an extension for …?" is answered with yes.
      released extension that is neither listed, excepted nor outside the claim is proposed as bridge work (extend
      `cibseven-bridge`'s verification, or an `except` line with a reason), never dropped. A newer released version of
      a listed artifact (Maven Central metadata of its groupId:artifactId) is proposed for re-verification.
+   - **Keep the Camunda 7 bridge's list true:** list the repositories of github.com/camunda-community-hub
+     (`gh repo list camunda-community-hub --limit 1000 --json name,isArchived,pushedAt`; the Hub holds several hundred
+     repositories, so the limit must not cut the list) that have a Camunda 7 release in 2025 or later (a release dated
+     2025-01-01 or later, read with `gh release list --repo camunda-community-hub/<repo>` or, for a repository without
+     GitHub releases, the `lastUpdated` of the artifact's Maven Central `maven-metadata.xml`; the Maven artifact must
+     target Camunda 7: groupIds
+     `org.camunda.bpm.extension`, `org.camunda.community*` or `io.holunda.*`, read from the release's POM on Maven
+     Central; Camunda 8 artifacts are outside the claim). Compare their released artifacts with
+     `plugins/camunda-bridge/verified-extensions.txt` (its `except` lines and the "Outside the claim" blocks of the
+     README's Compatibility section count as covered). A repository that is not covered is proposed as bridge work
+     (extend `camunda-bridge`'s verification, or an `except` line with a reason), never dropped; the claim stays
+     "Verified with the listed Camunda 7 Community Hub extensions", never "all". A newer released version of a listed
+     artifact (Maven Central metadata of its groupId:artifactId) is proposed for re-verification.
 3. **Judge each candidate:** demand, fit for a BPMN engine (server-side, transactional or
    async), self-contained (one module, few dependencies), testable (embedded engine,
    Testcontainers), example feasible, license (port vs. fresh).

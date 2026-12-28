@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/test">
+  <process id="put-events-connector" isExecutable="true" operaton:historyTimeToLive="1">
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="call"/>
+    <serviceTask id="call" name="Call EventBridge">
+      <extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>eventbridge-put-events</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="eventBus">${eventBus}</operaton:inputParameter>
+            <operaton:inputParameter name="source">${source}</operaton:inputParameter>
+            <operaton:inputParameter name="detailType">${detailType}</operaton:inputParameter>
+            <operaton:inputParameter name="detail">${detail}</operaton:inputParameter>
+            <operaton:inputParameter name="resources">${resources}</operaton:inputParameter>
+            <operaton:inputParameter name="time">${time}</operaton:inputParameter>
+            <operaton:inputParameter name="events">${events}</operaton:inputParameter>
+            <operaton:inputParameter name="deliveryMode">${deliveryMode}</operaton:inputParameter>
+            <operaton:inputParameter name="entryFailure">${entryFailure}</operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f2" sourceRef="call" targetRef="end"/>
+    <endEvent id="end"/>
+  </process>
+</definitions>

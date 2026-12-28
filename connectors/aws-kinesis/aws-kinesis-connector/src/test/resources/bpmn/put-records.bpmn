@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/test">
+  <process id="put-records" isExecutable="true" operaton:historyTimeToLive="1">
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="put"/>
+    <serviceTask id="put" name="Put">
+      <extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="connection">aws</operaton:inputParameter>
+            <operaton:inputParameter name="stream">${stream}</operaton:inputParameter>
+            <operaton:inputParameter name="records">${records}</operaton:inputParameter>
+            <operaton:inputParameter name="partitionKey">${execution.getVariable('partition')}</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>kinesis-put-records</operaton:connectorId>
+        </operaton:connector>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f2" sourceRef="put" targetRef="end"/>
+
+    <endEvent id="end"/>
+  </process>
+</definitions>
