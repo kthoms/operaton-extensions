@@ -50,6 +50,16 @@ updates:
       # a new Jackson minor follows the supported Operaton matrix deliberately.
       - dependency-name: "com.fasterxml.jackson:jackson-bom"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # A module that pins jackson-databind/jackson-core directly via its own `jackson.version`
+      # property (bypassing the bom import above) hits the same engine-Scala-module ceiling: the
+      # cassandra connector's test scope boots a real engine whose DMN/FEEL module requires a
+      # databind minor the connector's own property can drift past (PRs #469/#470/#474/#475 failed
+      # this way, bumping 2.22.1 to 2.23.1 against a jackson-module-scala needing <2.23.0). Same
+      # fix as jackson-bom: minor/major bumps of these two artifacts are deliberate, not automatic.
+      - dependency-name: "com.fasterxml.jackson.core:jackson-databind"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "com.fasterxml.jackson.core:jackson-core"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
       # The CIB seven bridge mirrors one CIB seven version (cibseven.version) and verifies named
       # extension versions: pinned facts, changed only by regenerating and re-verifying the bridge.
       - dependency-name: "org.cibseven.*"
@@ -252,6 +262,13 @@ updates:
         update-types: ["version-update:semver-major"]
       # a new Operaton minor is a deliberate change on main, never on a patch line
       - dependency-name: "org.operaton.bpm:*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # Same reasoning as the main branch's maven block above: a module that pins
+      # jackson-databind/jackson-core directly via its own `jackson.version` property can drift
+      # past the databind minor the engine's DMN/FEEL Scala module accepts.
+      - dependency-name: "com.fasterxml.jackson.core:jackson-databind"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "com.fasterxml.jackson.core:jackson-core"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
       # The CIB seven bridge mirrors one CIB seven version (cibseven.version) and verifies named
       # extension versions: pinned facts, changed only by regenerating and re-verifying the bridge.
