@@ -12,7 +12,7 @@ import java.io.Serializable;
 import org.finos.fluxnova.bpm.engine.query.QueryProperty;
 
 /**
- * One ordering of a query: the property, its direction and an optional relation (as in Fluxnova 7). Relation conditions
+ * One ordering of a query: the property, its direction and an optional relation (as in Fluxnova). Relation conditions
  * are not backed: {@code hasRelationConditions}, {@code getRelationConditionsString} and {@code isContainedProperty}
  * throw {@code NotImplemented}.
  */

@@ -23,7 +23,7 @@ import org.junit.runner.notification.Failure;
 import org.operaton.bpm.engine.ProcessEngine;
 
 /**
- * Fluxnova 7's JUnit 4 {@code ProcessEngineRule} over an Operaton engine, run by JUnit 4's own runner on fixture
+ * Fluxnova's JUnit 4 {@code ProcessEngineRule} over an Operaton engine, run by JUnit 4's own runner on fixture
  * classes: it deploys the {@code @Deployment} of the test method or class, deletes it after the test and resets the
  * clock.
  */

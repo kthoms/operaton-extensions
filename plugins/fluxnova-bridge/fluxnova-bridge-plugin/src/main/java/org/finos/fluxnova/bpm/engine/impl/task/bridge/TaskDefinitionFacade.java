@@ -21,8 +21,8 @@ import org.finos.fluxnova.bpm.engine.delegate.TaskListener;
 import org.finos.fluxnova.bpm.engine.impl.task.TaskDefinition;
 
 /**
- * The Fluxnova 7 view of an Operaton task definition, as a parse or transform listener reaches it through a user or
- * human task's behaviour: its task listeners, added (a Fluxnova 7 listener is reverse-adapted), read as a live view of
+ * The Fluxnova view of an Operaton task definition, as a parse or transform listener reaches it through a user or
+ * human task's behaviour: its task listeners, added (a Fluxnova listener is reverse-adapted), read as a live view of
  * the Operaton map (each event's list a live view too) and replaced. Every other member is inherited and throws
  * {@code NotImplemented}.
  */
@@ -91,7 +91,7 @@ public final class TaskDefinitionFacade extends TaskDefinition
     }
 
     /**
-     * The Operaton list behind a view, or a new Operaton list with the listeners of a Fluxnova 7 list (each one
+     * The Operaton list behind a view, or a new Operaton list with the listeners of a Fluxnova list (each one
      * reverse-adapted, a facade unwrapped to its Operaton listener).
      */
     private static List<org.operaton.bpm.engine.delegate.TaskListener> operatonList(List<TaskListener> foreign) {

@@ -111,11 +111,16 @@ class NoJavaxServletOrTransactionReferenceTest {
         assertThat(found).isEmpty();
     }
 
+    /**
+     * Every artifact in the list was actually built — not just one of them (an artifact's output directory is
+     * checked, not its {@code org/finos/fluxnova} subpath: {@code fluxnova-bridge-plugin-connect} has no classes of
+     * its own in that package, so requiring the subpath would fail it unconditionally).
+     */
     private static boolean scanned(List<String> artifacts) {
         return artifacts.stream()
-                .flatMap(artifact -> Stream.of("classes", "test-classes")
-                        .map(outputDir -> Path.of("..", artifact, "target", outputDir, "org", "finos", "fluxnova")))
-                .anyMatch(Files::isDirectory);
+                .allMatch(artifact -> Stream.of("classes", "test-classes")
+                        .map(outputDir -> Path.of("..", artifact, "target", outputDir))
+                        .anyMatch(Files::isDirectory));
     }
 
     private static void scan(Path root, String label, List<String> found) {

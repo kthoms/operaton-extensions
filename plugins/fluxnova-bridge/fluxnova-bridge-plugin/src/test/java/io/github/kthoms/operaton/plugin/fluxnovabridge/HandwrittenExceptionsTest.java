@@ -136,7 +136,7 @@ class HandwrittenExceptionsTest {
         assertThat(state.apply(back)).isEqualTo(state.apply(operaton));
     }
 
-    /** A Fluxnova 7 AuthenticationException, from each constructor, reaches Operaton with class and message verbatim. */
+    /** A Fluxnova AuthenticationException, from each constructor, reaches Operaton with class and message verbatim. */
     @Test
     void foreignAuthenticationExceptionsTranslateVerbatim() {
         for (org.finos.fluxnova.bpm.engine.AuthenticationException foreign : List.of(

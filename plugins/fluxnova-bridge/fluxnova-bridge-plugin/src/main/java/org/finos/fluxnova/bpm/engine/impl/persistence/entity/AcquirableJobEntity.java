@@ -31,7 +31,7 @@ public class AcquirableJobEntity implements DbEntity {
     protected String rootProcessInstanceId;
 
     /**
-     * The constructor of the bridge facade's superclass chain ({@code JobEntityFacade}, the Fluxnova 7 view of an
+     * The constructor of the bridge facade's superclass chain ({@code JobEntityFacade}, the Fluxnova view of an
      * Operaton job): the fields stay unset, the facade overrides every member it backs.
      */
     protected AcquirableJobEntity(FacadeConstruction facadeConstruction) {

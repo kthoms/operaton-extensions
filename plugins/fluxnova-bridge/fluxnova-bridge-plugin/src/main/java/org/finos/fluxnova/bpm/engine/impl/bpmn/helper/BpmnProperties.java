@@ -32,7 +32,7 @@ public class BpmnProperties {
 
     /**
      * The compensation boundary event of a compensation handler: the key of Operaton's property of that name, so a
-     * Fluxnova 7 listener reads it from the activity facade's {@code getProperty(name)}.
+     * Fluxnova listener reads it from the activity facade's {@code getProperty(name)}.
      */
     public static final PropertyKey<ActivityImpl> COMPENSATION_BOUNDARY_EVENT = new PropertyKey<>(
             org.operaton.bpm.engine.impl.bpmn.helper.BpmnProperties.COMPENSATION_BOUNDARY_EVENT.name());

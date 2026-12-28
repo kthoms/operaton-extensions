@@ -29,7 +29,7 @@ import org.operaton.spin.plugin.variable.SpinValues;
  */
 class ValuesTransientTest {
 
-    /** One value of every Fluxnova 7 value type (the untyped value and Spin objects included), each with both flags. */
+    /** One value of every Fluxnova value type (the untyped value and Spin objects included), each with both flags. */
     static Stream<Arguments> foreignValues() {
         List<Arguments> rows = new ArrayList<>();
         for (boolean isTransient : new boolean[] {true, false}) {
@@ -90,7 +90,7 @@ class ValuesTransientTest {
         }
     }
 
-    /** Operaton's Spin values (no Fluxnova 7 counterpart in the engine API) keep the flag too. */
+    /** Operaton's Spin values (no Fluxnova counterpart in the engine API) keep the flag too. */
     @Test
     void operatonSpinValuesKeepTheTransientFlag() {
         for (boolean isTransient : new boolean[] {true, false}) {

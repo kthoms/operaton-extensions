@@ -68,7 +68,7 @@ class ParseObjectFacadesTest {
 
     /**
      * Every facade is a final adapter with value semantics over its Operaton object, and declares every member of
-     * each mapped Fluxnova 7 interface it implements (other than the engine's callbacks): such a member is never left
+     * each mapped Fluxnova interface it implements (other than the engine's callbacks): such a member is never left
      * to a skeleton superclass, where it would throw {@code NotImplemented}.
      */
     @Test
@@ -269,7 +269,7 @@ class ParseObjectFacadesTest {
         assertThat(element.elements().get(0)).isSameAs(element.elements().get(0));
         assertThatThrownBy(element::getLine)
                 .isInstanceOf(UnsupportedOperationException.class)
-                .hasMessage("not implemented in the Fluxnova 7 bridge: Element#getLine");
+                .hasMessage("not implemented in the Fluxnova bridge: Element#getLine");
     }
 
     /**
@@ -338,7 +338,7 @@ class ParseObjectFacadesTest {
     }
 
     /**
-     * The composite facade's list is a snapshot that shows the bridge plugin as its Fluxnova 7 plugins, and additions
+     * The composite facade's list is a snapshot that shows the bridge plugin as its Fluxnova plugins, and additions
      * write through to the Operaton composite; the bridge plugin's own facade refuses additions.
      */
     @Test
@@ -377,7 +377,7 @@ class ParseObjectFacadesTest {
         org.finos.fluxnova.bpm.engine.impl.cfg.CompositeProcessEnginePlugin bridgeFacade =
                 Bridge.toForeign(bridge, org.finos.fluxnova.bpm.engine.impl.cfg.CompositeProcessEnginePlugin.class);
         assertThat(bridgeFacade.getPlugins()).containsExactly(foreign);
-        String refusal = "the Fluxnova 7 plugins of the bridge are configured on the bridge plugin"
+        String refusal = "the Fluxnova plugins of the bridge are configured on the bridge plugin"
                 + " (FluxnovaBridgePlugin.setForeignPlugins, or as beans with the starter), not added to it through"
                 + " the engine's plugin list";
         assertThatThrownBy(() -> bridgeFacade.addProcessEnginePlugins(List.of(added)))

@@ -21,7 +21,7 @@ public class StandaloneProcessEngineConfiguration extends ProcessEngineConfigura
         super(facadeConstruction, host);
     }
 
-    /** Fluxnova 7 only (3.0.0+), absent from Camunda 7.24; no verified family references either. */
+    /** Fluxnova only (3.0.0+), absent from Camunda 7.24; no verified family references either. */
     protected java.util.Collection<? extends org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor>
             getDefaultCommandInterceptorsTxRequired() {
         throw NotImplemented.of(StandaloneProcessEngineConfiguration.class, "getDefaultCommandInterceptorsTxRequired");

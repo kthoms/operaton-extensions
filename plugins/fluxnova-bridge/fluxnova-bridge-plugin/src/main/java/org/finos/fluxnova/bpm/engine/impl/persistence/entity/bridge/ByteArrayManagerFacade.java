@@ -16,7 +16,7 @@ import org.finos.fluxnova.bpm.engine.impl.persistence.entity.ByteArrayEntity;
 import org.finos.fluxnova.bpm.engine.impl.persistence.entity.ByteArrayManager;
 
 /**
- * The Fluxnova 7 view of Operaton's byte array manager ({@code CommandContext.getByteArrayManager()}). Backed:
+ * The Fluxnova view of Operaton's byte array manager ({@code CommandContext.getByteArrayManager()}). Backed:
  * {@code insert} and {@code insertByteArray} (what a custom batch handler stores its items with) and
  * {@code deleteByteArrayById}; every other member is inherited and throws {@code NotImplemented}.
  */

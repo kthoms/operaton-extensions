@@ -21,8 +21,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Bean;
 
 /**
- * The starter on a real Spring Boot application with Operaton's starter: a Fluxnova 7 plugin both listed on the
- * application's bridge plugin and defined as a bean runs once per engine, and the Fluxnova 7 views of the engine and its
+ * The starter on a real Spring Boot application with Operaton's starter: a Fluxnova plugin both listed on the
+ * application's bridge plugin and defined as a bean runs once per engine, and the Fluxnova views of the engine and its
  * services are beans.
  */
 @SpringBootTest(
@@ -34,7 +34,7 @@ import org.springframework.context.annotation.Bean;
         })
 class StarterTest {
 
-    /** A Fluxnova 7 plugin that counts its {@code preInit} calls. */
+    /** A Fluxnova plugin that counts its {@code preInit} calls. */
     static final class CountingPlugin extends org.finos.fluxnova.bpm.engine.impl.cfg.AbstractProcessEnginePlugin {
         final AtomicInteger preInits = new AtomicInteger();
 

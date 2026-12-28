@@ -13,7 +13,7 @@ import org.operaton.bpm.engine.impl.bpmn.parser.FieldDeclaration;
 import org.operaton.bpm.engine.impl.util.ClassDelegateUtil;
 
 /**
- * {@code camunda:class} on an execution listener naming a Fluxnova 7 {@code ExecutionListener} or {@code JavaDelegate}:
+ * {@code camunda:class} on an execution listener naming a Fluxnova {@code ExecutionListener} or {@code JavaDelegate}:
  * Operaton's listener with only the instance hook replaced (a {@code JavaDelegate} runs as Operaton runs one there).
  */
 public class BridgeClassDelegateExecutionListener extends ClassDelegateExecutionListener {
@@ -33,7 +33,7 @@ public class BridgeClassDelegateExecutionListener extends ClassDelegateExecution
         if (converted instanceof JavaDelegate javaDelegate) {
             return new ServiceTaskJavaDelegateActivityBehavior(javaDelegate);
         }
-        throw new IllegalStateException("Fluxnova 7 bridge: " + className + " was swapped in as a Fluxnova 7"
+        throw new IllegalStateException("Fluxnova bridge: " + className + " was swapped in as a Fluxnova"
                 + " ExecutionListener or JavaDelegate at deployment, but its instance "
                 + instance.getClass().getName()
                 + " is neither");

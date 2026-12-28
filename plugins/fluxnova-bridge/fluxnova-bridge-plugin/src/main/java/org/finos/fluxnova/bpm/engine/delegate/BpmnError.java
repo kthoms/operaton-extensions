@@ -13,7 +13,7 @@ import org.operaton.bpm.engine.impl.util.EnsureUtil;
 
 /**
  * Special exception that can be used to throw a BPMN Error from a JavaDelegate or expression. Hand-written: the
- * constructors validate the error code and message like Fluxnova 7's (Operaton's {@link EnsureUtil}, failures as the
+ * constructors validate the error code and message like Fluxnova's (Operaton's {@link EnsureUtil}, failures as the
  * foreign exception), and {@link #getMessage()} returns the error message alone.
  */
 public class BpmnError extends ProcessEngineException {

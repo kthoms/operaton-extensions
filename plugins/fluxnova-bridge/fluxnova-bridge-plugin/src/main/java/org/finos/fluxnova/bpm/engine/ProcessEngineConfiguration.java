@@ -771,7 +771,7 @@ public abstract class ProcessEngineConfiguration {
     }
 
     /**
-     * Fluxnova 7 only (3.0.0+), absent from Camunda 7.24; no verified family references these (ProcessEngine's
+     * Fluxnova only (3.0.0+), absent from Camunda 7.24; no verified family references these (ProcessEngine's
      * matching getDisplayName/getGroup/getGroupDisplayName are NotImplemented-backed on ProcessEngineImpl too).
      */
     protected String processEngineDisplayName;

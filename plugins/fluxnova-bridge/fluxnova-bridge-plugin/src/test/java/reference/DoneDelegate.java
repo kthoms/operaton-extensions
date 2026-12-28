@@ -7,7 +7,7 @@ package reference;
 import org.finos.fluxnova.bpm.engine.delegate.DelegateExecution;
 import org.finos.fluxnova.bpm.engine.delegate.JavaDelegate;
 
-/** A Fluxnova 7 delegate that does one observable thing: it sets {@code done} to {@code true}. */
+/** A Fluxnova delegate that does one observable thing: it sets {@code done} to {@code true}. */
 public class DoneDelegate implements JavaDelegate {
 
     @Override

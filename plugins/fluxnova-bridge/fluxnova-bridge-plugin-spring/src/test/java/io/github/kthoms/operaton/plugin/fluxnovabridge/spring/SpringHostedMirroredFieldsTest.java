@@ -22,8 +22,8 @@ import org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy;
 
 /**
  * The mirrored protected fields on the hosted Spring configuration ({@code new SpringProcessEngineConfiguration()}):
- * what an extension sets through a Fluxnova 7 setter is what the getter returns before {@code init()} and after the
- * build, as in Fluxnova 7. The Spring data source is the one exception to identity: Camunda 7.24's Spring configuration
+ * what an extension sets through a Fluxnova setter is what the getter returns before {@code init()} and after the
+ * build, as in Fluxnova. The Spring data source is the one exception to identity: Camunda 7.24's Spring configuration
  * wraps it in a {@link TransactionAwareDataSourceProxy} on the setter and returns the proxy, and so does the bridge.
  */
 class SpringHostedMirroredFieldsTest {
@@ -208,12 +208,12 @@ class SpringHostedMirroredFieldsTest {
                         "processEnginePlugins",
                         "the very plugin " + plugin,
                         c -> c.getProcessEnginePlugins().add(plugin),
-                        // before init the list is the configuration's own, as in Fluxnova 7
+                        // before init the list is the configuration's own, as in Fluxnova
                         c -> c.getProcessEnginePlugins().stream()
                                 .filter(p -> p == plugin)
                                 .findFirst()
                                 .orElse(null),
-                        // after the build the Fluxnova 7 plugins run inside the bridge plugin, a composite of them
+                        // after the build the Fluxnova plugins run inside the bridge plugin, a composite of them
                         c -> c.getProcessEnginePlugins().stream()
                                 .filter(
                                         org.finos.fluxnova.bpm.engine.impl.cfg.CompositeProcessEnginePlugin.class
@@ -279,7 +279,7 @@ class SpringHostedMirroredFieldsTest {
         }
     }
 
-    /** A field Fluxnova 7 subclasses read directly, whose getter the bridge does not back. */
+    /** A field Fluxnova subclasses read directly, whose getter the bridge does not back. */
     private static Object field(Object configuration, String name) {
         for (Class<?> c = configuration.getClass(); c != null; c = c.getSuperclass()) {
             try {

@@ -21,11 +21,11 @@ import org.operaton.bpm.engine.impl.identity.ReadOnlyIdentityProvider;
 import org.operaton.bpm.engine.impl.interceptor.CommandContext;
 
 /**
- * A Fluxnova 7 read-only identity provider (one session of it) as Operaton's. The lookups ({@code findUserById},
- * {@code findGroupById}, {@code findTenantById}, {@code checkPassword}) call the Fluxnova 7 provider and convert the
+ * A Fluxnova read-only identity provider (one session of it) as Operaton's. The lookups ({@code findUserById},
+ * {@code findGroupById}, {@code findTenantById}, {@code checkPassword}) call the Fluxnova provider and convert the
  * result. The queries are Operaton queries ({@link BridgeUserQuery}, {@link BridgeGroupQuery},
  * {@link BridgeTenantQuery}): Operaton builds and runs them as it runs its own, and each run copies every criterion,
- * the paging and the orderings into a query of the Fluxnova 7 provider that serves the running command and runs that
+ * the paging and the orderings into a query of the Fluxnova provider that serves the running command and runs that
  * one. A query created outside a command (with Operaton's required-transaction executor, as Operaton's own provider
  * does) or inside one (without an executor) behaves alike.
  */
@@ -115,21 +115,21 @@ public final class IdentityProviderAdapter
         });
     }
 
-    /** The Fluxnova 7 provider serving the command: the one an {@link IdentityProviderAdapter} adapts. */
+    /** The Fluxnova provider serving the command: the one an {@link IdentityProviderAdapter} adapts. */
     static org.finos.fluxnova.bpm.engine.impl.identity.ReadOnlyIdentityProvider foreignProvider(
             CommandContext commandContext) {
         Objects.requireNonNull(commandContext, "a bridge identity query runs in a command: commandContext");
         ReadOnlyIdentityProvider provider = commandContext.getReadOnlyIdentityProvider();
         if (!(provider instanceof IdentityProviderAdapter adapter)) {
-            throw new IllegalStateException("Fluxnova 7 bridge: a query of the Fluxnova 7 identity provider runs in a"
+            throw new IllegalStateException("Fluxnova bridge: a query of the Fluxnova identity provider runs in a"
                     + " command whose read-only identity provider is "
                     + (provider == null ? "null" : provider.getClass().getName())
-                    + ", not the Fluxnova 7 provider that created it");
+                    + ", not the Fluxnova provider that created it");
         }
         return adapter.delegate;
     }
 
-    /** Calls the Fluxnova 7 provider; its engine exceptions reach Operaton as their Operaton counterparts. */
+    /** Calls the Fluxnova provider; its engine exceptions reach Operaton as their Operaton counterparts. */
     static <R> R foreign(Supplier<R> call) {
         try {
             return call.get();

@@ -16,9 +16,9 @@ import org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.finos.fluxnova.bpm.engine.impl.cmmn.transformer.CmmnTransformListener;
 
 /**
- * A Fluxnova 7 plugin that installs, before and after the engine's own, a no-op {@code AbstractBpmnParseListener}
+ * A Fluxnova plugin that installs, before and after the engine's own, a no-op {@code AbstractBpmnParseListener}
  * (as an extension that overrides nothing would) and a recording listener of each kind (the CMMN one before and after
- * the engine's own): a proxy of the Fluxnova 7 interface that records the name of every callback it receives and does
+ * the engine's own): a proxy of the Fluxnova interface that records the name of every callback it receives and does
  * nothing else. Each callback crosses the bridge with all its arguments converted.
  */
 public class CallbackRecordingPlugin extends AbstractProcessEnginePlugin {
@@ -98,7 +98,7 @@ public class CallbackRecordingPlugin extends AbstractProcessEnginePlugin {
         }
     }
 
-    /** Each Fluxnova 7 case plan model a transform callback received: its name, its id and its case's id. */
+    /** Each Fluxnova case plan model a transform callback received: its name, its id and its case's id. */
     public List<String> casePlanModels() {
         synchronized (casePlanModels) {
             return List.copyOf(casePlanModels);

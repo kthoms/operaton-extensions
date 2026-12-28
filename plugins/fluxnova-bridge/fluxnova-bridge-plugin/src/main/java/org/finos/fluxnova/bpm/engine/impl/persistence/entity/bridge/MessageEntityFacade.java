@@ -14,7 +14,7 @@ import java.util.Objects;
 import org.finos.fluxnova.bpm.engine.impl.persistence.entity.MessageEntity;
 
 /**
- * The Fluxnova 7 view of an Operaton message job (a batch job, the job a batch job declaration creates): the {@code Job} members and the job handler type and configuration, which a test library reads to find out what a job does. Every other member is inherited and throws {@code NotImplemented}.
+ * The Fluxnova view of an Operaton message job (a batch job, the job a batch job declaration creates): the {@code Job} members and the job handler type and configuration, which a test library reads to find out what a job does. Every other member is inherited and throws {@code NotImplemented}.
  */
 public final class MessageEntityFacade extends MessageEntity
         implements Adapter<org.operaton.bpm.engine.impl.persistence.entity.MessageEntity> {

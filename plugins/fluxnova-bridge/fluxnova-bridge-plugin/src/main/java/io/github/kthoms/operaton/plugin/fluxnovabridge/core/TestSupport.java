@@ -16,31 +16,31 @@ import org.operaton.bpm.engine.impl.test.TestHelper;
 import org.operaton.bpm.engine.impl.util.ClockUtil;
 
 /**
- * What Fluxnova 7's test API ({@code ProcessEngineExtension}; Fluxnova dropped the JUnit4 {@code ProcessEngineRule})
+ * What Fluxnova's test API ({@code ProcessEngineExtension}; Fluxnova dropped the JUnit4 {@code ProcessEngineRule})
  * does around a test, over an Operaton engine: look up or build the engine with the bridge plugin, deploy the
- * Fluxnova 7 {@code @Deployment} of the test, and clean up after it. Operaton's own test helper does the work; only
- * the Fluxnova 7 annotation, which it does not know, is read here.
+ * Fluxnova {@code @Deployment} of the test, and clean up after it. Operaton's own test helper does the work; only
+ * the Fluxnova annotation, which it does not know, is read here.
  */
 public final class TestSupport {
 
-    /** The configuration resource Fluxnova 7's test API loads by default. */
+    /** The configuration resource Fluxnova's test API loads by default. */
     public static final String DEFAULT_CONFIGURATION_RESOURCE = "fluxnova.cfg.xml";
 
     private TestSupport() {}
 
-    /** The bean a configuration resource declares the engine configuration as, as in Fluxnova 7 and Operaton. */
+    /** The bean a configuration resource declares the engine configuration as, as in Fluxnova and Operaton. */
     static final String CONFIGURATION_BEAN_NAME = "processEngineConfiguration";
 
     /**
      * The Operaton engine of a configuration resource, built once and then looked up by its name, with the bridge
      * plugin added to the configuration when it has none. The {@code processEngineConfiguration} bean of the resource
-     * is an Operaton engine configuration, or a Fluxnova 7 one the bridge hosts ({@code
+     * is an Operaton engine configuration, or a Fluxnova one the bridge hosts ({@code
      * org.finos.fluxnova.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration} or a subclass, as an extension's
      * {@code fluxnova.cfg.xml} names it): the engine is built from the Operaton configuration behind it, so an
      * {@code init()} the subclass overrides runs.
      *
      * @throws IllegalStateException when the engine of that name already exists without the bridge plugin, or the
-     *     bean is neither an Operaton nor a hosted Fluxnova 7 configuration
+     *     bean is neither an Operaton nor a hosted Fluxnova configuration
      */
     public static ProcessEngine engine(String configurationResource) {
         Objects.requireNonNull(configurationResource, "configurationResource");
@@ -52,13 +52,13 @@ public final class TestSupport {
 
     /**
      * What Operaton's {@code BeansConfigurationHelper} does (an XSD-validated Spring bean file, the beans available to
-     * expressions), without its cast to an Operaton configuration: a Fluxnova 7 configuration bean converts to the
+     * expressions), without its cast to an Operaton configuration: a Fluxnova configuration bean converts to the
      * Operaton configuration behind it.
      */
     private static ProcessEngineConfigurationImpl parseConfiguration(String configurationResource) {
         org.springframework.beans.factory.support.DefaultListableBeanFactory beanFactory =
                 new org.springframework.beans.factory.support.DefaultListableBeanFactory();
-        // an Operaton plugin listed in a Fluxnova 7 configuration's processEnginePlugins (typed as Fluxnova 7 plugins)
+        // an Operaton plugin listed in a Fluxnova configuration's processEnginePlugins (typed as Fluxnova plugins)
         // converts to its bridge facade, which the configuration hands to Operaton's plugin list; nothing else converts
         org.springframework.core.convert.support.GenericConversionService conversions =
                 new org.springframework.core.convert.support.GenericConversionService();
@@ -80,7 +80,7 @@ public final class TestSupport {
         } else {
             throw new IllegalStateException("the bean '" + CONFIGURATION_BEAN_NAME + "' of " + configurationResource
                     + " is a " + bean.getClass().getName()
-                    + ", neither an Operaton nor a Fluxnova 7 ProcessEngineConfigurationImpl");
+                    + ", neither an Operaton nor a Fluxnova ProcessEngineConfigurationImpl");
         }
         if (configuration.getBeans() == null) {
             configuration.setBeans(new org.operaton.bpm.engine.impl.cfg.SpringBeanFactoryProxyMap(beanFactory));
@@ -117,7 +117,7 @@ public final class TestSupport {
     }
 
     /**
-     * Deploys what the Fluxnova 7 {@code @Deployment} of a test names.
+     * Deploys what the Fluxnova {@code @Deployment} of a test names.
      *
      * @param methodAnnotation the annotation of the test method, or {@code null} when it has none (the annotation of
      *     the test class or a superclass is used then)
@@ -148,7 +148,7 @@ public final class TestSupport {
     }
 
     /**
-     * What Fluxnova 7's rule and extension do after a test: delete the test's deployments, assert (when asked) that the
+     * What Fluxnova's rule and extension do after a test: delete the test's deployments, assert (when asked) that the
      * database and caches are clean, and always reset the id generator and the clock, also when one of the first steps
      * fails. A failure of the cleanup propagates; when the reset fails too, it is added to it as suppressed.
      */
@@ -185,7 +185,7 @@ public final class TestSupport {
         }
     }
 
-    /** The Fluxnova 7 services and configuration of an engine, as the rule and the extension hold them. */
+    /** The Fluxnova services and configuration of an engine, as the rule and the extension hold them. */
     public record Services(
             org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl configuration,
             org.finos.fluxnova.bpm.engine.RepositoryService repository,
@@ -201,7 +201,7 @@ public final class TestSupport {
             org.finos.fluxnova.bpm.engine.ExternalTaskService externalTask,
             org.finos.fluxnova.bpm.engine.DecisionService decision) {}
 
-    /** The services of a Fluxnova 7 engine facade, with the configuration of the Operaton engine behind it. */
+    /** The services of a Fluxnova engine facade, with the configuration of the Operaton engine behind it. */
     public static Services services(org.finos.fluxnova.bpm.engine.ProcessEngine engine) {
         Objects.requireNonNull(engine, "engine");
         ProcessEngine operaton = Bridge.toOperaton(engine, ProcessEngine.class);

@@ -15,10 +15,10 @@ import org.finos.fluxnova.bpm.engine.impl.interceptor.CommandContext;
 import org.finos.fluxnova.bpm.engine.impl.interceptor.CommandExecutor;
 
 /**
- * Runs Fluxnova 7 commands on an Operaton command executor ({@code Bridge.toForeign(operatonExecutor,
- * CommandExecutor.class)}): each command runs as an Operaton command and gets the Fluxnova 7 view of Operaton's
+ * Runs Fluxnova commands on an Operaton command executor ({@code Bridge.toForeign(operatonExecutor,
+ * CommandExecutor.class)}): each command runs as an Operaton command and gets the Fluxnova view of Operaton's
  * command context; an exception the command throws reaches Operaton's interceptors (transaction rollback) as its
- * Operaton counterpart and the caller as the Fluxnova 7 exception again.
+ * Operaton counterpart and the caller as the Fluxnova exception again.
  */
 public final class CommandExecutorFacade
         implements CommandExecutor, Adapter<org.operaton.bpm.engine.impl.interceptor.CommandExecutor> {

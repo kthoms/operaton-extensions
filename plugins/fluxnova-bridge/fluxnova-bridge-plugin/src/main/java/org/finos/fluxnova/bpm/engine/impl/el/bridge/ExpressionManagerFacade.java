@@ -12,7 +12,7 @@ import java.lang.reflect.Method;
 import java.util.Objects;
 import org.finos.fluxnova.bpm.engine.impl.el.ExpressionManager;
 
-/** The Fluxnova 7 view of an Operaton expression manager: {@code addFunction} registers the function with Operaton's. */
+/** The Fluxnova view of an Operaton expression manager: {@code addFunction} registers the function with Operaton's. */
 public final class ExpressionManagerFacade
         implements ExpressionManager, Adapter<org.operaton.bpm.engine.impl.el.ExpressionManager> {
 

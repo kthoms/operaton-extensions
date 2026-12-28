@@ -31,12 +31,12 @@ import org.w3c.dom.Node;
 import org.xml.sax.SAXException;
 
 /**
- * Converts BPMN, CMMN and DMN model instances between Fluxnova 7's model API ({@code fluxnova-*-model}, on the class
+ * Converts BPMN, CMMN and DMN model instances between Fluxnova's model API ({@code fluxnova-*-model}, on the class
  * path as released) and Operaton's, as an XML round trip: the model is written by one side and read by the other.
  *
- * <p>Towards Fluxnova 7, Operaton's extension namespaces ({@code http://operaton.org/schema/1.0/bpmn}, {@code /cmmn},
+ * <p>Towards Fluxnova, Operaton's extension namespaces ({@code http://operaton.org/schema/1.0/bpmn}, {@code /cmmn},
  * {@code /dmn}, which Operaton writes for {@code operaton:} attributes and elements) are rewritten to the namespaces
- * Fluxnova 7 reads ({@code http://camunda.org/schema/1.0/...}, unchanged from Camunda 7.24: Fluxnova kept the BPMN,
+ * Fluxnova reads ({@code http://camunda.org/schema/1.0/...}, unchanged from Camunda 7.24: Fluxnova kept the BPMN,
  * CMMN and DMN extension namespaces for file compatibility even though its Java model API is renamed) on the parsed
  * document: element and attribute names and {@code xmlns} declarations, never text or other attribute values. Towards
  * Operaton nothing is rewritten: Operaton reads the Camunda namespaces as they are.
@@ -46,7 +46,7 @@ import org.xml.sax.SAXException;
  */
 public final class Models {
 
-    /** The Camunda namespace Fluxnova 7 reads for an Operaton one, {@code null} for any other namespace and for none. */
+    /** The Camunda namespace Fluxnova reads for an Operaton one, {@code null} for any other namespace and for none. */
     private static String fluxnovaFor(String namespace) {
         return namespace == null ? null : NAMESPACES.get(namespace);
     }
@@ -89,7 +89,7 @@ public final class Models {
                 stream(towardsFluxnova(org.operaton.bpm.model.bpmn.Bpmn.convertToString(model))));
     }
 
-    /** Converts a Fluxnova 7 BPMN model; {@code null} for {@code null}. */
+    /** Converts a Fluxnova BPMN model; {@code null} for {@code null}. */
     public static org.operaton.bpm.model.bpmn.BpmnModelInstance toOperaton(BpmnModelInstance model) {
         if (model == null) {
             return null;
@@ -106,7 +106,7 @@ public final class Models {
                 stream(towardsFluxnova(org.operaton.bpm.model.cmmn.Cmmn.convertToString(model))));
     }
 
-    /** Converts a Fluxnova 7 CMMN model; {@code null} for {@code null}. */
+    /** Converts a Fluxnova CMMN model; {@code null} for {@code null}. */
     public static org.operaton.bpm.model.cmmn.CmmnModelInstance toOperaton(CmmnModelInstance model) {
         if (model == null) {
             return null;
@@ -122,7 +122,7 @@ public final class Models {
         return Dmn.readModelFromStream(stream(towardsFluxnova(org.operaton.bpm.model.dmn.Dmn.convertToString(model))));
     }
 
-    /** Converts a Fluxnova 7 DMN model; {@code null} for {@code null}. */
+    /** Converts a Fluxnova DMN model; {@code null} for {@code null}. */
     public static org.operaton.bpm.model.dmn.DmnModelInstance toOperaton(DmnModelInstance model) {
         if (model == null) {
             return null;

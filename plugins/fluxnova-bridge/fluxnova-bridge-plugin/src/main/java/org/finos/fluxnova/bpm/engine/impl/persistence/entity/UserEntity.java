@@ -15,12 +15,12 @@ import org.finos.fluxnova.bpm.engine.identity.User;
 import org.finos.fluxnova.bpm.engine.impl.db.DbEntity;
 
 /**
- * Fluxnova 7's user entity, for an identity provider that builds its users ({@code new UserEntity()}): an instance holds
+ * Fluxnova's user entity, for an identity provider that builds its users ({@code new UserEntity()}): an instance holds
  * an Operaton user entity, which the bridge hands to Operaton for it. Backed: the constructors and the
  * {@link User} members (id, first and last name, email, password); every other member (password hashing, the
  * persistent state, revisions, lock attempts) throws {@code NotImplemented}.
  *
- * <p>The protected fields of Fluxnova 7's class are kept for signature compatibility only and stay unset: the state
+ * <p>The protected fields of Fluxnova's class are kept for signature compatibility only and stay unset: the state
  * lives in the Operaton delegate, and a subclass reads and writes it through the getters and setters, never the
  * fields.
  */

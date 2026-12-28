@@ -14,7 +14,7 @@ import java.util.Objects;
 import org.finos.fluxnova.bpm.engine.impl.persistence.entity.JobEntity;
 
 /**
- * The Fluxnova 7 view of an Operaton job (a message or ever-living job): the {@code Job} members and the job handler type and configuration, which a test library reads to find out what a job does. Every other member is inherited and throws {@code NotImplemented}.
+ * The Fluxnova view of an Operaton job (a message or ever-living job): the {@code Job} members and the job handler type and configuration, which a test library reads to find out what a job does. Every other member is inherited and throws {@code NotImplemented}.
  */
 public final class JobEntityFacade extends JobEntity
         implements Adapter<org.operaton.bpm.engine.impl.persistence.entity.JobEntity> {

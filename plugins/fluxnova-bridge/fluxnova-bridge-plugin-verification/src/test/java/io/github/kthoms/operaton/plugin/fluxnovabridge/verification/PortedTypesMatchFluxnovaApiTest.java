@@ -51,7 +51,7 @@ class PortedTypesMatchFluxnovaApiTest {
             "org.finos.fluxnova.bpm.engine.impl.persistence.entity.GroupEntity#unwrap()",
             "org.finos.fluxnova.bpm.engine.impl.persistence.entity.JobDefinitionEntity#unwrap()",
             "org.finos.fluxnova.bpm.engine.impl.persistence.entity.UserEntity#unwrap()",
-            // the Fluxnova 7 view of an Operaton configuration, and the Operaton configuration behind a Fluxnova 7 one
+            // the Fluxnova view of an Operaton configuration, and the Operaton configuration behind a Fluxnova one
             "org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#of("
                     + "org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl)",
             "org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#operatonOf("

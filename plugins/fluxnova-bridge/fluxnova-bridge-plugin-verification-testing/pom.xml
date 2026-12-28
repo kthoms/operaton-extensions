@@ -41,7 +41,9 @@
       <scope>provided</scope>
     </dependency>
     <!-- fluxnova-bpm-testing's transitive webapp/rest/Spring Boot starters must be excluded/replaced (the README
-         tells a real user the same exclusions; ReadmeClaimMatchesVerificationTest, Task 7, checks the match) -->
+         tells a real user the same exclusions; ReadmeClaimMatchesVerificationTest#fluxnovaBpmTestingExclusionsMatchTheReadme
+         parses this dependency's <exclusions> and the README's Exclusions table row for fluxnova-bpm-testing and
+         asserts they match) -->
     <dependency>
       <groupId>org.finos.fluxnova.bpm.test</groupId>
       <artifactId>fluxnova-bpm-testing</artifactId>

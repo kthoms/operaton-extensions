@@ -8,7 +8,7 @@ import org.operaton.connect.impl.AbstractConnectorRequest;
 import org.operaton.connect.spi.Connector;
 import org.operaton.connect.spi.ConnectorRequest;
 
-/** The parameters of one call of a Fluxnova 7 connector; they are validated by the Fluxnova 7 connector's own request. */
+/** The parameters of one call of a Fluxnova connector; they are validated by the Fluxnova connector's own request. */
 final class ForeignRequest extends AbstractConnectorRequest<ForeignResponse> {
 
     ForeignRequest(Connector<ConnectorRequest<ForeignResponse>> connector) {

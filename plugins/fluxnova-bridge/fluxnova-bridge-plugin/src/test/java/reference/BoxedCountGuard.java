@@ -6,7 +6,7 @@ package reference;
 
 import org.finos.fluxnova.bpm.engine.delegate.DelegateExecution;
 
-/** A method with a Fluxnova 7 parameter and a boxed one: {@code check(DelegateExecution, Integer)}. */
+/** A method with a Fluxnova parameter and a boxed one: {@code check(DelegateExecution, Integer)}. */
 public class BoxedCountGuard {
 
     public boolean check(DelegateExecution execution, Integer count) {

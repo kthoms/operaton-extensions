@@ -11,7 +11,7 @@ import java.util.Objects;
 import org.finos.fluxnova.bpm.engine.impl.batch.BatchEntity;
 
 /**
- * The Fluxnova 7 view of an Operaton batch (the batch the engine hands a batch handler's {@code createJobs}): the same object a {@code new BatchEntity()} of Fluxnova 7 code is, over the engine's batch. Backed: the members {@code BatchEntity} backs.
+ * The Fluxnova view of an Operaton batch (the batch the engine hands a batch handler's {@code createJobs}): the same object a {@code new BatchEntity()} of Fluxnova code is, over the engine's batch. Backed: the members {@code BatchEntity} backs.
  */
 public final class BatchEntityFacade extends BatchEntity {
 
@@ -19,7 +19,7 @@ public final class BatchEntityFacade extends BatchEntity {
         super(FacadeConstruction.INSTANCE, Objects.requireNonNull(delegate, "delegate"));
     }
 
-    /** Facades over the same Operaton object are equal; a plain Fluxnova-side object is equal only to itself, as in Fluxnova 7 (symmetric). */
+    /** Facades over the same Operaton object are equal; a plain Fluxnova-side object is equal only to itself, as in Fluxnova (symmetric). */
     @Override
     public boolean equals(Object other) {
         return other instanceof BatchEntityFacade that && unwrap().equals(that.unwrap());

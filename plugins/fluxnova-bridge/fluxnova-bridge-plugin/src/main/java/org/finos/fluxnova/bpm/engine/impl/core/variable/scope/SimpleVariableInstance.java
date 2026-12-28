@@ -17,7 +17,7 @@ public class SimpleVariableInstance implements CoreVariableInstance {
 
     protected TypedValue value;
 
-    /** Fluxnova 7 only (3.0.0+), absent from Camunda 7.24; no verified family references it (bridge-name-map.txt). */
+    /** Fluxnova only (3.0.0+), absent from Camunda 7.24; no verified family references it (bridge-name-map.txt). */
     protected boolean restricted;
 
     public SimpleVariableInstance(String name, TypedValue value) {
@@ -50,7 +50,7 @@ public class SimpleVariableInstance implements CoreVariableInstance {
         this.value = Objects.requireNonNull(value, "value");
     }
 
-    /** Fluxnova 7 only (3.0.0+), absent from Camunda 7.24; no verified family references it. */
+    /** Fluxnova only (3.0.0+), absent from Camunda 7.24; no verified family references it. */
     protected void applyRestricted(TypedValue value) {
         throw NotImplemented.of(SimpleVariableInstance.class, "applyRestricted");
     }

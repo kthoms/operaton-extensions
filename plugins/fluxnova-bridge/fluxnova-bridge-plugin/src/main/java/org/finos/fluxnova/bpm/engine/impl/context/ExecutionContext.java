@@ -10,7 +10,7 @@ import io.github.kthoms.operaton.plugin.fluxnovabridge.core.NotImplemented;
 import org.finos.fluxnova.bpm.engine.impl.persistence.entity.ExecutionEntity;
 import org.finos.fluxnova.bpm.engine.impl.persistence.entity.ProcessDefinitionEntity;
 
-/** The execution context of a BPMN execution, holding the execution as in Fluxnova 7. */
+/** The execution context of a BPMN execution, holding the execution as in Fluxnova. */
 public class ExecutionContext extends CoreExecutionContext<ExecutionEntity> {
     public ExecutionContext(ExecutionEntity execution) {
         super(execution);
@@ -20,7 +20,7 @@ public class ExecutionContext extends CoreExecutionContext<ExecutionEntity> {
         throw NotImplemented.of(ExecutionContext.class, "getDeploymentId");
     }
 
-    /** Fluxnova 7 only (3.0.0+), absent from Camunda 7.24; no verified family references either. */
+    /** Fluxnova only (3.0.0+), absent from Camunda 7.24; no verified family references either. */
     public ExecutionEntity getProcessInstance() {
         throw NotImplemented.of(ExecutionContext.class, "getProcessInstance");
     }

@@ -220,7 +220,7 @@ class TypedValuesTest {
     @Test
     void spinJsonVariableCrossesBothWays() {
         org.operaton.bpm.engine.RuntimeService operaton = engine.getRuntimeService();
-        // a Fluxnova 7 Spin node set via the facade is Operaton's JSON value
+        // a Fluxnova Spin node set via the facade is Operaton's JSON value
         runtime.setVariable(processInstanceId, "spinForeign", org.finos.fluxnova.spin.Spin.JSON("{\"name\":\"Ada\"}"));
         org.operaton.bpm.engine.variable.value.TypedValue stored =
                 operaton.getVariableTyped(processInstanceId, "spinForeign", true);
@@ -231,7 +231,7 @@ class TypedValuesTest {
                         .stringValue())
                 .isEqualTo("Ada");
 
-        // an Operaton JSON value reads via the facade as a Fluxnova 7 Spin node, deserialized or not
+        // an Operaton JSON value reads via the facade as a Fluxnova Spin node, deserialized or not
         operaton.setVariable(
                 processInstanceId,
                 "spinOperaton",

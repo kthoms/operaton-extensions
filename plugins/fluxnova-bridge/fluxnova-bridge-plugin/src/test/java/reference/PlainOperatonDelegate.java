@@ -8,7 +8,7 @@ import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.Expression;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
 
-/** An Operaton delegate (no Fluxnova 7 type) that records its string and expression field injections. */
+/** An Operaton delegate (no Fluxnova type) that records its string and expression field injections. */
 public class PlainOperatonDelegate implements JavaDelegate {
 
     private Expression fixed;

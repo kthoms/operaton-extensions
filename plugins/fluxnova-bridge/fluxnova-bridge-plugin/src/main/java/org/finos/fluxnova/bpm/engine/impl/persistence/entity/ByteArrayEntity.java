@@ -49,7 +49,7 @@ public class ByteArrayEntity
         }
     }
 
-    /** The bridge facade's constructor ({@code ByteArrayEntityFacade}): the Fluxnova 7 view of an engine byte array. */
+    /** The bridge facade's constructor ({@code ByteArrayEntityFacade}): the Fluxnova view of an engine byte array. */
     protected ByteArrayEntity(
             FacadeConstruction facadeConstruction,
             org.operaton.bpm.engine.impl.persistence.entity.ByteArrayEntity delegate) {

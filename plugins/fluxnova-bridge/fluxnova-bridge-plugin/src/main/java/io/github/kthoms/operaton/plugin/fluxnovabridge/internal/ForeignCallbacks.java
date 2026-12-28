@@ -17,12 +17,12 @@ import org.operaton.bpm.engine.impl.util.ReflectUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Recognizes Fluxnova 7 callbacks (delegates, listeners, variable mappings) and converts them to Operaton's. */
+/** Recognizes Fluxnova callbacks (delegates, listeners, variable mappings) and converts them to Operaton's. */
 final class ForeignCallbacks {
 
     private static final Logger LOG = LoggerFactory.getLogger(ForeignCallbacks.class);
 
-    /** Where a callback is used, with the Fluxnova 7 types Operaton accepts there, in Operaton's order. */
+    /** Where a callback is used, with the Fluxnova types Operaton accepts there, in Operaton's order. */
     enum Kind {
         ACTIVITY_BEHAVIOR(org.finos.fluxnova.bpm.engine.delegate.JavaDelegate.class),
         EXECUTION_LISTENER(
@@ -39,7 +39,7 @@ final class ForeignCallbacks {
             this.foreignTypes = List.of(foreignTypes);
         }
 
-        /** Whether the class implements one of this kind's Fluxnova 7 types. */
+        /** Whether the class implements one of this kind's Fluxnova types. */
         boolean matches(Class<?> type) {
             for (Class<?> foreignType : foreignTypes) {
                 if (foreignType.isAssignableFrom(type)) {
@@ -53,12 +53,12 @@ final class ForeignCallbacks {
     private ForeignCallbacks() {}
 
     /**
-     * Whether {@code className} implements a Fluxnova 7 type of {@code kind}. The class is looked up with the class
+     * Whether {@code className} implements a Fluxnova type of {@code kind}. The class is looked up with the class
      * loaders the engine uses for delegate classes, in its order ({@code ReflectUtil.loadClass}: the configuration's
      * class loader, the thread context class loader, the engine's own), but without initializing it: deploying never
      * runs a delegate's static initializer, with or without the bridge. A class that cannot be found then is left to
      * Operaton (it fails or succeeds there exactly as without the bridge), logged at INFO naming the element. A class
-     * that is found but cannot be linked ({@link LinkageError}: a type it needs is missing, typically a Fluxnova 7 type
+     * that is found but cannot be linked ({@link LinkageError}: a type it needs is missing, typically a Fluxnova type
      * the bridge does not provide) fails the deployment with a {@link ProcessEngineException} naming the element, the
      * class and the missing type.
      *
@@ -80,7 +80,7 @@ final class ForeignCallbacks {
                     firstFailure = notHere;
                 }
             } catch (LinkageError linkage) {
-                // a later class loader may still link the class: fail only when none does. Only a missing Fluxnova 7
+                // a later class loader may still link the class: fail only when none does. Only a missing Fluxnova
                 // type is the bridge's to report; any other linkage error is left to Operaton, as without the bridge.
                 if (missingForeignType(linkage) != null) {
                     if (linkageFailure == null) {
@@ -94,20 +94,20 @@ final class ForeignCallbacks {
         if (linkageFailure != null) {
             String missing = missingForeignType(linkageFailure);
             throw new ProcessEngineException(
-                    "Fluxnova 7 bridge: class " + className + " of element " + elementId
+                    "Fluxnova bridge: class " + className + " of element " + elementId
                             + " cannot be linked at deployment, a type it needs is missing: " + missing
-                            + "; the Fluxnova 7 bridge does not provide it",
+                            + "; the Fluxnova bridge does not provide it",
                     linkageFailure);
         }
         LOG.info(
-                "Fluxnova 7 bridge: class {} of element {} cannot be loaded at deployment, left to Operaton: {}",
+                "Fluxnova bridge: class {} of element {} cannot be loaded at deployment, left to Operaton: {}",
                 className,
                 elementId,
                 firstFailure == null ? "no class loader available" : firstFailure.toString());
         return false;
     }
 
-    /** The Fluxnova 7 type a linkage error names as missing, or {@code null} when it names none. */
+    /** The Fluxnova type a linkage error names as missing, or {@code null} when it names none. */
     private static String missingForeignType(LinkageError linkage) {
         if (linkage instanceof NoClassDefFoundError && linkage.getMessage() != null) {
             String missing = linkage.getMessage().replace('/', '.');
@@ -135,7 +135,7 @@ final class ForeignCallbacks {
         return loaders;
     }
 
-    /** Whether the object implements any Fluxnova 7 interface or class (an {@code org.finos.fluxnova.} type). */
+    /** Whether the object implements any Fluxnova interface or class (an {@code org.finos.fluxnova.} type). */
     static boolean isForeign(Object value) {
         if (value == null) {
             return false;
@@ -158,8 +158,8 @@ final class ForeignCallbacks {
     }
 
     /**
-     * The field declarations as a Fluxnova 7 object takes them: an Operaton {@code Expression} value becomes its Fluxnova 7
-     * facade (the field or setter is typed with Fluxnova 7's {@code Expression}); other values stay.
+     * The field declarations as a Fluxnova object takes them: an Operaton {@code Expression} value becomes its Fluxnova
+     * facade (the field or setter is typed with Fluxnova's {@code Expression}); other values stay.
      */
     static List<FieldDeclaration> foreignFields(List<FieldDeclaration> fields) {
         if (fields == null) {
@@ -181,14 +181,14 @@ final class ForeignCallbacks {
 
     /**
      * Applies the field declarations to a delegate the way Operaton does ({@link ClassDelegateUtil}), converted to
-     * Fluxnova 7 expressions when the delegate is a Fluxnova 7 object.
+     * Fluxnova expressions when the delegate is a Fluxnova object.
      */
     static void applyFields(List<FieldDeclaration> fields, Object target) {
         ClassDelegateUtil.applyFieldDeclaration(isForeign(target) ? foreignFields(fields) : fields, target);
     }
 
     /**
-     * Converts a Fluxnova 7 callback of {@code kind} to the Operaton callback it stands for; any other value (an Operaton
+     * Converts a Fluxnova callback of {@code kind} to the Operaton callback it stands for; any other value (an Operaton
      * delegate, {@code null}, an object of the wrong type) is returned as it is, for Operaton's own rules to handle.
      */
     static Object toOperaton(Object value, Kind kind) {

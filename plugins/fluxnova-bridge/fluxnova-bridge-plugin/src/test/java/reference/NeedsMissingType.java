@@ -7,7 +7,7 @@ package reference;
 import org.finos.fluxnova.bpm.engine.delegate.DelegateExecution;
 import org.finos.fluxnova.bpm.engine.delegate.JavaDelegate;
 
-/** A Fluxnova 7 delegate whose supertype {@link MissingType} is absent at run time in the linking tests. */
+/** A Fluxnova delegate whose supertype {@link MissingType} is absent at run time in the linking tests. */
 public class NeedsMissingType implements JavaDelegate, MissingType {
 
     @Override

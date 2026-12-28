@@ -25,14 +25,14 @@ class NotYetMappedTest {
             assertThatThrownBy(() -> Bridge.toForeign(value, foreign))
                     .as(foreign.getName())
                     .isInstanceOf(UnsupportedOperationException.class)
-                    .hasMessageStartingWith("not implemented in the Fluxnova 7 bridge: ")
+                    .hasMessageStartingWith("not implemented in the Fluxnova bridge: ")
                     .hasMessageContaining("<conversion from ");
         }
     }
 
     /**
      * The class-level form of the shadowing rule, over the placeholders and the own-type-only entity facades: for every
-     * listed type, an Operaton object of it converts to each mapped Fluxnova 7 interface it implements (neither
+     * listed type, an Operaton object of it converts to each mapped Fluxnova interface it implements (neither
      * shadows that mapping), while a request for the listed type itself fails as not implemented (placeholder) or
      * gives the entity facade over the same object (own-type-only).
      */
@@ -55,7 +55,7 @@ class NotYetMappedTest {
                     counterpart =
                             Class.forName("org.finos.fluxnova" + type.getName().substring("org.operaton".length()));
                 } catch (ClassNotFoundException e) {
-                    continue; // no Fluxnova 7 counterpart: nothing to shadow
+                    continue; // no Fluxnova counterpart: nothing to shadow
                 }
                 if (!Bridge.isRegistered(counterpart) || narrow.contains(counterpart)) {
                     continue;
@@ -120,14 +120,14 @@ class NotYetMappedTest {
                 .isSameAs(facade);
         assertThatThrownBy(facade::getEventName)
                 .isInstanceOf(UnsupportedOperationException.class)
-                .hasMessage("not implemented in the Fluxnova 7 bridge: EventSubscriptionEntity#getEventName");
+                .hasMessage("not implemented in the Fluxnova bridge: EventSubscriptionEntity#getEventName");
     }
 
     /**
      * A request for {@code Object} (an untyped slot, such as the arguments of {@code handleEvent}) of an Operaton
      * execution entity gets the own-type-only {@code ExecutionEntityFacade}: the interface mappings of
      * {@code DelegateExecution} and {@code ProcessInstance} both apply and neither is more specific, so without it the
-     * conversion fails as ambiguous. The facade is a Fluxnova 7 {@code ExecutionEntity} as the bridge declares it (also a
+     * conversion fails as ambiguous. The facade is a Fluxnova {@code ExecutionEntity} as the bridge declares it (also a
      * {@code DelegateExecution}, as in CIB seven 2.2 and Camunda 7.24: the bridge's skeleton had dropped the
      * supertypes), backs the {@code DelegateExecution} members and the engine services through the wrapped execution,
      * and fails loudly on every other member.
@@ -150,7 +150,7 @@ class NotYetMappedTest {
                         ((org.finos.fluxnova.bpm.engine.impl.persistence.entity.ExecutionEntity) untyped)
                                 ::getSuperExecutionId)
                 .isInstanceOf(UnsupportedOperationException.class)
-                .hasMessage("not implemented in the Fluxnova 7 bridge: ExecutionEntity#getSuperExecutionId");
+                .hasMessage("not implemented in the Fluxnova bridge: ExecutionEntity#getSuperExecutionId");
     }
 
     /**

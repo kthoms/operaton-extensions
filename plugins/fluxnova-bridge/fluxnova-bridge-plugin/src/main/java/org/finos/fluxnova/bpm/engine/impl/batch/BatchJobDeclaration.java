@@ -16,10 +16,10 @@ import org.finos.fluxnova.bpm.engine.impl.persistence.entity.ExecutionEntity;
 import org.finos.fluxnova.bpm.engine.impl.persistence.entity.MessageEntity;
 
 /**
- * The batch job declaration a Fluxnova 7 batch handler creates ({@code new BatchJobDeclaration(type)}) and hands to the
+ * The batch job declaration a Fluxnova batch handler creates ({@code new BatchJobDeclaration(type)}) and hands to the
  * engine through {@code getJobDeclaration()}: it holds Operaton's declaration of the same type, creates the job
  * instance with it and converts to it when the engine asks. Backed: the constructor, and {@code createJobInstance} (in {@code JobDeclaration}, which converts to this declaration's Operaton object); every
- * other member throws {@code NotImplemented}. Because Operaton's declaration creates the job, the hooks Fluxnova 7's
+ * other member throws {@code NotImplemented}. Because Operaton's declaration creates the job, the hooks Fluxnova's
  * {@code createJobInstance} calls on {@code this} ({@code CREATE_JOB_INSTANCE_HOOKS}) never run: a subclass that
  * overrides one fails at construction, naming the hook and the subclass, instead of having its override skipped.
  */

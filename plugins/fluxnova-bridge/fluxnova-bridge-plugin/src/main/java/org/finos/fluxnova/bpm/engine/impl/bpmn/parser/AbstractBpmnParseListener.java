@@ -16,17 +16,17 @@ import org.finos.fluxnova.bpm.engine.impl.util.xml.Element;
 import org.finos.fluxnova.bpm.engine.impl.variable.VariableDeclaration;
 
 /**
- * Fluxnova 7's adapter base class for parse listeners: every callback does nothing, so a subclass overrides only the
- * callbacks it needs (as in Fluxnova 7).
+ * Fluxnova's adapter base class for parse listeners: every callback does nothing, so a subclass overrides only the
+ * callbacks it needs (as in Fluxnova).
  */
 public class AbstractBpmnParseListener implements BpmnParseListener {
     public AbstractBpmnParseListener() {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseBoundaryConditionalEventDefinition(
             Element element, boolean interrupting, ActivityImpl conditionalActivity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseBoundaryErrorEventDefinition(
@@ -34,159 +34,159 @@ public class AbstractBpmnParseListener implements BpmnParseListener {
             boolean interrupting,
             ActivityImpl activity,
             ActivityImpl nestedErrorEventActivity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseBoundaryEscalationEventDefinition(
             Element escalationEventDefinition, boolean interrupting, ActivityImpl boundaryEventActivity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseBoundaryEvent(Element boundaryEventElement, ScopeImpl scopeElement, ActivityImpl nestedActivity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseBoundaryMessageEventDefinition(
             Element element, boolean interrupting, ActivityImpl messageActivity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseBoundarySignalEventDefinition(
             Element signalEventDefinition, boolean interrupting, ActivityImpl signalActivity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseBoundaryTimerEventDefinition(
             Element timerEventDefinition, boolean interrupting, ActivityImpl timerActivity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseBusinessRuleTask(Element businessRuleTaskElement, ScopeImpl scope, ActivityImpl activity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseCallActivity(Element callActivityElement, ScopeImpl scope, ActivityImpl activity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseCompensateEventDefinition(Element compensateEventDefinition, ActivityImpl compensationActivity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseConditionalStartEventForEventSubprocess(
             Element element, ActivityImpl conditionalActivity, boolean interrupting) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseEndEvent(Element endEventElement, ScopeImpl scope, ActivityImpl activity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseEventBasedGateway(Element eventBasedGwElement, ScopeImpl scope, ActivityImpl activity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseExclusiveGateway(Element exclusiveGwElement, ScopeImpl scope, ActivityImpl activity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseInclusiveGateway(Element inclusiveGwElement, ScopeImpl scope, ActivityImpl activity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseIntermediateCatchEvent(Element intermediateEventElement, ScopeImpl scope, ActivityImpl activity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseIntermediateConditionalEventDefinition(
             Element conditionalEventDefinition, ActivityImpl conditionalActivity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseIntermediateMessageCatchEventDefinition(
             Element messageEventDefinition, ActivityImpl nestedActivity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseIntermediateSignalCatchEventDefinition(
             Element signalEventDefinition, ActivityImpl signalActivity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseIntermediateThrowEvent(Element intermediateEventElement, ScopeImpl scope, ActivityImpl activity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseIntermediateTimerEventDefinition(Element timerEventDefinition, ActivityImpl timerActivity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseIoMapping(Element extensionElements, ActivityImpl activity, IoMapping inputOutput) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseManualTask(Element manualTaskElement, ScopeImpl scope, ActivityImpl activity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseMultiInstanceLoopCharacteristics(
             Element activityElement, Element multiInstanceLoopCharacteristicsElement, ActivityImpl activity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseParallelGateway(Element parallelGwElement, ScopeImpl scope, ActivityImpl activity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseProcess(Element processElement, ProcessDefinitionEntity processDefinition) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseProperty(Element propertyElement, VariableDeclaration variableDeclaration, ActivityImpl activity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseReceiveTask(Element receiveTaskElement, ScopeImpl scope, ActivityImpl activity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseRootElement(Element rootElement, List<ProcessDefinitionEntity> processDefinitions) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseScriptTask(Element scriptTaskElement, ScopeImpl scope, ActivityImpl activity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseSendTask(Element sendTaskElement, ScopeImpl scope, ActivityImpl activity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseSequenceFlow(Element sequenceFlowElement, ScopeImpl scopeElement, TransitionImpl transition) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseServiceTask(Element serviceTaskElement, ScopeImpl scope, ActivityImpl activity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseStartEvent(Element startEventElement, ScopeImpl scope, ActivityImpl startEventActivity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseSubProcess(Element subProcessElement, ScopeImpl scope, ActivityImpl activity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseTask(Element taskElement, ScopeImpl scope, ActivityImpl activity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseTransaction(Element transactionElement, ScopeImpl scope, ActivityImpl activity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 
     public void parseUserTask(Element userTaskElement, ScopeImpl scope, ActivityImpl activity) {
-        // Fluxnova 7 default: nothing to do
+        // Fluxnova default: nothing to do
     }
 }

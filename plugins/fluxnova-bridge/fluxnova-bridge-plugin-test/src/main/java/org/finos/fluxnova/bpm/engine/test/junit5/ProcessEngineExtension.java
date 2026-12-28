@@ -43,11 +43,11 @@ import org.junit.jupiter.api.extension.TestInstancePostProcessor;
 import org.junit.jupiter.api.extension.TestWatcher;
 
 /**
- * Fluxnova 7's JUnit 5 extension for process tests, over an Operaton engine: it looks up or builds the engine (an
+ * Fluxnova's JUnit 5 extension for process tests, over an Operaton engine: it looks up or builds the engine (an
  * Operaton engine configuration in {@code fluxnova.cfg.xml}, or the engine given to {@link #useProcessEngine}, the bridge
  * plugin added when missing), injects it into {@code ProcessEngine} fields and parameters, deploys the
  * {@link org.finos.fluxnova.bpm.engine.test.Deployment} of the test, and deletes it and resets the clock after it. The
- * services are the Fluxnova 7 ones: facades over the Operaton engine's.
+ * services are the Fluxnova ones: facades over the Operaton engine's.
  *
  * <p>Not backed: {@code RequiredHistoryLevel} and {@code RequiredDatabase} (the annotations do not exist in the
  * bridge).

@@ -20,8 +20,8 @@ import org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEnginePlugin;
 
 /**
- * The Fluxnova 7 view of the bridge plugin in the engine's plugin list ({@code getProcessEnginePlugins()} of the
- * Fluxnova 7 configuration): a composite of the Fluxnova 7 plugins the bridge runs, as Fluxnova 7 code that looks for its
+ * The Fluxnova view of the bridge plugin in the engine's plugin list ({@code getProcessEnginePlugins()} of the
+ * Fluxnova configuration): a composite of the Fluxnova plugins the bridge runs, as Fluxnova code that looks for its
  * own plugin in the engine's plugins expects (the reactor's {@code FluxnovaReactor.eventBus(engine)} searches the
  * plugins and the plugins of each {@code CompositeProcessEnginePlugin}). The plugins are read-only here: they are
  * configured on the bridge plugin ({@code FluxnovaBridgePlugin#setForeignPlugins}, or as beans with the starter).
@@ -39,7 +39,7 @@ public final class BridgePluginFacade extends CompositeProcessEnginePlugin imple
         return delegate;
     }
 
-    /** The Fluxnova 7 plugins the bridge runs, in their order (unmodifiable). */
+    /** The Fluxnova plugins the bridge runs, in their order (unmodifiable). */
     @Override
     public List<ProcessEnginePlugin> getPlugins() {
         return Collections.unmodifiableList(delegate.getForeignPlugins());
@@ -57,7 +57,7 @@ public final class BridgePluginFacade extends CompositeProcessEnginePlugin imple
     }
 
     private static UnsupportedOperationException readOnly() {
-        return new UnsupportedOperationException("the Fluxnova 7 plugins of the bridge are configured on the bridge"
+        return new UnsupportedOperationException("the Fluxnova plugins of the bridge are configured on the bridge"
                 + " plugin (FluxnovaBridgePlugin.setForeignPlugins, or as beans with the starter), not added to it"
                 + " through the engine's plugin list");
     }

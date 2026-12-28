@@ -6,7 +6,7 @@ package reference;
 
 import org.finos.fluxnova.bpm.engine.delegate.DelegateExecution;
 
-/** A method with a Fluxnova 7 parameter and a primitive one: {@code check(DelegateExecution, int)}. */
+/** A method with a Fluxnova parameter and a primitive one: {@code check(DelegateExecution, int)}. */
 public class CountGuard {
 
     public boolean check(DelegateExecution execution, int count) {

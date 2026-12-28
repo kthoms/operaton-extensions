@@ -65,7 +65,7 @@ public class ProcessDefinitionEntity extends ProcessDefinitionImpl implements Pr
     protected String versionTag;
 
     /**
-     * The constructor of the bridge facade ({@code ProcessDefinitionEntityFacade}, the Fluxnova 7 view of an
+     * The constructor of the bridge facade ({@code ProcessDefinitionEntityFacade}, the Fluxnova view of an
      * Operaton process definition): the fields stay unset, the facade overrides every member it backs.
      */
     protected ProcessDefinitionEntity(FacadeConstruction facadeConstruction) {

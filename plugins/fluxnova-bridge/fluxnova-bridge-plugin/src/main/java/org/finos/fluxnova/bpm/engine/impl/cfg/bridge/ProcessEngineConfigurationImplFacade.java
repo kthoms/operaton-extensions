@@ -27,20 +27,20 @@ import org.finos.fluxnova.bpm.engine.impl.interceptor.CommandExecutor;
 import org.finos.fluxnova.bpm.engine.impl.interceptor.SessionFactory;
 
 /**
- * The Fluxnova 7 configuration over an Operaton configuration ({@link ProcessEngineConfigurationImpl#of}).
+ * The Fluxnova configuration over an Operaton configuration ({@link ProcessEngineConfigurationImpl#of}).
  *
  * <p>Backed members: admin users and groups, the custom pre/post BPMN parse listeners, the custom pre/post CMMN
  * transform listeners, the custom event handlers and {@code getEventHandler}, the plugins, the engine name,
  * {@code isAuthorizationEnabled}, the CMMN and metrics flags, the data source, the history level and the expression
- * manager, {@code setIdentityProviderSessionFactory} (the Fluxnova 7 identity provider becomes
+ * manager, {@code setIdentityProviderSessionFactory} (the Fluxnova identity provider becomes
  * Operaton's read-only identity provider: {@link IdentityProviderSessionFactory}) and
  * {@code getCommandExecutorTxRequired} (the bridge's {@code CommandExecutorFacade}).
  * Every other member is inherited and throws {@code NotImplemented}.
  *
- * <p>List getters return {@code null} while Operaton's list is unset (as Fluxnova 7 does before {@code init}), and
- * otherwise a live view of Operaton's list: reads convert each element to its Fluxnova 7 facade (a reverse adapter
- * unwraps to the Fluxnova 7 object it adapts), writes convert to Operaton. A list given to a setter is installed as a
- * live view, so elements the caller adds to it afterwards still reach Operaton, as with Fluxnova 7's own list field.
+ * <p>List getters return {@code null} while Operaton's list is unset (as Fluxnova does before {@code init}), and
+ * otherwise a live view of Operaton's list: reads convert each element to its Fluxnova facade (a reverse adapter
+ * unwraps to the Fluxnova object it adapts), writes convert to Operaton. A list given to a setter is installed as a
+ * live view, so elements the caller adds to it afterwards still reach Operaton, as with Fluxnova's own list field.
  */
 public final class ProcessEngineConfigurationImplFacade extends ProcessEngineConfigurationImpl
         implements Adapter<org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl> {
@@ -407,21 +407,21 @@ public final class ProcessEngineConfigurationImplFacade extends ProcessEngineCon
         return "ProcessEngineConfigurationImpl[" + delegate + "]";
     }
 
-    /** A Fluxnova 7 view of an Operaton list, {@code null} for {@code null}; the list a setter installed comes back. */
+    /** A Fluxnova view of an Operaton list, {@code null} for {@code null}; the list a setter installed comes back. */
     @SuppressWarnings("unchecked")
     private static <F, O> List<F> foreignView(List<O> operaton, Class<F> foreignType, Class<O> operatonType) {
         if (operaton == null) {
             return null;
         }
         if (operaton instanceof ConvertingList<?, ?> installed) {
-            // installed by a setter of this facade: a view over the Fluxnova 7 caller's own list
+            // installed by a setter of this facade: a view over the Fluxnova caller's own list
             return (List<F>) installed.backing();
         }
         return new ConvertingList<>(
                 operaton, o -> Bridge.toForeign(o, foreignType), f -> Bridge.toOperaton(f, operatonType));
     }
 
-    /** An Operaton view of a Fluxnova 7 list, {@code null} for {@code null}; a list a getter handed out comes back. */
+    /** An Operaton view of a Fluxnova list, {@code null} for {@code null}; a list a getter handed out comes back. */
     @SuppressWarnings("unchecked")
     private static <F, O> List<O> operatonView(List<F> foreign, Class<F> foreignType, Class<O> operatonType) {
         if (foreign == null) {
@@ -435,7 +435,7 @@ public final class ProcessEngineConfigurationImplFacade extends ProcessEngineCon
                 foreign, f -> Bridge.toOperaton(f, operatonType), o -> Bridge.toForeign(o, foreignType));
     }
 
-    /** Fluxnova 7 only (3.0.0+), absent from Camunda 7.24; no verified family references either. */
+    /** Fluxnova only (3.0.0+), absent from Camunda 7.24; no verified family references either. */
     @Override
     protected List<org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor>
             getDefaultCommandInterceptorsTxRequired() {

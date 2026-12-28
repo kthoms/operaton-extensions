@@ -18,7 +18,7 @@ import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
 import org.slf4j.LoggerFactory;
 
-/** Deployment-time class lookup of Fluxnova 7 delegates: a missing class is left to Operaton, a missing type fails. */
+/** Deployment-time class lookup of Fluxnova delegates: a missing class is left to Operaton, a missing type fails. */
 class ForeignCallbacksTest {
 
     /** Serves {@code reference.NeedsMissingType} itself and hides {@code reference.MissingType}. */
@@ -96,7 +96,7 @@ class ForeignCallbacksTest {
                 .extracting(ILoggingEvent::getLevel, ILoggingEvent::getFormattedMessage)
                 .contains(org.assertj.core.groups.Tuple.tuple(
                         Level.INFO,
-                        "Fluxnova 7 bridge: class reference.DoesNotExist of element work cannot be loaded at deployment,"
+                        "Fluxnova bridge: class reference.DoesNotExist of element work cannot be loaded at deployment,"
                                 + " left to Operaton: java.lang.ClassNotFoundException: reference.DoesNotExist"));
     }
 

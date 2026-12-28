@@ -22,10 +22,10 @@ import org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEnginePlugin;
 
 /**
- * The Fluxnova 7 view of an Operaton {@code CompositeProcessEnginePlugin} in the engine's plugin list (Operaton's Spring
+ * The Fluxnova view of an Operaton {@code CompositeProcessEnginePlugin} in the engine's plugin list (Operaton's Spring
  * Boot starter runs the plugin beans, the bridge plugin among them, as one composite): its plugins, with the bridge
- * plugin's Fluxnova 7 plugins in its place, so Fluxnova 7 code that searches the engine's plugins and the plugins of
- * each composite for its own (the reactor's {@code FluxnovaReactor.eventBus(engine)}) finds it, as in a Fluxnova 7
+ * plugin's Fluxnova plugins in its place, so Fluxnova code that searches the engine's plugins and the plugins of
+ * each composite for its own (the reactor's {@code FluxnovaReactor.eventBus(engine)}) finds it, as in a Fluxnova
  * Spring Boot application. Adding a plugin adds it to the Operaton composite.
  */
 public final class CompositeProcessEnginePluginFacade extends CompositeProcessEnginePlugin
@@ -43,8 +43,8 @@ public final class CompositeProcessEnginePluginFacade extends CompositeProcessEn
     }
 
     /**
-     * The plugins, unmodifiable, each converted, with the bridge plugin replaced by its Fluxnova 7 plugins: the list
-     * Fluxnova 7 code would see if those plugins were beans of a Fluxnova 7 Spring Boot application, which runs its plugin
+     * The plugins, unmodifiable, each converted, with the bridge plugin replaced by its Fluxnova plugins: the list
+     * Fluxnova code would see if those plugins were beans of a Fluxnova Spring Boot application, which runs its plugin
      * beans as one composite. A snapshot of the Operaton composite's list at the call; plugins are added with
      * {@link #addProcessEnginePlugins}.
      */

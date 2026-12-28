@@ -10,7 +10,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 
 /**
- * Deploys the given classpath resources before a test and deletes the deployment after it, as Fluxnova 7's test API
+ * Deploys the given classpath resources before a test and deletes the deployment after it, as Fluxnova's test API
  * declares it (Fluxnova dropped the JUnit4 {@code ProcessEngineRule}; only {@code ProcessEngineExtension} of the
  * bridge reads it). It is read from the test method (or the test class, up its superclasses) and deployed to the
  * Operaton engine. Without resources the deployment is

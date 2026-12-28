@@ -15,8 +15,8 @@ import org.operaton.bpm.engine.delegate.VariableScope;
 import org.operaton.bpm.engine.variable.VariableMap;
 
 /**
- * An Operaton call-activity variable mapping over a Fluxnova 7 one. The sub-process variables are an in/out parameter:
- * the Fluxnova 7 mapping fills a Fluxnova 7 copy (variable maps convert by value), which is written back into Operaton's
+ * An Operaton call-activity variable mapping over a Fluxnova one. The sub-process variables are an in/out parameter:
+ * the Fluxnova mapping fills a Fluxnova copy (variable maps convert by value), which is written back into Operaton's
  * map afterwards, entries removed by the mapping included.
  */
 final class DelegateVariableMappingAdapter

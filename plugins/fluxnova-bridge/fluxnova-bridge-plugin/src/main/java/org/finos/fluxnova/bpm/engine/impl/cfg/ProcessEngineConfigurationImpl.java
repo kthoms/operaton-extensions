@@ -105,7 +105,7 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
 
     protected static final String POSTGRES_DB_PRODUCT_NAME = "PostgreSQL";
 
-    protected static final String PRODUCT_NAME = "Fluxnova 7";
+    protected static final String PRODUCT_NAME = "Fluxnova";
 
     protected List<String> adminGroups;
 
@@ -418,8 +418,8 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
     }
 
     /**
-     * The Operaton configuration this Fluxnova 7 configuration configures: the host of a hosted configuration (a
-     * Fluxnova 7 configuration class an extension instantiates, {@link ConfigurationHost}) or the configuration a view
+     * The Operaton configuration this Fluxnova configuration configures: the host of a hosted configuration (a
+     * Fluxnova configuration class an extension instantiates, {@link ConfigurationHost}) or the configuration a view
      * stands for; {@code null} for the bridge facade of the core (which overrides every member it backs).
      */
     private final org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl bridgeTarget;
@@ -466,18 +466,18 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
             BRIDGE_BASELINES = new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
-     * {@code false} until {@code init()} starts: before, the protected fields are the state, as in Fluxnova 7 (a
+     * {@code false} until {@code init()} starts: before, the protected fields are the state, as in Fluxnova (a
      * subclass may write them directly); from then on, Operaton's configuration is.
      */
     private boolean bridgeLive;
 
     /**
-     * The constructor of a hosted configuration ({@code StandaloneInMemProcessEngineConfiguration()}, Fluxnova 7's
+     * The constructor of a hosted configuration ({@code StandaloneInMemProcessEngineConfiguration()}, Fluxnova's
      * {@code SpringProcessEngineConfiguration()}): {@code host} is the Operaton configuration the engine is built from,
      * bound here to this object. The mirrored members are the admin users and groups, the custom pre and post BPMN
      * parse listeners and CMMN transform listeners, the custom event handlers, the engine name, the JDBC URL, the
      * schema update, the job executor activation, the history (name and level), the history time to live enforcement, the
-     * authorization flag, the CMMN and metrics flags, the data source and the expression manager ({@link #BRIDGE_MIRRORED_FIELDS}); the process engine plugins are backed too: Fluxnova 7
+     * authorization flag, the CMMN and metrics flags, the data source and the expression manager ({@link #BRIDGE_MIRRORED_FIELDS}); the process engine plugins are backed too: Fluxnova
      * plugins go to the host's {@code FluxnovaBridgePlugin}, Operaton ones to the host's plugin list. A write to any
      * other protected field fails in {@code init()}. A setter of a mirrored member writes both its protected field and
      * the host. The protected fields start with the
@@ -497,7 +497,7 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
             this.bridgeHost = configurationHost;
             configurationHost.bindForeign(this);
         } else {
-            // a view of a configuration the bridge does not build (the facade of a subclass, such as Fluxnova 7's
+            // a view of a configuration the bridge does not build (the facade of a subclass, such as Fluxnova's
             // SpringProcessEngineConfiguration over Operaton's): live from the start, init() and
             // buildProcessEngine() are not the view's to call
             this.bridgeHost = null;
@@ -508,17 +508,17 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
         } catch (RuntimeException bridgeError) {
             throw Exceptions.toForeign(bridgeError);
         }
-        // as in Fluxnova 7, a configuration starts with an empty plugin list of its own; the view shows the host's
+        // as in Fluxnova, a configuration starts with an empty plugin list of its own; the view shows the host's
         processEnginePlugins =
                 bridgeHost != null ? new java.util.ArrayList<>() : bridgeView().getProcessEnginePlugins();
     }
 
     /**
-     * The Operaton configuration of a Fluxnova 7 configuration: the host of a hosted configuration, the delegate of
+     * The Operaton configuration of a Fluxnova configuration: the host of a hosted configuration, the delegate of
      * the bridge facade.
      *
      * @return {@code null} for {@code null}
-     * @throws IllegalStateException for any other Fluxnova 7 configuration (one no Operaton configuration stands
+     * @throws IllegalStateException for any other Fluxnova configuration (one no Operaton configuration stands
      *     behind)
      */
     public static org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl operatonOf(
@@ -530,7 +530,7 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
             return facade.unwrap();
         }
         if (configuration.bridgeTarget == null) {
-            throw new IllegalStateException("no Operaton configuration behind the Fluxnova 7 configuration "
+            throw new IllegalStateException("no Operaton configuration behind the Fluxnova configuration "
                     + configuration.getClass().getName());
         }
         return configuration.bridgeTarget;
@@ -606,12 +606,12 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
     }
 
     /**
-     * Puts plugins onto the host: Operaton plugins (and bridge facades of them) into its plugin list, Fluxnova 7 plugins
+     * Puts plugins onto the host: Operaton plugins (and bridge facades of them) into its plugin list, Fluxnova plugins
      * into its {@code FluxnovaBridgePlugin} (added when it has none), each once.
      */
     private void bridgeApplyPlugins(List<?> plugins) {
         if (plugins == null) {
-            return; // nothing configured: the host keeps its own list, as Fluxnova 7 keeps none
+            return; // nothing configured: the host keeps its own list, as Fluxnova keeps none
         }
         List<org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin> operatonPlugins =
                 bridgeTarget.getProcessEnginePlugins();
@@ -729,7 +729,7 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
     }
 
     /**
-     * Fluxnova 7 returns the very object an extension set (a history level, an expression manager); the host holds the
+     * Fluxnova returns the very object an extension set (a history level, an expression manager); the host holds the
      * Operaton counterpart, so the view hands out a facade. When the object the extension set stands for the same
      * Operaton object as the live value, it is the one to return.
      */
@@ -745,8 +745,8 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
     }
 
     /**
-     * The Fluxnova 7 view of an Operaton configuration: the bridge facade, the same instance for the same configuration
-     * while it is held (cached by {@link Bridge}). It backs the members Fluxnova 7 extensions use (admin users and
+     * The Fluxnova view of an Operaton configuration: the bridge facade, the same instance for the same configuration
+     * while it is held (cached by {@link Bridge}). It backs the members Fluxnova extensions use (admin users and
      * groups, the custom parse and transform listeners, event handlers, the plugins, the engine name, authorization,
      * the identity provider session factory, the required-transaction command executor); every other member throws
      * {@link NotImplemented}.
@@ -2581,7 +2581,7 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
         if (bridgeTarget == null) {
             throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "setProcessEnginePlugins");
         }
-        // Fluxnova 7 plugins go to the bridge plugin, Operaton ones (as a fluxnova.cfg.xml may list them) to the host;
+        // Fluxnova plugins go to the bridge plugin, Operaton ones (as a fluxnova.cfg.xml may list them) to the host;
         // before init they are kept in the field, which init() applies
         this.processEnginePlugins = processEnginePlugins;
         if (bridgeLive) {
@@ -2828,7 +2828,7 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
     }
 
     /**
-     * Fluxnova 7 only (3.0.0+), absent from Camunda 7.24; no verified family references any of these
+     * Fluxnova only (3.0.0+), absent from Camunda 7.24; no verified family references any of these
      * (ProcessEngineConfigurationImpl's remaining closure-required members: the generator requires every
      * member whose signature uses only already-known types, whether or not any verified family calls it).
      */
@@ -3075,7 +3075,7 @@ public abstract class ProcessEngineConfigurationImpl extends ProcessEngineConfig
         throw NotImplemented.of(ProcessEngineConfigurationImpl.class, "getCustomRejectedJobsHandler");
     }
 
-    /** Fluxnova 7 only (3.0.0+), absent from Camunda 7.24; implemented by {@code StandaloneProcessEngineConfiguration}. */
+    /** Fluxnova only (3.0.0+), absent from Camunda 7.24; implemented by {@code StandaloneProcessEngineConfiguration}. */
     protected abstract java.util.Collection<? extends org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor>
             getDefaultCommandInterceptorsTxRequired();
 

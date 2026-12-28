@@ -16,7 +16,7 @@ import org.finos.fluxnova.bpm.engine.delegate.DelegateListener;
 import org.finos.fluxnova.bpm.engine.impl.pvm.process.TransitionImpl;
 
 /**
- * The Fluxnova 7 view of an Operaton sequence flow, as a parse listener receives it: adding a listener (a Fluxnova 7
+ * The Fluxnova view of an Operaton sequence flow, as a parse listener receives it: adding a listener (a Fluxnova
  * listener is reverse-adapted onto the Operaton transition). Every other member is inherited and throws
  * {@code NotImplemented}.
  */

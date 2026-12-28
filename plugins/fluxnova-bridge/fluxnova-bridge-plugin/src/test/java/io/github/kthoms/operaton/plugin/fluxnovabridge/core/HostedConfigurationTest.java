@@ -17,14 +17,14 @@ import org.finos.fluxnova.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfig
 import org.junit.jupiter.api.Test;
 
 /**
- * The hosted Fluxnova 7 configuration ({@code StandaloneInMemProcessEngineConfiguration} over Operaton's): which
+ * The hosted Fluxnova configuration ({@code StandaloneInMemProcessEngineConfiguration} over Operaton's): which
  * protected fields a subclass may write (the mirrored ones, the plugin list), that a write to any other fails loudly,
  * and how exceptions of a subclass's {@code init()} cross to each caller.
  */
 class HostedConfigurationTest {
 
     private static final String UNBACKED_MAIL_SERVER_HOST =
-            "not implemented in the Fluxnova 7 bridge: ProcessEngineConfiguration#mailServerHost";
+            "not implemented in the Fluxnova bridge: ProcessEngineConfiguration#mailServerHost";
 
     @Test
     void anUnbackedFieldWrittenBeforeSuperInitFails() {
@@ -385,7 +385,7 @@ class HostedConfigurationTest {
 
     /**
      * Class guard for the identity of a mirrored field: what an extension sets before the build is what the getter
-     * returns before {@code init()} and after the build (Fluxnova 7 stores the object it is given). One row per entry of
+     * returns before {@code init()} and after the build (Fluxnova stores the object it is given). One row per entry of
      * {@code BRIDGE_MIRRORED_FIELDS}; a fresh mirrored field without a row fails
      * {@link #everyMirroredFieldHasAnIdentityRow}. The hosted Spring configuration has the same table in the Spring
      * module ({@code SpringHostedMirroredFieldsTest}), for the setters it overrides.
@@ -519,7 +519,7 @@ class HostedConfigurationTest {
                         "processEnginePlugins",
                         plugin,
                         c -> c.getProcessEnginePlugins().add(plugin),
-                        // the Fluxnova 7 plugins run inside the bridge plugin, which Fluxnova 7 code sees as a
+                        // the Fluxnova plugins run inside the bridge plugin, which Fluxnova code sees as a
                         // composite
                         // of them: the plugin is reached through it, as the very object that was added
                         c -> c.getProcessEnginePlugins().stream()
@@ -531,7 +531,7 @@ class HostedConfigurationTest {
                                 .filter(p -> p == plugin)
                                 .findFirst()
                                 .orElse(null),
-                        // before init the list is the configuration's own, holding the plugin itself, as in Fluxnova 7
+                        // before init the list is the configuration's own, holding the plugin itself, as in Fluxnova
                         c -> c.getProcessEnginePlugins().stream()
                                 .filter(p -> p == plugin)
                                 .findFirst()
@@ -565,7 +565,7 @@ class HostedConfigurationTest {
         configuration.setJdbcUrl("jdbc:h2:mem:cb-identity-" + rows.size() + ";DB_CLOSE_DELAY=1000");
         rows.forEach(row -> row.set.accept(configuration));
 
-        // before init() the getters read the protected fields, as in Fluxnova 7
+        // before init() the getters read the protected fields, as in Fluxnova
         assertIdentity(configuration, rows, row -> row.getBeforeInit, "before init()");
         ProcessEngine engine = configuration.buildProcessEngine();
         try {
@@ -588,7 +588,7 @@ class HostedConfigurationTest {
                 try {
                     actual = getter.apply(row).apply(configuration);
                 } catch (UnsupportedOperationException unbackedGetter) {
-                    // a field Fluxnova 7 subclasses read directly: the protected field is the member
+                    // a field Fluxnova subclasses read directly: the protected field is the member
                     actual = protectedField(configuration, row.field);
                 }
                 if (row.expected instanceof Boolean) {
@@ -729,7 +729,7 @@ class HostedConfigurationTest {
     @Test
     void anExceptionOfARegisteredClassCrossesByCopyWithTheOriginalAsRootCause() {
         // an exception of exactly a registered class is copied on each crossing (Exceptions keeps no wrapper record for
-        // it): the foreign caller gets a Fluxnova 7 ProcessEngineException of the same message over the original
+        // it): the foreign caller gets a Fluxnova ProcessEngineException of the same message over the original
         org.finos.fluxnova.bpm.engine.ProcessEngineException failure =
                 new org.finos.fluxnova.bpm.engine.ProcessEngineException("subclass init failed");
 
@@ -762,7 +762,7 @@ class HostedConfigurationTest {
                 name);
     }
 
-    /** A Fluxnova 7 engine exception of a class the bridge has no mapping of its own for. */
+    /** A Fluxnova engine exception of a class the bridge has no mapping of its own for. */
     static final class SubclassFailure extends org.finos.fluxnova.bpm.engine.ProcessEngineException {
         SubclassFailure(String message) {
             super(message);
@@ -798,7 +798,7 @@ class HostedConfigurationTest {
         assertThat(operaton.calls).containsExactly("preInit", "postInit", "postProcessEngineBuild");
     }
 
-    /** A Fluxnova 7 plugin recording its calls; public for fluxnova.cfg.xml. */
+    /** A Fluxnova plugin recording its calls; public for fluxnova.cfg.xml. */
     public static class ForeignRecordingPlugin extends AbstractProcessEnginePlugin {
 
         final List<String> calls = new ArrayList<>();

@@ -18,8 +18,8 @@ import org.finos.fluxnova.bpm.engine.impl.pvm.process.ActivityImpl;
 import org.finos.fluxnova.bpm.engine.impl.pvm.process.ProcessDefinitionImpl;
 
 /**
- * The Fluxnova 7 view of an Operaton activity, as a parse listener receives it: its id, behaviour, process definition and
- * properties, its children, and making it asynchronous before or after, and adding a listener (a Fluxnova 7 listener is reverse-adapted onto the Operaton activity). Every other
+ * The Fluxnova view of an Operaton activity, as a parse listener receives it: its id, behaviour, process definition and
+ * properties, its children, and making it asynchronous before or after, and adding a listener (a Fluxnova listener is reverse-adapted onto the Operaton activity). Every other
  * member is inherited and throws {@code NotImplemented}.
  */
 @SuppressWarnings({"unchecked", "rawtypes"})

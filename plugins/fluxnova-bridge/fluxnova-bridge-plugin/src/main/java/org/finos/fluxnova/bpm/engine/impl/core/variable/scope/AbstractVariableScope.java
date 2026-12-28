@@ -24,10 +24,10 @@ import org.finos.fluxnova.bpm.engine.variable.value.TypedValue;
 import org.finos.fluxnova.bpm.impl.juel.jakarta.el.ELContext;
 
 /**
- * A scope of variables held in memory, as the Fluxnova 7 class is the base of the engine's executions and tasks: the
+ * A scope of variables held in memory, as the Fluxnova class is the base of the engine's executions and tasks: the
  * subclass supplies the store, the instance factory, the lifecycle listeners and the parent scope; this class does the
  * lookups through the parent chain, the typed reads, the writes and the lifecycle callbacks. It is the base of the
- * fakes of the Fluxnova 7 mockito extension, which need no engine.
+ * fakes of the Fluxnova mockito extension, which need no engine.
  *
  * <p>The {@code skipJavaSerializationFormatCheck} parameters are accepted and have no effect here: that check belongs to
  * the engine's variable instances, and the variable instances of a scope in memory serialize nothing.
@@ -338,7 +338,7 @@ public abstract class AbstractVariableScope implements Serializable, VariableSco
         setVariable(variableName, value, false);
     }
 
-    /** Fluxnova 7 only (3.0.0+), absent from Camunda 7.24; no verified family references it (bridge-name-map.txt). */
+    /** Fluxnova only (3.0.0+), absent from Camunda 7.24; no verified family references it (bridge-name-map.txt). */
     public void setVariable(String variableName, Object value, VariableOptions options) {
         throw NotImplemented.of(AbstractVariableScope.class, "setVariable(String, Object, VariableOptions)");
     }
@@ -382,7 +382,7 @@ public abstract class AbstractVariableScope implements Serializable, VariableSco
         setVariableLocal(variableName, value, false);
     }
 
-    /** Fluxnova 7 only (3.0.0+), absent from Camunda 7.24; no verified family references it (bridge-name-map.txt). */
+    /** Fluxnova only (3.0.0+), absent from Camunda 7.24; no verified family references it (bridge-name-map.txt). */
     public void setVariableLocal(String variableName, Object value, VariableOptions options) {
         throw NotImplemented.of(AbstractVariableScope.class, "setVariableLocal(String, Object, VariableOptions)");
     }
@@ -446,7 +446,7 @@ public abstract class AbstractVariableScope implements Serializable, VariableSco
     }
 
     /**
-     * Fluxnova 7 only (3.0.0+), absent from Camunda 7.24; no verified family references any of these (their only
+     * Fluxnova only (3.0.0+), absent from Camunda 7.24; no verified family references any of these (their only
      * mentions in foreign-references.txt are the type itself and the overrides above).
      */
     protected ELContext cachedElContext;

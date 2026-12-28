@@ -8,7 +8,7 @@ import org.finos.fluxnova.bpm.engine.delegate.BpmnError;
 import org.finos.fluxnova.bpm.engine.delegate.DelegateExecution;
 import org.finos.fluxnova.bpm.engine.delegate.JavaDelegate;
 
-/** Throws the Fluxnova 7 {@code BpmnError("E1")}. */
+/** Throws the Fluxnova {@code BpmnError("E1")}. */
 public class ThrowingDelegate implements JavaDelegate {
 
     @Override

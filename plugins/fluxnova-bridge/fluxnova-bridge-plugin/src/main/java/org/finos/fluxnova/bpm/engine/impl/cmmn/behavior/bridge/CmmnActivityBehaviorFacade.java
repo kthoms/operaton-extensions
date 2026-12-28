@@ -13,7 +13,7 @@ import org.finos.fluxnova.bpm.engine.impl.cmmn.behavior.CmmnActivityBehavior;
 import org.finos.fluxnova.bpm.engine.impl.cmmn.execution.CmmnActivityExecution;
 
 /**
- * The Fluxnova 7 view of an Operaton case activity behaviour other than a human task's, as
+ * The Fluxnova view of an Operaton case activity behaviour other than a human task's, as
  * {@code CmmnActivity#getActivityBehavior} returns it: it lets an extension test the behaviour's kind
  * ({@code instanceof HumanTaskActivityBehavior} is false for it). Its members are the engine's lifecycle callbacks,
  * which no extension calls: they throw {@code NotImplemented}.

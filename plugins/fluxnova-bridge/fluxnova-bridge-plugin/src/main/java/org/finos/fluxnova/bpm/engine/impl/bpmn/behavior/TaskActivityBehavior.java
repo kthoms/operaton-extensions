@@ -9,7 +9,7 @@ import io.github.kthoms.operaton.plugin.fluxnovabridge.core.FacadeConstruction;
 import io.github.kthoms.operaton.plugin.fluxnovabridge.core.NotImplemented;
 import org.finos.fluxnova.bpm.engine.impl.pvm.delegate.ActivityExecution;
 
-/** Fluxnova 7 only (3.0.0+): see {@link FlowNodeActivityBehavior}'s note on why this is hand-written. */
+/** Fluxnova only (3.0.0+): see {@link FlowNodeActivityBehavior}'s note on why this is hand-written. */
 public class TaskActivityBehavior extends AbstractBpmnActivityBehavior {
     protected String activityInstanceId;
 

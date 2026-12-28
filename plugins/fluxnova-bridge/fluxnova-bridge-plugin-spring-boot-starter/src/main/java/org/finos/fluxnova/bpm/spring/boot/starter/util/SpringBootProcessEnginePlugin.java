@@ -13,9 +13,9 @@ import org.finos.fluxnova.bpm.engine.spring.SpringProcessEngineConfiguration;
 import org.finos.fluxnova.bpm.engine.spring.SpringProcessEnginePlugin;
 
 /**
- * Fluxnova 7's base of Spring Boot plugin beans: each callback is passed on to its Spring-typed overload when the
+ * Fluxnova's base of Spring Boot plugin beans: each callback is passed on to its Spring-typed overload when the
  * configuration is a Spring configuration (the bridge's view of the Operaton starter's one is) and the engine a
- * {@code ProcessEngineImpl}, and is skipped otherwise, as in Fluxnova 7. The Spring-typed overloads do nothing until a
+ * {@code ProcessEngineImpl}, and is skipped otherwise, as in Fluxnova. The Spring-typed overloads do nothing until a
  * subclass overrides them. A bean of this class is added to the bridge plugin by the bridge's starter.
  */
 public class SpringBootProcessEnginePlugin extends SpringProcessEnginePlugin {
@@ -42,12 +42,12 @@ public class SpringBootProcessEnginePlugin extends SpringProcessEnginePlugin {
         }
     }
 
-    /** Does nothing (the Fluxnova 7 default); subclasses override it. */
+    /** Does nothing (the Fluxnova default); subclasses override it. */
     public void preInit(SpringProcessEngineConfiguration processEngineConfiguration) {}
 
-    /** Does nothing (the Fluxnova 7 default); subclasses override it. */
+    /** Does nothing (the Fluxnova default); subclasses override it. */
     public void postInit(SpringProcessEngineConfiguration processEngineConfiguration) {}
 
-    /** Does nothing (the Fluxnova 7 default); subclasses override it. */
+    /** Does nothing (the Fluxnova default); subclasses override it. */
     public void postProcessEngineBuild(ProcessEngineImpl processEngine) {}
 }

@@ -11,7 +11,7 @@ import org.finos.fluxnova.bpm.engine.impl.util.xml.Element;
 
 /**
  * A BPMN parse failure naming the parsed element. Translated with its state: an Operaton {@code BpmnParseException}
- * reaches Fluxnova 7 code as this exception with its message, cause and the element's Fluxnova 7 view.
+ * reaches Fluxnova code as this exception with its message, cause and the element's Fluxnova view.
  */
 public class BpmnParseException extends ProcessEngineException {
     protected Element element;

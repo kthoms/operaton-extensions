@@ -8,7 +8,7 @@ package org.finos.fluxnova.bpm.engine.impl.batch;
 
 import org.finos.fluxnova.bpm.engine.impl.persistence.entity.ByteArrayEntity;
 
-/** The batch and the configuration byte array a batch job is created for: a plain holder, as in Fluxnova 7. */
+/** The batch and the configuration byte array a batch job is created for: a plain holder, as in Fluxnova. */
 public class BatchJobContext {
     protected BatchEntity batch;
 

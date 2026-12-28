@@ -13,7 +13,7 @@ import org.finos.fluxnova.bpm.engine.impl.pvm.delegate.SignallableActivityBehavi
 /**
  * Not generated (hand-write them): LOG (org.finos.fluxnova.bpm.engine.impl.bpmn.behavior.BpmnBehaviorLogger, static, not a compile-time constant).
  *
- * <p>Fluxnova 7 only (3.0.0+): absent from Camunda 7.24, where {@code UserTaskActivityBehavior} implements
+ * <p>Fluxnova only (3.0.0+): absent from Camunda 7.24, where {@code UserTaskActivityBehavior} implements
  * {@code ActivityBehavior} directly with no intermediate abstract classes. Moved out of {@code src/main/generated}
  * (the generator does not yet know to add a {@code FacadeConstruction} constructor to an abstract supertype a
  * hand-written facade needs to construct through): this and {@code AbstractBpmnActivityBehavior} and

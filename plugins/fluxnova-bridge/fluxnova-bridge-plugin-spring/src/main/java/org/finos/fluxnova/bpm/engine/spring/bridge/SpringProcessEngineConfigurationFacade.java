@@ -12,8 +12,8 @@ import java.util.Objects;
 import org.finos.fluxnova.bpm.engine.spring.SpringProcessEngineConfiguration;
 
 /**
- * The Fluxnova 7 view of an Operaton Spring configuration (the one of Operaton's Spring Boot starter), as a Fluxnova 7
- * plugin's {@code preInit} receives it: a Fluxnova 7 {@code SpringProcessEngineConfiguration} whose members the bridge
+ * The Fluxnova view of an Operaton Spring configuration (the one of Operaton's Spring Boot starter), as a Fluxnova
+ * plugin's {@code preInit} receives it: a Fluxnova {@code SpringProcessEngineConfiguration} whose members the bridge
  * backs work on the Operaton configuration (the members of the bridge's {@code ProcessEngineConfigurationImpl}
  * facade, the data source, transaction manager and auto-deployment settings, the application context); every other
  * member throws {@code NotImplemented}.

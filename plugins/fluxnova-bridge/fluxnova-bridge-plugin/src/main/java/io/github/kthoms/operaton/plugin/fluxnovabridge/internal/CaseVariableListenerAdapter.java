@@ -11,7 +11,7 @@ import java.util.Objects;
 import org.operaton.bpm.engine.delegate.CaseVariableListener;
 import org.operaton.bpm.engine.delegate.DelegateCaseVariableInstance;
 
-/** An Operaton case variable listener over a Fluxnova 7 one. */
+/** An Operaton case variable listener over a Fluxnova one. */
 final class CaseVariableListenerAdapter
         implements CaseVariableListener, Adapter<org.finos.fluxnova.bpm.engine.delegate.CaseVariableListener> {
 

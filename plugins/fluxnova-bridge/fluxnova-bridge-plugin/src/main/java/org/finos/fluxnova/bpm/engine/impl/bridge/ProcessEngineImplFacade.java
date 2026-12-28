@@ -27,7 +27,7 @@ import org.finos.fluxnova.bpm.engine.impl.ProcessEngineImpl;
 import org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 
 /**
- * The Fluxnova 7 view of an Operaton {@code ProcessEngineImpl}: what the generated {@link ProcessEngineFacade} offers,
+ * The Fluxnova view of an Operaton {@code ProcessEngineImpl}: what the generated {@link ProcessEngineFacade} offers,
  * as a {@link ProcessEngineImpl}, so an extension casting the engine to {@code ProcessEngineImpl} to reach its
  * configuration gets {@link ProcessEngineConfigurationImpl#of}. Every other member is inherited and throws
  * {@code NotImplemented}.

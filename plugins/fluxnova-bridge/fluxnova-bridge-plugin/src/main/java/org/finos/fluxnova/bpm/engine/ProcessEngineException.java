@@ -10,7 +10,7 @@ package org.finos.fluxnova.bpm.engine;
 import org.operaton.bpm.engine.impl.errorcode.BuiltinExceptionCode;
 
 /**
- * Runtime exception that is the superclass of all Fluxnova 7 engine exceptions. Hand-written: Fluxnova 7's constructors
+ * Runtime exception that is the superclass of all Fluxnova engine exceptions. Hand-written: Fluxnova's constructors
  * set the fallback error code, which is Operaton's {@link BuiltinExceptionCode#FALLBACK} too.
  */
 public class ProcessEngineException extends RuntimeException {

@@ -25,8 +25,8 @@ import org.finos.fluxnova.bpm.engine.impl.persistence.entity.JobEntity;
 import org.finos.fluxnova.bpm.engine.impl.persistence.entity.JobManager;
 
 /**
- * The Fluxnova 7 view of the command context Operaton runs a command in: an instance is always the bridge's
- * {@code CommandContextFacade} over Operaton's (the Fluxnova 7 engine's own constructor throws {@code NotImplemented}),
+ * The Fluxnova view of the command context Operaton runs a command in: an instance is always the bridge's
+ * {@code CommandContextFacade} over Operaton's (the Fluxnova engine's own constructor throws {@code NotImplemented}),
  * the same facade for the same Operaton context while it is held. Backed: {@code getAuthenticatedUserId}, {@code getDbEntityManager}, {@code getByteArrayManager}, {@code getJobManager}, {@code getBatchManager},
  * {@code getAuthorizationManager} and {@code getReadOnlyIdentityProvider}; every other member throws
  * {@code NotImplemented}.
@@ -52,7 +52,7 @@ public class CommandContext {
 
     protected boolean userOperationLogEnabled;
 
-    /** Fluxnova 7 only (3.0.0+), absent from Camunda 7.24; no verified family references it. */
+    /** Fluxnova only (3.0.0+), absent from Camunda 7.24; no verified family references it. */
     protected org.finos.fluxnova.bpm.engine.impl.cfg.TransactionContext transactionContext;
 
     protected org.finos.fluxnova.bpm.engine.impl.jobexecutor.FailedJobCommandFactory failedJobCommandFactory;
@@ -61,7 +61,7 @@ public class CommandContext {
         throw NotImplemented.of(CommandContext.class, "<init>");
     }
 
-    /** Fluxnova 7 only (3.0.0+), absent from Camunda 7.24; no verified family references it. */
+    /** Fluxnova only (3.0.0+), absent from Camunda 7.24; no verified family references it. */
     public CommandContext(
             ProcessEngineConfigurationImpl processEngineConfiguration,
             org.finos.fluxnova.bpm.engine.impl.cfg.TransactionContextFactory transactionContextFactory) {
@@ -256,7 +256,7 @@ public class CommandContext {
         throw NotImplemented.of(CommandContext.class, "getBatchManager");
     }
 
-    /** Fluxnova 7 only (3.0.0+), absent from Camunda 7.24; no verified family references either. */
+    /** Fluxnova only (3.0.0+), absent from Camunda 7.24; no verified family references either. */
     public org.finos.fluxnova.bpm.engine.impl.cfg.TransactionContext getTransactionContext() {
         throw NotImplemented.of(CommandContext.class, "getTransactionContext");
     }

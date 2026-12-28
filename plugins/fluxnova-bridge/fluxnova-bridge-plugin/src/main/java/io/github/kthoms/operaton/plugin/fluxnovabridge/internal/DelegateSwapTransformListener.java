@@ -32,8 +32,8 @@ import org.operaton.bpm.model.cmmn.instance.Task;
 
 /**
  * Swaps the CMMN case execution listeners, case variable listeners and human-task task listeners Operaton's CMMN
- * transform created for Fluxnova 7 classes and beans, registered as a custom <em>post</em> transform listener. Same rules
- * as {@link DelegateSwapParseListener}: class delegates only when the class loads and implements the Fluxnova 7
+ * transform created for Fluxnova classes and beans, registered as a custom <em>post</em> transform listener. Same rules
+ * as {@link DelegateSwapParseListener}: class delegates only when the class loads and implements the Fluxnova
  * callback; delegate expressions are always rebuilt around a {@link ForeignDelegateExpression}; only objects of exactly
  * Operaton's classes are replaced. The CMMN listeners keep their field declarations readable, so nothing is re-parsed.
  */
@@ -170,13 +170,11 @@ public final class DelegateSwapTransformListener implements CmmnTransformListene
     private ExpressionManager expressionManager() {
         ProcessEngineConfigurationImpl current = configuration.get();
         if (current == null) {
-            throw new IllegalStateException(
-                    "Fluxnova 7 bridge: the engine configuration of this swap listener is gone");
+            throw new IllegalStateException("Fluxnova bridge: the engine configuration of this swap listener is gone");
         }
         ExpressionManager expressionManager = current.getExpressionManager();
         if (expressionManager == null) {
-            throw new IllegalStateException(
-                    "Fluxnova 7 bridge: the engine has no expression manager while transforming");
+            throw new IllegalStateException("Fluxnova bridge: the engine has no expression manager while transforming");
         }
         return expressionManager;
     }

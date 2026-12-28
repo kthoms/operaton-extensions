@@ -89,7 +89,8 @@ The exclusions each verification module declares are the tested truth:
 |---|---|
 | `fluxnova-engine-plugins-ai-mcp-server`, `fluxnova-engine-plugins-ai-mcp-start-event` | `org.finos.fluxnova.bpm:*` |
 | `fluxnova-bpm-testing` | `org.finos.fluxnova.bpm:*`, `org.finos.fluxnova.bpm.springboot:*`, `org.finos.fluxnova.bpm.webapp:*` (its transitive webapp/rest/Spring Boot starters are not bridgeable and must be excluded or replaced) |
-| `fluxnova-bpm-testing-mockito`, `-process-coverage`, `-regression` | `org.finos.fluxnova.bpm:*` |
+| `fluxnova-bpm-testing-mockito`, `-process-coverage` | `org.finos.fluxnova.bpm:*` |
+| `fluxnova-bpm-testing-regression` | `org.finos.fluxnova.bpm:*`, `org.finos.fluxnova.bpm.springboot:*`, `org.finos.fluxnova.bpm.webapp:*` (it depends on the full `fluxnova-bpm-testing` transitively, with no exclusions of its own; adding only `-regression` with just `org.finos.fluxnova.bpm:*` excluded still pulls in its Spring Boot/webapp starters, confirmed with `mvn dependency:tree -Dverbose=true` against a standalone POM declaring only `-regression`) |
 
 What a project needs beside the extension:
 
@@ -178,7 +179,7 @@ extensions" is not claimed: an extension or a version that is not listed is not 
 <!-- verified-extensions:begin (kept equal to verified-extensions.txt by ReadmeClaimMatchesVerificationTest) -->
 - `org.finos.fluxnova.bpm:fluxnova-engine-plugins-ai-mcp-server:2.0.0` (`AiMcpVerificationTest`)
 - `org.finos.fluxnova.bpm:fluxnova-engine-plugins-ai-mcp-start-event:2.0.0` (`AiMcpVerificationTest`)
-- `org.finos.fluxnova.bpm.test:fluxnova-bpm-testing:2.0.0` (`RegressionAggregateTest`)
+- `org.finos.fluxnova.bpm.test:fluxnova-bpm-testing:2.0.0` (`FluxnovaBpmTestingVerificationTest`)
 - `org.finos.fluxnova.bpm.test:fluxnova-bpm-testing-mockito:2.0.0` (`MockitoVerificationTest`)
 - `org.finos.fluxnova.bpm.test:fluxnova-bpm-testing-process-coverage:2.0.0` (`ProcessCoverageVerificationTest`)
 - `org.finos.fluxnova.bpm.test:fluxnova-bpm-testing-regression:2.0.0` (`RegressionAggregateTest`)
@@ -225,7 +226,7 @@ An artifact of a verified family (or a sibling artifact of the same group) that 
 - except org.finos.fluxnova.bpm.dmn:fluxnova-dmn-junit5: requires fluxnova-engine-dmn's API to be bridged (the released POM depends on it, provided scope; its DmnEngineExtension constructs a DmnEngineConfiguration directly); out of this bridge's scope (the Camunda bridge likewise does not bridge camunda-engine-dmn): DmnEngine/DmnEngineConfiguration are OMITTED from bridge-name-map.txt and absent from bridge-handwritten.txt, so using the extension fails to link with NoClassDefFoundError (DmnJunit5RequiresUnbridgedDmnEngineTest)
 - except org.finos.fluxnova.bpm:fluxnova-engine-plugin-connect: platform-internal plugin wiring Fluxnova's own Connect; Operaton has its own Connect plugin and bridging this needs the Connect APIs bridged too, which this plan does not do (the generic ForeignConnectorProvider adapter already in the template covers the connector surface the AI plugins and testing family need): registering ConnectProcessEnginePlugin and building the engine fails with UnsupportedOperationException naming the generated-but-unimplemented ClassLoaderUtil#getClassloader, its preInit's first call (ConnectAndSpinPluginsRequireTheirOwnSpiTest)
 - except org.finos.fluxnova.bpm:fluxnova-engine-plugin-spin: platform-internal plugin wiring Fluxnova's own Spin; Operaton has its own Spin plugin and bridging this needs the Spin APIs bridged too, which this plan does not do (the generic ForeignConnectorProvider adapter already in the template covers the connector surface the AI plugins and testing family need): registering SpinProcessEnginePlugin and building the engine fails with UnsupportedOperationException naming the generated-but-unimplemented ClassLoaderUtil#getClassloader, its preInit's first call (ConnectAndSpinPluginsRequireTheirOwnSpiTest)
-- except org.finos.fluxnova.bpm.test:fluxnova-bpm-testing:1.0.1: targets fluxnova-engine 2.0.1 (the 2.x/Spring 6 line, confirmed from the released POM's parent fluxnova-bpm-testing-parent:1.0.1 -> fluxnova-parent:2.0.1, version.fluxnova=2.0.1, imported into fluxnova-bom), a different platform generation than the 3.1.1 this bridge mirrors; the old id org.finos.fluxnova.bpm.test:bpm-testing:1.0.0 is its predecessor, same generation
+- except org.finos.fluxnova.bpm.test:fluxnova-bpm-testing:1.0.1: targets fluxnova-engine 2.0.1 (the 2.x/Spring 6 line, confirmed from the released POM's parent fluxnova-bpm-testing-parent:1.0.1 -> fluxnova-parent:2.0.1, version.fluxnova=2.0.1, imported into fluxnova-bom), a different platform generation than the 3.1.1 this bridge mirrors; the old id org.finos.fluxnova.bpm.test:bpm-testing:1.0.0 is its predecessor, same generation (SupersededTestingGenerationPomTest)
 
 Each line is backed by a passing expected-failure test that asserts the exact failure; it is the evidence for the
 exception and does not count as verification.
@@ -447,6 +448,13 @@ when the hand-written runtime changes.
 - **Fluxnova libraries as released.** The standalone libraries (`fluxnova-bpmn-model`, `fluxnova-commons-*`,
   `fluxnova-connect-core`, `fluxnova-spin-*`) stay on the class path as released, pinned to 3.1.1 in the aggregator
   POM.
+- **`VariableOptions` is a deliberate same-name shadow, not a facade.** `fluxnova-commons-typed-values` (one of the
+  libraries above) calls `org.finos.fluxnova.bpm.engine.variable.VariableOptions`'s own static factories directly
+  from its bytecode, so the bridge ships a hand-written class with that exact binary name (fields, constructors and
+  factories mirrored from the real class) rather than a facade compared against it — whichever copy the classpath
+  resolves first is the one that runs. This is intentionally excluded from `NoForeignPackageClashTest`'s clash guard
+  (see that type's own header and `bridge-handwritten.txt`); it depends on build-tool classpath ordering staying what
+  it is today, and a future Maven/shading change that reordered the two jars could silently swap which copy wins.
 
 ### Regenerating the API
 
@@ -479,8 +487,9 @@ modules equal. The scout-extensions skill compares FINOS Fluxnova's released art
 ### Sources and attribution
 
 The API declarations derive from Fluxnova 3.1.1 (tag `v3.1.1` of `finos/fluxnova-bpm-platform`, commit
-`3ac64ca2c3d7c93f00395e18b9dc3218e5250264`, Apache-2.0, verified a fork of Camunda 7.24.0 by class-set, member-list
-and schema-log diffing in Task 1 Step 1c); see [NOTICE](NOTICE). The bridge is a re-implementation: the Fluxnova
+`3ac64ca2c3d7c93f00395e18b9dc3218e5250264`, Apache-2.0, confirmed from `fluxnova-engine:3.1.1`'s own license
+chain at Task 1 Step 1c; verified a fork of Camunda 7.24.0 by class-set, member-list and schema-log diffing in
+the research report, `docs/superpowers/sdd/.../fluxnova-research/report.md` §1); see [NOTICE](NOTICE). The bridge is a re-implementation: the Fluxnova
 classes in the bridge jars carry the API signatures only (every file in a foreign package starts with the "Ported
 from" header), the implementation behind them is written for Operaton. The hand-written runtime is ported from
 [`plugins/camunda-bridge`](../camunda-bridge/README.md) of this repository (itself derived from Camunda 7.24.0, a

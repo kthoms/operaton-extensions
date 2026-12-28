@@ -13,7 +13,7 @@ import java.util.Objects;
 import org.finos.fluxnova.bpm.engine.impl.cmmn.model.CmmnSentryDeclaration;
 
 /**
- * The Fluxnova 7 view of an Operaton sentry declaration: its id, read and written through.
+ * The Fluxnova view of an Operaton sentry declaration: its id, read and written through.
  */
 @SuppressWarnings({"unchecked", "rawtypes"})
 public final class CmmnSentryDeclarationFacade extends CmmnSentryDeclaration

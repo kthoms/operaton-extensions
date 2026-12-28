@@ -20,7 +20,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
- * Drift check: regenerating the Fluxnova 7 engine API with {@code generate.sh} (the generator of this build, the pinned
+ * Drift check: regenerating the Fluxnova engine API with {@code generate.sh} (the generator of this build, the pinned
  * inputs fluxnova-engine 3.1.1 and operaton-engine 2.0.0 copied by the {@code generator-input} execution, whatever
  * {@code operaton.version} the build runs with) gives exactly the committed generated tree and reports.
  */

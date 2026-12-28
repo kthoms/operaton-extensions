@@ -8,7 +8,7 @@ package org.finos.fluxnova.bpm.engine.impl.context;
 
 import org.finos.fluxnova.bpm.engine.impl.core.instance.CoreExecution;
 
-/** The execution of an execution context, as in Fluxnova 7: held by the context, returned by {@link #getExecution()}. */
+/** The execution of an execution context, as in Fluxnova: held by the context, returned by {@link #getExecution()}. */
 public abstract class CoreExecutionContext<T extends CoreExecution> {
     protected T execution;
 

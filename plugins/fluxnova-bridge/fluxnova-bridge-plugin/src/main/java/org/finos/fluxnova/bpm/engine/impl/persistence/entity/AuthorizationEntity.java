@@ -23,14 +23,14 @@ import org.finos.fluxnova.bpm.engine.impl.db.DbEntity;
  * Not generated (hand-write them): LOG (org.finos.fluxnova.bpm.engine.impl.db.EnginePersistenceLogger, static, not a compile-time constant).
  */
 /**
- * Fluxnova 7's authorization entity, for an extension that creates authorizations
+ * Fluxnova's authorization entity, for an extension that creates authorizations
  * ({@code new AuthorizationEntity(AUTH_TYPE_GRANT)}, then {@code AuthorizationService.saveAuthorization}): an instance
  * holds an Operaton authorization entity, which the bridge saves for it. Backed: the constructors and the
  * {@link Authorization} members except the permission arrays ({@code getPermissions(Permission[])},
  * {@code setPermissions(Permission[])}); every other member (the permission bits, the persistent state, revisions,
  * referenced entities) throws {@code NotImplemented}.
  *
- * <p>The protected fields of Fluxnova 7's class are kept for signature compatibility only and stay unset: the state
+ * <p>The protected fields of Fluxnova's class are kept for signature compatibility only and stay unset: the state
  * lives in the Operaton delegate, and a subclass reads and writes it through the getters and setters, never the
  * fields.
  */

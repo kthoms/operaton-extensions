@@ -10,7 +10,7 @@ import io.github.kthoms.operaton.plugin.fluxnovabridge.core.Adapter;
 import java.util.Objects;
 import org.finos.fluxnova.bpm.engine.impl.history.HistoryLevel;
 
-/** The Fluxnova 7 view of an Operaton history level: id and name are Operaton's. */
+/** The Fluxnova view of an Operaton history level: id and name are Operaton's. */
 public final class HistoryLevelFacade
         implements HistoryLevel, Adapter<org.operaton.bpm.engine.impl.history.HistoryLevel> {
 

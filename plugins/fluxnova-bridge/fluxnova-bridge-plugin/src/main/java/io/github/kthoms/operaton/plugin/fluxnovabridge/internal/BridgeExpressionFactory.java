@@ -18,11 +18,11 @@ import java.util.Objects;
 
 /**
  * The engine's expression factory, whose expressions evaluate in a {@link BridgeElContext}: a method call on a bean
- * whose method takes Fluxnova 7 types gets Fluxnova 7 arguments ({@code ${guard.check(execution)}}).
+ * whose method takes Fluxnova types gets Fluxnova arguments ({@code ${guard.check(execution)}}).
  *
  * <p>Why not a type converter: Jakarta EL picks the method in {@code BeanELResolver.invoke} by asking the global
  * {@code ELManager} factory whether each argument is coercible, before any converter of the engine's factory is
- * consulted, so a Fluxnova 7-typed method is reported as not found. Converting the arguments ahead of the lookup keeps
+ * consulted, so a Fluxnova-typed method is reported as not found. Converting the arguments ahead of the lookup keeps
  * lookup and invocation the engine's own.
  */
 public final class BridgeExpressionFactory extends ExpressionFactory {

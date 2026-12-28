@@ -10,7 +10,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * The state of a CMMN case execution, as Fluxnova 7 declares it: constants that carry a state code. The codes and names
+ * The state of a CMMN case execution, as Fluxnova declares it: constants that carry a state code. The codes and names
  * are Operaton's (its enum of the same name), so a state means the same on both sides.
  */
 public interface CaseExecutionState {

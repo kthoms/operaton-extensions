@@ -34,23 +34,23 @@ import org.operaton.bpm.engine.impl.task.listener.DelegateExpressionTaskListener
 import org.operaton.bpm.engine.impl.util.xml.Element;
 
 /**
- * Swaps the delegates Operaton's BPMN parse created for Fluxnova 7 classes and beans, registered as a custom
+ * Swaps the delegates Operaton's BPMN parse created for Fluxnova classes and beans, registered as a custom
  * <em>post</em> parse listener: every callback below runs after Operaton set the element's behaviour, execution
  * listeners and task listeners (checked against the bytecode of every declared Operaton minor).
  *
  * <ul>
  *   <li>A class delegate ({@code ClassDelegateActivityBehavior}, {@code ClassDelegateExecutionListener},
  *       {@code ClassDelegateTaskListener}) is replaced only when its class loads at deployment and implements a
- * Fluxnova 7 callback of that place; Operaton delegates, and classes that cannot be loaded, stay untouched.
+ * Fluxnova callback of that place; Operaton delegates, and classes that cannot be loaded, stay untouched.
  *   <li>A delegate expression ({@code ServiceTaskDelegateExpressionActivityBehavior},
  *       {@code DelegateExpressionExecutionListener}, {@code DelegateExpressionTaskListener}) is rebuilt from the parsed
  *       element around a {@link ForeignDelegateExpression}: the result is known only at run time, so every element
- *       declaring one is rebuilt, and a result that is not a Fluxnova 7 callback is dispatched by Operaton exactly as
+ *       declaring one is rebuilt, and a result that is not a Fluxnova callback is dispatched by Operaton exactly as
  *       before.
  *   <li>Task listeners are replaced by clearing {@link TaskDefinition#getTaskListeners()} and adding each listener
  *       again ({@code addTaskListener} rebuilds the merged listener cache); timeout listeners through
  *       {@code addTimeoutTaskListener}.
- *   <li>A call activity's variable mapping becomes a {@link BridgeCallActivityBehavior} when it names a Fluxnova 7
+ *   <li>A call activity's variable mapping becomes a {@link BridgeCallActivityBehavior} when it names a Fluxnova
  *       class or a delegate expression.
  * </ul>
  *
@@ -234,7 +234,7 @@ public final class DelegateSwapParseListener implements BpmnParseListener {
                 return child;
             }
         }
-        throw new IllegalStateException("Fluxnova 7 bridge: Operaton parsed a service-task-like behaviour on element "
+        throw new IllegalStateException("Fluxnova bridge: Operaton parsed a service-task-like behaviour on element "
                 + element.attribute("id") + ", but neither it nor its messageEventDefinition has camunda:" + attribute);
     }
 
@@ -401,12 +401,11 @@ public final class DelegateSwapParseListener implements BpmnParseListener {
     private ExpressionManager expressionManager() {
         ProcessEngineConfigurationImpl current = configuration.get();
         if (current == null) {
-            throw new IllegalStateException(
-                    "Fluxnova 7 bridge: the engine configuration of this swap listener is gone");
+            throw new IllegalStateException("Fluxnova bridge: the engine configuration of this swap listener is gone");
         }
         ExpressionManager expressionManager = current.getExpressionManager();
         if (expressionManager == null) {
-            throw new IllegalStateException("Fluxnova 7 bridge: the engine has no expression manager while parsing");
+            throw new IllegalStateException("Fluxnova bridge: the engine has no expression manager while parsing");
         }
         return expressionManager;
     }

@@ -17,7 +17,7 @@ import org.finos.fluxnova.bpm.engine.impl.util.xml.Element;
 import org.finos.fluxnova.bpm.engine.impl.util.xml.Namespace;
 
 /**
- * The Fluxnova 7 view of an Operaton parsed XML element, as a parse listener receives it: attributes by name, the child
+ * The Fluxnova view of an Operaton parsed XML element, as a parse listener receives it: attributes by name, the child
  * elements (a live view of the Operaton element's list), the tag name and the text. Every other member is inherited
  * and throws {@code NotImplemented}.
  */

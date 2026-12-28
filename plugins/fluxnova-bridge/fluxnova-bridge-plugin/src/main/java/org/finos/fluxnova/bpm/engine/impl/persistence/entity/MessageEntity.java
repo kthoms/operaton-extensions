@@ -17,7 +17,7 @@ public class MessageEntity extends JobEntity {
         throw NotImplemented.of(MessageEntity.class, "<init>");
     }
 
-    /** The bridge facade's constructor ({@code MessageEntityFacade}): the Fluxnova 7 view of an Operaton message job. */
+    /** The bridge facade's constructor ({@code MessageEntityFacade}): the Fluxnova view of an Operaton message job. */
     protected MessageEntity(FacadeConstruction facadeConstruction) {
         super(facadeConstruction);
     }

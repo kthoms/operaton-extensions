@@ -17,7 +17,7 @@ import org.finos.fluxnova.bpm.engine.variable.VariableMap;
 import org.finos.fluxnova.bpm.engine.variable.impl.VariableMapImpl;
 
 /**
- * The Fluxnova 7 view of an Operaton execution entity, as {@code Context.getBpmnExecutionContext().getExecution()}
+ * The Fluxnova view of an Operaton execution entity, as {@code Context.getBpmnExecutionContext().getExecution()}
  * returns it. As in Camunda 7.24 it is also a {@code DelegateExecution} (through {@code ActivityExecution}): every
  * member of {@code DelegateExecution}, its super interfaces {@code VariableScope}, {@code BaseDelegateExecution},
  * {@code BpmnModelExecutionContext} and {@code ProcessEngineServicesAware} is backed through the wrapped Operaton
@@ -332,7 +332,7 @@ public final class ExecutionEntityFacade extends ExecutionEntity
         return view().getProcessEngine();
     }
 
-    /** A typed variable map as Fluxnova 7's {@code AbstractVariableScope} returns it: a {@code VariableMapImpl}. */
+    /** A typed variable map as Fluxnova's {@code AbstractVariableScope} returns it: a {@code VariableMapImpl}. */
     private static VariableMapImpl impl(VariableMap map) {
         if (map instanceof VariableMapImpl impl) {
             return impl;

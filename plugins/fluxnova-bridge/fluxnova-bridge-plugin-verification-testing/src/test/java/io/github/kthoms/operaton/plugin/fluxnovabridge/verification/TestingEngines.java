@@ -15,7 +15,7 @@ import org.operaton.bpm.engine.impl.mock.MockExpressionManager;
 
 /**
  * Real Operaton engines on H2 for the testing-family verification tests, with the bridge plugin added: the released
- * testing family's mocks implement Fluxnova 7's own {@code JavaDelegate}/{@code ExecutionListener}/
+ * testing family's mocks implement Fluxnova's own {@code JavaDelegate}/{@code ExecutionListener}/
  * {@code TaskListener} interfaces, not Operaton's, so a {@code camunda:delegateExpression} resolving to one needs
  * the bridge's parse-listener swap (the same one {@code fluxnovaTypedDelegateIsSwapped} proves) to be recognized as
  * a real Operaton delegate at invocation time. {@code ${name}} expressions resolve through Operaton's mock-aware

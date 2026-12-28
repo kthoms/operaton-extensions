@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Objects;
 import org.finos.fluxnova.bpm.engine.ProcessEngine;
 
-/** Runs several Fluxnova 7 plugins as one, in the order they were added (Fluxnova 7's behaviour). */
+/** Runs several Fluxnova plugins as one, in the order they were added (Fluxnova's behaviour). */
 public class CompositeProcessEnginePlugin extends AbstractProcessEnginePlugin {
     protected final List<ProcessEnginePlugin> plugins;
 
@@ -70,7 +70,7 @@ public class CompositeProcessEnginePlugin extends AbstractProcessEnginePlugin {
         }
     }
 
-    /** The class name and the plugins, as in Fluxnova 7. */
+    /** The class name and the plugins, as in Fluxnova. */
     public String toString() {
         return getClass().getSimpleName() + plugins;
     }

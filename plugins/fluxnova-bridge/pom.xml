@@ -89,7 +89,11 @@
       </plugin>
       <!-- The bridge jars contain the Fluxnova engine API implemented over Operaton: the foreign engine itself must
            never be on a module's classpath, or the two would collide. Skipped in the verification modules
-           (fluxnova.ban.skip), which exclude it from each extension and prove its absence in ForeignEngineAbsentTest. -->
+           (fluxnova.ban.skip), which exclude it from each extension and prove its absence in ForeignEngineAbsentTest.
+           The exact artifactIds of the real engine are banned, never a "fluxnova-engine*" glob: that glob also
+           matches the legitimately-needed released plugin/testing/AI artifacts (fluxnova-engine-plugin-connect,
+           fluxnova-engine-plugin-spin, fluxnova-engine-plugins-ai-mcp-server, fluxnova-engine-plugins-ai-mcp-start-event),
+           which would force fluxnova.ban.skip=true even where it is not otherwise needed. -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-enforcer-plugin</artifactId>
@@ -104,11 +108,13 @@
               <rules>
                 <bannedDependencies>
                   <excludes>
-                    <exclude>org.finos.fluxnova.bpm:fluxnova-engine*</exclude>
+                    <exclude>org.finos.fluxnova.bpm:fluxnova-engine</exclude>
+                    <exclude>org.finos.fluxnova.bpm:fluxnova-engine-spring</exclude>
+                    <exclude>org.finos.fluxnova.bpm.dmn:fluxnova-engine-dmn</exclude>
+                    <exclude>org.finos.fluxnova.bpm.dmn:fluxnova-engine-feel-*</exclude>
                     <exclude>org.finos.fluxnova.bpm:fluxnova-bpm-junit5</exclude>
                     <exclude>org.finos.fluxnova.bpm:fluxnova-bpm-assert*</exclude>
                     <exclude>org.finos.fluxnova.bpm.springboot:*</exclude>
-                    <exclude>org.finos.fluxnova.bpm.dmn:*</exclude>
                   </excludes>
                   <message>The Fluxnova engine is implemented by the bridge; it must not be on the classpath.</message>
                 </bannedDependencies>

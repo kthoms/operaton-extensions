@@ -13,7 +13,7 @@ import org.finos.fluxnova.bpm.engine.impl.cfg.AbstractProcessEnginePlugin;
 import org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 
 /**
- * A Fluxnova 7 plugin as extensions write them: records its lifecycle, adds an admin group, and (when asked) adds a
+ * A Fluxnova plugin as extensions write them: records its lifecycle, adds an admin group, and (when asked) adds a
  * pre-parse listener that records each parsed process.
  */
 public class ReferencePlugin extends AbstractProcessEnginePlugin {

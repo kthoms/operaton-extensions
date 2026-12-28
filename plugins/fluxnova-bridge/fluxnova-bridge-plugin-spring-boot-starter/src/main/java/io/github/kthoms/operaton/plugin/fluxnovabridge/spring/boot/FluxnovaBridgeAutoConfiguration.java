@@ -16,17 +16,17 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Runs Fluxnova 7 extensions on the Operaton engine of a Spring Boot application.
+ * Runs Fluxnova extensions on the Operaton engine of a Spring Boot application.
  *
  * <ul>
  *   <li>A {@link FluxnovaBridgePlugin} bean (an Operaton {@code ProcessEnginePlugin}, which Operaton's starter adds to
  *       the engine), unless the application defines its own.
- *   <li>Every bean that is a Fluxnova 7 {@code ProcessEnginePlugin} (the plugin bean of a Fluxnova 7 extension's own
- *       auto-configuration, or one the application defines) joins the Fluxnova 7 plugins of every bridge plugin bean,
+ *   <li>Every bean that is a Fluxnova {@code ProcessEnginePlugin} (the plugin bean of a Fluxnova extension's own
+ *       auto-configuration, or one the application defines) joins the Fluxnova plugins of every bridge plugin bean,
  *       after the ones the application listed itself; one listed and defined as a bean runs once
  *       ({@link ForeignPluginBeans}).
- *   <li>With a single engine bean (or a {@code @Primary} one), the Fluxnova 7 views of the engine and its services,
- *       for Fluxnova 7 code that injects them by type: {@code
+ *   <li>With a single engine bean (or a {@code @Primary} one), the Fluxnova views of the engine and its services,
+ *       for Fluxnova code that injects them by type: {@code
  *       org.finos.fluxnova.bpm.engine.ProcessEngine}, {@code RuntimeService}, {@code TaskService} and the others, beside
  *       Operaton's beans of the same names' Operaton types.
  * </ul>
@@ -54,9 +54,9 @@ public class FluxnovaBridgeAutoConfiguration {
     }
 
     /**
-     * The Fluxnova 7 views of the application's Operaton engine and its services: only when there is one engine bean
-     * (or one marked {@code @Primary}); with several, Fluxnova 7 code injecting an engine by type could not tell which
-     * one it gets, so no Fluxnova 7 view is defined and such code fails at startup, naming the missing bean.
+     * The Fluxnova views of the application's Operaton engine and its services: only when there is one engine bean
+     * (or one marked {@code @Primary}); with several, Fluxnova code injecting an engine by type could not tell which
+     * one it gets, so no Fluxnova view is defined and such code fails at startup, naming the missing bean.
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnSingleCandidate(ProcessEngine.class)

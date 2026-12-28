@@ -15,7 +15,7 @@ import org.finos.fluxnova.bpm.engine.delegate.Expression;
 import org.finos.fluxnova.bpm.engine.impl.variable.VariableDeclaration;
 
 /**
- * The Fluxnova 7 view of an Operaton {@code <property>} declaration: its name, type, source, destination and link,
+ * The Fluxnova view of an Operaton {@code <property>} declaration: its name, type, source, destination and link,
  * read and written through to the Operaton declaration.
  */
 @SuppressWarnings({"unchecked", "rawtypes"})

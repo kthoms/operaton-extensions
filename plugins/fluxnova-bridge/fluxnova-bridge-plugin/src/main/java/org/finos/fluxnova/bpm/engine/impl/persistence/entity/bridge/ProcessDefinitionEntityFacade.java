@@ -13,7 +13,7 @@ import java.util.Objects;
 import org.finos.fluxnova.bpm.engine.impl.persistence.entity.ProcessDefinitionEntity;
 
 /**
- * The Fluxnova 7 view of an Operaton process definition entity, as a parse listener receives it in
+ * The Fluxnova view of an Operaton process definition entity, as a parse listener receives it in
  * {@code parseProcess} (and as {@code ActivityImpl#getProcessDefinition} returns it): the {@code ProcessDefinition}
  * members, which it also serves for any {@code ProcessDefinition} slot holding an Operaton entity (being the more
  * specific mapping). Every other member is inherited and throws {@code NotImplemented}.

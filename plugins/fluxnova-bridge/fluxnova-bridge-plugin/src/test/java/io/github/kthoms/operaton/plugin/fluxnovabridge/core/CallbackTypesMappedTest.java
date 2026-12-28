@@ -24,7 +24,7 @@ import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
 
 /**
- * The class guard for the reverse adapters: every Fluxnova 7 type a callback of {@code bridge-callbacks.txt} receives
+ * The class guard for the reverse adapters: every Fluxnova type a callback of {@code bridge-callbacks.txt} receives
  * or returns (the generated reverse adapter converts each one with {@link Bridge}) has a mapping, or a
  * {@code NOT_YET_MAPPED} placeholder that fails naming it. An unmapped one would make the engine fail on the first call
  * of that callback (a BPMN parse listener on a deployment with an input/output mapping, say), not at registration.

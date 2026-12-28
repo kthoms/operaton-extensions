@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.operaton.bpm.engine.ProcessEngine;
 
 /**
- * Fluxnova 7's Configuration API (3.0.0+) has no Operaton equivalent and no verified family (AI plugins, the
+ * Fluxnova's Configuration API (3.0.0+) has no Operaton equivalent and no verified family (AI plugins, the
  * testing family, fluxnova-bpm-junit5/-assert) references it: {@code foreign-references.txt} has no
  * {@code ConfigurationService}/{@code Configuration}/{@code *ConfigurationCmd} entry (confirmed below by reading the
  * file, not merely asserted). The decision (Task 3 Step 6) is that the whole API exists — {@code

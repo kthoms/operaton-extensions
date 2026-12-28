@@ -13,7 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/** The layout of a diagram: its elements by id (a plain data holder, as in Fluxnova 7). */
+/** The layout of a diagram: its elements by id (a plain data holder, as in Fluxnova). */
 public class DiagramLayout implements Serializable {
     private static final long serialVersionUID = 1L;
 

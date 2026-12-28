@@ -9,7 +9,7 @@ package org.finos.fluxnova.bpm.engine.spring;
 import org.finos.fluxnova.bpm.engine.impl.cfg.AbstractProcessEnginePlugin;
 import org.springframework.beans.factory.BeanNameAware;
 
-/** Fluxnova 7's base of Spring plugin beans: remembers its bean name, which is its {@code toString()}, as in Fluxnova 7. */
+/** Fluxnova's base of Spring plugin beans: remembers its bean name, which is its {@code toString()}, as in Fluxnova. */
 public class SpringProcessEnginePlugin extends AbstractProcessEnginePlugin implements BeanNameAware {
 
     protected String beanName;

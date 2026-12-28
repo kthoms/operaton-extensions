@@ -15,11 +15,11 @@ import org.finos.fluxnova.bpm.engine.impl.el.ExpressionManager;
 import org.springframework.context.ApplicationContext;
 
 /**
- * Fluxnova 7's expression manager over a Spring application context. An instance wraps Operaton's
+ * Fluxnova's expression manager over a Spring application context. An instance wraps Operaton's
  * {@code SpringExpressionManager} over the same context and beans (so building one fails like Operaton's does when
  * the context is missing) and is an {@link Adapter} over it: handed to
  * {@code ProcessEngineConfigurationImpl#setExpressionManager} it becomes the engine's expression manager, evaluating
- * expressions against the Spring beans of the context. Fluxnova 7's is a {@code JuelExpressionManager}, a type the
+ * expressions against the Spring beans of the context. Fluxnova's is a {@code JuelExpressionManager}, a type the
  * bridge does not declare, so the class implements {@link ExpressionManager} only (the bridge's declaration has
  * {@code addFunction}; {@code createExpression} returns a type the bridge does not declare). {@code addFunction}
  * registers the function with Operaton's manager.

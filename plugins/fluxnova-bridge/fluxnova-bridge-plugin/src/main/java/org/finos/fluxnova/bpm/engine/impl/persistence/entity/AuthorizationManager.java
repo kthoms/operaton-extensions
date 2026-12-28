@@ -26,9 +26,9 @@ import org.finos.fluxnova.bpm.engine.impl.persistence.AbstractManager;
 /**
  * Not generated (hand-write them): EMPTY_LIST (java.util.List, static, not a compile-time constant), LOG (org.finos.fluxnova.bpm.engine.impl.db.EnginePersistenceLogger, static, not a compile-time constant).
  *
- * <p>The Fluxnova 7 view of the authorization manager of the running command
+ * <p>The Fluxnova view of the authorization manager of the running command
  * ({@code CommandContext.getAuthorizationManager()}): an instance is always the bridge's
- * {@code AuthorizationManagerFacade} over Operaton's (the Fluxnova 7 engine's own constructor throws
+ * {@code AuthorizationManagerFacade} over Operaton's (the Fluxnova engine's own constructor throws
  * {@code NotImplemented}). Backed: {@code isAuthorized(Permission, Resource, String)}; every other member throws
  * {@code NotImplemented}.
  */

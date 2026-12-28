@@ -8,7 +8,7 @@ import org.operaton.bpm.engine.delegate.CaseExecutionListener;
 import org.operaton.bpm.engine.delegate.DelegateCaseExecution;
 import org.operaton.bpm.engine.delegate.Expression;
 
-/** An Operaton case execution listener (no Fluxnova 7 type) that records its string and expression field injections. */
+/** An Operaton case execution listener (no Fluxnova type) that records its string and expression field injections. */
 public class PlainOperatonCaseListener implements CaseExecutionListener {
 
     private Expression fixed;

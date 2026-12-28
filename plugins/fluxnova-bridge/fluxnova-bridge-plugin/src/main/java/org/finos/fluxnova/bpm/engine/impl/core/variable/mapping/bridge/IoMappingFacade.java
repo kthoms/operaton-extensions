@@ -12,7 +12,7 @@ import java.util.Objects;
 import org.finos.fluxnova.bpm.engine.impl.core.variable.mapping.IoMapping;
 
 /**
- * The Fluxnova 7 view of an Operaton input/output mapping: identity and value semantics over it (the bridged
+ * The Fluxnova view of an Operaton input/output mapping: identity and value semantics over it (the bridged
  * {@code IoMapping} declares no member).
  */
 @SuppressWarnings({"unchecked", "rawtypes"})

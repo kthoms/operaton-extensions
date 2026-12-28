@@ -72,7 +72,7 @@ class ConnectAndSpinPluginsRequireTheirOwnSpiTest {
         ProcessEngine[] built = new ProcessEngine[1];
         assertThatThrownBy(() -> built[0] = cfg.buildProcessEngine())
                 .isInstanceOf(UnsupportedOperationException.class)
-                .hasMessageContaining("not implemented in the Fluxnova 7 bridge: ClassLoaderUtil#getClassloader");
+                .hasMessageContaining("not implemented in the Fluxnova bridge: ClassLoaderUtil#getClassloader");
         assertThat(built[0]).isNull();
     }
 }

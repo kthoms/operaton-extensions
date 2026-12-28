@@ -13,13 +13,13 @@ import org.finos.fluxnova.bpm.engine.impl.pvm.delegate.ActivityExecution;
 import org.finos.fluxnova.bpm.engine.impl.task.TaskDefinition;
 
 /**
- * A user task's behaviour. In Fluxnova 7 it extends {@code TaskActivityBehavior} (not bridged beyond the skeleton: no
+ * A user task's behaviour. In Fluxnova it extends {@code TaskActivityBehavior} (not bridged beyond the skeleton: no
  * extension references it directly); the bridge keeps that supertype, so the behaviour an {@code ActivityImpl} returns
  * can be cast to it, as extensions do to reach the task definition.
  */
 public class UserTaskActivityBehavior extends TaskActivityBehavior {
     /**
-     * The constructor of the bridge facade ({@code UserTaskActivityBehaviorFacade}, the Fluxnova 7 view of an
+     * The constructor of the bridge facade ({@code UserTaskActivityBehaviorFacade}, the Fluxnova view of an
      * Operaton user task behaviour): the fields stay unset, the facade overrides every member it backs.
      */
     protected UserTaskActivityBehavior(FacadeConstruction facadeConstruction) {
@@ -30,7 +30,7 @@ public class UserTaskActivityBehavior extends TaskActivityBehavior {
         throw NotImplemented.of(UserTaskActivityBehavior.class, "<init>");
     }
 
-    /** Fluxnova 7 only (3.0.0+), absent from Camunda 7.24; no verified family references it. */
+    /** Fluxnova only (3.0.0+), absent from Camunda 7.24; no verified family references it. */
     public UserTaskActivityBehavior(ExpressionManager expressionManager, TaskDefinition taskDefinition) {
         throw NotImplemented.of(UserTaskActivityBehavior.class, "<init>");
     }
@@ -39,7 +39,7 @@ public class UserTaskActivityBehavior extends TaskActivityBehavior {
         throw NotImplemented.of(UserTaskActivityBehavior.class, "getTaskDefinition");
     }
 
-    /** Fluxnova 7 only (3.0.0+), absent from Camunda 7.24; no verified family references any of these. */
+    /** Fluxnova only (3.0.0+), absent from Camunda 7.24; no verified family references any of these. */
     public void performExecution(ActivityExecution execution) throws Exception {
         throw NotImplemented.of(UserTaskActivityBehavior.class, "performExecution");
     }

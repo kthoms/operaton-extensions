@@ -10,22 +10,22 @@ package org.finos.fluxnova.bpm.engine.impl.cfg;
 import org.finos.fluxnova.bpm.engine.ProcessEngine;
 
 /**
- * Base class for Fluxnova 7 plugins: every callback does nothing until a subclass overrides it, as in Fluxnova 7. The
+ * Base class for Fluxnova plugins: every callback does nothing until a subclass overrides it, as in Fluxnova. The
  * bridge's {@code FluxnovaBridgePlugin} calls the callbacks with facades of the Operaton configuration and engine.
  */
 public class AbstractProcessEnginePlugin implements ProcessEnginePlugin {
     public AbstractProcessEnginePlugin() {}
 
-    /** Does nothing (the Fluxnova 7 default); subclasses override it. */
+    /** Does nothing (the Fluxnova default); subclasses override it. */
     public void postInit(ProcessEngineConfigurationImpl processEngineConfiguration) {}
 
-    /** Does nothing (the Fluxnova 7 default); subclasses override it. */
+    /** Does nothing (the Fluxnova default); subclasses override it. */
     public void postProcessEngineBuild(ProcessEngine processEngine) {}
 
-    /** Does nothing (the Fluxnova 7 default); subclasses override it. */
+    /** Does nothing (the Fluxnova default); subclasses override it. */
     public void preInit(ProcessEngineConfigurationImpl processEngineConfiguration) {}
 
-    /** The simple class name, as in Fluxnova 7. */
+    /** The simple class name, as in Fluxnova. */
     public String toString() {
         return getClass().getSimpleName();
     }

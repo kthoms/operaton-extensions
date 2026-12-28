@@ -11,7 +11,7 @@ import java.util.Objects;
 import org.finos.fluxnova.bpm.engine.impl.persistence.entity.ByteArrayEntity;
 
 /**
- * The Fluxnova 7 view of an Operaton byte array (the configuration of a batch job).
+ * The Fluxnova view of an Operaton byte array (the configuration of a batch job).
  */
 public final class ByteArrayEntityFacade extends ByteArrayEntity {
 
@@ -19,7 +19,7 @@ public final class ByteArrayEntityFacade extends ByteArrayEntity {
         super(FacadeConstruction.INSTANCE, Objects.requireNonNull(delegate, "delegate"));
     }
 
-    /** Facades over the same Operaton object are equal; a plain Fluxnova-side object is equal only to itself, as in Fluxnova 7 (symmetric). */
+    /** Facades over the same Operaton object are equal; a plain Fluxnova-side object is equal only to itself, as in Fluxnova (symmetric). */
     @Override
     public boolean equals(Object other) {
         return other instanceof ByteArrayEntityFacade that && unwrap().equals(that.unwrap());

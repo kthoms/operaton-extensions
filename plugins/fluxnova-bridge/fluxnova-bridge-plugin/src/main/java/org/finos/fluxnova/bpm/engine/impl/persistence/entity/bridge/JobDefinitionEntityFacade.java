@@ -11,7 +11,7 @@ import java.util.Objects;
 import org.finos.fluxnova.bpm.engine.impl.persistence.entity.JobDefinitionEntity;
 
 /**
- * The Fluxnova 7 view of an Operaton job definition (the seed, monitor and batch job definitions of a batch).
+ * The Fluxnova view of an Operaton job definition (the seed, monitor and batch job definitions of a batch).
  */
 public final class JobDefinitionEntityFacade extends JobDefinitionEntity {
 
@@ -19,7 +19,7 @@ public final class JobDefinitionEntityFacade extends JobDefinitionEntity {
         super(FacadeConstruction.INSTANCE, Objects.requireNonNull(delegate, "delegate"));
     }
 
-    /** Facades over the same Operaton object are equal; a plain Fluxnova-side object is equal only to itself, as in Fluxnova 7 (symmetric). */
+    /** Facades over the same Operaton object are equal; a plain Fluxnova-side object is equal only to itself, as in Fluxnova (symmetric). */
     @Override
     public boolean equals(Object other) {
         return other instanceof JobDefinitionEntityFacade that && unwrap().equals(that.unwrap());

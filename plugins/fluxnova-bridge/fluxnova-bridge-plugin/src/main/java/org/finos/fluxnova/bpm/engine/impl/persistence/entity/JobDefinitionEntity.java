@@ -56,7 +56,7 @@ public class JobDefinitionEntity
         }
     }
 
-    /** The bridge facade's constructor ({@code JobDefinitionEntityFacade}): the Fluxnova 7 view of an engine job definition. */
+    /** The bridge facade's constructor ({@code JobDefinitionEntityFacade}): the Fluxnova view of an engine job definition. */
     protected JobDefinitionEntity(
             FacadeConstruction facadeConstruction,
             org.operaton.bpm.engine.impl.persistence.entity.JobDefinitionEntity delegate) {

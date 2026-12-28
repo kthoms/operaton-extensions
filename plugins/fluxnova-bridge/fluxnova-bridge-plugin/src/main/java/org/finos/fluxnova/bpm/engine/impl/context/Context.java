@@ -55,9 +55,9 @@ public class Context {
     }
 
     /**
-     * The BPMN execution context of the running BPMN operation: a Fluxnova 7 context holding the Fluxnova 7 view of the
+     * The BPMN execution context of the running BPMN operation: a Fluxnova context holding the Fluxnova view of the
      * execution of Operaton's current one (the bridge's {@code ExecutionEntityFacade}); {@code null} when none is
-     * active, as in Fluxnova 7 and Operaton. A new context object on each call, over the same execution facade.
+     * active, as in Fluxnova and Operaton. A new context object on each call, over the same execution facade.
      */
     public static BpmnExecutionContext getBpmnExecutionContext() {
         org.operaton.bpm.engine.impl.context.BpmnExecutionContext current;
@@ -75,8 +75,8 @@ public class Context {
     }
 
     /**
-     * The command context of the running command: the Fluxnova 7 view of Operaton's (the bridge's
-     * {@code CommandContextFacade}); {@code null} outside a command, as in Fluxnova 7 and Operaton 2.0 and 2.1.
+     * The command context of the running command: the Fluxnova view of Operaton's (the bridge's
+     * {@code CommandContextFacade}); {@code null} outside a command, as in Fluxnova and Operaton 2.0 and 2.1.
      */
     public static CommandInvocationContext getCommandInvocationContext() {
         throw NotImplemented.of(Context.class, "getCommandInvocationContext");
@@ -99,7 +99,7 @@ public class Context {
         try {
             current = org.operaton.bpm.engine.impl.context.Context.getCommandContext();
         } catch (IllegalStateException noneActive) {
-            // Operaton 2.2 and later throw where 2.0, 2.1 and Fluxnova 7 return null; any other state error stays
+            // Operaton 2.2 and later throw where 2.0, 2.1 and Fluxnova return null; any other state error stays
             if (noneActive.getMessage() == null || !noneActive.getMessage().contains(NO_COMMAND_CONTEXT_ACTIVE)) {
                 throw noneActive;
             }
@@ -131,15 +131,15 @@ public class Context {
     }
 
     /**
-     * The configuration of the engine running the current command: the Fluxnova 7 view of Operaton's
-     * ({@link ProcessEngineConfigurationImpl#of}); {@code null} outside a command, as in Fluxnova 7 and Operaton.
+     * The configuration of the engine running the current command: the Fluxnova view of Operaton's
+     * ({@link ProcessEngineConfigurationImpl#of}); {@code null} outside a command, as in Fluxnova and Operaton.
      */
     public static ProcessEngineConfigurationImpl getProcessEngineConfiguration() {
         org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl current;
         try {
             current = org.operaton.bpm.engine.impl.context.Context.getProcessEngineConfiguration();
         } catch (IllegalStateException noneActive) {
-            // Operaton 2.2 and later throw where 2.0, 2.1 and Fluxnova 7 return null; any other state error stays
+            // Operaton 2.2 and later throw where 2.0, 2.1 and Fluxnova return null; any other state error stays
             if (noneActive.getMessage() == null || !noneActive.getMessage().startsWith(NO_CONFIGURATION_ACTIVE)) {
                 throw noneActive;
             }

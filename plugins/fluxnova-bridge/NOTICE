@@ -103,3 +103,15 @@ Each of them is version 3.1.1 and inherits its license block from fluxnova-paren
   org.finos.fluxnova.connect:fluxnova-connect-core
   org.finos.fluxnova.spin:fluxnova-spin-core
   org.finos.fluxnova.spin:fluxnova-spin-dataformat-json-jackson
+  org.finos.fluxnova.bpm.juel:fluxnova-juel (a vendored JUEL/EL implementation fluxnova-engine depends on;
+  a standalone library on the bridge's class path as released, same fluxnova-parent 3.1.1 license chain)
+
+junit:junit (JUnit 4), version 4.13.2, an optional compile dependency of fluxnova-bridge-plugin for users of
+org.finos.fluxnova.bpm.engine.test.ProcessEngineRule, which requires JUnit 4 at runtime:
+License: Eclipse Public License 1.0 (checked from the artifact's own POM <licenses> block, cached locally,
+2026-12-28).
+
+org.springframework.ai:spring-ai-starter-mcp-server-webmvc, version 2.0.0, a compile dependency of the
+example application (demonstrating the McpSyncServer bean shape the AI/MCP plugins need; see README.md's
+AI/MCP plugins row) and a test-scope dependency of fluxnova-bridge-plugin-verification-mcp:
+License: Apache 2.0 (checked from the artifact's own POM <licenses> block, cached locally, 2026-12-28).

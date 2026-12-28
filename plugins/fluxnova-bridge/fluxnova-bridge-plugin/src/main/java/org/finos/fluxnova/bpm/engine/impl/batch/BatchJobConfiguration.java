@@ -9,7 +9,7 @@ package org.finos.fluxnova.bpm.engine.impl.batch;
 import org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobHandlerConfiguration;
 
 /**
- * The configuration of a batch job: the id of the byte array that holds the items. A plain value, as in Fluxnova 7;
+ * The configuration of a batch job: the id of the byte array that holds the items. A plain value, as in Fluxnova;
  * the bridge converts it to and from Operaton's by the id ({@code HandwrittenRegistrations}).
  */
 public class BatchJobConfiguration implements JobHandlerConfiguration {

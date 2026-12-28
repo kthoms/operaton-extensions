@@ -51,7 +51,7 @@ org.finos.fluxnova.bpm.engine.task.IdentityLinkType
 # HandwrittenRegistrations and facades: the swap, plugin, behavior and timer types). Ported by Task 3 (core, wiring, delegate
 # swap), Task 4 (starter) and Task 3/8 (test support); dropped from the template: types reached only from the CIB-seven-only
 # reactor, scenario and jgiven extensions (DurationHelper, AbstractCmmnTransformListener):
-# org.finos.fluxnova.bpm.engine.variable.VariableOptions is intentionally NOT listed here: real Fluxnova 7 bytecode
+# org.finos.fluxnova.bpm.engine.variable.VariableOptions is intentionally NOT listed here: real Fluxnova bytecode
 # on the classpath (fluxnova-commons-typed-values, e.g. PrimitiveValueTypeImpl$NumberTypeImpl#createValue) calls its
 # own static factories at runtime, so the bridge module must physically BE that class (same binary name, shadowing
 # the real one by classpath order), not a facade compared against it; ApiComparison#bridge() rejects any type also

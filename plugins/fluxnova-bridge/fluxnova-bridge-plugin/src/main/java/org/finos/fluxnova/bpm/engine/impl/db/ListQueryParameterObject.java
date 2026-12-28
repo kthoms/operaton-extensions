@@ -14,10 +14,10 @@ import java.util.List;
 import org.finos.fluxnova.bpm.engine.impl.QueryOrderingProperty;
 
 /**
- * The paging and ordering state of a Fluxnova 7 query (the base of {@code AbstractQuery}, as in Fluxnova 7): first
+ * The paging and ordering state of a Fluxnova query (the base of {@code AbstractQuery}, as in Fluxnova): first
  * result (0), most results (unlimited), the orderings and the parameter are backed. The database-facing members
  * (database type, first and last row, authorization and tenant checks) throw {@code NotImplemented}: the bridge runs
- * no Fluxnova 7 SQL.
+ * no Fluxnova SQL.
  */
 public class ListQueryParameterObject implements Serializable {
     protected String databaseType;

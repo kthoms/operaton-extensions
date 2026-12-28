@@ -18,7 +18,7 @@ import org.finos.fluxnova.bpm.engine.spring.SpringProcessEngineConfiguration;
 import org.finos.fluxnova.bpm.engine.spring.bridge.SpringProcessEngineConfigurationFacade;
 import org.junit.jupiter.api.Test;
 
-/** The mapping this module registers: Operaton's Spring configuration and Fluxnova 7's. */
+/** The mapping this module registers: Operaton's Spring configuration and Fluxnova's. */
 class SpringConfigurationMappingTest {
 
     @Test
@@ -67,7 +67,7 @@ class SpringConfigurationMappingTest {
         assertThatThrownBy(view::buildProcessEngine)
                 .isInstanceOf(UnsupportedOperationException.class)
                 .hasMessage(
-                        "not implemented in the Fluxnova 7 bridge: ProcessEngineConfigurationImpl#buildProcessEngine");
+                        "not implemented in the Fluxnova bridge: ProcessEngineConfigurationImpl#buildProcessEngine");
     }
 
     @Test
@@ -100,7 +100,7 @@ class SpringConfigurationMappingTest {
 
         assertThatThrownBy(configuration::buildProcessEngine)
                 .isExactlyInstanceOf(UnsupportedOperationException.class)
-                .hasMessage("not implemented in the Fluxnova 7 bridge: ProcessEngineConfiguration#mailServerHost");
+                .hasMessage("not implemented in the Fluxnova bridge: ProcessEngineConfiguration#mailServerHost");
     }
 
     @Test
@@ -117,7 +117,7 @@ class SpringConfigurationMappingTest {
 
         assertThatThrownBy(configuration::buildProcessEngine)
                 .isExactlyInstanceOf(UnsupportedOperationException.class)
-                .hasMessage("not implemented in the Fluxnova 7 bridge: ProcessEngineConfiguration#mailServerHost");
+                .hasMessage("not implemented in the Fluxnova bridge: ProcessEngineConfiguration#mailServerHost");
     }
 
     @Test
@@ -172,7 +172,7 @@ class SpringConfigurationMappingTest {
         return configuration;
     }
 
-    /** A Fluxnova 7 engine exception of a class the bridge has no mapping of its own for. */
+    /** A Fluxnova engine exception of a class the bridge has no mapping of its own for. */
     static final class SubclassFailure extends org.finos.fluxnova.bpm.engine.ProcessEngineException {
         SubclassFailure(String message) {
             super(message);

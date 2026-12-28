@@ -15,11 +15,11 @@ import org.finos.fluxnova.bpm.engine.query.QueryProperty;
 import org.finos.fluxnova.bpm.engine.query.bridge.QueryPropertyFacade;
 
 /**
- * Fluxnova 7's tenant query base, for an identity provider's own tenant query: the criteria (with Fluxnova 7's null
+ * Fluxnova's tenant query base, for an identity provider's own tenant query: the criteria (with Fluxnova's null
  * checks), their getters and the orderings; running it is {@link AbstractQuery}'s.
  */
 public abstract class TenantQueryImpl extends AbstractQuery<TenantQuery, Tenant> implements TenantQuery {
-    /** Fluxnova 7's {@code TenantQueryProperty} constants (an internal class no extension names): Operaton's. */
+    /** Fluxnova's {@code TenantQueryProperty} constants (an internal class no extension names): Operaton's. */
     private static final QueryProperty TENANT_ID =
             new QueryPropertyFacade(org.operaton.bpm.engine.impl.TenantQueryProperty.TENANT_ID);
 
@@ -125,7 +125,7 @@ public abstract class TenantQueryImpl extends AbstractQuery<TenantQuery, Tenant>
         return this;
     }
 
-    /** Fluxnova 7's {@code EnsureUtil.ensureNotNull(variableName, value)}: a {@code NullValueException}. */
+    /** Fluxnova's {@code EnsureUtil.ensureNotNull(variableName, value)}: a {@code NullValueException}. */
     private static void ensureNotNull(String variableName, Object value) {
         if (value == null) {
             throw new NullValueException(variableName + " is null");

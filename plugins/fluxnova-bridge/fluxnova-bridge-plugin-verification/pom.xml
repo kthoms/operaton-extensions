@@ -274,6 +274,35 @@
               </artifactItems>
             </configuration>
           </execution>
+          <!-- The released POM of the excepted fluxnova-bpm-testing:1.0.1 (Global Constraints' except line: "a
+               different platform generation"), copied so SupersededTestingGenerationPomTest can parse its actual
+               parent coordinates instead of asserting the claim from the research report alone -->
+          <execution>
+            <id>superseded-testing-pom</id>
+            <goals>
+              <goal>copy</goal>
+            </goals>
+            <phase>generate-test-resources</phase>
+            <configuration>
+              <outputDirectory>${project.build.directory}/superseded-testing-pom</outputDirectory>
+              <artifactItems>
+                <artifactItem>
+                  <groupId>org.finos.fluxnova.bpm.test</groupId>
+                  <artifactId>fluxnova-bpm-testing</artifactId>
+                  <version>1.0.1</version>
+                  <type>pom</type>
+                  <destFileName>fluxnova-bpm-testing-1.0.1.pom</destFileName>
+                </artifactItem>
+                <artifactItem>
+                  <groupId>org.finos.fluxnova.bpm.test</groupId>
+                  <artifactId>fluxnova-bpm-testing-parent</artifactId>
+                  <version>1.0.1</version>
+                  <type>pom</type>
+                  <destFileName>fluxnova-bpm-testing-parent-1.0.1.pom</destFileName>
+                </artifactItem>
+              </artifactItems>
+            </configuration>
+          </execution>
           <!-- The released jars of every verified family, scanned by tools/bridge-generator/scan/scan.py into foreign-references.txt (copied, never on a class path) -->
           <execution>
             <id>scan-input</id>

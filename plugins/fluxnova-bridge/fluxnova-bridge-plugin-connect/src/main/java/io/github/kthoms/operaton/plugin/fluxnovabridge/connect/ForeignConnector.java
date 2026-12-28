@@ -17,8 +17,8 @@ import org.operaton.connect.spi.ConnectorRequest;
 import org.operaton.connect.spi.ConnectorRequestInterceptor;
 
 /**
- * An Operaton connector over a Fluxnova 7 connector: its requests collect the parameters, {@link #execute} runs them
- * (after the Operaton request interceptors) on a request of the Fluxnova 7 connector and hands back the response
+ * An Operaton connector over a Fluxnova connector: its requests collect the parameters, {@link #execute} runs them
+ * (after the Operaton request interceptors) on a request of the Fluxnova connector and hands back the response
  * parameters. Parameter and response values pass through {@link Bridge} (engine objects convert, the extension's own
  * classes stay as they are).
  */
@@ -47,12 +47,12 @@ final class ForeignConnector extends AbstractConnector<ConnectorRequest<ForeignR
             throw Exceptions.toOperaton(failure);
         } catch (Exception checked) {
             throw new ConnectorException(
-                    "The Fluxnova 7 connector '" + getId() + "' failed: " + checked.getMessage(), checked);
+                    "The Fluxnova connector '" + getId() + "' failed: " + checked.getMessage(), checked);
         }
         return (org.operaton.connect.spi.ConnectorResponse) response;
     }
 
-    /** Runs the interceptor chain, then the Fluxnova 7 connector. */
+    /** Runs the interceptor chain, then the Fluxnova connector. */
     private static final class Invocation
             extends AbstractRequestInvocation<org.finos.fluxnova.connect.spi.Connector<?>> {
 

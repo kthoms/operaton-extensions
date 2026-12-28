@@ -36,7 +36,7 @@ import org.junit.runner.Description;
 import org.junit.runners.model.Statement;
 
 /**
- * Fluxnova 7's JUnit 4 rule for process tests, over an Operaton engine: it looks up or builds the engine (an Operaton
+ * Fluxnova's JUnit 4 rule for process tests, over an Operaton engine: it looks up or builds the engine (an Operaton
  * engine configuration in {@code camunda.cfg.xml}, or the engine it is given, the bridge plugin added when missing),
  * deploys the {@link org.finos.fluxnova.bpm.engine.test.Deployment} of the test, and deletes it, resets the clock and
  * the id generator after it. JUnit 4 is an optional dependency of the bridge: this class is only loaded by tests that

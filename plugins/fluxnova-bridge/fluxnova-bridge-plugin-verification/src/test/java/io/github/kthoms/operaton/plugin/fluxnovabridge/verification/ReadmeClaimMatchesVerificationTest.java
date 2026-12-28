@@ -223,6 +223,23 @@ class ReadmeClaimMatchesVerificationTest {
                 .hasSize(5);
     }
 
+    /**
+     * The README tells a real user the exact exclusions {@code fluxnova-bridge-plugin-verification-testing/pom.xml}
+     * declares on its {@code fluxnova-bpm-testing} dependency (Exclusions table, {@code fluxnova-bpm-testing} row):
+     * not a prose approximation, the same set of {@code groupId:artifactId} pairs, parsed from both sides.
+     */
+    @Test
+    void fluxnovaBpmTestingExclusionsMatchTheReadme() throws Exception {
+        Set<String> fromPom = fluxnovaBpmTestingPomExclusions();
+        Set<String> fromReadme = readmeFluxnovaBpmTestingExclusions();
+
+        assertThat(fromPom).isNotEmpty();
+        assertThat(fromReadme)
+                .as("fluxnova-bridge-plugin-verification-testing/pom.xml's fluxnova-bpm-testing <exclusions> vs"
+                        + " the README's Exclusions table row for fluxnova-bpm-testing")
+                .isEqualTo(fromPom);
+    }
+
     @Test
     void everyFluxnovaArtifactNamedInTheReadmeIsVerifiedExceptedOrOutsideTheClaim() throws IOException {
         VerifiedFile verified = verifiedLines();
@@ -560,6 +577,53 @@ class ReadmeClaimMatchesVerificationTest {
             }
         }
         return result;
+    }
+
+    /** The {@code groupId:artifactId} pairs excluded from the {@code fluxnova-bpm-testing} dependency declared in
+     * {@code fluxnova-bridge-plugin-verification-testing/pom.xml}. */
+    private static Set<String> fluxnovaBpmTestingPomExclusions() throws Exception {
+        Path pomPath = EXTENSION.resolve(MODULE_PREFIX + "testing").resolve("pom.xml");
+        try (InputStream in = Files.newInputStream(pomPath)) {
+            Document pom = parse(in);
+            NodeList dependencies =
+                    (NodeList) xpath().evaluate("/project/dependencies/dependency", pom, XPathConstants.NODESET);
+            for (int i = 0; i < dependencies.getLength(); i++) {
+                Element dependency = (Element) dependencies.item(i);
+                if ("org.finos.fluxnova.bpm.test".equals(child(dependency, "groupId"))
+                        && "fluxnova-bpm-testing".equals(child(dependency, "artifactId"))) {
+                    Set<String> exclusions = new TreeSet<>();
+                    NodeList exclusionNodes = dependency.getElementsByTagName("exclusion");
+                    for (int j = 0; j < exclusionNodes.getLength(); j++) {
+                        Element exclusion = (Element) exclusionNodes.item(j);
+                        exclusions.add(child(exclusion, "groupId") + ":" + child(exclusion, "artifactId"));
+                    }
+                    return exclusions;
+                }
+            }
+        }
+        throw new AssertionError("org.finos.fluxnova.bpm.test:fluxnova-bpm-testing dependency not found in " + pomPath);
+    }
+
+    /** The {@code groupId:artifactId} pairs listed in the README's Exclusions table row for
+     * {@code fluxnova-bpm-testing}. */
+    private static Set<String> readmeFluxnovaBpmTestingExclusions() throws IOException {
+        String readme = Files.readString(EXTENSION.resolve("README.md"), StandardCharsets.UTF_8);
+        int tableStart = readme.indexOf("| Artifact | Exclusions |");
+        assertThat(tableStart).as("the Exclusions table in the README").isNotNegative();
+        int rowStart = readme.indexOf("| `fluxnova-bpm-testing` |", tableStart);
+        assertThat(rowStart)
+                .as("the fluxnova-bpm-testing row of the Exclusions table")
+                .isGreaterThan(tableStart);
+        int rowEnd = readme.indexOf('\n', rowStart);
+        String row = readme.substring(rowStart, rowEnd < 0 ? readme.length() : rowEnd);
+        // skip the first cell (the artifact name itself): only the Exclusions cell's backtick tokens count
+        String exclusionsCell = row.substring(row.indexOf('|', row.indexOf('|') + 1) + 1);
+        Set<String> exclusions = new TreeSet<>();
+        Matcher token = Pattern.compile("`([^`]+)`").matcher(exclusionsCell);
+        while (token.find()) {
+            exclusions.add(token.group(1));
+        }
+        return exclusions;
     }
 
     private static Map<String, String> rootProperties() throws Exception {

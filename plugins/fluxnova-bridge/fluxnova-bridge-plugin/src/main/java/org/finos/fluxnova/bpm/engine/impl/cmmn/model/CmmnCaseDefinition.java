@@ -11,7 +11,7 @@ import io.github.kthoms.operaton.plugin.fluxnovabridge.core.NotImplemented;
 
 public class CmmnCaseDefinition extends CmmnActivity {
     /**
-     * The bridge facade's constructor ({@code CmmnCaseDefinitionFacade}, the Fluxnova 7 view of an Operaton case
+     * The bridge facade's constructor ({@code CmmnCaseDefinitionFacade}, the Fluxnova view of an Operaton case
      * definition): the fields stay unset, the facade overrides every member it backs.
      */
     protected CmmnCaseDefinition(FacadeConstruction facadeConstruction) {

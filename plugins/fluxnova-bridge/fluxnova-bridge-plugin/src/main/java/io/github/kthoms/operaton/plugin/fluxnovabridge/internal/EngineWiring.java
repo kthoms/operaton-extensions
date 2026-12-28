@@ -14,14 +14,14 @@ import java.util.WeakHashMap;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 
 /**
- * What the bridge installed on one engine configuration: its swap listeners and which Fluxnova 7 plugins already ran
+ * What the bridge installed on one engine configuration: its swap listeners and which Fluxnova plugins already ran
  * in which lifecycle phase. One per configuration, however many bridge plugin instances the engine lists, so the swap
  * runs once per element (a second pass would rebuild delegate expressions from the field-less objects of the first)
- * and a Fluxnova 7 plugin listed by two bridge instances runs once. Held weakly by configuration.
+ * and a Fluxnova plugin listed by two bridge instances runs once. Held weakly by configuration.
  */
 public final class EngineWiring {
 
-    /** The engine lifecycle phases a Fluxnova 7 plugin takes part in. */
+    /** The engine lifecycle phases a Fluxnova plugin takes part in. */
     public enum Phase {
         PRE_INIT,
         POST_INIT,
@@ -61,7 +61,7 @@ public final class EngineWiring {
     public static EngineWiring installedOn(ProcessEngineConfigurationImpl configuration) {
         EngineWiring wiring = BY_CONFIGURATION.get(configuration);
         if (wiring == null) {
-            throw new IllegalStateException("Fluxnova 7 bridge: preInit did not run on the configuration of engine "
+            throw new IllegalStateException("Fluxnova bridge: preInit did not run on the configuration of engine "
                     + configuration.getProcessEngineName());
         }
         return wiring;

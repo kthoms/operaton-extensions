@@ -20,10 +20,10 @@ import org.finos.fluxnova.bpm.engine.impl.persistence.entity.ByteArrayManager;
 import org.finos.fluxnova.bpm.engine.impl.persistence.entity.JobManager;
 
 /**
- * The Fluxnova 7 command context over Operaton's ({@code Bridge.toForeign(operatonContext, CommandContext.class)}).
+ * The Fluxnova command context over Operaton's ({@code Bridge.toForeign(operatonContext, CommandContext.class)}).
  * Backed members: the authenticated user id, the database entity manager and the byte array, job and batch managers (what a custom batch handler uses), the authorization manager (the bridge's facade over Operaton's) and the
- * read-only identity provider: an identity provider a Fluxnova 7 plugin installed is handed back as itself, Operaton's
- * own provider as its Fluxnova 7 facade. Every other member is inherited and throws {@code NotImplemented}.
+ * read-only identity provider: an identity provider a Fluxnova plugin installed is handed back as itself, Operaton's
+ * own provider as its Fluxnova facade. Every other member is inherited and throws {@code NotImplemented}.
  */
 public final class CommandContextFacade extends CommandContext
         implements Adapter<org.operaton.bpm.engine.impl.interceptor.CommandContext> {

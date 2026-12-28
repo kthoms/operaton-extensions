@@ -14,7 +14,7 @@ import org.finos.fluxnova.bpm.engine.impl.pvm.process.ActivityImpl;
 /**
  * Not generated (hand-write them): LOG (org.finos.fluxnova.bpm.engine.impl.bpmn.behavior.BpmnBehaviorLogger, static, not a compile-time constant).
  *
- * <p>Fluxnova 7 only (3.0.0+): see {@link FlowNodeActivityBehavior}'s note on why this is hand-written.
+ * <p>Fluxnova only (3.0.0+): see {@link FlowNodeActivityBehavior}'s note on why this is hand-written.
  */
 public class AbstractBpmnActivityBehavior extends FlowNodeActivityBehavior {
     /** The constructor of a hand-written facade subclass further down this chain: no fields to set here. */

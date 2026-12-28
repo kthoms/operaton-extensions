@@ -8,7 +8,7 @@ import org.finos.fluxnova.bpm.engine.delegate.BpmnError;
 import org.finos.fluxnova.bpm.engine.delegate.DelegateExecution;
 import org.finos.fluxnova.bpm.engine.delegate.JavaDelegate;
 
-/** Throws an extension's own subclass of the Fluxnova 7 {@code BpmnError}, with an error code and a message. */
+/** Throws an extension's own subclass of the Fluxnova {@code BpmnError}, with an error code and a message. */
 public class SubclassedBpmnErrorDelegate implements JavaDelegate {
 
     /** The shape of an extension's domain error: a {@code BpmnError} that fixes its code. */

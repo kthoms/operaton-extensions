@@ -20,7 +20,7 @@ import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
 import reference.ReferencePlugin;
 
-/** The Fluxnova 7 configuration and engine views over Operaton's: live lists, identity, the current configuration. */
+/** The Fluxnova configuration and engine views over Operaton's: live lists, identity, the current configuration. */
 class EngineFacadesTest {
 
     @Test
@@ -79,7 +79,7 @@ class EngineFacadesTest {
                             .execute(commandContext -> Context.getProcessEngineConfiguration());
             assertThat(inCommand).isSameAs(configuration);
 
-            // the executor runs a Fluxnova 7 command as an Operaton command, handing it the Fluxnova 7 command context
+            // the executor runs a Fluxnova command as an Operaton command, handing it the Fluxnova command context
             Object operatonContext = configuration
                     .getCommandExecutorTxRequired()
                     .execute(commandContext -> ((io.github.kthoms.operaton.plugin.fluxnovabridge.core.Adapter<?>)
@@ -90,12 +90,12 @@ class EngineFacadesTest {
                             () -> configuration.getCommandExecutorTxRequired().execute(commandContext -> {
                                 throw new org.finos.fluxnova.bpm.engine.exception.NotFoundException("absent");
                             }))
-                    .as("a Fluxnova 7 exception crosses the Operaton command and comes back as itself")
+                    .as("a Fluxnova exception crosses the Operaton command and comes back as itself")
                     .isExactlyInstanceOf(org.finos.fluxnova.bpm.engine.exception.NotFoundException.class)
                     .hasMessage("absent");
             assertThatThrownBy(configuration::getBeans)
                     .isInstanceOf(UnsupportedOperationException.class)
-                    .hasMessage("not implemented in the Fluxnova 7 bridge: ProcessEngineConfigurationImpl#getBeans");
+                    .hasMessage("not implemented in the Fluxnova bridge: ProcessEngineConfigurationImpl#getBeans");
         } finally {
             engine.close();
         }

@@ -12,7 +12,7 @@ public final class NotImplemented {
     private NotImplemented() {}
 
     /**
-     * Returns {@code UnsupportedOperationException("not implemented in the Fluxnova 7 bridge: <SimpleType>#<method>")}.
+     * Returns {@code UnsupportedOperationException("not implemented in the Fluxnova bridge: <SimpleType>#<method>")}.
      *
      * @param type the foreign type declaring the member
      * @param method the member name
@@ -21,6 +21,6 @@ public final class NotImplemented {
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(method, "method");
         return new UnsupportedOperationException(
-                "not implemented in the Fluxnova 7 bridge: " + type.getSimpleName() + "#" + method);
+                "not implemented in the Fluxnova bridge: " + type.getSimpleName() + "#" + method);
     }
 }

@@ -14,7 +14,7 @@ import java.util.Objects;
 import org.finos.fluxnova.bpm.engine.impl.persistence.entity.TimerEntity;
 
 /**
- * The Fluxnova 7 view of an Operaton timer job: what {@link JobEntityFacade} offers, as a {@code TimerEntity}, so a test library casting a timer job to {@code TimerEntity} gets it. Every other member is inherited and throws {@code NotImplemented}.
+ * The Fluxnova view of an Operaton timer job: what {@link JobEntityFacade} offers, as a {@code TimerEntity}, so a test library casting a timer job to {@code TimerEntity} gets it. Every other member is inherited and throws {@code NotImplemented}.
  */
 public final class TimerEntityFacade extends TimerEntity
         implements Adapter<org.operaton.bpm.engine.impl.persistence.entity.TimerEntity> {

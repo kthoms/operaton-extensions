@@ -47,7 +47,7 @@ public class EventSubscriptionEntity implements EventSubscription, Serializable,
     }
 
     /**
-     * The constructor of the bridge facade ({@code EventSubscriptionEntityFacade}, the Fluxnova 7 view of an Operaton
+     * The constructor of the bridge facade ({@code EventSubscriptionEntityFacade}, the Fluxnova view of an Operaton
      * event subscription entity): the fields stay unset, the facade overrides every member it backs.
      */
     protected EventSubscriptionEntity(FacadeConstruction facadeConstruction) {

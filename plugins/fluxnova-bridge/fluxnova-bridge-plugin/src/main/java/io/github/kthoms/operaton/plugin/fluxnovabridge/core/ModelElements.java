@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Converts BPMN and CMMN model elements (a {@code UserTask}, a {@code PlanItem}) between Fluxnova 7's model API and
+ * Converts BPMN and CMMN model elements (a {@code UserTask}, a {@code PlanItem}) between Fluxnova's model API and
  * Operaton's: the element's model is converted as a whole ({@link Models}, an XML round trip) and the element is looked
  * up in it by its {@code id}, or, for an element without one (CMMN ids are optional), by its place in the document:
  * the same child position on each level from the document element down (the XML round trip keeps the elements and
@@ -28,11 +28,11 @@ import java.util.Objects;
  */
 final class ModelElements {
 
-    /** The Fluxnova 7 model each converted Operaton model became. */
+    /** The Fluxnova model each converted Operaton model became. */
     private static final WeakIdentityMap<
                     org.operaton.bpm.model.xml.ModelInstance, org.finos.fluxnova.bpm.model.xml.ModelInstance>
             FOREIGN_MODELS = new WeakIdentityMap<>();
-    /** The Operaton model each converted Fluxnova 7 model came from or became (weak: the first map keeps it). */
+    /** The Operaton model each converted Fluxnova model came from or became (weak: the first map keeps it). */
     private static final WeakIdentityMap<
                     org.finos.fluxnova.bpm.model.xml.ModelInstance,
                     WeakReference<org.operaton.bpm.model.xml.ModelInstance>>
@@ -40,7 +40,7 @@ final class ModelElements {
 
     private static final Object LOCK = new Object();
 
-    /** The element types the bridged members carry, one mapping each (Fluxnova 7 type, Operaton type). */
+    /** The element types the bridged members carry, one mapping each (Fluxnova type, Operaton type). */
     private static final List<Class<?>[]> TYPES = List.of(
             pair(
                     org.finos.fluxnova.bpm.model.bpmn.instance.FlowElement.class,
@@ -100,7 +100,7 @@ final class ModelElements {
         return new Class<?>[] {foreign, operaton};
     }
 
-    /** The Fluxnova 7 model element types this class maps (for tests). */
+    /** The Fluxnova model element types this class maps (for tests). */
     static List<Class<?>[]> types() {
         return TYPES;
     }
@@ -117,7 +117,7 @@ final class ModelElements {
     }
 
     /**
-     * The Fluxnova 7 element for an Operaton one: the element with its id in the converted model, or for an element
+     * The Fluxnova element for an Operaton one: the element with its id in the converted model, or for an element
      * without an id the element at the same place in the document.
      */
     static org.finos.fluxnova.bpm.model.xml.instance.ModelElementInstance toForeign(
@@ -128,7 +128,7 @@ final class ModelElements {
         if (id != null && !id.isEmpty()) {
             org.finos.fluxnova.bpm.model.xml.instance.ModelElementInstance found = target.getModelElementById(id);
             if (found == null) {
-                throw new IllegalStateException("the converted Fluxnova 7 model has no element with id " + id);
+                throw new IllegalStateException("the converted Fluxnova model has no element with id " + id);
             }
             return found;
         }
@@ -147,7 +147,7 @@ final class ModelElements {
         org.finos.fluxnova.bpm.model.xml.type.ModelElementType type =
                 target.getModel().getTypeForName(dom.getNamespaceURI(), dom.getLocalName());
         if (type == null) {
-            throw new IllegalStateException("the converted Fluxnova 7 model has no element type for "
+            throw new IllegalStateException("the converted Fluxnova model has no element type for "
                     + dom.getNamespaceURI() + ":" + dom.getLocalName());
         }
         for (org.finos.fluxnova.bpm.model.xml.instance.ModelElementInstance candidate :
@@ -156,12 +156,12 @@ final class ModelElements {
                 return candidate;
             }
         }
-        throw new IllegalStateException("the converted Fluxnova 7 model has no " + type.getTypeName()
+        throw new IllegalStateException("the converted Fluxnova model has no " + type.getTypeName()
                 + " element at the place of the " + element.getElementType().getTypeName() + " without an id");
     }
 
     /**
-     * The Operaton element for a Fluxnova 7 one: the element with its id in the converted model, or for an element
+     * The Operaton element for a Fluxnova one: the element with its id in the converted model, or for an element
      * without an id the element at the same place in the document.
      */
     static org.operaton.bpm.model.xml.instance.ModelElementInstance toOperaton(

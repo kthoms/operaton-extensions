@@ -16,6 +16,6 @@ class NotImplementedTest {
     void messageFormat() {
         UnsupportedOperationException e = NotImplemented.of(RuntimeService.class, "foo");
 
-        assertThat(e).hasMessage("not implemented in the Fluxnova 7 bridge: RuntimeService#foo");
+        assertThat(e).hasMessage("not implemented in the Fluxnova bridge: RuntimeService#foo");
     }
 }

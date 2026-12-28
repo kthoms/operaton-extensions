@@ -9,7 +9,7 @@ import io.github.kthoms.operaton.plugin.fluxnovabridge.core.NotImplemented;
 import org.finos.fluxnova.bpm.engine.impl.interceptor.CommandExecutor;
 
 /**
- * Fluxnova 7's base of its generated-API service implementations ({@code ConfigurationServiceImpl} among them). No
+ * Fluxnova's base of its generated-API service implementations ({@code ConfigurationServiceImpl} among them). No
  * verified family references this type or {@link ConfigurationServiceImpl} (foreign-references.txt); every member
  * throws {@code NotImplemented}.
  */

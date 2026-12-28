@@ -5,7 +5,7 @@
 //
 // Task 2's generator scan mapped every VariableScope/RuntimeService/TaskService member that takes this type as
 // NOT-IMPLEMENTED (bridge-name-map.txt) and emitted it as an import, but never emitted the type itself: a generator
-// gap closed by hand in Task 3. Real Fluxnova 7 bytecode on the classpath (fluxnova-commons-typed-values, e.g.
+// gap closed by hand in Task 3. Real Fluxnova bytecode on the classpath (fluxnova-commons-typed-values, e.g.
 // PrimitiveValueTypeImpl$NumberTypeImpl#createValue) calls this type's own static factories directly, so an empty
 // placeholder is not sufficient: this is a faithful implementation (fields, constructors and factories read from the
 // real class's bytecode), not an invented API.

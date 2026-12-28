@@ -55,7 +55,7 @@ import reference.Recorder;
 import reference.ThrowOnSecondDelegate;
 
 /**
- * Fluxnova 7 delegates, listeners, variable mappings and method expressions in Operaton processes and cases, on a real
+ * Fluxnova delegates, listeners, variable mappings and method expressions in Operaton processes and cases, on a real
  * engine with the bridge plugin; Operaton's own delegates in the same engine behave as without it.
  */
 class DelegateAdaptersTest {
@@ -472,7 +472,7 @@ class DelegateAdaptersTest {
 
         runtime.startProcessInstanceByKey("processListener");
 
-        // each Fluxnova 7 entry equals the Operaton listener's entry right after it: same event, same activity
+        // each Fluxnova entry equals the Operaton listener's entry right after it: same event, same activity
         List<String> events = Recorder.events();
         assertThat(events).hasSize(4);
         assertThat(events.get(0))
@@ -639,7 +639,7 @@ class DelegateAdaptersTest {
         assertThat(activeActivities(id)).containsExactly("wait");
     }
 
-    /** A subclass of the Fluxnova 7 BpmnError crosses as an Operaton BpmnError with the same code and message. */
+    /** A subclass of the Fluxnova BpmnError crosses as an Operaton BpmnError with the same code and message. */
     @Test
     void foreignBpmnErrorSubclassCrossesAsOperatonBpmnError() {
         org.finos.fluxnova.bpm.engine.delegate.BpmnError thrown =
@@ -916,7 +916,7 @@ class DelegateAdaptersTest {
 
         runtime.startProcessInstanceByKey(key);
 
-        // the execution became the Fluxnova 7 object, the literal 5 (a Long in EL) was coerced by the engine
+        // the execution became the Fluxnova object, the literal 5 (a Long in EL) was coerced by the engine
         String expected = switch (bean) {
             case "countGuard" -> "int:5:work";
             case "boxedCountGuard" -> "Integer:5:work";
@@ -1025,7 +1025,7 @@ class DelegateAdaptersTest {
         assertThat(runtime.getVariable(id, "staticInitDelegateRan")).isEqualTo(true);
     }
 
-    /** An Operaton delegate in the same process as Fluxnova 7 ones. */
+    /** An Operaton delegate in the same process as Fluxnova ones. */
     public static class OperatonMarkerDelegate implements JavaDelegate {
         @Override
         public void execute(DelegateExecution execution) {

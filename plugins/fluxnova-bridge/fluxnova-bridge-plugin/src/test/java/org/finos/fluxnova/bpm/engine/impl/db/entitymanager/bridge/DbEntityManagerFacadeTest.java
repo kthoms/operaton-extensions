@@ -9,7 +9,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 
-/** The mapping of a Fluxnova 7 entity class to Operaton's, which {@code selectById} uses. */
+/** The mapping of a Fluxnova entity class to Operaton's, which {@code selectById} uses. */
 class DbEntityManagerFacadeTest {
 
     @Test
@@ -23,7 +23,7 @@ class DbEntityManagerFacadeTest {
     void aClassOutsideTheFluxnovaPackagesFailsLoudly() {
         assertThatThrownBy(() -> DbEntityManagerFacade.operatonEntityClass("com.example.MyEntity"))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("not a Fluxnova 7 engine entity class: com.example.MyEntity");
+                .hasMessage("not a Fluxnova engine entity class: com.example.MyEntity");
     }
 
     @Test

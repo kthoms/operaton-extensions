@@ -35,8 +35,8 @@ import org.finos.fluxnova.bpm.engine.impl.persistence.entity.GroupEntity;
 import org.finos.fluxnova.bpm.engine.impl.persistence.entity.UserEntity;
 
 /**
- * A Fluxnova 7 read-only identity provider over a fixed directory, written the way fluxnova-keycloak writes its own:
- * queries extend Fluxnova 7's query bases, {@code executeList} reads its provider from the command context, paging and
+ * A Fluxnova read-only identity provider over a fixed directory, written the way fluxnova-keycloak writes its own:
+ * queries extend Fluxnova's query bases, {@code executeList} reads its provider from the command context, paging and
  * ordering come from the query, lookups run a query in the current command, entities are {@code new UserEntity()}.
  * User {@code boom} makes every user query fail with an {@link IdentityProviderException}.
  */
@@ -118,7 +118,7 @@ public final class FixtureIdentityProvider implements ReadOnlyIdentityProvider {
         // nothing held open
     }
 
-    /** The factory a Fluxnova 7 plugin installs. */
+    /** The factory a Fluxnova plugin installs. */
     public static final class Factory implements SessionFactory {
         @Override
         public Class<?> getSessionType() {

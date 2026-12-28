@@ -83,7 +83,7 @@ public class ProcessEngineImpl implements ProcessEngine {
     }
 
     /**
-     * The bridge facade's constructor ({@code ProcessEngineImplFacade}, the Fluxnova 7 view of an Operaton engine): the
+     * The bridge facade's constructor ({@code ProcessEngineImplFacade}, the Fluxnova view of an Operaton engine): the
      * fields stay unset, the facade overrides every member it backs.
      */
     protected ProcessEngineImpl(FacadeConstruction facadeConstruction) {
@@ -180,7 +180,7 @@ public class ProcessEngineImpl implements ProcessEngine {
     protected HistoryLevel historyLevel;
 
     /**
-     * Fluxnova 7 only (3.0.0+), absent from Camunda 7.24; no verified family references any of these.
+     * Fluxnova only (3.0.0+), absent from Camunda 7.24; no verified family references any of these.
      */
     protected org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutor jobExecutor;
 

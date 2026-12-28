@@ -36,14 +36,14 @@ import org.junit.jupiter.api.Test;
 import org.w3c.dom.Document;
 
 /**
- * The generated Fluxnova 7 API: every listed type is present, every facade method delegates or throws
+ * The generated Fluxnova API: every listed type is present, every facade method delegates or throws
  * {@code NotImplemented}, the headers name the pinned versions, and the hand-written enum and exception behave.
  */
 class GeneratedFacadesTest {
 
     private static final Path EXTENSION = Path.of("..").toAbsolutePath().normalize();
     private static final Path GENERATED = Path.of("src", "main", "generated");
-    private static final String NOT_IMPLEMENTED = "not implemented in the Fluxnova 7 bridge: ";
+    private static final String NOT_IMPLEMENTED = "not implemented in the Fluxnova bridge: ";
     private static final Set<String> OBJECT_METHODS = Set.of("equals", "hashCode", "toString", "unwrap");
 
     @Test

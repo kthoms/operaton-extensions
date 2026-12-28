@@ -72,7 +72,7 @@ public abstract class JobEntity extends AcquirableJobEntity implements Serializa
     }
 
     /**
-     * The bridge facade's constructor ({@code JobEntityFacade}, the Fluxnova 7 view of an Operaton job): the fields stay
+     * The bridge facade's constructor ({@code JobEntityFacade}, the Fluxnova view of an Operaton job): the fields stay
      * unset, the facade overrides every member it backs.
      */
     protected JobEntity(FacadeConstruction facadeConstruction) {

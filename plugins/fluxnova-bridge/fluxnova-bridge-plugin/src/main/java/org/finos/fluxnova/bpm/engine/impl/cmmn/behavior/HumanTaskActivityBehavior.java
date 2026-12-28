@@ -12,14 +12,14 @@ import org.finos.fluxnova.bpm.engine.impl.cmmn.execution.CmmnActivityExecution;
 import org.finos.fluxnova.bpm.engine.impl.task.TaskDefinition;
 
 /**
- * A human task's behaviour. In Fluxnova 7 it is a {@code CmmnActivityBehavior} through its superclasses (not bridged:
+ * A human task's behaviour. In Fluxnova it is a {@code CmmnActivityBehavior} through its superclasses (not bridged:
  * no extension references them); the bridge declares the interface here, so the behaviour a {@code CmmnActivity}
  * returns can be cast to it, as extensions do to reach the task definition. The lifecycle members of the interface are
  * the engine's, never called by an extension: they throw {@code NotImplemented}.
  */
 public class HumanTaskActivityBehavior implements CmmnActivityBehavior {
     /**
-     * The constructor of the bridge facade ({@code HumanTaskActivityBehaviorFacade}, the Fluxnova 7 view of an
+     * The constructor of the bridge facade ({@code HumanTaskActivityBehaviorFacade}, the Fluxnova view of an
      * Operaton human task behaviour): the fields stay unset, the facade overrides every member it backs.
      */
     protected HumanTaskActivityBehavior(FacadeConstruction facadeConstruction) {

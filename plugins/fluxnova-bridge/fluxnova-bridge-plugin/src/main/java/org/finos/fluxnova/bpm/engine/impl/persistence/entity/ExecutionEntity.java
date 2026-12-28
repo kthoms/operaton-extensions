@@ -108,7 +108,7 @@ public class ExecutionEntity extends PvmExecutionImpl implements Execution, Proc
     }
 
     /**
-     * The constructor of the bridge facade ({@code ExecutionEntityFacade}, the Fluxnova 7 view of an Operaton execution
+     * The constructor of the bridge facade ({@code ExecutionEntityFacade}, the Fluxnova view of an Operaton execution
      * entity): the fields stay unset, the facade overrides every member it backs.
      */
     protected ExecutionEntity(FacadeConstruction facadeConstruction) {

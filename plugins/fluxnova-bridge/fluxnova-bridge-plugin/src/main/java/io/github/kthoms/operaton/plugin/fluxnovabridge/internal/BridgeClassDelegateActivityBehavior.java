@@ -14,9 +14,9 @@ import org.operaton.bpm.engine.impl.pvm.delegate.ActivityExecution;
 import org.operaton.bpm.engine.impl.util.ClassDelegateUtil;
 
 /**
- * {@code camunda:class} on a service-task-like element naming a Fluxnova 7 {@code JavaDelegate}: Operaton's behaviour
+ * {@code camunda:class} on a service-task-like element naming a Fluxnova {@code JavaDelegate}: Operaton's behaviour
  * with only the instance hook replaced. The delegate is instantiated per execution with its fields injected (as
- * Fluxnova 7 expressions) and runs as Operaton runs a {@code JavaDelegate}; error propagation, signals and async
+ * Fluxnova expressions) and runs as Operaton runs a {@code JavaDelegate}; error propagation, signals and async
  * continuations stay Operaton's.
  */
 public class BridgeClassDelegateActivityBehavior extends ClassDelegateActivityBehavior {
@@ -33,8 +33,8 @@ public class BridgeClassDelegateActivityBehavior extends ClassDelegateActivityBe
         if (converted instanceof JavaDelegate javaDelegate) {
             return new ServiceTaskJavaDelegateActivityBehavior(javaDelegate);
         }
-        throw new IllegalStateException("Fluxnova 7 bridge: " + className
-                + " was swapped in as a Fluxnova 7 JavaDelegate" + " at deployment, but its instance "
+        throw new IllegalStateException("Fluxnova bridge: " + className
+                + " was swapped in as a Fluxnova JavaDelegate" + " at deployment, but its instance "
                 + instance.getClass().getName() + " is none");
     }
 }

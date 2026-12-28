@@ -26,7 +26,7 @@ import org.finos.fluxnova.bpm.engine.impl.persistence.entity.JobEntity;
  */
 public class BatchEntity implements Batch, DbEntity, Adapter<org.operaton.bpm.engine.impl.batch.BatchEntity> {
     /**
-     * Operaton's batch this object is: a {@code new BatchEntity()} a Fluxnova 7 extension builds creates its own (the
+     * Operaton's batch this object is: a {@code new BatchEntity()} a Fluxnova extension builds creates its own (the
      * extension fills it and the engine inserts it), the bridge facade of an engine batch ({@code BatchEntityFacade})
      * shares the engine's. The protected fields below stay unset: every backed member reads and writes the delegate.
      */
@@ -78,7 +78,7 @@ public class BatchEntity implements Batch, DbEntity, Adapter<org.operaton.bpm.en
         }
     }
 
-    /** The bridge facade's constructor ({@code BatchEntityFacade}): the Fluxnova 7 view of an engine batch. */
+    /** The bridge facade's constructor ({@code BatchEntityFacade}): the Fluxnova view of an engine batch. */
     protected BatchEntity(
             FacadeConstruction facadeConstruction, org.operaton.bpm.engine.impl.batch.BatchEntity delegate) {
         Objects.requireNonNull(facadeConstruction, "facadeConstruction");

@@ -41,7 +41,7 @@ public class CmmnActivity extends CoreActivity {
     protected Map<String, CmmnSentryDeclaration> sentryMap;
 
     /**
-     * The constructor of the bridge facades ({@code CmmnActivityFacade}, the Fluxnova 7 view of an Operaton case
+     * The constructor of the bridge facades ({@code CmmnActivityFacade}, the Fluxnova view of an Operaton case
      * plan item, and through {@code CmmnCaseDefinition} {@code CmmnCaseDefinitionFacade}): the fields stay unset, the
      * facade overrides every member it backs.
      */

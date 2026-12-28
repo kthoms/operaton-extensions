@@ -15,7 +15,7 @@ import org.operaton.bpm.engine.impl.interceptor.CommandContext;
 import org.operaton.bpm.engine.impl.interceptor.CommandExecutor;
 
 /**
- * An Operaton group query of a Fluxnova 7 identity provider: each run creates the provider's own group query, copies
+ * An Operaton group query of a Fluxnova identity provider: each run creates the provider's own group query, copies
  * every criterion, the paging and the orderings onto it and runs it ({@code executeList}, {@code executeCount}).
  */
 public final class BridgeGroupQuery extends GroupQueryImpl {

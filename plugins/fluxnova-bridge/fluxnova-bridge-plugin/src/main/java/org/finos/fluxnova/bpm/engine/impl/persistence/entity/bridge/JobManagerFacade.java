@@ -17,7 +17,7 @@ import org.finos.fluxnova.bpm.engine.impl.persistence.entity.JobEntity;
 import org.finos.fluxnova.bpm.engine.impl.persistence.entity.JobManager;
 
 /**
- * The Fluxnova 7 view of Operaton's job manager ({@code CommandContext.getJobManager()}). Backed:
+ * The Fluxnova view of Operaton's job manager ({@code CommandContext.getJobManager()}). Backed:
  * {@code insertAndHintJobExecutor} and {@code findJobsByJobDefinitionId} (what a custom batch handler creates and
  * deletes its batch jobs with); every other member is inherited and throws {@code NotImplemented}.
  */

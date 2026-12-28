@@ -11,9 +11,9 @@ import org.finos.fluxnova.bpm.engine.spring.bridge.SpringProcessEngineConfigurat
 
 /**
  * The bridge mappings of this module, run by the core's registration when this module is on the classpath: an
- * Operaton Spring configuration converts to its Fluxnova 7 view (more specific than the core's
- * {@code ProcessEngineConfigurationImpl} facade, so it is what Fluxnova 7 code receives for any configuration slot), a
- * Fluxnova 7 Spring configuration to the Operaton one behind it.
+ * Operaton Spring configuration converts to its Fluxnova view (more specific than the core's
+ * {@code ProcessEngineConfigurationImpl} facade, so it is what Fluxnova code receives for any configuration slot), a
+ * Fluxnova Spring configuration to the Operaton one behind it.
  */
 public final class SpringRegistrations {
 

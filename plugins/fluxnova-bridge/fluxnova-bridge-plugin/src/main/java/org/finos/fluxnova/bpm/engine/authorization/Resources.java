@@ -52,7 +52,7 @@ public enum Resources implements Resource {
 
     SYSTEM,
 
-    /** Fluxnova 7 only (3.0.0+), absent from Operaton's own authorization model; no Operaton constant to back it. */
+    /** Fluxnova only (3.0.0+), absent from Operaton's own authorization model; no Operaton constant to back it. */
     VARIABLE;
 
     private org.operaton.bpm.engine.authorization.Resources operaton() {

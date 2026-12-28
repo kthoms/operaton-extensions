@@ -6,7 +6,7 @@ package reference;
 
 import org.finos.fluxnova.bpm.engine.delegate.DelegateExecution;
 
-/** A bean called from a method expression with a Fluxnova 7-typed parameter. */
+/** A bean called from a method expression with a Fluxnova-typed parameter. */
 public class Guard {
 
     public boolean check(DelegateExecution execution) {

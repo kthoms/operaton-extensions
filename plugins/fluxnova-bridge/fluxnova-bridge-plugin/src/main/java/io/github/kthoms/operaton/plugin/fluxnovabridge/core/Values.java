@@ -24,7 +24,7 @@ import org.finos.fluxnova.bpm.engine.variable.value.ObjectValue;
 import org.finos.fluxnova.bpm.engine.variable.value.TypedValue;
 
 /**
- * Converts Fluxnova 7 typed values ({@code fluxnova-commons-typed-values}, on the class path as released) to Operaton
+ * Converts Fluxnova typed values ({@code fluxnova-commons-typed-values}, on the class path as released) to Operaton
  * typed values and back, and variable maps entry by entry.
  *
  * <ul>
@@ -93,7 +93,7 @@ public final class Values {
         }
     }
 
-    /** Converts a Fluxnova 7 typed value; {@code null} for {@code null}. */
+    /** Converts a Fluxnova typed value; {@code null} for {@code null}. */
     public static org.operaton.bpm.engine.variable.value.TypedValue toOperaton(TypedValue value) {
         if (value == null) {
             return null;
@@ -172,12 +172,12 @@ public final class Values {
         }
         ValueType target = FOREIGN_TYPES.get(type.getName());
         if (target == null || !type.isPrimitiveValueType() || !target.isPrimitiveValueType()) {
-            throw unsupported(type.getName(), value, "Fluxnova 7");
+            throw unsupported(type.getName(), value, "Fluxnova");
         }
         return target.createValue(value.getValue(), transientInfo(isTransient));
     }
 
-    /** Converts a Fluxnova 7 variable map entry by entry into a new Operaton variable map; {@code null} for null. */
+    /** Converts a Fluxnova variable map entry by entry into a new Operaton variable map; {@code null} for null. */
     public static org.operaton.bpm.engine.variable.VariableMap toOperaton(VariableMap variables) {
         if (variables == null) {
             return null;
@@ -190,7 +190,7 @@ public final class Values {
         return out;
     }
 
-    /** Converts an Operaton variable map entry by entry into a new Fluxnova 7 variable map; {@code null} for null. */
+    /** Converts an Operaton variable map entry by entry into a new Fluxnova variable map; {@code null} for null. */
     public static VariableMap toForeign(org.operaton.bpm.engine.variable.VariableMap variables) {
         if (variables == null) {
             return null;
@@ -203,14 +203,14 @@ public final class Values {
         return out;
     }
 
-    /** The Fluxnova 7 value type of the same name; fails for a type Fluxnova 7's typed values do not declare. */
+    /** The Fluxnova value type of the same name; fails for a type Fluxnova's typed values do not declare. */
     public static ValueType toForeign(org.operaton.bpm.engine.variable.type.ValueType type) {
         if (type == null) {
             return null;
         }
         ValueType out = FOREIGN_TYPES.get(type.getName());
         if (out == null) {
-            throw new IllegalArgumentException("no Fluxnova 7 value type named '" + type.getName() + "' ("
+            throw new IllegalArgumentException("no Fluxnova value type named '" + type.getName() + "' ("
                     + type.getClass().getName() + ")");
         }
         return out;
@@ -231,7 +231,7 @@ public final class Values {
 
     private static IllegalArgumentException unsupported(String typeName, Object value, String side) {
         return new IllegalArgumentException("cannot convert a typed value of type '" + typeName + "' ("
-                + value.getClass().getName() + ") to " + side + ": the Fluxnova 7 bridge converts untyped, primitive,"
+                + value.getClass().getName() + ") to " + side + ": the Fluxnova bridge converts untyped, primitive,"
                 + " null, file and object values");
     }
 

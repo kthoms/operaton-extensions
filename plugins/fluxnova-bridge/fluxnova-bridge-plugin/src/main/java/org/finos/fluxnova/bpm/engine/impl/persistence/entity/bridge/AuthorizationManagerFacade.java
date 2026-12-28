@@ -16,9 +16,9 @@ import org.finos.fluxnova.bpm.engine.authorization.Resource;
 import org.finos.fluxnova.bpm.engine.impl.persistence.entity.AuthorizationManager;
 
 /**
- * The Fluxnova 7 authorization manager over Operaton's: {@code isAuthorized(Permission, Resource, String)} asks Operaton
+ * The Fluxnova authorization manager over Operaton's: {@code isAuthorized(Permission, Resource, String)} asks Operaton
  * whether the authenticated user of the running command has the permission (always {@code true} while authorization
- * checks are off, as in Fluxnova 7). Every other member is inherited and throws {@code NotImplemented}.
+ * checks are off, as in Fluxnova). Every other member is inherited and throws {@code NotImplemented}.
  */
 public final class AuthorizationManagerFacade extends AuthorizationManager
         implements Adapter<org.operaton.bpm.engine.impl.persistence.entity.AuthorizationManager> {

@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.support.GenericApplicationContext;
 
 /**
- * Fluxnova 7's {@code SpringExpressionManager} over Operaton's: the manager an extension hands to
+ * Fluxnova's {@code SpringExpressionManager} over Operaton's: the manager an extension hands to
  * {@code ProcessEngineConfigurationImpl#setExpressionManager} (bpmn-driven-testing's {@code SpringConfiguration} does)
  * is the engine's, and it resolves the beans of its application context.
  */
@@ -97,7 +97,7 @@ class SpringExpressionManagerTest {
 
         ProcessEngine engine = configuration.buildProcessEngine();
         try {
-            // as in Fluxnova 7: the very object that was set, not a view of the engine's manager
+            // as in Fluxnova: the very object that was set, not a view of the engine's manager
             assertThat(configuration.getExpressionManager()).isSameAs(manager);
             engine.getRepositoryService()
                     .createDeployment()

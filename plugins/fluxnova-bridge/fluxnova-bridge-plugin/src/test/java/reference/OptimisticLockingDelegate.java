@@ -9,7 +9,7 @@ import org.finos.fluxnova.bpm.engine.OptimisticLockingException;
 import org.finos.fluxnova.bpm.engine.delegate.DelegateExecution;
 import org.finos.fluxnova.bpm.engine.delegate.JavaDelegate;
 
-/** Throws the Fluxnova 7 {@code OptimisticLockingException} on its first run, then sets {@code done}. */
+/** Throws the Fluxnova {@code OptimisticLockingException} on its first run, then sets {@code done}. */
 public class OptimisticLockingDelegate implements JavaDelegate {
 
     public static final AtomicInteger RUNS = new AtomicInteger();

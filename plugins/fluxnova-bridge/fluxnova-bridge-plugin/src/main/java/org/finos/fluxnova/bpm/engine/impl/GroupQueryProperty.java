@@ -10,7 +10,7 @@ import org.finos.fluxnova.bpm.engine.query.QueryProperty;
 import org.finos.fluxnova.bpm.engine.query.bridge.QueryPropertyFacade;
 
 /**
- * The group query properties: the Fluxnova 7 views of Operaton's constants ({@code equals} compares the Operaton
+ * The group query properties: the Fluxnova views of Operaton's constants ({@code equals} compares the Operaton
  * property, and the bridge converts each one back to Operaton's constant).
  */
 public interface GroupQueryProperty {

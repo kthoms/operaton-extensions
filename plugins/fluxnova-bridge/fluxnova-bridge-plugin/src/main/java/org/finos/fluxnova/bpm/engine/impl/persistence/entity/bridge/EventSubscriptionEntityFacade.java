@@ -15,7 +15,7 @@ import org.finos.fluxnova.bpm.engine.impl.persistence.entity.EventSubscriptionEn
 import org.finos.fluxnova.bpm.engine.impl.pvm.process.ActivityImpl;
 
 /**
- * The Fluxnova 7 view of an Operaton event subscription entity, as a Fluxnova 7 {@code EventHandler} receives it in
+ * The Fluxnova view of an Operaton event subscription entity, as a Fluxnova {@code EventHandler} receives it in
  * {@code handleEvent}: {@code getActivity} (the facade of the subscription's activity). It serves only a slot of the
  * entity type itself: a subscription in an {@code EventSubscription} slot keeps the facade of that interface. Every
  * other member is inherited and throws {@code NotImplemented}.

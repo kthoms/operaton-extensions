@@ -42,6 +42,9 @@ class ForeignEngineAbsentTest {
         // (fluxnova-engine-plugins-ai-mcp-server/-start-event): only the real engine artifact starts with a version
         assertThat(jars)
                 .noneMatch(jar -> jar.matches("fluxnova-engine-\\d.*\\.jar")
+                        || jar.matches("fluxnova-engine-dmn-\\d.*\\.jar")
+                        || jar.matches("fluxnova-engine-spring-\\d.*\\.jar")
+                        || jar.matches("fluxnova-engine-feel-.*\\.jar")
                         || jar.startsWith("fluxnova-bpm-junit5")
                         || jar.startsWith("fluxnova-bpm-spring-boot-starter"));
     }

@@ -17,7 +17,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 /**
- * Converts between foreign (Fluxnova 7) objects and Operaton objects.
+ * Converts between foreign (Fluxnova) objects and Operaton objects.
  *
  * <p>A pair is registered with {@link #register}: the foreign type, the Operaton type, and the two conversion
  * functions. Facades and reverse adapters are cached per target object (identity, weakly) so the same engine object

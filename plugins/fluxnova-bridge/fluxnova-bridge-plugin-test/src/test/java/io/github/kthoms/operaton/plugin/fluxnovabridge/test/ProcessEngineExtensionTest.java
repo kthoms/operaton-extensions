@@ -20,7 +20,7 @@ import org.junit.jupiter.api.TestMethodOrder;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 /**
- * Fluxnova 7's JUnit 5 {@code ProcessEngineExtension} on an Operaton engine: the engine comes from
+ * Fluxnova's JUnit 5 {@code ProcessEngineExtension} on an Operaton engine: the engine comes from
  * {@code fluxnova.cfg.xml} with the bridge plugin added, {@code @Deployment} is deployed for the test and deleted after
  * it, the clock is reset, and the engine is injected as a parameter and as a field.
  */

@@ -15,7 +15,7 @@ import org.springframework.core.io.Resource;
 import org.springframework.transaction.PlatformTransactionManager;
 
 /**
- * Fluxnova 7's Spring-transaction configuration, over Operaton's {@code SpringTransactionsProcessEngineConfiguration}:
+ * Fluxnova's Spring-transaction configuration, over Operaton's {@code SpringTransactionsProcessEngineConfiguration}:
  * the data source, the transaction manager and the auto-deployment settings are the Operaton configuration's. Fluxnova
  *  7's protected fields of these members ({@code transactionManager}, {@code deploymentName},
  * {@code deploymentResources}, {@code deploymentTenantId}, {@code deployChangedOnly}) are not declared, so a subclass
@@ -136,7 +136,7 @@ public class SpringTransactionsProcessEngineConfiguration extends ProcessEngineC
         }
     }
 
-    /** Fluxnova 7 only (3.0.0+), absent from Camunda 7.24; no verified family references either. */
+    /** Fluxnova only (3.0.0+), absent from Camunda 7.24; no verified family references either. */
     @Override
     protected java.util.Collection<? extends org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInterceptor>
             getDefaultCommandInterceptorsTxRequired() {

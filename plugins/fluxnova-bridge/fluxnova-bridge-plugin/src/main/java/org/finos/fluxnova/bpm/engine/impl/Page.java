@@ -7,7 +7,7 @@
 // spotless:on
 package org.finos.fluxnova.bpm.engine.impl;
 
-/** A page of query results: the first result and the most results, as in Fluxnova 7. */
+/** A page of query results: the first result and the most results, as in Fluxnova. */
 public class Page {
     protected int firstResult;
 

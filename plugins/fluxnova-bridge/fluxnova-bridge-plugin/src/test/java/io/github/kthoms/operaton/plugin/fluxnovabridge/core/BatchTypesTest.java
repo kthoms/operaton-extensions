@@ -89,7 +89,7 @@ class BatchTypesTest {
 
         assertThatThrownBy(() -> other.createJobInstance(new Object()))
                 .isInstanceOf(UnsupportedOperationException.class)
-                .hasMessage("not implemented in the Fluxnova 7 bridge: JobDeclaration#createJobInstance");
+                .hasMessage("not implemented in the Fluxnova bridge: JobDeclaration#createJobInstance");
     }
 
     @Test
@@ -103,7 +103,7 @@ class BatchTypesTest {
     }
 
     /**
-     * Class guard: each hook Fluxnova 7's {@code createJobInstance} calls on the declaration, overridden by a subclass,
+     * Class guard: each hook Fluxnova's {@code createJobInstance} calls on the declaration, overridden by a subclass,
      * fails at construction with the hook and the subclass named (Operaton's declaration creates the job, so the
      * override would be skipped without a word).
      */
@@ -130,7 +130,7 @@ class BatchTypesTest {
             soft.assertThatThrownBy(create::get)
                     .as(hook)
                     .isExactlyInstanceOf(UnsupportedOperationException.class)
-                    .hasMessage("not implemented in the Fluxnova 7 bridge: BatchJobDeclaration#" + expectedHook
+                    .hasMessage("not implemented in the Fluxnova bridge: BatchJobDeclaration#" + expectedHook
                             + " overridden by " + expectedClass);
         }));
     }

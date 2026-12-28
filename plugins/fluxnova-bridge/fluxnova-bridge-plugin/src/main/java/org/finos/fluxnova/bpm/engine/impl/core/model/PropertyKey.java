@@ -9,7 +9,7 @@ package org.finos.fluxnova.bpm.engine.impl.core.model;
 
 import java.util.Objects;
 
-/** The key of a property of a process element, by name, as in Fluxnova 7. */
+/** The key of a property of a process element, by name, as in Fluxnova. */
 public class PropertyKey<T> {
     protected final String name;
 

@@ -45,11 +45,11 @@ import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguratio
 import org.operaton.bpm.engine.impl.interceptor.CommandExecutor;
 
 /**
- * Every criterion of Operaton's user, group and tenant query reaches the Fluxnova 7 provider's query. The criteria are
+ * Every criterion of Operaton's user, group and tenant query reaches the Fluxnova provider's query. The criteria are
  * the declared instance fields of Operaton's {@code UserQueryImpl}, {@code GroupQueryImpl} and {@code TenantQueryImpl}
  * as loaded at run time, so a criterion a later Operaton minor adds fails here until the bridge copies it: each field
- * is set alone to a distinct value, the query runs through the bridge, and the Fluxnova 7 query must hold that value
- * in its field of the same name (Fluxnova 7 and Operaton share the query implementations' lineage). A field that is
+ * is set alone to a distinct value, the query runs through the bridge, and the Fluxnova query must hold that value
+ * in its field of the same name (Fluxnova and Operaton share the query implementations' lineage). A field that is
  * not a criterion is listed in {@link #NOT_CRITERIA} with its reason.
  */
 class QueryCriteriaCopyTest {
@@ -60,7 +60,7 @@ class QueryCriteriaCopyTest {
     private static ProcessEngine engine;
     private static CommandExecutor executor;
 
-    /** The Fluxnova 7 query the last bridge run handed to the capturing provider. */
+    /** The Fluxnova query the last bridge run handed to the capturing provider. */
     private static AbstractQuery<?, ?> captured;
 
     @BeforeAll
@@ -128,15 +128,15 @@ class QueryCriteriaCopyTest {
 
         query.list();
 
-        assertThat(captured).as("the Fluxnova 7 query that ran").isNotNull();
+        assertThat(captured).as("the Fluxnova query that ran").isNotNull();
         Field foreignField = foreignField(captured.getClass(), field.getName());
         if (foreignField == null) {
             fail(
-                    "%s has no Fluxnova 7 counterpart: map it in the bridge query or list it in NOT_CRITERIA with a reason",
+                    "%s has no Fluxnova counterpart: map it in the bridge query or list it in NOT_CRITERIA with a reason",
                     name);
         }
         assertThat(get(foreignField, captured))
-                .as("%s on the Fluxnova 7 query", name)
+                .as("%s on the Fluxnova query", name)
                 .isEqualTo(value);
     }
 

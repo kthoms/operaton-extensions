@@ -16,7 +16,7 @@ import org.finos.fluxnova.bpm.engine.impl.db.DbEntity;
 import org.finos.fluxnova.bpm.engine.impl.persistence.entity.BatchManager;
 
 /**
- * The Fluxnova 7 view of Operaton's batch manager ({@code CommandContext.getBatchManager()}). Backed: {@code insert}
+ * The Fluxnova view of Operaton's batch manager ({@code CommandContext.getBatchManager()}). Backed: {@code insert}
  * and {@code insertBatch} (what a custom batch builder creates its batch with) and {@code findBatchById}; every other
  * member is inherited and throws {@code NotImplemented}.
  */

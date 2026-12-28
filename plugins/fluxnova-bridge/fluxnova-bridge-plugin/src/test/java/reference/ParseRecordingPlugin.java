@@ -19,7 +19,7 @@ import org.finos.fluxnova.bpm.engine.impl.pvm.process.TransitionImpl;
 import org.finos.fluxnova.bpm.engine.impl.util.xml.Element;
 
 /**
- * A Fluxnova 7 plugin with a post-parse listener as extensions write them: it records what each callback receives
+ * A Fluxnova plugin with a post-parse listener as extensions write them: it records what each callback receives
  * (the element's tag, attributes, children and text, the activity's id and behaviour, the process definition's key)
  * and adds an execution listener to every user task and a take listener to every sequence flow.
  */

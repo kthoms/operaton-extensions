@@ -8,9 +8,9 @@ package org.finos.fluxnova.bpm.engine.test.mock;
 import java.util.Map;
 
 /**
- * The registry of mock objects a process refers to by name ({@code ${name}}), as Fluxnova 7's test API declares it. It
+ * The registry of mock objects a process refers to by name ({@code ${name}}), as Fluxnova's test API declares it. It
  * is Operaton's registry: the engine's mock-aware expression manager resolves names from it, so an object registered
- * here (a Fluxnova 7 delegate mock, say) is what the expressions of a process on an Operaton engine find. Like the
+ * here (a Fluxnova delegate mock, say) is what the expressions of a process on an Operaton engine find. Like the
  * original it is per thread.
  */
 public class Mocks {

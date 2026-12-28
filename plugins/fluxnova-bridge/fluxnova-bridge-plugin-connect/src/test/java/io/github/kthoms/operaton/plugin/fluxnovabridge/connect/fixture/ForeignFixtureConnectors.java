@@ -15,12 +15,12 @@ import org.finos.fluxnova.connect.spi.ConnectorProvider;
 import org.finos.fluxnova.connect.spi.ConnectorRequest;
 import org.finos.fluxnova.connect.spi.ConnectorResponse;
 
-/** Fluxnova 7 connectors of a "third-party extension", registered through Fluxnova 7's own service file. */
+/** Fluxnova connectors of a "third-party extension", registered through Fluxnova's own service file. */
 public final class ForeignFixtureConnectors {
 
     private ForeignFixtureConnectors() {}
 
-    /** Reports what arrived: the type of parameter {@code value}, and answers with a Fluxnova 7 typed value. */
+    /** Reports what arrived: the type of parameter {@code value}, and answers with a Fluxnova typed value. */
     public static final class EchoProvider implements ConnectorProvider {
         @Override
         public String getConnectorId() {

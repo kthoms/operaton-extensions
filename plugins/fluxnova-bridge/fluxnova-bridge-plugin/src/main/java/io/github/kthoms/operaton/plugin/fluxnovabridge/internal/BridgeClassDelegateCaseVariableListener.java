@@ -11,7 +11,7 @@ import org.operaton.bpm.engine.impl.util.ClassDelegateUtil;
 import org.operaton.bpm.engine.impl.variable.listener.ClassDelegateCaseVariableListener;
 
 /**
- * {@code camunda:class} on a CMMN variable listener naming a Fluxnova 7 {@code CaseVariableListener}: Operaton's
+ * {@code camunda:class} on a CMMN variable listener naming a Fluxnova {@code CaseVariableListener}: Operaton's
  * listener with only the instance hook replaced.
  */
 public class BridgeClassDelegateCaseVariableListener extends ClassDelegateCaseVariableListener {
@@ -28,7 +28,7 @@ public class BridgeClassDelegateCaseVariableListener extends ClassDelegateCaseVa
         if (converted instanceof CaseVariableListener listener) {
             return listener;
         }
-        throw new IllegalStateException("Fluxnova 7 bridge: " + className + " was swapped in as a Fluxnova 7"
+        throw new IllegalStateException("Fluxnova bridge: " + className + " was swapped in as a Fluxnova"
                 + " CaseVariableListener at deployment, but its instance "
                 + instance.getClass().getName()
                 + " is none");

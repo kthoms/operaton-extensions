@@ -23,7 +23,7 @@ public class TransitionImpl extends CoreModelElement {
     protected List<Integer> waypoints;
 
     /**
-     * The constructor of the bridge facade ({@code TransitionImplFacade}, the Fluxnova 7 view of an Operaton
+     * The constructor of the bridge facade ({@code TransitionImplFacade}, the Fluxnova view of an Operaton
      * sequence flow): the fields stay unset, the facade overrides every member it backs.
      */
     protected TransitionImpl(FacadeConstruction facadeConstruction) {

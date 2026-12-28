@@ -72,6 +72,8 @@ updates:
       - dependency-name: "org.finos.fluxnova.commons:*"
       - dependency-name: "org.finos.fluxnova.connect:*"
       - dependency-name: "org.finos.fluxnova.spin:*"
+      - dependency-name: "org.finos.fluxnova.feel:*"
+      - dependency-name: "org.finos.fluxnova.plugins:*"
     # One pull request per library across all extensions, examples and the parent (group-by
     # dependency-name): without it Dependabot opens one pull request per library per folder.
     groups:
@@ -273,6 +275,8 @@ updates:
       - dependency-name: "org.finos.fluxnova.commons:*"
       - dependency-name: "org.finos.fluxnova.connect:*"
       - dependency-name: "org.finos.fluxnova.spin:*"
+      - dependency-name: "org.finos.fluxnova.feel:*"
+      - dependency-name: "org.finos.fluxnova.plugins:*"
     groups:
       libraries:
         group-by: dependency-name

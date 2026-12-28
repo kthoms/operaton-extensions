@@ -25,15 +25,15 @@ import org.finos.fluxnova.bpm.engine.query.Query;
 import org.finos.fluxnova.bpm.engine.query.QueryProperty;
 
 /**
- * The base of Fluxnova 7's query implementations, for queries an extension implements itself (an identity provider's
+ * The base of Fluxnova's query implementations, for queries an extension implements itself (an identity provider's
  * user query). Backed: the constructors and {@link #setCommandExecutor}; ordering ({@code orderBy}, {@code asc},
  * {@code desc}, {@code direction}; the orderings and the paging are {@link ListQueryParameterObject}'s, as in Fluxnova
  *  7); and
  * running the query: {@code list}, {@code listPage}, {@code count} and {@code singleResult} execute the query as a
  * command on its {@link CommandExecutor} (the bridge's facade over Operaton's, which hands {@link #execute} the
- * Fluxnova 7 view of Operaton's command context), or, without one, in the current command
- * ({@link Context#getCommandContext()}), as in Fluxnova 7. The maximum results limit of the engine
- * ({@code queryMaxResultsLimit}) applies as in Fluxnova 7: to a list started outside a command.
+ * Fluxnova view of Operaton's command context), or, without one, in the current command
+ * ({@link Context#getCommandContext()}), as in Fluxnova. The maximum results limit of the engine
+ * ({@code queryMaxResultsLimit}) applies as in Fluxnova: to a list started outside a command.
  *
  * <p>Not backed (throw {@code NotImplemented}): expressions ({@code addExpression}, {@code getExpressions},
  * {@code setExpressions}; {@link #evaluateExpressions} fails when one was set), {@code listIds}, {@code extend},
@@ -159,7 +159,7 @@ public abstract class AbstractQuery<T extends Query<?, ?>, U> extends ListQueryP
 
     public Object execute(CommandContext commandContext) {
         if (resultType == null) {
-            throw new IllegalStateException("Fluxnova 7 bridge: " + getClass().getName()
+            throw new IllegalStateException("Fluxnova bridge: " + getClass().getName()
                     + " executed as a command before list(), listPage(), count() or singleResult() chose its result");
         }
         return switch (resultType) {
@@ -200,7 +200,7 @@ public abstract class AbstractQuery<T extends Query<?, ?>, U> extends ListQueryP
         throw NotImplemented.of(AbstractQuery.class, "getMethod");
     }
 
-    /** Whether the criteria exclude every result (subclasses override it, as in Fluxnova 7); none by default. */
+    /** Whether the criteria exclude every result (subclasses override it, as in Fluxnova); none by default. */
     protected boolean hasExcludingConditions() {
         return false;
     }

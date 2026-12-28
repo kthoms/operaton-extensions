@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * A sort direction of a query ordering, as in Fluxnova 7: {@link #ASCENDING} ({@code asc}) and {@link #DESCENDING}
+ * A sort direction of a query ordering, as in Fluxnova: {@link #ASCENDING} ({@code asc}) and {@link #DESCENDING}
  * ({@code desc}); a new instance registers its name for {@link #findByName}. The bridge converts a direction by name
  * ({@code Direction.findByName(operaton.getName())}), so the two constants keep their identity across the boundary.
  */
@@ -28,7 +28,7 @@ public class Direction {
         DIRECTIONS.put(name, this);
     }
 
-    /** The direction registered under the name, {@code null} for an unknown name (as in Fluxnova 7). */
+    /** The direction registered under the name, {@code null} for an unknown name (as in Fluxnova). */
     public static Direction findByName(String directionName) {
         return DIRECTIONS.get(directionName);
     }

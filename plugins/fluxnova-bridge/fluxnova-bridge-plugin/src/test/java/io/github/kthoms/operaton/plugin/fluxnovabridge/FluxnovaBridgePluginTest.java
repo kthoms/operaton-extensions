@@ -27,7 +27,7 @@ import reference.PreInitFailingPlugin;
 import reference.Recorder;
 import reference.ReferencePlugin;
 
-/** The plugin runs Fluxnova 7 plugins in Operaton's lifecycle, with the Fluxnova 7 view of the configuration. */
+/** The plugin runs Fluxnova plugins in Operaton's lifecycle, with the Fluxnova view of the configuration. */
 class FluxnovaBridgePluginTest {
 
     private final List<ProcessEngine> engines = new ArrayList<>();
@@ -67,7 +67,7 @@ class FluxnovaBridgePluginTest {
     }
 
     /**
-     * A Fluxnova 7 parse listener sees the deployment: each callback gets the parsed element (tag, attributes, children,
+     * A Fluxnova parse listener sees the deployment: each callback gets the parsed element (tag, attributes, children,
      * text) and the activity, sequence flow or process definition, and a listener it adds to an activity or a sequence
      * flow runs in the process.
      */
@@ -126,7 +126,7 @@ class FluxnovaBridgePluginTest {
 
     /**
      * Every BPMN parse and CMMN transform callback crosses the bridge with its arguments converted (the class guard is
-     * {@code CallbackTypesMappedTest}; this is the run against the engine): a no-op Fluxnova 7 parse and transform
+     * {@code CallbackTypesMappedTest}; this is the run against the engine): a no-op Fluxnova parse and transform
      * listener and a recording one are installed, one deployment reaches every callback, and the process and the
      * case then run.
      */

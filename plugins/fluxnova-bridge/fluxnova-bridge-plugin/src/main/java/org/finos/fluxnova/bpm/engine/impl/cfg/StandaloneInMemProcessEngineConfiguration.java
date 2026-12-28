@@ -11,12 +11,12 @@ import io.github.kthoms.operaton.plugin.fluxnovabridge.core.Exceptions;
 import io.github.kthoms.operaton.plugin.fluxnovabridge.core.FacadeConstruction;
 
 /**
- * Fluxnova 7's in-memory standalone configuration, over Operaton's: the engine is built from an Operaton
+ * Fluxnova's in-memory standalone configuration, over Operaton's: the engine is built from an Operaton
  * {@code StandaloneInMemProcessEngineConfiguration} (the host), so its defaults are Operaton's (an in-memory H2
- * database, {@code create-drop}). An extension may subclass it, as Fluxnova 7's process-test-coverage does: an
+ * database, {@code create-drop}). An extension may subclass it, as Fluxnova's process-test-coverage does: an
  * {@code init()} it overrides runs when Operaton initializes the engine, and the protected fields of the members the
  * bridge backs reach the engine (see {@link ProcessEngineConfigurationImpl}). {@code buildProcessEngine()} adds the
- * bridge plugin when the configuration has none, so the Fluxnova 7 parts of the engine work. It can be named as the
+ * bridge plugin when the configuration has none, so the Fluxnova parts of the engine work. It can be named as the
  * {@code processEngineConfiguration} bean of a {@code fluxnova.cfg.xml} the bridge's test support reads.
  */
 public class StandaloneInMemProcessEngineConfiguration extends StandaloneProcessEngineConfiguration {
@@ -24,7 +24,7 @@ public class StandaloneInMemProcessEngineConfiguration extends StandaloneProcess
         super(FacadeConstruction.INSTANCE, new Host());
     }
 
-    /** The Operaton configuration the engine is built from; its {@code init()} runs the Fluxnova 7 object's. */
+    /** The Operaton configuration the engine is built from; its {@code init()} runs the Fluxnova object's. */
     private static final class Host extends org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration
             implements ConfigurationHost {
 

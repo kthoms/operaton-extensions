@@ -26,7 +26,7 @@ public class TimerEntity extends JobEntity {
     }
 
     /**
-     * The bridge facade's constructor ({@code TimerEntityFacade}, the Fluxnova 7 view of an Operaton job): the fields stay
+     * The bridge facade's constructor ({@code TimerEntityFacade}, the Fluxnova view of an Operaton job): the fields stay
      * unset, the facade overrides every member it backs.
      */
     protected TimerEntity(FacadeConstruction facadeConstruction) {

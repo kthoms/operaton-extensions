@@ -13,7 +13,7 @@ import org.finos.fluxnova.bpm.engine.identity.GroupQuery;
 import org.finos.fluxnova.bpm.engine.impl.interceptor.CommandExecutor;
 
 /**
- * Fluxnova 7's group query base, for an identity provider's own group query: the criteria (with Fluxnova 7's null
+ * Fluxnova's group query base, for an identity provider's own group query: the criteria (with Fluxnova's null
  * checks), their getters and the orderings; running it is {@link AbstractQuery}'s.
  */
 public abstract class GroupQueryImpl extends AbstractQuery<GroupQuery, Group> implements GroupQuery {
@@ -129,7 +129,7 @@ public abstract class GroupQueryImpl extends AbstractQuery<GroupQuery, Group> im
         return this;
     }
 
-    /** Fluxnova 7's {@code EnsureUtil.ensureNotNull(variableName, value)}: a {@code NullValueException}. */
+    /** Fluxnova's {@code EnsureUtil.ensureNotNull(variableName, value)}: a {@code NullValueException}. */
     private static void ensureNotNull(String variableName, Object value) {
         if (value == null) {
             throw new NullValueException(variableName + " is null");

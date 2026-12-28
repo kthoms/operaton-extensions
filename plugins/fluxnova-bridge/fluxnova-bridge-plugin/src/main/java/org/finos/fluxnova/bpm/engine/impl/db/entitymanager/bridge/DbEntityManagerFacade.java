@@ -15,7 +15,7 @@ import org.finos.fluxnova.bpm.engine.impl.db.DbEntity;
 import org.finos.fluxnova.bpm.engine.impl.db.entitymanager.DbEntityManager;
 
 /**
- * The Fluxnova 7 view of Operaton's database entity manager ({@code CommandContext.getDbEntityManager()}). Backed:
+ * The Fluxnova view of Operaton's database entity manager ({@code CommandContext.getDbEntityManager()}). Backed:
  * {@code selectById}, for the entity types the bridge declares with an Operaton counterpart (what a custom batch
  * handler reads its items with); every other member is inherited and throws {@code NotImplemented}.
  */
@@ -52,7 +52,7 @@ public final class DbEntityManagerFacade extends DbEntityManager
 
     static Class<? extends org.operaton.bpm.engine.impl.db.DbEntity> operatonEntityClass(String name) {
         if (!name.startsWith("org.finos.fluxnova.")) {
-            throw new IllegalArgumentException("not a Fluxnova 7 engine entity class: " + name);
+            throw new IllegalArgumentException("not a Fluxnova engine entity class: " + name);
         }
         String operatonName = "org.operaton." + name.substring("org.finos.fluxnova.".length());
         try {

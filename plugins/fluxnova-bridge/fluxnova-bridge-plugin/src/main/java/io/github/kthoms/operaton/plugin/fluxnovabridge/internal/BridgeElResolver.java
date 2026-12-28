@@ -17,7 +17,7 @@ import java.util.Objects;
 
 /**
  * The engine's EL resolver with one addition: a method call on a bean ({@code ${guard.check(execution)}}) whose
- * public method takes Fluxnova 7 types gets its Operaton arguments as Fluxnova 7 objects. The arguments are converted
+ * public method takes Fluxnova types gets its Operaton arguments as Fluxnova objects. The arguments are converted
  * before the engine's own resolver chain looks the method up, so method lookup, invocation, coercion and error
  * messages stay the engine's. A call that matches no such method is passed on unchanged.
  */
@@ -35,7 +35,7 @@ final class BridgeElResolver extends ELResolver {
     }
 
     /**
-     * Per class: its public instance methods with at least one Fluxnova 7 parameter type, by name. Built once per
+     * Per class: its public instance methods with at least one Fluxnova parameter type, by name. Built once per
      * class (method expressions on a bean run on every evaluation).
      */
     private static final ClassValue<Map<String, List<Method>>> FOREIGN_METHODS = new ClassValue<>() {
@@ -67,8 +67,8 @@ final class BridgeElResolver extends ELResolver {
     }
 
     /**
-     * The arguments with each one at a Fluxnova 7-typed parameter position converted to its Fluxnova 7 object, for the
-     * public methods of {@code base}'s class with this name and arity that take Fluxnova 7 types; arguments at other
+     * The arguments with each one at a Fluxnova-typed parameter position converted to its Fluxnova object, for the
+     * public methods of {@code base}'s class with this name and arity that take Fluxnova types; arguments at other
      * positions stay as they are, for the engine's own coercion and overload choice. When several such methods would
      * convert the arguments differently, the call is ambiguous for the bridge and the arguments stay unchanged.
      */
@@ -98,8 +98,8 @@ final class BridgeElResolver extends ELResolver {
     }
 
     /**
-     * The arguments converted at the Fluxnova 7-typed positions; {@code null} when no argument needed converting or one
-     * at a Fluxnova 7 position cannot be converted to that type.
+     * The arguments converted at the Fluxnova-typed positions; {@code null} when no argument needed converting or one
+     * at a Fluxnova position cannot be converted to that type.
      */
     private static Object[] convert(Class<?>[] types, Object[] params) {
         Object[] out = params.clone();

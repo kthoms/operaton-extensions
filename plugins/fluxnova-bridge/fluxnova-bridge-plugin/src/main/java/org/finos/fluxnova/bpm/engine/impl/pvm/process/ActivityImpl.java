@@ -40,7 +40,7 @@ public class ActivityImpl extends ScopeImpl {
     protected int y;
 
     /**
-     * The constructor of the bridge facade ({@code ActivityImplFacade}, the Fluxnova 7 view of an Operaton
+     * The constructor of the bridge facade ({@code ActivityImplFacade}, the Fluxnova view of an Operaton
      * activity): the fields stay unset, the facade overrides every member it backs.
      */
     protected ActivityImpl(FacadeConstruction facadeConstruction) {

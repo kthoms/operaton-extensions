@@ -9,8 +9,8 @@ package org.finos.fluxnova.bpm.engine.impl.history;
 import org.finos.fluxnova.bpm.engine.impl.history.bridge.HistoryLevelFacade;
 
 /**
- * Fluxnova 7's history level: the four built-in levels are the bridge views of Operaton's, so a level an extension
- * passes to {@code ProcessEngineConfigurationImpl#setHistoryLevel} reaches the engine unchanged. Fluxnova 7's
+ * Fluxnova's history level: the four built-in levels are the bridge views of Operaton's, so a level an extension
+ * passes to {@code ProcessEngineConfigurationImpl#setHistoryLevel} reaches the engine unchanged. Fluxnova's
  * {@code isHistoryEventProduced} is not declared (its parameter type is not part of the bridge); a level an extension
  * implements itself is rejected by the conversion to Operaton, naming the class.
  */

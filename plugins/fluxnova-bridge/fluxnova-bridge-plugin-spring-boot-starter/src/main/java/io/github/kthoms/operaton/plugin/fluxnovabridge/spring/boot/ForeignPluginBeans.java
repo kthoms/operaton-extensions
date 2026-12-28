@@ -13,7 +13,7 @@ import org.springframework.beans.factory.BeanFactoryAware;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 
 /**
- * Gives every {@link FluxnovaBridgePlugin} bean the application's Fluxnova 7 {@code ProcessEnginePlugin} beans: the
+ * Gives every {@link FluxnovaBridgePlugin} bean the application's Fluxnova {@code ProcessEnginePlugin} beans: the
  * plugin's own list first, then each bean in the context's order; the plugin drops a plugin that is in both (the same
  * object), so it runs once per engine.
  */
@@ -31,7 +31,7 @@ public final class ForeignPluginBeans implements BeanPostProcessor, BeanFactoryA
         if (bean instanceof FluxnovaBridgePlugin bridge) {
             if (beanFactory == null) {
                 throw new IllegalStateException(
-                        "Fluxnova 7 bridge: no bean factory to look up the Fluxnova 7 plugin beans for " + beanName);
+                        "Fluxnova bridge: no bean factory to look up the Fluxnova plugin beans for " + beanName);
             }
             List<org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEnginePlugin> plugins =
                     new ArrayList<>(bridge.getForeignPlugins());

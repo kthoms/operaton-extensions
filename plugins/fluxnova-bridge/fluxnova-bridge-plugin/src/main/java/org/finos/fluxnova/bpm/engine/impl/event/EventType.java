@@ -9,8 +9,8 @@ package org.finos.fluxnova.bpm.engine.impl.event;
 import java.util.Objects;
 
 /**
- * Fluxnova 7's event type: the four constants carry Operaton's names ({@code name()} is what an event subscription's
- * {@code getEventType()} returns). The constructor is private, as in Fluxnova 7.
+ * Fluxnova's event type: the four constants carry Operaton's names ({@code name()} is what an event subscription's
+ * {@code getEventType()} returns). The constructor is private, as in Fluxnova.
  */
 public final class EventType {
 

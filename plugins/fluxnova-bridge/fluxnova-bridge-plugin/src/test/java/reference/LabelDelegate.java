@@ -8,7 +8,7 @@ import org.finos.fluxnova.bpm.engine.delegate.DelegateExecution;
 import org.finos.fluxnova.bpm.engine.delegate.Expression;
 import org.finos.fluxnova.bpm.engine.delegate.JavaDelegate;
 
-/** A Fluxnova 7 {@code JavaDelegate} recording {@code delegate:<injected label>}, used as an execution listener. */
+/** A Fluxnova {@code JavaDelegate} recording {@code delegate:<injected label>}, used as an execution listener. */
 public class LabelDelegate implements JavaDelegate {
 
     private Expression label;

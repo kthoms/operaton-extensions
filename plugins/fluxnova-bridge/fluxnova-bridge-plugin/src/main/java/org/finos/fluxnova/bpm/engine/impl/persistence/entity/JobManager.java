@@ -23,7 +23,7 @@ import org.operaton.bpm.engine.impl.JobQueryProperty;
  * Not generated (hand-write them): JOB_DUEDATE_ORDERING_PROPERTY (org.finos.fluxnova.bpm.engine.impl.QueryOrderingProperty, static, not a compile-time constant), JOB_PRIORITY_ORDERING_PROPERTY (org.finos.fluxnova.bpm.engine.impl.QueryOrderingProperty, static, not a compile-time constant), JOB_TYPE_ORDERING_PROPERTY (org.finos.fluxnova.bpm.engine.impl.QueryOrderingProperty, static, not a compile-time constant).
  */
 public class JobManager extends AbstractManager {
-    /** Ordering by priority, over Operaton's {@code JobQueryProperty} (the Fluxnova 7 one is not in the bridge). */
+    /** Ordering by priority, over Operaton's {@code JobQueryProperty} (the Fluxnova one is not in the bridge). */
     public static QueryOrderingProperty JOB_PRIORITY_ORDERING_PROPERTY = ordering(JobQueryProperty.PRIORITY);
 
     /** Ordering by type, over Operaton's {@code JobQueryProperty}. */

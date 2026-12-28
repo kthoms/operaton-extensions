@@ -12,9 +12,9 @@ import org.operaton.bpm.engine.impl.interceptor.Session;
 import org.operaton.bpm.engine.impl.interceptor.SessionFactory;
 
 /**
- * The identity provider session factory a Fluxnova 7 plugin installs ({@code setIdentityProviderSessionFactory}), as
+ * The identity provider session factory a Fluxnova plugin installs ({@code setIdentityProviderSessionFactory}), as
  * Operaton's: its session type is Operaton's {@link ReadOnlyIdentityProvider} (the key Operaton opens the provider
- * by), and every session it opens is a {@link IdentityProviderAdapter} over the Fluxnova 7 provider. A Fluxnova 7
+ * by), and every session it opens is a {@link IdentityProviderAdapter} over the Fluxnova provider. A Fluxnova
  * session type that is not a read-only identity provider, a writable one (not implemented), or a session that is
  * not one, fails loudly: Operaton would
  * otherwise cast it to its provider type in a later command.
@@ -47,21 +47,21 @@ public final class IdentityProviderSessionFactory
         if (foreignType == null
                 || !org.finos.fluxnova.bpm.engine.impl.identity.ReadOnlyIdentityProvider.class.isAssignableFrom(
                         foreignType)) {
-            throw new IllegalStateException("Fluxnova 7 bridge: the identity provider session factory " + delegate
+            throw new IllegalStateException("Fluxnova bridge: the identity provider session factory " + delegate
                     + " declares the session type " + (foreignType == null ? "null" : foreignType.getName())
-                    + ", not a Fluxnova 7 ReadOnlyIdentityProvider");
+                    + ", not a Fluxnova ReadOnlyIdentityProvider");
         }
         if (isWritableIdentityProvider(foreignType)) {
             throw new UnsupportedOperationException(
-                    "not implemented in the Fluxnova 7 bridge: writable identity providers (" + foreignType.getName()
+                    "not implemented in the Fluxnova bridge: writable identity providers (" + foreignType.getName()
                             + ")");
         }
         return ReadOnlyIdentityProvider.class;
     }
 
     /**
-     * Whether the type is, or implements, Fluxnova 7's {@code WritableIdentityProvider}. The bridge does not provide that
-     * type, so it is matched by name; a provider that implements it was compiled against the real Fluxnova 7 engine.
+     * Whether the type is, or implements, Fluxnova's {@code WritableIdentityProvider}. The bridge does not provide that
+     * type, so it is matched by name; a provider that implements it was compiled against the real Fluxnova engine.
      */
     private static boolean isWritableIdentityProvider(Class<?> type) {
         if (type == null) {
@@ -87,10 +87,10 @@ public final class IdentityProviderSessionFactory
             throw Exceptions.toOperaton(foreignError);
         }
         if (!(session instanceof org.finos.fluxnova.bpm.engine.impl.identity.ReadOnlyIdentityProvider provider)) {
-            throw new IllegalStateException("Fluxnova 7 bridge: the identity provider session factory " + delegate
+            throw new IllegalStateException("Fluxnova bridge: the identity provider session factory " + delegate
                     + " opened "
                     + (session == null ? "null" : session.getClass().getName())
-                    + ", not a Fluxnova 7 ReadOnlyIdentityProvider");
+                    + ", not a Fluxnova ReadOnlyIdentityProvider");
         }
         return new IdentityProviderAdapter(provider);
     }

@@ -16,7 +16,7 @@ import org.finos.fluxnova.bpm.engine.impl.pvm.delegate.ActivityExecution;
 import org.finos.fluxnova.bpm.engine.impl.pvm.delegate.SubProcessActivityBehavior;
 import org.finos.fluxnova.bpm.engine.variable.VariableMap;
 
-/** Fluxnova 7's base of the call activity behaviors. */
+/** Fluxnova's base of the call activity behaviors. */
 public abstract class CallableElementActivityBehavior extends AbstractBpmnActivityBehavior
         implements SubProcessActivityBehavior {
     protected CallableElement callableElement;

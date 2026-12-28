@@ -8,7 +8,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.operaton.connect.impl.AbstractConnectorResponse;
 
-/** The response parameters of a Fluxnova 7 connector. */
+/** The response parameters of a Fluxnova connector. */
 final class ForeignResponse extends AbstractConnectorResponse {
 
     private final Map<String, Object> parameters;

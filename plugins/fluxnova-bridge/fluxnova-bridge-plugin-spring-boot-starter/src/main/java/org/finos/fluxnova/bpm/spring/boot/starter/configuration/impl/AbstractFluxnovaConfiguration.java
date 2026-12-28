@@ -15,10 +15,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Fluxnova 7's base of the Spring Boot starter's configuration beans, which extensions subclass to change the engine
- * configuration in {@code preInit(SpringProcessEngineConfiguration)}: such a bean is a Fluxnova 7 plugin bean, which the
- * bridge's starter adds to the bridge plugin. Fluxnova 7's {@code camundaBpmProperties} (the {@code fluxnova.bpm.*}
- * properties, which Operaton's starter does not read) and {@code LOG} (Fluxnova 7's starter logger) are not declared:
+ * Fluxnova's base of the Spring Boot starter's configuration beans, which extensions subclass to change the engine
+ * configuration in {@code preInit(SpringProcessEngineConfiguration)}: such a bean is a Fluxnova plugin bean, which the
+ * bridge's starter adds to the bridge plugin. Fluxnova's {@code camundaBpmProperties} (the {@code fluxnova.bpm.*}
+ * properties, which Operaton's starter does not read) and {@code LOG} (Fluxnova's starter logger) are not declared:
  * a subclass that uses one fails with {@code NoSuchFieldError}.
  */
 public class AbstractFluxnovaConfiguration extends SpringBootProcessEnginePlugin {

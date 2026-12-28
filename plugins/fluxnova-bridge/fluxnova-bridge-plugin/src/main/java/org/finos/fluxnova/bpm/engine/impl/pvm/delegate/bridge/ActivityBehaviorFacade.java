@@ -13,7 +13,7 @@ import org.finos.fluxnova.bpm.engine.impl.pvm.delegate.ActivityBehavior;
 import org.finos.fluxnova.bpm.engine.impl.pvm.delegate.ActivityExecution;
 
 /**
- * The Fluxnova 7 view of an Operaton activity behaviour other than a user task's, as {@code ActivityImpl#getActivityBehavior}
+ * The Fluxnova view of an Operaton activity behaviour other than a user task's, as {@code ActivityImpl#getActivityBehavior}
  * returns it: it lets an extension test the behaviour's kind ({@code instanceof UserTaskActivityBehavior} is false for
  * it). Its {@code execute} is the engine's own entry point, which no extension calls: it throws {@code NotImplemented}.
  */

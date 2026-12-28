@@ -72,7 +72,7 @@ public final class HandwrittenRegistrations {
      * The hand-written engine classes with a bridge facade: the configuration ({@code ProcessEngineConfigurationImpl},
      * which also serves a {@code ProcessEngineConfiguration} slot holding an Operaton {@code ProcessEngineConfigurationImpl},
      * being the more specific mapping) and the engine ({@code ProcessEngineImpl}, likewise for a {@code ProcessEngine}
-     * slot). A Fluxnova 7 object of these classes that is not a facade cannot be built (their constructors throw
+     * slot). A Fluxnova object of these classes that is not a facade cannot be built (their constructors throw
      * {@link NotImplemented}), so the reverse direction only unwraps facades, which {@link Bridge} does before the
      * function is reached.
      */
@@ -101,7 +101,7 @@ public final class HandwrittenRegistrations {
                                     + f.getClass().getName()
                                     + ") has no Operaton counterpart: use one of HistoryLevel.HISTORY_LEVEL_NONE, _ACTIVITY, _AUDIT, _FULL");
                 });
-        // the expression manager: an Operaton one converts to a facade; a Fluxnova 7 one that is an Adapter (the
+        // the expression manager: an Operaton one converts to a facade; a Fluxnova one that is an Adapter (the
         // bridge's
         // SpringExpressionManager) unwraps; one an extension implements itself has no Operaton counterpart
         Bridge.register(
@@ -129,7 +129,7 @@ public final class HandwrittenRegistrations {
     /**
      * The job entities: a test library asks a job what its handler is ({@code JobEntity#getJobHandlerType}) and casts
      * a timer job to {@code TimerEntity}. Operaton's {@code TimerEntity} maps to the timer facade, any other job
-     * ({@code MessageEntity}, {@code EverLivingJobEntity}) to the job facade, both being {@code Job}s. A Fluxnova 7 job
+     * ({@code MessageEntity}, {@code EverLivingJobEntity}) to the job facade, both being {@code Job}s. A Fluxnova job
      * entity that is not a facade cannot be built (the constructors throw {@link NotImplemented}), so the reverse
      * direction only unwraps facades, which {@link Bridge} does before the function is reached.
      */
@@ -155,10 +155,10 @@ public final class HandwrittenRegistrations {
     }
 
     /**
-     * The batch types a Fluxnova 7 batch handler (the custom-batch extension) builds and reads: the batch, its byte
+     * The batch types a Fluxnova batch handler (the custom-batch extension) builds and reads: the batch, its byte
      * array and job definitions, the message job a batch job declaration creates, the entity and job managers of the
      * command context, and the batch job configuration. The entities map to their facades, each serving a request for
-     * its own type only (a {@code Batch} or {@code JobDefinition} slot keeps its full facade); a Fluxnova 7 object of
+     * its own type only (a {@code Batch} or {@code JobDefinition} slot keeps its full facade); a Fluxnova object of
      * these classes is an {@link Adapter} over its Operaton object ({@code new BatchEntity()} included), so the reverse
      * direction is {@link Bridge}'s unwrap and the function is never reached. The batch job configuration is a plain
      * value on both sides and converts by its byte array id.
@@ -275,16 +275,16 @@ public final class HandwrittenRegistrations {
     }
 
     /**
-     * The parse objects a Fluxnova 7 BPMN parse listener or CMMN transform listener receives (the activity, its
+     * The parse objects a Fluxnova BPMN parse listener or CMMN transform listener receives (the activity, its
      * process definition, a sequence flow, the parsed XML element, an input/output mapping, a property declaration,
      * a case plan item, a sentry declaration), what it reaches from them (an
-     * activity's behaviour, a user or human task's task definition), and the bridge plugin as Fluxnova 7 code sees it
-     * in the engine's plugin list (a {@code CompositeProcessEnginePlugin} of the Fluxnova 7 plugins), as is an Operaton
+     * activity's behaviour, a user or human task's task definition), and the bridge plugin as Fluxnova code sees it
+     * in the engine's plugin list (a {@code CompositeProcessEnginePlugin} of the Fluxnova plugins), as is an Operaton
      * composite plugin (Operaton's Spring Boot starter runs the plugin beans as one). Each Operaton
      * object maps to its facade: the more specific mapping wins, so a user task's behaviour maps to the user task
      * facade and any other behaviour to the generic one, an Operaton process definition entity in a
      * {@code ProcessDefinition} slot to the entity facade, and the bridge plugin in a {@code ProcessEnginePlugin}
-     * slot to the composite. A Fluxnova 7 object of these classes that is not a facade has no Operaton counterpart
+     * slot to the composite. A Fluxnova object of these classes that is not a facade has no Operaton counterpart
      * (the parse objects' constructors throw {@link NotImplemented}), so the reverse direction only unwraps facades,
      * which {@link Bridge} does before the function is reached.
      */
@@ -450,9 +450,9 @@ public final class HandwrittenRegistrations {
     /**
      * The engine entities with a facade that serves only a slot of the entity type itself
      * ({@link Bridge#registerOwnTypeOnly}): the execution of a BPMN execution context
-     * ({@code Context.getBpmnExecutionContext().getExecution()}) and the event subscription a Fluxnova 7 event handler
+     * ({@code Context.getBpmnExecutionContext().getExecution()}) and the event subscription a Fluxnova event handler
      * receives. In a {@code DelegateExecution}, {@code ProcessInstance}, {@code Execution} or {@code EventSubscription}
-     * slot the entity keeps the facade of that interface. A Fluxnova 7 entity of these classes that is not a facade
+     * slot the entity keeps the facade of that interface. A Fluxnova entity of these classes that is not a facade
      * cannot be built (the constructors throw {@link NotImplemented}), so the reverse direction only unwraps facades,
      * which {@link Bridge} does before the function is reached.
      */
@@ -509,11 +509,11 @@ public final class HandwrittenRegistrations {
     }
 
     /**
-     * The command-level facades a Fluxnova 7 extension reaches from a command: the command context
-     * ({@code Context.getCommandContext()}, the argument of a Fluxnova 7 command or query), its authorization manager,
-     * and the command executor ({@code getCommandExecutorTxRequired()}, which runs Fluxnova 7 commands as Operaton
-     * commands). Fluxnova 7 objects of the two classes cannot be built (their constructors throw
-     * {@link NotImplemented}) and a Fluxnova 7 command executor of an extension's own has no Operaton counterpart, so
+     * The command-level facades a Fluxnova extension reaches from a command: the command context
+     * ({@code Context.getCommandContext()}, the argument of a Fluxnova command or query), its authorization manager,
+     * and the command executor ({@code getCommandExecutorTxRequired()}, which runs Fluxnova commands as Operaton
+     * commands). Fluxnova objects of the two classes cannot be built (their constructors throw
+     * {@link NotImplemented}) and a Fluxnova command executor of an extension's own has no Operaton counterpart, so
      * the reverse direction only unwraps facades, which {@link Bridge} does before the function is reached.
      */
     private static void registerCommandFacades() {
@@ -543,7 +543,7 @@ public final class HandwrittenRegistrations {
                 o -> new org.finos.fluxnova.bpm.engine.impl.interceptor.bridge.CommandExecutorFacade(
                         (org.operaton.bpm.engine.impl.interceptor.CommandExecutor) o),
                 f -> {
-                    throw new IllegalStateException("no bridge mapping from a Fluxnova 7 command executor of its own ("
+                    throw new IllegalStateException("no bridge mapping from a Fluxnova command executor of its own ("
                             + f.getClass().getName() + ") to an Operaton CommandExecutor: only the bridge facade"
                             + " converts");
                 });
@@ -742,7 +742,7 @@ public final class HandwrittenRegistrations {
 
     /**
      * An AuthenticationException has no message-taking constructor and no getters on either side: each constructor
-     * builds the message from the user id (Operaton's texts; the Fluxnova 7 constructors call Operaton's). The arguments
+     * builds the message from the user id (Operaton's texts; the Fluxnova constructors call Operaton's). The arguments
      * are recovered from the message (the lock expiry as {@link java.util.Date#toString()} prints it) and the
      * exception is rebuilt with them; a rebuilt message that is not the source's verbatim fails loudly.
      */
@@ -882,8 +882,8 @@ public final class HandwrittenRegistrations {
     }
 
     /**
-     * Operaton's history level as Fluxnova 7 code sees it: one of the four bridge constants for a built-in level (so
-     * {@code getHistoryLevel() == HistoryLevel.HISTORY_LEVEL_FULL}, as in Fluxnova 7), a facade for any other level.
+     * Operaton's history level as Fluxnova code sees it: one of the four bridge constants for a built-in level (so
+     * {@code getHistoryLevel() == HistoryLevel.HISTORY_LEVEL_FULL}, as in Fluxnova), a facade for any other level.
      */
     private static org.finos.fluxnova.bpm.engine.impl.history.HistoryLevel builtInLevelOrFacade(
             org.operaton.bpm.engine.impl.history.HistoryLevel level) {

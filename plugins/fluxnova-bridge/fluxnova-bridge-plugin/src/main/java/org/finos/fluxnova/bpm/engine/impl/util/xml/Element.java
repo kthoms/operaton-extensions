@@ -27,7 +27,7 @@ public class Element {
     protected String uri;
 
     /**
-     * The constructor of the bridge facade ({@code ElementFacade}, the Fluxnova 7 view of an Operaton parsed XML
+     * The constructor of the bridge facade ({@code ElementFacade}, the Fluxnova view of an Operaton parsed XML
      * element): the fields stay unset, the facade overrides every member it backs.
      */
     protected Element(FacadeConstruction facadeConstruction) {
@@ -82,7 +82,7 @@ public class Element {
         throw NotImplemented.of(Element.class, "elementsNS");
     }
 
-    /** Fluxnova 7 only (3.0.0+), absent from Camunda 7.24; no verified family references any of these. */
+    /** Fluxnova only (3.0.0+), absent from Camunda 7.24; no verified family references any of these. */
     public List<Element> elementsNS(Namespace namespace, String tagName) {
         throw NotImplemented.of(Element.class, "elementsNS");
     }

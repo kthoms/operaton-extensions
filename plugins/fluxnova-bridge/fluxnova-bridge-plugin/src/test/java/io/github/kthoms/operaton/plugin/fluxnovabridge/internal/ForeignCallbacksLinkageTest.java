@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.operaton.bpm.engine.ProcessEngineException;
 
 /**
- * The class loaders are tried in Operaton's order; a class no loader can link because a Fluxnova 7 type is missing fails
+ * The class loaders are tried in Operaton's order; a class no loader can link because a Fluxnova type is missing fails
  * loudly, naming the type; any other linkage error is left to Operaton.
  */
 class ForeignCallbacksLinkageTest {
@@ -61,9 +61,9 @@ class ForeignCallbacksLinkageTest {
                         "work",
                         List.of(new HidingLoader(FLUXNOVA_TYPE))))
                 .isInstanceOf(ProcessEngineException.class)
-                .hasMessage("Fluxnova 7 bridge: class reference.NeedsMissingType of element work cannot be linked at"
+                .hasMessage("Fluxnova bridge: class reference.NeedsMissingType of element work cannot be linked at"
                         + " deployment, a type it needs is missing: org.finos.fluxnova.bpm.engine.delegate.JavaDelegate;"
-                        + " the Fluxnova 7 bridge does not provide it")
+                        + " the Fluxnova bridge does not provide it")
                 .hasCauseInstanceOf(NoClassDefFoundError.class);
     }
 

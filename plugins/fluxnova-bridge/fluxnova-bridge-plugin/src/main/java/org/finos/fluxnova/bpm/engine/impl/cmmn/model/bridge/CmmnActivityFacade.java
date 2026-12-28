@@ -17,8 +17,8 @@ import org.finos.fluxnova.bpm.engine.impl.cmmn.behavior.CmmnActivityBehavior;
 import org.finos.fluxnova.bpm.engine.impl.cmmn.model.CmmnActivity;
 
 /**
- * The Fluxnova 7 view of an Operaton case plan item, as a transform listener receives it: its behaviour and adding a
- * listener (a Fluxnova 7 listener is reverse-adapted onto the Operaton activity). Every other member is inherited and
+ * The Fluxnova view of an Operaton case plan item, as a transform listener receives it: its behaviour and adding a
+ * listener (a Fluxnova listener is reverse-adapted onto the Operaton activity). Every other member is inherited and
  * throws {@code NotImplemented}.
  */
 @SuppressWarnings({"unchecked", "rawtypes"})

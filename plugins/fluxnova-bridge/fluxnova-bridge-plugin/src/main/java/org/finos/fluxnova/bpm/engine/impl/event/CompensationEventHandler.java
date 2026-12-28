@@ -12,7 +12,7 @@ import org.finos.fluxnova.bpm.engine.impl.interceptor.CommandContext;
 import org.finos.fluxnova.bpm.engine.impl.persistence.entity.EventSubscriptionEntity;
 
 /**
- * Fluxnova 7's handler of compensation events, over Operaton's: an extension subclasses it to observe compensation
+ * Fluxnova's handler of compensation events, over Operaton's: an extension subclasses it to observe compensation
  * ({@code handleEvent} of the subclass, then {@code super.handleEvent}), and registers the subclass as a custom event
  * handler. The engine calls the subclass through the bridge's reverse adapter; {@code super.handleEvent} runs
  * Operaton's {@code CompensationEventHandler} with the Operaton subscription and command context behind the facades.

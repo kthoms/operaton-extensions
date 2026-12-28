@@ -15,7 +15,7 @@ import org.finos.fluxnova.bpm.engine.impl.bpmn.behavior.UserTaskActivityBehavior
 import org.finos.fluxnova.bpm.engine.impl.task.TaskDefinition;
 
 /**
- * The Fluxnova 7 view of an Operaton user task behaviour: its task definition. Every other member is inherited and
+ * The Fluxnova view of an Operaton user task behaviour: its task definition. Every other member is inherited and
  * throws {@code NotImplemented}.
  */
 @SuppressWarnings({"unchecked", "rawtypes"})

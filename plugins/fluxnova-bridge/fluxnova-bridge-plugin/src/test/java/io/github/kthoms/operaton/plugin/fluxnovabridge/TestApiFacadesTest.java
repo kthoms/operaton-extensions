@@ -24,8 +24,8 @@ import org.junit.jupiter.api.Test;
 import org.operaton.bpm.engine.ProcessEngine;
 
 /**
- * The members Fluxnova 7 test libraries use of the engine internals: the clock and job entities, and the arrays of
- * engine objects (activity instances) that Fluxnova 7's process assertions walk.
+ * The members Fluxnova test libraries use of the engine internals: the clock and job entities, and the arrays of
+ * engine objects (activity instances) that Fluxnova's process assertions walk.
  */
 class TestApiFacadesTest {
 
@@ -113,7 +113,7 @@ class TestApiFacadesTest {
                 .isEqualTo(job);
         assertThatThrownBy(timer::getRepeat)
                 .isExactlyInstanceOf(UnsupportedOperationException.class)
-                .hasMessage("not implemented in the Fluxnova 7 bridge: TimerEntity#getRepeat");
+                .hasMessage("not implemented in the Fluxnova bridge: TimerEntity#getRepeat");
     }
 
     @Test

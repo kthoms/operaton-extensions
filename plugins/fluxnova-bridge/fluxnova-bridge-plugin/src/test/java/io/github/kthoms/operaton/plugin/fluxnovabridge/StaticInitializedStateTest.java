@@ -146,7 +146,7 @@ class StaticInitializedStateTest {
         org.assertj.core.api.Assertions.assertThatThrownBy(
                         () -> DbSqlSessionFactory.databaseSpecificTrueConstant.put("h2", "1"))
                 .isExactlyInstanceOf(UnsupportedOperationException.class)
-                .hasMessage("not implemented in the Fluxnova 7 bridge: DbSqlSessionFactory#databaseSpecificTrueConstant"
+                .hasMessage("not implemented in the Fluxnova bridge: DbSqlSessionFactory#databaseSpecificTrueConstant"
                         + ".put(\"h2\", \"1\"): Operaton's value is \"true\"");
         org.assertj.core.api.Assertions.assertThatThrownBy(
                         () -> DbSqlSessionFactory.databaseSpecificFalseConstant.put("noSuchDatabase", "x"))
@@ -163,16 +163,16 @@ class StaticInitializedStateTest {
         org.assertj.core.api.Assertions.assertThatThrownBy(
                         () -> constants.get("h2").put("constant_for_update", "1"))
                 .isExactlyInstanceOf(UnsupportedOperationException.class)
-                .hasMessage("not implemented in the Fluxnova 7 bridge: DbSqlSessionFactory#dbSpecificConstants[\"h2\"]"
+                .hasMessage("not implemented in the Fluxnova bridge: DbSqlSessionFactory#dbSpecificConstants[\"h2\"]"
                         + ".put(\"constant_for_update\", \"1\"): Operaton's value is \"for update\"");
         org.assertj.core.api.Assertions.assertThatThrownBy(
                         () -> DbSqlSessionFactory.databaseSpecificTrueConstant.remove("h2"))
                 .isExactlyInstanceOf(UnsupportedOperationException.class)
-                .hasMessage("not implemented in the Fluxnova 7 bridge: DbSqlSessionFactory#databaseSpecificTrueConstant"
+                .hasMessage("not implemented in the Fluxnova bridge: DbSqlSessionFactory#databaseSpecificTrueConstant"
                         + ".remove(\"h2\"): the map is a read-only view of Operaton's");
         org.assertj.core.api.Assertions.assertThatThrownBy(DbSqlSessionFactory.databaseSpecificTrueConstant::clear)
                 .isExactlyInstanceOf(UnsupportedOperationException.class)
-                .hasMessage("not implemented in the Fluxnova 7 bridge: DbSqlSessionFactory#databaseSpecificTrueConstant"
+                .hasMessage("not implemented in the Fluxnova bridge: DbSqlSessionFactory#databaseSpecificTrueConstant"
                         + ".clear(): the map is a read-only view of Operaton's");
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> {
                     var iterator = DbSqlSessionFactory.databaseSpecificTrueConstant

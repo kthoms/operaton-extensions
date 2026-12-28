@@ -11,7 +11,7 @@ import org.finos.fluxnova.bpm.engine.delegate.JavaDelegate;
 
 /**
  * Records each multi-instance run. The second instance fails technically on its first attempt (a retry follows) and
- * throws the Fluxnova 7 {@code BpmnError("E1")} on its next.
+ * throws the Fluxnova {@code BpmnError("E1")} on its next.
  */
 public class ThrowOnSecondDelegate implements JavaDelegate {
 

@@ -42,7 +42,7 @@ public class TaskDefinition {
     protected Map<String, TaskListener> timeoutTaskListeners;
 
     /**
-     * The constructor of the bridge facade ({@code TaskDefinitionFacade}, the Fluxnova 7 view of an Operaton task
+     * The constructor of the bridge facade ({@code TaskDefinitionFacade}, the Fluxnova view of an Operaton task
      * definition): the fields stay unset, the facade overrides every member it backs.
      */
     protected TaskDefinition(FacadeConstruction facadeConstruction) {

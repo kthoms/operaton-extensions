@@ -10,7 +10,7 @@ import io.github.kthoms.operaton.plugin.fluxnovabridge.core.NotImplemented;
 import org.finos.fluxnova.bpm.engine.impl.persistence.entity.ExecutionEntity;
 
 /**
- * The BPMN execution context, as {@link Context#getBpmnExecutionContext()} returns it: the Fluxnova 7 view of the
+ * The BPMN execution context, as {@link Context#getBpmnExecutionContext()} returns it: the Fluxnova view of the
  * execution of Operaton's current BPMN execution context ({@link #getExecution()}).
  */
 public class BpmnExecutionContext extends ExecutionContext {

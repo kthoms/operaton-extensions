@@ -18,12 +18,12 @@ import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguratio
 import org.operaton.connect.Connectors;
 import org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin;
 
-/** The bridge registers the Fluxnova 7 connectors at postInit: after Operaton's connect plugin, before the build. */
+/** The bridge registers the Fluxnova connectors at postInit: after Operaton's connect plugin, before the build. */
 class ConnectorRegistrationTimingTest {
 
     @Test
     void connectorsAreRegisteredBeforeTheEngineIsBuilt() {
-        // a registry without the Fluxnova 7 connectors, as a fresh JVM has it
+        // a registry without the Fluxnova connectors, as a fresh JVM has it
         Connectors.loadConnectors();
         assertThat((Object) Connectors.getConnector("fixture-echo")).isNull();
 

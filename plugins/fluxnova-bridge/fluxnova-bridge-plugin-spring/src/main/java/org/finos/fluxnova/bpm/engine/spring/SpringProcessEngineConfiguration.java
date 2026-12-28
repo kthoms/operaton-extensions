@@ -15,12 +15,12 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;
 
 /**
- * Fluxnova 7's Spring configuration, over Operaton's {@code SpringProcessEngineConfiguration}. Instantiated (or
- * subclassed, as Fluxnova 7's process-test-coverage does) it is built over a new Operaton Spring configuration (the
+ * Fluxnova's Spring configuration, over Operaton's {@code SpringProcessEngineConfiguration}. Instantiated (or
+ * subclassed, as Fluxnova's process-test-coverage does) it is built over a new Operaton Spring configuration (the
  * host): an {@code init()} the subclass overrides runs when Operaton initializes the engine, and
  * {@code buildProcessEngine()} builds the Operaton engine (see {@link ProcessEngineConfigurationImpl}). The bridge's
- * view of an Operaton Spring configuration (the one of Operaton's Spring Boot starter, as a Fluxnova 7 plugin's
- * {@code preInit} receives it) is a {@code SpringProcessEngineConfigurationFacade}. Fluxnova 7's protected
+ * view of an Operaton Spring configuration (the one of Operaton's Spring Boot starter, as a Fluxnova plugin's
+ * {@code preInit} receives it) is a {@code SpringProcessEngineConfigurationFacade}. Fluxnova's protected
  * {@code applicationContext} field is not declared.
  */
 public class SpringProcessEngineConfiguration extends SpringTransactionsProcessEngineConfiguration
@@ -47,7 +47,7 @@ public class SpringProcessEngineConfiguration extends SpringTransactionsProcessE
         }
     }
 
-    /** The Operaton configuration the engine is built from; its {@code init()} runs the Fluxnova 7 object's. */
+    /** The Operaton configuration the engine is built from; its {@code init()} runs the Fluxnova object's. */
     private static final class Host extends org.operaton.bpm.engine.spring.SpringProcessEngineConfiguration
             implements ConfigurationHost {
 

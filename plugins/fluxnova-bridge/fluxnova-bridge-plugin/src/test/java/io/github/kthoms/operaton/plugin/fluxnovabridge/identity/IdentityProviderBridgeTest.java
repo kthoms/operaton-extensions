@@ -29,8 +29,8 @@ import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguratio
 import org.operaton.bpm.engine.impl.identity.IdentityProviderException;
 
 /**
- * A Fluxnova 7 identity provider on Operaton, on a real engine: every query path (Operaton's identity service, the
- * {@code createUserQuery(CommandContext)} overload inside a command, the Fluxnova 7 identity service, a Fluxnova 7 query
+ * A Fluxnova identity provider on Operaton, on a real engine: every query path (Operaton's identity service, the
+ * {@code createUserQuery(CommandContext)} overload inside a command, the Fluxnova identity service, a Fluxnova query
  * run directly on its executor or in the current command), the copied criteria, paging and orderings, the lookups,
  * the command context members, the authorization entities and the exception mapping.
  */
@@ -289,7 +289,7 @@ class IdentityProviderBridgeTest {
 
         assertThatThrownBy(query::list)
                 .isInstanceOf(UnsupportedOperationException.class)
-                .hasMessage("not implemented in the Fluxnova 7 bridge: QueryOrderingProperty#setRelationConditions");
+                .hasMessage("not implemented in the Fluxnova bridge: QueryOrderingProperty#setRelationConditions");
     }
 
     @Test
@@ -322,7 +322,7 @@ class IdentityProviderBridgeTest {
                 .hasMessageContaining("declares the session type java.lang.String");
     }
 
-    /** A session type that is a Fluxnova 7 writable identity provider (no instance is ever needed). */
+    /** A session type that is a Fluxnova writable identity provider (no instance is ever needed). */
     private interface WritableSession extends WritableIdentityProvider {}
 
     @Test
@@ -352,7 +352,7 @@ class IdentityProviderBridgeTest {
         cfg.setProcessEnginePlugins(List.of(bridge));
         assertThatThrownBy(cfg::buildProcessEngine)
                 .isInstanceOf(UnsupportedOperationException.class)
-                .hasMessage("not implemented in the Fluxnova 7 bridge: writable identity providers ("
+                .hasMessage("not implemented in the Fluxnova bridge: writable identity providers ("
                         + WritableSession.class.getName() + ")");
     }
 }
