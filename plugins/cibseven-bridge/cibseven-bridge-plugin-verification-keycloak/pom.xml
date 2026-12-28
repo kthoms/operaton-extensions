@@ -5,7 +5,7 @@
   <parent>
     <groupId>io.github.kthoms.operaton.plugin.cibseven-bridge</groupId>
     <artifactId>cibseven-bridge-plugin-parent</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.0</version>
   </parent>
 
   <!-- Test-only module of the CIB seven bridge: never deployed, and the foreign engine is allowed here

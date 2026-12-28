@@ -45,7 +45,7 @@ No artifact is released yet; the coordinates will be (all with the groupId
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.cibseven-bridge</groupId>
   <artifactId>cibseven-bridge-plugin</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
