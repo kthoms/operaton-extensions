@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  xmlns:mcp="http://fluxnova.finos.org/schema/1.0/ai/mcp"
+                  id="Definitions_example" targetNamespace="http://operaton.org/extensions/fluxnova-bridge/example">
+  <bpmn:process id="example" name="Greet and confirm" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="start" name="Greet requested"
+                     mcp:toolName="greet" mcp:description="Greets a user and confirms the greeting"
+                     mcp:propagateBusinessKey="false">
+      <bpmn:extensionElements>
+        <mcp:parameters>
+          <mcp:parameter paramName="name" paramType="string"/>
+        </mcp:parameters>
+        <mcp:returnVariables>
+          <mcp:returnVariable paramName="greeting" paramType="string"/>
+        </mcp:returnVariables>
+      </bpmn:extensionElements>
+      <bpmn:outgoing>toGreet</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:sequenceFlow id="toGreet" sourceRef="start" targetRef="greet"/>
+
+    <!-- Fluxnova-typed JavaDelegate: swapped by the bridge's parse listener (delegate SPI, Task 3 Step 5) -->
+    <bpmn:serviceTask id="greet" name="Create greeting"
+                      operaton:class="io.github.kthoms.operaton.plugin.fluxnovabridge.example.GreetingDelegate">
+      <bpmn:extensionElements>
+        <!-- Fluxnova-typed ExecutionListener (listener SPI, new in this example) -->
+        <operaton:executionListener event="end"
+            class="io.github.kthoms.operaton.plugin.fluxnovabridge.example.RecordingExecutionListener"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>toGreet</bpmn:incoming>
+      <bpmn:outgoing>toJson</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:sequenceFlow id="toJson" sourceRef="greet" targetRef="jsonRoundTrip"/>
+
+    <!-- Fluxnova-typed JavaDelegate: round-trips a Spin json value through the bridge (data format SPI, new) -->
+    <bpmn:serviceTask id="jsonRoundTrip" name="Round-trip JSON document"
+                      operaton:class="io.github.kthoms.operaton.plugin.fluxnovabridge.example.JsonRoundTripDelegate">
+      <bpmn:incoming>toJson</bpmn:incoming>
+      <bpmn:outgoing>toConnector</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:sequenceFlow id="toConnector" sourceRef="jsonRoundTrip" targetRef="callConnector"/>
+
+    <!-- Fluxnova connector, registered through its own ConnectorProvider service file and republished in
+         Operaton's connector registry by the bridge's ForeignConnectors (connector provider SPI, new) -->
+    <bpmn:serviceTask id="callConnector" name="Call Fluxnova connector">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>example-echo</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="value">${name}</operaton:inputParameter>
+            <operaton:outputParameter name="connectorAnswer">${answer}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>toConnector</bpmn:incoming>
+      <bpmn:outgoing>toConfirm</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:sequenceFlow id="toConfirm" sourceRef="callConnector" targetRef="confirm"/>
+
+    <bpmn:userTask id="confirm" name="Confirm greeting">
+      <bpmn:extensionElements>
+        <!-- Fluxnova-typed TaskListener (listener SPI, new in this example) -->
+        <operaton:taskListener event="create"
+            class="io.github.kthoms.operaton.plugin.fluxnovabridge.example.RecordingTaskListener"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>toConfirm</bpmn:incoming>
+      <bpmn:outgoing>toEnd</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:sequenceFlow id="toEnd" sourceRef="confirm" targetRef="end"/>
+    <bpmn:endEvent id="end" name="Greeted">
+      <bpmn:incoming>toEnd</bpmn:incoming>
+    </bpmn:endEvent>
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="Diagram_example">
+    <bpmndi:BPMNPlane id="Plane_example" bpmnElement="example">
+      <bpmndi:BPMNShape id="Shape_start" bpmnElement="start">
+        <omgdc:Bounds x="160" y="200" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_greet" bpmnElement="greet">
+        <omgdc:Bounds x="250" y="178" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_jsonRoundTrip" bpmnElement="jsonRoundTrip">
+        <omgdc:Bounds x="400" y="178" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_callConnector" bpmnElement="callConnector">
+        <omgdc:Bounds x="550" y="178" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_confirm" bpmnElement="confirm">
+        <omgdc:Bounds x="700" y="178" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_end" bpmnElement="end">
+        <omgdc:Bounds x="852" y="200" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_toGreet" bpmnElement="toGreet">
+        <omgdi:waypoint x="196" y="218"/>
+        <omgdi:waypoint x="250" y="218"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_toJson" bpmnElement="toJson">
+        <omgdi:waypoint x="350" y="218"/>
+        <omgdi:waypoint x="400" y="218"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_toConnector" bpmnElement="toConnector">
+        <omgdi:waypoint x="500" y="218"/>
+        <omgdi:waypoint x="550" y="218"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_toConfirm" bpmnElement="toConfirm">
+        <omgdi:waypoint x="650" y="218"/>
+        <omgdi:waypoint x="700" y="218"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_toEnd" bpmnElement="toEnd">
+        <omgdi:waypoint x="800" y="218"/>
+        <omgdi:waypoint x="852" y="218"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

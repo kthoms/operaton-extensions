@@ -1,0 +1,148 @@
+# Hand-written foreign types: the generator writes a skeleton once (src/main/java), then they are edited by hand.
+# Public API classes the generator cannot generate (concrete or abstract classes, enums with logic, exceptions
+# with logic in a constructor), as the generator reports them:
+org.finos.fluxnova.bpm.engine.ActivityTypes
+org.finos.fluxnova.bpm.engine.AuthenticationException
+org.finos.fluxnova.bpm.engine.AuthorizationException
+org.finos.fluxnova.bpm.engine.BpmnParseException
+org.finos.fluxnova.bpm.engine.ClassLoadingException
+org.finos.fluxnova.bpm.engine.EntityTypes
+org.finos.fluxnova.bpm.engine.MismatchingMessageCorrelationException
+org.finos.fluxnova.bpm.engine.ParseException
+org.finos.fluxnova.bpm.engine.ProcessEngineConfiguration
+org.finos.fluxnova.bpm.engine.ProcessEngineException
+org.finos.fluxnova.bpm.engine.ProcessEngines
+org.finos.fluxnova.bpm.engine.TaskAlreadyClaimedException
+org.finos.fluxnova.bpm.engine.WrongDbException
+org.finos.fluxnova.bpm.engine.authorization.BatchPermissions
+org.finos.fluxnova.bpm.engine.authorization.HistoricProcessInstancePermissions
+org.finos.fluxnova.bpm.engine.authorization.HistoricTaskPermissions
+org.finos.fluxnova.bpm.engine.authorization.MissingAuthorization
+org.finos.fluxnova.bpm.engine.authorization.OptimizePermissions
+org.finos.fluxnova.bpm.engine.authorization.Permissions
+org.finos.fluxnova.bpm.engine.authorization.ProcessDefinitionPermissions
+org.finos.fluxnova.bpm.engine.authorization.ProcessInstancePermissions
+org.finos.fluxnova.bpm.engine.authorization.Resources
+org.finos.fluxnova.bpm.engine.authorization.SystemPermissions
+org.finos.fluxnova.bpm.engine.authorization.TaskPermissions
+org.finos.fluxnova.bpm.engine.authorization.UserOperationLogCategoryPermissions
+org.finos.fluxnova.bpm.engine.authorization.VariablePermissions
+org.finos.fluxnova.bpm.engine.context.DelegateExecutionContext
+org.finos.fluxnova.bpm.engine.context.ProcessEngineContext
+org.finos.fluxnova.bpm.engine.delegate.BpmnError
+org.finos.fluxnova.bpm.engine.history.ExternalTaskState
+org.finos.fluxnova.bpm.engine.history.IncidentState
+org.finos.fluxnova.bpm.engine.history.JobState
+org.finos.fluxnova.bpm.engine.identity.Picture
+org.finos.fluxnova.bpm.engine.management.Metrics
+org.finos.fluxnova.bpm.engine.management.TableMetaData
+org.finos.fluxnova.bpm.engine.management.TablePage
+org.finos.fluxnova.bpm.engine.migration.MigratingProcessInstanceValidationException
+org.finos.fluxnova.bpm.engine.migration.MigrationPlanValidationException
+org.finos.fluxnova.bpm.engine.repository.DiagramEdge
+org.finos.fluxnova.bpm.engine.repository.DiagramEdgeWaypoint
+org.finos.fluxnova.bpm.engine.repository.DiagramElement
+org.finos.fluxnova.bpm.engine.repository.DiagramLayout
+org.finos.fluxnova.bpm.engine.repository.DiagramNode
+org.finos.fluxnova.bpm.engine.repository.ResourceTypes
+org.finos.fluxnova.bpm.engine.task.IdentityLinkType
+# Engine-internal types: the extensions extend or call them (foreign-references.txt), a generated declaration needs them
+# as a supertype or parameter type (bridge-skeleton-closure.txt), or the ported runtime reaches them (the template's
+# HandwrittenRegistrations and facades: the swap, plugin, behavior and timer types). Ported by Task 3 (core, wiring, delegate
+# swap), Task 4 (starter) and Task 3/8 (test support); dropped from the template: types reached only from the CIB-seven-only
+# reactor, scenario and jgiven extensions (DurationHelper, AbstractCmmnTransformListener):
+# org.finos.fluxnova.bpm.engine.variable.VariableOptions is intentionally NOT listed here: real Fluxnova bytecode
+# on the classpath (fluxnova-commons-typed-values, e.g. PrimitiveValueTypeImpl$NumberTypeImpl#createValue) calls its
+# own static factories at runtime, so the bridge module must physically BE that class (same binary name, shadowing
+# the real one by classpath order), not a facade compared against it; ApiComparison#bridge() rejects any type also
+# found outside the bridge modules, which this one always is. See VariableOptions.java's own header for the real
+# class's verified bytecode (fields, constructors, factories) this hand-written file mirrors exactly.
+org.finos.fluxnova.bpm.engine.impl.AbstractQuery
+org.finos.fluxnova.bpm.engine.impl.ConfigurationServiceImpl
+org.finos.fluxnova.bpm.engine.impl.Direction
+org.finos.fluxnova.bpm.engine.impl.GroupQueryImpl
+org.finos.fluxnova.bpm.engine.impl.GroupQueryProperty
+org.finos.fluxnova.bpm.engine.impl.Page
+org.finos.fluxnova.bpm.engine.impl.ProcessEngineImpl
+org.finos.fluxnova.bpm.engine.impl.QueryOrderingProperty
+org.finos.fluxnova.bpm.engine.impl.ServiceImpl
+org.finos.fluxnova.bpm.engine.impl.TenantQueryImpl
+org.finos.fluxnova.bpm.engine.impl.UserQueryImpl
+org.finos.fluxnova.bpm.engine.impl.UserQueryProperty
+org.finos.fluxnova.bpm.engine.impl.batch.BatchEntity
+org.finos.fluxnova.bpm.engine.impl.batch.BatchJobConfiguration
+org.finos.fluxnova.bpm.engine.impl.batch.BatchJobContext
+org.finos.fluxnova.bpm.engine.impl.batch.BatchJobDeclaration
+org.finos.fluxnova.bpm.engine.impl.bpmn.behavior.AbstractBpmnActivityBehavior
+org.finos.fluxnova.bpm.engine.impl.bpmn.behavior.CallableElementActivityBehavior
+org.finos.fluxnova.bpm.engine.impl.bpmn.behavior.FlowNodeActivityBehavior
+org.finos.fluxnova.bpm.engine.impl.bpmn.behavior.TaskActivityBehavior
+org.finos.fluxnova.bpm.engine.impl.bpmn.behavior.UserTaskActivityBehavior
+org.finos.fluxnova.bpm.engine.impl.bpmn.helper.BpmnProperties
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.ConditionalEventDefinition
+org.finos.fluxnova.bpm.engine.impl.cfg.AbstractProcessEnginePlugin
+org.finos.fluxnova.bpm.engine.impl.cfg.CompositeProcessEnginePlugin
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl
+org.finos.fluxnova.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration
+org.finos.fluxnova.bpm.engine.impl.cfg.StandaloneProcessEngineConfiguration
+org.finos.fluxnova.bpm.engine.impl.cmmn.behavior.CmmnActivityBehavior
+org.finos.fluxnova.bpm.engine.impl.cmmn.behavior.HumanTaskActivityBehavior
+org.finos.fluxnova.bpm.engine.impl.cmmn.entity.runtime.CaseExecutionEntity
+org.finos.fluxnova.bpm.engine.impl.cmmn.execution.CaseExecutionState
+org.finos.fluxnova.bpm.engine.impl.cmmn.execution.CmmnExecution
+org.finos.fluxnova.bpm.engine.impl.cmmn.model.CmmnActivity
+org.finos.fluxnova.bpm.engine.impl.cmmn.model.CmmnCaseDefinition
+org.finos.fluxnova.bpm.engine.impl.cmmn.model.CmmnSentryDeclaration
+org.finos.fluxnova.bpm.engine.impl.context.BpmnExecutionContext
+org.finos.fluxnova.bpm.engine.impl.context.Context
+org.finos.fluxnova.bpm.engine.impl.context.CoreExecutionContext
+org.finos.fluxnova.bpm.engine.impl.context.ExecutionContext
+org.finos.fluxnova.bpm.engine.impl.core.instance.CoreExecution
+org.finos.fluxnova.bpm.engine.impl.core.model.CoreActivity
+org.finos.fluxnova.bpm.engine.impl.core.model.CoreModelElement
+org.finos.fluxnova.bpm.engine.impl.core.model.PropertyKey
+org.finos.fluxnova.bpm.engine.impl.core.variable.mapping.IoMapping
+org.finos.fluxnova.bpm.engine.impl.core.variable.scope.AbstractVariableScope
+org.finos.fluxnova.bpm.engine.impl.core.variable.scope.SimpleVariableInstance
+org.finos.fluxnova.bpm.engine.impl.core.variable.scope.VariableStore
+org.finos.fluxnova.bpm.engine.impl.db.ListQueryParameterObject
+org.finos.fluxnova.bpm.engine.impl.db.entitymanager.DbEntityManager
+org.finos.fluxnova.bpm.engine.impl.db.sql.DbSqlSessionFactory
+org.finos.fluxnova.bpm.engine.impl.event.CompensationEventHandler
+org.finos.fluxnova.bpm.engine.impl.event.EventType
+org.finos.fluxnova.bpm.engine.impl.history.HistoryLevel
+org.finos.fluxnova.bpm.engine.impl.identity.IdentityProviderException
+org.finos.fluxnova.bpm.engine.impl.interceptor.CommandContext
+org.finos.fluxnova.bpm.engine.impl.interceptor.CommandInvocationContext
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobDeclaration
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobExecutorContext
+org.finos.fluxnova.bpm.engine.impl.persistence.AbstractManager
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.AcquirableJobEntity
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.AuthorizationEntity
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.AuthorizationManager
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.BatchManager
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.ByteArrayEntity
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.ByteArrayManager
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.EventSubscriptionEntity
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.ExecutionEntity
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.GroupEntity
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.JobDefinitionEntity
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.JobEntity
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.JobManager
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.MessageEntity
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.ProcessDefinitionEntity
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.TimerEntity
+org.finos.fluxnova.bpm.engine.impl.persistence.entity.UserEntity
+org.finos.fluxnova.bpm.engine.impl.pvm.process.ActivityImpl
+org.finos.fluxnova.bpm.engine.impl.pvm.process.ProcessDefinitionImpl
+org.finos.fluxnova.bpm.engine.impl.pvm.process.ScopeImpl
+org.finos.fluxnova.bpm.engine.impl.pvm.process.TransitionImpl
+org.finos.fluxnova.bpm.engine.impl.pvm.runtime.PvmExecutionImpl
+org.finos.fluxnova.bpm.engine.impl.task.TaskDefinition
+org.finos.fluxnova.bpm.engine.impl.util.ClockUtil
+org.finos.fluxnova.bpm.engine.impl.util.StringUtil
+org.finos.fluxnova.bpm.engine.impl.util.xml.Element
+org.finos.fluxnova.bpm.engine.impl.util.xml.Namespace
+org.finos.fluxnova.bpm.engine.impl.variable.VariableDeclaration
+org.finos.fluxnova.bpm.engine.test.ProcessEngineRule

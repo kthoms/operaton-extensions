@@ -119,6 +119,11 @@ see docs/conventions/licensing-and-attribution.md.
   Apache-2.0, tag 7.24.0 (commit 43f5c7f41c46af2e2b7e35ed85290b117400b939), Copyright Camunda Services GmbH; upstream NOTICE reproduced verbatim in plugins/camunda-bridge/NOTICE
   Used in: plugins/camunda-bridge (the Camunda API declarations in the bridge jars: org.camunda.bpm.engine.**, org.camunda.bpm.application.**, org.camunda.bpm.dmn.**, org.camunda.bpm.spring.boot.**; API signatures only); see plugins/camunda-bridge/NOTICE
 
+- finos/fluxnova-bpm-platform
+  https://github.com/finos/fluxnova-bpm-platform
+  Apache-2.0, tag v3.1.1 (commit 3ac64ca2c3d7c93f00395e18b9dc3218e5250264), Copyright Camunda Services GmbH and FINOS; upstream NOTICE reproduced verbatim in plugins/fluxnova-bridge/NOTICE
+  Used in: plugins/fluxnova-bridge (the Fluxnova API declarations in the bridge jars: org.finos.fluxnova.bpm.engine.**, org.finos.fluxnova.bpm.application.**, org.finos.fluxnova.bpm.dmn.**, org.finos.fluxnova.bpm.spring.boot.**; API signatures only); see plugins/fluxnova-bridge/NOTICE
+
 - ZUGFeRD/mustangproject (test fixtures)
   https://github.com/ZUGFeRD/mustangproject
   Apache-2.0, upstream NOTICE: Copyright 2014 Jochen Staerk (commit de54a260b790e0a9757dfa7bd62e9a805041d394)
