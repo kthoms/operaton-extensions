@@ -116,7 +116,9 @@ jobs:
           case "$EVENT_NAME:$PR_BASE_REF" in
             pull_request:main) SCOPE=--newest-only ;;
           esac
-          EXTENSIONS="$(.github/scripts/changed-extensions.sh ${MARKER[@]+"${MARKER[@]}"} "$BASE" HEAD)"
+          # More than 10 selected (a change to a shared build input, the parent POM, the pins): build 3 of
+          # them, a deliberate gap that keeps the matrix below GitHub's 256 jobs (changed-extensions.sh --cap)
+          EXTENSIONS="$(.github/scripts/changed-extensions.sh ${MARKER[@]+"${MARKER[@]}"} --cap 10 3 "$BASE" HEAD)"
           if [ -n "$SCOPE" ] && [ -n "$BASE" ]; then
             # a pull request that adds a minor to an extension's compatibility verifies that minor too
             COMPAT="$(.github/scripts/compat-matrix.sh --newest-only --since "$BASE" "$EXTENSIONS")"

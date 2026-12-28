@@ -24,7 +24,6 @@ Ordered by priority, highest first.
 | Kind | Extension | What and why | Source / reuse | Test approach |
 |---|---|---|---|---|
 | plugin | task-events | Streams user task events (created, assigned, completed, deleted) after commit to task lists over Server-Sent Events, filtered by engine authorization. | Fresh | Embedded engine with an HTTP SSE client in the test |
-| connector | payments | Same payment operations for Adyen, Mollie and PayPal behind one provider-neutral model (amount, currency, reference, status), with signed notification webhooks correlated back. | Fresh (Adyen Java library MIT, mollie-api-java BSD-2-Clause, PayPal REST API) | WireMock per provider, sandbox-recorded responses |
 | connector | ebics | Upload payment files and download statements over EBICS 3.0 (the German/French/Swiss corporate banking channel), with key management and order types mapped to service tasks. | Fresh, depends on ebics-java-client (LGPL-2.1, used unmodified as a library; license-reviewer to confirm) | EBICS test server container or recorded exchanges |
 | connector | fints | Retrieve balances and transactions and submit SEPA transfers over FinTS/HBCI for German banks, with a user-task step for TAN approval. | Fresh, depends on hbci4java (LGPL-2.1, used unmodified as a library; license-reviewer to confirm) | FinTS test server or recorded dialogs |
 

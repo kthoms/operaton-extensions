@@ -1,0 +1,7 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+io.github.kthoms.operaton.connector.cassandra.connect.CassandraConnectorProviders$Execute
+io.github.kthoms.operaton.connector.cassandra.connect.CassandraConnectorProviders$Select
+io.github.kthoms.operaton.connector.cassandra.connect.CassandraConnectorProviders$Lwt
+io.github.kthoms.operaton.connector.cassandra.connect.CassandraConnectorProviders$Batch

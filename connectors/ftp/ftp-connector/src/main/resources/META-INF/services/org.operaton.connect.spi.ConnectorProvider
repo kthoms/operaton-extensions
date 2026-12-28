@@ -1,0 +1,9 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+io.github.kthoms.operaton.connector.ftp.connector.FtpPutConnectorProvider
+io.github.kthoms.operaton.connector.ftp.connector.FtpGetConnectorProvider
+io.github.kthoms.operaton.connector.ftp.connector.FtpListConnectorProvider
+io.github.kthoms.operaton.connector.ftp.connector.FtpMoveConnectorProvider
+io.github.kthoms.operaton.connector.ftp.connector.FtpDeleteConnectorProvider
+io.github.kthoms.operaton.connector.ftp.connector.FtpMkdirConnectorProvider

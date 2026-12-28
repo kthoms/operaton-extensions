@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_neo4j_connector" targetNamespace="http://operaton.org/extensions/neo4j/test">
+  <bpmn:process id="graph-flow" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="graph-flow-start"/>
+    <bpmn:sequenceFlow id="graph-flow-f0" sourceRef="graph-flow-start" targetRef="merge"/>
+    <bpmn:sequenceFlow id="graph-flow-f1" sourceRef="merge" targetRef="lookup"/>
+    <bpmn:sequenceFlow id="graph-flow-f2" sourceRef="lookup" targetRef="total"/>
+    <bpmn:sequenceFlow id="graph-flow-f3" sourceRef="total" targetRef="graph-flow-end"/>
+    <bpmn:serviceTask id="merge" name="Merge customer">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>neo4j-write</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="query">MERGE (c:Customer {id: $customerId}) SET c.name = $name</operaton:inputParameter>
+            <operaton:inputParameter name="customerId">${customerId}</operaton:inputParameter>
+            <operaton:inputParameter name="name">${name}</operaton:inputParameter>
+            <operaton:outputParameter name="written">${counters}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="lookup" name="Look up customer">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>neo4j-query</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="query">MATCH (c:Customer {id: $customerId}) RETURN c.id AS id, c.name AS name</operaton:inputParameter>
+            <operaton:inputParameter name="customerId">${customerId}</operaton:inputParameter>
+            <operaton:outputParameter name="rows">${result}</operaton:outputParameter>
+            <operaton:outputParameter name="rowCount">${count}</operaton:outputParameter>
+            <operaton:outputParameter name="cut">${truncated}</operaton:outputParameter>
+            <operaton:outputParameter name="cols">${columns}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="total" name="Count customers">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>neo4j-value</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="query">MATCH (c:Customer) RETURN count(c)</operaton:inputParameter>
+            <operaton:outputParameter name="total">${value}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="graph-flow-end"/>
+  </bpmn:process>
+  <bpmn:process id="write-unreadable" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="write-unreadable-start"/>
+    <bpmn:sequenceFlow id="write-unreadable-f0" sourceRef="write-unreadable-start" targetRef="create"/>
+    <bpmn:sequenceFlow id="write-unreadable-f1" sourceRef="create" targetRef="write-unreadable-end"/>
+    <bpmn:serviceTask id="create" name="Create with unmappable rows">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>neo4j-write</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="query">CREATE (c:Customer {id: $customerId}) RETURN range(1, 10) AS numbers</operaton:inputParameter>
+            <operaton:inputParameter name="customerId">${customerId}</operaton:inputParameter>
+            <operaton:inputParameter name="connection">tight</operaton:inputParameter>
+            <operaton:outputParameter name="written">${counters}</operaton:outputParameter>
+            <operaton:outputParameter name="rows">${result}</operaton:outputParameter>
+            <operaton:outputParameter name="rowCount">${count}</operaton:outputParameter>
+            <operaton:outputParameter name="cut">${truncated}</operaton:outputParameter>
+            <operaton:outputParameter name="cols">${columns}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="write-unreadable-end"/>
+  </bpmn:process>
+  <bpmn:process id="long-text" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="long-text-start"/>
+    <bpmn:sequenceFlow id="long-text-f0" sourceRef="long-text-start" targetRef="text"/>
+    <bpmn:sequenceFlow id="long-text-f1" sourceRef="text" targetRef="hold"/>
+    <bpmn:userTask id="hold" name="Hold"/>
+    <bpmn:sequenceFlow id="long-text-f2" sourceRef="hold" targetRef="long-text-end"/>
+    <bpmn:serviceTask id="text" name="Read a long text">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>neo4j-value</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="query">RETURN $text</operaton:inputParameter>
+            <operaton:inputParameter name="text">${text}</operaton:inputParameter>
+            <operaton:outputParameter name="text2">${value}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="long-text-end"/>
+  </bpmn:process>
+  <bpmn:process id="long-cell" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="long-cell-start"/>
+    <bpmn:sequenceFlow id="long-cell-f0" sourceRef="long-cell-start" targetRef="cell"/>
+    <bpmn:sequenceFlow id="long-cell-f1" sourceRef="cell" targetRef="long-cell-hold"/>
+    <bpmn:userTask id="long-cell-hold" name="Hold"/>
+    <bpmn:serviceTask id="cell" name="Read a long text as a row">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>neo4j-query</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="query">RETURN $text AS t</operaton:inputParameter>
+            <operaton:inputParameter name="text">${params.text}</operaton:inputParameter>
+            <operaton:outputParameter name="rows">${result}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+  </bpmn:process>
+  <bpmn:process id="write-then-fail" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="write-then-fail-start"/>
+    <bpmn:sequenceFlow id="write-then-fail-f0" sourceRef="write-then-fail-start" targetRef="wtf-write"/>
+    <bpmn:sequenceFlow id="write-then-fail-f1" sourceRef="wtf-write" targetRef="wtf-fail"/>
+    <bpmn:sequenceFlow id="write-then-fail-f2" sourceRef="wtf-fail" targetRef="write-then-fail-end"/>
+    <bpmn:serviceTask id="wtf-write" name="Write">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>neo4j-write</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="query">MERGE (c:Customer {id: $customerId})</operaton:inputParameter>
+            <operaton:inputParameter name="customerId">${customerId}</operaton:inputParameter>
+            <operaton:outputParameter name="written">${counters}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="wtf-fail" name="Fails" operaton:class="io.github.kthoms.operaton.connector.neo4j.FailingDelegate"/>
+    <bpmn:endEvent id="write-then-fail-end"/>
+  </bpmn:process>
+  <bpmn:process id="graph-down" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="graph-down-start"/>
+    <bpmn:sequenceFlow id="graph-down-f0" sourceRef="graph-down-start" targetRef="down-write"/>
+    <bpmn:sequenceFlow id="graph-down-f1" sourceRef="down-write" targetRef="graph-down-end"/>
+    <bpmn:serviceTask id="down-write" name="Write to an unreachable Neo4j" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>neo4j-write</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="query">MERGE (c:Customer {id: 'down'})</operaton:inputParameter>
+            <operaton:inputParameter name="connection">down</operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="graph-down-end"/>
+  </bpmn:process>
+  <bpmn:process id="wide-text" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="wide-text-start"/>
+    <bpmn:sequenceFlow id="wide-text-f0" sourceRef="wide-text-start" targetRef="wide"/>
+    <bpmn:sequenceFlow id="wide-text-f1" sourceRef="wide" targetRef="wide-hold"/>
+    <bpmn:userTask id="wide-hold" name="Hold"/>
+    <bpmn:serviceTask id="wide" name="Read a text with the limit raised to 4000">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>neo4j-value</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="query">RETURN $text</operaton:inputParameter>
+            <operaton:inputParameter name="text">${params.text}</operaton:inputParameter>
+            <operaton:inputParameter name="connection">wide</operaton:inputParameter>
+            <operaton:outputParameter name="text2">${value}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+  </bpmn:process>
+  <bpmn:process id="customer-lookup" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="lookupStart"/>
+    <bpmn:sequenceFlow id="l1" sourceRef="lookupStart" targetRef="find"/>
+    <bpmn:serviceTask id="find" name="Find customer">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>neo4j-query</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="query">MATCH (c:Customer {id: $id}) RETURN c.name AS name</operaton:inputParameter>
+            <operaton:inputParameter name="id">${customerId}</operaton:inputParameter>
+            <operaton:inputParameter name="emptyResultErrorCode">NO_CUSTOMER</operaton:inputParameter>
+            <operaton:outputParameter name="rows">${result}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="l2" sourceRef="find" targetRef="found"/>
+    <bpmn:userTask id="found" name="Customer found"/>
+    <bpmn:sequenceFlow id="l3" sourceRef="found" targetRef="lookupEnd"/>
+    <bpmn:endEvent id="lookupEnd"/>
+    <bpmn:boundaryEvent id="noCustomer" attachedToRef="find">
+      <bpmn:errorEventDefinition errorRef="noCustomerError"/>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="l4" sourceRef="noCustomer" targetRef="notFound"/>
+    <bpmn:userTask id="notFound" name="Customer not found"/>
+    <bpmn:sequenceFlow id="l5" sourceRef="notFound" targetRef="notFoundEnd"/>
+    <bpmn:endEvent id="notFoundEnd"/>
+  </bpmn:process>
+  <bpmn:error id="noCustomerError" errorCode="NO_CUSTOMER"/>
+</bpmn:definitions>

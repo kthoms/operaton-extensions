@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/test">
+  <process id="free-busy-delegate" isExecutable="true" operaton:historyTimeToLive="1">
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="task"/>
+    <serviceTask id="task" name="Find free slots" operaton:delegateExpression="${ical}">
+      <extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">FREE_BUSY</operaton:inputParameter>
+          <operaton:inputParameter name="documentVariable">invite</operaton:inputParameter>
+          <operaton:inputParameter name="from">2026-03-02</operaton:inputParameter>
+          <operaton:inputParameter name="to">2026-03-03</operaton:inputParameter>
+          <operaton:inputParameter name="timeZone">Europe/Berlin</operaton:inputParameter>
+          <operaton:inputParameter name="minimumFreeDuration">PT30M</operaton:inputParameter>
+          <operaton:inputParameter name="workdayStart">09:00</operaton:inputParameter>
+          <operaton:inputParameter name="workdayEnd">17:00</operaton:inputParameter>
+          <operaton:outputParameter name="busyMinutes">${icalBusyMinutes}</operaton:outputParameter>
+          <operaton:outputParameter name="freeMinutes">${icalFreeMinutes}</operaton:outputParameter>
+          <operaton:outputParameter name="free">${icalFree}</operaton:outputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f2" sourceRef="task" targetRef="wait"/>
+    <userTask id="wait" name="Wait"/>
+    <sequenceFlow id="f3" sourceRef="wait" targetRef="end"/>
+    <endEvent id="end"/>
+  </process>
+</definitions>

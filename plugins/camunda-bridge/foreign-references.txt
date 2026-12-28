@@ -1,0 +1,1599 @@
+org.camunda.bpm.client.spi.DataFormat
+org.camunda.bpm.client.spi.DataFormat#getClass()Ljava/lang/Class;
+org.camunda.bpm.client.spi.DataFormatConfigurator
+org.camunda.bpm.client.spi.DataFormatConfigurator#configure(Lorg/camunda/bpm/client/spi/DataFormat;)V
+org.camunda.bpm.client.spi.DataFormatConfigurator#getDataFormatClass()Ljava/lang/Class;
+org.camunda.bpm.client.spi.DataFormatProvider
+org.camunda.bpm.client.spi.DataFormatProvider#createInstance()Lorg/camunda/bpm/client/spi/DataFormat;
+org.camunda.bpm.client.spi.DataFormatProvider#getDataFormatName()Ljava/lang/String;
+org.camunda.bpm.client.task.ExternalTask
+org.camunda.bpm.client.task.ExternalTask#getActivityId()Ljava/lang/String; override
+org.camunda.bpm.client.task.ExternalTask#getActivityInstanceId()Ljava/lang/String; override
+org.camunda.bpm.client.task.ExternalTask#getAllVariables()Ljava/util/Map; override
+org.camunda.bpm.client.task.ExternalTask#getAllVariablesTyped()Lorg/camunda/bpm/engine/variable/VariableMap; override
+org.camunda.bpm.client.task.ExternalTask#getAllVariablesTyped(Z)Lorg/camunda/bpm/engine/variable/VariableMap; override
+org.camunda.bpm.client.task.ExternalTask#getBusinessKey()Ljava/lang/String; override
+org.camunda.bpm.client.task.ExternalTask#getCreateTime()Ljava/util/Date; override
+org.camunda.bpm.client.task.ExternalTask#getErrorDetails()Ljava/lang/String; override
+org.camunda.bpm.client.task.ExternalTask#getErrorMessage()Ljava/lang/String; override
+org.camunda.bpm.client.task.ExternalTask#getExecutionId()Ljava/lang/String; override
+org.camunda.bpm.client.task.ExternalTask#getExtensionProperties()Ljava/util/Map; override
+org.camunda.bpm.client.task.ExternalTask#getExtensionProperty(Ljava/lang/String;)Ljava/lang/String; override
+org.camunda.bpm.client.task.ExternalTask#getId()Ljava/lang/String;
+org.camunda.bpm.client.task.ExternalTask#getId()Ljava/lang/String; override
+org.camunda.bpm.client.task.ExternalTask#getLockExpirationTime()Ljava/util/Date; override
+org.camunda.bpm.client.task.ExternalTask#getPriority()J override
+org.camunda.bpm.client.task.ExternalTask#getProcessDefinitionId()Ljava/lang/String; override
+org.camunda.bpm.client.task.ExternalTask#getProcessDefinitionKey()Ljava/lang/String; override
+org.camunda.bpm.client.task.ExternalTask#getProcessDefinitionVersionTag()Ljava/lang/String; override
+org.camunda.bpm.client.task.ExternalTask#getProcessInstanceId()Ljava/lang/String;
+org.camunda.bpm.client.task.ExternalTask#getProcessInstanceId()Ljava/lang/String; override
+org.camunda.bpm.client.task.ExternalTask#getRetries()Ljava/lang/Integer; override
+org.camunda.bpm.client.task.ExternalTask#getTenantId()Ljava/lang/String; override
+org.camunda.bpm.client.task.ExternalTask#getTopicName()Ljava/lang/String; override
+org.camunda.bpm.client.task.ExternalTask#getVariable(Ljava/lang/String;)Ljava/lang/Object; override
+org.camunda.bpm.client.task.ExternalTask#getVariableTyped(Ljava/lang/String;)Lorg/camunda/bpm/engine/variable/value/TypedValue; override
+org.camunda.bpm.client.task.ExternalTask#getVariableTyped(Ljava/lang/String;Z)Lorg/camunda/bpm/engine/variable/value/TypedValue; override
+org.camunda.bpm.client.task.ExternalTask#getWorkerId()Ljava/lang/String; override
+org.camunda.bpm.client.task.ExternalTaskService
+org.camunda.bpm.client.task.ExternalTaskService#complete(Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;)V override
+org.camunda.bpm.client.task.ExternalTaskService#complete(Lorg/camunda/bpm/client/task/ExternalTask;)V override
+org.camunda.bpm.client.task.ExternalTaskService#complete(Lorg/camunda/bpm/client/task/ExternalTask;Ljava/util/Map;)V override
+org.camunda.bpm.client.task.ExternalTaskService#complete(Lorg/camunda/bpm/client/task/ExternalTask;Ljava/util/Map;Ljava/util/Map;)V override
+org.camunda.bpm.client.task.ExternalTaskService#extendLock(Ljava/lang/String;J)V override
+org.camunda.bpm.client.task.ExternalTaskService#extendLock(Lorg/camunda/bpm/client/task/ExternalTask;J)V override
+org.camunda.bpm.client.task.ExternalTaskService#handleBpmnError(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V override
+org.camunda.bpm.client.task.ExternalTaskService#handleBpmnError(Lorg/camunda/bpm/client/task/ExternalTask;Ljava/lang/String;)V override
+org.camunda.bpm.client.task.ExternalTaskService#handleBpmnError(Lorg/camunda/bpm/client/task/ExternalTask;Ljava/lang/String;Ljava/lang/String;)V override
+org.camunda.bpm.client.task.ExternalTaskService#handleBpmnError(Lorg/camunda/bpm/client/task/ExternalTask;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V override
+org.camunda.bpm.client.task.ExternalTaskService#handleFailure(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IJ)V override
+org.camunda.bpm.client.task.ExternalTaskService#handleFailure(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IJLjava/util/Map;Ljava/util/Map;)V override
+org.camunda.bpm.client.task.ExternalTaskService#handleFailure(Lorg/camunda/bpm/client/task/ExternalTask;Ljava/lang/String;Ljava/lang/String;IJ)V override
+org.camunda.bpm.client.task.ExternalTaskService#lock(Ljava/lang/String;J)V override
+org.camunda.bpm.client.task.ExternalTaskService#lock(Lorg/camunda/bpm/client/task/ExternalTask;J)V override
+org.camunda.bpm.client.task.ExternalTaskService#setVariables(Ljava/lang/String;Ljava/util/Map;)V override
+org.camunda.bpm.client.task.ExternalTaskService#setVariables(Lorg/camunda/bpm/client/task/ExternalTask;Ljava/util/Map;)V override
+org.camunda.bpm.client.task.ExternalTaskService#unlock(Lorg/camunda/bpm/client/task/ExternalTask;)V override
+org.camunda.bpm.client.variable.impl.DefaultValueMappers
+org.camunda.bpm.client.variable.impl.DefaultValueMappers#<init>(Ljava/lang/String;)V
+org.camunda.bpm.client.variable.impl.TypedValueField
+org.camunda.bpm.client.variable.impl.TypedValueField#<init>()V
+org.camunda.bpm.client.variable.impl.TypedValueField#setType(Ljava/lang/String;)V
+org.camunda.bpm.client.variable.impl.TypedValueField#setValue(Ljava/lang/Object;)V
+org.camunda.bpm.client.variable.impl.TypedValueField#setValueInfo(Ljava/util/Map;)V
+org.camunda.bpm.client.variable.impl.ValueMapper
+org.camunda.bpm.client.variable.impl.ValueMapper#readValue(Lorg/camunda/bpm/client/variable/impl/TypedValueField;Z)Lorg/camunda/bpm/engine/variable/value/TypedValue;
+org.camunda.bpm.client.variable.impl.ValueMappers
+org.camunda.bpm.client.variable.impl.ValueMappers#addMapper(Lorg/camunda/bpm/client/variable/impl/ValueMapper;)Lorg/camunda/bpm/client/variable/impl/ValueMappers;
+org.camunda.bpm.client.variable.impl.ValueMappers#findMapperForTypedValueField(Lorg/camunda/bpm/client/variable/impl/TypedValueField;)Lorg/camunda/bpm/client/variable/impl/ValueMapper;
+org.camunda.bpm.client.variable.impl.mapper.BooleanValueMapper
+org.camunda.bpm.client.variable.impl.mapper.BooleanValueMapper#<init>()V
+org.camunda.bpm.client.variable.impl.mapper.ByteArrayValueMapper
+org.camunda.bpm.client.variable.impl.mapper.ByteArrayValueMapper#<init>()V
+org.camunda.bpm.client.variable.impl.mapper.DateValueMapper
+org.camunda.bpm.client.variable.impl.mapper.DateValueMapper#<init>(Ljava/lang/String;)V
+org.camunda.bpm.client.variable.impl.mapper.DoubleValueMapper
+org.camunda.bpm.client.variable.impl.mapper.DoubleValueMapper#<init>()V
+org.camunda.bpm.client.variable.impl.mapper.IntegerValueMapper
+org.camunda.bpm.client.variable.impl.mapper.IntegerValueMapper#<init>()V
+org.camunda.bpm.client.variable.impl.mapper.JsonValueMapper
+org.camunda.bpm.client.variable.impl.mapper.JsonValueMapper#<init>()V
+org.camunda.bpm.client.variable.impl.mapper.LongValueMapper
+org.camunda.bpm.client.variable.impl.mapper.LongValueMapper#<init>()V
+org.camunda.bpm.client.variable.impl.mapper.NullValueMapper
+org.camunda.bpm.client.variable.impl.mapper.NullValueMapper#<init>()V
+org.camunda.bpm.client.variable.impl.mapper.ObjectValueMapper
+org.camunda.bpm.client.variable.impl.mapper.ObjectValueMapper#<init>(Ljava/lang/String;Lorg/camunda/bpm/client/spi/DataFormat;)V
+org.camunda.bpm.client.variable.impl.mapper.ShortValueMapper
+org.camunda.bpm.client.variable.impl.mapper.ShortValueMapper#<init>()V
+org.camunda.bpm.client.variable.impl.mapper.StringValueMapper
+org.camunda.bpm.client.variable.impl.mapper.StringValueMapper#<init>()V
+org.camunda.bpm.client.variable.impl.mapper.XmlValueMapper
+org.camunda.bpm.client.variable.impl.mapper.XmlValueMapper#<init>()V
+org.camunda.bpm.client.variable.value.JsonValue
+org.camunda.bpm.client.variable.value.JsonValue#getValue()Ljava/lang/Object;
+org.camunda.bpm.engine.ActivityTypes
+org.camunda.bpm.engine.AuthorizationService
+org.camunda.bpm.engine.AuthorizationService#createAuthorizationQuery()Lorg/camunda/bpm/engine/authorization/AuthorizationQuery;
+org.camunda.bpm.engine.AuthorizationService#saveAuthorization(Lorg/camunda/bpm/engine/authorization/Authorization;)Lorg/camunda/bpm/engine/authorization/Authorization;
+org.camunda.bpm.engine.BadUserRequestException
+org.camunda.bpm.engine.BadUserRequestException#<init>(Ljava/lang/String;)V
+org.camunda.bpm.engine.CaseService
+org.camunda.bpm.engine.CaseService#completeCaseExecution(Ljava/lang/String;)V
+org.camunda.bpm.engine.CaseService#completeCaseExecution(Ljava/lang/String;Ljava/util/Map;)V
+org.camunda.bpm.engine.CaseService#createCaseExecutionQuery()Lorg/camunda/bpm/engine/runtime/CaseExecutionQuery;
+org.camunda.bpm.engine.CaseService#createCaseInstanceByKey(Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)Lorg/camunda/bpm/engine/runtime/CaseInstance;
+org.camunda.bpm.engine.CaseService#createCaseInstanceQuery()Lorg/camunda/bpm/engine/runtime/CaseInstanceQuery;
+org.camunda.bpm.engine.CaseService#disableCaseExecution(Ljava/lang/String;)V
+org.camunda.bpm.engine.CaseService#getVariable(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Object;
+org.camunda.bpm.engine.CaseService#getVariableLocal(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Object;
+org.camunda.bpm.engine.CaseService#getVariables(Ljava/lang/String;)Ljava/util/Map;
+org.camunda.bpm.engine.CaseService#getVariables(Ljava/lang/String;Ljava/util/Collection;)Ljava/util/Map;
+org.camunda.bpm.engine.CaseService#getVariablesLocal(Ljava/lang/String;)Ljava/util/Map;
+org.camunda.bpm.engine.CaseService#getVariablesLocal(Ljava/lang/String;Ljava/util/Collection;)Ljava/util/Map;
+org.camunda.bpm.engine.CaseService#getVariablesLocalTyped(Ljava/lang/String;)Lorg/camunda/bpm/engine/variable/VariableMap;
+org.camunda.bpm.engine.CaseService#getVariablesTyped(Ljava/lang/String;)Lorg/camunda/bpm/engine/variable/VariableMap;
+org.camunda.bpm.engine.CaseService#manuallyStartCaseExecution(Ljava/lang/String;)V
+org.camunda.bpm.engine.CaseService#removeVariable(Ljava/lang/String;Ljava/lang/String;)V
+org.camunda.bpm.engine.CaseService#removeVariableLocal(Ljava/lang/String;Ljava/lang/String;)V
+org.camunda.bpm.engine.CaseService#setVariable(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Object;)V
+org.camunda.bpm.engine.CaseService#setVariableLocal(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Object;)V
+org.camunda.bpm.engine.DecisionService
+org.camunda.bpm.engine.ExternalTaskService
+org.camunda.bpm.engine.ExternalTaskService#complete(Ljava/lang/String;Ljava/lang/String;)V
+org.camunda.bpm.engine.ExternalTaskService#complete(Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
+org.camunda.bpm.engine.ExternalTaskService#complete(Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/util/Map;)V
+org.camunda.bpm.engine.ExternalTaskService#createExternalTaskQuery()Lorg/camunda/bpm/engine/externaltask/ExternalTaskQuery;
+org.camunda.bpm.engine.ExternalTaskService#extendLock(Ljava/lang/String;Ljava/lang/String;J)V
+org.camunda.bpm.engine.ExternalTaskService#fetchAndLock()Lorg/camunda/bpm/engine/externaltask/FetchAndLockBuilder;
+org.camunda.bpm.engine.ExternalTaskService#fetchAndLock(ILjava/lang/String;)Lorg/camunda/bpm/engine/externaltask/ExternalTaskQueryBuilder;
+org.camunda.bpm.engine.ExternalTaskService#getExternalTaskErrorDetails(Ljava/lang/String;)Ljava/lang/String;
+org.camunda.bpm.engine.ExternalTaskService#handleBpmnError(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+org.camunda.bpm.engine.ExternalTaskService#handleBpmnError(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+org.camunda.bpm.engine.ExternalTaskService#handleBpmnError(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
+org.camunda.bpm.engine.ExternalTaskService#handleFailure(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IJ)V
+org.camunda.bpm.engine.ExternalTaskService#handleFailure(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IJLjava/util/Map;Ljava/util/Map;)V
+org.camunda.bpm.engine.ExternalTaskService#lock(Ljava/lang/String;Ljava/lang/String;J)V
+org.camunda.bpm.engine.ExternalTaskService#unlock(Ljava/lang/String;)V
+org.camunda.bpm.engine.FilterService
+org.camunda.bpm.engine.FormService
+org.camunda.bpm.engine.FormService#getTaskFormKey(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+org.camunda.bpm.engine.HistoryService
+org.camunda.bpm.engine.HistoryService#createHistoricActivityInstanceQuery()Lorg/camunda/bpm/engine/history/HistoricActivityInstanceQuery;
+org.camunda.bpm.engine.HistoryService#createHistoricCaseActivityInstanceQuery()Lorg/camunda/bpm/engine/history/HistoricCaseActivityInstanceQuery;
+org.camunda.bpm.engine.HistoryService#createHistoricCaseInstanceQuery()Lorg/camunda/bpm/engine/history/HistoricCaseInstanceQuery;
+org.camunda.bpm.engine.HistoryService#createHistoricProcessInstanceQuery()Lorg/camunda/bpm/engine/history/HistoricProcessInstanceQuery;
+org.camunda.bpm.engine.HistoryService#createHistoricVariableInstanceQuery()Lorg/camunda/bpm/engine/history/HistoricVariableInstanceQuery;
+org.camunda.bpm.engine.IdentityService
+org.camunda.bpm.engine.ManagementService
+org.camunda.bpm.engine.ManagementService#createJobQuery()Lorg/camunda/bpm/engine/runtime/JobQuery;
+org.camunda.bpm.engine.ManagementService#executeJob(Ljava/lang/String;)V
+org.camunda.bpm.engine.ProcessEngine
+org.camunda.bpm.engine.ProcessEngine#getAuthorizationService()Lorg/camunda/bpm/engine/AuthorizationService;
+org.camunda.bpm.engine.ProcessEngine#getCaseService()Lorg/camunda/bpm/engine/CaseService;
+org.camunda.bpm.engine.ProcessEngine#getDecisionService()Lorg/camunda/bpm/engine/DecisionService;
+org.camunda.bpm.engine.ProcessEngine#getExternalTaskService()Lorg/camunda/bpm/engine/ExternalTaskService;
+org.camunda.bpm.engine.ProcessEngine#getFormService()Lorg/camunda/bpm/engine/FormService;
+org.camunda.bpm.engine.ProcessEngine#getHistoryService()Lorg/camunda/bpm/engine/HistoryService;
+org.camunda.bpm.engine.ProcessEngine#getIdentityService()Lorg/camunda/bpm/engine/IdentityService;
+org.camunda.bpm.engine.ProcessEngine#getManagementService()Lorg/camunda/bpm/engine/ManagementService;
+org.camunda.bpm.engine.ProcessEngine#getProcessEngineConfiguration()Lorg/camunda/bpm/engine/ProcessEngineConfiguration;
+org.camunda.bpm.engine.ProcessEngine#getRepositoryService()Lorg/camunda/bpm/engine/RepositoryService;
+org.camunda.bpm.engine.ProcessEngine#getRuntimeService()Lorg/camunda/bpm/engine/RuntimeService;
+org.camunda.bpm.engine.ProcessEngine#getTaskService()Lorg/camunda/bpm/engine/TaskService;
+org.camunda.bpm.engine.ProcessEngineConfiguration
+org.camunda.bpm.engine.ProcessEngineConfiguration#buildProcessEngine()Lorg/camunda/bpm/engine/ProcessEngine;
+org.camunda.bpm.engine.ProcessEngineConfiguration#hashCode()I
+org.camunda.bpm.engine.ProcessEngineException
+org.camunda.bpm.engine.ProcessEngineException#<init>(Ljava/lang/String;)V
+org.camunda.bpm.engine.ProcessEngineException#getCause()Ljava/lang/Throwable;
+org.camunda.bpm.engine.ProcessEngineServices
+org.camunda.bpm.engine.ProcessEngineServices#getRepositoryService()Lorg/camunda/bpm/engine/RepositoryService;
+org.camunda.bpm.engine.ProcessEngineServices#getRuntimeService()Lorg/camunda/bpm/engine/RuntimeService;
+org.camunda.bpm.engine.ProcessEngines
+org.camunda.bpm.engine.ProcessEngines#getProcessEngine(Ljava/lang/String;)Lorg/camunda/bpm/engine/ProcessEngine;
+org.camunda.bpm.engine.ProcessEngines#getProcessEngines()Ljava/util/Map;
+org.camunda.bpm.engine.RepositoryService
+org.camunda.bpm.engine.RepositoryService#createCaseDefinitionQuery()Lorg/camunda/bpm/engine/repository/CaseDefinitionQuery;
+org.camunda.bpm.engine.RepositoryService#createDeployment()Lorg/camunda/bpm/engine/repository/DeploymentBuilder;
+org.camunda.bpm.engine.RepositoryService#createProcessDefinitionQuery()Lorg/camunda/bpm/engine/repository/ProcessDefinitionQuery;
+org.camunda.bpm.engine.RepositoryService#deleteDeployment(Ljava/lang/String;ZZZ)V
+org.camunda.bpm.engine.RepositoryService#getBpmnModelInstance(Ljava/lang/String;)Lorg/camunda/bpm/model/bpmn/BpmnModelInstance;
+org.camunda.bpm.engine.RepositoryService#getProcessDefinition(Ljava/lang/String;)Lorg/camunda/bpm/engine/repository/ProcessDefinition;
+org.camunda.bpm.engine.RuntimeService
+org.camunda.bpm.engine.RuntimeService#correlateMessage(Ljava/lang/String;)V
+org.camunda.bpm.engine.RuntimeService#correlateMessage(Ljava/lang/String;Ljava/lang/String;)V
+org.camunda.bpm.engine.RuntimeService#createEventSubscriptionQuery()Lorg/camunda/bpm/engine/runtime/EventSubscriptionQuery;
+org.camunda.bpm.engine.RuntimeService#createExecutionQuery()Lorg/camunda/bpm/engine/runtime/ExecutionQuery;
+org.camunda.bpm.engine.RuntimeService#createMessageCorrelation(Ljava/lang/String;)Lorg/camunda/bpm/engine/runtime/MessageCorrelationBuilder;
+org.camunda.bpm.engine.RuntimeService#createMigrationPlan(Ljava/lang/String;Ljava/lang/String;)Lorg/camunda/bpm/engine/migration/MigrationPlanBuilder;
+org.camunda.bpm.engine.RuntimeService#createProcessInstanceById(Ljava/lang/String;)Lorg/camunda/bpm/engine/runtime/ProcessInstantiationBuilder;
+org.camunda.bpm.engine.RuntimeService#createProcessInstanceQuery()Lorg/camunda/bpm/engine/runtime/ProcessInstanceQuery;
+org.camunda.bpm.engine.RuntimeService#getActivityInstance(Ljava/lang/String;)Lorg/camunda/bpm/engine/runtime/ActivityInstance;
+org.camunda.bpm.engine.RuntimeService#getVariable(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Object;
+org.camunda.bpm.engine.RuntimeService#getVariableLocal(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Object;
+org.camunda.bpm.engine.RuntimeService#getVariableLocalTyped(Ljava/lang/String;Ljava/lang/String;)Lorg/camunda/bpm/engine/variable/value/TypedValue;
+org.camunda.bpm.engine.RuntimeService#getVariableLocalTyped(Ljava/lang/String;Ljava/lang/String;Z)Lorg/camunda/bpm/engine/variable/value/TypedValue;
+org.camunda.bpm.engine.RuntimeService#getVariableTyped(Ljava/lang/String;Ljava/lang/String;)Lorg/camunda/bpm/engine/variable/value/TypedValue;
+org.camunda.bpm.engine.RuntimeService#getVariableTyped(Ljava/lang/String;Ljava/lang/String;Z)Lorg/camunda/bpm/engine/variable/value/TypedValue;
+org.camunda.bpm.engine.RuntimeService#getVariables(Ljava/lang/String;)Ljava/util/Map;
+org.camunda.bpm.engine.RuntimeService#getVariables(Ljava/lang/String;Ljava/util/Collection;)Ljava/util/Map;
+org.camunda.bpm.engine.RuntimeService#getVariablesLocal(Ljava/lang/String;)Ljava/util/Map;
+org.camunda.bpm.engine.RuntimeService#getVariablesLocal(Ljava/lang/String;Ljava/util/Collection;)Ljava/util/Map;
+org.camunda.bpm.engine.RuntimeService#getVariablesLocalTyped(Ljava/lang/String;)Lorg/camunda/bpm/engine/variable/VariableMap;
+org.camunda.bpm.engine.RuntimeService#getVariablesLocalTyped(Ljava/lang/String;Ljava/util/Collection;Z)Lorg/camunda/bpm/engine/variable/VariableMap;
+org.camunda.bpm.engine.RuntimeService#getVariablesLocalTyped(Ljava/lang/String;Z)Lorg/camunda/bpm/engine/variable/VariableMap;
+org.camunda.bpm.engine.RuntimeService#getVariablesTyped(Ljava/lang/String;)Lorg/camunda/bpm/engine/variable/VariableMap;
+org.camunda.bpm.engine.RuntimeService#getVariablesTyped(Ljava/lang/String;Ljava/util/Collection;Z)Lorg/camunda/bpm/engine/variable/VariableMap;
+org.camunda.bpm.engine.RuntimeService#getVariablesTyped(Ljava/lang/String;Z)Lorg/camunda/bpm/engine/variable/VariableMap;
+org.camunda.bpm.engine.RuntimeService#messageEventReceived(Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
+org.camunda.bpm.engine.RuntimeService#newMigration(Lorg/camunda/bpm/engine/migration/MigrationPlan;)Lorg/camunda/bpm/engine/migration/MigrationPlanExecutionBuilder;
+org.camunda.bpm.engine.RuntimeService#removeVariable(Ljava/lang/String;Ljava/lang/String;)V
+org.camunda.bpm.engine.RuntimeService#removeVariableLocal(Ljava/lang/String;Ljava/lang/String;)V
+org.camunda.bpm.engine.RuntimeService#setVariable(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Object;)V
+org.camunda.bpm.engine.RuntimeService#setVariableLocal(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Object;)V
+org.camunda.bpm.engine.RuntimeService#setVariables(Ljava/lang/String;Ljava/util/Map;)V
+org.camunda.bpm.engine.RuntimeService#signalEventReceived(Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
+org.camunda.bpm.engine.TaskService
+org.camunda.bpm.engine.TaskService#claim(Ljava/lang/String;Ljava/lang/String;)V
+org.camunda.bpm.engine.TaskService#complete(Ljava/lang/String;)V
+org.camunda.bpm.engine.TaskService#complete(Ljava/lang/String;Ljava/util/Map;)V
+org.camunda.bpm.engine.TaskService#createTaskQuery()Lorg/camunda/bpm/engine/task/TaskQuery;
+org.camunda.bpm.engine.TaskService#getVariable(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Object;
+org.camunda.bpm.engine.TaskService#getVariableLocal(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Object;
+org.camunda.bpm.engine.TaskService#getVariables(Ljava/lang/String;)Ljava/util/Map;
+org.camunda.bpm.engine.TaskService#getVariables(Ljava/lang/String;Ljava/util/Collection;)Ljava/util/Map;
+org.camunda.bpm.engine.TaskService#getVariablesLocal(Ljava/lang/String;)Ljava/util/Map;
+org.camunda.bpm.engine.TaskService#getVariablesLocal(Ljava/lang/String;Ljava/util/Collection;)Ljava/util/Map;
+org.camunda.bpm.engine.TaskService#getVariablesLocalTyped(Ljava/lang/String;)Lorg/camunda/bpm/engine/variable/VariableMap;
+org.camunda.bpm.engine.TaskService#getVariablesTyped(Ljava/lang/String;)Lorg/camunda/bpm/engine/variable/VariableMap;
+org.camunda.bpm.engine.TaskService#handleBpmnError(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
+org.camunda.bpm.engine.TaskService#handleEscalation(Ljava/lang/String;Ljava/lang/String;Ljava/util/Map;)V
+org.camunda.bpm.engine.TaskService#removeVariable(Ljava/lang/String;Ljava/lang/String;)V
+org.camunda.bpm.engine.TaskService#removeVariableLocal(Ljava/lang/String;Ljava/lang/String;)V
+org.camunda.bpm.engine.TaskService#setVariable(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Object;)V
+org.camunda.bpm.engine.TaskService#setVariableLocal(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Object;)V
+org.camunda.bpm.engine.authorization.Authorization
+org.camunda.bpm.engine.authorization.AuthorizationQuery
+org.camunda.bpm.engine.authorization.AuthorizationQuery#count()J
+org.camunda.bpm.engine.authorization.AuthorizationQuery#groupIdIn([Ljava/lang/String;)Lorg/camunda/bpm/engine/authorization/AuthorizationQuery;
+org.camunda.bpm.engine.authorization.AuthorizationQuery#resourceId(Ljava/lang/String;)Lorg/camunda/bpm/engine/authorization/AuthorizationQuery;
+org.camunda.bpm.engine.authorization.AuthorizationQuery#resourceType(Lorg/camunda/bpm/engine/authorization/Resource;)Lorg/camunda/bpm/engine/authorization/AuthorizationQuery;
+org.camunda.bpm.engine.authorization.AuthorizationQuery#userIdIn([Ljava/lang/String;)Lorg/camunda/bpm/engine/authorization/AuthorizationQuery;
+org.camunda.bpm.engine.authorization.Groups
+org.camunda.bpm.engine.authorization.Permission
+org.camunda.bpm.engine.authorization.Permissions
+org.camunda.bpm.engine.authorization.Permissions#FIELD ALL:Lorg/camunda/bpm/engine/authorization/Permissions;
+org.camunda.bpm.engine.authorization.Permissions#FIELD READ:Lorg/camunda/bpm/engine/authorization/Permissions;
+org.camunda.bpm.engine.authorization.Resource
+org.camunda.bpm.engine.authorization.Resource#resourceName()Ljava/lang/String;
+org.camunda.bpm.engine.authorization.Resources
+org.camunda.bpm.engine.authorization.Resources#FIELD GROUP:Lorg/camunda/bpm/engine/authorization/Resources;
+org.camunda.bpm.engine.authorization.Resources#FIELD USER:Lorg/camunda/bpm/engine/authorization/Resources;
+org.camunda.bpm.engine.authorization.Resources#values()[Lorg/camunda/bpm/engine/authorization/Resources;
+org.camunda.bpm.engine.batch.Batch
+org.camunda.bpm.engine.batch.BatchQuery
+org.camunda.bpm.engine.batch.BatchStatistics
+org.camunda.bpm.engine.batch.BatchStatisticsQuery
+org.camunda.bpm.engine.batch.history.HistoricBatch
+org.camunda.bpm.engine.batch.history.HistoricBatchQuery
+org.camunda.bpm.engine.delegate.BaseDelegateExecution
+org.camunda.bpm.engine.delegate.BaseDelegateExecution#getBusinessKey()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.BaseDelegateExecution#getEventName()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.BaseDelegateExecution#getId()Ljava/lang/String;
+org.camunda.bpm.engine.delegate.BaseDelegateExecution#getId()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.BpmnError
+org.camunda.bpm.engine.delegate.BpmnError#<init>(Ljava/lang/String;)V
+org.camunda.bpm.engine.delegate.BpmnError#<init>(Ljava/lang/String;Ljava/lang/String;)V
+org.camunda.bpm.engine.delegate.BpmnModelExecutionContext#getBpmnModelElementInstance()Lorg/camunda/bpm/model/bpmn/instance/FlowElement; override
+org.camunda.bpm.engine.delegate.BpmnModelExecutionContext#getBpmnModelInstance()Lorg/camunda/bpm/model/bpmn/BpmnModelInstance; override
+org.camunda.bpm.engine.delegate.CaseVariableListener
+org.camunda.bpm.engine.delegate.CmmnModelExecutionContext#getCmmnModelElementInstance()Lorg/camunda/bpm/model/cmmn/instance/CmmnElement; override
+org.camunda.bpm.engine.delegate.CmmnModelExecutionContext#getCmmnModelInstance()Lorg/camunda/bpm/model/cmmn/CmmnModelInstance; override
+org.camunda.bpm.engine.delegate.DelegateCaseExecution
+org.camunda.bpm.engine.delegate.DelegateCaseExecution#getActivityId()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateCaseExecution#getActivityName()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateCaseExecution#getCaseBusinessKey()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateCaseExecution#getCaseDefinitionId()Ljava/lang/String;
+org.camunda.bpm.engine.delegate.DelegateCaseExecution#getCaseDefinitionId()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateCaseExecution#getCaseInstanceId()Ljava/lang/String;
+org.camunda.bpm.engine.delegate.DelegateCaseExecution#getCaseInstanceId()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateCaseExecution#getEventName()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateCaseExecution#getId()Ljava/lang/String;
+org.camunda.bpm.engine.delegate.DelegateCaseExecution#getId()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateCaseExecution#getParentId()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateCaseExecution#getTenantId()Ljava/lang/String;
+org.camunda.bpm.engine.delegate.DelegateCaseExecution#getTenantId()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateCaseExecution#isActive()Z override
+org.camunda.bpm.engine.delegate.DelegateCaseExecution#isAvailable()Z override
+org.camunda.bpm.engine.delegate.DelegateCaseExecution#isClosed()Z override
+org.camunda.bpm.engine.delegate.DelegateCaseExecution#isCompleted()Z override
+org.camunda.bpm.engine.delegate.DelegateCaseExecution#isDisabled()Z override
+org.camunda.bpm.engine.delegate.DelegateCaseExecution#isEnabled()Z override
+org.camunda.bpm.engine.delegate.DelegateCaseExecution#isFailed()Z override
+org.camunda.bpm.engine.delegate.DelegateCaseExecution#isSuspended()Z override
+org.camunda.bpm.engine.delegate.DelegateCaseExecution#isTerminated()Z override
+org.camunda.bpm.engine.delegate.DelegateCaseVariableInstance
+org.camunda.bpm.engine.delegate.DelegateCaseVariableInstance#getEventName()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateCaseVariableInstance#getSourceExecution()Lorg/camunda/bpm/engine/delegate/BaseDelegateExecution; override
+org.camunda.bpm.engine.delegate.DelegateCaseVariableInstance#getSourceExecution()Lorg/camunda/bpm/engine/delegate/DelegateCaseExecution; override
+org.camunda.bpm.engine.delegate.DelegateExecution
+org.camunda.bpm.engine.delegate.DelegateExecution#createIncident(Ljava/lang/String;Ljava/lang/String;)Lorg/camunda/bpm/engine/runtime/Incident; override
+org.camunda.bpm.engine.delegate.DelegateExecution#createIncident(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/camunda/bpm/engine/runtime/Incident; override
+org.camunda.bpm.engine.delegate.DelegateExecution#getActivityInstanceId()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateExecution#getBpmnModelElementInstance()Lorg/camunda/bpm/model/bpmn/instance/FlowElement;
+org.camunda.bpm.engine.delegate.DelegateExecution#getBpmnModelInstance()Lorg/camunda/bpm/model/bpmn/BpmnModelInstance;
+org.camunda.bpm.engine.delegate.DelegateExecution#getCurrentActivityId()Ljava/lang/String;
+org.camunda.bpm.engine.delegate.DelegateExecution#getCurrentActivityId()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateExecution#getCurrentActivityName()Ljava/lang/String;
+org.camunda.bpm.engine.delegate.DelegateExecution#getCurrentActivityName()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateExecution#getCurrentTransitionId()Ljava/lang/String;
+org.camunda.bpm.engine.delegate.DelegateExecution#getCurrentTransitionId()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateExecution#getEventName()Ljava/lang/String;
+org.camunda.bpm.engine.delegate.DelegateExecution#getId()Ljava/lang/String;
+org.camunda.bpm.engine.delegate.DelegateExecution#getParentActivityInstanceId()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateExecution#getParentId()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateExecution#getProcessBusinessKey()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateExecution#getProcessDefinitionId()Ljava/lang/String;
+org.camunda.bpm.engine.delegate.DelegateExecution#getProcessDefinitionId()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateExecution#getProcessEngineServices()Lorg/camunda/bpm/engine/ProcessEngineServices;
+org.camunda.bpm.engine.delegate.DelegateExecution#getProcessInstance()Lorg/camunda/bpm/engine/delegate/DelegateExecution; override
+org.camunda.bpm.engine.delegate.DelegateExecution#getProcessInstanceId()Ljava/lang/String;
+org.camunda.bpm.engine.delegate.DelegateExecution#getProcessInstanceId()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateExecution#getSuperExecution()Lorg/camunda/bpm/engine/delegate/DelegateExecution; override
+org.camunda.bpm.engine.delegate.DelegateExecution#getTenantId()Ljava/lang/String;
+org.camunda.bpm.engine.delegate.DelegateExecution#getTenantId()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateExecution#isCanceled()Z override
+org.camunda.bpm.engine.delegate.DelegateExecution#resolveIncident(Ljava/lang/String;)V override
+org.camunda.bpm.engine.delegate.DelegateExecution#setProcessBusinessKey(Ljava/lang/String;)V override
+org.camunda.bpm.engine.delegate.DelegateExecution#setVariable(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/String;)V override
+org.camunda.bpm.engine.delegate.DelegateExecution#setVariables(Ljava/util/Map;)V
+org.camunda.bpm.engine.delegate.DelegateListener
+org.camunda.bpm.engine.delegate.DelegateListener#notify(Lorg/camunda/bpm/engine/delegate/BaseDelegateExecution;)V override
+org.camunda.bpm.engine.delegate.DelegateTask
+org.camunda.bpm.engine.delegate.DelegateTask#addCandidateGroup(Ljava/lang/String;)V override
+org.camunda.bpm.engine.delegate.DelegateTask#addCandidateGroups(Ljava/util/Collection;)V override
+org.camunda.bpm.engine.delegate.DelegateTask#addCandidateUser(Ljava/lang/String;)V override
+org.camunda.bpm.engine.delegate.DelegateTask#addCandidateUsers(Ljava/util/Collection;)V override
+org.camunda.bpm.engine.delegate.DelegateTask#addGroupIdentityLink(Ljava/lang/String;Ljava/lang/String;)V override
+org.camunda.bpm.engine.delegate.DelegateTask#addUserIdentityLink(Ljava/lang/String;Ljava/lang/String;)V override
+org.camunda.bpm.engine.delegate.DelegateTask#complete()V override
+org.camunda.bpm.engine.delegate.DelegateTask#deleteCandidateGroup(Ljava/lang/String;)V override
+org.camunda.bpm.engine.delegate.DelegateTask#deleteCandidateUser(Ljava/lang/String;)V override
+org.camunda.bpm.engine.delegate.DelegateTask#deleteGroupIdentityLink(Ljava/lang/String;Ljava/lang/String;)V override
+org.camunda.bpm.engine.delegate.DelegateTask#deleteUserIdentityLink(Ljava/lang/String;Ljava/lang/String;)V override
+org.camunda.bpm.engine.delegate.DelegateTask#getAssignee()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateTask#getBpmnModelElementInstance()Lorg/camunda/bpm/model/bpmn/instance/FlowElement; override
+org.camunda.bpm.engine.delegate.DelegateTask#getBpmnModelElementInstance()Lorg/camunda/bpm/model/bpmn/instance/UserTask; override
+org.camunda.bpm.engine.delegate.DelegateTask#getCandidates()Ljava/util/Set;
+org.camunda.bpm.engine.delegate.DelegateTask#getCandidates()Ljava/util/Set; override
+org.camunda.bpm.engine.delegate.DelegateTask#getCaseDefinitionId()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateTask#getCaseExecution()Lorg/camunda/bpm/engine/delegate/DelegateCaseExecution; override
+org.camunda.bpm.engine.delegate.DelegateTask#getCaseExecutionId()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateTask#getCaseInstanceId()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateTask#getCreateTime()Ljava/util/Date; override
+org.camunda.bpm.engine.delegate.DelegateTask#getDeleteReason()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateTask#getDescription()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateTask#getDueDate()Ljava/util/Date; override
+org.camunda.bpm.engine.delegate.DelegateTask#getEventName()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateTask#getExecution()Lorg/camunda/bpm/engine/delegate/DelegateExecution; override
+org.camunda.bpm.engine.delegate.DelegateTask#getExecutionId()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateTask#getFollowUpDate()Ljava/util/Date; override
+org.camunda.bpm.engine.delegate.DelegateTask#getId()Ljava/lang/String;
+org.camunda.bpm.engine.delegate.DelegateTask#getId()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateTask#getLastUpdated()Ljava/util/Date; override
+org.camunda.bpm.engine.delegate.DelegateTask#getName()Ljava/lang/String;
+org.camunda.bpm.engine.delegate.DelegateTask#getName()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateTask#getOwner()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateTask#getPriority()I override
+org.camunda.bpm.engine.delegate.DelegateTask#getProcessDefinitionId()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateTask#getProcessInstanceId()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateTask#getTaskDefinitionKey()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateTask#getTenantId()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateTask#setAssignee(Ljava/lang/String;)V override
+org.camunda.bpm.engine.delegate.DelegateTask#setDescription(Ljava/lang/String;)V override
+org.camunda.bpm.engine.delegate.DelegateTask#setDueDate(Ljava/util/Date;)V override
+org.camunda.bpm.engine.delegate.DelegateTask#setFollowUpDate(Ljava/util/Date;)V override
+org.camunda.bpm.engine.delegate.DelegateTask#setName(Ljava/lang/String;)V override
+org.camunda.bpm.engine.delegate.DelegateTask#setOwner(Ljava/lang/String;)V override
+org.camunda.bpm.engine.delegate.DelegateTask#setPriority(I)V override
+org.camunda.bpm.engine.delegate.DelegateVariableInstance#getEventName()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.DelegateVariableInstance#getSourceExecution()Lorg/camunda/bpm/engine/delegate/BaseDelegateExecution; override
+org.camunda.bpm.engine.delegate.DelegateVariableMapping
+org.camunda.bpm.engine.delegate.DelegateVariableMapping#mapInputVariables(Lorg/camunda/bpm/engine/delegate/DelegateExecution;Lorg/camunda/bpm/engine/variable/VariableMap;)V
+org.camunda.bpm.engine.delegate.DelegateVariableMapping#mapOutputVariables(Lorg/camunda/bpm/engine/delegate/DelegateExecution;Lorg/camunda/bpm/engine/delegate/VariableScope;)V
+org.camunda.bpm.engine.delegate.ExecutionListener
+org.camunda.bpm.engine.delegate.ExecutionListener#notify(Lorg/camunda/bpm/engine/delegate/BaseDelegateExecution;)V override
+org.camunda.bpm.engine.delegate.ExecutionListener#notify(Lorg/camunda/bpm/engine/delegate/DelegateExecution;)V
+org.camunda.bpm.engine.delegate.ExecutionListener#notify(Lorg/camunda/bpm/engine/delegate/DelegateExecution;)V override
+org.camunda.bpm.engine.delegate.Expression
+org.camunda.bpm.engine.delegate.JavaDelegate
+org.camunda.bpm.engine.delegate.JavaDelegate#execute(Lorg/camunda/bpm/engine/delegate/DelegateExecution;)V
+org.camunda.bpm.engine.delegate.JavaDelegate#execute(Lorg/camunda/bpm/engine/delegate/DelegateExecution;)V override
+org.camunda.bpm.engine.delegate.ProcessEngineServicesAware
+org.camunda.bpm.engine.delegate.ProcessEngineServicesAware#getProcessEngine()Lorg/camunda/bpm/engine/ProcessEngine;
+org.camunda.bpm.engine.delegate.ProcessEngineServicesAware#getProcessEngine()Lorg/camunda/bpm/engine/ProcessEngine; override
+org.camunda.bpm.engine.delegate.ProcessEngineServicesAware#getProcessEngineServices()Lorg/camunda/bpm/engine/ProcessEngineServices;
+org.camunda.bpm.engine.delegate.ProcessEngineServicesAware#getProcessEngineServices()Lorg/camunda/bpm/engine/ProcessEngineServices; override
+org.camunda.bpm.engine.delegate.TaskListener
+org.camunda.bpm.engine.delegate.TaskListener#notify(Lorg/camunda/bpm/engine/delegate/DelegateTask;)V
+org.camunda.bpm.engine.delegate.TaskListener#notify(Lorg/camunda/bpm/engine/delegate/DelegateTask;)V override
+org.camunda.bpm.engine.delegate.VariableScope
+org.camunda.bpm.engine.delegate.VariableScope#getVariable(Ljava/lang/String;)Ljava/lang/Object;
+org.camunda.bpm.engine.delegate.VariableScope#getVariable(Ljava/lang/String;)Ljava/lang/Object; override
+org.camunda.bpm.engine.delegate.VariableScope#getVariableLocal(Ljava/lang/String;)Ljava/lang/Object;
+org.camunda.bpm.engine.delegate.VariableScope#getVariableLocal(Ljava/lang/String;)Ljava/lang/Object; override
+org.camunda.bpm.engine.delegate.VariableScope#getVariableLocalTyped(Ljava/lang/String;)Lorg/camunda/bpm/engine/variable/value/TypedValue; override
+org.camunda.bpm.engine.delegate.VariableScope#getVariableLocalTyped(Ljava/lang/String;Z)Lorg/camunda/bpm/engine/variable/value/TypedValue; override
+org.camunda.bpm.engine.delegate.VariableScope#getVariableNames()Ljava/util/Set; override
+org.camunda.bpm.engine.delegate.VariableScope#getVariableNamesLocal()Ljava/util/Set; override
+org.camunda.bpm.engine.delegate.VariableScope#getVariableScopeKey()Ljava/lang/String; override
+org.camunda.bpm.engine.delegate.VariableScope#getVariableTyped(Ljava/lang/String;)Lorg/camunda/bpm/engine/variable/value/TypedValue; override
+org.camunda.bpm.engine.delegate.VariableScope#getVariableTyped(Ljava/lang/String;Z)Lorg/camunda/bpm/engine/variable/value/TypedValue; override
+org.camunda.bpm.engine.delegate.VariableScope#getVariables()Ljava/util/Map; override
+org.camunda.bpm.engine.delegate.VariableScope#getVariablesLocal()Ljava/util/Map; override
+org.camunda.bpm.engine.delegate.VariableScope#getVariablesLocalTyped()Lorg/camunda/bpm/engine/variable/VariableMap;
+org.camunda.bpm.engine.delegate.VariableScope#getVariablesLocalTyped()Lorg/camunda/bpm/engine/variable/VariableMap; override
+org.camunda.bpm.engine.delegate.VariableScope#getVariablesLocalTyped(Z)Lorg/camunda/bpm/engine/variable/VariableMap; override
+org.camunda.bpm.engine.delegate.VariableScope#getVariablesTyped()Lorg/camunda/bpm/engine/variable/VariableMap;
+org.camunda.bpm.engine.delegate.VariableScope#getVariablesTyped()Lorg/camunda/bpm/engine/variable/VariableMap; override
+org.camunda.bpm.engine.delegate.VariableScope#getVariablesTyped(Z)Lorg/camunda/bpm/engine/variable/VariableMap; override
+org.camunda.bpm.engine.delegate.VariableScope#hasVariable(Ljava/lang/String;)Z override
+org.camunda.bpm.engine.delegate.VariableScope#hasVariableLocal(Ljava/lang/String;)Z override
+org.camunda.bpm.engine.delegate.VariableScope#hasVariables()Z override
+org.camunda.bpm.engine.delegate.VariableScope#hasVariablesLocal()Z override
+org.camunda.bpm.engine.delegate.VariableScope#removeVariable(Ljava/lang/String;)V
+org.camunda.bpm.engine.delegate.VariableScope#removeVariable(Ljava/lang/String;)V override
+org.camunda.bpm.engine.delegate.VariableScope#removeVariableLocal(Ljava/lang/String;)V
+org.camunda.bpm.engine.delegate.VariableScope#removeVariableLocal(Ljava/lang/String;)V override
+org.camunda.bpm.engine.delegate.VariableScope#removeVariables()V override
+org.camunda.bpm.engine.delegate.VariableScope#removeVariables(Ljava/util/Collection;)V override
+org.camunda.bpm.engine.delegate.VariableScope#removeVariablesLocal()V override
+org.camunda.bpm.engine.delegate.VariableScope#removeVariablesLocal(Ljava/util/Collection;)V override
+org.camunda.bpm.engine.delegate.VariableScope#setVariable(Ljava/lang/String;Ljava/lang/Object;)V
+org.camunda.bpm.engine.delegate.VariableScope#setVariable(Ljava/lang/String;Ljava/lang/Object;)V override
+org.camunda.bpm.engine.delegate.VariableScope#setVariableLocal(Ljava/lang/String;Ljava/lang/Object;)V
+org.camunda.bpm.engine.delegate.VariableScope#setVariableLocal(Ljava/lang/String;Ljava/lang/Object;)V override
+org.camunda.bpm.engine.delegate.VariableScope#setVariables(Ljava/util/Map;)V
+org.camunda.bpm.engine.delegate.VariableScope#setVariables(Ljava/util/Map;)V override
+org.camunda.bpm.engine.delegate.VariableScope#setVariablesLocal(Ljava/util/Map;)V
+org.camunda.bpm.engine.delegate.VariableScope#setVariablesLocal(Ljava/util/Map;)V override
+org.camunda.bpm.engine.exception.NotFoundException
+org.camunda.bpm.engine.exception.NotFoundException#<init>(Ljava/lang/String;)V
+org.camunda.bpm.engine.externaltask.ExternalTask
+org.camunda.bpm.engine.externaltask.ExternalTask#getActivityId()Ljava/lang/String;
+org.camunda.bpm.engine.externaltask.ExternalTask#getExecutionId()Ljava/lang/String;
+org.camunda.bpm.engine.externaltask.ExternalTask#getId()Ljava/lang/String;
+org.camunda.bpm.engine.externaltask.ExternalTask#getProcessInstanceId()Ljava/lang/String;
+org.camunda.bpm.engine.externaltask.ExternalTask#getTopicName()Ljava/lang/String;
+org.camunda.bpm.engine.externaltask.ExternalTaskQuery
+org.camunda.bpm.engine.externaltask.ExternalTaskQuery#activityId(Ljava/lang/String;)Lorg/camunda/bpm/engine/externaltask/ExternalTaskQuery;
+org.camunda.bpm.engine.externaltask.ExternalTaskQuery#externalTaskId(Ljava/lang/String;)Lorg/camunda/bpm/engine/externaltask/ExternalTaskQuery;
+org.camunda.bpm.engine.externaltask.ExternalTaskQuery#processInstanceId(Ljava/lang/String;)Lorg/camunda/bpm/engine/externaltask/ExternalTaskQuery;
+org.camunda.bpm.engine.externaltask.ExternalTaskQuery#singleResult()Ljava/lang/Object;
+org.camunda.bpm.engine.externaltask.ExternalTaskQuery#topicName(Ljava/lang/String;)Lorg/camunda/bpm/engine/externaltask/ExternalTaskQuery;
+org.camunda.bpm.engine.externaltask.ExternalTaskQueryBuilder
+org.camunda.bpm.engine.externaltask.ExternalTaskQueryBuilder#topic(Ljava/lang/String;J)Lorg/camunda/bpm/engine/externaltask/ExternalTaskQueryTopicBuilder;
+org.camunda.bpm.engine.externaltask.ExternalTaskQueryTopicBuilder
+org.camunda.bpm.engine.externaltask.ExternalTaskQueryTopicBuilder#enableCustomObjectDeserialization()Lorg/camunda/bpm/engine/externaltask/ExternalTaskQueryTopicBuilder;
+org.camunda.bpm.engine.externaltask.ExternalTaskQueryTopicBuilder#execute()Ljava/util/List;
+org.camunda.bpm.engine.externaltask.ExternalTaskQueryTopicBuilder#includeExtensionProperties()Lorg/camunda/bpm/engine/externaltask/ExternalTaskQueryTopicBuilder;
+org.camunda.bpm.engine.externaltask.ExternalTaskQueryTopicBuilder#localVariables()Lorg/camunda/bpm/engine/externaltask/ExternalTaskQueryTopicBuilder;
+org.camunda.bpm.engine.externaltask.ExternalTaskQueryTopicBuilder#topic(Ljava/lang/String;J)Lorg/camunda/bpm/engine/externaltask/ExternalTaskQueryTopicBuilder;
+org.camunda.bpm.engine.externaltask.FetchAndLockBuilder
+org.camunda.bpm.engine.externaltask.FetchAndLockBuilder#maxTasks(I)Lorg/camunda/bpm/engine/externaltask/FetchAndLockBuilder;
+org.camunda.bpm.engine.externaltask.FetchAndLockBuilder#subscribe()Lorg/camunda/bpm/engine/externaltask/ExternalTaskQueryTopicBuilder;
+org.camunda.bpm.engine.externaltask.FetchAndLockBuilder#workerId(Ljava/lang/String;)Lorg/camunda/bpm/engine/externaltask/FetchAndLockBuilder;
+org.camunda.bpm.engine.externaltask.LockedExternalTask
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getActivityId()Ljava/lang/String;
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getActivityId()Ljava/lang/String; override
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getActivityInstanceId()Ljava/lang/String;
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getActivityInstanceId()Ljava/lang/String; override
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getBusinessKey()Ljava/lang/String;
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getBusinessKey()Ljava/lang/String; override
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getCreateTime()Ljava/util/Date;
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getCreateTime()Ljava/util/Date; override
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getErrorDetails()Ljava/lang/String; override
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getErrorMessage()Ljava/lang/String;
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getErrorMessage()Ljava/lang/String; override
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getExecutionId()Ljava/lang/String;
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getExecutionId()Ljava/lang/String; override
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getExtensionProperties()Ljava/util/Map;
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getExtensionProperties()Ljava/util/Map; override
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getId()Ljava/lang/String;
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getId()Ljava/lang/String; override
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getLockExpirationTime()Ljava/util/Date;
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getLockExpirationTime()Ljava/util/Date; override
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getPriority()J
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getPriority()J override
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getProcessDefinitionId()Ljava/lang/String;
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getProcessDefinitionId()Ljava/lang/String; override
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getProcessDefinitionKey()Ljava/lang/String;
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getProcessDefinitionKey()Ljava/lang/String; override
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getProcessDefinitionVersionTag()Ljava/lang/String;
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getProcessDefinitionVersionTag()Ljava/lang/String; override
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getProcessInstanceId()Ljava/lang/String;
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getProcessInstanceId()Ljava/lang/String; override
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getRetries()Ljava/lang/Integer;
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getRetries()Ljava/lang/Integer; override
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getTenantId()Ljava/lang/String;
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getTenantId()Ljava/lang/String; override
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getTopicName()Ljava/lang/String;
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getTopicName()Ljava/lang/String; override
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getVariables()Lorg/camunda/bpm/engine/variable/VariableMap;
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getVariables()Lorg/camunda/bpm/engine/variable/VariableMap; override
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getWorkerId()Ljava/lang/String;
+org.camunda.bpm.engine.externaltask.LockedExternalTask#getWorkerId()Ljava/lang/String; override
+org.camunda.bpm.engine.filter.Filter
+org.camunda.bpm.engine.filter.FilterQuery
+org.camunda.bpm.engine.form.CamundaFormRef
+org.camunda.bpm.engine.history.HistoricActivityInstance
+org.camunda.bpm.engine.history.HistoricActivityInstance#getActivityId()Ljava/lang/String;
+org.camunda.bpm.engine.history.HistoricActivityInstance#getEndTime()Ljava/util/Date;
+org.camunda.bpm.engine.history.HistoricActivityInstanceQuery
+org.camunda.bpm.engine.history.HistoricActivityInstanceQuery#activityId(Ljava/lang/String;)Lorg/camunda/bpm/engine/history/HistoricActivityInstanceQuery;
+org.camunda.bpm.engine.history.HistoricActivityInstanceQuery#asc()Lorg/camunda/bpm/engine/query/Query;
+org.camunda.bpm.engine.history.HistoricActivityInstanceQuery#desc()Lorg/camunda/bpm/engine/query/Query;
+org.camunda.bpm.engine.history.HistoricActivityInstanceQuery#finished()Lorg/camunda/bpm/engine/history/HistoricActivityInstanceQuery;
+org.camunda.bpm.engine.history.HistoricActivityInstanceQuery#list()Ljava/util/List;
+org.camunda.bpm.engine.history.HistoricActivityInstanceQuery#orderByHistoricActivityInstanceEndTime()Lorg/camunda/bpm/engine/history/HistoricActivityInstanceQuery;
+org.camunda.bpm.engine.history.HistoricActivityInstanceQuery#orderByHistoricActivityInstanceStartTime()Lorg/camunda/bpm/engine/history/HistoricActivityInstanceQuery;
+org.camunda.bpm.engine.history.HistoricActivityInstanceQuery#orderPartiallyByOccurrence()Lorg/camunda/bpm/engine/history/HistoricActivityInstanceQuery;
+org.camunda.bpm.engine.history.HistoricActivityInstanceQuery#processInstanceId(Ljava/lang/String;)Lorg/camunda/bpm/engine/history/HistoricActivityInstanceQuery;
+org.camunda.bpm.engine.history.HistoricActivityStatistics
+org.camunda.bpm.engine.history.HistoricActivityStatisticsQuery
+org.camunda.bpm.engine.history.HistoricCaseActivityInstance
+org.camunda.bpm.engine.history.HistoricCaseActivityInstanceQuery
+org.camunda.bpm.engine.history.HistoricCaseActivityInstanceQuery#caseExecutionId(Ljava/lang/String;)Lorg/camunda/bpm/engine/history/HistoricCaseActivityInstanceQuery;
+org.camunda.bpm.engine.history.HistoricCaseActivityInstanceQuery#caseInstanceId(Ljava/lang/String;)Lorg/camunda/bpm/engine/history/HistoricCaseActivityInstanceQuery;
+org.camunda.bpm.engine.history.HistoricCaseActivityInstanceQuery#singleResult()Ljava/lang/Object;
+org.camunda.bpm.engine.history.HistoricCaseInstance
+org.camunda.bpm.engine.history.HistoricCaseInstanceQuery
+org.camunda.bpm.engine.history.HistoricCaseInstanceQuery#caseInstanceId(Ljava/lang/String;)Lorg/camunda/bpm/engine/history/HistoricCaseInstanceQuery;
+org.camunda.bpm.engine.history.HistoricCaseInstanceQuery#singleResult()Ljava/lang/Object;
+org.camunda.bpm.engine.history.HistoricDecisionInstance
+org.camunda.bpm.engine.history.HistoricDecisionInstanceQuery
+org.camunda.bpm.engine.history.HistoricDetail
+org.camunda.bpm.engine.history.HistoricDetailQuery
+org.camunda.bpm.engine.history.HistoricIdentityLinkLog
+org.camunda.bpm.engine.history.HistoricIdentityLinkLogQuery
+org.camunda.bpm.engine.history.HistoricIncident
+org.camunda.bpm.engine.history.HistoricIncidentQuery
+org.camunda.bpm.engine.history.HistoricJobLog
+org.camunda.bpm.engine.history.HistoricJobLogQuery
+org.camunda.bpm.engine.history.HistoricProcessInstance
+org.camunda.bpm.engine.history.HistoricProcessInstance#getBusinessKey()Ljava/lang/String;
+org.camunda.bpm.engine.history.HistoricProcessInstance#getId()Ljava/lang/String;
+org.camunda.bpm.engine.history.HistoricProcessInstance#getProcessDefinitionId()Ljava/lang/String;
+org.camunda.bpm.engine.history.HistoricProcessInstance#getProcessDefinitionKey()Ljava/lang/String;
+org.camunda.bpm.engine.history.HistoricProcessInstance#getRootProcessInstanceId()Ljava/lang/String;
+org.camunda.bpm.engine.history.HistoricProcessInstance#getTenantId()Ljava/lang/String;
+org.camunda.bpm.engine.history.HistoricProcessInstanceQuery
+org.camunda.bpm.engine.history.HistoricProcessInstanceQuery#asc()Lorg/camunda/bpm/engine/query/Query;
+org.camunda.bpm.engine.history.HistoricProcessInstanceQuery#list()Ljava/util/List;
+org.camunda.bpm.engine.history.HistoricProcessInstanceQuery#orderByProcessInstanceStartTime()Lorg/camunda/bpm/engine/history/HistoricProcessInstanceQuery;
+org.camunda.bpm.engine.history.HistoricProcessInstanceQuery#processDefinitionId(Ljava/lang/String;)Lorg/camunda/bpm/engine/history/HistoricProcessInstanceQuery;
+org.camunda.bpm.engine.history.HistoricProcessInstanceQuery#processInstanceId(Ljava/lang/String;)Lorg/camunda/bpm/engine/history/HistoricProcessInstanceQuery;
+org.camunda.bpm.engine.history.HistoricProcessInstanceQuery#singleResult()Ljava/lang/Object;
+org.camunda.bpm.engine.history.HistoricProcessInstanceQuery#superProcessInstanceId(Ljava/lang/String;)Lorg/camunda/bpm/engine/history/HistoricProcessInstanceQuery;
+org.camunda.bpm.engine.history.HistoricTaskInstance
+org.camunda.bpm.engine.history.HistoricTaskInstanceQuery
+org.camunda.bpm.engine.history.HistoricVariableInstance
+org.camunda.bpm.engine.history.HistoricVariableInstance#getName()Ljava/lang/String;
+org.camunda.bpm.engine.history.HistoricVariableInstance#getValue()Ljava/lang/Object;
+org.camunda.bpm.engine.history.HistoricVariableInstanceQuery
+org.camunda.bpm.engine.history.HistoricVariableInstanceQuery#executionIdIn([Ljava/lang/String;)Lorg/camunda/bpm/engine/history/HistoricVariableInstanceQuery;
+org.camunda.bpm.engine.history.HistoricVariableInstanceQuery#list()Ljava/util/List;
+org.camunda.bpm.engine.history.HistoricVariableInstanceQuery#processInstanceId(Ljava/lang/String;)Lorg/camunda/bpm/engine/history/HistoricVariableInstanceQuery;
+org.camunda.bpm.engine.history.HistoricVariableInstanceQuery#singleResult()Ljava/lang/Object;
+org.camunda.bpm.engine.history.HistoricVariableInstanceQuery#variableName(Ljava/lang/String;)Lorg/camunda/bpm/engine/history/HistoricVariableInstanceQuery;
+org.camunda.bpm.engine.history.UserOperationLogEntry
+org.camunda.bpm.engine.history.UserOperationLogQuery
+org.camunda.bpm.engine.identity.Group
+org.camunda.bpm.engine.identity.Group#getId()Ljava/lang/String;
+org.camunda.bpm.engine.identity.Group#getName()Ljava/lang/String;
+org.camunda.bpm.engine.identity.Group#getType()Ljava/lang/String;
+org.camunda.bpm.engine.identity.GroupQuery
+org.camunda.bpm.engine.identity.GroupQuery#groupId(Ljava/lang/String;)Lorg/camunda/bpm/engine/identity/GroupQuery;
+org.camunda.bpm.engine.identity.GroupQuery#memberOfTenant(Ljava/lang/String;)Lorg/camunda/bpm/engine/identity/GroupQuery; override
+org.camunda.bpm.engine.identity.GroupQuery#singleResult()Ljava/lang/Object;
+org.camunda.bpm.engine.identity.NativeUserQuery
+org.camunda.bpm.engine.identity.Tenant
+org.camunda.bpm.engine.identity.TenantQuery
+org.camunda.bpm.engine.identity.User
+org.camunda.bpm.engine.identity.User#getEmail()Ljava/lang/String;
+org.camunda.bpm.engine.identity.User#getFirstName()Ljava/lang/String;
+org.camunda.bpm.engine.identity.User#getId()Ljava/lang/String;
+org.camunda.bpm.engine.identity.User#getLastName()Ljava/lang/String;
+org.camunda.bpm.engine.identity.UserQuery
+org.camunda.bpm.engine.identity.UserQuery#memberOfTenant(Ljava/lang/String;)Lorg/camunda/bpm/engine/identity/UserQuery; override
+org.camunda.bpm.engine.identity.UserQuery#potentialStarter(Ljava/lang/String;)Lorg/camunda/bpm/engine/identity/UserQuery; override
+org.camunda.bpm.engine.identity.UserQuery#singleResult()Ljava/lang/Object;
+org.camunda.bpm.engine.impl.AbstractQuery#executeCount(Lorg/camunda/bpm/engine/impl/interceptor/CommandContext;)J override
+org.camunda.bpm.engine.impl.AbstractQuery#executeList(Lorg/camunda/bpm/engine/impl/interceptor/CommandContext;Lorg/camunda/bpm/engine/impl/Page;)Ljava/util/List; override
+org.camunda.bpm.engine.impl.Direction
+org.camunda.bpm.engine.impl.Direction#FIELD DESCENDING:Lorg/camunda/bpm/engine/impl/Direction;
+org.camunda.bpm.engine.impl.GroupQueryImpl
+org.camunda.bpm.engine.impl.GroupQueryImpl#<init>()V
+org.camunda.bpm.engine.impl.GroupQueryImpl#<init>(Lorg/camunda/bpm/engine/impl/interceptor/CommandExecutor;)V
+org.camunda.bpm.engine.impl.GroupQueryImpl#getId()Ljava/lang/String;
+org.camunda.bpm.engine.impl.GroupQueryImpl#getIds()[Ljava/lang/String;
+org.camunda.bpm.engine.impl.GroupQueryImpl#getName()Ljava/lang/String;
+org.camunda.bpm.engine.impl.GroupQueryImpl#getNameLike()Ljava/lang/String;
+org.camunda.bpm.engine.impl.GroupQueryImpl#getTenantId()Ljava/lang/String;
+org.camunda.bpm.engine.impl.GroupQueryImpl#getType()Ljava/lang/String;
+org.camunda.bpm.engine.impl.GroupQueryImpl#getUserId()Ljava/lang/String;
+org.camunda.bpm.engine.impl.GroupQueryImpl#memberOfTenant(Ljava/lang/String;)Lorg/camunda/bpm/engine/identity/GroupQuery; override
+org.camunda.bpm.engine.impl.GroupQueryProperty
+org.camunda.bpm.engine.impl.GroupQueryProperty#FIELD GROUP_ID:Lorg/camunda/bpm/engine/query/QueryProperty;
+org.camunda.bpm.engine.impl.GroupQueryProperty#FIELD NAME:Lorg/camunda/bpm/engine/query/QueryProperty;
+org.camunda.bpm.engine.impl.GroupQueryProperty#FIELD TYPE:Lorg/camunda/bpm/engine/query/QueryProperty;
+org.camunda.bpm.engine.impl.Page
+org.camunda.bpm.engine.impl.ProcessEngineImpl
+org.camunda.bpm.engine.impl.ProcessEngineImpl#getProcessEngineConfiguration()Lorg/camunda/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.camunda.bpm.engine.impl.QueryOrderingProperty
+org.camunda.bpm.engine.impl.QueryOrderingProperty#getDirection()Lorg/camunda/bpm/engine/impl/Direction;
+org.camunda.bpm.engine.impl.QueryOrderingProperty#getQueryProperty()Lorg/camunda/bpm/engine/query/QueryProperty;
+org.camunda.bpm.engine.impl.TenantQueryImpl
+org.camunda.bpm.engine.impl.TenantQueryImpl#<init>()V
+org.camunda.bpm.engine.impl.TenantQueryImpl#<init>(Lorg/camunda/bpm/engine/impl/interceptor/CommandExecutor;)V
+org.camunda.bpm.engine.impl.UserQueryImpl
+org.camunda.bpm.engine.impl.UserQueryImpl#<init>()V
+org.camunda.bpm.engine.impl.UserQueryImpl#<init>(Lorg/camunda/bpm/engine/impl/interceptor/CommandExecutor;)V
+org.camunda.bpm.engine.impl.UserQueryImpl#getEmail()Ljava/lang/String;
+org.camunda.bpm.engine.impl.UserQueryImpl#getEmailLike()Ljava/lang/String;
+org.camunda.bpm.engine.impl.UserQueryImpl#getFirstName()Ljava/lang/String;
+org.camunda.bpm.engine.impl.UserQueryImpl#getFirstNameLike()Ljava/lang/String;
+org.camunda.bpm.engine.impl.UserQueryImpl#getGroupId()Ljava/lang/String;
+org.camunda.bpm.engine.impl.UserQueryImpl#getId()Ljava/lang/String;
+org.camunda.bpm.engine.impl.UserQueryImpl#getIds()[Ljava/lang/String;
+org.camunda.bpm.engine.impl.UserQueryImpl#getLastName()Ljava/lang/String;
+org.camunda.bpm.engine.impl.UserQueryImpl#getLastNameLike()Ljava/lang/String;
+org.camunda.bpm.engine.impl.UserQueryImpl#memberOfTenant(Ljava/lang/String;)Lorg/camunda/bpm/engine/identity/UserQuery; override
+org.camunda.bpm.engine.impl.UserQueryImpl#potentialStarter(Ljava/lang/String;)Lorg/camunda/bpm/engine/identity/UserQuery; override
+org.camunda.bpm.engine.impl.UserQueryImpl#userId(Ljava/lang/String;)Lorg/camunda/bpm/engine/identity/UserQuery;
+org.camunda.bpm.engine.impl.UserQueryProperty
+org.camunda.bpm.engine.impl.UserQueryProperty#FIELD EMAIL:Lorg/camunda/bpm/engine/query/QueryProperty;
+org.camunda.bpm.engine.impl.UserQueryProperty#FIELD FIRST_NAME:Lorg/camunda/bpm/engine/query/QueryProperty;
+org.camunda.bpm.engine.impl.UserQueryProperty#FIELD LAST_NAME:Lorg/camunda/bpm/engine/query/QueryProperty;
+org.camunda.bpm.engine.impl.UserQueryProperty#FIELD USER_ID:Lorg/camunda/bpm/engine/query/QueryProperty;
+org.camunda.bpm.engine.impl.batch.BatchEntity
+org.camunda.bpm.engine.impl.batch.BatchEntity#<init>()V
+org.camunda.bpm.engine.impl.batch.BatchEntity#createBatchJobDefinition()Lorg/camunda/bpm/engine/impl/persistence/entity/JobDefinitionEntity;
+org.camunda.bpm.engine.impl.batch.BatchEntity#createMonitorJobDefinition()Lorg/camunda/bpm/engine/impl/persistence/entity/JobDefinitionEntity;
+org.camunda.bpm.engine.impl.batch.BatchEntity#createSeedJob()Lorg/camunda/bpm/engine/impl/persistence/entity/JobEntity;
+org.camunda.bpm.engine.impl.batch.BatchEntity#createSeedJobDefinition(Ljava/lang/String;)Lorg/camunda/bpm/engine/impl/persistence/entity/JobDefinitionEntity;
+org.camunda.bpm.engine.impl.batch.BatchEntity#fireHistoricStartEvent()V
+org.camunda.bpm.engine.impl.batch.BatchEntity#getBatchJobDefinitionId()Ljava/lang/String;
+org.camunda.bpm.engine.impl.batch.BatchEntity#getBatchJobsPerSeed()I
+org.camunda.bpm.engine.impl.batch.BatchEntity#getConfigurationBytes()[B
+org.camunda.bpm.engine.impl.batch.BatchEntity#getInvocationsPerBatchJob()I
+org.camunda.bpm.engine.impl.batch.BatchEntity#getJobsCreated()I
+org.camunda.bpm.engine.impl.batch.BatchEntity#setBatchJobsPerSeed(I)V
+org.camunda.bpm.engine.impl.batch.BatchEntity#setConfigurationBytes([B)V
+org.camunda.bpm.engine.impl.batch.BatchEntity#setInvocationsPerBatchJob(I)V
+org.camunda.bpm.engine.impl.batch.BatchEntity#setJobsCreated(I)V
+org.camunda.bpm.engine.impl.batch.BatchEntity#setStartTime(Ljava/util/Date;)V
+org.camunda.bpm.engine.impl.batch.BatchEntity#setTotalJobs(I)V
+org.camunda.bpm.engine.impl.batch.BatchEntity#setType(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.batch.BatchJobConfiguration
+org.camunda.bpm.engine.impl.batch.BatchJobConfiguration#<init>(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.batch.BatchJobConfiguration#getConfigurationByteArrayId()Ljava/lang/String;
+org.camunda.bpm.engine.impl.batch.BatchJobContext
+org.camunda.bpm.engine.impl.batch.BatchJobContext#<init>(Lorg/camunda/bpm/engine/impl/batch/BatchEntity;Lorg/camunda/bpm/engine/impl/persistence/entity/ByteArrayEntity;)V
+org.camunda.bpm.engine.impl.batch.BatchJobDeclaration
+org.camunda.bpm.engine.impl.batch.BatchJobDeclaration#<init>(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.batch.BatchJobHandler
+org.camunda.bpm.engine.impl.batch.BatchJobHandler#calculateInvocationsPerBatchJob(Ljava/lang/String;Ljava/lang/Object;)I override
+org.camunda.bpm.engine.impl.batch.BatchJobHandler#createJobs(Lorg/camunda/bpm/engine/impl/batch/BatchEntity;)Z override
+org.camunda.bpm.engine.impl.batch.BatchJobHandler#deleteJobs(Lorg/camunda/bpm/engine/impl/batch/BatchEntity;)V override
+org.camunda.bpm.engine.impl.batch.BatchJobHandler#getJobDeclaration()Lorg/camunda/bpm/engine/impl/jobexecutor/JobDeclaration; override
+org.camunda.bpm.engine.impl.batch.BatchJobHandler#getType()Ljava/lang/String;
+org.camunda.bpm.engine.impl.batch.BatchJobHandler#readConfiguration([B)Ljava/lang/Object; override
+org.camunda.bpm.engine.impl.batch.BatchJobHandler#writeConfiguration(Ljava/lang/Object;)[B
+org.camunda.bpm.engine.impl.batch.BatchJobHandler#writeConfiguration(Ljava/lang/Object;)[B override
+org.camunda.bpm.engine.impl.bpmn.behavior.CallActivityBehavior
+org.camunda.bpm.engine.impl.bpmn.behavior.CallActivityBehavior#<init>()V
+org.camunda.bpm.engine.impl.bpmn.behavior.CallActivityBehavior#FIELD callableElement:Lorg/camunda/bpm/engine/impl/core/model/CallableElement;
+org.camunda.bpm.engine.impl.bpmn.behavior.CallActivityBehavior#FIELD className:Ljava/lang/String;
+org.camunda.bpm.engine.impl.bpmn.behavior.CallActivityBehavior#FIELD expression:Lorg/camunda/bpm/engine/delegate/Expression;
+org.camunda.bpm.engine.impl.bpmn.behavior.CallActivityBehavior#execute(Lorg/camunda/bpm/engine/impl/pvm/delegate/ActivityExecution;)V
+org.camunda.bpm.engine.impl.bpmn.behavior.CallActivityBehavior#getCallableElement()Lorg/camunda/bpm/engine/impl/core/model/CallableElement;
+org.camunda.bpm.engine.impl.bpmn.behavior.CallActivityBehavior#passOutputVariables(Lorg/camunda/bpm/engine/impl/pvm/delegate/ActivityExecution;Lorg/camunda/bpm/engine/delegate/VariableScope;)V
+org.camunda.bpm.engine.impl.bpmn.behavior.CallActivityBehavior#resolveDelegateClass(Lorg/camunda/bpm/engine/impl/pvm/delegate/ActivityExecution;)Ljava/lang/Object;
+org.camunda.bpm.engine.impl.bpmn.behavior.CallActivityBehavior#startInstance(Lorg/camunda/bpm/engine/impl/pvm/delegate/ActivityExecution;Lorg/camunda/bpm/engine/variable/VariableMap;Ljava/lang/String;)V override
+org.camunda.bpm.engine.impl.bpmn.behavior.CallableElementActivityBehavior
+org.camunda.bpm.engine.impl.bpmn.behavior.CallableElementActivityBehavior#FIELD callableElement:Lorg/camunda/bpm/engine/impl/core/model/CallableElement;
+org.camunda.bpm.engine.impl.bpmn.behavior.CallableElementActivityBehavior#FIELD className:Ljava/lang/String;
+org.camunda.bpm.engine.impl.bpmn.behavior.CallableElementActivityBehavior#FIELD expression:Lorg/camunda/bpm/engine/delegate/Expression;
+org.camunda.bpm.engine.impl.bpmn.behavior.CallableElementActivityBehavior#execute(Lorg/camunda/bpm/engine/delegate/BaseDelegateExecution;)V override
+org.camunda.bpm.engine.impl.bpmn.behavior.CallableElementActivityBehavior#execute(Lorg/camunda/bpm/engine/impl/pvm/delegate/ActivityExecution;)V override
+org.camunda.bpm.engine.impl.bpmn.behavior.CallableElementActivityBehavior#passOutputVariables(Lorg/camunda/bpm/engine/impl/pvm/delegate/ActivityExecution;Lorg/camunda/bpm/engine/delegate/VariableScope;)V override
+org.camunda.bpm.engine.impl.bpmn.behavior.CallableElementActivityBehavior#startInstance(Lorg/camunda/bpm/engine/impl/pvm/delegate/ActivityExecution;Lorg/camunda/bpm/engine/variable/VariableMap;Ljava/lang/String;)V override
+org.camunda.bpm.engine.impl.bpmn.behavior.FlowNodeActivityBehavior
+org.camunda.bpm.engine.impl.bpmn.behavior.FlowNodeActivityBehavior#execute(Lorg/camunda/bpm/engine/delegate/BaseDelegateExecution;)V override
+org.camunda.bpm.engine.impl.bpmn.behavior.FlowNodeActivityBehavior#execute(Lorg/camunda/bpm/engine/impl/pvm/delegate/ActivityExecution;)V override
+org.camunda.bpm.engine.impl.bpmn.behavior.FlowNodeActivityBehavior#leave(Lorg/camunda/bpm/engine/impl/pvm/delegate/ActivityExecution;)V
+org.camunda.bpm.engine.impl.bpmn.helper.BpmnExceptionHandler
+org.camunda.bpm.engine.impl.bpmn.helper.BpmnExceptionHandler#propagateError(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Exception;Lorg/camunda/bpm/engine/impl/pvm/delegate/ActivityExecution;)V
+org.camunda.bpm.engine.impl.bpmn.helper.BpmnProperties
+org.camunda.bpm.engine.impl.bpmn.helper.BpmnProperties#FIELD COMPENSATION_BOUNDARY_EVENT:Lorg/camunda/bpm/engine/impl/core/model/PropertyKey;
+org.camunda.bpm.engine.impl.bpmn.helper.EscalationHandler
+org.camunda.bpm.engine.impl.bpmn.helper.EscalationHandler#propagateEscalation(Lorg/camunda/bpm/engine/impl/pvm/delegate/ActivityExecution;Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#<init>()V
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseBoundaryErrorEventDefinition(Lorg/camunda/bpm/engine/impl/util/xml/Element;ZLorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseBoundaryEvent(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseBoundaryMessageEventDefinition(Lorg/camunda/bpm/engine/impl/util/xml/Element;ZLorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseBoundarySignalEventDefinition(Lorg/camunda/bpm/engine/impl/util/xml/Element;ZLorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseBoundaryTimerEventDefinition(Lorg/camunda/bpm/engine/impl/util/xml/Element;ZLorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseBusinessRuleTask(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseCallActivity(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseCompensateEventDefinition(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseEndEvent(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseEventBasedGateway(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseExclusiveGateway(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseInclusiveGateway(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseIntermediateCatchEvent(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseIntermediateMessageCatchEventDefinition(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseIntermediateSignalCatchEventDefinition(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseIntermediateThrowEvent(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseIntermediateTimerEventDefinition(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseManualTask(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseMultiInstanceLoopCharacteristics(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseParallelGateway(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseProcess(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/persistence/entity/ProcessDefinitionEntity;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseReceiveTask(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseScriptTask(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseSendTask(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseSequenceFlow(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/TransitionImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseServiceTask(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseStartEvent(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseSubProcess(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseTask(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseTransaction(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener#parseUserTask(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseBoundaryErrorEventDefinition(Lorg/camunda/bpm/engine/impl/util/xml/Element;ZLorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseBoundaryEvent(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseBoundaryMessageEventDefinition(Lorg/camunda/bpm/engine/impl/util/xml/Element;ZLorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseBoundarySignalEventDefinition(Lorg/camunda/bpm/engine/impl/util/xml/Element;ZLorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseBoundaryTimerEventDefinition(Lorg/camunda/bpm/engine/impl/util/xml/Element;ZLorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseBusinessRuleTask(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseCallActivity(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseCompensateEventDefinition(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseEndEvent(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseEventBasedGateway(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseExclusiveGateway(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseInclusiveGateway(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseIntermediateCatchEvent(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseIntermediateMessageCatchEventDefinition(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseIntermediateSignalCatchEventDefinition(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseIntermediateThrowEvent(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseIntermediateTimerEventDefinition(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseManualTask(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseMultiInstanceLoopCharacteristics(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseParallelGateway(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseProcess(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/persistence/entity/ProcessDefinitionEntity;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseReceiveTask(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseScriptTask(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseSendTask(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseSequenceFlow(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/TransitionImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseServiceTask(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseStartEvent(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseSubProcess(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseTask(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseTransaction(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.bpmn.parser.BpmnParseListener#parseUserTask(Lorg/camunda/bpm/engine/impl/util/xml/Element;Lorg/camunda/bpm/engine/impl/pvm/process/ScopeImpl;Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;)V override
+org.camunda.bpm.engine.impl.cfg.AbstractProcessEnginePlugin
+org.camunda.bpm.engine.impl.cfg.AbstractProcessEnginePlugin#<init>()V
+org.camunda.bpm.engine.impl.cfg.AbstractProcessEnginePlugin#preInit(Lorg/camunda/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;)V override
+org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl
+org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#buildProcessEngine()Lorg/camunda/bpm/engine/ProcessEngine;
+org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getAdminGroups()Ljava/util/List;
+org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getAdminUsers()Ljava/util/List;
+org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getBatchJobsPerSeed()I
+org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCommandExecutorTxRequired()Lorg/camunda/bpm/engine/impl/interceptor/CommandExecutor;
+org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCustomBatchJobHandlers()Ljava/util/List;
+org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCustomEventHandlers()Ljava/util/List;
+org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getCustomPostBPMNParseListeners()Ljava/util/List;
+org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getDataSource()Ljavax/sql/DataSource;
+org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getDefaultSerializationFormat()Ljava/lang/String;
+org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getEventHandler(Ljava/lang/String;)Lorg/camunda/bpm/engine/impl/event/EventHandler;
+org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getInvocationsPerBatchJob()I
+org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getInvocationsPerBatchJobByBatchType()Ljava/util/Map;
+org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#getProcessEngineName()Ljava/lang/String;
+org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#init()V override
+org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#isAuthorizationEnabled()Z
+org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setAdminGroups(Ljava/util/List;)V
+org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setAdminUsers(Ljava/util/List;)V
+org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setCmmnEnabled(Z)V
+org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setCustomBatchJobHandlers(Ljava/util/List;)V
+org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setCustomEventHandlers(Ljava/util/List;)V
+org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setCustomPostBPMNParseListeners(Ljava/util/List;)V
+org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setDatabaseSchemaUpdate(Ljava/lang/String;)Lorg/camunda/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setHistoryLevel(Lorg/camunda/bpm/engine/impl/history/HistoryLevel;)V
+org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setIdentityProviderSessionFactory(Lorg/camunda/bpm/engine/impl/interceptor/SessionFactory;)V
+org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setJdbcUrl(Ljava/lang/String;)Lorg/camunda/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setJobExecutorActivate(Z)Lorg/camunda/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setMetricsEnabled(Z)Lorg/camunda/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setProcessEngineName(Ljava/lang/String;)Lorg/camunda/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.camunda.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl#setProcessEnginePlugins(Ljava/util/List;)V
+org.camunda.bpm.engine.impl.cfg.ProcessEnginePlugin
+org.camunda.bpm.engine.impl.cfg.ProcessEnginePlugin#postInit(Lorg/camunda/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;)V override
+org.camunda.bpm.engine.impl.cfg.ProcessEnginePlugin#postProcessEngineBuild(Lorg/camunda/bpm/engine/ProcessEngine;)V override
+org.camunda.bpm.engine.impl.cfg.ProcessEnginePlugin#preInit(Lorg/camunda/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;)V override
+org.camunda.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration
+org.camunda.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration#<init>()V
+org.camunda.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration#init()V
+org.camunda.bpm.engine.impl.cmmn.entity.runtime.CaseExecutionEntity
+org.camunda.bpm.engine.impl.cmmn.entity.runtime.CaseExecutionEntity#<init>()V
+org.camunda.bpm.engine.impl.cmmn.entity.runtime.CaseExecutionEntity#FIELD activityId:Ljava/lang/String;
+org.camunda.bpm.engine.impl.cmmn.entity.runtime.CaseExecutionEntity#getState()I
+org.camunda.bpm.engine.impl.cmmn.entity.runtime.CaseExecutionEntity#toString()Ljava/lang/String; override
+org.camunda.bpm.engine.impl.cmmn.execution.CaseExecutionState
+org.camunda.bpm.engine.impl.cmmn.execution.CaseExecutionState#FIELD ACTIVE:Lorg/camunda/bpm/engine/impl/cmmn/execution/CaseExecutionState;
+org.camunda.bpm.engine.impl.cmmn.execution.CaseExecutionState#FIELD AVAILABLE:Lorg/camunda/bpm/engine/impl/cmmn/execution/CaseExecutionState;
+org.camunda.bpm.engine.impl.cmmn.execution.CaseExecutionState#FIELD CASE_EXECUTION_STATES:Ljava/util/Map;
+org.camunda.bpm.engine.impl.cmmn.execution.CaseExecutionState#FIELD CLOSED:Lorg/camunda/bpm/engine/impl/cmmn/execution/CaseExecutionState;
+org.camunda.bpm.engine.impl.cmmn.execution.CaseExecutionState#FIELD COMPLETED:Lorg/camunda/bpm/engine/impl/cmmn/execution/CaseExecutionState;
+org.camunda.bpm.engine.impl.cmmn.execution.CaseExecutionState#FIELD DISABLED:Lorg/camunda/bpm/engine/impl/cmmn/execution/CaseExecutionState;
+org.camunda.bpm.engine.impl.cmmn.execution.CaseExecutionState#FIELD ENABLED:Lorg/camunda/bpm/engine/impl/cmmn/execution/CaseExecutionState;
+org.camunda.bpm.engine.impl.cmmn.execution.CaseExecutionState#FIELD FAILED:Lorg/camunda/bpm/engine/impl/cmmn/execution/CaseExecutionState;
+org.camunda.bpm.engine.impl.cmmn.execution.CaseExecutionState#FIELD SUSPENDED:Lorg/camunda/bpm/engine/impl/cmmn/execution/CaseExecutionState;
+org.camunda.bpm.engine.impl.cmmn.execution.CaseExecutionState#FIELD TERMINATED:Lorg/camunda/bpm/engine/impl/cmmn/execution/CaseExecutionState;
+org.camunda.bpm.engine.impl.cmmn.execution.CaseExecutionState#getStateCode()I
+org.camunda.bpm.engine.impl.cmmn.execution.CmmnActivityExecution#disable()V override
+org.camunda.bpm.engine.impl.cmmn.execution.CmmnActivityExecution#enable()V override
+org.camunda.bpm.engine.impl.cmmn.execution.CmmnActivityExecution#reenable()V override
+org.camunda.bpm.engine.impl.cmmn.execution.CmmnExecution
+org.camunda.bpm.engine.impl.cmmn.execution.CmmnExecution#FIELD currentState:I
+org.camunda.bpm.engine.impl.cmmn.execution.CmmnExecution#disable()V override
+org.camunda.bpm.engine.impl.cmmn.execution.CmmnExecution#enable()V override
+org.camunda.bpm.engine.impl.cmmn.execution.CmmnExecution#getCurrentState()Lorg/camunda/bpm/engine/impl/cmmn/execution/CaseExecutionState;
+org.camunda.bpm.engine.impl.cmmn.execution.CmmnExecution#reenable()V override
+org.camunda.bpm.engine.impl.cmmn.execution.CmmnExecution#toString()Ljava/lang/String; override
+org.camunda.bpm.engine.impl.context.BpmnExecutionContext
+org.camunda.bpm.engine.impl.context.BpmnExecutionContext#getExecution()Lorg/camunda/bpm/engine/impl/core/instance/CoreExecution;
+org.camunda.bpm.engine.impl.context.Context
+org.camunda.bpm.engine.impl.context.Context#getBpmnExecutionContext()Lorg/camunda/bpm/engine/impl/context/BpmnExecutionContext;
+org.camunda.bpm.engine.impl.context.Context#getCommandContext()Lorg/camunda/bpm/engine/impl/interceptor/CommandContext;
+org.camunda.bpm.engine.impl.context.Context#getProcessEngineConfiguration()Lorg/camunda/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.camunda.bpm.engine.impl.core.delegate.CoreActivityBehavior#execute(Lorg/camunda/bpm/engine/delegate/BaseDelegateExecution;)V override
+org.camunda.bpm.engine.impl.core.instance.CoreExecution
+org.camunda.bpm.engine.impl.core.instance.CoreExecution#FIELD id:Ljava/lang/String;
+org.camunda.bpm.engine.impl.core.model.BaseCallableElement
+org.camunda.bpm.engine.impl.core.model.BaseCallableElement$CallableElementBinding
+org.camunda.bpm.engine.impl.core.model.BaseCallableElement$CallableElementBinding#FIELD LATEST:Lorg/camunda/bpm/engine/impl/core/model/BaseCallableElement$CallableElementBinding;
+org.camunda.bpm.engine.impl.core.model.CallableElement
+org.camunda.bpm.engine.impl.core.model.CallableElement#getBinding()Lorg/camunda/bpm/engine/impl/core/model/BaseCallableElement$CallableElementBinding;
+org.camunda.bpm.engine.impl.core.model.CallableElement#getBusinessKey(Lorg/camunda/bpm/engine/delegate/VariableScope;)Ljava/lang/String;
+org.camunda.bpm.engine.impl.core.model.CallableElement#getDefinitionKey(Lorg/camunda/bpm/engine/delegate/VariableScope;)Ljava/lang/String;
+org.camunda.bpm.engine.impl.core.model.CallableElement#getInputVariables(Lorg/camunda/bpm/engine/delegate/VariableScope;)Lorg/camunda/bpm/engine/variable/VariableMap;
+org.camunda.bpm.engine.impl.core.model.CallableElement#getInputs()Ljava/util/List;
+org.camunda.bpm.engine.impl.core.model.CallableElement#getOutputVariables(Lorg/camunda/bpm/engine/delegate/VariableScope;)Lorg/camunda/bpm/engine/variable/VariableMap;
+org.camunda.bpm.engine.impl.core.model.CallableElement#getOutputVariablesLocal(Lorg/camunda/bpm/engine/delegate/VariableScope;)Lorg/camunda/bpm/engine/variable/VariableMap;
+org.camunda.bpm.engine.impl.core.model.CallableElement#getOutputs()Ljava/util/List;
+org.camunda.bpm.engine.impl.core.model.CallableElement#getOutputsLocal()Ljava/util/List;
+org.camunda.bpm.engine.impl.core.model.CallableElement#getVersion(Lorg/camunda/bpm/engine/delegate/VariableScope;)Ljava/lang/Integer;
+org.camunda.bpm.engine.impl.core.model.CallableElement#getVersionTag(Lorg/camunda/bpm/engine/delegate/VariableScope;)Ljava/lang/String;
+org.camunda.bpm.engine.impl.core.model.PropertyKey
+org.camunda.bpm.engine.impl.core.model.PropertyKey#getName()Ljava/lang/String;
+org.camunda.bpm.engine.impl.core.variable.CoreVariableInstance
+org.camunda.bpm.engine.impl.core.variable.scope.AbstractVariableScope
+org.camunda.bpm.engine.impl.core.variable.scope.AbstractVariableScope#<init>()V
+org.camunda.bpm.engine.impl.core.variable.scope.AbstractVariableScope#getParentVariableScope()Lorg/camunda/bpm/engine/impl/core/variable/scope/AbstractVariableScope; override
+org.camunda.bpm.engine.impl.core.variable.scope.AbstractVariableScope#getVariableInstanceFactory()Lorg/camunda/bpm/engine/impl/core/variable/scope/VariableInstanceFactory; override
+org.camunda.bpm.engine.impl.core.variable.scope.AbstractVariableScope#getVariableInstanceLifecycleListeners()Ljava/util/List; override
+org.camunda.bpm.engine.impl.core.variable.scope.AbstractVariableScope#getVariableScopeKey()Ljava/lang/String; override
+org.camunda.bpm.engine.impl.core.variable.scope.AbstractVariableScope#getVariableStore()Lorg/camunda/bpm/engine/impl/core/variable/scope/VariableStore; override
+org.camunda.bpm.engine.impl.core.variable.scope.AbstractVariableScope#setVariable(Ljava/lang/String;Ljava/lang/Object;)V
+org.camunda.bpm.engine.impl.core.variable.scope.AbstractVariableScope#setVariableLocal(Ljava/lang/String;Ljava/lang/Object;)V
+org.camunda.bpm.engine.impl.core.variable.scope.AbstractVariableScope#setVariables(Ljava/util/Map;)V
+org.camunda.bpm.engine.impl.core.variable.scope.AbstractVariableScope#setVariablesLocal(Ljava/util/Map;)V
+org.camunda.bpm.engine.impl.core.variable.scope.SimpleVariableInstance
+org.camunda.bpm.engine.impl.core.variable.scope.SimpleVariableInstance#<init>(Ljava/lang/String;Lorg/camunda/bpm/engine/variable/value/TypedValue;)V
+org.camunda.bpm.engine.impl.core.variable.scope.VariableInstanceFactory
+org.camunda.bpm.engine.impl.core.variable.scope.VariableInstanceLifecycleListener
+org.camunda.bpm.engine.impl.core.variable.scope.VariableStore
+org.camunda.bpm.engine.impl.core.variable.scope.VariableStore#<init>()V
+org.camunda.bpm.engine.impl.db.DbEntity
+org.camunda.bpm.engine.impl.db.ListQueryParameterObject
+org.camunda.bpm.engine.impl.db.ListQueryParameterObject#getFirstResult()I
+org.camunda.bpm.engine.impl.db.ListQueryParameterObject#getMaxResults()I
+org.camunda.bpm.engine.impl.db.ListQueryParameterObject#getOrderingProperties()Ljava/util/List;
+org.camunda.bpm.engine.impl.db.entitymanager.DbEntityManager
+org.camunda.bpm.engine.impl.db.entitymanager.DbEntityManager#selectById(Ljava/lang/Class;Ljava/lang/String;)Lorg/camunda/bpm/engine/impl/db/DbEntity;
+org.camunda.bpm.engine.impl.db.sql.DbSqlSessionFactory
+org.camunda.bpm.engine.impl.db.sql.DbSqlSessionFactory#FIELD databaseSpecificBitAnd2:Ljava/util/Map;
+org.camunda.bpm.engine.impl.db.sql.DbSqlSessionFactory#FIELD databaseSpecificBitAnd3:Ljava/util/Map;
+org.camunda.bpm.engine.impl.db.sql.DbSqlSessionFactory#FIELD databaseSpecificFalseConstant:Ljava/util/Map;
+org.camunda.bpm.engine.impl.db.sql.DbSqlSessionFactory#FIELD databaseSpecificTrueConstant:Ljava/util/Map;
+org.camunda.bpm.engine.impl.el.ExpressionManager
+org.camunda.bpm.engine.impl.event.CompensationEventHandler
+org.camunda.bpm.engine.impl.event.CompensationEventHandler#<init>()V
+org.camunda.bpm.engine.impl.event.CompensationEventHandler#handleEvent(Lorg/camunda/bpm/engine/impl/persistence/entity/EventSubscriptionEntity;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/String;Lorg/camunda/bpm/engine/impl/interceptor/CommandContext;)V
+org.camunda.bpm.engine.impl.event.EventHandler
+org.camunda.bpm.engine.impl.event.EventType
+org.camunda.bpm.engine.impl.event.EventType#FIELD CONDITONAL:Lorg/camunda/bpm/engine/impl/event/EventType;
+org.camunda.bpm.engine.impl.event.EventType#FIELD MESSAGE:Lorg/camunda/bpm/engine/impl/event/EventType;
+org.camunda.bpm.engine.impl.event.EventType#FIELD SIGNAL:Lorg/camunda/bpm/engine/impl/event/EventType;
+org.camunda.bpm.engine.impl.event.EventType#name()Ljava/lang/String;
+org.camunda.bpm.engine.impl.history.HistoryLevel
+org.camunda.bpm.engine.impl.history.HistoryLevel#FIELD HISTORY_LEVEL_FULL:Lorg/camunda/bpm/engine/impl/history/HistoryLevel;
+org.camunda.bpm.engine.impl.identity.IdentityProviderException
+org.camunda.bpm.engine.impl.identity.IdentityProviderException#<init>(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.identity.IdentityProviderException#<init>(Ljava/lang/String;Ljava/lang/Throwable;)V
+org.camunda.bpm.engine.impl.identity.ReadOnlyIdentityProvider
+org.camunda.bpm.engine.impl.identity.ReadOnlyIdentityProvider#checkPassword(Ljava/lang/String;Ljava/lang/String;)Z override
+org.camunda.bpm.engine.impl.identity.ReadOnlyIdentityProvider#createGroupQuery()Lorg/camunda/bpm/engine/identity/GroupQuery; override
+org.camunda.bpm.engine.impl.identity.ReadOnlyIdentityProvider#createGroupQuery(Lorg/camunda/bpm/engine/impl/interceptor/CommandContext;)Lorg/camunda/bpm/engine/identity/GroupQuery; override
+org.camunda.bpm.engine.impl.identity.ReadOnlyIdentityProvider#createNativeUserQuery()Lorg/camunda/bpm/engine/identity/NativeUserQuery; override
+org.camunda.bpm.engine.impl.identity.ReadOnlyIdentityProvider#createTenantQuery()Lorg/camunda/bpm/engine/identity/TenantQuery; override
+org.camunda.bpm.engine.impl.identity.ReadOnlyIdentityProvider#createTenantQuery(Lorg/camunda/bpm/engine/impl/interceptor/CommandContext;)Lorg/camunda/bpm/engine/identity/TenantQuery; override
+org.camunda.bpm.engine.impl.identity.ReadOnlyIdentityProvider#createUserQuery()Lorg/camunda/bpm/engine/identity/UserQuery; override
+org.camunda.bpm.engine.impl.identity.ReadOnlyIdentityProvider#createUserQuery(Lorg/camunda/bpm/engine/impl/interceptor/CommandContext;)Lorg/camunda/bpm/engine/identity/UserQuery; override
+org.camunda.bpm.engine.impl.identity.ReadOnlyIdentityProvider#findGroupById(Ljava/lang/String;)Lorg/camunda/bpm/engine/identity/Group; override
+org.camunda.bpm.engine.impl.identity.ReadOnlyIdentityProvider#findTenantById(Ljava/lang/String;)Lorg/camunda/bpm/engine/identity/Tenant; override
+org.camunda.bpm.engine.impl.identity.ReadOnlyIdentityProvider#findUserById(Ljava/lang/String;)Lorg/camunda/bpm/engine/identity/User; override
+org.camunda.bpm.engine.impl.interceptor.Command
+org.camunda.bpm.engine.impl.interceptor.CommandContext
+org.camunda.bpm.engine.impl.interceptor.CommandContext#getAuthenticatedUserId()Ljava/lang/String;
+org.camunda.bpm.engine.impl.interceptor.CommandContext#getAuthorizationManager()Lorg/camunda/bpm/engine/impl/persistence/entity/AuthorizationManager;
+org.camunda.bpm.engine.impl.interceptor.CommandContext#getBatchManager()Lorg/camunda/bpm/engine/impl/persistence/entity/BatchManager;
+org.camunda.bpm.engine.impl.interceptor.CommandContext#getByteArrayManager()Lorg/camunda/bpm/engine/impl/persistence/entity/ByteArrayManager;
+org.camunda.bpm.engine.impl.interceptor.CommandContext#getDbEntityManager()Lorg/camunda/bpm/engine/impl/db/entitymanager/DbEntityManager;
+org.camunda.bpm.engine.impl.interceptor.CommandContext#getJobManager()Lorg/camunda/bpm/engine/impl/persistence/entity/JobManager;
+org.camunda.bpm.engine.impl.interceptor.CommandContext#getReadOnlyIdentityProvider()Lorg/camunda/bpm/engine/impl/identity/ReadOnlyIdentityProvider;
+org.camunda.bpm.engine.impl.interceptor.CommandExecutor
+org.camunda.bpm.engine.impl.interceptor.CommandExecutor#execute(Lorg/camunda/bpm/engine/impl/interceptor/Command;)Ljava/lang/Object;
+org.camunda.bpm.engine.impl.interceptor.Session
+org.camunda.bpm.engine.impl.interceptor.Session#close()V override
+org.camunda.bpm.engine.impl.interceptor.Session#flush()V override
+org.camunda.bpm.engine.impl.interceptor.SessionFactory
+org.camunda.bpm.engine.impl.interceptor.SessionFactory#getSessionType()Ljava/lang/Class; override
+org.camunda.bpm.engine.impl.interceptor.SessionFactory#openSession()Lorg/camunda/bpm/engine/impl/interceptor/Session; override
+org.camunda.bpm.engine.impl.jobexecutor.JobDeclaration
+org.camunda.bpm.engine.impl.jobexecutor.JobDeclaration#createJobInstance(Ljava/lang/Object;)Lorg/camunda/bpm/engine/impl/persistence/entity/JobEntity;
+org.camunda.bpm.engine.impl.jobexecutor.JobHandler
+org.camunda.bpm.engine.impl.jobexecutor.JobHandler#execute(Lorg/camunda/bpm/engine/impl/jobexecutor/JobHandlerConfiguration;Lorg/camunda/bpm/engine/impl/persistence/entity/ExecutionEntity;Lorg/camunda/bpm/engine/impl/interceptor/CommandContext;Ljava/lang/String;)V override
+org.camunda.bpm.engine.impl.jobexecutor.JobHandler#getType()Ljava/lang/String;
+org.camunda.bpm.engine.impl.jobexecutor.JobHandler#newConfiguration(Ljava/lang/String;)Lorg/camunda/bpm/engine/impl/jobexecutor/JobHandlerConfiguration; override
+org.camunda.bpm.engine.impl.jobexecutor.JobHandler#onDelete(Lorg/camunda/bpm/engine/impl/jobexecutor/JobHandlerConfiguration;Lorg/camunda/bpm/engine/impl/persistence/entity/JobEntity;)V override
+org.camunda.bpm.engine.impl.jobexecutor.JobHandlerConfiguration
+org.camunda.bpm.engine.impl.persistence.deploy.cache.DeploymentCache
+org.camunda.bpm.engine.impl.persistence.deploy.cache.DeploymentCache#findDeployedProcessDefinitionByDeploymentAndKey(Ljava/lang/String;Ljava/lang/String;)Lorg/camunda/bpm/engine/impl/persistence/entity/ProcessDefinitionEntity;
+org.camunda.bpm.engine.impl.persistence.entity.AuthorizationEntity
+org.camunda.bpm.engine.impl.persistence.entity.AuthorizationEntity#<init>(I)V
+org.camunda.bpm.engine.impl.persistence.entity.AuthorizationEntity#addPermission(Lorg/camunda/bpm/engine/authorization/Permission;)V
+org.camunda.bpm.engine.impl.persistence.entity.AuthorizationEntity#setGroupId(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.persistence.entity.AuthorizationEntity#setResource(Lorg/camunda/bpm/engine/authorization/Resource;)V
+org.camunda.bpm.engine.impl.persistence.entity.AuthorizationEntity#setResourceId(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.persistence.entity.AuthorizationEntity#setUserId(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.persistence.entity.AuthorizationManager
+org.camunda.bpm.engine.impl.persistence.entity.AuthorizationManager#isAuthorized(Lorg/camunda/bpm/engine/authorization/Permission;Lorg/camunda/bpm/engine/authorization/Resource;Ljava/lang/String;)Z
+org.camunda.bpm.engine.impl.persistence.entity.BatchManager
+org.camunda.bpm.engine.impl.persistence.entity.BatchManager#insert(Lorg/camunda/bpm/engine/impl/db/DbEntity;)V
+org.camunda.bpm.engine.impl.persistence.entity.ByteArrayEntity
+org.camunda.bpm.engine.impl.persistence.entity.ByteArrayEntity#<init>()V
+org.camunda.bpm.engine.impl.persistence.entity.ByteArrayEntity#getBytes()[B
+org.camunda.bpm.engine.impl.persistence.entity.ByteArrayEntity#setBytes([B)V
+org.camunda.bpm.engine.impl.persistence.entity.ByteArrayManager
+org.camunda.bpm.engine.impl.persistence.entity.ByteArrayManager#deleteByteArrayById(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.persistence.entity.ByteArrayManager#insert(Lorg/camunda/bpm/engine/impl/db/DbEntity;)V
+org.camunda.bpm.engine.impl.persistence.entity.EventSubscriptionEntity
+org.camunda.bpm.engine.impl.persistence.entity.EventSubscriptionEntity#getActivity()Lorg/camunda/bpm/engine/impl/pvm/process/ActivityImpl;
+org.camunda.bpm.engine.impl.persistence.entity.ExecutionEntity
+org.camunda.bpm.engine.impl.persistence.entity.ExecutionEntity#<init>()V
+org.camunda.bpm.engine.impl.persistence.entity.ExecutionEntity#getProcessEngineServices()Lorg/camunda/bpm/engine/ProcessEngineServices;
+org.camunda.bpm.engine.impl.persistence.entity.ExecutionEntity#setBusinessKey(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.persistence.entity.ExecutionEntity#setId(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.persistence.entity.ExecutionEntity#setProcessDefinitionId(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.persistence.entity.ExecutionEntity#setProcessDefinitionKey(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.persistence.entity.ExecutionEntity#setProcessInstanceId(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.persistence.entity.ExecutionEntity#setRootProcessInstanceId(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.persistence.entity.ExecutionEntity#setTenantId(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.persistence.entity.ExternalTaskEntity
+org.camunda.bpm.engine.impl.persistence.entity.ExternalTaskEntity#<init>()V
+org.camunda.bpm.engine.impl.persistence.entity.ExternalTaskEntity#setActivityId(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.persistence.entity.ExternalTaskEntity#setActivityInstanceId(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.persistence.entity.ExternalTaskEntity#setBusinessKey(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.persistence.entity.ExternalTaskEntity#setCreateTime(Ljava/util/Date;)V
+org.camunda.bpm.engine.impl.persistence.entity.ExternalTaskEntity#setErrorMessage(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.persistence.entity.ExternalTaskEntity#setExecutionId(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.persistence.entity.ExternalTaskEntity#setExtensionProperties(Ljava/util/Map;)V
+org.camunda.bpm.engine.impl.persistence.entity.ExternalTaskEntity#setId(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.persistence.entity.ExternalTaskEntity#setLockExpirationTime(Ljava/util/Date;)V
+org.camunda.bpm.engine.impl.persistence.entity.ExternalTaskEntity#setPriority(J)V
+org.camunda.bpm.engine.impl.persistence.entity.ExternalTaskEntity#setProcessDefinitionId(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.persistence.entity.ExternalTaskEntity#setProcessDefinitionKey(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.persistence.entity.ExternalTaskEntity#setProcessDefinitionVersionTag(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.persistence.entity.ExternalTaskEntity#setProcessInstanceId(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.persistence.entity.ExternalTaskEntity#setRetries(Ljava/lang/Integer;)V
+org.camunda.bpm.engine.impl.persistence.entity.ExternalTaskEntity#setTenantId(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.persistence.entity.ExternalTaskEntity#setTopicName(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.persistence.entity.ExternalTaskEntity#setWorkerId(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.persistence.entity.GroupEntity
+org.camunda.bpm.engine.impl.persistence.entity.GroupEntity#<init>()V
+org.camunda.bpm.engine.impl.persistence.entity.GroupEntity#setId(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.persistence.entity.GroupEntity#setName(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.persistence.entity.GroupEntity#setType(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.persistence.entity.HistoricCaseActivityInstanceEntity
+org.camunda.bpm.engine.impl.persistence.entity.HistoricCaseActivityInstanceEntity#getCaseActivityInstanceState()I
+org.camunda.bpm.engine.impl.persistence.entity.HistoricCaseInstanceEntity
+org.camunda.bpm.engine.impl.persistence.entity.HistoricCaseInstanceEntity#getState()I
+org.camunda.bpm.engine.impl.persistence.entity.JobDefinitionEntity
+org.camunda.bpm.engine.impl.persistence.entity.JobDefinitionEntity#setJobPriority(Ljava/lang/Long;)V
+org.camunda.bpm.engine.impl.persistence.entity.JobEntity
+org.camunda.bpm.engine.impl.persistence.entity.JobEntity#delete()V
+org.camunda.bpm.engine.impl.persistence.entity.JobEntity#setExclusive(Z)V
+org.camunda.bpm.engine.impl.persistence.entity.JobManager
+org.camunda.bpm.engine.impl.persistence.entity.JobManager#findJobsByJobDefinitionId(Ljava/lang/String;)Ljava/util/List;
+org.camunda.bpm.engine.impl.persistence.entity.JobManager#insertAndHintJobExecutor(Lorg/camunda/bpm/engine/impl/persistence/entity/JobEntity;)V
+org.camunda.bpm.engine.impl.persistence.entity.MessageEntity
+org.camunda.bpm.engine.impl.persistence.entity.ProcessDefinitionEntity
+org.camunda.bpm.engine.impl.persistence.entity.ProcessDefinitionEntity#getActivities()Ljava/util/List;
+org.camunda.bpm.engine.impl.persistence.entity.ProcessDefinitionEntity#getKey()Ljava/lang/String;
+org.camunda.bpm.engine.impl.persistence.entity.UserEntity
+org.camunda.bpm.engine.impl.persistence.entity.UserEntity#<init>()V
+org.camunda.bpm.engine.impl.persistence.entity.UserEntity#getFirstName()Ljava/lang/String;
+org.camunda.bpm.engine.impl.persistence.entity.UserEntity#getId()Ljava/lang/String;
+org.camunda.bpm.engine.impl.persistence.entity.UserEntity#getLastName()Ljava/lang/String;
+org.camunda.bpm.engine.impl.persistence.entity.UserEntity#setEmail(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.persistence.entity.UserEntity#setFirstName(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.persistence.entity.UserEntity#setId(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.persistence.entity.UserEntity#setLastName(Ljava/lang/String;)V
+org.camunda.bpm.engine.impl.pvm.PvmProcessDefinition
+org.camunda.bpm.engine.impl.pvm.PvmProcessInstance
+org.camunda.bpm.engine.impl.pvm.PvmProcessInstance#start(Ljava/util/Map;)V
+org.camunda.bpm.engine.impl.pvm.delegate.ActivityBehavior
+org.camunda.bpm.engine.impl.pvm.delegate.ActivityBehavior#execute(Lorg/camunda/bpm/engine/delegate/BaseDelegateExecution;)V override
+org.camunda.bpm.engine.impl.pvm.delegate.ActivityBehavior#execute(Lorg/camunda/bpm/engine/impl/pvm/delegate/ActivityExecution;)V override
+org.camunda.bpm.engine.impl.pvm.delegate.ActivityExecution
+org.camunda.bpm.engine.impl.pvm.delegate.ActivityExecution#createExecution()Lorg/camunda/bpm/engine/impl/pvm/delegate/ActivityExecution;
+org.camunda.bpm.engine.impl.pvm.delegate.ActivityExecution#createSubProcessInstance(Lorg/camunda/bpm/engine/impl/pvm/PvmProcessDefinition;Ljava/lang/String;)Lorg/camunda/bpm/engine/impl/pvm/PvmProcessInstance;
+org.camunda.bpm.engine.impl.pvm.delegate.ActivityExecution#getCurrentActivityId()Ljava/lang/String;
+org.camunda.bpm.engine.impl.pvm.delegate.ActivityExecution#remove()V
+org.camunda.bpm.engine.impl.pvm.delegate.ActivityExecution#setVariables(Ljava/util/Map;)V
+org.camunda.bpm.engine.impl.pvm.delegate.ActivityExecution#setVariablesLocal(Ljava/util/Map;)V
+org.camunda.bpm.engine.impl.pvm.delegate.SubProcessActivityBehavior#passOutputVariables(Lorg/camunda/bpm/engine/impl/pvm/delegate/ActivityExecution;Lorg/camunda/bpm/engine/delegate/VariableScope;)V override
+org.camunda.bpm.engine.impl.pvm.process.ActivityImpl
+org.camunda.bpm.engine.impl.pvm.process.ActivityImpl#addListener(Ljava/lang/String;Lorg/camunda/bpm/engine/delegate/DelegateListener;)V
+org.camunda.bpm.engine.impl.pvm.process.ActivityImpl#getActivities()Ljava/util/List;
+org.camunda.bpm.engine.impl.pvm.process.ActivityImpl#getActivityBehavior()Lorg/camunda/bpm/engine/impl/pvm/delegate/ActivityBehavior;
+org.camunda.bpm.engine.impl.pvm.process.ActivityImpl#getActivityId()Ljava/lang/String;
+org.camunda.bpm.engine.impl.pvm.process.ActivityImpl#getId()Ljava/lang/String;
+org.camunda.bpm.engine.impl.pvm.process.ActivityImpl#getProcessDefinition()Lorg/camunda/bpm/engine/impl/pvm/process/ProcessDefinitionImpl;
+org.camunda.bpm.engine.impl.pvm.process.ActivityImpl#getProperty(Ljava/lang/String;)Ljava/lang/Object;
+org.camunda.bpm.engine.impl.pvm.process.ActivityImpl#setActivityBehavior(Lorg/camunda/bpm/engine/impl/pvm/delegate/ActivityBehavior;)V
+org.camunda.bpm.engine.impl.pvm.process.ActivityImpl#setAsyncAfter(Z)V
+org.camunda.bpm.engine.impl.pvm.process.ActivityImpl#setAsyncBefore(Z)V
+org.camunda.bpm.engine.impl.pvm.process.ProcessDefinitionImpl
+org.camunda.bpm.engine.impl.pvm.process.ScopeImpl
+org.camunda.bpm.engine.impl.pvm.process.ScopeImpl#getId()Ljava/lang/String;
+org.camunda.bpm.engine.impl.pvm.process.ScopeImpl#isSubProcessScope()Z
+org.camunda.bpm.engine.impl.pvm.process.TransitionImpl
+org.camunda.bpm.engine.impl.pvm.process.TransitionImpl#addListener(Ljava/lang/String;Lorg/camunda/bpm/engine/delegate/DelegateListener;)V
+org.camunda.bpm.engine.impl.util.CallableElementUtil
+org.camunda.bpm.engine.impl.util.CallableElementUtil#getDeploymentCache()Lorg/camunda/bpm/engine/impl/persistence/deploy/cache/DeploymentCache;
+org.camunda.bpm.engine.impl.util.ClockUtil
+org.camunda.bpm.engine.impl.util.ClockUtil#getCurrentTime()Ljava/util/Date;
+org.camunda.bpm.engine.impl.util.StringUtil
+org.camunda.bpm.engine.impl.util.StringUtil#toByteArray(Ljava/lang/String;)[B
+org.camunda.bpm.engine.impl.util.xml.Element
+org.camunda.bpm.engine.impl.util.xml.Element#attribute(Ljava/lang/String;)Ljava/lang/String;
+org.camunda.bpm.engine.impl.util.xml.Element#elements()Ljava/util/List;
+org.camunda.bpm.engine.impl.util.xml.Element#getTagName()Ljava/lang/String;
+org.camunda.bpm.engine.impl.util.xml.Element#getText()Ljava/lang/String;
+org.camunda.bpm.engine.management.ActivityStatistics
+org.camunda.bpm.engine.management.ActivityStatisticsQuery
+org.camunda.bpm.engine.management.DeploymentStatistics
+org.camunda.bpm.engine.management.DeploymentStatisticsQuery
+org.camunda.bpm.engine.management.JobDefinition
+org.camunda.bpm.engine.management.JobDefinitionQuery
+org.camunda.bpm.engine.management.ProcessDefinitionStatistics
+org.camunda.bpm.engine.management.ProcessDefinitionStatisticsQuery
+org.camunda.bpm.engine.migration.MigrationInstructionsBuilder
+org.camunda.bpm.engine.migration.MigrationInstructionsBuilder#setVariables(Ljava/util/Map;)Lorg/camunda/bpm/engine/migration/MigrationPlanBuilder;
+org.camunda.bpm.engine.migration.MigrationPlan
+org.camunda.bpm.engine.migration.MigrationPlanBuilder
+org.camunda.bpm.engine.migration.MigrationPlanBuilder#build()Lorg/camunda/bpm/engine/migration/MigrationPlan;
+org.camunda.bpm.engine.migration.MigrationPlanBuilder#mapEqualActivities()Lorg/camunda/bpm/engine/migration/MigrationInstructionsBuilder;
+org.camunda.bpm.engine.migration.MigrationPlanExecutionBuilder
+org.camunda.bpm.engine.migration.MigrationPlanExecutionBuilder#execute()V
+org.camunda.bpm.engine.migration.MigrationPlanExecutionBuilder#processInstanceIds([Ljava/lang/String;)Lorg/camunda/bpm/engine/migration/MigrationPlanExecutionBuilder;
+org.camunda.bpm.engine.query.Query
+org.camunda.bpm.engine.query.Query#count()J
+org.camunda.bpm.engine.query.Query#list()Ljava/util/List;
+org.camunda.bpm.engine.query.Query#listPage(II)Ljava/util/List;
+org.camunda.bpm.engine.query.Query#singleResult()Ljava/lang/Object;
+org.camunda.bpm.engine.query.QueryProperty
+org.camunda.bpm.engine.repository.CaseDefinition
+org.camunda.bpm.engine.repository.CaseDefinition#getDeploymentId()Ljava/lang/String;
+org.camunda.bpm.engine.repository.CaseDefinition#getId()Ljava/lang/String;
+org.camunda.bpm.engine.repository.CaseDefinition#getName()Ljava/lang/String;
+org.camunda.bpm.engine.repository.CaseDefinition#getResourceName()Ljava/lang/String;
+org.camunda.bpm.engine.repository.CaseDefinitionQuery
+org.camunda.bpm.engine.repository.CaseDefinitionQuery#singleResult()Ljava/lang/Object;
+org.camunda.bpm.engine.repository.DecisionDefinition
+org.camunda.bpm.engine.repository.DecisionDefinitionQuery
+org.camunda.bpm.engine.repository.Deployment
+org.camunda.bpm.engine.repository.DeploymentBuilder
+org.camunda.bpm.engine.repository.DeploymentBuilder#addClasspathResource(Ljava/lang/String;)Lorg/camunda/bpm/engine/repository/DeploymentBuilder;
+org.camunda.bpm.engine.repository.DeploymentBuilder#addInputStream(Ljava/lang/String;Ljava/io/InputStream;)Lorg/camunda/bpm/engine/repository/DeploymentBuilder;
+org.camunda.bpm.engine.repository.DeploymentBuilder#addModelInstance(Ljava/lang/String;Lorg/camunda/bpm/model/bpmn/BpmnModelInstance;)Lorg/camunda/bpm/engine/repository/DeploymentBuilder;
+org.camunda.bpm.engine.repository.DeploymentBuilder#deploy()Lorg/camunda/bpm/engine/repository/Deployment;
+org.camunda.bpm.engine.repository.DeploymentBuilder#deployWithResult()Lorg/camunda/bpm/engine/repository/DeploymentWithDefinitions;
+org.camunda.bpm.engine.repository.DeploymentBuilder#enableDuplicateFiltering(Z)Lorg/camunda/bpm/engine/repository/DeploymentBuilder;
+org.camunda.bpm.engine.repository.DeploymentBuilder#name(Ljava/lang/String;)Lorg/camunda/bpm/engine/repository/DeploymentBuilder;
+org.camunda.bpm.engine.repository.DeploymentBuilder#tenantId(Ljava/lang/String;)Lorg/camunda/bpm/engine/repository/DeploymentBuilder;
+org.camunda.bpm.engine.repository.DeploymentQuery
+org.camunda.bpm.engine.repository.DeploymentWithDefinitions
+org.camunda.bpm.engine.repository.DeploymentWithDefinitions#getDeployedProcessDefinitions()Ljava/util/List;
+org.camunda.bpm.engine.repository.DeploymentWithDefinitions#getId()Ljava/lang/String;
+org.camunda.bpm.engine.repository.ProcessDefinition
+org.camunda.bpm.engine.repository.ProcessDefinition#getDeploymentId()Ljava/lang/String;
+org.camunda.bpm.engine.repository.ProcessDefinition#getDescription()Ljava/lang/String;
+org.camunda.bpm.engine.repository.ProcessDefinition#getDescription()Ljava/lang/String; override
+org.camunda.bpm.engine.repository.ProcessDefinition#getId()Ljava/lang/String;
+org.camunda.bpm.engine.repository.ProcessDefinition#getKey()Ljava/lang/String;
+org.camunda.bpm.engine.repository.ProcessDefinition#getName()Ljava/lang/String;
+org.camunda.bpm.engine.repository.ProcessDefinition#getVersionTag()Ljava/lang/String;
+org.camunda.bpm.engine.repository.ProcessDefinition#getVersionTag()Ljava/lang/String; override
+org.camunda.bpm.engine.repository.ProcessDefinition#hasStartFormKey()Z override
+org.camunda.bpm.engine.repository.ProcessDefinition#isStartableInTasklist()Z override
+org.camunda.bpm.engine.repository.ProcessDefinition#isSuspended()Z override
+org.camunda.bpm.engine.repository.ProcessDefinitionQuery
+org.camunda.bpm.engine.repository.ProcessDefinitionQuery#asc()Lorg/camunda/bpm/engine/query/Query;
+org.camunda.bpm.engine.repository.ProcessDefinitionQuery#deploymentId(Ljava/lang/String;)Lorg/camunda/bpm/engine/repository/ProcessDefinitionQuery;
+org.camunda.bpm.engine.repository.ProcessDefinitionQuery#latestVersion()Lorg/camunda/bpm/engine/repository/ProcessDefinitionQuery;
+org.camunda.bpm.engine.repository.ProcessDefinitionQuery#list()Ljava/util/List;
+org.camunda.bpm.engine.repository.ProcessDefinitionQuery#orderByProcessDefinitionVersion()Lorg/camunda/bpm/engine/repository/ProcessDefinitionQuery;
+org.camunda.bpm.engine.repository.ProcessDefinitionQuery#processDefinitionId(Ljava/lang/String;)Lorg/camunda/bpm/engine/repository/ProcessDefinitionQuery;
+org.camunda.bpm.engine.repository.ProcessDefinitionQuery#processDefinitionKey(Ljava/lang/String;)Lorg/camunda/bpm/engine/repository/ProcessDefinitionQuery;
+org.camunda.bpm.engine.repository.ProcessDefinitionQuery#singleResult()Ljava/lang/Object;
+org.camunda.bpm.engine.repository.ResourceDefinition
+org.camunda.bpm.engine.repository.ResourceDefinition#getCategory()Ljava/lang/String; override
+org.camunda.bpm.engine.repository.ResourceDefinition#getDeploymentId()Ljava/lang/String; override
+org.camunda.bpm.engine.repository.ResourceDefinition#getDiagramResourceName()Ljava/lang/String; override
+org.camunda.bpm.engine.repository.ResourceDefinition#getHistoryTimeToLive()Ljava/lang/Integer; override
+org.camunda.bpm.engine.repository.ResourceDefinition#getId()Ljava/lang/String;
+org.camunda.bpm.engine.repository.ResourceDefinition#getId()Ljava/lang/String; override
+org.camunda.bpm.engine.repository.ResourceDefinition#getKey()Ljava/lang/String; override
+org.camunda.bpm.engine.repository.ResourceDefinition#getName()Ljava/lang/String; override
+org.camunda.bpm.engine.repository.ResourceDefinition#getResourceName()Ljava/lang/String; override
+org.camunda.bpm.engine.repository.ResourceDefinition#getTenantId()Ljava/lang/String; override
+org.camunda.bpm.engine.repository.ResourceDefinition#getVersion()I override
+org.camunda.bpm.engine.rest.security.auth.AuthenticationProvider
+org.camunda.bpm.engine.rest.security.auth.AuthenticationProvider#augmentResponseByAuthenticationChallenge(Ljakarta/servlet/http/HttpServletResponse;Lorg/camunda/bpm/engine/ProcessEngine;)V
+org.camunda.bpm.engine.rest.security.auth.AuthenticationProvider#extractAuthenticatedUser(Ljakarta/servlet/http/HttpServletRequest;Lorg/camunda/bpm/engine/ProcessEngine;)Lorg/camunda/bpm/engine/rest/security/auth/AuthenticationResult;
+org.camunda.bpm.engine.rest.security.auth.AuthenticationResult
+org.camunda.bpm.engine.rest.security.auth.AuthenticationResult#<init>(Ljava/lang/String;Z)V
+org.camunda.bpm.engine.rest.security.auth.AuthenticationResult#getAuthenticatedUser()Ljava/lang/String;
+org.camunda.bpm.engine.rest.security.auth.AuthenticationResult#getGroups()Ljava/util/List;
+org.camunda.bpm.engine.rest.security.auth.AuthenticationResult#getTenants()Ljava/util/List;
+org.camunda.bpm.engine.rest.security.auth.AuthenticationResult#isAuthenticated()Z
+org.camunda.bpm.engine.rest.security.auth.AuthenticationResult#setGroups(Ljava/util/List;)V
+org.camunda.bpm.engine.rest.security.auth.AuthenticationResult#unsuccessful()Lorg/camunda/bpm/engine/rest/security/auth/AuthenticationResult;
+org.camunda.bpm.engine.rest.security.auth.impl.ContainerBasedAuthenticationProvider
+org.camunda.bpm.engine.rest.security.auth.impl.ContainerBasedAuthenticationProvider#<init>()V
+org.camunda.bpm.engine.runtime.ActivityInstance
+org.camunda.bpm.engine.runtime.ActivityInstance#getActivityId()Ljava/lang/String;
+org.camunda.bpm.engine.runtime.ActivityInstance#getActivityName()Ljava/lang/String;
+org.camunda.bpm.engine.runtime.ActivityInstance#getChildActivityInstances()[Lorg/camunda/bpm/engine/runtime/ActivityInstance;
+org.camunda.bpm.engine.runtime.ActivityInstance#getChildTransitionInstances()[Lorg/camunda/bpm/engine/runtime/TransitionInstance;
+org.camunda.bpm.engine.runtime.ActivityInstance#getId()Ljava/lang/String;
+org.camunda.bpm.engine.runtime.ActivityInstantiationBuilder
+org.camunda.bpm.engine.runtime.CaseExecution
+org.camunda.bpm.engine.runtime.CaseExecution#getActivityDescription()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.CaseExecution#getActivityId()Ljava/lang/String;
+org.camunda.bpm.engine.runtime.CaseExecution#getActivityId()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.CaseExecution#getActivityName()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.CaseExecution#getActivityType()Ljava/lang/String;
+org.camunda.bpm.engine.runtime.CaseExecution#getActivityType()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.CaseExecution#getCaseDefinitionId()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.CaseExecution#getCaseInstanceId()Ljava/lang/String;
+org.camunda.bpm.engine.runtime.CaseExecution#getCaseInstanceId()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.CaseExecution#getId()Ljava/lang/String;
+org.camunda.bpm.engine.runtime.CaseExecution#getId()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.CaseExecution#getParentId()Ljava/lang/String;
+org.camunda.bpm.engine.runtime.CaseExecution#getParentId()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.CaseExecution#getTenantId()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.CaseExecution#isActive()Z override
+org.camunda.bpm.engine.runtime.CaseExecution#isAvailable()Z override
+org.camunda.bpm.engine.runtime.CaseExecution#isDisabled()Z override
+org.camunda.bpm.engine.runtime.CaseExecution#isEnabled()Z override
+org.camunda.bpm.engine.runtime.CaseExecution#isRequired()Z override
+org.camunda.bpm.engine.runtime.CaseExecution#isTerminated()Z override
+org.camunda.bpm.engine.runtime.CaseExecutionQuery
+org.camunda.bpm.engine.runtime.CaseExecutionQuery#activityId(Ljava/lang/String;)Lorg/camunda/bpm/engine/runtime/CaseExecutionQuery;
+org.camunda.bpm.engine.runtime.CaseExecutionQuery#caseExecutionId(Ljava/lang/String;)Lorg/camunda/bpm/engine/runtime/CaseExecutionQuery;
+org.camunda.bpm.engine.runtime.CaseExecutionQuery#caseInstanceId(Ljava/lang/String;)Lorg/camunda/bpm/engine/runtime/CaseExecutionQuery;
+org.camunda.bpm.engine.runtime.CaseExecutionQuery#singleResult()Ljava/lang/Object;
+org.camunda.bpm.engine.runtime.CaseInstance
+org.camunda.bpm.engine.runtime.CaseInstance#getBusinessKey()Ljava/lang/String;
+org.camunda.bpm.engine.runtime.CaseInstance#getBusinessKey()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.CaseInstance#getId()Ljava/lang/String;
+org.camunda.bpm.engine.runtime.CaseInstance#isCompleted()Z override
+org.camunda.bpm.engine.runtime.CaseInstanceQuery
+org.camunda.bpm.engine.runtime.EventSubscription
+org.camunda.bpm.engine.runtime.EventSubscription#getEventName()Ljava/lang/String;
+org.camunda.bpm.engine.runtime.EventSubscription#getEventType()Ljava/lang/String;
+org.camunda.bpm.engine.runtime.EventSubscription#getExecutionId()Ljava/lang/String;
+org.camunda.bpm.engine.runtime.EventSubscriptionQuery
+org.camunda.bpm.engine.runtime.EventSubscriptionQuery#activityId(Ljava/lang/String;)Lorg/camunda/bpm/engine/runtime/EventSubscriptionQuery;
+org.camunda.bpm.engine.runtime.EventSubscriptionQuery#eventName(Ljava/lang/String;)Lorg/camunda/bpm/engine/runtime/EventSubscriptionQuery;
+org.camunda.bpm.engine.runtime.EventSubscriptionQuery#singleResult()Ljava/lang/Object;
+org.camunda.bpm.engine.runtime.Execution
+org.camunda.bpm.engine.runtime.Execution#getId()Ljava/lang/String;
+org.camunda.bpm.engine.runtime.Execution#getId()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.Execution#getProcessDefinitionKey()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.Execution#getProcessInstanceId()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.Execution#getTenantId()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.Execution#isEnded()Z override
+org.camunda.bpm.engine.runtime.Execution#isSuspended()Z override
+org.camunda.bpm.engine.runtime.ExecutionQuery
+org.camunda.bpm.engine.runtime.ExecutionQuery#active()Lorg/camunda/bpm/engine/runtime/ExecutionQuery;
+org.camunda.bpm.engine.runtime.ExecutionQuery#activityId(Ljava/lang/String;)Lorg/camunda/bpm/engine/runtime/ExecutionQuery;
+org.camunda.bpm.engine.runtime.ExecutionQuery#list()Ljava/util/List;
+org.camunda.bpm.engine.runtime.ExecutionQuery#messageEventSubscriptionName(Ljava/lang/String;)Lorg/camunda/bpm/engine/runtime/ExecutionQuery;
+org.camunda.bpm.engine.runtime.ExecutionQuery#processInstanceId(Ljava/lang/String;)Lorg/camunda/bpm/engine/runtime/ExecutionQuery;
+org.camunda.bpm.engine.runtime.ExecutionQuery#singleResult()Ljava/lang/Object;
+org.camunda.bpm.engine.runtime.Incident
+org.camunda.bpm.engine.runtime.Incident#getActivityId()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.Incident#getAnnotation()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.Incident#getCauseIncidentId()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.Incident#getConfiguration()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.Incident#getExecutionId()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.Incident#getFailedActivityId()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.Incident#getHistoryConfiguration()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.Incident#getId()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.Incident#getIncidentMessage()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.Incident#getIncidentTimestamp()Ljava/util/Date; override
+org.camunda.bpm.engine.runtime.Incident#getIncidentType()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.Incident#getJobDefinitionId()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.Incident#getProcessDefinitionId()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.Incident#getProcessInstanceId()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.Incident#getRootCauseIncidentId()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.Incident#getTenantId()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.IncidentQuery
+org.camunda.bpm.engine.runtime.InstantiationBuilder
+org.camunda.bpm.engine.runtime.Job
+org.camunda.bpm.engine.runtime.Job#getDeploymentId()Ljava/lang/String;
+org.camunda.bpm.engine.runtime.Job#getDuedate()Ljava/util/Date;
+org.camunda.bpm.engine.runtime.Job#getExceptionMessage()Ljava/lang/String;
+org.camunda.bpm.engine.runtime.Job#getExecutionId()Ljava/lang/String;
+org.camunda.bpm.engine.runtime.Job#getId()Ljava/lang/String;
+org.camunda.bpm.engine.runtime.Job#getProcessInstanceId()Ljava/lang/String;
+org.camunda.bpm.engine.runtime.Job#getRetries()I
+org.camunda.bpm.engine.runtime.JobQuery
+org.camunda.bpm.engine.runtime.JobQuery#activityId(Ljava/lang/String;)Lorg/camunda/bpm/engine/runtime/JobQuery;
+org.camunda.bpm.engine.runtime.JobQuery#jobId(Ljava/lang/String;)Lorg/camunda/bpm/engine/runtime/JobQuery;
+org.camunda.bpm.engine.runtime.JobQuery#list()Ljava/util/List;
+org.camunda.bpm.engine.runtime.JobQuery#processInstanceId(Ljava/lang/String;)Lorg/camunda/bpm/engine/runtime/JobQuery;
+org.camunda.bpm.engine.runtime.JobQuery#singleResult()Ljava/lang/Object;
+org.camunda.bpm.engine.runtime.MessageCorrelationBuilder
+org.camunda.bpm.engine.runtime.ProcessInstance
+org.camunda.bpm.engine.runtime.ProcessInstance#getBusinessKey()Ljava/lang/String;
+org.camunda.bpm.engine.runtime.ProcessInstance#getBusinessKey()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.ProcessInstance#getCaseInstanceId()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.ProcessInstance#getId()Ljava/lang/String;
+org.camunda.bpm.engine.runtime.ProcessInstance#getProcessDefinitionId()Ljava/lang/String;
+org.camunda.bpm.engine.runtime.ProcessInstance#getProcessDefinitionId()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.ProcessInstance#getProcessInstanceId()Ljava/lang/String;
+org.camunda.bpm.engine.runtime.ProcessInstance#getRootProcessInstanceId()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.ProcessInstance#getTenantId()Ljava/lang/String;
+org.camunda.bpm.engine.runtime.ProcessInstance#isSuspended()Z
+org.camunda.bpm.engine.runtime.ProcessInstance#isSuspended()Z override
+org.camunda.bpm.engine.runtime.ProcessInstanceQuery
+org.camunda.bpm.engine.runtime.ProcessInstanceQuery#active()Lorg/camunda/bpm/engine/runtime/ProcessInstanceQuery;
+org.camunda.bpm.engine.runtime.ProcessInstanceQuery#count()J
+org.camunda.bpm.engine.runtime.ProcessInstanceQuery#processDefinitionId(Ljava/lang/String;)Lorg/camunda/bpm/engine/runtime/ProcessInstanceQuery;
+org.camunda.bpm.engine.runtime.ProcessInstanceQuery#processDefinitionKey(Ljava/lang/String;)Lorg/camunda/bpm/engine/runtime/ProcessInstanceQuery;
+org.camunda.bpm.engine.runtime.ProcessInstanceQuery#processInstanceId(Ljava/lang/String;)Lorg/camunda/bpm/engine/runtime/ProcessInstanceQuery;
+org.camunda.bpm.engine.runtime.ProcessInstanceQuery#singleResult()Ljava/lang/Object;
+org.camunda.bpm.engine.runtime.ProcessInstanceQuery#superProcessInstanceId(Ljava/lang/String;)Lorg/camunda/bpm/engine/runtime/ProcessInstanceQuery;
+org.camunda.bpm.engine.runtime.ProcessInstanceWithVariables
+org.camunda.bpm.engine.runtime.ProcessInstanceWithVariables#getVariables()Lorg/camunda/bpm/engine/variable/VariableMap;
+org.camunda.bpm.engine.runtime.ProcessInstantiationBuilder
+org.camunda.bpm.engine.runtime.ProcessInstantiationBuilder#businessKey(Ljava/lang/String;)Lorg/camunda/bpm/engine/runtime/ProcessInstantiationBuilder;
+org.camunda.bpm.engine.runtime.ProcessInstantiationBuilder#execute()Lorg/camunda/bpm/engine/runtime/ProcessInstance;
+org.camunda.bpm.engine.runtime.ProcessInstantiationBuilder#setVariables(Ljava/util/Map;)Lorg/camunda/bpm/engine/runtime/ActivityInstantiationBuilder;
+org.camunda.bpm.engine.runtime.ProcessInstantiationBuilder#startBeforeActivity(Ljava/lang/String;)Lorg/camunda/bpm/engine/runtime/InstantiationBuilder;
+org.camunda.bpm.engine.runtime.TransitionInstance
+org.camunda.bpm.engine.runtime.TransitionInstance#getActivityId()Ljava/lang/String;
+org.camunda.bpm.engine.runtime.TransitionInstance#getId()Ljava/lang/String;
+org.camunda.bpm.engine.runtime.VariableInstance
+org.camunda.bpm.engine.runtime.VariableInstance#getActivityInstanceId()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.VariableInstance#getBatchId()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.VariableInstance#getCaseExecutionId()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.VariableInstance#getCaseInstanceId()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.VariableInstance#getErrorMessage()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.VariableInstance#getExecutionId()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.VariableInstance#getId()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.VariableInstance#getName()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.VariableInstance#getProcessDefinitionId()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.VariableInstance#getProcessInstanceId()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.VariableInstance#getTaskId()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.VariableInstance#getTenantId()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.VariableInstance#getTypeName()Ljava/lang/String; override
+org.camunda.bpm.engine.runtime.VariableInstance#getTypedValue()Lorg/camunda/bpm/engine/variable/value/TypedValue; override
+org.camunda.bpm.engine.runtime.VariableInstance#getValue()Ljava/lang/Object; override
+org.camunda.bpm.engine.runtime.VariableInstanceQuery
+org.camunda.bpm.engine.spring.SpringExpressionManager
+org.camunda.bpm.engine.spring.SpringExpressionManager#<init>(Lorg/springframework/context/ApplicationContext;Ljava/util/Map;)V
+org.camunda.bpm.engine.spring.SpringProcessEngineConfiguration
+org.camunda.bpm.engine.spring.SpringProcessEngineConfiguration#<init>()V
+org.camunda.bpm.engine.spring.SpringProcessEngineConfiguration#buildProcessEngine()Lorg/camunda/bpm/engine/ProcessEngine;
+org.camunda.bpm.engine.spring.SpringProcessEngineConfiguration#init()V
+org.camunda.bpm.engine.spring.SpringProcessEngineConfiguration#setApplicationContext(Lorg/springframework/context/ApplicationContext;)V
+org.camunda.bpm.engine.spring.SpringProcessEngineConfiguration#setDataSource(Ljavax/sql/DataSource;)Lorg/camunda/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.camunda.bpm.engine.spring.SpringProcessEngineConfiguration#setExpressionManager(Lorg/camunda/bpm/engine/impl/el/ExpressionManager;)Lorg/camunda/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.camunda.bpm.engine.spring.SpringProcessEngineConfiguration#setProcessEnginePlugins(Ljava/util/List;)V
+org.camunda.bpm.engine.spring.SpringProcessEngineConfiguration#setTransactionManager(Lorg/springframework/transaction/PlatformTransactionManager;)V
+org.camunda.bpm.engine.task.DelegationState
+org.camunda.bpm.engine.task.IdentityLink
+org.camunda.bpm.engine.task.IdentityLink#getGroupId()Ljava/lang/String;
+org.camunda.bpm.engine.task.IdentityLink#getGroupId()Ljava/lang/String; override
+org.camunda.bpm.engine.task.IdentityLink#getId()Ljava/lang/String; override
+org.camunda.bpm.engine.task.IdentityLink#getProcessDefId()Ljava/lang/String; override
+org.camunda.bpm.engine.task.IdentityLink#getTaskId()Ljava/lang/String; override
+org.camunda.bpm.engine.task.IdentityLink#getTenantId()Ljava/lang/String; override
+org.camunda.bpm.engine.task.IdentityLink#getType()Ljava/lang/String;
+org.camunda.bpm.engine.task.IdentityLink#getType()Ljava/lang/String; override
+org.camunda.bpm.engine.task.IdentityLink#getUserId()Ljava/lang/String;
+org.camunda.bpm.engine.task.IdentityLink#getUserId()Ljava/lang/String; override
+org.camunda.bpm.engine.task.IdentityLinkType
+org.camunda.bpm.engine.task.Task
+org.camunda.bpm.engine.task.Task#delegate(Ljava/lang/String;)V override
+org.camunda.bpm.engine.task.Task#getAssignee()Ljava/lang/String;
+org.camunda.bpm.engine.task.Task#getAssignee()Ljava/lang/String; override
+org.camunda.bpm.engine.task.Task#getCamundaFormRef()Lorg/camunda/bpm/engine/form/CamundaFormRef; override
+org.camunda.bpm.engine.task.Task#getCaseDefinitionId()Ljava/lang/String; override
+org.camunda.bpm.engine.task.Task#getCaseExecutionId()Ljava/lang/String; override
+org.camunda.bpm.engine.task.Task#getCaseInstanceId()Ljava/lang/String; override
+org.camunda.bpm.engine.task.Task#getCreateTime()Ljava/util/Date; override
+org.camunda.bpm.engine.task.Task#getDelegationState()Lorg/camunda/bpm/engine/task/DelegationState; override
+org.camunda.bpm.engine.task.Task#getDescription()Ljava/lang/String;
+org.camunda.bpm.engine.task.Task#getDescription()Ljava/lang/String; override
+org.camunda.bpm.engine.task.Task#getDueDate()Ljava/util/Date;
+org.camunda.bpm.engine.task.Task#getDueDate()Ljava/util/Date; override
+org.camunda.bpm.engine.task.Task#getExecutionId()Ljava/lang/String; override
+org.camunda.bpm.engine.task.Task#getFollowUpDate()Ljava/util/Date; override
+org.camunda.bpm.engine.task.Task#getFormKey()Ljava/lang/String; override
+org.camunda.bpm.engine.task.Task#getId()Ljava/lang/String;
+org.camunda.bpm.engine.task.Task#getId()Ljava/lang/String; override
+org.camunda.bpm.engine.task.Task#getLastUpdated()Ljava/util/Date; override
+org.camunda.bpm.engine.task.Task#getName()Ljava/lang/String;
+org.camunda.bpm.engine.task.Task#getName()Ljava/lang/String; override
+org.camunda.bpm.engine.task.Task#getOwner()Ljava/lang/String; override
+org.camunda.bpm.engine.task.Task#getParentTaskId()Ljava/lang/String; override
+org.camunda.bpm.engine.task.Task#getPriority()I override
+org.camunda.bpm.engine.task.Task#getProcessDefinitionId()Ljava/lang/String;
+org.camunda.bpm.engine.task.Task#getProcessDefinitionId()Ljava/lang/String; override
+org.camunda.bpm.engine.task.Task#getProcessInstanceId()Ljava/lang/String;
+org.camunda.bpm.engine.task.Task#getProcessInstanceId()Ljava/lang/String; override
+org.camunda.bpm.engine.task.Task#getTaskDefinitionKey()Ljava/lang/String;
+org.camunda.bpm.engine.task.Task#getTaskDefinitionKey()Ljava/lang/String; override
+org.camunda.bpm.engine.task.Task#getTaskState()Ljava/lang/String; override
+org.camunda.bpm.engine.task.Task#getTenantId()Ljava/lang/String; override
+org.camunda.bpm.engine.task.Task#hasAttachment()Z override
+org.camunda.bpm.engine.task.Task#hasComment()Z override
+org.camunda.bpm.engine.task.Task#isSuspended()Z override
+org.camunda.bpm.engine.task.Task#setAssignee(Ljava/lang/String;)V override
+org.camunda.bpm.engine.task.Task#setCaseInstanceId(Ljava/lang/String;)V override
+org.camunda.bpm.engine.task.Task#setDelegationState(Lorg/camunda/bpm/engine/task/DelegationState;)V override
+org.camunda.bpm.engine.task.Task#setDescription(Ljava/lang/String;)V override
+org.camunda.bpm.engine.task.Task#setDueDate(Ljava/util/Date;)V override
+org.camunda.bpm.engine.task.Task#setFollowUpDate(Ljava/util/Date;)V override
+org.camunda.bpm.engine.task.Task#setName(Ljava/lang/String;)V override
+org.camunda.bpm.engine.task.Task#setOwner(Ljava/lang/String;)V override
+org.camunda.bpm.engine.task.Task#setParentTaskId(Ljava/lang/String;)V override
+org.camunda.bpm.engine.task.Task#setPriority(I)V override
+org.camunda.bpm.engine.task.Task#setTaskState(Ljava/lang/String;)V override
+org.camunda.bpm.engine.task.Task#setTenantId(Ljava/lang/String;)V override
+org.camunda.bpm.engine.task.TaskQuery
+org.camunda.bpm.engine.task.TaskQuery#includeAssignedTasks()Lorg/camunda/bpm/engine/task/TaskQuery;
+org.camunda.bpm.engine.task.TaskQuery#processInstanceId(Ljava/lang/String;)Lorg/camunda/bpm/engine/task/TaskQuery;
+org.camunda.bpm.engine.task.TaskQuery#singleResult()Ljava/lang/Object;
+org.camunda.bpm.engine.task.TaskQuery#taskCandidateGroup(Ljava/lang/String;)Lorg/camunda/bpm/engine/task/TaskQuery;
+org.camunda.bpm.engine.task.TaskQuery#taskCandidateUser(Ljava/lang/String;)Lorg/camunda/bpm/engine/task/TaskQuery;
+org.camunda.bpm.engine.task.TaskQuery#taskDefinitionKey(Ljava/lang/String;)Lorg/camunda/bpm/engine/task/TaskQuery;
+org.camunda.bpm.engine.task.TaskQuery#taskId(Ljava/lang/String;)Lorg/camunda/bpm/engine/task/TaskQuery;
+org.camunda.bpm.engine.test.Deployment
+org.camunda.bpm.engine.test.Deployment#resources()[Ljava/lang/String;
+org.camunda.bpm.engine.test.ProcessEngineRule
+org.camunda.bpm.engine.test.ProcessEngineRule#<init>()V
+org.camunda.bpm.engine.test.ProcessEngineRule#<init>(Lorg/camunda/bpm/engine/ProcessEngine;)V
+org.camunda.bpm.engine.test.ProcessEngineRule#FIELD deploymentId:Ljava/lang/String;
+org.camunda.bpm.engine.test.ProcessEngineRule#FIELD processEngine:Lorg/camunda/bpm/engine/ProcessEngine;
+org.camunda.bpm.engine.test.ProcessEngineRule#FIELD processEngineConfiguration:Lorg/camunda/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.camunda.bpm.engine.test.ProcessEngineRule#apply(Lorg/junit/runners/model/Statement;Lorg/junit/runner/Description;)Lorg/junit/runners/model/Statement;
+org.camunda.bpm.engine.test.ProcessEngineRule#apply(Lorg/junit/runners/model/Statement;Lorg/junit/runner/Description;)Lorg/junit/runners/model/Statement; override
+org.camunda.bpm.engine.test.ProcessEngineRule#failed(Ljava/lang/Throwable;Lorg/junit/runner/Description;)V
+org.camunda.bpm.engine.test.ProcessEngineRule#finished(Lorg/junit/runner/Description;)V
+org.camunda.bpm.engine.test.ProcessEngineRule#finished(Lorg/junit/runner/Description;)V override
+org.camunda.bpm.engine.test.ProcessEngineRule#initializeProcessEngine()V
+org.camunda.bpm.engine.test.ProcessEngineRule#starting(Lorg/junit/runner/Description;)V
+org.camunda.bpm.engine.test.ProcessEngineRule#starting(Lorg/junit/runner/Description;)V override
+org.camunda.bpm.engine.test.ProcessEngineRule#succeeded(Lorg/junit/runner/Description;)V
+org.camunda.bpm.engine.test.junit5.ProcessEngineExtension
+org.camunda.bpm.engine.test.junit5.ProcessEngineExtension#<init>()V
+org.camunda.bpm.engine.test.junit5.ProcessEngineExtension#FIELD processEngine:Lorg/camunda/bpm/engine/ProcessEngine;
+org.camunda.bpm.engine.test.junit5.ProcessEngineExtension#FIELD processEngineConfiguration:Lorg/camunda/bpm/engine/impl/cfg/ProcessEngineConfigurationImpl;
+org.camunda.bpm.engine.test.junit5.ProcessEngineExtension#afterAll(Lorg/junit/jupiter/api/extension/ExtensionContext;)V
+org.camunda.bpm.engine.test.junit5.ProcessEngineExtension#afterAll(Lorg/junit/jupiter/api/extension/ExtensionContext;)V override
+org.camunda.bpm.engine.test.junit5.ProcessEngineExtension#afterTestExecution(Lorg/junit/jupiter/api/extension/ExtensionContext;)V
+org.camunda.bpm.engine.test.junit5.ProcessEngineExtension#afterTestExecution(Lorg/junit/jupiter/api/extension/ExtensionContext;)V override
+org.camunda.bpm.engine.test.junit5.ProcessEngineExtension#beforeTestExecution(Lorg/junit/jupiter/api/extension/ExtensionContext;)V
+org.camunda.bpm.engine.test.junit5.ProcessEngineExtension#beforeTestExecution(Lorg/junit/jupiter/api/extension/ExtensionContext;)V override
+org.camunda.bpm.engine.test.junit5.ProcessEngineExtension#configurationResource(Ljava/lang/String;)Lorg/camunda/bpm/engine/test/junit5/ProcessEngineExtension;
+org.camunda.bpm.engine.test.junit5.ProcessEngineExtension#initializeProcessEngine()V
+org.camunda.bpm.engine.test.junit5.ProcessEngineExtension#initializeServices()V
+org.camunda.bpm.engine.test.junit5.ProcessEngineExtension#postProcessTestInstance(Ljava/lang/Object;Lorg/junit/jupiter/api/extension/ExtensionContext;)V
+org.camunda.bpm.engine.test.junit5.ProcessEngineExtension#postProcessTestInstance(Ljava/lang/Object;Lorg/junit/jupiter/api/extension/ExtensionContext;)V override
+org.camunda.bpm.engine.test.mock.Mocks
+org.camunda.bpm.engine.test.mock.Mocks#get(Ljava/lang/Object;)Ljava/lang/Object;
+org.camunda.bpm.engine.test.mock.Mocks#register(Ljava/lang/String;Ljava/lang/Object;)V
+org.camunda.bpm.engine.test.mock.Mocks#reset()V
+org.camunda.bpm.engine.variable.VariableMap
+org.camunda.bpm.engine.variable.VariableMap#clear()V
+org.camunda.bpm.engine.variable.VariableMap#containsKey(Ljava/lang/Object;)Z
+org.camunda.bpm.engine.variable.VariableMap#entrySet()Ljava/util/Set;
+org.camunda.bpm.engine.variable.VariableMap#forEach(Ljava/util/function/BiConsumer;)V
+org.camunda.bpm.engine.variable.VariableMap#get(Ljava/lang/Object;)Ljava/lang/Object;
+org.camunda.bpm.engine.variable.VariableMap#getValueTyped(Ljava/lang/String;)Lorg/camunda/bpm/engine/variable/value/TypedValue;
+org.camunda.bpm.engine.variable.VariableMap#isEmpty()Z
+org.camunda.bpm.engine.variable.VariableMap#keySet()Ljava/util/Set;
+org.camunda.bpm.engine.variable.VariableMap#put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+org.camunda.bpm.engine.variable.VariableMap#putAll(Ljava/util/Map;)V
+org.camunda.bpm.engine.variable.VariableMap#putValue(Ljava/lang/String;Ljava/lang/Object;)Lorg/camunda/bpm/engine/variable/VariableMap;
+org.camunda.bpm.engine.variable.VariableMap#putValueTyped(Ljava/lang/String;Lorg/camunda/bpm/engine/variable/value/TypedValue;)Lorg/camunda/bpm/engine/variable/VariableMap;
+org.camunda.bpm.engine.variable.VariableMap#remove(Ljava/lang/Object;)Ljava/lang/Object;
+org.camunda.bpm.engine.variable.Variables
+org.camunda.bpm.engine.variable.Variables#booleanValue(Ljava/lang/Boolean;Z)Lorg/camunda/bpm/engine/variable/value/BooleanValue;
+org.camunda.bpm.engine.variable.Variables#createVariables()Lorg/camunda/bpm/engine/variable/VariableMap;
+org.camunda.bpm.engine.variable.Variables#dateValue(Ljava/util/Date;Z)Lorg/camunda/bpm/engine/variable/value/DateValue;
+org.camunda.bpm.engine.variable.Variables#doubleValue(Ljava/lang/Double;Z)Lorg/camunda/bpm/engine/variable/value/DoubleValue;
+org.camunda.bpm.engine.variable.Variables#fileValue(Ljava/io/File;Z)Lorg/camunda/bpm/engine/variable/value/FileValue;
+org.camunda.bpm.engine.variable.Variables#fromMap(Ljava/util/Map;)Lorg/camunda/bpm/engine/variable/VariableMap;
+org.camunda.bpm.engine.variable.Variables#integerValue(Ljava/lang/Integer;Z)Lorg/camunda/bpm/engine/variable/value/IntegerValue;
+org.camunda.bpm.engine.variable.Variables#longValue(Ljava/lang/Long;Z)Lorg/camunda/bpm/engine/variable/value/LongValue;
+org.camunda.bpm.engine.variable.Variables#objectValue(Ljava/lang/Object;Z)Lorg/camunda/bpm/engine/variable/value/builder/ObjectValueBuilder;
+org.camunda.bpm.engine.variable.Variables#putValue(Ljava/lang/String;Ljava/lang/Object;)Lorg/camunda/bpm/engine/variable/VariableMap;
+org.camunda.bpm.engine.variable.Variables#shortValue(Ljava/lang/Short;Z)Lorg/camunda/bpm/engine/variable/value/ShortValue;
+org.camunda.bpm.engine.variable.Variables#stringValue(Ljava/lang/String;Z)Lorg/camunda/bpm/engine/variable/value/StringValue;
+org.camunda.bpm.engine.variable.Variables#untypedNullValue(Z)Lorg/camunda/bpm/engine/variable/value/TypedValue;
+org.camunda.bpm.engine.variable.Variables#untypedValue(Ljava/lang/Object;Z)Lorg/camunda/bpm/engine/variable/value/TypedValue;
+org.camunda.bpm.engine.variable.context.VariableContext
+org.camunda.bpm.engine.variable.context.VariableContext#containsVariable(Ljava/lang/String;)Z override
+org.camunda.bpm.engine.variable.context.VariableContext#keySet()Ljava/util/Set; override
+org.camunda.bpm.engine.variable.context.VariableContext#resolve(Ljava/lang/String;)Lorg/camunda/bpm/engine/variable/value/TypedValue; override
+org.camunda.bpm.engine.variable.impl.value.AbstractTypedValue
+org.camunda.bpm.engine.variable.impl.value.AbstractTypedValue#<init>(Ljava/lang/Object;Lorg/camunda/bpm/engine/variable/type/ValueType;)V
+org.camunda.bpm.engine.variable.impl.value.ObjectValueImpl
+org.camunda.bpm.engine.variable.impl.value.ObjectValueImpl#getValueSerialized()Ljava/lang/String;
+org.camunda.bpm.engine.variable.type.ValueType
+org.camunda.bpm.engine.variable.type.ValueType#getName()Ljava/lang/String;
+org.camunda.bpm.engine.variable.type.ValueType#getValueInfo(Lorg/camunda/bpm/engine/variable/value/TypedValue;)Ljava/util/Map;
+org.camunda.bpm.engine.variable.value.BooleanValue
+org.camunda.bpm.engine.variable.value.DateValue
+org.camunda.bpm.engine.variable.value.DoubleValue
+org.camunda.bpm.engine.variable.value.FileValue
+org.camunda.bpm.engine.variable.value.IntegerValue
+org.camunda.bpm.engine.variable.value.LongValue
+org.camunda.bpm.engine.variable.value.ShortValue
+org.camunda.bpm.engine.variable.value.StringValue
+org.camunda.bpm.engine.variable.value.TypedValue
+org.camunda.bpm.engine.variable.value.TypedValue#getType()Lorg/camunda/bpm/engine/variable/type/ValueType;
+org.camunda.bpm.engine.variable.value.TypedValue#getValue()Ljava/lang/Object;
+org.camunda.bpm.engine.variable.value.builder.ObjectValueBuilder
+org.camunda.bpm.engine.variable.value.builder.ObjectValueBuilder#create()Lorg/camunda/bpm/engine/variable/value/TypedValue;
+org.camunda.bpm.model.bpmn.Bpmn
+org.camunda.bpm.model.bpmn.Bpmn#convertToString(Lorg/camunda/bpm/model/bpmn/BpmnModelInstance;)Ljava/lang/String;
+org.camunda.bpm.model.bpmn.Bpmn#createExecutableProcess(Ljava/lang/String;)Lorg/camunda/bpm/model/bpmn/builder/ProcessBuilder;
+org.camunda.bpm.model.bpmn.BpmnModelInstance
+org.camunda.bpm.model.bpmn.BpmnModelInstance#getModelElementsByType(Ljava/lang/Class;)Ljava/util/Collection;
+org.camunda.bpm.model.bpmn.builder.AbstractCatchEventBuilder
+org.camunda.bpm.model.bpmn.builder.AbstractEndEventBuilder
+org.camunda.bpm.model.bpmn.builder.AbstractFlowNodeBuilder
+org.camunda.bpm.model.bpmn.builder.AbstractFlowNodeBuilder#endEvent(Ljava/lang/String;)Lorg/camunda/bpm/model/bpmn/builder/EndEventBuilder;
+org.camunda.bpm.model.bpmn.builder.AbstractFlowNodeBuilder#intermediateCatchEvent()Lorg/camunda/bpm/model/bpmn/builder/IntermediateCatchEventBuilder;
+org.camunda.bpm.model.bpmn.builder.AbstractFlowNodeBuilder#serviceTask(Ljava/lang/String;)Lorg/camunda/bpm/model/bpmn/builder/ServiceTaskBuilder;
+org.camunda.bpm.model.bpmn.builder.AbstractProcessBuilder
+org.camunda.bpm.model.bpmn.builder.AbstractServiceTaskBuilder
+org.camunda.bpm.model.bpmn.builder.AbstractThrowEventBuilder
+org.camunda.bpm.model.bpmn.builder.EndEventBuilder
+org.camunda.bpm.model.bpmn.builder.EndEventBuilder#done()Lorg/camunda/bpm/model/bpmn/BpmnModelInstance;
+org.camunda.bpm.model.bpmn.builder.EndEventBuilder#error(Ljava/lang/String;)Lorg/camunda/bpm/model/bpmn/builder/AbstractEndEventBuilder;
+org.camunda.bpm.model.bpmn.builder.EndEventBuilder#escalation(Ljava/lang/String;)Lorg/camunda/bpm/model/bpmn/builder/AbstractThrowEventBuilder;
+org.camunda.bpm.model.bpmn.builder.IntermediateCatchEventBuilder
+org.camunda.bpm.model.bpmn.builder.IntermediateCatchEventBuilder#message(Ljava/lang/String;)Lorg/camunda/bpm/model/bpmn/builder/AbstractCatchEventBuilder;
+org.camunda.bpm.model.bpmn.builder.IntermediateCatchEventBuilder#signal(Ljava/lang/String;)Lorg/camunda/bpm/model/bpmn/builder/AbstractCatchEventBuilder;
+org.camunda.bpm.model.bpmn.builder.IntermediateCatchEventBuilder#timerWithDate(Ljava/lang/String;)Lorg/camunda/bpm/model/bpmn/builder/AbstractCatchEventBuilder;
+org.camunda.bpm.model.bpmn.builder.IntermediateCatchEventBuilder#timerWithDuration(Ljava/lang/String;)Lorg/camunda/bpm/model/bpmn/builder/AbstractCatchEventBuilder;
+org.camunda.bpm.model.bpmn.builder.ProcessBuilder
+org.camunda.bpm.model.bpmn.builder.ProcessBuilder#camundaHistoryTimeToLive(Ljava/lang/Integer;)Lorg/camunda/bpm/model/bpmn/builder/AbstractProcessBuilder;
+org.camunda.bpm.model.bpmn.builder.ProcessBuilder#startEvent(Ljava/lang/String;)Lorg/camunda/bpm/model/bpmn/builder/StartEventBuilder;
+org.camunda.bpm.model.bpmn.builder.ServiceTaskBuilder
+org.camunda.bpm.model.bpmn.builder.ServiceTaskBuilder#camundaDelegateExpression(Ljava/lang/String;)Lorg/camunda/bpm/model/bpmn/builder/AbstractServiceTaskBuilder;
+org.camunda.bpm.model.bpmn.builder.StartEventBuilder
+org.camunda.bpm.model.bpmn.impl.BpmnModelConstants
+org.camunda.bpm.model.bpmn.instance.Activity
+org.camunda.bpm.model.bpmn.instance.Activity#getId()Ljava/lang/String;
+org.camunda.bpm.model.bpmn.instance.Activity#getName()Ljava/lang/String;
+org.camunda.bpm.model.bpmn.instance.Event
+org.camunda.bpm.model.bpmn.instance.Event#getId()Ljava/lang/String;
+org.camunda.bpm.model.bpmn.instance.Event#getName()Ljava/lang/String;
+org.camunda.bpm.model.bpmn.instance.FlowElement
+org.camunda.bpm.model.bpmn.instance.FlowElement#getElementType()Lorg/camunda/bpm/model/xml/type/ModelElementType;
+org.camunda.bpm.model.bpmn.instance.FlowNode
+org.camunda.bpm.model.bpmn.instance.Gateway
+org.camunda.bpm.model.bpmn.instance.Gateway#getId()Ljava/lang/String;
+org.camunda.bpm.model.bpmn.instance.Gateway#getName()Ljava/lang/String;
+org.camunda.bpm.model.bpmn.instance.IntermediateThrowEvent
+org.camunda.bpm.model.bpmn.instance.IntermediateThrowEvent#getElementType()Lorg/camunda/bpm/model/xml/type/ModelElementType;
+org.camunda.bpm.model.bpmn.instance.IntermediateThrowEvent#getEventDefinitions()Ljava/util/Collection;
+org.camunda.bpm.model.bpmn.instance.IntermediateThrowEvent#getId()Ljava/lang/String;
+org.camunda.bpm.model.bpmn.instance.LinkEventDefinition
+org.camunda.bpm.model.bpmn.instance.LinkEventDefinition#getName()Ljava/lang/String;
+org.camunda.bpm.model.bpmn.instance.Process
+org.camunda.bpm.model.bpmn.instance.Process#getId()Ljava/lang/String;
+org.camunda.bpm.model.bpmn.instance.Process#isExecutable()Z
+org.camunda.bpm.model.bpmn.instance.SequenceFlow
+org.camunda.bpm.model.bpmn.instance.SequenceFlow#getSource()Lorg/camunda/bpm/model/bpmn/instance/FlowNode;
+org.camunda.bpm.model.bpmn.instance.ThrowEvent
+org.camunda.bpm.model.bpmn.instance.UserTask
+org.camunda.bpm.model.cmmn.CmmnModelInstance
+org.camunda.bpm.model.cmmn.impl.CmmnModelConstants
+org.camunda.bpm.model.cmmn.instance.CmmnElement
+org.camunda.bpm.model.xml.instance.ModelElementInstance
+org.camunda.bpm.model.xml.instance.ModelElementInstance#getParentElement()Lorg/camunda/bpm/model/xml/instance/ModelElementInstance;
+org.camunda.bpm.model.xml.type.ModelElementType
+org.camunda.bpm.model.xml.type.ModelElementType#getTypeName()Ljava/lang/String;
+org.camunda.bpm.spring.boot.starter.configuration.impl.AbstractCamundaConfiguration
+org.camunda.bpm.spring.boot.starter.configuration.impl.AbstractCamundaConfiguration#<init>()V
+org.camunda.bpm.spring.boot.starter.util.SpringBootProcessEnginePlugin#preInit(Lorg/camunda/bpm/engine/spring/SpringProcessEngineConfiguration;)V override
+org.camunda.bpm.webapp.impl.security.SecurityActions
+org.camunda.bpm.webapp.impl.security.SecurityActions#runWithAuthentications(Lorg/camunda/bpm/webapp/impl/security/SecurityActions$SecurityAction;Lorg/camunda/bpm/webapp/impl/security/auth/Authentications;)Ljava/lang/Object;
+org.camunda.bpm.webapp.impl.security.SecurityActions$SecurityAction
+org.camunda.bpm.webapp.impl.security.auth.Authentications
+org.camunda.bpm.webapp.impl.security.auth.Authentications#<init>()V
+org.camunda.bpm.webapp.impl.security.auth.Authentications#addOrReplace(Lorg/camunda/bpm/webapp/impl/security/auth/UserAuthentication;)V
+org.camunda.bpm.webapp.impl.security.auth.Authentications#clearCurrent()V
+org.camunda.bpm.webapp.impl.security.auth.Authentications#setCurrent(Lorg/camunda/bpm/webapp/impl/security/auth/Authentications;)V
+org.camunda.bpm.webapp.impl.security.auth.ContainerBasedAuthenticationFilter
+org.camunda.bpm.webapp.impl.security.auth.ContainerBasedAuthenticationFilter#<init>()V
+org.camunda.bpm.webapp.impl.security.auth.ContainerBasedAuthenticationFilter#FIELD API_STATIC_PLUGIN_PATTERN:Ljava/util/regex/Pattern;
+org.camunda.bpm.webapp.impl.security.auth.ContainerBasedAuthenticationFilter#FIELD authenticationProvider:Lorg/camunda/bpm/engine/rest/security/auth/AuthenticationProvider;
+org.camunda.bpm.webapp.impl.security.auth.ContainerBasedAuthenticationFilter#createAuthentication(Lorg/camunda/bpm/engine/ProcessEngine;Ljava/lang/String;Ljava/util/List;Ljava/util/List;)Lorg/camunda/bpm/webapp/impl/security/auth/UserAuthentication;
+org.camunda.bpm.webapp.impl.security.auth.ContainerBasedAuthenticationFilter#doFilter(Ljakarta/servlet/ServletRequest;Ljakarta/servlet/ServletResponse;Ljakarta/servlet/FilterChain;)V override
+org.camunda.bpm.webapp.impl.security.auth.ContainerBasedAuthenticationFilter#existisAuthentication(Lorg/camunda/bpm/webapp/impl/security/auth/Authentications;Ljava/lang/String;Ljava/lang/String;)Z
+org.camunda.bpm.webapp.impl.security.auth.ContainerBasedAuthenticationFilter#extractEngineName(Ljakarta/servlet/http/HttpServletRequest;)Ljava/lang/String; override
+org.camunda.bpm.webapp.impl.security.auth.ContainerBasedAuthenticationFilter#getAddressedEngine(Ljava/lang/String;)Lorg/camunda/bpm/engine/ProcessEngine;
+org.camunda.bpm.webapp.impl.security.auth.UserAuthentication
+org.camunda.commons.logging.BaseLogger
+org.camunda.commons.logging.BaseLogger#<init>()V
+org.camunda.commons.logging.BaseLogger#createLogger(Ljava/lang/Class;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lorg/camunda/commons/logging/BaseLogger;
+org.camunda.commons.logging.BaseLogger#isDebugEnabled()Z
+org.camunda.commons.logging.BaseLogger#logDebug(Ljava/lang/String;Ljava/lang/String;[Ljava/lang/Object;)V
+org.camunda.commons.logging.BaseLogger#logError(Ljava/lang/String;Ljava/lang/String;[Ljava/lang/Object;)V
+org.camunda.commons.logging.BaseLogger#logInfo(Ljava/lang/String;Ljava/lang/String;[Ljava/lang/Object;)V
+org.camunda.commons.logging.BaseLogger#logWarn(Ljava/lang/String;Ljava/lang/String;[Ljava/lang/Object;)V
+org.camunda.connect.Connectors
+org.camunda.connect.Connectors#getConnector(Ljava/lang/String;)Lorg/camunda/connect/spi/Connector;
+org.camunda.connect.impl.AbstractConnector
+org.camunda.connect.impl.AbstractConnector#<init>(Ljava/lang/String;)V
+org.camunda.connect.impl.AbstractConnector#FIELD requestInterceptors:Ljava/util/List;
+org.camunda.connect.impl.AbstractConnectorRequest
+org.camunda.connect.impl.AbstractConnectorRequest#<init>(Lorg/camunda/connect/spi/Connector;)V
+org.camunda.connect.impl.AbstractConnectorRequest#getRequestParameter(Ljava/lang/String;)Ljava/lang/Object;
+org.camunda.connect.impl.AbstractConnectorRequest#isRequestValid()Z override
+org.camunda.connect.impl.AbstractConnectorRequest#setRequestParameter(Ljava/lang/String;Ljava/lang/Object;)V
+org.camunda.connect.impl.AbstractConnectorResponse
+org.camunda.connect.impl.AbstractConnectorResponse#<init>()V
+org.camunda.connect.impl.AbstractConnectorResponse#collectResponseParameters(Ljava/util/Map;)V override
+org.camunda.connect.impl.AbstractConnectorResponse#getResponseParameter(Ljava/lang/String;)Ljava/lang/Object;
+org.camunda.connect.impl.AbstractRequestInvocation
+org.camunda.connect.impl.AbstractRequestInvocation#<init>(Ljava/lang/Object;Lorg/camunda/connect/spi/ConnectorRequest;Ljava/util/List;)V
+org.camunda.connect.impl.AbstractRequestInvocation#FIELD target:Ljava/lang/Object;
+org.camunda.connect.impl.AbstractRequestInvocation#invokeTarget()Ljava/lang/Object; override
+org.camunda.connect.impl.AbstractRequestInvocation#proceed()Ljava/lang/Object;
+org.camunda.connect.spi.Connector
+org.camunda.connect.spi.Connector#createRequest()Lorg/camunda/connect/spi/ConnectorRequest; override
+org.camunda.connect.spi.Connector#execute(Lorg/camunda/connect/spi/ConnectorRequest;)Lorg/camunda/connect/spi/ConnectorResponse; override
+org.camunda.connect.spi.ConnectorProvider
+org.camunda.connect.spi.ConnectorProvider#createConnectorInstance()Lorg/camunda/connect/spi/Connector; override
+org.camunda.connect.spi.ConnectorProvider#getConnectorId()Ljava/lang/String; override
+org.camunda.connect.spi.ConnectorRequest
+org.camunda.connect.spi.ConnectorRequestInterceptor
+org.camunda.connect.spi.ConnectorResponse
+org.camunda.connect.spi.ConnectorResponse#getResponseParameter(Ljava/lang/String;)Ljava/lang/Object; override
+org.camunda.connect.spi.ConnectorResponse#getResponseParameters()Ljava/util/Map; override
+org.camunda.spin.impl.json.jackson.JacksonJsonNode
+org.camunda.spin.impl.json.jackson.JacksonJsonNode#mapTo(Ljava/lang/Class;)Ljava/lang/Object;
+org.camunda.spin.plugin.variable.SpinValues
+org.camunda.spin.plugin.variable.SpinValues#jsonValue(Ljava/lang/String;)Lorg/camunda/spin/plugin/variable/value/builder/JsonValueBuilder;
+org.camunda.spin.plugin.variable.value.JsonValue
+org.camunda.spin.plugin.variable.value.builder.JsonValueBuilder
+org.camunda.spin.plugin.variable.value.builder.JsonValueBuilder#create()Lorg/camunda/bpm/engine/variable/value/TypedValue;

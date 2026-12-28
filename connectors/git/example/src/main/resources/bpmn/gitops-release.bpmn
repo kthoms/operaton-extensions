@@ -1,0 +1,230 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_gitops-release" targetNamespace="http://operaton.org/extensions/git/example">
+  <bpmn:error id="pushRejectedError" name="Push rejected" errorCode="GIT_PUSH_REJECTED"/>
+  <bpmn:process id="gitops-release" name="GitOps release" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="releaseRequested" name="Release requested">
+      <bpmn:extensionElements>
+        <operaton:formData>
+          <operaton:formField id="imageTag" label="Image tag (x.y.z)" type="string">
+            <operaton:validation>
+              <operaton:constraint name="required"/>
+            </operaton:validation>
+          </operaton:formField>
+        </operaton:formData>
+      </bpmn:extensionElements>
+      <bpmn:outgoing>toClone</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="toClone" sourceRef="releaseRequested" targetRef="clone"/>
+    <bpmn:serviceTask id="clone" name="Clone deployment repository" operaton:asyncBefore="true">
+      <bpmn:documentation>git-clone connector: a shallow clone into a bounded workspace; the remote and its credentials come from the engine configuration.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="repository">deployments</operaton:inputParameter>
+            <operaton:outputParameter name="workspace">${workspace}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>git-clone</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>toClone</bpmn:incoming>
+      <bpmn:outgoing>toWrite</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="toWrite" sourceRef="clone" targetRef="writeValues"/>
+    <bpmn:serviceTask id="writeValues" name="Set image tag and commit">
+      <bpmn:documentation>git-write-file connector with a commit message: writes the file and commits only that path. Writing the same content again commits nothing.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="workspace">${workspace}</operaton:inputParameter>
+            <operaton:inputParameter name="path">deploy/values.yaml</operaton:inputParameter>
+            <operaton:inputParameter name="content">${releaseFiles.valuesYaml(imageTag)}</operaton:inputParameter>
+            <operaton:inputParameter name="commitMessage">Release ${imageTag}</operaton:inputParameter>
+            <operaton:outputParameter name="committed">${committed}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>git-write-file</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>toWrite</bpmn:incoming>
+      <bpmn:outgoing>toTag</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="toTag" sourceRef="writeValues" targetRef="tagRelease"/>
+    <bpmn:serviceTask id="tagRelease" name="Tag the release">
+      <bpmn:documentation>git-tag connector: an annotated tag; the same tag on the same commit is a no-op, a tag is never moved.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="workspace">${workspace}</operaton:inputParameter>
+            <operaton:inputParameter name="name">v${imageTag}</operaton:inputParameter>
+            <operaton:inputParameter name="message">Release ${imageTag}</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>git-tag</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>toTag</bpmn:incoming>
+      <bpmn:outgoing>toPush</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="toPush" sourceRef="tagRelease" targetRef="pushRelease"/>
+    <bpmn:serviceTask id="pushRelease" name="Push commit and tag" operaton:asyncBefore="true">
+      <bpmn:documentation>git-push connector with onRejected=bpmn-error: a rejected push (the remote moved) becomes the BPMN error GIT_PUSH_REJECTED. Never a force push.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="workspace">${workspace}</operaton:inputParameter>
+            <operaton:inputParameter name="branch">main</operaton:inputParameter>
+            <operaton:inputParameter name="tag">v${imageTag}</operaton:inputParameter>
+            <operaton:inputParameter name="onRejected">bpmn-error</operaton:inputParameter>
+            <operaton:inputParameter name="errorCode">GIT_PUSH_REJECTED</operaton:inputParameter>
+            <operaton:outputParameter name="pushedCommit">${commitId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>git-push</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>toPush</bpmn:incoming>
+      <bpmn:outgoing>toCleanup</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="pushRejected" name="Push rejected" attachedToRef="pushRelease">
+      <bpmn:outgoing>toResolve</bpmn:outgoing>
+      <bpmn:errorEventDefinition errorRef="pushRejectedError" operaton:errorCodeVariable="failureCode"/>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="toCleanup" sourceRef="pushRelease" targetRef="cleanup"/>
+    <bpmn:serviceTask id="cleanup" name="Remove workspace">
+      <bpmn:documentation>git-cleanup connector: removes the workspace; calling it again is harmless.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="workspace">${workspace}</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>git-cleanup</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>toCleanup</bpmn:incoming>
+      <bpmn:outgoing>toApprove</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="toApprove" sourceRef="cleanup" targetRef="approveRollout"/>
+    <bpmn:userTask id="approveRollout" name="Approve rollout" operaton:candidateGroups="operations">
+      <bpmn:extensionElements>
+        <operaton:formData>
+          <operaton:formField id="approved" label="Roll out ${imageTag}" type="boolean"/>
+        </operaton:formData>
+      </bpmn:extensionElements>
+      <bpmn:incoming>toApprove</bpmn:incoming>
+      <bpmn:outgoing>toApproved</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="toApproved" sourceRef="approveRollout" targetRef="approvedGateway"/>
+    <bpmn:exclusiveGateway id="approvedGateway" name="Approved?">
+      <bpmn:incoming>toApproved</bpmn:incoming>
+      <bpmn:outgoing>approvedYes</bpmn:outgoing>
+      <bpmn:outgoing>approvedNo</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="approvedYes" name="yes" sourceRef="approvedGateway" targetRef="rolloutApproved">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${approved}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="approvedNo" name="no" sourceRef="approvedGateway" targetRef="rolloutRejected">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${!approved}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:endEvent id="rolloutApproved" name="Rollout approved"><bpmn:incoming>approvedYes</bpmn:incoming></bpmn:endEvent>
+    <bpmn:endEvent id="rolloutRejected" name="Rollout rejected"><bpmn:incoming>approvedNo</bpmn:incoming></bpmn:endEvent>
+    <bpmn:userTask id="resolveConflict" name="Resolve push conflict" operaton:candidateGroups="operations">
+      <bpmn:incoming>toResolve</bpmn:incoming>
+      <bpmn:outgoing>toAbandoned</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="toResolve" sourceRef="pushRejected" targetRef="resolveConflict"/>
+    <bpmn:sequenceFlow id="toAbandoned" sourceRef="resolveConflict" targetRef="releaseAbandoned"/>
+    <bpmn:endEvent id="releaseAbandoned" name="Release abandoned"><bpmn:incoming>toAbandoned</bpmn:incoming></bpmn:endEvent>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="gitops-release">
+      <bpmndi:BPMNShape id="releaseRequested_di" bpmnElement="releaseRequested">
+        <dc:Bounds x="152" y="152" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="130" y="195" width="80" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="clone_di" bpmnElement="clone">
+        <dc:Bounds x="240" y="130" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="writeValues_di" bpmnElement="writeValues">
+        <dc:Bounds x="380" y="130" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="tagRelease_di" bpmnElement="tagRelease">
+        <dc:Bounds x="520" y="130" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="pushRelease_di" bpmnElement="pushRelease">
+        <dc:Bounds x="660" y="130" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="cleanup_di" bpmnElement="cleanup">
+        <dc:Bounds x="800" y="130" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="approveRollout_di" bpmnElement="approveRollout">
+        <dc:Bounds x="940" y="130" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="approvedGateway_di" bpmnElement="approvedGateway" isMarkerVisible="true">
+        <dc:Bounds x="1085" y="145" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1075" y="115" width="70" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="rolloutApproved_di" bpmnElement="rolloutApproved">
+        <dc:Bounds x="1202" y="152" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1178" y="195" width="85" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="rolloutRejected_di" bpmnElement="rolloutRejected">
+        <dc:Bounds x="1092" y="262" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1068" y="305" width="85" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="pushRejected_di" bpmnElement="pushRejected">
+        <dc:Bounds x="692" y="192" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="640" y="235" width="50" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="resolveConflict_di" bpmnElement="resolveConflict">
+        <dc:Bounds x="660" y="300" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="releaseAbandoned_di" bpmnElement="releaseAbandoned">
+        <dc:Bounds x="820" y="322" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="796" y="365" width="85" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="toClone_di" bpmnElement="toClone">
+        <di:waypoint x="188" y="170"/>
+        <di:waypoint x="240" y="170"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toWrite_di" bpmnElement="toWrite">
+        <di:waypoint x="340" y="170"/>
+        <di:waypoint x="380" y="170"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toTag_di" bpmnElement="toTag">
+        <di:waypoint x="480" y="170"/>
+        <di:waypoint x="520" y="170"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toPush_di" bpmnElement="toPush">
+        <di:waypoint x="620" y="170"/>
+        <di:waypoint x="660" y="170"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toCleanup_di" bpmnElement="toCleanup">
+        <di:waypoint x="760" y="170"/>
+        <di:waypoint x="800" y="170"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toApprove_di" bpmnElement="toApprove">
+        <di:waypoint x="900" y="170"/>
+        <di:waypoint x="940" y="170"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toApproved_di" bpmnElement="toApproved">
+        <di:waypoint x="1040" y="170"/>
+        <di:waypoint x="1085" y="170"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="approvedYes_di" bpmnElement="approvedYes">
+        <di:waypoint x="1135" y="170"/>
+        <di:waypoint x="1202" y="170"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="approvedNo_di" bpmnElement="approvedNo">
+        <di:waypoint x="1110" y="195"/>
+        <di:waypoint x="1110" y="262"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toAbandoned_di" bpmnElement="toAbandoned">
+        <di:waypoint x="760" y="340"/>
+        <di:waypoint x="820" y="340"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toResolve_di" bpmnElement="toResolve">
+        <di:waypoint x="710" y="228"/>
+        <di:waypoint x="710" y="300"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

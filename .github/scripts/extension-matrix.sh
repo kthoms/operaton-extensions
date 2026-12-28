@@ -5,7 +5,7 @@
 # Usage: extension-matrix.sh '<json array of extension paths>'
 #
 # Prints the matrix of the full-extension jobs of build.yml: one entry per extension, e.g.
-#   [{"extension":"clients/js","build":"npm","operaton_version":"2.2.2"}]
+#   [{"extension":"clients/js","build":"npm","operaton_version":"2.2.3"}]
 # operaton_version is the default Operaton version the extension is built against: for Java
 # extensions the parent POM's operaton.version, for clients the version pinned for the newest
 # minor in the manifest's compatibility (the Docker image their integration tests run against).

@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_release_notes" targetNamespace="http://operaton.org/extensions/connector/confluence/example">
+  <bpmn:process id="release-notes" name="Release notes" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="start" name="Release ready">
+      <bpmn:outgoing>f1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="findPage" name="Find release notes page">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="cql">space = {{space}} AND type = page AND title = {{title}}</operaton:inputParameter>
+            <operaton:inputParameter name="cqlParameters">
+              <operaton:map>
+                <operaton:entry key="space">DOC</operaton:entry>
+                <operaton:entry key="title">Release ${releaseVersion}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:inputParameter name="maxResults">1</operaton:inputParameter>
+            <operaton:outputParameter name="existingCount">${count}</operaton:outputParameter>
+            <operaton:outputParameter name="existingId">${count &gt; 0 ? ids[0] : null}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>confluence-search</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f1</bpmn:incoming>
+      <bpmn:outgoing>f2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="pageExists" name="Page exists?" default="f3">
+      <bpmn:incoming>f2</bpmn:incoming>
+      <bpmn:outgoing>f3</bpmn:outgoing>
+      <bpmn:outgoing>f4</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="createPage" name="Create release notes page">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="space">DOC</operaton:inputParameter>
+            <operaton:inputParameter name="title">Release ${releaseVersion}</operaton:inputParameter>
+            <operaton:inputParameter name="body">${releaseNotes}</operaton:inputParameter>
+            <operaton:inputParameter name="bodyFormat">text</operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorOn">BAD_REQUEST,FORBIDDEN</operaton:inputParameter>
+            <operaton:outputParameter name="notesPageId">${pageId}</operaton:outputParameter>
+            <operaton:outputParameter name="notesUrl">${pageUrl}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>confluence-create-page</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f3</bpmn:incoming>
+      <bpmn:outgoing>f5</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="pageRejected" name="Confluence rejected the page" attachedToRef="createPage">
+      <bpmn:outgoing>e1</bpmn:outgoing>
+      <bpmn:errorEventDefinition operaton:errorCodeVariable="pageErrorCode" operaton:errorMessageVariable="pageErrorMessage"/>
+    </bpmn:boundaryEvent>
+    <bpmn:serviceTask id="readPage" name="Read current page">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="pageId">${existingId}</operaton:inputParameter>
+            <operaton:outputParameter name="notesPageId">${pageId}</operaton:outputParameter>
+            <operaton:outputParameter name="notesUrl">${pageUrl}</operaton:outputParameter>
+            <operaton:outputParameter name="currentVersion">${version}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>confluence-get-page</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f4</bpmn:incoming>
+      <bpmn:outgoing>f6</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="updatePage" name="Update release notes page" operaton:delegateExpression="${confluenceUpdatePageDelegate}">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="pageId">${existingId}</operaton:inputParameter>
+          <operaton:inputParameter name="body">${releaseNotes}</operaton:inputParameter>
+          <operaton:inputParameter name="bodyFormat">text</operaton:inputParameter>
+          <operaton:inputParameter name="version">${currentVersion}</operaton:inputParameter>
+          <operaton:inputParameter name="versionMessage">Updated by the release process</operaton:inputParameter>
+          <operaton:inputParameter name="bpmnErrorOn">CONFLICT</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f6</bpmn:incoming>
+      <bpmn:outgoing>f7</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="pageChanged" name="Version conflict" attachedToRef="updatePage">
+      <bpmn:outgoing>e2</bpmn:outgoing>
+      <bpmn:errorEventDefinition operaton:errorCodeVariable="pageErrorCode" operaton:errorMessageVariable="pageErrorMessage"/>
+    </bpmn:boundaryEvent>
+    <bpmn:serviceTask id="attachReport" name="Attach build report">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="pageId">${notesPageId}</operaton:inputParameter>
+            <operaton:inputParameter name="fileName">build-report-${releaseVersion}-${execution.processInstanceId}.txt</operaton:inputParameter>
+            <operaton:inputParameter name="content">${buildReport}</operaton:inputParameter>
+            <operaton:inputParameter name="contentType">text/plain</operaton:inputParameter>
+            <operaton:outputParameter name="reportAttachmentId">${attachmentId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>confluence-add-attachment</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f5</bpmn:incoming>
+      <bpmn:incoming>f7</bpmn:incoming>
+      <bpmn:outgoing>f9</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="approve" name="Approve release" operaton:candidateGroups="releaseManagers">
+      <bpmn:documentation>Approve release ${releaseVersion}. Release notes: ${notesUrl}</bpmn:documentation>
+      <bpmn:extensionElements>
+        <operaton:formData>
+          <operaton:formField id="approvalNote" label="Approval note" type="string"/>
+        </operaton:formData>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f9</bpmn:incoming>
+      <bpmn:outgoing>f10</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="commentApproval" name="Comment the approval">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="pageId">${notesPageId}</operaton:inputParameter>
+            <operaton:inputParameter name="comment">Release ${releaseVersion} approved: ${approvalNote}</operaton:inputParameter>
+            <operaton:inputParameter name="bodyFormat">text</operaton:inputParameter>
+            <operaton:outputParameter name="approvalCommentId">${commentId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>confluence-add-comment</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f10</bpmn:incoming>
+      <bpmn:outgoing>f11</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="released" name="Release documented">
+      <bpmn:incoming>f11</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="pageNotWritten" name="Page not created">
+      <bpmn:incoming>e1</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="pageConflict" name="Page changed meanwhile">
+      <bpmn:incoming>e2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="findPage"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="findPage" targetRef="pageExists"/>
+    <bpmn:sequenceFlow id="f3" name="no" sourceRef="pageExists" targetRef="createPage"/>
+    <bpmn:sequenceFlow id="f4" name="yes" sourceRef="pageExists" targetRef="readPage">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${existingCount &gt; 0}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f5" sourceRef="createPage" targetRef="attachReport"/>
+    <bpmn:sequenceFlow id="f6" sourceRef="readPage" targetRef="updatePage"/>
+    <bpmn:sequenceFlow id="f7" sourceRef="updatePage" targetRef="attachReport"/>
+    <bpmn:sequenceFlow id="f9" sourceRef="attachReport" targetRef="approve"/>
+    <bpmn:sequenceFlow id="f10" sourceRef="approve" targetRef="commentApproval"/>
+    <bpmn:sequenceFlow id="f11" sourceRef="commentApproval" targetRef="released"/>
+    <bpmn:sequenceFlow id="e1" sourceRef="pageRejected" targetRef="pageNotWritten"/>
+    <bpmn:sequenceFlow id="e2" sourceRef="pageChanged" targetRef="pageConflict"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="release-notes">
+      <bpmndi:BPMNShape id="S_start" bpmnElement="start"><dc:Bounds x="152" y="142" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="135" y="185" width="70" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_findPage" bpmnElement="findPage"><dc:Bounds x="240" y="120" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_pageExists" bpmnElement="pageExists" isMarkerVisible="true"><dc:Bounds x="395" y="135" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="390" y="111" width="60" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_createPage" bpmnElement="createPage"><dc:Bounds x="500" y="120" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_pageRejected" bpmnElement="pageRejected"><dc:Bounds x="532" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="440" y="60" width="90" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_readPage" bpmnElement="readPage"><dc:Bounds x="500" y="300" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_updatePage" bpmnElement="updatePage"><dc:Bounds x="650" y="300" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_pageChanged" bpmnElement="pageChanged"><dc:Bounds x="682" y="362" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="610" y="405" width="70" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_attachReport" bpmnElement="attachReport"><dc:Bounds x="820" y="200" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_approve" bpmnElement="approve"><dc:Bounds x="970" y="200" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_commentApproval" bpmnElement="commentApproval"><dc:Bounds x="1120" y="200" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_released" bpmnElement="released"><dc:Bounds x="1272" y="222" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1252" y="265" width="76" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_pageNotWritten" bpmnElement="pageNotWritten"><dc:Bounds x="682" y="42" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="660" y="85" width="80" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_pageConflict" bpmnElement="pageConflict"><dc:Bounds x="772" y="402" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="750" y="445" width="80" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="E_f1" bpmnElement="f1"><di:waypoint x="188" y="160"/><di:waypoint x="240" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f2" bpmnElement="f2"><di:waypoint x="340" y="160"/><di:waypoint x="395" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f3" bpmnElement="f3"><di:waypoint x="445" y="160"/><di:waypoint x="500" y="160"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="465" y="142" width="14" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f4" bpmnElement="f4"><di:waypoint x="420" y="185"/><di:waypoint x="420" y="340"/><di:waypoint x="500" y="340"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="426" y="240" width="20" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f5" bpmnElement="f5"><di:waypoint x="600" y="160"/><di:waypoint x="870" y="160"/><di:waypoint x="870" y="200"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f6" bpmnElement="f6"><di:waypoint x="600" y="340"/><di:waypoint x="650" y="340"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f7" bpmnElement="f7"><di:waypoint x="750" y="340"/><di:waypoint x="870" y="340"/><di:waypoint x="870" y="280"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f9" bpmnElement="f9"><di:waypoint x="920" y="240"/><di:waypoint x="970" y="240"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f10" bpmnElement="f10"><di:waypoint x="1070" y="240"/><di:waypoint x="1120" y="240"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f11" bpmnElement="f11"><di:waypoint x="1220" y="240"/><di:waypoint x="1272" y="240"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_e1" bpmnElement="e1"><di:waypoint x="550" y="102"/><di:waypoint x="550" y="60"/><di:waypoint x="682" y="60"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_e2" bpmnElement="e2"><di:waypoint x="700" y="398"/><di:waypoint x="700" y="420"/><di:waypoint x="772" y="420"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
