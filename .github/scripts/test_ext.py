@@ -1191,7 +1191,7 @@ class BuildSelectionTest(unittest.TestCase):
             self.assertEqual(self.needs_release(), "false")
             for name, edit in (
                 ("the old schema", lambda t: technologies.sub('requires: "Operaton 2.0, 2.1, 2.2"\n', t, count=1)),
-                ("a technology version", lambda t: t.replace('version: "2.61"', 'version: "2.62"')),
+                ("a technology version", lambda t: t.replace('version: "2.60"', 'version: "2.61"')),
                 ("no technologies", lambda t: technologies.sub("", t, count=1)),
             ):
                 with self.subTest(name):

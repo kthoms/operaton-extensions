@@ -17,11 +17,6 @@ public abstract class CoreActivity extends CoreModelElement {
         super(facadeConstruction);
     }
 
-    protected CoreActivity() {
-        super((String) bridgeNotImplemented("<init>"));
-        throw NotImplemented.of(CoreActivity.class, "<init>");
-    }
-
     private static <T> T bridgeNotImplemented(String member) {
         throw NotImplemented.of(CoreActivity.class, member);
     }

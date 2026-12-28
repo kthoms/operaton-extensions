@@ -1,0 +1,15 @@
+# Foreign callback interfaces: implemented by the extensions, called by the engine (reverse adapters).
+org.finos.fluxnova.bpm.engine.delegate.JavaDelegate
+org.finos.fluxnova.bpm.engine.delegate.ExecutionListener
+org.finos.fluxnova.bpm.engine.delegate.TaskListener
+org.finos.fluxnova.bpm.engine.delegate.CaseExecutionListener
+org.finos.fluxnova.bpm.engine.delegate.DelegateListener
+org.finos.fluxnova.bpm.engine.impl.bpmn.parser.BpmnParseListener
+org.finos.fluxnova.bpm.engine.impl.cmmn.transformer.CmmnTransformListener
+org.finos.fluxnova.bpm.engine.impl.cfg.ProcessEnginePlugin
+org.finos.fluxnova.bpm.engine.impl.event.EventHandler
+org.finos.fluxnova.bpm.engine.impl.interceptor.SessionFactory
+org.finos.fluxnova.bpm.engine.impl.interceptor.Session
+org.finos.fluxnova.bpm.engine.impl.identity.ReadOnlyIdentityProvider
+org.finos.fluxnova.bpm.engine.impl.jobexecutor.JobHandler
+org.finos.fluxnova.bpm.engine.impl.batch.BatchJobHandler

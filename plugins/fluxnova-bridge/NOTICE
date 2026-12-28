@@ -1,0 +1,117 @@
+Operaton Bridge for Fluxnova extensions
+Copyright 2026 the Operaton Extensions contributors
+
+Licensed under the Apache License, Version 2.0.
+
+Not affiliated with, endorsed or sponsored by FINOS or the Fluxnova project. Fluxnova is a project
+of the Fintech Open Source Foundation (FINOS), named only to describe compatibility.
+
+Third-party code
+================
+
+Derived from FINOS Fluxnova (fluxnova-bpm-platform, a fork of Camunda 7 Community Edition)
+  https://github.com/finos/fluxnova-bpm-platform
+  Tag: v3.1.1
+  License: Apache-2.0
+  Files: the Fluxnova API declarations in the bridge jars (org.finos.fluxnova.bpm.engine.**,
+  org.finos.fluxnova.bpm.application.**, org.finos.fluxnova.bpm.dmn.**, org.finos.fluxnova.bpm.spring.boot.**;
+  the JUnit 5 extension is org.finos.fluxnova.bpm.engine.test.junit5.**), API signatures only; generated files say
+  so in their header.
+  Copyright FINOS and Fluxnova contributors, derived from Camunda Services GmbH; modifications for Operaton by the
+  operaton-extensions authors.
+
+The upstream NOTICE of Fluxnova at that tag follows verbatim.
+
+----------------------------------------------------------------------------------------------
+
+Fluxnova - FINOS
+Copyright 2013-2025 Camunda Services GmbH
+Copyright 2025 - FINOS info@finos.org
+
+This product includes software developed by The Apache Software
+Foundation (http://www.apache.org/).
+
+This product includes software developed by Odysseus Software GmbH
+(http://www.odysseus.de/).
+
+This product includes software developed by Quartz
+(http://www.quartz-scheduler.org/)
+
+This product includes software developed at the Fintech Open Source Foundation
+(https://www.finos.org/).
+
+========================================================
+
+Third Party Libraries contained within this distribution
+can be reviewed in the License Book (LicenseBook.txt)
+
+========================================================
+
+----------------------------------------------------------------------------------------------
+
+Provenance of the hand-written runtime
+======================================
+
+The hand-written runtime of the bridge (the plugin, the delegate swap, the conversion of values and exceptions at
+the engine boundary, the connect, Spring, starter and test modules) is ported from plugins/camunda-bridge of this
+repository, itself ported from Camunda 7.24.0 (see plugins/camunda-bridge/NOTICE and the root NOTICE entry for
+camunda/camunda-bpm-platform), by a mechanical rename of the Camunda packages to the Fluxnova ones, a javax ->
+jakarta rewrite of every carried-over servlet/transaction/EL reference, and correction where Fluxnova 3.1.1 differs
+from Camunda 7.24. Where a file in a foreign package carries over a body from Camunda's own source (reached via
+plugins/camunda-bridge), it keeps that attribution: a second header line naming the Camunda upstream directly
+(`// Ported from https://github.com/camunda/camunda-bpm-platform ...`), and, where the body in turn came from CIB
+seven's source (also via plugins/camunda-bridge), a third line naming that upstream
+(`// Ported from https://github.com/cibseven/cibseven ...`). The 21 files below carry the three-hop (Fluxnova ->
+Camunda -> CIB seven) header; every other hand-written file in a foreign package that is not Fluxnova-only carries
+the two-hop (Fluxnova -> Camunda) header instead:
+
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/BpmnParseException.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/ProcessEngineException.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/WrongDbException.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/authorization/MissingAuthorization.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/delegate/BpmnError.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/impl/AbstractQuery.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/impl/GroupQueryImpl.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/impl/Page.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/impl/QueryOrderingProperty.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/impl/TenantQueryImpl.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/impl/UserQueryImpl.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/impl/cfg/AbstractProcessEnginePlugin.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/impl/cfg/CompositeProcessEnginePlugin.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/impl/core/model/PropertyKey.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/impl/core/variable/scope/AbstractVariableScope.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/impl/core/variable/scope/VariableStore.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/impl/db/ListQueryParameterObject.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/migration/MigratingProcessInstanceValidationException.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/migration/MigrationPlanValidationException.java
+  fluxnova-bridge-plugin/src/main/java/org/finos/fluxnova/bpm/engine/test/ProcessEngineRule.java
+  fluxnova-bridge-plugin-spring-boot-starter/src/main/java/org/finos/fluxnova/bpm/spring/boot/starter/configuration/impl/AbstractFluxnovaConfiguration.java
+
+Third-party libraries used as released (compile dependencies, not copied)
+=========================================================================
+
+Each of them is version 3.1.1 and inherits its license block from fluxnova-parent 3.1.1 (checked via Maven Central,
+2026-12-27: fluxnova-engine -> fluxnova-database-settings -> fluxnova-parent, whose POM <licenses> block declares
+"The Apache Software License, Version 2.0"):
+
+  org.finos.fluxnova.bpm.model:fluxnova-bpmn-model
+  org.finos.fluxnova.bpm.model:fluxnova-cmmn-model
+  org.finos.fluxnova.bpm.model:fluxnova-dmn-model
+  org.finos.fluxnova.bpm.model:fluxnova-xml-model
+  org.finos.fluxnova.commons:fluxnova-commons-typed-values
+  org.finos.fluxnova.commons:fluxnova-commons-logging
+  org.finos.fluxnova.connect:fluxnova-connect-core
+  org.finos.fluxnova.spin:fluxnova-spin-core
+  org.finos.fluxnova.spin:fluxnova-spin-dataformat-json-jackson
+  org.finos.fluxnova.bpm.juel:fluxnova-juel (a vendored JUEL/EL implementation fluxnova-engine depends on;
+  a standalone library on the bridge's class path as released, same fluxnova-parent 3.1.1 license chain)
+
+junit:junit (JUnit 4), version 4.13.2, an optional compile dependency of fluxnova-bridge-plugin for users of
+org.finos.fluxnova.bpm.engine.test.ProcessEngineRule, which requires JUnit 4 at runtime:
+License: Eclipse Public License 1.0 (checked from the artifact's own POM <licenses> block, cached locally,
+2026-12-28).
+
+org.springframework.ai:spring-ai-starter-mcp-server-webmvc, version 2.0.0, a compile dependency of the
+example application (demonstrating the McpSyncServer bean shape the AI/MCP plugins need; see README.md's
+AI/MCP plugins row) and a test-scope dependency of fluxnova-bridge-plugin-verification-mcp:
+License: Apache 2.0 (checked from the artifact's own POM <licenses> block, cached locally, 2026-12-28).

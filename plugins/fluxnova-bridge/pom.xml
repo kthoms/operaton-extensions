@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>io.github.kthoms.operaton.extensions</groupId>
+    <artifactId>operaton-extensions-parent</artifactId>
+    <version>1-SNAPSHOT</version>
+    <relativePath>../../parent/pom.xml</relativePath>
+  </parent>
+
+  <!-- Extension aggregator: holds the extension's version; never deployed. Metadata: extension.yml -->
+  <groupId>io.github.kthoms.operaton.plugin.fluxnova-bridge</groupId>
+  <artifactId>fluxnova-bridge-plugin-parent</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+
+  <name>Operaton Bridge for Fluxnova extensions</name>
+  <description>Lets the released FINOS Fluxnova extensions that are listed in the README run unchanged on Operaton 2.x.</description>
+
+  <modules>
+    <module>fluxnova-bridge-plugin</module>
+    <module>fluxnova-bridge-plugin-connect</module>
+    <module>fluxnova-bridge-plugin-spring</module>
+    <module>fluxnova-bridge-plugin-spring-boot-starter</module>
+    <module>fluxnova-bridge-plugin-test</module>
+    <module>fluxnova-bridge-plugin-verification</module>
+    <module>fluxnova-bridge-plugin-verification-mcp</module>
+    <module>fluxnova-bridge-plugin-verification-testing</module>
+    <module>example</module>
+  </modules>
+
+  <properties>
+    <!-- The mirrored Fluxnova version (tag v3.1.1). Dependabot ignores the Fluxnova groups one by one
+         (.github/dependabot.yml): changed only by regenerating and re-verifying -->
+    <fluxnova.version>3.1.1</fluxnova.version>
+    <!-- fluxnova-engine 3.1.1's FEEL dependency (org.finos.fluxnova.feel:feel-engine, classifier scala-shaded,
+         pinned independently by upstream's own BOM): scan-foreign hierarchy lookup only, never on a class path -->
+    <fluxnova-feel-engine.version>3.0.0</fluxnova-feel-engine.version>
+    <!-- Set true in the verification modules, which carry the foreign engine on purpose -->
+    <fluxnova.ban.skip>false</fluxnova.ban.skip>
+    <!-- JUnit 4 for ProcessEngineRule (fluxnova-bpm-junit5's predecessor API, still bridged); an optional dependency
+         of the core (EPL-1.0, never pulled in transitively). The user's tests that use the rule have it already -->
+    <junit4.version>4.13.2</junit4.version>
+
+    <!-- Versions of the verified Fluxnova extension families the bridge is verified with (Maven Central, checked
+         2026-12-27). Declared here, used by the verification modules; the dependencies are added with them. -->
+    <!-- org.finos.fluxnova.bpm:fluxnova-engine-plugins-ai-mcp-server, fluxnova-engine-plugins-ai-mcp-start-event -->
+    <fluxnova-ai-mcp.version>2.0.0</fluxnova-ai-mcp.version>
+    <!-- org.finos.fluxnova.bpm.test:fluxnova-bpm-testing, -mockito, -process-coverage, -regression -->
+    <fluxnova-bpm-testing.version>2.0.0</fluxnova-bpm-testing.version>
+    <!-- org.finos.fluxnova.plugins:fluxnova-backward-compatibility-plugin (an except artifact, Global Constraints):
+         its expected-failure test proves the named Fluxnova-only script-preprocessing hook is genuinely absent -->
+    <fluxnova-backward-compatibility-plugin.version>1.0.0</fluxnova-backward-compatibility-plugin.version>
+    <!-- the AI plugins family's own Spring Boot starter dependency (fluxnova-engine-plugins-ai-mcp-server's POM),
+         pulled only into the AI/MCP verification module for a real Spring Boot auto-configuration context-load
+         test; not a Fluxnova artifact, so Dependabot may bump it freely -->
+    <spring-ai-mcp.version>2.0.0</spring-ai-mcp.version>
+  </properties>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-deploy-plugin</artifactId>
+        <inherited>false</inherited>
+        <configuration>
+          <skip>true</skip>
+        </configuration>
+      </plugin>
+      <!-- The Global Constraints' two/three-hop provenance header (naming FINOS, Fluxnova, Camunda Services GmbH
+           and, for a three-hop file, CIB seven) is longer than palantir-java-format's 120-column limit and would
+           otherwise be silently line-wrapped, breaking every exact-header-text check (GeneratedFacadesTest,
+           NOTICE cross-check). This extension alone opts in to spotless:off/spotless:on markers so its own
+           hand-written headers can be fenced from reformatting without changing the reviewed, plan-pinned text or
+           any other extension's build. -->
+      <plugin>
+        <groupId>com.diffplug.spotless</groupId>
+        <artifactId>spotless-maven-plugin</artifactId>
+        <configuration>
+          <java>
+            <toggleOffOn/>
+          </java>
+        </configuration>
+      </plugin>
+      <!-- The bridge jars contain the Fluxnova engine API implemented over Operaton: the foreign engine itself must
+           never be on a module's classpath, or the two would collide. Skipped in the verification modules
+           (fluxnova.ban.skip), which exclude it from each extension and prove its absence in ForeignEngineAbsentTest.
+           The exact artifactIds of the real engine are banned, never a "fluxnova-engine*" glob: that glob also
+           matches the legitimately-needed released plugin/testing/AI artifacts (fluxnova-engine-plugin-connect,
+           fluxnova-engine-plugin-spin, fluxnova-engine-plugins-ai-mcp-server, fluxnova-engine-plugins-ai-mcp-start-event),
+           which would force fluxnova.ban.skip=true even where it is not otherwise needed. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>ban-foreign-engine</id>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <skip>${fluxnova.ban.skip}</skip>
+              <rules>
+                <bannedDependencies>
+                  <excludes>
+                    <exclude>org.finos.fluxnova.bpm:fluxnova-engine</exclude>
+                    <exclude>org.finos.fluxnova.bpm:fluxnova-engine-spring</exclude>
+                    <exclude>org.finos.fluxnova.bpm.dmn:fluxnova-engine-dmn</exclude>
+                    <exclude>org.finos.fluxnova.bpm.dmn:fluxnova-engine-feel-*</exclude>
+                    <exclude>org.finos.fluxnova.bpm:fluxnova-bpm-junit5</exclude>
+                    <exclude>org.finos.fluxnova.bpm:fluxnova-bpm-assert*</exclude>
+                    <exclude>org.finos.fluxnova.bpm.springboot:*</exclude>
+                  </excludes>
+                  <message>The Fluxnova engine is implemented by the bridge; it must not be on the classpath.</message>
+                </bannedDependencies>
+              </rules>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

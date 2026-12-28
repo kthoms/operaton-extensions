@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>io.github.kthoms.operaton.plugin.fluxnova-bridge</groupId>
+    <artifactId>fluxnova-bridge-plugin-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+
+  <!-- Test-only module of the Fluxnova bridge (never deployed): verifies the testing family
+       (fluxnova-bpm-testing, -mockito, -process-coverage, -regression) runs on the bridge. Test classes follow in Task 6. -->
+  <artifactId>fluxnova-bridge-plugin-verification-testing</artifactId>
+  <packaging>jar</packaging>
+
+  <name>Operaton Bridge for Fluxnova extensions - Verification Testing</name>
+  <description>Verifies the Fluxnova testing family (fluxnova-bpm-testing, -mockito, -process-coverage, -regression) on the bridge.</description>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/plugins/fluxnova-bridge</url>
+
+  <properties>
+    <fluxnova.ban.skip>true</fluxnova.ban.skip>
+    <maven.deploy.skip>true</maven.deploy.skip>
+    <maven.install.skip>true</maven.install.skip>
+    <maven.javadoc.skip>true</maven.javadoc.skip>
+    <maven.source.skip>true</maven.source.skip>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>io.github.kthoms.operaton.plugin.fluxnova-bridge</groupId>
+      <artifactId>fluxnova-bridge-plugin-test</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.operaton.bpm</groupId>
+      <artifactId>operaton-engine</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <!-- fluxnova-bpm-testing's transitive webapp/rest/Spring Boot starters must be excluded/replaced (the README
+         tells a real user the same exclusions; ReadmeClaimMatchesVerificationTest#fluxnovaBpmTestingExclusionsMatchTheReadme
+         parses this dependency's <exclusions> and the README's Exclusions table row for fluxnova-bpm-testing and
+         asserts they match) -->
+    <dependency>
+      <groupId>org.finos.fluxnova.bpm.test</groupId>
+      <artifactId>fluxnova-bpm-testing</artifactId>
+      <version>${fluxnova-bpm-testing.version}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>org.finos.fluxnova.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.finos.fluxnova.bpm.springboot</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.finos.fluxnova.bpm.webapp</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.finos.fluxnova.bpm.test</groupId>
+      <artifactId>fluxnova-bpm-testing-mockito</artifactId>
+      <version>${fluxnova-bpm-testing.version}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>org.finos.fluxnova.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.finos.fluxnova.bpm.test</groupId>
+      <artifactId>fluxnova-bpm-testing-process-coverage</artifactId>
+      <version>${fluxnova-bpm-testing.version}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>org.finos.fluxnova.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.finos.fluxnova.bpm.test</groupId>
+      <artifactId>fluxnova-bpm-testing-regression</artifactId>
+      <version>${fluxnova-bpm-testing.version}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>org.finos.fluxnova.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.assertj</groupId>
+      <artifactId>assertj-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+</project>

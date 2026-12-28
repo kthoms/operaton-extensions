@@ -65,6 +65,15 @@ updates:
       - dependency-name: "org.camunda.community:*"
       - dependency-name: "org.camunda.community.*:*"
       - dependency-name: "io.holunda.data:*"
+      # The Fluxnova bridge mirrors one Fluxnova version (fluxnova.version) and verifies named Fluxnova
+      # extension families: pinned facts, changed only by regenerating and re-verifying the bridge.
+      - dependency-name: "org.finos.fluxnova.bpm:*"
+      - dependency-name: "org.finos.fluxnova.bpm.*:*"
+      - dependency-name: "org.finos.fluxnova.commons:*"
+      - dependency-name: "org.finos.fluxnova.connect:*"
+      - dependency-name: "org.finos.fluxnova.spin:*"
+      - dependency-name: "org.finos.fluxnova.feel:*"
+      - dependency-name: "org.finos.fluxnova.plugins:*"
     # One pull request per library across all extensions, examples and the parent (group-by
     # dependency-name): without it Dependabot opens one pull request per library per folder.
     groups:
@@ -259,6 +268,15 @@ updates:
       - dependency-name: "org.camunda.community:*"
       - dependency-name: "org.camunda.community.*:*"
       - dependency-name: "io.holunda.data:*"
+      # The Fluxnova bridge mirrors one Fluxnova version (fluxnova.version) and verifies named Fluxnova
+      # extension families: pinned facts, changed only by regenerating and re-verifying the bridge.
+      - dependency-name: "org.finos.fluxnova.bpm:*"
+      - dependency-name: "org.finos.fluxnova.bpm.*:*"
+      - dependency-name: "org.finos.fluxnova.commons:*"
+      - dependency-name: "org.finos.fluxnova.connect:*"
+      - dependency-name: "org.finos.fluxnova.spin:*"
+      - dependency-name: "org.finos.fluxnova.feel:*"
+      - dependency-name: "org.finos.fluxnova.plugins:*"
     groups:
       libraries:
         group-by: dependency-name

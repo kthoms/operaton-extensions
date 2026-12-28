@@ -49,6 +49,7 @@
     <module>cibseven-bridge</module>
     <module>feature-flags</module>
     <module>camunda-bridge</module>
+    <module>fluxnova-bridge</module>
     <!-- extensions:end -->
   </modules>
 </project>
