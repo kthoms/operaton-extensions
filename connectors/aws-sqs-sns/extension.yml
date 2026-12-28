@@ -11,7 +11,7 @@ operatonVersion: "2.2"
 technologies:
   - { name: "Amazon SQS" }
   - { name: "Amazon SNS" }
-  - { name: "AWS SDK for Java", version: "2.60", property: aws-sdk.version }
+  - { name: "AWS SDK for Java", version: "2.61", property: aws-sdk.version }
 tags:
   - { label: "Java", category: runtime }
   - { label: "Incubating", category: concept }
