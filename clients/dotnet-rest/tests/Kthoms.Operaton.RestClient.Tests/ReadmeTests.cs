@@ -60,10 +60,11 @@ public class ReadmeTests
 
     internal static Assembly Compile(string source, bool program)
     {
-        var tree = CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(LanguageVersion.CSharp12));
+        var parseOptions = new CSharpParseOptions(LanguageVersion.CSharp12);
+        var tree = CSharpSyntaxTree.ParseText(source, parseOptions);
         var compilation = CSharpCompilation.Create(
             "snippet" + Guid.NewGuid().ToString("N"),
-            new[] { tree, CSharpSyntaxTree.ParseText(ImplicitUsings) },
+            new[] { tree, CSharpSyntaxTree.ParseText(ImplicitUsings, parseOptions) },
             References(),
             new CSharpCompilationOptions(program ? OutputKind.ConsoleApplication : OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
         using var stream = new MemoryStream();
