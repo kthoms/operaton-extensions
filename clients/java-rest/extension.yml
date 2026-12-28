@@ -1,0 +1,19 @@
+id: java-rest
+kind: client-sdk
+title: "Java REST API Client"
+shortDescription: "Calls the whole engine from Java: a typed client for the Operaton REST API, 1.0 to 2.2, generated from its OpenAPI document."
+icon: "📦"
+buildSystem: maven
+compatibility: [1.0, 1.1, 2.0, 2.1, 2.2]
+since: 1.0
+status: incubating
+operatonVersion: "2.2"
+tags:
+  - { label: "Java", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: maven, groupId: "io.github.kthoms.operaton.client.java-rest", artifactId: java-rest-client, version: "0.1.0" }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/HEAD/clients/java-rest/README.md"

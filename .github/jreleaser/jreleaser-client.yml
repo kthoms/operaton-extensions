@@ -22,7 +22,7 @@ project:
   tags:
     - 'operaton'
     - 'bpmn'
-    - 'external task client'
+    - __PROJECT_TAG__
 
 release:
   github:

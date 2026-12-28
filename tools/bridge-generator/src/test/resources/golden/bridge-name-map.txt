@@ -1,0 +1,58 @@
+fixture.foreign.api.CamundaFormField -> fixture.operaton.api.OperatonFormField
+fixture.foreign.api.CamundaFormField#getId() -> fixture.operaton.api.OperatonFormField#getId()
+fixture.foreign.api.DelegateExecution -> fixture.operaton.api.DelegateExecution
+fixture.foreign.api.DelegateExecution#findVariable(java.lang.String) -> NOT-IMPLEMENTED (fixture.operaton.api.DelegateExecution#findVariable(java.lang.String): types cannot be converted)
+fixture.foreign.api.DelegateExecution#getId() -> fixture.operaton.api.DelegateExecution#getId()
+fixture.foreign.api.DelegateExecution#getVariable(java.lang.String) -> fixture.operaton.api.DelegateExecution#getVariable(java.lang.String)
+fixture.foreign.api.DelegateExecution#getVariableArray() -> NOT-IMPLEMENTED (fixture.operaton.api.DelegateExecution#getVariableArray(): types cannot be converted)
+fixture.foreign.api.DelegateExecution#getVariableNames() -> fixture.operaton.api.DelegateExecution#getVariableNames()
+fixture.foreign.api.DelegateExecution#getVariableValues() -> fixture.operaton.api.DelegateExecution#getVariableValues()
+fixture.foreign.api.DelegateExecution#setVariable(java.lang.String,java.lang.Object) -> fixture.operaton.api.DelegateExecution#setVariable(java.lang.String,java.lang.Object)
+fixture.foreign.api.Lonely -> NOT-IMPLEMENTED
+fixture.foreign.api.NotFoundException -> fixture.operaton.api.NotFoundException
+fixture.foreign.api.Priority -> fixture.operaton.api.Priority
+fixture.foreign.api.ProcessEngineConfiguration#internal() -> OMITTED (needs fixture.foreign.api.impl.Internal)
+fixture.foreign.api.ProcessEngineException -> fixture.operaton.api.ProcessEngineException
+fixture.foreign.api.Query -> fixture.operaton.api.Query
+fixture.foreign.api.Query#asc() -> fixture.operaton.api.Query#asc()
+fixture.foreign.api.Query#count() -> fixture.operaton.api.Query#count()
+fixture.foreign.api.Query#list() -> fixture.operaton.api.Query#list()
+fixture.foreign.api.Query#singleResult() -> fixture.operaton.api.Query#singleResult()
+fixture.foreign.api.Task -> fixture.operaton.api.Task
+fixture.foreign.api.Task#describe() -> fixture.operaton.api.Task#describe()
+fixture.foreign.api.Task#foreignOnly() -> NOT-IMPLEMENTED (default method, no Operaton counterpart)
+fixture.foreign.api.Task#getCamundaFormKey() -> fixture.operaton.api.Task#getOperatonFormKey()
+fixture.foreign.api.Task#getId() -> fixture.operaton.api.Task#getId()
+fixture.foreign.api.Task#kind() -> NOT-IMPLEMENTED (default method; fixture.operaton.api.Task#kind(): types cannot be converted)
+fixture.foreign.api.TaskListener -> fixture.operaton.api.TaskListener
+fixture.foreign.api.TaskListener#notify(fixture.foreign.api.Task) -> fixture.operaton.api.TaskListener#notify(fixture.operaton.api.Task)
+fixture.foreign.api.TaskQuery -> fixture.operaton.api.TaskQuery
+fixture.foreign.api.TaskQuery#asc() -> fixture.operaton.api.TaskQuery#asc()
+fixture.foreign.api.TaskQuery#count() -> fixture.operaton.api.TaskQuery#count()
+fixture.foreign.api.TaskQuery#endOr() -> fixture.operaton.api.TaskQuery#endOr()
+fixture.foreign.api.TaskQuery#list() -> fixture.operaton.api.TaskQuery#list()
+fixture.foreign.api.TaskQuery#or() -> fixture.operaton.api.TaskQuery#or()
+fixture.foreign.api.TaskQuery#singleResult() -> fixture.operaton.api.TaskQuery#singleResult()
+fixture.foreign.api.TaskQuery#taskCamundaFormKey(java.lang.String) -> fixture.operaton.api.TaskQuery#taskOperatonFormKey(java.lang.String)
+fixture.foreign.api.TaskQuery#taskId(java.lang.String) -> fixture.operaton.api.TaskQuery#taskId(java.lang.String)
+fixture.foreign.api.TaskService -> fixture.operaton.api.TaskService
+fixture.foreign.api.TaskService#allTasks() -> fixture.operaton.api.TaskService#allTasks()
+fixture.foreign.api.TaskService#byId() -> fixture.operaton.api.TaskService#byId()
+fixture.foreign.api.TaskService#complete(java.lang.String,java.util.Map) -> fixture.operaton.api.TaskService#complete(java.lang.String,java.util.Map)
+fixture.foreign.api.TaskService#countTasks(java.lang.String[]) -> fixture.operaton.api.TaskService#countTasks(java.lang.String[])
+fixture.foreign.api.TaskService#createTaskQuery() -> fixture.operaton.api.TaskService#createTaskQuery()
+fixture.foreign.api.TaskService#entityOf(java.lang.String) -> NOT-IMPLEMENTED
+fixture.foreign.api.TaskService#fail(java.lang.String) -> fixture.operaton.api.TaskService#fail(java.lang.String)
+fixture.foreign.api.TaskService#findAll(java.util.List) -> fixture.operaton.api.TaskService#findAll(java.util.List)
+fixture.foreign.api.TaskService#newTask() -> fixture.operaton.api.TaskService#newTask()
+fixture.foreign.api.TaskService#noop() -> NOT-IMPLEMENTED (static method)
+fixture.foreign.api.TaskService#saveAll(java.util.List) -> fixture.operaton.api.TaskService#saveAll(java.util.List)
+fixture.foreign.api.TaskService#saveTask(fixture.foreign.api.Task) -> fixture.operaton.api.TaskService#saveTask(fixture.operaton.api.Task)
+fixture.foreign.api.TaskService#tags() -> fixture.operaton.api.TaskService#tags()
+fixture.foreign.api.TaskService#typedTask(java.lang.String) -> fixture.operaton.api.TaskService#typedTask(java.lang.String)
+fixture.foreign.api.TaskService#typedTaskOf(java.lang.String,java.lang.Class) -> NOT-IMPLEMENTED (fixture.operaton.api.TaskService#typedTaskOf(java.lang.String,java.lang.Class): types cannot be converted)
+fixture.foreign.api.TaskService#unknownOperation() -> NOT-IMPLEMENTED
+fixture.foreign.api.impl.Marker -> NOT-IMPLEMENTED
+fixture.foreign.api.impl.delegate.JavaDelegate -> fixture.operaton.api.impl.delegate.JavaDelegate
+fixture.foreign.api.impl.delegate.JavaDelegate#execute(fixture.foreign.api.DelegateExecution) -> fixture.operaton.api.impl.delegate.JavaDelegate#execute(fixture.operaton.api.DelegateExecution)
+reverse fixture.operaton.api.impl.delegate.JavaDelegate#execute(fixture.operaton.api.DelegateExecution) -> fixture.foreign.api.impl.delegate.JavaDelegate#execute(fixture.foreign.api.DelegateExecution)

@@ -1,0 +1,26 @@
+Operaton REST API Client (Python)
+Copyright 2026 the Operaton Extensions contributors
+
+Licensed under the Apache License, Version 2.0.
+
+Generated code
+==============
+
+The package operaton_rest_client.generated is generated, not written by hand:
+
+  the OpenAPI document of the Operaton REST API
+  https://github.com/operaton/operaton (org.operaton.bpm:operaton-engine-rest-openapi on Maven Central)
+  License: Apache-2.0
+
+  OpenAPI Generator
+  https://github.com/OpenAPITools/openapi-generator
+  License: Apache-2.0 (the generated code is not subject to the license of the generator)
+
+The versions of both are pinned in openapi/spec.properties.
+
+Templates
+=========
+
+openapi/templates/partial_header.mustache is ported from the template of the same name of the python
+generator of OpenAPI Generator (https://github.com/OpenAPITools/openapi-generator, Apache-2.0); the
+license header of this repository is added in front of it.

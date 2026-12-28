@@ -29,10 +29,10 @@ jobs:
       contents: read
       issues: write # open and update the backport-check issues
     steps:
-      - name: Checkout develop
+      - name: Checkout main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: develop
+          ref: main
           persist-credentials: false
 
       - name: Unit tests

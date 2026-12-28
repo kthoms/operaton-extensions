@@ -13,7 +13,7 @@
 #   .operaton-starter.yml    regenerated (includes only; unchanged unless an extension was added)
 #
 # With --if-newer nothing is changed when the manifest already records <version> or a newer one
-# (develop after a patch release of an older line). Fails when the manifest is invalid or a Maven
+# (main after a patch release of an older line). Fails when the manifest is invalid or a Maven
 # extension's documentation has no <dependency> block of its own to update.
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"

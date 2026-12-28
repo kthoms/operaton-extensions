@@ -1,0 +1,510 @@
+{{! Ported from https://github.com/OpenAPITools/openapi-generator (Apache-2.0), v7.28.0, modules/openapi-generator/src/main/resources/Java/libraries/native/ApiClient.mustache and changed for this client }}
+{{>licenseInfo}}
+package {{invokerPackage}};
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import {{jacksonPackage}}.databind.DeserializationFeature;
+import {{jacksonPackage}}.databind.ObjectMapper;
+{{^useJackson3}}
+import com.fasterxml.jackson.databind.SerializationFeature;
+{{#openApiNullable}}
+import org.openapitools.jackson.nullable.JsonNullableModule;
+{{/openApiNullable}}
+{{/useJackson3}}
+{{#useJackson3}}
+import tools.jackson.databind.cfg.DateTimeFeature;
+import tools.jackson.databind.cfg.EnumFeature;
+import tools.jackson.databind.json.JsonMapper;
+{{#openApiNullable}}
+import org.openapitools.jackson.nullable.JsonNullableJackson3Module;
+{{/openApiNullable}}
+{{/useJackson3}}
+
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpConnectTimeoutException;
+import java.net.http.HttpRequest;
+import java.time.Duration;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+import java.util.StringJoiner;
+import java.util.function.Consumer;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+/**
+ * The settings of the API classes: base URI, HTTP client, JSON mapper, authentication, timeouts. Build one with
+ * {@code OperatonClientConfig}, which checks the base URL and the credentials; there is no public constructor and no static default
+ * client.
+ *
+ * <p>The API classes read these settings at every call, so a setter takes effect for the next request, also on an API object that
+ * already exists. The {@code HttpClient} is built once per {@code ApiClient} (on first use, and again only after the HTTP client
+ * builder or the connect timeout changed), so the API objects of one {@code ApiClient} share one connection pool.</p>
+ *
+ * <p>Every setting is safely published to other threads (the fields are volatile or guarded), and the {@code HttpClient.Builder} is
+ * locked while a client is built from it, so clients that share one builder each keep their own connect timeout. A setter is meant
+ * for the configuration phase: a request that is already running keeps the settings it started with.</p>
+ *
+ * <p>The setter methods of this class return the current object to facilitate a fluent style of configuration.</p>
+ */
+{{>generatedAnnotation}}
+
+public class ApiClient {
+
+  /** Guarded by {@code this}; the builder itself is locked while a client is built from it, as it may be shared. */
+  protected HttpClient.Builder builder;
+  /** Never handed out: {@link #getObjectMapper()} returns copies. */
+  protected volatile ObjectMapper mapper;
+  protected String scheme;
+  protected String host;
+  protected int port;
+  protected String basePath;
+  protected volatile Consumer<HttpRequest.Builder> interceptor;
+  private volatile Consumer<HttpRequest.Builder> authentication;
+  private HttpClient httpClient;
+  protected volatile Duration readTimeout;
+  protected volatile Duration connectTimeout;
+
+  /**
+   * Sets a header of a request, the one way every header of the caller goes in. A name that is not a token, a value with a control
+   * character or a line break, a character above U+007E (the JDK sends headers as US-ASCII and would alter it) and a header the JDK keeps for itself ({@code Host}, {@code Content-Length},
+   * ...) are refused with an {@link ApiException} (code 400, no request sent) that names the header and never shows its value
+   * (it may be a key).
+   */
+  public static void setHeader(HttpRequest.Builder request, String name, String value) throws ApiException {
+    if (name == null || name.isEmpty() || !name.chars().allMatch(c -> c > 0x20 && c < 0x7f && "()<>@,;:\\\"/[]?={} ".indexOf(c) < 0)) {
+      throw new ApiException(400, "A header name must be a token (letters, digits and !#$%&'*+-.^_`|~): the name is not shown");
+    }
+    if (value == null) {
+      throw new ApiException(400, "The header '" + name + "' has no value");
+    }
+    for (int i = 0; i < value.length(); i++) {
+      char c = value.charAt(i);
+      if ((c < 0x20 && c != '\t') || c == 0x7f || c > 0x7e) {
+        // the JDK writes header values as US-ASCII and replaces anything else by "?": a value that would arrive altered is refused
+        throw new ApiException(
+            400, "The header '" + name + "' has a value with a control or non-ASCII character at index " + i + ": the value is not shown");
+      }
+    }
+    if ("Content-Type".equalsIgnoreCase(name)) {
+      HttpExchange.requireBodyTypeKept(request, value);
+    }
+    try {
+      request.setHeader(name, value);
+    } catch (IllegalArgumentException e) {
+      // the JDK's message can contain the value: only the name is kept
+      throw new ApiException(400, "The header '" + name + "' cannot be set (the HTTP client keeps it for itself): the value is not shown");
+    }
+  }
+
+  /**
+   * A path parameter for a URL: percent-encoded so that it stays in its one segment, and never empty, {@code .} or {@code ..}: a
+   * client library or the server normalizes those away ({@code DELETE /process-instance/{id}/variables/..} becomes
+   * {@code DELETE /process-instance/{id}}), so a request for one object would act on another.
+   *
+   * @throws ApiException if the value is empty, {@code .} or {@code ..} (no request is sent)
+   */
+  public static String pathParameter(String name, Object value) throws ApiException {
+    String text = valueToString(value);
+    if (text.isEmpty() || text.equals(".") || text.equals("..")) {
+      throw new ApiException(400, "The path parameter '" + name + "' must not be empty, '.' or '..'");
+    }
+    return urlEncode(text);
+  }
+
+  /**
+   * The text of one parameter value. A date of any type is written in the engine's one date form ({@link OperatonDates}), never in
+   * the language's own form.
+   *
+   * @throws ApiException (code 400, nothing is sent) for a date without a time zone, a collection, array or map where one value is
+   *     due (it would be sent as its {@code toString()}), {@code NaN} or an infinite number, and a text with an unpaired surrogate
+   *     (UTF-8 has no form for it, so it would be sent as another character)
+   */
+  public static String valueToString(Object value) throws ApiException {
+    if (value == null) {
+      return "";
+    }
+    if (value instanceof Collection || value instanceof java.util.Map || value.getClass().isArray()) {
+      throw new ApiException(400, "A parameter takes one value, not a " + (value.getClass().isArray() ? "array" : value.getClass().getSimpleName())
+          + ": it would be sent as its toString()");
+    }
+    if ((value instanceof Double && !Double.isFinite((Double) value)) || (value instanceof Float && !Float.isFinite((Float) value))) {
+      throw new ApiException(400, "NaN and Infinity are not numbers that the engine reads: " + value);
+    }
+    String date;
+    try {
+      date = OperatonDates.formatIfDate(value);
+    } catch (IllegalArgumentException e) {
+      throw new ApiException(400, e.getMessage());
+    }
+    return requireEncodable(date != null ? date : value.toString());
+  }
+
+  /** The text itself when it can be sent as UTF-8; an unpaired surrogate is refused (it would arrive as another character). */
+  static String requireEncodable(String text) throws ApiException {
+    for (int i = 0; i < text.length(); i++) {
+      char c = text.charAt(i);
+      if (Character.isHighSurrogate(c) && i + 1 < text.length() && Character.isLowSurrogate(text.charAt(i + 1))) {
+        i++;
+      } else if (Character.isSurrogate(c)) {
+        throw new ApiException(400, "A text with an unpaired surrogate (U+" + String.format("%04X", (int) c) + " at index " + i
+            + ") cannot be sent as UTF-8: it would arrive as another character, and so name another object");
+      }
+    }
+    return text;
+  }
+
+  /**
+   * URL encode a string in the UTF-8 encoding.
+   *
+   * @param s String to encode.
+   * @return URL-encoded representation of the input string.
+   */
+  public static String urlEncode(String s) {
+    return URLEncoder.encode(s, UTF_8).replaceAll("\\+", "%20");
+  }
+
+  /**
+   * Convert a URL query name/value parameter to a list of encoded {@link Pair}
+   * objects.
+   *
+   * <p>The value can be null, in which case an empty list is returned.</p>
+   *
+   * @param name The query name parameter.
+   * @param value The query value, which may not be a collection but may be
+   *              null.
+   * @throws ApiException if the value is refused by {@link #valueToString(Object)}
+   * @return A singleton list of the {@link Pair} objects representing the input
+   * parameters, which is encoded for use in a URL. If the value is null, an
+   * empty list is returned.
+   */
+  public static List<Pair> parameterToPairs(String name, Object value) throws ApiException {
+    if (name == null || name.isEmpty() || value == null) {
+      return Collections.emptyList();
+    }
+    return Collections.singletonList(new Pair(urlEncode(name), urlEncode(valueToString(value))));
+  }
+
+  /**
+   * Convert a URL query name/collection parameter to a list of encoded
+   * {@link Pair} objects.
+   *
+   * @param collectionFormat The swagger collectionFormat string (csv, tsv, etc).
+   * @param name The query name parameter.
+   * @param values A collection of values for the given query name, which may be
+   *               null.
+   * @return A list of {@link Pair} objects representing the input parameters,
+   * which is encoded for use in a URL. If the values collection is null, an
+   * empty list is returned.
+   */
+  public static List<Pair> parameterToPairs(
+      String collectionFormat, String name, Collection<?> values) throws ApiException {
+    if (name == null || name.isEmpty() || values == null || values.isEmpty()) {
+      return Collections.emptyList();
+    }
+
+    // get the collection format (default: csv)
+    String format = collectionFormat == null || collectionFormat.isEmpty() ? "csv" : collectionFormat;
+
+    // create the params based on the collection format
+    if ("multi".equals(format)) {
+      List<Pair> pairs = new java.util.ArrayList<>();
+      for (Object value : values) {
+        pairs.add(new Pair(urlEncode(name), urlEncode(valueToString(value))));
+      }
+      return pairs;
+    }
+
+    String delimiter;
+    switch(format) {
+      case "csv":
+        delimiter = urlEncode(",");
+        break;
+      case "ssv":
+        delimiter = urlEncode(" ");
+        break;
+      case "tsv":
+        delimiter = urlEncode("\t");
+        break;
+      case "pipes":
+        delimiter = urlEncode("|");
+        break;
+      default:
+        throw new IllegalArgumentException("Illegal collection format: " + collectionFormat);
+    }
+
+    StringJoiner joiner = new StringJoiner(delimiter);
+    for (Object value : values) {
+      joiner.add(urlEncode(valueToString(value)));
+    }
+
+    return Collections.singletonList(new Pair(urlEncode(name), joiner.toString()));
+  }
+
+  /**
+   * Creates an instance of ApiClient; {@code OperatonClientConfig} is the way to get one.
+   *
+   * @param builder Http client builder.
+   * @param mapper Object mapper.
+   * @param baseUri Base URI, checked by {@code OperatonClientConfig}
+   */
+  ApiClient(HttpClient.Builder builder, ObjectMapper mapper, String baseUri) {
+    this.builder = java.util.Objects.requireNonNull(builder, "builder");
+    this.mapper = mapper;
+    updateBaseUri(baseUri);
+    interceptor = null;
+    readTimeout = OperatonRestApi.DEFAULT_READ_TIMEOUT;
+    connectTimeout = null; // the connect timeout of the caller's builder
+  }
+
+  public static ObjectMapper createDefaultObjectMapper() {
+{{^useJackson3}}
+    ObjectMapper mapper = new ObjectMapper();
+    mapper.setDefaultPropertyInclusion(JsonInclude.Include.NON_NULL);
+    mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+    mapper.configure(DeserializationFeature.FAIL_ON_INVALID_SUBTYPE, false);
+    // text after the JSON ("[]<html>") is an unreadable answer, not an empty result; "" is not a number
+    mapper.enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+    OperatonNumbers.refuseEmptyStringsAsNumbers(mapper);
+    mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+    mapper.enable(SerializationFeature.WRITE_ENUMS_USING_TO_STRING);
+    mapper.enable(DeserializationFeature.READ_ENUMS_USING_TO_STRING);
+    mapper.disable(DeserializationFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE);
+    {{#openApiNullable}}
+    mapper.registerModule(new JsonNullableModule());
+    {{/openApiNullable}}
+    mapper.registerModule(OperatonDates.module());
+    mapper.registerModule(OperatonNumbers.module());
+    return mapper;
+{{/useJackson3}}
+{{#useJackson3}}
+    return JsonMapper.builder()
+        .changeDefaultPropertyInclusion(v -> v.withValueInclusion(JsonInclude.Include.NON_NULL))
+        .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+        .disable(DeserializationFeature.FAIL_ON_INVALID_SUBTYPE)
+        .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+        .disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
+        .enable(EnumFeature.WRITE_ENUMS_USING_TO_STRING)
+        .enable(EnumFeature.READ_ENUMS_USING_TO_STRING)
+        .disable(DateTimeFeature.ADJUST_DATES_TO_CONTEXT_TIME_ZONE)
+        {{#openApiNullable}}
+        .addModule(new JsonNullableJackson3Module())
+        {{/openApiNullable}}
+        .addModule(OperatonDates.module())
+        .addModule(OperatonNumbers.module())
+        .build();
+{{/useJackson3}}
+  }
+
+  public static HttpClient.Builder createDefaultHttpClientBuilder() {
+    return HttpClient.newBuilder();
+  }
+
+  private void updateBaseUri(String baseUri) {
+    URI uri = URI.create(baseUri);
+    scheme = uri.getScheme();
+    host = uri.getHost();
+    port = uri.getPort();
+    basePath = uri.getRawPath();
+  }
+
+  /**
+   * Set a custom {@link HttpClient.Builder} object to use when creating the
+   * {@link HttpClient} that is used by the API client.
+   *
+   * @param builder Custom client builder.
+   * @return This object.
+   */
+  public synchronized ApiClient setHttpClientBuilder(HttpClient.Builder builder) {
+    this.builder = java.util.Objects.requireNonNull(builder, "builder");
+    // this client's connect timeout and the redirect policy are set on the builder when the HttpClient is built from it
+    this.httpClient = null;
+    return this;
+  }
+
+  /**
+   * Get an {@link HttpClient} based on the current {@link HttpClient.Builder}.
+   *
+   * <p>The client is built on the first call and kept until the HTTP client builder or the connect timeout is set again.
+   * It does not follow redirects. The returned object is immutable and thread-safe.</p>
+   *
+   * @return The HTTP client.
+   */
+  public synchronized HttpClient getHttpClient() {
+    if (httpClient == null) {
+      // The builder may be shared with other clients (and is not thread-safe): set this client's own connect timeout and the
+      // redirect policy and build, all under the lock of the builder, so no other client's settings can get in between.
+      synchronized (builder) {
+        Duration timeout = connectTimeout;
+        if (timeout != null) {
+          builder.connectTimeout(timeout);
+        }
+        builder.followRedirects(HttpClient.Redirect.NEVER);
+        httpClient = builder.build();
+      }
+    }
+    return httpClient;
+  }
+
+  /**
+   * Set a custom {@link ObjectMapper} to serialize and deserialize the request
+   * and response bodies.
+   *
+{{^useJackson3}}
+   * <p>The client works on a copy of the mapper, and registers on that copy the modules without which the client would send wrong
+   * bodies: the date form of the engine, the refusal of {@code NaN} and the nullable fields. Every other setting is yours, among
+   * them the checks of the answers (text after the JSON, {@code ""} as a number): start from {@link #createDefaultObjectMapper()}
+   * to keep them.</p>
+   *
+{{/useJackson3}}
+   * @param mapper Custom object mapper.
+   * @return This object.
+   */
+  public ApiClient setObjectMapper(ObjectMapper mapper) {
+    java.util.Objects.requireNonNull(mapper, "mapper");
+{{^useJackson3}}
+    ObjectMapper own = mapper.copy();
+    {{#openApiNullable}}
+    own.registerModule(new JsonNullableModule());
+    {{/openApiNullable}}
+    own.registerModule(OperatonDates.module());
+    own.registerModule(OperatonNumbers.module());
+    this.mapper = own;
+{{/useJackson3}}
+{{#useJackson3}}
+    this.mapper = mapper;
+{{/useJackson3}}
+    return this;
+  }
+
+  /**
+   * Get {{^useJackson3}}a copy of {{/useJackson3}}the current {@link ObjectMapper}.
+   *
+   * @return {{^useJackson3}}A new copy of the current{{/useJackson3}}{{#useJackson3}}The current{{/useJackson3}} object mapper; changing it
+   *     does not change what the client does.
+   */
+  public ObjectMapper getObjectMapper() {
+{{^useJackson3}}
+    return mapper.copy();
+{{/useJackson3}}
+{{#useJackson3}}
+    return mapper;
+{{/useJackson3}}
+  }
+
+  /** The mapper that the operations use: never handed out. */
+  ObjectMapper mapperInUse() {
+    return mapper;
+  }
+
+  /**
+   * Get the base URI to resolve the endpoint paths against.
+   *
+   * @return The complete base URI that the rest of the API parameters are
+   * resolved against.
+   */
+  public String getBaseUri() {
+    return scheme + "://" + host + (port == -1 ? "" : ":" + port) + basePath;
+  }
+
+  /**
+   * Set a custom request interceptor.
+   *
+   * <p>A request interceptor is a mechanism for altering each request before it
+   * is sent. After the request has been fully configured but not yet built, the
+   * request builder is passed into this function for further modification,
+   * after which it is sent out.</p>
+   *
+   * <p>This is useful for altering the requests in a custom manner, such as
+   * adding headers. It could also be used for logging and monitoring.</p>
+   *
+   * @param interceptor A function invoked before creating each request. A value
+   *                    of null resets the interceptor to a no-op.
+   * @return This object.
+   */
+  public ApiClient setRequestInterceptor(Consumer<HttpRequest.Builder> interceptor) {
+    this.interceptor = interceptor;
+    return this;
+  }
+
+  /** What OperatonClientConfig sets: the authentication, which every request gets after the interceptor of the caller. */
+  void setAuthentication(Consumer<HttpRequest.Builder> authentication) {
+    this.authentication = authentication;
+  }
+
+  /**
+   * Get the custom interceptor.
+   *
+   * @return The interceptor that was set with {@link #setRequestInterceptor}, or null if there isn't any. The authentication of
+   *     {@code OperatonClientConfig} is not part of it: it is applied after the interceptor.
+   */
+  public Consumer<HttpRequest.Builder> getRequestInterceptor() {
+    return interceptor;
+  }
+
+  /** The authentication of the configuration, applied after the caller's interceptor and after the check of the target URL. */
+  Consumer<HttpRequest.Builder> authentication() {
+    return authentication;
+  }
+
+  /**
+   * Set the read timeout for the http client.
+   *
+   * <p>The time to wait for the whole answer of a request, headers and body (the exchange is bounded, and an
+   * {@link ApiException} with an {@code HttpTimeoutException} as cause is raised when it runs out). It must be longer than the
+   * {@code asyncResponseTimeout} of a long-polling request.</p>
+   *
+   * @param readTimeout The time to wait for an answer: positive, and not null (the exchange is always bounded).
+   * @throws IllegalArgumentException if it is zero, negative or too long to be represented
+   * @return This object.
+   */
+  public ApiClient setReadTimeout(Duration readTimeout) {
+    OperatonClientConfig.requireTimeout("readTimeout", readTimeout);
+    this.readTimeout = readTimeout;
+    return this;
+  }
+
+  /**
+   * Get the read timeout that was set.
+   *
+   * @return The read timeout, never null.
+   */
+  public Duration getReadTimeout() {
+    return readTimeout;
+  }
+  /**
+   * Sets the connect timeout for the http client.
+   *
+   * <p> In the case where a new connection needs to be established, if
+   * the connection cannot be established within the given {@code
+   * duration}, then {@link HttpClient#send(HttpRequest,BodyHandler)
+   * HttpClient::send} throws an {@link HttpConnectTimeoutException}, or
+   * {@link HttpClient#sendAsync(HttpRequest,BodyHandler)
+   * HttpClient::sendAsync} completes exceptionally with an
+   * {@code HttpConnectTimeoutException}. If a new connection does not
+   * need to be established, for example if a connection can be reused
+   * from a previous request, then this timeout duration has no effect.
+   *
+   * @param connectTimeout connection timeout: positive, not null
+   * @throws IllegalArgumentException if it is zero, negative or too long to be represented
+   *
+   * @return This object.
+   */
+  public synchronized ApiClient setConnectTimeout(Duration connectTimeout) {
+    OperatonClientConfig.requireTimeout("connectTimeout", connectTimeout);
+    this.connectTimeout = connectTimeout;
+    this.httpClient = null;
+    return this;
+  }
+
+  /**
+   * Get connection timeout.
+   *
+   * @return The connect timeout that was set, or null if the builder's own applies
+   */
+  public Duration getConnectTimeout() {
+    return connectTimeout;
+  }
+}

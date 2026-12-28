@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_ExpenseApproval"
+                  targetNamespace="http://operaton.org/extensions/client-js-rest/example">
+  <bpmn:process id="expense-approval" name="Expense approval" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="ExpenseSubmitted" name="Expense submitted">
+      <bpmn:outgoing>Flow_ToApprove</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="ApproveExpense" name="Approve expense" operaton:candidateGroups="accounting">
+      <bpmn:incoming>Flow_ToApprove</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToDecision</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="ExpenseApproved" name="Expense approved?" default="Flow_Rejected">
+      <bpmn:incoming>Flow_ToDecision</bpmn:incoming>
+      <bpmn:outgoing>Flow_Approved</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Rejected</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="ExpensePaid" name="Expense paid">
+      <bpmn:incoming>Flow_Approved</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="ExpenseRejected" name="Expense rejected">
+      <bpmn:incoming>Flow_Rejected</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_ToApprove" sourceRef="ExpenseSubmitted" targetRef="ApproveExpense"/>
+    <bpmn:sequenceFlow id="Flow_ToDecision" sourceRef="ApproveExpense" targetRef="ExpenseApproved"/>
+    <bpmn:sequenceFlow id="Flow_Approved" name="approved" sourceRef="ExpenseApproved" targetRef="ExpensePaid">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${approved == true}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Rejected" name="rejected" sourceRef="ExpenseApproved" targetRef="ExpenseRejected"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_ExpenseApproval">
+    <bpmndi:BPMNPlane id="Plane_ExpenseApproval" bpmnElement="expense-approval">
+      <bpmndi:BPMNShape id="Shape_ExpenseSubmitted" bpmnElement="ExpenseSubmitted">
+        <dc:Bounds x="152" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="130" y="145" width="80" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_ApproveExpense" bpmnElement="ApproveExpense">
+        <dc:Bounds x="240" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_ExpenseApproved" bpmnElement="ExpenseApproved" isMarkerVisible="true">
+        <dc:Bounds x="395" y="95" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="376" y="65" width="88" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_ExpensePaid" bpmnElement="ExpensePaid">
+        <dc:Bounds x="522" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="505" y="145" width="70" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_ExpenseRejected" bpmnElement="ExpenseRejected">
+        <dc:Bounds x="522" y="222" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="497" y="265" width="86" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_ToApprove" bpmnElement="Flow_ToApprove">
+        <di:waypoint x="188" y="120"/>
+        <di:waypoint x="240" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_ToDecision" bpmnElement="Flow_ToDecision">
+        <di:waypoint x="340" y="120"/>
+        <di:waypoint x="395" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Approved" bpmnElement="Flow_Approved">
+        <di:waypoint x="445" y="120"/>
+        <di:waypoint x="522" y="120"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="460" y="102" width="46" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Rejected" bpmnElement="Flow_Rejected">
+        <di:waypoint x="420" y="145"/>
+        <di:waypoint x="420" y="240"/>
+        <di:waypoint x="522" y="240"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="437" y="222" width="46" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -1,0 +1,2 @@
+# the golden tree is compared byte for byte: keep LF on every platform
+src/test/resources/golden/** text eol=lf

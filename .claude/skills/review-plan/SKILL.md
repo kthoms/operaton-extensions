@@ -72,7 +72,7 @@ PLAN_DIR=docs/plans/
 # One PR per plan; one extension per PR (each extension has its own release lifecycle). More PRs only for the
 # template's blockers (another repo, an intervening release, a protected-file change made by hand, the user asked).
 WORK_UNIT_RULE=one PR per plan, one extension per PR; blockers: another repo, an intervening release, a protected-file change the user makes, the user asked
-PROTECTED_PATTERNS=release, tag, publish to Maven Central, merge develop into main, release branch, drop a supported Operaton version, change the parent POM's shared plugin or dependency versions
+PROTECTED_PATTERNS=release, tag, publish to Maven Central, release branch, drop a supported Operaton version, change the parent POM's shared plugin or dependency versions
 REQUIRED_AUDITS=references/plan-audits.md
 CRITICAL_GLOBS=see .claude/critical-paths.txt
 # follow-up: second opinion. The second-opinion plugin (trailofbits, project scope) is installed; wiring it here sends

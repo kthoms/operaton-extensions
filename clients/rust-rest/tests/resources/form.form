@@ -1,0 +1,6 @@
+{
+  "type":   "default",
+  "id": "rust-rest-form",
+  "components": [ { "label": "Größe  \"x\"", "type": "textfield", "key": "size" } ],
+    "executionPlatform": "Operaton"
+}

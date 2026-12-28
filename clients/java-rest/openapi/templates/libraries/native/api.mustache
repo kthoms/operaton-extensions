@@ -1,0 +1,565 @@
+{{! Ported from https://github.com/OpenAPITools/openapi-generator (Apache-2.0), v7.28.0, modules/openapi-generator/src/main/resources/Java/libraries/native/api.mustache and changed for this client }}
+{{>licenseInfo}}
+package {{package}};
+
+import {{invokerPackage}}.ApiClient;
+import {{invokerPackage}}.ApiException;
+import {{invokerPackage}}.ApiResponse;
+import {{invokerPackage}}.HttpExchange;
+import {{invokerPackage}}.Pair;
+
+{{#imports}}
+import {{import}};
+{{/imports}}
+
+{{#useJackson3}}
+import tools.jackson.core.JacksonException;
+{{/useJackson3}}
+import {{jacksonPackage}}.core.type.TypeReference;
+import {{jacksonPackage}}.databind.ObjectMapper;
+
+{{#useBeanValidation}}
+import {{javaxPackage}}.validation.constraints.*;
+import {{javaxPackage}}.validation.Valid;
+
+{{/useBeanValidation}}
+import {{invokerPackage}}.BinaryContent;
+import {{invokerPackage}}.MultipartFormData;
+
+import java.io.IOException;
+import java.net.http.HttpRequest;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+
+import java.util.ArrayList;
+import java.util.StringJoiner;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Consumer;
+{{#asyncNative}}
+
+import java.util.concurrent.CompletableFuture;
+{{/asyncNative}}
+
+{{>generatedAnnotation}}
+
+{{#operations}}
+public class {{classname}} {
+  /**
+   * Utility class for extending HttpRequest.Builder functionality.
+   */
+  private static class HttpRequestBuilderExtensions {
+    /**
+     * Adds additional headers to the provided HttpRequest.Builder. Useful for adding method/endpoint specific headers.
+     *
+     * @param builder the HttpRequest.Builder to which headers will be added
+     * @param headers a map of header names and values to add; may be null
+     * @return the same HttpRequest.Builder instance with the additional headers set
+     */
+    static HttpRequest.Builder withAdditionalHeaders(HttpRequest.Builder builder, Map<String, String> headers) throws ApiException {
+        if (headers != null) {
+            for (Map.Entry<String, String> entry : headers.entrySet()) {
+                // replaces a header the client sets itself (Accept), in any letter case: never sent twice. A Content-Type that would
+                // not fit the body the client wrote is refused by ApiClient.setHeader
+                ApiClient.setHeader(builder, entry.getKey(), entry.getValue());
+            }
+        }
+        return builder;
+    }
+  }
+  /** Every call reads the settings of this client at the time of the call: a setting changed later takes effect. */
+  private final ApiClient apiClient;
+
+  public {{classname}}(ApiClient apiClient) {
+    this.apiClient = java.util.Objects.requireNonNull(apiClient, "apiClient");
+  }
+
+  {{#operation}}
+  {{#vendorExtensions.x-group-parameters}}
+  {{#hasParams}}
+  /**
+   * {{summary}}
+   * {{notes}}
+   * @param apiRequest {@link API{{#lambda.titlecase}}{{operationId}}{{/lambda.titlecase}}Request}
+   {{#returnType}}
+   * @return {{#asyncNative}}CompletableFuture&lt;{{/asyncNative}}{{returnType}}{{#asyncNative}}&gt;{{/asyncNative}}{{#vendorExtensions.x-java-text-plain-string}}, or null if the engine answers 204 (no content){{/vendorExtensions.x-java-text-plain-string}}{{#responses}}{{#is2xx}}{{^dataType}}, or null if the engine answers 204 (no content){{/dataType}}{{/is2xx}}{{/responses}}
+   {{/returnType}}
+   {{^returnType}}
+   {{#asyncNative}}
+   * @return CompletableFuture&lt;Void&gt;
+   {{/asyncNative}}
+   {{/returnType}}
+   * @throws ApiException if fails to make API call
+   {{#isDeprecated}}
+   * @deprecated
+   {{/isDeprecated}}
+   {{#externalDocs}}
+   * {{description}}
+   * @see <a href="{{url}}">{{summary}} Documentation</a>
+   {{/externalDocs}}
+   */
+  {{#isDeprecated}}
+  @Deprecated
+  {{/isDeprecated}}
+  public {{#returnType}}{{#asyncNative}}CompletableFuture<{{{returnType}}}>{{/asyncNative}}{{^asyncNative}}{{{returnType}}}{{/asyncNative}}{{/returnType}}{{^returnType}}{{#asyncNative}}CompletableFuture<Void>{{/asyncNative}}{{^asyncNative}}void{{/asyncNative}}{{/returnType}} {{operationId}}(API{{#lambda.titlecase}}{{operationId}}{{/lambda.titlecase}}Request apiRequest) throws ApiException {
+    {{#returnType}}return {{/returnType}}{{^returnType}}{{#asyncNative}}return {{/asyncNative}}{{/returnType}}{{operationId}}(apiRequest, null);
+  }
+
+  /**
+   * {{summary}}
+   * {{notes}}
+   * @param apiRequest {@link API{{#lambda.titlecase}}{{operationId}}{{/lambda.titlecase}}Request}
+   * @param headers Optional headers to include in the request
+   {{#returnType}}
+   * @return {{#asyncNative}}CompletableFuture&lt;{{/asyncNative}}{{returnType}}{{#asyncNative}}&gt;{{/asyncNative}}{{#vendorExtensions.x-java-text-plain-string}}, or null if the engine answers 204 (no content){{/vendorExtensions.x-java-text-plain-string}}{{#responses}}{{#is2xx}}{{^dataType}}, or null if the engine answers 204 (no content){{/dataType}}{{/is2xx}}{{/responses}}
+   {{/returnType}}
+   {{^returnType}}
+   {{#asyncNative}}
+   * @return CompletableFuture&lt;Void&gt;
+   {{/asyncNative}}
+   {{/returnType}}
+   * @throws ApiException if fails to make API call
+   {{#isDeprecated}}
+   * @deprecated
+   {{/isDeprecated}}
+   {{#externalDocs}}
+   * {{description}}
+   * @see <a href="{{url}}">{{summary}} Documentation</a>
+   {{/externalDocs}}
+   */
+  {{#isDeprecated}}
+  @Deprecated
+  {{/isDeprecated}}
+  public {{#returnType}}{{#asyncNative}}CompletableFuture<{{{returnType}}}>{{/asyncNative}}{{^asyncNative}}{{{returnType}}}{{/asyncNative}}{{/returnType}}{{^returnType}}{{#asyncNative}}CompletableFuture<Void>{{/asyncNative}}{{^asyncNative}}void{{/asyncNative}}{{/returnType}} {{operationId}}(API{{#lambda.titlecase}}{{operationId}}{{/lambda.titlecase}}Request apiRequest, Map<String, String> headers) throws ApiException {
+    {{#allParams}}
+    {{>nullable_var_annotations}}{{! prevent indent}}
+    {{>nullableDataType}} {{paramName}} = apiRequest.{{paramName}}();
+    {{/allParams}}
+    {{#returnType}}return {{/returnType}}{{^returnType}}{{#asyncNative}}return {{/asyncNative}}{{/returnType}}{{operationId}}({{#allParams}}{{paramName}}{{^-last}}, {{/-last}}{{/allParams}}{{#hasParams}}, {{/hasParams}}headers);
+  }
+
+  /**
+   * {{summary}}
+   * {{notes}}
+   * @param apiRequest {@link API{{#lambda.titlecase}}{{operationId}}{{/lambda.titlecase}}Request}
+   * @return {{#asyncNative}}CompletableFuture&lt;{{/asyncNative}}ApiResponse&lt;{{returnType}}{{^returnType}}Void{{/returnType}}&gt;{{#asyncNative}}&gt;{{/asyncNative}}{{#returnType}}{{#vendorExtensions.x-java-text-plain-string}}; its data is null if the engine answers 204 (no content){{/vendorExtensions.x-java-text-plain-string}}{{#responses}}{{#is2xx}}{{^dataType}}; its data is null if the engine answers 204 (no content){{/dataType}}{{/is2xx}}{{/responses}}{{/returnType}}
+   * @throws ApiException if fails to make API call
+   {{#isDeprecated}}
+   * @deprecated
+   {{/isDeprecated}}
+   {{#externalDocs}}
+   * {{description}}
+   * @see <a href="{{url}}">{{summary}} Documentation</a>
+   {{/externalDocs}}
+   */
+  {{#isDeprecated}}
+  @Deprecated
+  {{/isDeprecated}}
+  public {{#asyncNative}}CompletableFuture<{{/asyncNative}}ApiResponse<{{{returnType}}}{{^returnType}}Void{{/returnType}}>{{#asyncNative}}>{{/asyncNative}} {{operationId}}WithHttpInfo(API{{#lambda.titlecase}}{{operationId}}{{/lambda.titlecase}}Request apiRequest) throws ApiException {
+    return {{operationId}}WithHttpInfo(apiRequest, null);
+  }
+
+  /**
+   * {{summary}}
+   * {{notes}}
+   * @param apiRequest {@link API{{#lambda.titlecase}}{{operationId}}{{/lambda.titlecase}}Request}
+   * @param headers Optional headers to include in the request
+   * @return {{#asyncNative}}CompletableFuture&lt;{{/asyncNative}}ApiResponse&lt;{{returnType}}{{^returnType}}Void{{/returnType}}&gt;{{#asyncNative}}&gt;{{/asyncNative}}{{#returnType}}{{#vendorExtensions.x-java-text-plain-string}}; its data is null if the engine answers 204 (no content){{/vendorExtensions.x-java-text-plain-string}}{{#responses}}{{#is2xx}}{{^dataType}}; its data is null if the engine answers 204 (no content){{/dataType}}{{/is2xx}}{{/responses}}{{/returnType}}
+   * @throws ApiException if fails to make API call
+   {{#isDeprecated}}
+   * @deprecated
+   {{/isDeprecated}}
+   {{#externalDocs}}
+   * {{description}}
+   * @see <a href="{{url}}">{{summary}} Documentation</a>
+   {{/externalDocs}}
+   */
+  {{#isDeprecated}}
+  @Deprecated
+  {{/isDeprecated}}
+  public {{#asyncNative}}CompletableFuture<{{/asyncNative}}ApiResponse<{{{returnType}}}{{^returnType}}Void{{/returnType}}>{{#asyncNative}}>{{/asyncNative}} {{operationId}}WithHttpInfo(API{{#lambda.titlecase}}{{operationId}}{{/lambda.titlecase}}Request apiRequest, Map<String, String> headers) throws ApiException {
+    {{#allParams}}
+    {{{dataType}}} {{paramName}} = apiRequest.{{paramName}}();
+    {{/allParams}}
+    return {{operationId}}WithHttpInfo({{#allParams}}{{paramName}}{{^-last}}, {{/-last}}{{/allParams}}{{#hasParams}}, {{/hasParams}}headers);
+  }
+
+  {{/hasParams}}
+  {{/vendorExtensions.x-group-parameters}}
+  /**
+   * {{summary}}
+   * {{notes}}
+   {{#allParams}}
+   * @param {{paramName}} {{description}}{{#required}} (required){{/required}}{{^required}} (optional{{^isContainer}}{{#defaultValue}}, default to {{#lambda.escapeJavaDoc}}{{.}}{{/lambda.escapeJavaDoc}}{{/defaultValue}}{{/isContainer}}){{/required}}
+   {{/allParams}}
+   {{#returnType}}
+   * @return {{#asyncNative}}CompletableFuture&lt;{{/asyncNative}}{{returnType}}{{#asyncNative}}&gt;{{/asyncNative}}{{#vendorExtensions.x-java-text-plain-string}}, or null if the engine answers 204 (no content){{/vendorExtensions.x-java-text-plain-string}}{{#responses}}{{#is2xx}}{{^dataType}}, or null if the engine answers 204 (no content){{/dataType}}{{/is2xx}}{{/responses}}
+   {{/returnType}}
+   {{^returnType}}
+   {{#asyncNative}}
+   * @return CompletableFuture&lt;Void&gt;
+   {{/asyncNative}}
+   {{/returnType}}
+   * @throws ApiException if fails to make API call
+   {{#isDeprecated}}
+   * @deprecated
+   {{/isDeprecated}}
+   {{#externalDocs}}
+   * {{description}}
+   * @see <a href="{{url}}">{{summary}} Documentation</a>
+   {{/externalDocs}}
+   */
+  {{#isDeprecated}}
+  @Deprecated
+  {{/isDeprecated}}
+  public {{#returnType}}{{#asyncNative}}CompletableFuture<{{{returnType}}}>{{/asyncNative}}{{^asyncNative}}{{{returnType}}}{{/asyncNative}}{{/returnType}}{{^returnType}}{{#asyncNative}}CompletableFuture<Void>{{/asyncNative}}{{^asyncNative}}void{{/asyncNative}}{{/returnType}} {{operationId}}({{#allParams}}{{>nullableArgument}} {{paramName}}{{^-last}}, {{/-last}}{{/allParams}}) throws ApiException {
+    {{#returnType}}return {{/returnType}}{{^returnType}}{{#asyncNative}}return {{/asyncNative}}{{/returnType}}{{operationId}}({{#allParams}}{{paramName}}{{^-last}}, {{/-last}}{{/allParams}}{{#hasParams}}, {{/hasParams}}null);
+  }
+
+  /**
+   * {{summary}}
+   * {{notes}}
+   {{#allParams}}
+   * @param {{paramName}} {{description}}{{#required}} (required){{/required}}{{^required}} (optional{{^isContainer}}{{#defaultValue}}, default to {{#lambda.escapeJavaDoc}}{{.}}{{/lambda.escapeJavaDoc}}{{/defaultValue}}{{/isContainer}}){{/required}}
+   {{/allParams}}
+   * @param headers Optional headers to include in the request
+   {{#returnType}}
+   * @return {{#asyncNative}}CompletableFuture&lt;{{/asyncNative}}{{returnType}}{{#asyncNative}}&gt;{{/asyncNative}}{{#vendorExtensions.x-java-text-plain-string}}, or null if the engine answers 204 (no content){{/vendorExtensions.x-java-text-plain-string}}{{#responses}}{{#is2xx}}{{^dataType}}, or null if the engine answers 204 (no content){{/dataType}}{{/is2xx}}{{/responses}}
+   {{/returnType}}
+   {{^returnType}}
+   {{#asyncNative}}
+   * @return CompletableFuture&lt;Void&gt;
+   {{/asyncNative}}
+   {{/returnType}}
+   * @throws ApiException if fails to make API call
+   {{#isDeprecated}}
+   * @deprecated
+   {{/isDeprecated}}
+   {{#externalDocs}}
+   * {{description}}
+   * @see <a href="{{url}}">{{summary}} Documentation</a>
+   {{/externalDocs}}
+   */
+  {{#isDeprecated}}
+  @Deprecated
+  {{/isDeprecated}}
+  public {{#returnType}}{{#asyncNative}}CompletableFuture<{{{returnType}}}>{{/asyncNative}}{{^asyncNative}}{{{returnType}}}{{/asyncNative}}{{/returnType}}{{^returnType}}{{#asyncNative}}CompletableFuture<Void>{{/asyncNative}}{{^asyncNative}}void{{/asyncNative}}{{/returnType}} {{operationId}}({{#allParams}}{{>nullableArgument}} {{paramName}}{{^-last}}, {{/-last}}{{/allParams}}{{#hasParams}}, {{/hasParams}}Map<String, String> headers) throws ApiException {
+    {{^asyncNative}}
+    {{#returnType}}ApiResponse<{{{.}}}> localVarResponse = {{/returnType}}{{operationId}}WithHttpInfo({{#allParams}}{{paramName}}{{^-last}}, {{/-last}}{{/allParams}}{{#hasParams}}, {{/hasParams}}headers);
+    {{#returnType}}
+    return localVarResponse.getData();
+    {{/returnType}}
+    {{/asyncNative}}
+    {{#asyncNative}}
+    try {
+      return {{operationId}}WithHttpInfo({{#allParams}}{{paramName}}{{^-last}}, {{/-last}}{{/allParams}}{{#hasParams}}, {{/hasParams}}headers)
+          .thenApply(ApiResponse::getData);
+    }
+    catch (ApiException e) {
+      return CompletableFuture.failedFuture(e);
+    }
+    {{/asyncNative}}
+  }
+
+  /**
+   * {{summary}}
+   * {{notes}}
+   {{#allParams}}
+   * @param {{paramName}} {{description}}{{#required}} (required){{/required}}{{^required}} (optional{{^isContainer}}{{#defaultValue}}, default to {{#lambda.escapeJavaDoc}}{{.}}{{/lambda.escapeJavaDoc}}{{/defaultValue}}{{/isContainer}}){{/required}}
+   {{/allParams}}
+   * @return {{#asyncNative}}CompletableFuture&lt;{{/asyncNative}}ApiResponse&lt;{{returnType}}{{^returnType}}Void{{/returnType}}&gt;{{#asyncNative}}&gt;{{/asyncNative}}{{#returnType}}{{#vendorExtensions.x-java-text-plain-string}}; its data is null if the engine answers 204 (no content){{/vendorExtensions.x-java-text-plain-string}}{{#responses}}{{#is2xx}}{{^dataType}}; its data is null if the engine answers 204 (no content){{/dataType}}{{/is2xx}}{{/responses}}{{/returnType}}
+   * @throws ApiException if fails to make API call
+   {{#isDeprecated}}
+   * @deprecated
+   {{/isDeprecated}}
+   {{#externalDocs}}
+   * {{description}}
+   * @see <a href="{{url}}">{{summary}} Documentation</a>
+   {{/externalDocs}}
+   */
+  {{#isDeprecated}}
+  @Deprecated
+  {{/isDeprecated}}
+  public {{#asyncNative}}CompletableFuture<{{/asyncNative}}ApiResponse<{{{returnType}}}{{^returnType}}Void{{/returnType}}>{{#asyncNative}}>{{/asyncNative}} {{operationId}}WithHttpInfo({{#allParams}}{{>nullableArgument}} {{paramName}}{{^-last}}, {{/-last}}{{/allParams}}) throws ApiException {
+    return {{operationId}}WithHttpInfo({{#allParams}}{{paramName}}{{^-last}}, {{/-last}}{{/allParams}}{{#hasParams}}, {{/hasParams}}null);
+  }
+
+  /**
+   * {{summary}}
+   * {{notes}}
+   {{#allParams}}
+   * @param {{paramName}} {{description}}{{#required}} (required){{/required}}{{^required}} (optional{{^isContainer}}{{#defaultValue}}, default to {{#lambda.escapeJavaDoc}}{{.}}{{/lambda.escapeJavaDoc}}{{/defaultValue}}{{/isContainer}}){{/required}}
+   {{/allParams}}
+   * @param headers Optional headers to include in the request
+   * @return {{#asyncNative}}CompletableFuture&lt;{{/asyncNative}}ApiResponse&lt;{{returnType}}{{^returnType}}Void{{/returnType}}&gt;{{#asyncNative}}&gt;{{/asyncNative}}{{#returnType}}{{#vendorExtensions.x-java-text-plain-string}}; its data is null if the engine answers 204 (no content){{/vendorExtensions.x-java-text-plain-string}}{{#responses}}{{#is2xx}}{{^dataType}}; its data is null if the engine answers 204 (no content){{/dataType}}{{/is2xx}}{{/responses}}{{/returnType}}
+   * @throws ApiException if fails to make API call
+   {{#isDeprecated}}
+   * @deprecated
+   {{/isDeprecated}}
+   {{#externalDocs}}
+   * {{description}}
+   * @see <a href="{{url}}">{{summary}} Documentation</a>
+   {{/externalDocs}}
+   */
+  {{#isDeprecated}}
+  @Deprecated
+  {{/isDeprecated}}
+  public {{#asyncNative}}CompletableFuture<{{/asyncNative}}ApiResponse<{{{returnType}}}{{^returnType}}Void{{/returnType}}>{{#asyncNative}}>{{/asyncNative}} {{operationId}}WithHttpInfo({{#allParams}}{{>nullableArgument}} {{paramName}}{{^-last}}, {{/-last}}{{/allParams}}{{#hasParams}}, {{/hasParams}}Map<String, String> headers) throws ApiException {
+    HttpRequest.Builder localVarRequestBuilder = {{operationId}}RequestBuilder({{#allParams}}{{paramName}}{{^-last}}, {{/-last}}{{/allParams}}{{#hasParams}}, {{/hasParams}}headers);
+    // the whole exchange is bounded by the read timeout, a failure after the answer arrived keeps its status, and a status outside 2xx
+    // raises an ApiException: see HttpExchange. (asyncNative is not supported by this template.)
+    HttpExchange.Answer localVarAnswer = HttpExchange.send(apiClient, "{{operationId}}", localVarRequestBuilder);
+    {{#vendorExtensions.x-java-text-plain-string}}
+    // 204 (no content) is answered on every engine by some operations the document lists only with 200 (the stacktrace of a job
+    // without a failure): that is "nothing" (null), not an error and not an empty string that looks like content
+    return new ApiResponse<String>(localVarAnswer.status(), localVarAnswer.headers().map(), localVarAnswer.status() == 204 ? null : localVarAnswer.text());
+    {{/vendorExtensions.x-java-text-plain-string}}
+    {{^vendorExtensions.x-java-text-plain-string}}
+    {{#returnType}}
+    {{#isResponseFile}}
+    {{{returnType}}} responseValue = localVarAnswer.status() == 204 ? null : localVarAnswer.binary();
+    {{/isResponseFile}}
+    {{^isResponseFile}}{{#isResponseBinary}}
+    {{{returnType}}} responseValue = localVarAnswer.body();
+    {{/isResponseBinary}}
+    {{^isResponseBinary}}
+    {{{returnType}}} responseValue = localVarAnswer.json(apiClient, new TypeReference<{{{returnType}}}>() {});
+    {{/isResponseBinary}}{{/isResponseFile}}
+    return new ApiResponse<{{{returnType}}}>(localVarAnswer.status(), localVarAnswer.headers().map(), responseValue);
+    {{/returnType}}
+    {{^returnType}}
+    localVarAnswer.requireNoWebPage();
+    return new ApiResponse<{{{returnType}}}>(localVarAnswer.status(), localVarAnswer.headers().map(), null);
+    {{/returnType}}
+    {{/vendorExtensions.x-java-text-plain-string}}
+  }
+
+  private HttpRequest.Builder {{operationId}}RequestBuilder({{#allParams}}{{>nullableArgument}} {{paramName}}{{^-last}}, {{/-last}}{{/allParams}}{{#hasParams}}, {{/hasParams}}Map<String, String> headers) throws ApiException {
+    {{#allParams}}
+    {{#required}}
+    // verify the required parameter '{{paramName}}' is set
+    if ({{paramName}} == null) {
+      throw new ApiException(400, "Missing the required parameter '{{paramName}}' when calling {{operationId}}");
+    }
+    {{/required}}
+    {{/allParams}}
+
+    HttpRequest.Builder localVarRequestBuilder = HttpRequest.newBuilder();
+
+    {{! Switch delimiters for baseName so we can write constants like "{query}" }}
+    String localVarPath = "{{{path}}}"{{#pathParams}}
+        .replace({{=<% %>=}}"{<%baseName%>}"<%={{ }}=%>, ApiClient.pathParameter("<%baseName%>", {{{paramName}}})){{/pathParams}};
+
+    {{#hasQueryParams}}
+    List<Pair> localVarQueryParams = new ArrayList<>();
+    StringJoiner localVarQueryStringJoiner = new StringJoiner("&");
+    String localVarQueryParameterBaseName;
+    {{#queryParams}}
+    localVarQueryParameterBaseName = "{{{baseName}}}";
+      {{#collectionFormat}}
+    localVarQueryParams.addAll(ApiClient.parameterToPairs("{{{collectionFormat}}}", "{{baseName}}", {{paramName}}));
+      {{/collectionFormat}}
+      {{^collectionFormat}}
+        {{#isDeepObject}}
+    if ({{paramName}} != null) {
+            {{#isArray}}
+      for (int i=0; i < {{paramName}}.size(); i++) {
+        localVarQueryStringJoiner.add({{paramName}}.get(i).toUrlQueryString(String.format(java.util.Locale.ROOT, "{{baseName}}[%d]", i)));
+      }
+            {{/isArray}}
+            {{^isArray}}
+      String queryString = {{paramName}}.toUrlQueryString("{{baseName}}");
+      if (!queryString.isBlank()) {
+        localVarQueryStringJoiner.add(queryString);
+      }
+            {{/isArray}}
+    }
+        {{/isDeepObject}}
+        {{^isDeepObject}}
+            {{#isExplode}}
+                {{#hasVars}}
+                    {{#vars}}
+                        {{#isArray}}
+    localVarQueryParams.addAll(ApiClient.parameterToPairs("multi", "{{baseName}}", {{paramName}}.{{getter}}()));
+                        {{/isArray}}
+                        {{^isArray}}
+    localVarQueryParams.addAll(ApiClient.parameterToPairs("{{baseName}}", {{paramName}}.{{getter}}()));
+                        {{/isArray}}
+                    {{/vars}}
+                {{/hasVars}}
+                {{^hasVars}}
+                {{#isModel}}
+    localVarQueryStringJoiner.add({{paramName}}.toUrlQueryString());
+                {{/isModel}}
+                {{^isModel}}
+    localVarQueryParams.addAll(ApiClient.parameterToPairs("{{baseName}}", {{paramName}}));
+                {{/isModel}}
+                {{/hasVars}}
+            {{/isExplode}}
+            {{^isExplode}}
+    localVarQueryParams.addAll(ApiClient.parameterToPairs("{{baseName}}", {{paramName}}));
+            {{/isExplode}}
+        {{/isDeepObject}}
+      {{/collectionFormat}}
+    {{/queryParams}}
+
+    if (!localVarQueryParams.isEmpty() || localVarQueryStringJoiner.length() != 0) {
+      StringJoiner queryJoiner = new StringJoiner("&");
+      localVarQueryParams.forEach(p -> queryJoiner.add(p.getName() + '=' + p.getValue()));
+      if (localVarQueryStringJoiner.length() != 0) {
+        queryJoiner.add(localVarQueryStringJoiner.toString());
+      }
+      localVarRequestBuilder.uri(URI.create(apiClient.getBaseUri() + localVarPath + '?' + queryJoiner.toString()));
+    } else {
+      localVarRequestBuilder.uri(URI.create(apiClient.getBaseUri() + localVarPath));
+    }
+    {{/hasQueryParams}}
+    {{^hasQueryParams}}
+    localVarRequestBuilder.uri(URI.create(apiClient.getBaseUri() + localVarPath));
+    {{/hasQueryParams}}
+
+    {{#headerParams}}
+    if ({{paramName}} != null) {
+      ApiClient.setHeader(localVarRequestBuilder, "{{baseName}}", ApiClient.valueToString({{paramName}}));
+    }
+    {{/headerParams}}
+    {{#bodyParam}}
+    localVarRequestBuilder.header("Content-Type", "{{#hasConsumes}}{{#consumes}}{{#-first}}{{{mediaType}}}{{/-first}}{{/consumes}}{{/hasConsumes}}{{#hasConsumes}}{{^consumes}}application/json{{/consumes}}{{/hasConsumes}}{{^hasConsumes}}application/json{{/hasConsumes}}");
+    {{/bodyParam}}
+    localVarRequestBuilder.header("Accept", "{{#hasProduces}}{{#produces}}{{{mediaType}}}{{^-last}}, {{/-last}}{{/produces}}{{/hasProduces}}{{#hasProduces}}{{^produces}}application/json{{/produces}}{{/hasProduces}}{{^hasProduces}}application/json{{/hasProduces}}");
+    {{#useGzipFeature}}
+    localVarRequestBuilder.header("Accept-Encoding", "gzip");
+    {{/useGzipFeature}}
+
+    {{#bodyParam}}
+    {{#isString}}
+    {{#useGzipFeature}}
+    Supplier<InputStream> localVarRequestBodySupplier = () -> new ByteArrayInputStream({{paramName}}.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    localVarRequestBuilder.header("Content-Encoding", "gzip");
+    localVarRequestBuilder.method("{{httpMethod}}", ApiClient.gzipRequestBody(localVarRequestBodySupplier));
+    {{/useGzipFeature}}
+    {{^useGzipFeature}}
+    localVarRequestBuilder.method("{{httpMethod}}", HttpRequest.BodyPublishers.ofString(ApiClient.requireEncodable({{paramName}})));
+    {{/useGzipFeature}}
+    {{/isString}}
+    {{^isString}}
+    byte[] localVarPostBody = HttpExchange.jsonBody(apiClient, {{paramName}});
+    {{#useGzipFeature}}
+    Supplier<InputStream> localVarRequestBodySupplier = () -> new ByteArrayInputStream(localVarPostBody);
+    localVarRequestBuilder.header("Content-Encoding", "gzip");
+    localVarRequestBuilder.method("{{httpMethod}}", ApiClient.gzipRequestBody(localVarRequestBodySupplier));
+    {{/useGzipFeature}}
+    {{^useGzipFeature}}
+    localVarRequestBuilder.method("{{httpMethod}}", HttpRequest.BodyPublishers.ofByteArray(localVarPostBody));
+    {{/useGzipFeature}}
+    {{/isString}}
+    {{/bodyParam}}
+    {{^bodyParam}}
+    {{#hasFormParams}}
+    {{#isMultipart}}
+    MultipartFormData localVarForm = new MultipartFormData();
+    {{#formParams}}
+    {{#isArray}}
+    if ({{paramName}} != null) {
+      for (int i=0; i < {{paramName}}.size(); i++) {
+        {{#isFile}}
+        localVarForm.addFile("{{{baseName}}}", {{paramName}}.get(i));
+        {{/isFile}}
+        {{^isFile}}
+        if ({{paramName}}.get(i) != null) {
+          localVarForm.addText("{{{baseName}}}", ApiClient.valueToString({{paramName}}.get(i)));
+        }
+        {{/isFile}}
+      }
+    }
+    {{/isArray}}
+    {{^isArray}}
+    if ({{paramName}} != null) {
+      {{#isFile}}
+      localVarForm.addFile("{{{baseName}}}", {{paramName}});
+      {{/isFile}}
+      {{^isFile}}
+      localVarForm.addText("{{{baseName}}}", ApiClient.valueToString({{paramName}}));
+      {{/isFile}}
+    }
+    {{/isArray}}
+    {{/formParams}}
+    localVarRequestBuilder
+        .header("Content-Type", localVarForm.contentType())
+        .method("{{httpMethod}}", localVarForm.publisher());
+    {{/isMultipart}}
+    {{^isMultipart}}
+    {{! The document has no application/x-www-form-urlencoded operation. When one appears, this line stops the build (an unknown name),
+        and the form has to be written here, with ApiClient.valueToString for every value. }}
+    URLENCODED_FORM_OF_{{operationId}}_IS_NOT_SUPPORTED_BY_THIS_TEMPLATE;
+    {{/isMultipart}}
+    {{/hasFormParams}}
+    {{^hasFormParams}}
+    localVarRequestBuilder.method("{{httpMethod}}", HttpRequest.BodyPublishers.noBody());
+    {{/hasFormParams}}
+    {{/bodyParam}}
+    // the read timeout, the interceptor of the caller and the authentication are applied by HttpExchange.send, in that order
+    // Add custom headers if provided
+    return HttpRequestBuilderExtensions.withAdditionalHeaders(localVarRequestBuilder, headers);
+  }
+
+  {{#vendorExtensions.x-group-parameters}}
+  {{#hasParams}}
+
+  public static final class API{{#lambda.titlecase}}{{operationId}}{{/lambda.titlecase}}Request {
+    {{#requiredParams}}
+    {{>nullable_var_annotations}}{{! prevent indent}}
+    private {{>nullableDataType}} {{paramName}}; // {{description}} (required)
+    {{/requiredParams}}
+    {{#optionalParams}}
+    {{>nullable_var_annotations}}{{! prevent indent}}
+    private {{>nullableDataType}} {{paramName}}; // {{description}} (optional{{^isContainer}}{{#defaultValue}}, default to {{.}}{{/defaultValue}}{{/isContainer}})
+    {{/optionalParams}}
+
+    private API{{#lambda.titlecase}}{{operationId}}{{/lambda.titlecase}}Request(Builder builder) {
+      {{#requiredParams}}
+      this.{{paramName}} = builder.{{paramName}};
+      {{/requiredParams}}
+      {{#optionalParams}}
+      this.{{paramName}} = builder.{{paramName}};
+      {{/optionalParams}}
+    }
+    {{#allParams}}
+    {{>nullable_var_annotations}}{{! prevent indent}}
+    public {{>nullableDataType}} {{paramName}}() {
+      return {{paramName}};
+    }
+    {{/allParams}}
+    public static Builder newBuilder() {
+      return new Builder();
+    }
+
+    public static class Builder {
+      {{#requiredParams}}
+      private {{{dataType}}} {{paramName}};
+      {{/requiredParams}}
+      {{#optionalParams}}
+      private {{{dataType}}} {{paramName}};
+      {{/optionalParams}}
+
+      {{#allParams}}
+      public Builder {{paramName}}({{>nullableArgument}} {{paramName}}) {
+        this.{{paramName}} = {{paramName}};
+        return this;
+      }
+      {{/allParams}}
+      public API{{#lambda.titlecase}}{{operationId}}{{/lambda.titlecase}}Request build() {
+        return new API{{#lambda.titlecase}}{{operationId}}{{/lambda.titlecase}}Request(this);
+      }
+    }
+  }
+
+  {{/hasParams}}
+  {{/vendorExtensions.x-group-parameters}}
+  {{/operation}}
+}
+{{/operations}}

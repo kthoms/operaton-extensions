@@ -1,0 +1,10 @@
+{
+  "priority": 10,
+  "request": { "method": "POST", "url": "/v1/projects/demo-project/messages:send" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": { "name": "projects/demo-project/messages/{{randomValue length=16 type='HEXADECIMAL'}}" },
+    "transformers": ["response-template"]
+  }
+}

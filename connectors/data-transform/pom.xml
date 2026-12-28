@@ -27,7 +27,7 @@
   <properties>
     <!-- JSONata for the JVM (Dashjoin jsonata-java, Apache-2.0; see NOTICE) -->
     <jsonata.version>0.9.11</jsonata.version>
-    <jackson.version>2.23.0</jackson.version>
+    <jackson.version>2.23.1</jackson.version>
   </properties>
 
   <dependencyManagement>

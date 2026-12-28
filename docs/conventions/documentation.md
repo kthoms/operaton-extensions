@@ -4,7 +4,10 @@
 
 Every extension has a `README.md` with exactly these level-2 headings, in this order. A CI script
 (`.github/scripts/check-structure.sh`) enforces them. Add more content as level-3 headings under
-these; do not add other level-2 headings.
+these; do not add other level-2 headings — with one exception: a plugin's `## Internal API`
+(`DOC-15`), which is its own level-2 section, last in the file, after `## Development` and its
+subsections (not a subsection of Development; it documents the plugin's internal-API use, not its
+design decisions).
 
 ```markdown
 # <Extension name>
@@ -18,6 +21,7 @@ One sentence: what it does (same as the POM description).
 ## Compatibility
 ## Example
 ## Development
+## Internal API    <!-- plugins only; last section, see DOC-15 -->
 ```
 
 | Section | Content |
@@ -29,6 +33,7 @@ One sentence: what it does (same as the POM description).
 | Compatibility | The table of verified Operaton minors, see below. |
 | Example | What `example/` demonstrates and how to run it, from the extension's root with its own `./mvnw` ([examples.md](examples.md#run-commands)). |
 | Development | How to build and test this extension, how to run against another Operaton version, design notes, and the sources of ported code (see [licensing-and-attribution.md](licensing-and-attribution.md)). |
+| Internal API | Plugins only: every internal type the production code uses, see below. |
 
 ### Installation
 
@@ -70,6 +75,11 @@ memory. Format:
 
 The older two-column form `Operaton | Verified` with `yes` is accepted. Only minors listed in `compatibility` appear. How they are verified:
 [compatibility.md](compatibility.md).
+
+### Internal API
+
+For a plugin, `## Internal API` is the README's last section, as
+[internal-api.md](internal-api.md#documenting) describes (`DOC-15`).
 
 ## Further documents
 

@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>io.github.kthoms.operaton.plugin.cibseven-bridge</groupId>
+    <artifactId>cibseven-bridge-plugin-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+
+  <!-- Test-only module of the CIB seven bridge: never deployed, and the foreign engine is allowed here
+       (the Enforcer rule ban-foreign-engine is skipped); every released extension is verified in its own module -->
+  <artifactId>cibseven-bridge-plugin-verification-scenario</artifactId>
+  <packaging>jar</packaging>
+
+  <name>Operaton Bridge for CIB seven extensions - Verification Scenario</name>
+  <description>Test-only verification of the CIB seven bridge: CIB seven platform-scenario and jgiven extensions.</description>
+
+  <properties>
+    <cibseven.ban.skip>true</cibseven.ban.skip>
+    <maven.deploy.skip>true</maven.deploy.skip>
+    <maven.install.skip>true</maven.install.skip>
+    <maven.javadoc.skip>true</maven.javadoc.skip>
+    <maven.source.skip>true</maven.source.skip>
+    <!-- the Cucumber line cibseven-platform-scenario-cucumber 2.0.0 is built on -->
+    <cucumber.version>6.10.4</cucumber.version>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-dependencies</artifactId>
+        <version>${spring-boot.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <dependencies>
+    <dependency>
+      <groupId>io.github.kthoms.operaton.plugin.cibseven-bridge</groupId>
+      <artifactId>cibseven-bridge-plugin</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.operaton.bpm</groupId>
+      <artifactId>operaton-engine</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <!-- the foreign test API (org.cibseven.bpm.engine.test.junit5.ProcessEngineExtension) -->
+    <dependency>
+      <groupId>io.github.kthoms.operaton.plugin.cibseven-bridge</groupId>
+      <artifactId>cibseven-bridge-plugin-test</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <!-- the released CIB seven platform-scenario runner and bpm-jgiven; the foreign engine is excluded (both declare
+         it provided: it never reaches this module, the exclusions keep it so) -->
+    <dependency>
+      <groupId>org.cibseven.community.scenario</groupId>
+      <artifactId>cibseven-platform-scenario-runner</artifactId>
+      <version>${cibseven-platform-scenario.version}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>org.cibseven.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.cibseven.bpm.springboot</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <!-- the released report and Cucumber artifacts of the scenario extension (both declare the foreign engine provided);
+         the Cucumber line is the one the extension is built on (its root POM: 6.10.4) -->
+    <dependency>
+      <groupId>org.cibseven.community.scenario</groupId>
+      <artifactId>cibseven-platform-scenario-report</artifactId>
+      <version>${cibseven-platform-scenario.version}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>org.cibseven.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.cibseven.bpm.springboot</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.cibseven.community.scenario</groupId>
+      <artifactId>cibseven-platform-scenario-cucumber</artifactId>
+      <version>${cibseven-platform-scenario.version}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>org.cibseven.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.cibseven.bpm.springboot</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>io.cucumber</groupId>
+      <artifactId>cucumber-java</artifactId>
+      <version>${cucumber.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.cucumber</groupId>
+      <artifactId>cucumber-core</artifactId>
+      <version>${cucumber.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.cibseven.community</groupId>
+      <artifactId>cibseven-bpm-jgiven</artifactId>
+      <version>${cibseven-bpm-jgiven.version}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>org.cibseven.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.cibseven.bpm.springboot</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <!-- what bpm-jgiven declares provided and a user's project has: CIB seven's process assertions (a standalone
+         library over the engine API) and AssertJ; the JGiven JUnit 5 runner -->
+    <dependency>
+      <groupId>org.cibseven.bpm</groupId>
+      <artifactId>cibseven-bpm-assert</artifactId>
+      <version>${cibseven.version}</version>
+      <exclusions>
+        <exclusion>
+          <groupId>org.cibseven.bpm</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>org.cibseven.bpm.springboot</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>com.tngtech.jgiven</groupId>
+      <artifactId>jgiven-junit5</artifactId>
+      <version>2.0.3</version>
+      <scope>test</scope>
+    </dependency>
+    <!-- Operaton parses a configuration resource (camunda.cfg.xml, the extension's default) with Spring beans -->
+    <dependency>
+      <groupId>org.springframework</groupId>
+      <artifactId>spring-beans</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.mockito</groupId>
+      <artifactId>mockito-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.slf4j</groupId>
+      <artifactId>slf4j-api</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>ch.qos.logback</groupId>
+      <artifactId>logback-classic</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.h2database</groupId>
+      <artifactId>h2</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.assertj</groupId>
+      <artifactId>assertj-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+</project>

@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
@@ -13,7 +17,7 @@
 
   <name>Operaton __TITLE__</name>
   <description>TODO same sentence as extension.yml</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/__KINDS__/__NAME__</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/__KINDS__/__NAME__</url>
 
   <dependencies>
     <!-- The host application provides the engine: Operaton is always 'provided' -->

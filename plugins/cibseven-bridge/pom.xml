@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>io.github.kthoms.operaton.extensions</groupId>
+    <artifactId>operaton-extensions-parent</artifactId>
+    <version>1-SNAPSHOT</version>
+    <relativePath>../../parent/pom.xml</relativePath>
+  </parent>
+
+  <!-- Extension aggregator: holds the extension's version; never deployed. Metadata: extension.yml -->
+  <groupId>io.github.kthoms.operaton.plugin.cibseven-bridge</groupId>
+  <artifactId>cibseven-bridge-plugin-parent</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+
+  <name>Operaton Bridge for CIB seven extensions</name>
+  <description>Lets the released Java extensions of the CIB seven Community Hub run unchanged on Operaton 2.x.</description>
+
+  <modules>
+    <module>cibseven-bridge-plugin</module>
+    <module>cibseven-bridge-plugin-connect</module>
+    <module>cibseven-bridge-plugin-spring</module>
+    <module>cibseven-bridge-plugin-spring-boot-starter</module>
+    <module>cibseven-bridge-plugin-test</module>
+    <module>cibseven-bridge-plugin-verification</module>
+    <module>cibseven-bridge-plugin-verification-mail</module>
+    <module>cibseven-bridge-plugin-verification-data</module>
+    <module>cibseven-bridge-plugin-verification-scenario</module>
+    <module>cibseven-bridge-plugin-verification-reactor</module>
+    <module>cibseven-bridge-plugin-verification-coverage</module>
+    <module>cibseven-bridge-plugin-verification-keycloak</module>
+    <module>cibseven-bridge-plugin-verification-keycloak-all</module>
+    <module>cibseven-bridge-plugin-verification-keycloak-run</module>
+    <module>cibseven-bridge-plugin-verification-mail-run</module>
+    <module>example</module>
+  </modules>
+
+  <properties>
+    <!-- The mirrored CIB seven version. Dependabot ignores org.cibseven.*: changed only by regenerating and re-verifying -->
+    <cibseven.version>2.2.0</cibseven.version>
+    <!-- Set true in the verification modules, which carry the foreign engine on purpose -->
+    <cibseven.ban.skip>false</cibseven.ban.skip>
+    <!-- JUnit 4 for CIB seven's ProcessEngineRule; an optional dependency of the core (EPL-1.0, never pulled in
+         transitively). The user's tests that use the rule have it already -->
+    <junit4.version>4.13.2</junit4.version>
+
+    <!-- Versions of the CIB seven Community Hub extensions the bridge is verified with (Maven Central, checked 2026-12-23).
+         Declared here, used by the verification modules; the dependencies are added with them. -->
+    <!-- org.cibseven.community.keycloak:cibseven-keycloak (also cibseven-keycloak-all) -->
+    <cibseven-keycloak.version>2.2.1</cibseven-keycloak.version>
+    <!-- org.cibseven.community.mail:cibseven-mail-core, cibseven-mail-spring-boot-starter -->
+    <cibseven-mail.version>2.2.0</cibseven-mail.version>
+    <!-- org.cibseven.community.reactor:cibseven-reactor-core, cibseven-reactor-spring, cibseven-reactor-eventbus -->
+    <cibseven-reactor.version>2.2.0</cibseven-reactor.version>
+    <!-- org.cibseven.community.data:cibseven-bpm-data -->
+    <cibseven-bpm-data.version>2.2.0</cibseven-bpm-data.version>
+    <!-- org.cibseven.community.mockito:cibseven-mockito -->
+    <cibseven-mockito.version>2.2.0</cibseven-mockito.version>
+    <!-- org.cibseven.community.process_test_coverage:cibseven-process-test-coverage-junit5-platform-7 (and -core, -engine-platform-7, -junit5-common, ...) -->
+    <cibseven-process-test-coverage.version>2.2.0</cibseven-process-test-coverage.version>
+    <!-- org.cibseven.community.scenario:cibseven-platform-scenario-runner (also -report, -cucumber) -->
+    <cibseven-platform-scenario.version>2.0.0</cibseven-platform-scenario.version>
+    <!-- org.cibseven.community:cibseven-bpm-jgiven -->
+    <cibseven-bpm-jgiven.version>2.2.0</cibseven-bpm-jgiven.version>
+  </properties>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-deploy-plugin</artifactId>
+        <inherited>false</inherited>
+        <configuration>
+          <skip>true</skip>
+        </configuration>
+      </plugin>
+      <!-- The bridge jars contain the CIB seven engine API implemented over Operaton: the foreign engine itself must
+           never be on a module's classpath, or the two would collide. Skipped in the verification modules
+           (cibseven.ban.skip), which exclude it from each extension and prove its absence in ForeignEngineAbsentTest. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>ban-foreign-engine</id>
+            <goals>
+              <goal>enforce</goal>
+            </goals>
+            <configuration>
+              <skip>${cibseven.ban.skip}</skip>
+              <rules>
+                <bannedDependencies>
+                  <excludes>
+                    <exclude>org.cibseven.bpm:cibseven-engine*</exclude>
+                    <exclude>org.cibseven.bpm:cibseven-bpm-junit5</exclude>
+                    <exclude>org.cibseven.bpm.springboot:*</exclude>
+                  </excludes>
+                  <message>The CIB seven engine is implemented by the bridge; it must not be on the classpath.</message>
+                </bannedDependencies>
+              </rules>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

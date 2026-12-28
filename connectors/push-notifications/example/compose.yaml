@@ -1,0 +1,30 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+# Local services for running the example: docker compose up -d --wait
+# PostgreSQL on 5432; WireMock plays FCM and Google's OAuth2 endpoint on http://localhost:8091
+# (received notifications: http://localhost:8091/__admin/requests). The example talks to it only when started with
+# FCM_TEST_BASE_URL=http://localhost:8091: its test-base-url is empty by default.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: operaton
+      POSTGRES_USER: operaton
+      POSTGRES_PASSWORD: operaton
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U operaton"]
+      interval: 5s
+      retries: 10
+  fcm:
+    image: wiremock/wiremock:3.13.2
+    ports:
+      - "127.0.0.1:8091:8080"
+    volumes:
+      - ./wiremock/mappings:/home/wiremock/mappings:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/__admin/health || exit 1"]
+      interval: 5s
+      retries: 10

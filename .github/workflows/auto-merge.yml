@@ -1,5 +1,8 @@
 # Merges (squash) open PRs that match a rule of .github/auto-merge.config.yml once every check is
-# green and no review thread is open. Only PRs to develop or release are considered, never main.
+# green and no review thread is open. Only PRs to main or release are considered. Accepted
+# trade-off: an agent/Dependabot PR auto-merged into main reaches the branch the monthly release
+# schedule runs from unattended with real publishing secrets (see
+# docs/conventions/repository-design.md).
 # Adapted from operaton/operaton.
 name: Auto-Merge Eligible PRs
 
@@ -47,8 +50,8 @@ jobs:
             const rules = config['auto-merge-rules'] || [];
             console.log(`📋 Loaded ${rules.length} auto-merge rule(s)`);
 
-            // Hard guard, independent of the rules: never merge into main or anything else.
-            const ALLOWED_BASES = [/^develop$/, /^release$/];
+            // Hard guard, independent of the rules: never merge into any other branch.
+            const ALLOWED_BASES = [/^main$/, /^release$/];
 
             function wildcardToRegex(pattern, anchored) {
               const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&');

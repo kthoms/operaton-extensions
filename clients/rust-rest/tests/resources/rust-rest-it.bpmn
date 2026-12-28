@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  targetNamespace="http://example.org/rust-rest-it">
+  <bpmn:process id="rust-rest-it" name="Rust REST client test" isExecutable="true" operaton:historyTimeToLive="1">
+    <bpmn:startEvent id="start" />
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="work" />
+    <bpmn:serviceTask id="work" name="Work" operaton:type="external" operaton:topic="rust-rest-it" />
+    <bpmn:sequenceFlow id="f2" sourceRef="work" targetRef="review" />
+    <bpmn:userTask id="review" name="Review" />
+    <bpmn:sequenceFlow id="f3" sourceRef="review" targetRef="end" />
+    <bpmn:endEvent id="end" />
+  </bpmn:process>
+  <bpmn:process id="rust-rest-it-message" name="Rust REST client test, message" isExecutable="true" operaton:historyTimeToLive="1">
+    <bpmn:startEvent id="mstart" />
+    <bpmn:sequenceFlow id="m1" sourceRef="mstart" targetRef="wait" />
+    <bpmn:receiveTask id="wait" name="Wait" messageRef="Msg" />
+    <bpmn:sequenceFlow id="m2" sourceRef="wait" targetRef="mend" />
+    <bpmn:endEvent id="mend" />
+  </bpmn:process>
+  <bpmn:message id="Msg" name="rust-rest-it-message" />
+  <bpmndi:BPMNDiagram id="d1">
+    <bpmndi:BPMNPlane id="p1" bpmnElement="rust-rest-it">
+      <bpmndi:BPMNShape id="s1" bpmnElement="start"><dc:Bounds x="100" y="100" width="36" height="36" /></bpmndi:BPMNShape>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

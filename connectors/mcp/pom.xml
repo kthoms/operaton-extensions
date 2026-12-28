@@ -28,7 +28,7 @@
     <!-- Official MCP Java SDK (MIT). Its Jackson 2 binding is used: the engine's FEEL implementation brings
          jackson-module-scala, which refuses to load next to a newer jackson-databind, so one Jackson 2 line is imposed -->
     <mcp-sdk.version>2.2.0</mcp-sdk.version>
-    <jackson.version>2.23.0</jackson.version>
+    <jackson.version>2.23.1</jackson.version>
     <!-- embedded servlet container of the tests (the in-process MCP servers); the Spring Boot BOM of the starter manages the same line -->
     <tomcat.version>11.0.29</tomcat.version>
   </properties>

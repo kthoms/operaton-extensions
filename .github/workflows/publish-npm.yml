@@ -22,10 +22,16 @@ on:
   workflow_dispatch:
     inputs:
       extension:
-        description: 'npm client to publish, e.g. clients/js'
-        type: string
+        description: 'npm client to publish'
+        # the first entry is a placeholder the run rejects, so that no client is preselected; the others are
+        # every extension with buildSystem npm (test_ext.py PublishNpmChoiceTest fails on a difference)
+        type: choice
+        options:
+          - 'choose a client'
+          - clients/js
+          - clients/js-rest
         required: true
-        default: 'clients/js'
+        default: 'choose a client'
       version:
         description: 'Released version, e.g. 1.0.0 (the tag <extension>/v<version> and its GitHub release must exist)'
         type: string
@@ -75,6 +81,8 @@ jobs:
           OTP: ${{ inputs.otp }}
         run: |
           # [[ =~ ]] matches the whole value (a grep matches per line); the values are not echoed back
+          [[ "$EXT" != 'choose a client' ]] ||
+            { echo "::error::choose a client in the extension input"; exit 1; }
           [[ "$EXT" =~ ^clients/[a-z0-9]+(-[a-z0-9]+)*$ ]] ||
             { echo "::error::the extension input is not a client path (clients/<name>)"; exit 1; }
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
@@ -112,10 +120,10 @@ jobs:
           esac
           [ "$RUN_STATUS" = completed ] ||
             { echo "::error::run $RELEASE_RUN has not completed (status: $RUN_STATUS)"; exit 1; }
-          # releases are dispatched (by hand, or by the monthly schedule, whose run only dispatches
-          # "Patch Release All" on main: release.yml job `schedule`)
-          [ "$RUN_EVENT" = workflow_dispatch ] ||
-            { echo "::error::run $RELEASE_RUN was started by '$RUN_EVENT', not by a dispatch of the Release workflow"; exit 1; }
+          # releases are started by hand (workflow_dispatch) or by the monthly schedule, which runs
+          # a real "Patch Release All" release on main directly (release.yml job `detect`)
+          [[ "$RUN_EVENT" == workflow_dispatch || "$RUN_EVENT" == schedule ]] ||
+            { echo "::error::run $RELEASE_RUN was started by '$RUN_EVENT', not by a dispatch or the schedule of the Release workflow"; exit 1; }
           [ "$RUN_REPO" = "$GITHUB_REPOSITORY" ] ||
             { echo "::error::run $RELEASE_RUN ran from another repository ($RUN_REPO)"; exit 1; }
           [[ "$RUN_BRANCH" == main || "$RUN_BRANCH" == release ]] ||

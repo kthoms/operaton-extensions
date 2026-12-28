@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/test">
+  <process id="receive-connector" isExecutable="true" operaton:historyTimeToLive="1">
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="step"/>
+    <serviceTask id="step" name="azure-storage-queue-receive">
+      <extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="connection">${execution.getVariable('connection')}</operaton:inputParameter>
+            <operaton:inputParameter name="queue">${execution.getVariable('queue')}</operaton:inputParameter>
+            <operaton:inputParameter name="maxMessages">${execution.getVariable('maxMessages')}</operaton:inputParameter>
+            <operaton:inputParameter name="visibilityTimeout">${execution.getVariable('visibilityTimeout')}</operaton:inputParameter>
+            <operaton:outputParameter name="count">${count}</operaton:outputParameter>
+            <operaton:outputParameter name="body">${body}</operaton:outputParameter>
+            <operaton:outputParameter name="messageId">${messageId}</operaton:outputParameter>
+            <operaton:outputParameter name="popReceipt">${popReceipt}</operaton:outputParameter>
+            <operaton:outputParameter name="dequeueCount">${dequeueCount}</operaton:outputParameter>
+            <operaton:outputParameter name="messages">${messages}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>azure-storage-queue-receive</operaton:connectorId>
+        </operaton:connector>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f2" sourceRef="step" targetRef="end"/>
+    <endEvent id="end"/>
+  </process>
+</definitions>

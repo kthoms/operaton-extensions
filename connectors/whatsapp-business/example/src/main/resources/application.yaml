@@ -1,0 +1,29 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      whatsapp-business:
+        # WireMock from compose.yaml plays the Graph API; in a real setup drop base-url and use your account's values
+        base-url: ${WHATSAPP_BASE_URL:http://localhost:8090}
+        access-token: ${WHATSAPP_ACCESS_TOKEN:demo-access-token}
+        phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:106540352242922}
+        app-secret: ${WHATSAPP_APP_SECRET:}
+        webhook-verify-token: ${WHATSAPP_VERIFY_TOKEN:}
+        webhook:
+          # the endpoint Meta calls: https://<public host>/operaton-whatsapp-business/webhook
+          enabled: true

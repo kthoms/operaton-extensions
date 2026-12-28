@@ -1,24 +1,19 @@
-# Release check for pull requests to main: performs, on the result of the merge, the release that
-# release.yml run from main would then make (every changed extension), as a dry run. Merging releases
-# nothing; the check proves the release from main is ready — everything runs except the remote writes
-# (pushing tags, publishing, creating GitHub releases, pushing to develop).
+# Release check: a release dry run, run by hand to check readiness before a release. Performs the
+# release that release.yml run from main would make (every changed extension), as a dry run,
+# without the remote writes (pushing tags, publishing, creating GitHub releases, pushing to main).
 #
-#   source         the pull request must come from develop
-#   detect         the extensions a release from main would release after the merge, and their plans
+#   detect         the extensions a release from main would release, and their plans
 #   release        one dry-run release-extension.yml call per extension (check mode: throwaway signing
 #                  key, placeholder Maven Central credentials; builds, tests, stages, signs, changelog,
 #                  JReleaser validation, npm/cargo/nuget publish dry runs, local tag and release branch)
-#   prepare-develop  the commit the real release makes on develop afterwards, made locally
-#   release-check  the single result to require on main
+#   prepare-main   the commit the real release makes on main afterwards, made locally
+#   release-check  the single result, for a human to read; not a required check (there is no
+#                  merge gate this workflow runs on)
 #
-# Run it by hand on any branch to try it out (workflow_dispatch). See .github/workflows/README.md.
+# Run it by hand on any branch (workflow_dispatch). See .github/workflows/README.md.
 name: Release check
 
 on:
-  pull_request:
-    branches:
-      - main
-    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
     inputs:
       extensions:
@@ -30,31 +25,10 @@ on:
 permissions: {}
 
 concurrency:
-  group: "release-check-${{ github.event.pull_request.number || github.ref }}"
+  group: "release-check-${{ github.ref }}"
   cancel-in-progress: true
 
 jobs:
-  source:
-    name: Source branch
-    runs-on: ubuntu-latest
-    steps:
-      - name: The pull request comes from develop
-        env:
-          EVENT: ${{ github.event_name }}
-          HEAD_REF: ${{ github.head_ref }}
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-          REPO: ${{ github.repository }}
-        run: |
-          if [ "$EVENT" != pull_request ]; then
-            echo "Manual run: nothing to check"
-            exit 0
-          fi
-          if [ "$HEAD_REF" != develop ] || [ "$HEAD_REPO" != "$REPO" ]; then
-            echo "::error::Only develop of $REPO can be merged into main (this pull request is from $HEAD_REPO:$HEAD_REF)"
-            exit 1
-          fi
-          echo "develop -> main"
-
   detect:
     name: Detect extensions to release
     runs-on: ubuntu-latest
@@ -63,29 +37,11 @@ jobs:
     outputs:
       extensions: ${{ steps.detect.outputs.extensions }}
       plans: ${{ steps.detect.outputs.plans }}
-      merge_ref: ${{ steps.refs.outputs.merge_ref }}
-      develop_ref: ${{ steps.refs.outputs.develop_ref }}
     steps:
-      - name: Refs to check
-        id: refs
-        env:
-          PR: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          SHA: ${{ github.sha }}
-        run: |
-          if [ -n "$PR" ]; then
-            # the result of merging develop into main, as a release from main will see it
-            echo "merge_ref=refs/pull/$PR/merge" >> "$GITHUB_OUTPUT"
-            echo "develop_ref=$HEAD_SHA" >> "$GITHUB_OUTPUT"
-          else
-            echo "merge_ref=$SHA" >> "$GITHUB_OUTPUT"
-            echo "develop_ref=$SHA" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Checkout the merge result
+      - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ steps.refs.outputs.merge_ref }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
@@ -115,7 +71,7 @@ jobs:
             echo "plans=$PLANS"
           } >> "$GITHUB_OUTPUT"
           {
-            echo "### After the merge, a release from main would release"
+            echo "### A release from this commit would release"
             echo
             echo "$PLANS" | jq -r 'if length == 0 then "_nothing_" else .[] | "- `\(.extension)` \(.version) (`\(.tag)`)" end'
           } >> "$GITHUB_STEP_SUMMARY"
@@ -136,27 +92,27 @@ jobs:
     with:
       extension: ${{ matrix.extension }}
       ref: main
-      source_ref: ${{ needs.detect.outputs.merge_ref }}
+      source_ref: ${{ github.sha }}
       dry_run: true
       check: true
 
-  prepare-develop:
-    name: Prepare develop
+  prepare-main:
+    name: Prepare main
     needs: detect
     if: needs.detect.outputs.extensions != '[]'
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
-      - name: Checkout develop
+      - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.detect.outputs.develop_ref }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
 
-      - name: The commit the release makes on develop (local, nothing is pushed)
+      - name: The commit the release makes on main (local, nothing is pushed)
         env:
           PLANS: ${{ needs.detect.outputs.plans }}
         run: |
@@ -164,15 +120,14 @@ jobs:
           git config user.email "release-check@example.invalid"
           # the real release has tagged the extensions by now: tag them locally
           for tag in $(echo "$PLANS" | jq -r '.[].tag'); do git tag "$tag"; done
-          .github/scripts/prepare-develop.sh "$PLANS"
+          .github/scripts/prepare-main.sh "$PLANS"
 
   release-check:
     name: Release check
     needs:
-      - source
       - detect
       - release
-      - prepare-develop
+      - prepare-main
     if: always()
     runs-on: ubuntu-latest
     steps:

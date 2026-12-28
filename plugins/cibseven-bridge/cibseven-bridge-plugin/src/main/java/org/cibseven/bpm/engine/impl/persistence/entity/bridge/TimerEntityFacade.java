@@ -1,0 +1,221 @@
+// Ported from https://github.com/cibseven/cibseven (Apache-2.0), tag v2.2.0: API signatures only.
+// Copyright Camunda Services GmbH and CIB seven contributors; modifications for Operaton by the operaton-extensions authors.
+// HAND-WRITTEN
+package org.cibseven.bpm.engine.impl.persistence.entity.bridge;
+
+import io.github.kthoms.operaton.plugin.cibsevenbridge.core.Adapter;
+import io.github.kthoms.operaton.plugin.cibsevenbridge.core.Exceptions;
+import io.github.kthoms.operaton.plugin.cibsevenbridge.core.FacadeConstruction;
+import java.util.Date;
+import java.util.Objects;
+import org.cibseven.bpm.engine.impl.persistence.entity.TimerEntity;
+
+/**
+ * The CIB seven view of an Operaton timer job: what {@link JobEntityFacade} offers, as a {@code TimerEntity}, so a test library casting a timer job to {@code TimerEntity} gets it. Every other member is inherited and throws {@code NotImplemented}.
+ */
+public final class TimerEntityFacade extends TimerEntity
+        implements Adapter<org.operaton.bpm.engine.impl.persistence.entity.TimerEntity> {
+
+    private final org.operaton.bpm.engine.impl.persistence.entity.TimerEntity delegate;
+
+    public TimerEntityFacade(org.operaton.bpm.engine.impl.persistence.entity.TimerEntity delegate) {
+        super(FacadeConstruction.INSTANCE);
+        this.delegate = Objects.requireNonNull(delegate, "delegate");
+    }
+
+    @Override
+    public org.operaton.bpm.engine.impl.persistence.entity.TimerEntity unwrap() {
+        return delegate;
+    }
+
+    @Override
+    public String getId() {
+        try {
+            return delegate.getId();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public Date getDuedate() {
+        try {
+            return delegate.getDuedate();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public String getRootProcessInstanceId() {
+        try {
+            return delegate.getRootProcessInstanceId();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public String getProcessInstanceId() {
+        try {
+            return delegate.getProcessInstanceId();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public String getProcessDefinitionId() {
+        try {
+            return delegate.getProcessDefinitionId();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public String getProcessDefinitionKey() {
+        try {
+            return delegate.getProcessDefinitionKey();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public String getExecutionId() {
+        try {
+            return delegate.getExecutionId();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public int getRetries() {
+        try {
+            return delegate.getRetries();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public String getExceptionMessage() {
+        try {
+            return delegate.getExceptionMessage();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public String getFailedActivityId() {
+        try {
+            return delegate.getFailedActivityId();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public String getDeploymentId() {
+        try {
+            return delegate.getDeploymentId();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public String getJobDefinitionId() {
+        try {
+            return delegate.getJobDefinitionId();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public boolean isSuspended() {
+        try {
+            return delegate.isSuspended();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public long getPriority() {
+        try {
+            return delegate.getPriority();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public String getTenantId() {
+        try {
+            return delegate.getTenantId();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public Date getCreateTime() {
+        try {
+            return delegate.getCreateTime();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public String getBatchId() {
+        try {
+            return delegate.getBatchId();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public String getJobHandlerType() {
+        try {
+            return delegate.getJobHandlerType();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public String getJobHandlerConfigurationRaw() {
+        try {
+            return delegate.getJobHandlerConfigurationRaw();
+        } catch (RuntimeException bridgeError) {
+            throw Exceptions.toForeign(bridgeError);
+        }
+    }
+
+    @Override
+    public String getType() {
+        return delegate.getType();
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof Adapter<?> adapter && delegate.equals(adapter.unwrap());
+    }
+
+    @Override
+    public int hashCode() {
+        return delegate.hashCode();
+    }
+
+    @Override
+    public String toString() {
+        return "TimerEntity[" + delegate + "]";
+    }
+}

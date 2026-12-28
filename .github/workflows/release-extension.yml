@@ -145,8 +145,9 @@ jobs:
           echo "secrets_ok=$SECRETS_OK" >> "$GITHUB_OUTPUT"
           echo "Release of $EXT from $REF_NAME: dry run = $DRY_RUN" >> "$GITHUB_STEP_SUMMARY"
 
+      # the lint stage of a REST API client runs OpenAPI Generator (tools/rest-client/generate.sh)
       - name: Set up JDK 21
-        if: steps.plan.outputs.build == 'maven'
+        if: steps.plan.outputs.build == 'maven' || endsWith(inputs.extension, '-rest')
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: '21'
@@ -202,6 +203,11 @@ jobs:
       - name: Build, test and stage (Maven)
         if: steps.plan.outputs.build == 'maven'
         run: |
+          if [[ "$EXT" == plugins/*-bridge ]]; then
+            # the bridges' shared generator (tools/bridge-generator, never released) is a test dependency of the
+            # bridge's verification module and not part of the extension's reactor: build, test and install it first
+            .github/scripts/mvn-retry.sh -B -ntp -pl tools/bridge-generator -am install
+          fi
           .github/scripts/mvn-retry.sh -B -ntp -f "$EXT/pom.xml" -Prelease deploy \
             -DaltDeploymentRepository="local::file:${GITHUB_WORKSPACE}/${EXT}/target/staging-deploy"
           # JReleaser reads the staging repository from a fixed path (.github/jreleaser/jreleaser.yml)

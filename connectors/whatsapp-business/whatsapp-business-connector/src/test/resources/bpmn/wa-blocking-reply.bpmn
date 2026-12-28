@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_wa" targetNamespace="http://operaton.org/extensions/whatsapp-business/test">
+  <bpmn:message id="replyMessage" name="whatsappReply"/>
+  <bpmn:process id="wa-blocking-reply" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:intermediateCatchEvent id="first">
+      <bpmn:extensionElements>
+        <operaton:executionListener class="io.github.kthoms.operaton.connector.whatsappbusiness.BlockingListener" event="end"/>
+      </bpmn:extensionElements>
+      <bpmn:messageEventDefinition messageRef="replyMessage"/>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:userTask id="after"/>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="first"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="first" targetRef="after"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="after" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

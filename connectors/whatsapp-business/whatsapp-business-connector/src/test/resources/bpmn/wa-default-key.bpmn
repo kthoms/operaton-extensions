@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_wa" targetNamespace="http://operaton.org/extensions/whatsapp-business/test">
+  <bpmn:process id="wa-loop-delegate" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="wa-loop-delegate.start"/>
+    <bpmn:serviceTask id="wa-loop-delegate.count" operaton:expression="${execution.setVariable('n', n + 1)}"/>
+    <bpmn:serviceTask id="wa-loop-delegate.send" operaton:class="io.github.kthoms.operaton.connector.whatsappbusiness.delegate.WhatsappDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="to">${to}</operaton:inputParameter>
+          <operaton:inputParameter name="text">the same message every time</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="wa-loop-delegate.again" default="wa-loop-delegate.done"/>
+    <bpmn:endEvent id="wa-loop-delegate.end"/>
+    <bpmn:sequenceFlow id="wa-loop-delegate.f1" sourceRef="wa-loop-delegate.start" targetRef="wa-loop-delegate.count"/>
+    <bpmn:sequenceFlow id="wa-loop-delegate.f2" sourceRef="wa-loop-delegate.count" targetRef="wa-loop-delegate.send"/>
+    <bpmn:sequenceFlow id="wa-loop-delegate.f3" sourceRef="wa-loop-delegate.send" targetRef="wa-loop-delegate.again"/>
+    <bpmn:sequenceFlow id="wa-loop-delegate.loop" sourceRef="wa-loop-delegate.again" targetRef="wa-loop-delegate.count">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${n &lt; 2}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="wa-loop-delegate.done" sourceRef="wa-loop-delegate.again" targetRef="wa-loop-delegate.end"/>
+
+  </bpmn:process>
+  <bpmn:process id="wa-loop-connector" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="wa-loop-connector.start"/>
+    <bpmn:serviceTask id="wa-loop-connector.count" operaton:expression="${execution.setVariable('n', n + 1)}"/>
+    <bpmn:serviceTask id="wa-loop-connector.send">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="to">${to}</operaton:inputParameter>
+            <operaton:inputParameter name="text">the same message every time</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>whatsapp-business-send</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="wa-loop-connector.again" default="wa-loop-connector.done"/>
+    <bpmn:endEvent id="wa-loop-connector.end"/>
+    <bpmn:sequenceFlow id="wa-loop-connector.f1" sourceRef="wa-loop-connector.start" targetRef="wa-loop-connector.count"/>
+    <bpmn:sequenceFlow id="wa-loop-connector.f2" sourceRef="wa-loop-connector.count" targetRef="wa-loop-connector.send"/>
+    <bpmn:sequenceFlow id="wa-loop-connector.f3" sourceRef="wa-loop-connector.send" targetRef="wa-loop-connector.again"/>
+    <bpmn:sequenceFlow id="wa-loop-connector.loop" sourceRef="wa-loop-connector.again" targetRef="wa-loop-connector.count">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${n &lt; 2}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="wa-loop-connector.done" sourceRef="wa-loop-connector.again" targetRef="wa-loop-connector.end"/>
+
+  </bpmn:process>
+  <bpmn:process id="wa-loop-delegate-in-one-job" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="wa-loop-delegate-in-one-job.start" operaton:asyncBefore="true"/>
+    <bpmn:serviceTask id="wa-loop-delegate-in-one-job.count" operaton:expression="${execution.setVariable('n', n + 1)}"/>
+    <bpmn:serviceTask id="wa-loop-delegate-in-one-job.send" operaton:class="io.github.kthoms.operaton.connector.whatsappbusiness.delegate.WhatsappDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="to">${to}</operaton:inputParameter>
+          <operaton:inputParameter name="text">the same message every time</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="wa-loop-delegate-in-one-job.again" default="wa-loop-delegate-in-one-job.done"/>
+    <bpmn:serviceTask id="wa-loop-delegate-in-one-job.afterLoop" operaton:class="io.github.kthoms.operaton.connector.whatsappbusiness.FailOnceDelegate"/>
+    <bpmn:endEvent id="wa-loop-delegate-in-one-job.end"/>
+    <bpmn:sequenceFlow id="wa-loop-delegate-in-one-job.f1" sourceRef="wa-loop-delegate-in-one-job.start" targetRef="wa-loop-delegate-in-one-job.count"/>
+    <bpmn:sequenceFlow id="wa-loop-delegate-in-one-job.f2" sourceRef="wa-loop-delegate-in-one-job.count" targetRef="wa-loop-delegate-in-one-job.send"/>
+    <bpmn:sequenceFlow id="wa-loop-delegate-in-one-job.f3" sourceRef="wa-loop-delegate-in-one-job.send" targetRef="wa-loop-delegate-in-one-job.again"/>
+    <bpmn:sequenceFlow id="wa-loop-delegate-in-one-job.loop" sourceRef="wa-loop-delegate-in-one-job.again" targetRef="wa-loop-delegate-in-one-job.count">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${n &lt; 2}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="wa-loop-delegate-in-one-job.done" sourceRef="wa-loop-delegate-in-one-job.again" targetRef="wa-loop-delegate-in-one-job.afterLoop"/>
+    <bpmn:sequenceFlow id="wa-loop-delegate-in-one-job.f5" sourceRef="wa-loop-delegate-in-one-job.afterLoop" targetRef="wa-loop-delegate-in-one-job.end"/>
+  </bpmn:process>
+  <bpmn:process id="wa-loop-connector-in-one-job" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="wa-loop-connector-in-one-job.start" operaton:asyncBefore="true"/>
+    <bpmn:serviceTask id="wa-loop-connector-in-one-job.count" operaton:expression="${execution.setVariable('n', n + 1)}"/>
+    <bpmn:serviceTask id="wa-loop-connector-in-one-job.send">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="to">${to}</operaton:inputParameter>
+            <operaton:inputParameter name="text">the same message every time</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>whatsapp-business-send</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="wa-loop-connector-in-one-job.again" default="wa-loop-connector-in-one-job.done"/>
+    <bpmn:serviceTask id="wa-loop-connector-in-one-job.afterLoop" operaton:class="io.github.kthoms.operaton.connector.whatsappbusiness.FailOnceDelegate"/>
+    <bpmn:endEvent id="wa-loop-connector-in-one-job.end"/>
+    <bpmn:sequenceFlow id="wa-loop-connector-in-one-job.f1" sourceRef="wa-loop-connector-in-one-job.start" targetRef="wa-loop-connector-in-one-job.count"/>
+    <bpmn:sequenceFlow id="wa-loop-connector-in-one-job.f2" sourceRef="wa-loop-connector-in-one-job.count" targetRef="wa-loop-connector-in-one-job.send"/>
+    <bpmn:sequenceFlow id="wa-loop-connector-in-one-job.f3" sourceRef="wa-loop-connector-in-one-job.send" targetRef="wa-loop-connector-in-one-job.again"/>
+    <bpmn:sequenceFlow id="wa-loop-connector-in-one-job.loop" sourceRef="wa-loop-connector-in-one-job.again" targetRef="wa-loop-connector-in-one-job.count">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${n &lt; 2}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="wa-loop-connector-in-one-job.done" sourceRef="wa-loop-connector-in-one-job.again" targetRef="wa-loop-connector-in-one-job.afterLoop"/>
+    <bpmn:sequenceFlow id="wa-loop-connector-in-one-job.f5" sourceRef="wa-loop-connector-in-one-job.afterLoop" targetRef="wa-loop-connector-in-one-job.end"/>
+  </bpmn:process>
+  <bpmn:process id="wa-multi-parallel" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="wa-multi-parallel.start"/>
+    <bpmn:serviceTask id="wa-multi-parallel.send" operaton:class="io.github.kthoms.operaton.connector.whatsappbusiness.delegate.WhatsappDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="to">${to}</operaton:inputParameter>
+          <operaton:inputParameter name="text">the same message every time</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:multiInstanceLoopCharacteristics isSequential="false">
+        <bpmn:loopCardinality>3</bpmn:loopCardinality>
+      </bpmn:multiInstanceLoopCharacteristics>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="wa-multi-parallel.end"/>
+    <bpmn:sequenceFlow id="wa-multi-parallel.f1" sourceRef="wa-multi-parallel.start" targetRef="wa-multi-parallel.send"/>
+    <bpmn:sequenceFlow id="wa-multi-parallel.f2" sourceRef="wa-multi-parallel.send" targetRef="wa-multi-parallel.end"/>
+  </bpmn:process>
+  <bpmn:process id="wa-multi-sequential" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="wa-multi-sequential.start"/>
+    <bpmn:serviceTask id="wa-multi-sequential.send" operaton:class="io.github.kthoms.operaton.connector.whatsappbusiness.delegate.WhatsappDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="to">${to}</operaton:inputParameter>
+          <operaton:inputParameter name="text">the same message every time</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:multiInstanceLoopCharacteristics isSequential="true">
+        <bpmn:loopCardinality>3</bpmn:loopCardinality>
+      </bpmn:multiInstanceLoopCharacteristics>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="wa-multi-sequential.end"/>
+    <bpmn:sequenceFlow id="wa-multi-sequential.f1" sourceRef="wa-multi-sequential.start" targetRef="wa-multi-sequential.send"/>
+    <bpmn:sequenceFlow id="wa-multi-sequential.f2" sourceRef="wa-multi-sequential.send" targetRef="wa-multi-sequential.end"/>
+  </bpmn:process>
+</bpmn:definitions>

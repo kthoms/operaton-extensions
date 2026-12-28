@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_Alert" targetNamespace="http://operaton.org/extensions/aws-kinesis/example">
+  <bpmn:process id="alert-process" name="Sensor alert" isExecutable="true" operaton:historyTimeToLive="30">
+    <bpmn:startEvent id="Start_Reading" name="Sensor reading received">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="Gateway_Critical" name="Above 90 degrees?" default="Flow_Normal">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_Critical</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Normal</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_Shutdown" name="Command shutdown">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="stream">device-commands</operaton:inputParameter>
+            <operaton:inputParameter name="partitionKey">${deviceId}</operaton:inputParameter>
+            <operaton:inputParameter name="data">
+              <operaton:map>
+                <operaton:entry key="deviceId">${deviceId}</operaton:entry>
+                <operaton:entry key="command">shutdown</operaton:entry>
+                <operaton:entry key="temperature">${temperature}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>kinesis-put-record</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Critical</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_Monitor" name="Command monitoring">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="stream">device-commands</operaton:inputParameter>
+            <operaton:inputParameter name="partitionKey">${deviceId}</operaton:inputParameter>
+            <operaton:inputParameter name="data">
+              <operaton:map>
+                <operaton:entry key="deviceId">${deviceId}</operaton:entry>
+                <operaton:entry key="command">monitor</operaton:entry>
+                <operaton:entry key="temperature">${temperature}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>kinesis-put-record</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Normal</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_Shutdown" name="Shutdown commanded">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="End_Monitor" name="Monitoring commanded">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Start_Reading" targetRef="Gateway_Critical"/>
+    <bpmn:sequenceFlow id="Flow_Critical" name="yes" sourceRef="Gateway_Critical" targetRef="Task_Shutdown">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${temperature &gt; 90}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Normal" name="no" sourceRef="Gateway_Critical" targetRef="Task_Monitor"/>
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Task_Shutdown" targetRef="End_Shutdown"/>
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Task_Monitor" targetRef="End_Monitor"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="alert-process">
+      <bpmndi:BPMNShape id="Start_Reading_di" bpmnElement="Start_Reading">
+        <dc:Bounds x="152" y="100" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="130" y="143" width="80" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Critical_di" bpmnElement="Gateway_Critical" isMarkerVisible="true">
+        <dc:Bounds x="255" y="93" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="236" y="63" width="88" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Shutdown_di" bpmnElement="Task_Shutdown">
+        <dc:Bounds x="380" y="78" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Monitor_di" bpmnElement="Task_Monitor">
+        <dc:Bounds x="380" y="218" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Shutdown_di" bpmnElement="End_Shutdown">
+        <dc:Bounds x="562" y="100" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="540" y="143" width="80" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Monitor_di" bpmnElement="End_Monitor">
+        <dc:Bounds x="562" y="240" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="540" y="283" width="80" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="188" y="118"/><di:waypoint x="255" y="118"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Critical_di" bpmnElement="Flow_Critical">
+        <di:waypoint x="305" y="118"/><di:waypoint x="380" y="118"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="333" y="100" width="20" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Normal_di" bpmnElement="Flow_Normal">
+        <di:waypoint x="280" y="143"/><di:waypoint x="280" y="258"/><di:waypoint x="380" y="258"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="288" y="190" width="14" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="480" y="118"/><di:waypoint x="562" y="118"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="480" y="258"/><di:waypoint x="562" y="258"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

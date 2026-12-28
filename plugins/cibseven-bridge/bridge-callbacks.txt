@@ -1,0 +1,13 @@
+# Foreign callback interfaces: implemented by the extensions, called by the engine (reverse adapters).
+org.cibseven.bpm.engine.delegate.JavaDelegate
+org.cibseven.bpm.engine.delegate.ExecutionListener
+org.cibseven.bpm.engine.delegate.TaskListener
+org.cibseven.bpm.engine.delegate.CaseExecutionListener
+org.cibseven.bpm.engine.delegate.DelegateListener
+org.cibseven.bpm.engine.impl.bpmn.parser.BpmnParseListener
+org.cibseven.bpm.engine.impl.cmmn.transformer.CmmnTransformListener
+org.cibseven.bpm.engine.impl.cfg.ProcessEnginePlugin
+org.cibseven.bpm.engine.impl.event.EventHandler
+org.cibseven.bpm.engine.impl.interceptor.SessionFactory
+org.cibseven.bpm.engine.impl.interceptor.Session
+org.cibseven.bpm.engine.impl.identity.ReadOnlyIdentityProvider

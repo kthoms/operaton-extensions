@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_payment-intent-cancel-delegate" targetNamespace="http://operaton.org/extensions/stripe-billing/test">
+  <!-- Cancels a payment intent with the delegate; results become <resultPrefix><Name> variables -->
+  <bpmn:process id="payment-intent-cancel-delegate" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="cancelPayment" name="Cancel payment" operaton:asyncBefore="true"
+                      operaton:class="io.github.kthoms.operaton.connector.stripebilling.delegate.PaymentIntentCancelDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="account">${account}</operaton:inputParameter>
+          <operaton:inputParameter name="paymentIntentId">${paymentIntentId}</operaton:inputParameter>
+          <operaton:inputParameter name="cancellationReason">${reason}</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">pi</operaton:inputParameter>
+          <operaton:inputParameter name="includeClientSecret">${includeSecret}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="cancelPayment"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="cancelPayment" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

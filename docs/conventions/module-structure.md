@@ -25,6 +25,14 @@ lower-case kebab-case, starting with a letter (`kafka`, `history-cleanup-metrics
 Sub-packages (`...kafka.internal`, `...kafka.config`) are free. Types in a package named
 `internal` are not API and may change in any release.
 
+**Exception, `*-bridge` plugins** (`plugins/cibseven-bridge` and its siblings): a bridge may have a
+second package root, the mirrored platform's own packages (for example `org.cibseven.bpm.engine`), for
+facade types only: the declarations of the foreign API that the bridge jars contain so that unchanged
+foreign extensions link against them. Everything else (wiring, adapters, conversions) stays in the
+extension's own package `io.github.kthoms.operaton.plugin.<name without dashes>`. Every file in a
+foreign package says in its header where it is derived from, and the extension's `NOTICE` carries the
+attribution.
+
 ## Clients
 
 A client lives in `clients/<language>/` (`js`, `python`, `go`, `rust`, `dotnet`, `bash`), is not part of the Maven
@@ -38,6 +46,16 @@ reactor, and has the manifest `kind: client-sdk`. Its native project and package
 | `rust` | `Cargo.toml` | crates.io `operaton-external-task-client` |
 | `dotnet` | `Kthoms.Operaton.ExternalTaskClient.sln`, C# | NuGet `Kthoms.Operaton.ExternalTaskClient` (namespace `Kthoms.Operaton.ExternalTaskClient`) |
 | `bash` | `operaton-etc.sh` (a sourced library), Bash | no registry: the file `operaton-etc.sh` of the tag `clients/bash/v<version>` |
+
+The clients of the whole REST API, generated from Operaton's OpenAPI document, live in `clients/<language>-rest/`:
+
+| Client | Project | Published as |
+|---|---|---|
+| `java-rest` | Maven, in the reactor (`clients/pom.xml`), laid out like a Java extension with `<kind>` = `client`: `java-rest-client/`, package `io.github.kthoms.operaton.client.javarest` | Maven Central `io.github.kthoms.operaton.client.java-rest:java-rest-client` |
+| `js-rest` | `package.json`, TypeScript | npm `@kthoms/operaton-rest-client` |
+| `dotnet-rest` | `Kthoms.Operaton.RestClient.sln`, C# | NuGet `Kthoms.Operaton.RestClient` (namespace `Kthoms.Operaton.RestClient`) |
+| `python-rest` | `pyproject.toml` | PyPI `operaton-rest-client` (module `operaton_rest_client`) |
+| `rust-rest` | `Cargo.toml` | crates.io `operaton-rest-client` |
 
 Per-language rules: [clients.md](clients.md). Self-containment, `example/` and the README shape
 apply as for Java extensions; the version lives in the language's project file (Go: the tag; Bash: the line `ETC_VERSION="<version>"` of `operaton-etc.sh`).
@@ -53,7 +71,7 @@ apply as for Java extensions; the version lives in the language's project file (
 
 Every connector, and every plugin that registers a plugin class in an application's engine, has a
 starter (`STRUCT-7` in [extension-guidelines.md](extension-guidelines.md#structure-struct)); a library
-called from code or a test helper has none, and its README says why. The starter depends on the artifact; the artifact never depends on
+called from code (`clients/java-rest` too) or a test helper has none, and its README says why. The starter depends on the artifact; the artifact never depends on
 Spring Boot.
 
 ## Maven Wrapper

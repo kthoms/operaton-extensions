@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Every CMMN element kind a transform listener has a callback for (an event listener is not transformed by the
+     engine: no handler), and a second case whose plan model has no id (CMMN ids are optional): it is transformed, so
+     its plan model crosses to the listeners by its place in the document, but not run (the engine cannot run a plan
+     model without an id: its case execution has no current activity). -->
+<definitions xmlns="http://www.omg.org/spec/CMMN/20151109/MODEL"
+             xmlns:camunda="http://camunda.org/schema/1.0/cmmn"
+             targetNamespace="http://operaton.org/test">
+  <case id="claim">
+    <casePlanModel id="claimPlan" name="Claim plan" autoComplete="true">
+      <planItem id="checkItem" definitionRef="check"/>
+      <planItem id="inspectItem" definitionRef="inspect"/>
+      <planItem id="processItem" definitionRef="runProcess">
+        <itemControl><manualActivationRule><condition>${true}</condition></manualActivationRule></itemControl>
+      </planItem>
+      <planItem id="caseItem" definitionRef="runCase">
+        <itemControl><manualActivationRule><condition>${true}</condition></manualActivationRule></itemControl>
+      </planItem>
+      <planItem id="decisionItem" definitionRef="runDecision">
+        <itemControl><manualActivationRule><condition>${true}</condition></manualActivationRule></itemControl>
+      </planItem>
+      <planItem id="reviewItem" definitionRef="review">
+        <exitCriterion sentryRef="closeReview"/>
+      </planItem>
+      <planItem id="checkedItem" definitionRef="checked">
+        <entryCriterion sentryRef="afterCheck"/>
+      </planItem>
+      <sentry id="afterCheck">
+        <planItemOnPart sourceRef="checkItem"><standardEvent>complete</standardEvent></planItemOnPart>
+      </sentry>
+      <sentry id="closeReview">
+        <planItemOnPart sourceRef="checkedItem"><standardEvent>occur</standardEvent></planItemOnPart>
+      </sentry>
+      <humanTask id="check" name="Check the claim"/>
+      <task id="inspect"/>
+      <processTask id="runProcess" processRef="helper"/>
+      <caseTask id="runCase" caseRef="claim"/>
+      <decisionTask id="runDecision" decisionRef="unused"/>
+      <stage id="review">
+        <planItem id="reviewTaskItem" definitionRef="reviewTask"/>
+        <humanTask id="reviewTask" name="Review the claim"/>
+      </stage>
+      <milestone id="checked"/>
+    </casePlanModel>
+  </case>
+  <case id="unnamedPlan">
+    <casePlanModel name="Plan without an id">
+      <planItem id="noteItem" definitionRef="note"/>
+      <humanTask id="note"/>
+    </casePlanModel>
+  </case>
+</definitions>

@@ -1,0 +1,30 @@
+// Ported from https://github.com/camunda/camunda-bpm-platform (Apache-2.0), tag 7.24.0, API signatures only.
+// Copyright Camunda Services GmbH; modifications for Operaton by the operaton-extensions authors.
+// HAND-WRITTEN
+package org.camunda.bpm.engine.impl.history;
+
+import org.camunda.bpm.engine.impl.history.bridge.HistoryLevelFacade;
+
+/**
+ * Camunda 7's history level: the four built-in levels are the bridge views of Operaton's, so a level an extension
+ * passes to {@code ProcessEngineConfigurationImpl#setHistoryLevel} reaches the engine unchanged. Camunda 7's
+ * {@code isHistoryEventProduced} is not declared (its parameter type is not part of the bridge); a level an extension
+ * implements itself is rejected by the conversion to Operaton, naming the class.
+ */
+public interface HistoryLevel {
+    HistoryLevel HISTORY_LEVEL_NONE =
+            new HistoryLevelFacade(org.operaton.bpm.engine.impl.history.HistoryLevel.HISTORY_LEVEL_NONE);
+
+    HistoryLevel HISTORY_LEVEL_ACTIVITY =
+            new HistoryLevelFacade(org.operaton.bpm.engine.impl.history.HistoryLevel.HISTORY_LEVEL_ACTIVITY);
+
+    HistoryLevel HISTORY_LEVEL_AUDIT =
+            new HistoryLevelFacade(org.operaton.bpm.engine.impl.history.HistoryLevel.HISTORY_LEVEL_AUDIT);
+
+    HistoryLevel HISTORY_LEVEL_FULL =
+            new HistoryLevelFacade(org.operaton.bpm.engine.impl.history.HistoryLevel.HISTORY_LEVEL_FULL);
+
+    int getId();
+
+    String getName();
+}

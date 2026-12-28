@@ -37,6 +37,13 @@ Subcommands (all paths relative to the current directory, normally the repositor
   normalize-manifest <version>  normalize, on an extension.yml without its SCHEMA_ONLY_KEYS blocks
                                 (a manifest that differs from a tag only there is no release change)
 
+Both normalize and normalize-manifest also neutralize a GitHub blob/tree ref segment of THIS
+repository's own URL (REPOSITORY_URL + ".../blob/<ref>/..." -> ".../blob/@REF@/...") so a
+documentationUrl or POM <url> that only moved to a different branch name (e.g. blob/develop ->
+blob/HEAD) is not itself a release-triggering change. Anchored to REPOSITORY_URL so a blob/tree
+link into another project (e.g. an upstream Camunda 7 community extension this repo ports code
+from) still counts as a real change if its ref moves.
+
 The manifest is parsed with a small parser for its schema instead of PyYAML on purpose: YAML
 would read `compatibility: [2.0, 2.10]` as floats and turn 2.10 into 2.1. The schema is flat
 scalars, flow lists and block lists whose items are scalars or one-line flow mappings
@@ -54,7 +61,7 @@ from pathlib import Path
 
 KINDS = {"plugins": "plugin", "connectors": "connector", "clients": "client-sdk"}
 BUILDS = {"maven", "npm", "python", "go", "cargo", "dotnet", "bash"}
-CLIENT_BUILDS = {"npm", "python", "go", "cargo", "dotnet", "bash"}
+CLIENT_BUILDS = BUILDS - {"maven"}  # and maven for the Java REST API client, clients/java-rest
 # the coordinate type each build publishes (operaton-starter's coordinate types)
 COORDINATE_TYPES = {"maven": "maven", "npm": "npm", "python": "pypi", "go": "go", "cargo": "crates", "dotnet": "nuget", "bash": "download"}
 STATUSES = {"incubating", "stable", "deprecated"}
@@ -78,6 +85,8 @@ SCHEMA_ONLY_RE = re.compile(r"^(?:" + "|".join(SCHEMA_ONLY_KEYS) + r"):.*\n(?:[ 
 TECHNOLOGY_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+$")
 REPOSITORY_URL = "https://github.com/kthoms/operaton-extensions"
 JAVA_GROUP_PREFIX = "io.github.kthoms.operaton"
+# manifest kind -> <kind> in the Maven coordinates and module names
+JAVA_KINDS = {"plugin": "plugin", "connector": "connector", "client-sdk": "client"}
 
 
 def fail(msg, code=1):
@@ -248,8 +257,9 @@ def manifest_errors(ext):
         errors.append(f"{path}: buildSystem '{build}' is not one of {', '.join(sorted(BUILDS))}")
     elif build and kind in ("plugin", "connector") and build != "maven":
         errors.append(f"{path}: a {kind} is built with maven, not '{build}'")
-    elif build and kind == "client-sdk" and build not in CLIENT_BUILDS:
-        errors.append(f"{path}: a client is built with npm, python, go, cargo, dotnet or bash, not '{build}'")
+    elif build and kind == "client-sdk" and build not in (CLIENT_BUILDS if folder != "java-rest" else {"maven"}):
+        expected = "maven" if folder == "java-rest" else "npm, python, go, cargo, dotnet or bash"
+        errors.append(f"{path}: the client {folder} is built with {expected}, not '{build}'")
     compat = data.get("compatibility")
     if compat not in (None, "", []):
         if not isinstance(compat, list):
@@ -258,6 +268,9 @@ def manifest_errors(ext):
             for minor in compat:
                 if not MINOR_RE.match(minor):
                     errors.append(f"{path}: compatibility entry '{minor}' is not a minor version (x.y)")
+                elif int(minor.split(".")[0]) < 2 and not (kinds_folder == "clients" and folder.endswith("-rest")):
+                    errors.append(f"{path}: compatibility entry '{minor}': only the REST API clients (clients/*-rest) "
+                                  f"support Operaton below 2.0 (SCOPE-4)")
             if len(set(compat)) != len(compat):
                 errors.append(f"{path}: compatibility lists a minor twice")
     since = data.get("since")
@@ -295,7 +308,7 @@ def _starter_errors(path, ext, data):
         if data.get("operatonVersion") and data["operatonVersion"] != minors[-1]:
             errors.append(f"{path}: operatonVersion '{data['operatonVersion']}' must be the newest "
                           f"compatibility minor '{minors[-1]}'")
-    expected_url = f"{REPOSITORY_URL}/blob/develop/{ext.as_posix()}/README.md"
+    expected_url = f"{REPOSITORY_URL}/blob/HEAD/{ext.as_posix()}/README.md"
     if data.get("documentationUrl") and data["documentationUrl"] != expected_url:
         errors.append(f"{path}: documentationUrl must be {expected_url}")
     for i, tag in enumerate(data.get("tags") or [], 1):
@@ -309,6 +322,7 @@ def _starter_errors(path, ext, data):
             errors.append(f"{path}: authors entry {i} must be {{ name: ..., url: ... }}")
     errors.extend(_technology_errors(path, ext, data.get("technologies") or []))
     build, kind, name = data.get("buildSystem"), data.get("kind"), data.get("id")
+    java_kind = JAVA_KINDS.get(kind)  # the <kind> of the Maven coordinates
     versions = set()
     for i, c in enumerate(data.get("coordinates") or [], 1):
         where = f"{path}: coordinates entry {i}"
@@ -322,12 +336,12 @@ def _starter_errors(path, ext, data):
             allowed = {"type", "groupId", "artifactId", "label", "version"}
             if not c.get("groupId") or not c.get("artifactId"):
                 errors.append(f"{where}: a maven coordinate needs groupId and artifactId")
-            elif kind in ("plugin", "connector") and name:
-                group = f"{JAVA_GROUP_PREFIX}.{kind}.{name}"
+            elif java_kind and name:
+                group = f"{JAVA_GROUP_PREFIX}.{java_kind}.{name}"
                 if c["groupId"] != group:
                     errors.append(f"{where}: groupId must be {group}")
-                if not (c["artifactId"] == f"{name}-{kind}" or c["artifactId"].startswith(f"{name}-{kind}-")):
-                    errors.append(f"{where}: artifactId must be {name}-{kind} or {name}-{kind}-<suffix>")
+                if not (c["artifactId"] == f"{name}-{java_kind}" or c["artifactId"].startswith(f"{name}-{java_kind}-")):
+                    errors.append(f"{where}: artifactId must be {name}-{java_kind} or {name}-{java_kind}-<suffix>")
         else:
             allowed = {"type", "name", "label", "version"}
             if not c.get("name"):
@@ -339,8 +353,8 @@ def _starter_errors(path, ext, data):
         versions.add(c.get("version"))
     if len(versions) > 1:
         errors.append(f"{path}: all coordinates carry the same released version, or none (not released yet)")
-    if build == "maven" and kind in ("plugin", "connector") and name and ext.is_dir():
-        published = set(_published_maven_modules(ext, name, kind))
+    if build == "maven" and java_kind and name and ext.is_dir():
+        published = set(_published_maven_modules(ext, name, java_kind))
         declared = {c.get("artifactId") for c in data.get("coordinates") or [] if isinstance(c, dict)}
         for artifact in sorted(published - declared):
             errors.append(f"{path}: the published module {artifact} has no maven coordinate")
@@ -884,6 +898,10 @@ def main(argv):
             if text and not text.endswith("\n"):
                 text += "\n"
             text = SCHEMA_ONLY_RE.sub("", text)
+        # a blob/tree ref (branch, tag or HEAD) of THIS repo moving is not a release-triggering
+        # change; anchored to REPOSITORY_URL so a link into another project (e.g. an upstream
+        # Camunda 7 community extension) is not masked the same way
+        text = re.sub(re.escape(REPOSITORY_URL) + r"(/(?:blob|tree)/)[^/\s\"']+(/)", REPOSITORY_URL + r"\1@REF@\2", text)
         if args[0]:
             # whole version strings only: 1.0.0 must not match inside 11.0.0 or 1.0.0-SNAPSHOT
             text = re.sub(r"(?<![0-9A-Za-z.+-])" + re.escape(args[0]) + r"(?![0-9A-Za-z.+-])", "@VERSION@", text)

@@ -1,0 +1,14 @@
+{
+  "name": "expense-approval-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/expense-approval.ts"
+  },
+  "dependencies": {
+    "@kthoms/operaton-rest-client": "file:.."
+  },
+  "devDependencies": {
+    "tsx": "^4.20.0"
+  }
+}

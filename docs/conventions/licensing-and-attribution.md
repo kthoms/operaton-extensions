@@ -9,6 +9,7 @@ made under it.
 |---|---|---|
 | Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause | yes, with attribution | yes |
 | EPL-2.0 | no | yes |
+| MPL-2.0 (unmodified binary only, e.g. Saxon-HE via Mustang in `connectors/e-invoice`) | no | yes |
 | Other permissive licenses | ask in the PR first | ask in the PR first |
 
 Never copy, port or translate:
@@ -79,7 +80,7 @@ deleting the stop comment (retry). A `backport-error` is transient: the next run
 the existing comment. Failed extensions never open issues of their own.
 
 The [`/backport` skill](../../.claude/skills/backport/SKILL.md) analyses such an issue,
-ports what is worth porting and opens a PR targeting `develop`. Backport PRs are labelled
+ports what is worth porting and opens a PR targeting `main`. Backport PRs are labelled
 `backport` and never auto-merge; a person reviews and merges them. The files a backport adds
 get the same attribution as the original port: original header, the `Ported from` line, the
 extension `NOTICE` file list, the root `NOTICE` "Used in:" entry and the README `## Development`

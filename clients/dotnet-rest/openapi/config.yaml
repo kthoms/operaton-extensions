@@ -1,0 +1,55 @@
+# Copyright 2026 the Operaton Extensions contributors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# OpenAPI Generator configuration (clients.md, REST API clients); the generator and the document are
+# pinned in spec.properties, the changes to the generated code are in postprocess.sh (counted text edits; no template of the generator is copied).
+generatorName: csharp
+library: httpclient
+globalProperties:
+  apiDocs: false
+  modelDocs: false
+  apiTests: false
+  modelTests: false
+additionalProperties:
+  packageName: Kthoms.Operaton.RestClient
+  targetFramework: net8.0
+  nullableReferenceTypes: true
+  # DateTimeOffset for every date-time: the engine's date form needs the offset (DateTime has none)
+  useDateTimeOffset: true
+  optionalAssemblyInfo: false
+  optionalProjectFile: false
+  validatable: false
+  sourceFolder: src
+# Names the generator makes up for anonymous schemas: pinned to the names of 7.28.0, so that an
+# update of the generator cannot rename public types.
+inlineSchemaNameMappings:
+  EventSubscriptionQueryDto_sorting_inner: EventSubscriptionQueryDtoSortingInner
+  ExecutionQueryDto_sorting_inner: ExecutionQueryDtoSortingInner
+  ExternalTaskQueryDto_sorting_inner: ExternalTaskQueryDtoSortingInner
+  FetchExternalTasksDto_sorting_inner: FetchExternalTasksDtoSortingInner
+  GroupQueryDto_sorting_inner: GroupQueryDtoSortingInner
+  HistoricActivityInstanceQueryDto_sorting_inner: HistoricActivityInstanceQueryDtoSortingInner
+  HistoricBatchQueryDto_sorting_inner: HistoricBatchQueryDtoSortingInner
+  HistoricDetailQueryDto_sorting_inner: HistoricDetailQueryDtoSortingInner
+  HistoricExternalTaskLogQueryDto_sorting_inner: HistoricExternalTaskLogQueryDtoSortingInner
+  HistoricJobLogQueryDto_sorting_inner: HistoricJobLogQueryDtoSortingInner
+  HistoricProcessInstanceQueryDto_sorting_inner: HistoricProcessInstanceQueryDtoSortingInner
+  HistoricTaskInstanceQueryDto_sorting_inner: HistoricTaskInstanceQueryDtoSortingInner
+  HistoricVariableInstanceQueryDto_sorting_inner: HistoricVariableInstanceQueryDtoSortingInner
+  JobDefinitionQueryDto_sorting_inner: JobDefinitionQueryDtoSortingInner
+  JobQueryDto_sorting_inner: JobQueryDtoSortingInner
+  ProcessInstanceQueryDto_sorting_inner: ProcessInstanceQueryDtoSortingInner
+  SchemaLogQueryDto_sorting_inner: SchemaLogQueryDtoSortingInner
+  TaskQueryDto_sorting_inner: TaskQueryDtoSortingInner
+  VariableInstanceQueryDto_sorting_inner: VariableInstanceQueryDtoSortingInner

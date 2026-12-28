@@ -1,0 +1,29 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      push-notifications:
+        providers:
+          fcm:
+            provider: fcm
+            # in a real setup: the content of the service account key file, from a secret store
+            service-account-json: ${FCM_SERVICE_ACCOUNT_JSON:}
+            # empty (the real FCM) unless set. For the offline demo set FCM_TEST_BASE_URL=http://localhost:8091: the
+            # WireMock of compose.yaml then plays FCM and Google's OAuth2 endpoint. Never set it together with a real key
+            test-base-url: ${FCM_TEST_BASE_URL:}
+# The demo REST API (/engine-rest) and /demo are unauthenticated: listen on loopback only.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

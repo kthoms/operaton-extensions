@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/api/v2/accounts/3fa85f64-5717-4562-b3fc-2c963f66afa6/"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+      "created": "2026-05-01T10:05:00.000000Z",
+      "last_accessed": "2026-06-01T11:00:00.000000Z",
+      "iban": "DE89370400440532013000",
+      "institution_id": "SANDBOXFINANCE_SFIN0000",
+      "status": "READY",
+      "owner_name": "Jane Doe"
+    }
+  }
+}

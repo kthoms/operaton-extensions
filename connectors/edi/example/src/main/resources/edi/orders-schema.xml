@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+
+  A reduced ORDERS (D.96A) message for the tests and the example: only the segments and elements an order of the
+  scenario uses. Written for this repository in the StAEDI schema format (http://xlate.io/EDISchema/v4).
+-->
+<schema xmlns="http://xlate.io/EDISchema/v4">
+  <transaction>
+    <sequence>
+      <segment type="BGM" minOccurs="1"/>
+      <segment type="DTM" minOccurs="0" maxOccurs="5"/>
+      <loop code="NAD_LOOP" minOccurs="1" maxOccurs="9">
+        <sequence>
+          <segment type="NAD" minOccurs="1"/>
+        </sequence>
+      </loop>
+      <loop code="LIN_LOOP" minOccurs="1" maxOccurs="99999">
+        <sequence>
+          <segment type="LIN" minOccurs="1"/>
+          <segment type="QTY" minOccurs="0" maxOccurs="9"/>
+        </sequence>
+      </loop>
+      <segment type="UNS" minOccurs="1"/>
+      <segment type="CNT" minOccurs="0" maxOccurs="5"/>
+    </sequence>
+  </transaction>
+
+  <elementType name="E1001" base="identifier" minLength="1" maxLength="3"/>
+  <elementType name="E1004" base="string" minLength="1" maxLength="35"/>
+  <elementType name="E1225" base="identifier" minLength="1" maxLength="3"/>
+  <elementType name="E2005" base="identifier" minLength="1" maxLength="3"/>
+  <elementType name="E2380" base="string" minLength="1" maxLength="35"/>
+  <elementType name="E2379" base="identifier" minLength="1" maxLength="3"/>
+  <elementType name="E3035" base="identifier" minLength="1" maxLength="3">
+    <enumeration>
+      <value>BY</value>
+      <value>SU</value>
+      <value>DP</value>
+    </enumeration>
+  </elementType>
+  <elementType name="E3039" base="string" minLength="1" maxLength="35"/>
+  <elementType name="E3055" base="identifier" minLength="1" maxLength="3"/>
+  <elementType name="E1131" base="identifier" minLength="1" maxLength="3"/>
+  <elementType name="E1082" base="string" minLength="1" maxLength="6"/>
+  <elementType name="E1229" base="identifier" minLength="1" maxLength="3"/>
+  <elementType name="E7140" base="string" minLength="1" maxLength="35"/>
+  <elementType name="E7143" base="identifier" minLength="1" maxLength="3"/>
+  <elementType name="E6063" base="identifier" minLength="1" maxLength="3"/>
+  <elementType name="E6060" base="decimal" minLength="1" maxLength="15"/>
+  <elementType name="E0081" base="identifier" minLength="1" maxLength="1"/>
+  <elementType name="E6069" base="identifier" minLength="1" maxLength="3"/>
+  <elementType name="E6066" base="decimal" minLength="1" maxLength="18"/>
+
+  <compositeType name="C002">
+    <sequence>
+      <element type="E1001" minOccurs="1"/>
+    </sequence>
+  </compositeType>
+  <compositeType name="C106">
+    <sequence>
+      <element type="E1004" minOccurs="1"/>
+    </sequence>
+  </compositeType>
+  <compositeType name="C507">
+    <sequence>
+      <element type="E2005" minOccurs="1"/>
+      <element type="E2380" minOccurs="0"/>
+      <element type="E2379" minOccurs="0"/>
+    </sequence>
+  </compositeType>
+  <compositeType name="C082">
+    <sequence>
+      <element type="E3039" minOccurs="1"/>
+      <element type="E1131" minOccurs="0"/>
+      <element type="E3055" minOccurs="0"/>
+    </sequence>
+  </compositeType>
+  <compositeType name="C212">
+    <sequence>
+      <element type="E7140" minOccurs="1"/>
+      <element type="E7143" minOccurs="0"/>
+    </sequence>
+  </compositeType>
+  <compositeType name="C186">
+    <sequence>
+      <element type="E6063" minOccurs="1"/>
+      <element type="E6060" minOccurs="1"/>
+    </sequence>
+  </compositeType>
+  <compositeType name="C270">
+    <sequence>
+      <element type="E6069" minOccurs="1"/>
+      <element type="E6066" minOccurs="1"/>
+    </sequence>
+  </compositeType>
+
+  <segmentType name="BGM">
+    <sequence>
+      <composite type="C002" minOccurs="1"/>
+      <composite type="C106" minOccurs="1"/>
+      <element type="E1225" minOccurs="0"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="DTM">
+    <sequence>
+      <composite type="C507" minOccurs="1"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="NAD">
+    <sequence>
+      <element type="E3035" minOccurs="1"/>
+      <composite type="C082" minOccurs="1"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="LIN">
+    <sequence>
+      <element type="E1082" minOccurs="1"/>
+      <element type="E1229" minOccurs="0"/>
+      <composite type="C212" minOccurs="1"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="QTY">
+    <sequence>
+      <composite type="C186" minOccurs="1"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="UNS">
+    <sequence>
+      <element type="E0081" minOccurs="1"/>
+    </sequence>
+  </segmentType>
+  <segmentType name="CNT">
+    <sequence>
+      <composite type="C270" minOccurs="1"/>
+    </sequence>
+  </segmentType>
+</schema>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  targetNamespace="http://example.org/rust-rest-jobs">
+  <bpmn:process id="rust-rest-jobs" name="Rust REST client test, jobs" isExecutable="true" operaton:historyTimeToLive="1">
+    <bpmn:startEvent id="s" />
+    <bpmn:sequenceFlow id="f" sourceRef="s" targetRef="g" />
+    <bpmn:parallelGateway id="g" />
+    <bpmn:sequenceFlow id="f1" sourceRef="g" targetRef="timer" />
+    <bpmn:sequenceFlow id="f2" sourceRef="g" targetRef="external" />
+    <bpmn:intermediateCatchEvent id="timer">
+      <bpmn:timerEventDefinition><bpmn:timeDuration>PT10H</bpmn:timeDuration></bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="external" operaton:type="external" operaton:topic="rust-rest-jobs" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="d">
+    <bpmndi:BPMNPlane id="p" bpmnElement="rust-rest-jobs">
+      <bpmndi:BPMNShape id="s_di" bpmnElement="s"><dc:Bounds x="100" y="100" width="36" height="36" /></bpmndi:BPMNShape>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

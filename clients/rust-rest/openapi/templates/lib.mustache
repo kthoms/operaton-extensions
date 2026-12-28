@@ -1,0 +1,11 @@
+{{!
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+  Ported from https://github.com/OpenAPITools/openapi-generator (Apache-2.0): the template rust/lib.mustache of the generator, changed.
+}}
+{{>partial_header}}
+
+//! The code OpenAPI Generator writes for the REST API of Operaton; `postprocess.sh` changes it, nothing else does.
+
+pub mod apis;
+pub mod models;

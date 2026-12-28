@@ -1,0 +1,32 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/api/v2/accounts/3fa85f64-5717-4562-b3fc-2c963f66afa6/balances/"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "balances": [
+        {
+          "balanceAmount": {
+            "amount": "1305.50",
+            "currency": "EUR"
+          },
+          "balanceType": "closingBooked",
+          "referenceDate": "2026-05-31"
+        },
+        {
+          "balanceAmount": {
+            "amount": "1200.00",
+            "currency": "EUR"
+          },
+          "balanceType": "interimAvailable",
+          "referenceDate": "2026-06-01"
+        }
+      ]
+    }
+  }
+}

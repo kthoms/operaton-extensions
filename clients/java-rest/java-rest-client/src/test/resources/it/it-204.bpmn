@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_it_204" targetNamespace="http://operaton.org/extensions/java-rest-client/it">
+  <bpmn:process id="it-204" name="Integration test: an open timer job and an external task" isExecutable="true" operaton:historyTimeToLive="1">
+    <bpmn:startEvent id="Start">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:intermediateCatchEvent id="Wait" name="Wait an hour">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="Timer_1">
+        <bpmn:timeDuration>PT1H</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="Work" name="Work" operaton:type="external" operaton:topic="it-204-topic">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End1"><bpmn:incoming>Flow_3</bpmn:incoming></bpmn:endEvent>
+    <bpmn:endEvent id="End2"><bpmn:incoming>Flow_4</bpmn:incoming></bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Start" targetRef="Wait" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Start" targetRef="Work" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Wait" targetRef="End1" />
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Work" targetRef="End2" />
+  </bpmn:process>
+</bpmn:definitions>

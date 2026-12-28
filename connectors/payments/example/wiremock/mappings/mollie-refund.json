@@ -1,0 +1,9 @@
+{
+  "request": { "method": "POST", "urlPathPattern": "/v2/payments/tr_[A-Za-z0-9]+/refunds" },
+  "response": {
+    "status": 201,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": { "resource": "refund", "id": "re_{{randomValue length=10 type='ALPHANUMERIC'}}", "status": "queued" },
+    "transformers": ["response-template"]
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "type"  :  "default",
+  "components": [ {"label":"Größe: \"x\" \u00e4","key":"size","type":"textfield"} ],
+  "id": "it-start",
+
+  "executionPlatform": "Operaton"
+}

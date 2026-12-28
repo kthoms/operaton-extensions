@@ -1,0 +1,18 @@
+Operaton C# / .NET REST API Client
+Copyright 2026 the Operaton Extensions contributors
+
+Licensed under the Apache License, Version 2.0.
+
+Generated code
+==============
+
+src/Kthoms.Operaton.RestClient/output/ is generated from the OpenAPI document of the Operaton REST API
+(Apache-2.0, Copyright the Operaton contributors), the artifact org.operaton.bpm:operaton-engine-rest-openapi
+2.2.3, with OpenAPI Generator 7.28.0 (Apache-2.0, https://openapi-generator.tech), generator `csharp`,
+library `httpclient`. The generated code is changed by openapi/postprocess.sh as described in README.md
+("Development").
+
+Dependencies
+============
+
+Newtonsoft.Json (MIT, https://www.newtonsoft.com/json), the only runtime dependency.

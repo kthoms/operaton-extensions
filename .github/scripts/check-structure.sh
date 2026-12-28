@@ -14,7 +14,7 @@
 # `release` stay at their released states, which predate the rules added since (e.g. the
 # per-extension Maven Wrapper), while the shared tree with this script is that of the latest minor
 # release. Without --since, with an empty <ref>, when <ref> is not a commit, or when the extension
-# does not exist at <ref>, every deviation fails (develop, main, manual runs). A run on the tree at
+# does not exist at <ref>, every deviation fails (main, release, manual runs). A run on the tree at
 # <ref> that does not end with its own verdict (a crash) fails loudly.
 #
 # Every extension:
@@ -29,9 +29,12 @@
 #     mvnw, mvnw.cmd and .mvn/wrapper/ identical to the root Maven Wrapper
 #   - <name>-<kind>/pom.xml with src/test/java and the package folder
 #     src/main/java/io/github/kthoms/operaton/<kind>/<name-without-dashes>/
-# Clients (clients/<language>; build: npm | python | go | cargo | dotnet | bash):
+#   clients/java-rest, the Java client of the REST API, follows these rules with <kind> = client
+# Other clients (external task clients clients/<language>, REST API clients clients/<language>-rest;
+# build: npm | python | go | cargo | dotnet | bash):
 #   - the native project file (package.json | pyproject.toml | go.mod | Cargo.toml | *.sln | operaton-etc.sh)
 #   - tests (the language's usual test location)
+#   - a REST API client: openapi/spec.properties and openapi/config.yaml (tools/rest-client/generate.sh)
 set -uo pipefail
 . "$(dirname "$0")/lib.sh"
 
@@ -104,7 +107,6 @@ case "$EXT" in
   plugins/* | connectors/* | clients/*) ;;
   *) die "$EXT is not below plugins/, connectors/ or clients/" ;;
 esac
-KINDS="${EXT%%/*}"
 NAME="${EXT#*/}"
 KIND="$(kind_of_path "$EXT")"
 
@@ -234,13 +236,13 @@ PY
 check_client() {
   local expected_build="" native="" tests=0
   case "$NAME" in
-    js) expected_build=npm ;;
-    python) expected_build=python ;;
+    js | js-rest) expected_build=npm ;;
+    python | python-rest) expected_build=python ;;
     go) expected_build=go ;;
-    rust) expected_build=cargo ;;
-    dotnet) expected_build=dotnet ;;
+    rust | rust-rest) expected_build=cargo ;;
+    dotnet | dotnet-rest) expected_build=dotnet ;;
     bash) expected_build=bash ;;
-    *) err "clients/$NAME: the folder must be named after the language (js, python, go, rust, dotnet, bash)" ;;
+    *) err "clients/$NAME: the folder must be named after the language (js, python, go, rust, dotnet, bash; a REST API client: java-rest, js-rest, python-rest, rust-rest, dotnet-rest)" ;;
   esac
   [ -z "$expected_build" ] || [ "$BUILD" = "$expected_build" ] || err "extension.yml: build '$BUILD', expected '$expected_build' for clients/$NAME"
   case "$BUILD" in
@@ -276,11 +278,21 @@ check_client() {
       [ -n "$(find "$EXT/tests" -type f -name '*.bats' -print 2>/dev/null | head -1)" ] && tests=1 ;;
   esac
   if [ "$tests" -eq 1 ]; then ok "tests"; else err "no tests found (the language's usual test location)"; fi
+  case "$NAME" in
+    *-rest)
+      for f in openapi/spec.properties openapi/config.yaml; do
+        if [ -f "$EXT/$f" ]; then ok "$f"; else err "$f is missing (the input of tools/rest-client/generate.sh)"; fi
+      done ;;
+  esac
 }
 
-case "$KINDS" in
-  plugins | connectors) check_java ;;
-  clients) check_client ;;
+case "$EXT" in
+  plugins/* | connectors/*) check_java ;;
+  clients/java-rest)
+    [ "$BUILD" = maven ] || err "extension.yml: build '$BUILD', expected 'maven' for $EXT"
+    check_java
+    if [ -f "$EXT/openapi/config.yaml" ]; then ok "openapi/config.yaml"; else err "openapi/config.yaml is missing (the configuration of openapi-generator-maven-plugin)"; fi ;;
+  clients/*) check_client ;;
 esac
 
 if [ "$ERRORS" -gt 0 ]; then

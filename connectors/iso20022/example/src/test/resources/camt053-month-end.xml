@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.08">
+  <BkToCstmrStmt>
+    <GrpHdr>
+      <MsgId>STMT-20261231-000417</MsgId>
+      <CreDtTm>2027-01-01T01:30:00+01:00</CreDtTm>
+    </GrpHdr>
+    <Stmt>
+      <Id>DE89370400440532013000-202612</Id>
+      <ElctrncSeqNb>12</ElctrncSeqNb>
+      <CreDtTm>2027-01-01T01:30:00+01:00</CreDtTm>
+      <Acct>
+        <Id><IBAN>DE89370400440532013000</IBAN></Id>
+        <Ccy>EUR</Ccy>
+        <Ownr><Nm>Brandt Maschinenbau GmbH</Nm></Ownr>
+      </Acct>
+      <Bal>
+        <Tp><CdOrPrtry><Cd>OPBD</Cd></CdOrPrtry></Tp>
+        <Amt Ccy="EUR">20000.00</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Dt><Dt>2026-12-01</Dt></Dt>
+      </Bal>
+      <Bal>
+        <Tp><CdOrPrtry><Cd>CLBD</Cd></CdOrPrtry></Tp>
+        <Amt Ccy="EUR">18045.60</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Dt><Dt>2026-12-31</Dt></Dt>
+      </Bal>
+      <Ntry>
+        <NtryRef>0001</NtryRef>
+        <Amt Ccy="EUR">1250.00</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <RvslInd>false</RvslInd>
+        <Sts><Cd>BOOK</Cd></Sts>
+        <BookgDt><Dt>2026-12-28</Dt></BookgDt>
+        <ValDt><Dt>2026-12-28</Dt></ValDt>
+        <AcctSvcrRef>2026122800000001</AcctSvcrRef>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <PmtInfId>RUN-2026-12</PmtInfId>
+              <EndToEndId>INV-2026-1001</EndToEndId>
+            </Refs>
+            <RltdPties>
+              <Cdtr><Pty><Nm>Alpina Werkzeuge GmbH</Nm></Pty></Cdtr>
+              <CdtrAcct><Id><IBAN>FR1420041010050500013M02606</IBAN></Id></CdtrAcct>
+            </RltdPties>
+            <RmtInf><Ustrd>Invoice 1001 December</Ustrd></RmtInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <Ntry>
+        <NtryRef>0002</NtryRef>
+        <Amt Ccy="EUR">99.90</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts><Cd>BOOK</Cd></Sts>
+        <BookgDt><Dt>2026-12-29</Dt></BookgDt>
+        <ValDt><Dt>2026-12-29</Dt></ValDt>
+        <AcctSvcrRef>2026122900000007</AcctSvcrRef>
+        <NtryDtls>
+          <TxDtls>
+            <Refs><EndToEndId>INV-2026-1002</EndToEndId></Refs>
+            <RltdPties>
+              <Cdtr><Pty><Nm>Dijkstra Supplies B.V.</Nm></Pty></Cdtr>
+              <CdtrAcct><Id><IBAN>NL91ABNA0417164300</IBAN></Id></CdtrAcct>
+            </RltdPties>
+            <RmtInf><Ustrd>Invoice 1002</Ustrd><Ustrd>customer 4711</Ustrd></RmtInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <Ntry>
+        <NtryRef>0003</NtryRef>
+        <Amt Ccy="EUR">300.00</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts><Cd>BOOK</Cd></Sts>
+        <BookgDt><Dt>2026-12-30</Dt></BookgDt>
+        <ValDt><Dt>2026-12-30</Dt></ValDt>
+        <AcctSvcrRef>2026123000000012</AcctSvcrRef>
+        <NtryDtls>
+          <TxDtls>
+            <Refs><EndToEndId>INV-2026-1003</EndToEndId></Refs>
+            <Amt Ccy="EUR">100.00</Amt>
+            <CdtDbtInd>DBIT</CdtDbtInd>
+            <RltdPties>
+              <Cdtr><Pty><Nm>Nordlicht Verpackung KG</Nm></Pty></Cdtr>
+              <CdtrAcct><Id><IBAN>GB82WEST12345698765432</IBAN></Id></CdtrAcct>
+            </RltdPties>
+            <RmtInf><Strd><CdtrRefInf><Tp><CdOrPrtry><Cd>SCOR</Cd></CdOrPrtry></Tp><Ref>RF18539007547034</Ref></CdtrRefInf></Strd></RmtInf>
+          </TxDtls>
+          <TxDtls>
+            <Refs><EndToEndId>INV-2026-1004</EndToEndId></Refs>
+            <AmtDtls><TxAmt><Amt Ccy="EUR">200.00</Amt></TxAmt></AmtDtls>
+            <RltdPties>
+              <Cdtr><Pty><Nm>Sonnenfeld Logistik AG</Nm></Pty></Cdtr>
+              <CdtrAcct><Id><IBAN>ES9121000418450200051332</IBAN></Id></CdtrAcct>
+            </RltdPties>
+            <RmtInf><Ustrd>Invoice 1004</Ustrd></RmtInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <Ntry>
+        <NtryRef>0004</NtryRef>
+        <Amt Ccy="EUR">4.50</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts><Cd>BOOK</Cd></Sts>
+        <BookgDt><DtTm>2026-12-31T00:00:00+01:00</DtTm></BookgDt>
+        <ValDt><Dt>2026-12-31</Dt></ValDt>
+        <AcctSvcrRef>2026123100000003</AcctSvcrRef>
+        <AddtlNtryInf>Account maintenance fee December</AddtlNtryInf>
+      </Ntry>
+      <Ntry>
+        <NtryRef>0005</NtryRef>
+        <Amt Ccy="EUR">750.00</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Sts><Cd>BOOK</Cd></Sts>
+        <BookgDt><Dt>2026-12-30</Dt></BookgDt>
+        <ValDt><Dt>2026-12-30</Dt></ValDt>
+        <AcctSvcrRef>2026123000000020</AcctSvcrRef>
+        <NtryDtls>
+          <TxDtls>
+            <Refs><EndToEndId>NOTPROVIDED</EndToEndId></Refs>
+            <RltdPties>
+              <Dbtr><Pty><Nm>Kunde Meier</Nm></Pty></Dbtr>
+              <DbtrAcct><Id><IBAN>IT60X0542811101000000123456</IBAN></Id></DbtrAcct>
+            </RltdPties>
+            <RmtInf><Ustrd>Order 5521</Ustrd></RmtInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+    </Stmt>
+  </BkToCstmrStmt>
+</Document>

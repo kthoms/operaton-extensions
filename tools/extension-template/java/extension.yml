@@ -1,3 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
 id: __NAME__
 kind: __KIND__
 title: "__TITLE__"
@@ -15,7 +18,8 @@ tags:
   - { label: "Incubating", category: concept }
 coordinates:
   - { type: maven, groupId: "io.github.kthoms.operaton.__KIND__.__NAME__", artifactId: __NAME__-__KIND__ }
+  - { type: maven, groupId: "io.github.kthoms.operaton.__KIND__.__NAME__", artifactId: __NAME__-__KIND__-spring-boot-starter, label: "Spring Boot starter" }
 authors:
   - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
 license: "Apache-2.0"
-documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/develop/__KINDS__/__NAME__/README.md"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/HEAD/__KINDS__/__NAME__/README.md"

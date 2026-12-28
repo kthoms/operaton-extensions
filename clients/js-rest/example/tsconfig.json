@@ -1,0 +1,8 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "paths": { "@kthoms/operaton-rest-client": ["../src/index.ts"] }
+  },
+  "include": ["src"],
+  "exclude": ["node_modules"]
+}

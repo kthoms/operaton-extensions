@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_meeting_scheduling" targetNamespace="http://operaton.org/extensions/ical-example">
+  <bpmn:process id="meeting-scheduling" name="Meeting scheduling" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="start" name="Meeting requested">
+      <bpmn:outgoing>flow_start</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="flow_start" sourceRef="start" targetRef="findSlot"/>
+    <bpmn:serviceTask id="findSlot" name="Find a free slot in the team calendar">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">FREE_BUSY</operaton:inputParameter>
+            <operaton:inputParameter name="url">${calendarUrl}</operaton:inputParameter>
+            <operaton:inputParameter name="from">${windowStart}</operaton:inputParameter>
+            <operaton:inputParameter name="to">${windowEnd}</operaton:inputParameter>
+            <operaton:inputParameter name="timeZone">${timeZone}</operaton:inputParameter>
+            <operaton:inputParameter name="workdayStart">09:00</operaton:inputParameter>
+            <operaton:inputParameter name="workdayEnd">17:00</operaton:inputParameter>
+            <operaton:inputParameter name="minimumFreeDuration">PT1H</operaton:inputParameter>
+            <operaton:outputParameter name="freeSlotCount">${free.size()}</operaton:outputParameter>
+            <operaton:outputParameter name="slotStart">${free.isEmpty() ? '' : free.get(0).start}</operaton:outputParameter>
+            <operaton:outputParameter name="busyMinutes">${busyMinutes}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>ical</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow_start</bpmn:incoming>
+      <bpmn:outgoing>flow_found</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="flow_found" sourceRef="findSlot" targetRef="gateway"/>
+    <bpmn:exclusiveGateway id="gateway" name="Slot found?" default="flow_none">
+      <bpmn:incoming>flow_found</bpmn:incoming>
+      <bpmn:outgoing>flow_slot</bpmn:outgoing>
+      <bpmn:outgoing>flow_none</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="flow_slot" name="yes" sourceRef="gateway" targetRef="createInvitation">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${freeSlotCount &gt; 0}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="flow_none" name="no" sourceRef="gateway" targetRef="endNoSlot"/>
+    <bpmn:serviceTask id="createInvitation" name="Create the invitation">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">CREATE_EVENT</operaton:inputParameter>
+            <operaton:inputParameter name="method">REQUEST</operaton:inputParameter>
+            <operaton:inputParameter name="summary">${meetingTitle}</operaton:inputParameter>
+            <operaton:inputParameter name="start">${slotStart}</operaton:inputParameter>
+            <operaton:inputParameter name="duration">PT1H</operaton:inputParameter>
+            <operaton:inputParameter name="timeZone">${timeZone}</operaton:inputParameter>
+            <operaton:inputParameter name="location">Video call</operaton:inputParameter>
+            <operaton:inputParameter name="organizer">${organizer}</operaton:inputParameter>
+            <operaton:inputParameter name="attendees">${attendees}</operaton:inputParameter>
+            <operaton:inputParameter name="fileName">invitation.ics</operaton:inputParameter>
+            <operaton:inputParameter name="resultVariable">invitation</operaton:inputParameter>
+            <operaton:outputParameter name="invitationUid">${uid}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>ical</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow_slot</bpmn:incoming>
+      <bpmn:outgoing>flow_created</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="flow_created" sourceRef="createInvitation" targetRef="sendInvitation"/>
+    <bpmn:userTask id="sendInvitation" name="Send the invitation to the attendees">
+      <bpmn:incoming>flow_created</bpmn:incoming>
+      <bpmn:outgoing>flow_sent</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="flow_sent" sourceRef="sendInvitation" targetRef="endSent"/>
+    <bpmn:endEvent id="endSent" name="Invitation sent">
+      <bpmn:incoming>flow_sent</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="endNoSlot" name="No free slot">
+      <bpmn:incoming>flow_none</bpmn:incoming>
+    </bpmn:endEvent>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_meeting_scheduling">
+    <bpmndi:BPMNPlane id="Plane_meeting_scheduling" bpmnElement="meeting-scheduling">
+      <bpmndi:BPMNShape id="Shape_start" bpmnElement="start">
+        <dc:Bounds x="152" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="127" y="145" width="86" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_findSlot" bpmnElement="findSlot">
+        <dc:Bounds x="240" y="80" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_gateway" bpmnElement="gateway" isMarkerVisible="true">
+        <dc:Bounds x="415" y="95" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="412" y="65" width="56" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_createInvitation" bpmnElement="createInvitation">
+        <dc:Bounds x="520" y="80" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_sendInvitation" bpmnElement="sendInvitation">
+        <dc:Bounds x="700" y="80" width="120" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_endSent" bpmnElement="endSent">
+        <dc:Bounds x="882" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="863" y="145" width="74" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_endNoSlot" bpmnElement="endNoSlot">
+        <dc:Bounds x="422" y="232" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="410" y="275" width="60" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_flow_start" bpmnElement="flow_start">
+        <di:waypoint x="188" y="120"/><di:waypoint x="240" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flow_found" bpmnElement="flow_found">
+        <di:waypoint x="360" y="120"/><di:waypoint x="415" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flow_slot" bpmnElement="flow_slot">
+        <di:waypoint x="465" y="120"/><di:waypoint x="520" y="120"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="484" y="102" width="18" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flow_none" bpmnElement="flow_none">
+        <di:waypoint x="440" y="145"/><di:waypoint x="440" y="232"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="449" y="180" width="14" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flow_created" bpmnElement="flow_created">
+        <di:waypoint x="640" y="120"/><di:waypoint x="700" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flow_sent" bpmnElement="flow_sent">
+        <di:waypoint x="820" y="120"/><di:waypoint x="882" y="120"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
