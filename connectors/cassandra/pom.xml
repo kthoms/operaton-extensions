@@ -33,7 +33,7 @@
     <cassandra-driver.version>4.19.4</cassandra-driver.version>
     <jackson.version>2.22.1</jackson.version>
     <!-- jackson-annotations is released as x.y only (no 2.22.1 exists): keep this on the minor of jackson.version -->
-    <jackson-annotations.version>2.22</jackson-annotations.version>
+    <jackson-annotations.version>2.23</jackson-annotations.version>
   </properties>
 
   <build>
