@@ -35,6 +35,8 @@ class PdfConnectorAutoConfigurationTest {
             assertThat(settings.maxMergeBytes()).isEqualTo(100L * 1024 * 1024);
             assertThat(settings.maxTextLength()).isEqualTo(10_000_000);
             assertThat(settings.maxHtmlLength()).isEqualTo(5_000_000);
+            assertThat(settings.parseTimeoutMillis()).isEqualTo(30_000);
+            assertThat(settings.maxConcurrentParses()).isEqualTo(4);
         });
     }
 
@@ -50,7 +52,9 @@ class PdfConnectorAutoConfigurationTest {
                         "operaton.extensions.connector.pdf.max-merge-documents=7",
                         "operaton.extensions.connector.pdf.max-merge-size=3MB",
                         "operaton.extensions.connector.pdf.max-text-length=1234",
-                        "operaton.extensions.connector.pdf.max-html-length=4321")
+                        "operaton.extensions.connector.pdf.max-html-length=4321",
+                        "operaton.extensions.connector.pdf.parse-timeout=7s",
+                        "operaton.extensions.connector.pdf.max-concurrent-parses=3")
                 .run(context -> {
                     PdfService service = context.getBean(PdfService.class);
                     assertThat(service.templates().names()).containsExactly("invoice");
@@ -63,6 +67,8 @@ class PdfConnectorAutoConfigurationTest {
                     assertThat(service.settings().maxMergeBytes()).isEqualTo(3L * 1024 * 1024);
                     assertThat(service.settings().maxTextLength()).isEqualTo(1234);
                     assertThat(service.settings().maxHtmlLength()).isEqualTo(4321);
+                    assertThat(service.settings().parseTimeoutMillis()).isEqualTo(7000);
+                    assertThat(service.settings().maxConcurrentParses()).isEqualTo(3);
                 });
     }
 
@@ -123,6 +129,35 @@ class PdfConnectorAutoConfigurationTest {
             runner.withPropertyValues("operaton.extensions.connector.pdf." + property)
                     .run(context -> assertThat(context).as(property).hasFailed());
         }
+    }
+
+    @Test
+    void aParseTimeoutOrCapBelowOneStopsTheStartupAndNamesTheLimit() {
+        String[][] invalid = {
+            {"parse-timeout=0s", "parseTimeoutMillis must be positive"},
+            {"parse-timeout=-1s", "parseTimeoutMillis must be positive"},
+            {"max-concurrent-parses=0", "maxConcurrentParses must be positive"},
+            {"max-concurrent-parses=-1", "maxConcurrentParses must be positive"}
+        };
+        for (String[] property : invalid) {
+            runner.withPropertyValues("operaton.extensions.connector.pdf." + property[0])
+                    .run(context -> assertThat(context)
+                            .as(property[0])
+                            .hasFailed()
+                            .getFailure()
+                            .hasStackTraceContaining(property[1]));
+        }
+    }
+
+    @Test
+    void closingTheContextClosesThePlugin() {
+        runner.run(context -> {
+            PdfConnectorPlugin plugin = context.getBean(PdfConnectorPlugin.class);
+            plugin.getService();
+            context.close();
+            // a second close (the plugin is idempotent) must not fail
+            plugin.close();
+        });
     }
 
     @Test

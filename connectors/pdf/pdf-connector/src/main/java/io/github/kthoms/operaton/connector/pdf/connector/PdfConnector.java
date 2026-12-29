@@ -37,6 +37,13 @@ public class PdfConnector extends AbstractConnector<PdfRequest, PdfResponse> {
         super(ID);
     }
 
+    /** Forgets the service if it is the given one, because it was closed; the defaults apply again. */
+    public void clearService(PdfService closed) {
+        if (service == closed) {
+            service = PdfService.withDefaults();
+        }
+    }
+
     /** Sets the service the connector uses. */
     public void setService(PdfService service) {
         this.service = Objects.requireNonNull(service, "service");

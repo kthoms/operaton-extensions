@@ -16,7 +16,7 @@ import org.springframework.context.annotation.Bean;
 
 /**
  * Configures the PDF connector: the {@link PdfConnectorPlugin} (a process engine plugin, picked up by the Operaton
- * starter), the {@code pdf} delegate bean and the {@link PdfService}. Switched off with
+ * starter and closed with the context), the {@code pdf} delegate bean and the {@link PdfService}. Switched off with
  * {@code operaton.extensions.connector.pdf.enabled=false}.
  */
 @AutoConfiguration(afterName = "org.operaton.bpm.spring.boot.starter.OperatonBpmAutoConfiguration")
@@ -39,6 +39,8 @@ public class PdfConnectorAutoConfiguration {
         plugin.setMaxMergeBytes(properties.getMaxMergeSize().toBytes());
         plugin.setMaxTextLength(properties.getMaxTextLength());
         plugin.setMaxHtmlLength(properties.getMaxHtmlLength());
+        plugin.setParseTimeoutMillis(properties.getParseTimeout().toMillis());
+        plugin.setMaxConcurrentParses(properties.getMaxConcurrentParses());
         plugin.setStringVariableLimit(properties.getStringVariableLimit());
         PdfConnectorProperties.Fonts fonts = properties.getFonts();
         plugin.setFontRegular(fonts.getRegular());

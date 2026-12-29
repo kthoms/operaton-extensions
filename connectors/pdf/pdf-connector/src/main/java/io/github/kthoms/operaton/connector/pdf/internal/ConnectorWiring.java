@@ -44,4 +44,15 @@ public final class ConnectorWiring {
         pdf.setService(service);
         LOG.debug("Connector '{}' uses the configured PDF service", PdfConnector.ID);
     }
+
+    /**
+     * Takes a service that was closed away from the connector, so that the connector does not keep a closed service
+     * (the defaults apply again); a no-op when the connector uses another service.
+     */
+    public static void unwire(PdfService closed) {
+        Connector<?> connector = Connectors.getConnector(PdfConnector.ID);
+        if (connector instanceof PdfConnector pdf) {
+            pdf.clearService(closed);
+        }
+    }
 }

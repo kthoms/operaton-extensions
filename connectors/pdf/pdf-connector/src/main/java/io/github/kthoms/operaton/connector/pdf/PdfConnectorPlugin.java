@@ -41,9 +41,12 @@ import org.slf4j.LoggerFactory;
  * plugin per JVM. Properties are plain setters for XML configuration. The configuration is validated when the service
  * is first requested, which {@code preInit} does: a missing template or font file, an invalid template or an invalid
  * limit stops the engine from starting. The configuration is frozen from then on: a setter called after the service
- * was created throws an {@link IllegalStateException}. Thread-safe after configuration.
+ * was created throws an {@link IllegalStateException}. The service owns parse threads: {@link #close()} stops them
+ * (the Spring Boot starter calls it when the context closes; a plain engine may call it after the engine is closed,
+ * and the threads are daemon threads that end 30 seconds after their last parse in any case). Thread-safe after
+ * configuration.
  */
-public class PdfConnectorPlugin extends AbstractProcessEnginePlugin {
+public class PdfConnectorPlugin extends AbstractProcessEnginePlugin implements AutoCloseable {
 
     /** Name of the delegate bean for {@code operaton:delegateExpression}. */
     public static final String DELEGATE_BEAN = "pdf";
@@ -63,6 +66,8 @@ public class PdfConnectorPlugin extends AbstractProcessEnginePlugin {
     private long maxMergeBytes = PdfService.Settings.DEFAULT_MAX_MERGE_BYTES;
     private int maxTextLength = PdfService.Settings.DEFAULT_MAX_TEXT_LENGTH;
     private int maxHtmlLength = PdfService.Settings.DEFAULT_MAX_HTML_LENGTH;
+    private long parseTimeoutMillis = PdfService.Settings.DEFAULT_PARSE_TIMEOUT_MILLIS;
+    private int maxConcurrentParses = PdfService.Settings.DEFAULT_MAX_CONCURRENT_PARSES;
     private int stringVariableLimit = DEFAULT_STRING_VARIABLE_LIMIT;
     private String fontRegular;
     private String fontBold;
@@ -73,6 +78,7 @@ public class PdfConnectorPlugin extends AbstractProcessEnginePlugin {
 
     private PdfService service;
     private PdfDelegate delegate;
+    private boolean wired;
 
     /** Named templates: name to {@code classpath:<resource>} or a file path; compiled at startup. */
     public synchronized void setTemplates(Map<String, String> templates) {
@@ -135,6 +141,24 @@ public class PdfConnectorPlugin extends AbstractProcessEnginePlugin {
     public synchronized void setMaxHtmlLength(int maxHtmlLength) {
         checkNotFrozen();
         this.maxHtmlLength = maxHtmlLength;
+    }
+
+    /**
+     * The longest an extraction or a merge may take in milliseconds, waiting for a free parse slot included; default
+     * 30000. Validated when the service is created: below 1 stops the engine at startup.
+     */
+    public synchronized void setParseTimeoutMillis(long parseTimeoutMillis) {
+        checkNotFrozen();
+        this.parseTimeoutMillis = parseTimeoutMillis;
+    }
+
+    /**
+     * The largest number of extractions and merges that run at the same time in this engine; default 4. Validated
+     * when the service is created: below 1 stops the engine at startup.
+     */
+    public synchronized void setMaxConcurrentParses(int maxConcurrentParses) {
+        checkNotFrozen();
+        this.maxConcurrentParses = maxConcurrentParses;
     }
 
     /**
@@ -214,7 +238,9 @@ public class PdfConnectorPlugin extends AbstractProcessEnginePlugin {
                     maxMergeDocuments,
                     maxMergeBytes,
                     maxTextLength,
-                    maxHtmlLength);
+                    maxHtmlLength,
+                    parseTimeoutMillis,
+                    maxConcurrentParses);
             service = new PdfService(settings, TemplateRegistry.load(templates));
         }
         return service;
@@ -254,8 +280,23 @@ public class PdfConnectorPlugin extends AbstractProcessEnginePlugin {
         // after every preInit: the connect plugin (re)loads the connectors in its preInit
         if (ConnectorWiring.available()) {
             ConnectorWiring.wire(getService());
+            synchronized (this) {
+                wired = true;
+            }
         } else {
             LOG.info("Operaton Connect is not on the class path: the {} connector is not available", PdfConnector.ID);
+        }
+    }
+
+    /** Stops the parse threads of the service; idempotent. */
+    @Override
+    public synchronized void close() {
+        if (service != null) {
+            if (wired) {
+                ConnectorWiring.unwire(service);
+                wired = false;
+            }
+            service.close();
         }
     }
 
