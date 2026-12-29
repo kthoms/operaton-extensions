@@ -125,8 +125,8 @@ class ParseBoundTest {
                 assertThatThrownBy(() -> service.parse(document))
                         .isInstanceOf(EInvoiceOperationException.class)
                         .isNotInstanceOf(EInvoiceDataException.class)
-                        .hasMessage("The read of the document took longer than the parse timeout of 100 ms"
-                                + " (parse-timeout)");
+                        .hasMessage("The read of the document took longer than the parse timeout of 100 ms,"
+                                + " waiting for a slot included (parse-timeout)");
             }
             // the interrupted parse stops at its first check and the slot comes back
             await(() -> service.availableParseSlots() == 2);
@@ -140,8 +140,8 @@ class ParseBoundTest {
                 assertThatThrownBy(() -> service.validate(document))
                         .isInstanceOf(EInvoiceOperationException.class)
                         .isNotInstanceOf(EInvoiceDataException.class)
-                        .hasMessage("The validation of the document took longer than the parse timeout of 100 ms"
-                                + " (parse-timeout)");
+                        .hasMessage("The validation of the document took longer than the parse timeout of 100 ms,"
+                                + " waiting for a slot included (parse-timeout)");
             }
             await(() -> service.availableParseSlots() == 1);
         }
@@ -152,8 +152,8 @@ class ParseBoundTest {
         try (EInvoiceService service = service(100, 1, null, slowUntilInterrupted())) {
             assertThatThrownBy(() -> service.createPdf(Samples.invoice(), PDF, Profile.EN16931, "EN", true))
                     .isInstanceOf(EInvoiceOperationException.class)
-                    .hasMessage("The embedding of the document took longer than the parse timeout of 100 ms"
-                            + " (parse-timeout)");
+                    .hasMessage("The embedding of the document took longer than the parse timeout of 100 ms,"
+                            + " waiting for a slot included (parse-timeout)");
             await(() -> service.availableParseSlots() == 1);
         }
     }
@@ -252,13 +252,15 @@ class ParseBoundTest {
             slowUntilInterrupted().run();
         };
         ExecutorService caller = Executors.newSingleThreadExecutor();
-        try (EInvoiceService service = service(1_000, 1, null, probe)) {
+        long timeoutMillis = 1_000;
+        long holdMillis = 600;
+        try (EInvoiceService service = service(timeoutMillis, 1, null, probe)) {
             caller.submit(() -> service.parse(XML));
             assertThat(holderStarted.await(10, TimeUnit.SECONDS)).isTrue();
             // the slot comes free after 60% of the timeout; the parse that then starts has only the rest
             Thread releaser = new Thread(() -> {
                 try {
-                    Thread.sleep(600);
+                    Thread.sleep(holdMillis);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 }
@@ -269,10 +271,14 @@ class ParseBoundTest {
             long start = System.nanoTime();
             assertThatThrownBy(() -> service.parse(XML))
                     .isInstanceOf(EInvoiceOperationException.class)
-                    .hasMessage("The read of the document took longer than the parse timeout of 1000 ms"
-                            + " (parse-timeout)");
+                    .hasMessage("The read of the document took longer than the parse timeout of 1000 ms,"
+                            + " waiting for a slot included (parse-timeout)");
             long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
-            assertThat(elapsedMillis).isBetween(900L, 1_800L);
+            // one deadline: the call fails at about T (1000). A split clock (a fresh timeout for the parse once the
+            // slot
+            // came free) would fail at about H + T (1600), so the bound sits halfway between the two.
+            assertThat(elapsedMillis).isGreaterThanOrEqualTo(timeoutMillis - 100);
+            assertThat(elapsedMillis).isLessThan(timeoutMillis + holdMillis / 2);
         } finally {
             release.countDown();
             caller.shutdownNow();
@@ -293,18 +299,128 @@ class ParseBoundTest {
     }
 
     @Test
-    void aSubmitThatFailsWithAnythingGivesTheSlotBackAndFailsTheCallLoudly() {
+    void aSubmitThatFailsGivesTheSlotBackAndTheFailureGoesUpUnchanged() {
         for (Throwable failure : List.of(
                 new OutOfMemoryError("unable to create native thread"), new IllegalStateException("broken pool"))) {
             try (EInvoiceService service = service(1_000, 1, failingExecutor(failure), () -> {})) {
-                assertThatThrownBy(() -> service.parse(XML))
-                        .isInstanceOf(EInvoiceOperationException.class)
-                        .hasMessage("The read of the document could not be started (%s)"
-                                .formatted(failure.getClass().getSimpleName()));
+                assertThatThrownBy(() -> service.parse(XML)).isSameAs(failure);
                 assertThat(service.availableParseSlots()).isEqualTo(1);
                 // a second call still finds the slot
-                assertThatThrownBy(() -> service.parse(XML)).hasMessageContaining("could not be started");
+                assertThatThrownBy(() -> service.parse(XML)).isSameAs(failure);
+                assertThat(service.availableParseSlots()).isEqualTo(1);
             }
+        }
+    }
+
+    @Test
+    void aSubmitThatIsRejectedIsAClosedService() {
+        try (EInvoiceService service = service(
+                1_000,
+                1,
+                failingExecutor(new java.util.concurrent.RejectedExecutionException("shut down")),
+                () -> {})) {
+            assertThatThrownBy(() -> service.parse(XML))
+                    .isInstanceOf(EInvoiceOperationException.class)
+                    .hasMessage("The E-Invoice service is closed");
+            assertThat(service.availableParseSlots()).isEqualTo(1);
+        }
+    }
+
+    // ---- close wakes the callers that wait for a slot
+
+    @Test
+    void closeWakesACallerThatWaitsForASlotLongBeforeItsTimeout() throws Exception {
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        Runnable holding = () -> {
+            started.countDown();
+            while (true) {
+                try {
+                    release.await();
+                    return;
+                } catch (InterruptedException ignored) {
+                    // keeps the only slot
+                }
+            }
+        };
+        ExecutorService callers = Executors.newFixedThreadPool(2);
+        try (EInvoiceService service = service(60_000, 1, null, holding)) {
+            callers.submit(() -> service.parse(XML));
+            assertThat(started.await(10, TimeUnit.SECONDS)).isTrue();
+            Future<?> waiting = callers.submit(() -> service.parse(XML));
+            org.awaitility.Awaitility.await()
+                    .atMost(Duration.ofSeconds(10))
+                    .until(() -> service.availableParseSlots() == 0);
+            // give the second caller time to block on the semaphore
+            Thread.sleep(200);
+
+            long start = System.nanoTime();
+            service.close();
+
+            assertThatThrownBy(() -> waiting.get(10, TimeUnit.SECONDS))
+                    .hasRootCauseInstanceOf(EInvoiceOperationException.class)
+                    .hasRootCauseMessage("The E-Invoice service is closed");
+            assertThat(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start)).isLessThan(5_000);
+        } finally {
+            release.countDown();
+            callers.shutdownNow();
+        }
+    }
+
+    // ---- the warning for a parse that keeps running
+
+    private static List<String> warningsDuring(Runnable action) {
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(EInvoiceService.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            action.run();
+        } finally {
+            logger.detachAppender(appender);
+        }
+        return appender.list.stream()
+                .filter(e -> e.getLevel() == ch.qos.logback.classic.Level.WARN)
+                .map(ch.qos.logback.classic.spi.ILoggingEvent::getFormattedMessage)
+                .toList();
+    }
+
+    @Test
+    void aParseThatKeepsRunningAfterTheTimeoutIsLoggedAsWarning() throws Exception {
+        CountDownLatch release = new CountDownLatch(1);
+        Runnable ignoring = () -> {
+            while (true) {
+                try {
+                    release.await();
+                    return;
+                } catch (InterruptedException ignored) {
+                    // a parse that ignores the cancellation
+                }
+            }
+        };
+        try (EInvoiceService service = service(200, 1, null, ignoring)) {
+            List<String> warnings = warningsDuring(
+                    () -> assertThatThrownBy(() -> service.parse(XML)).hasMessageContaining("parse-timeout"));
+            assertThat(warnings).hasSize(1);
+            assertThat(warnings.get(0))
+                    .contains("read")
+                    .contains("parse-timeout 200 ms")
+                    .contains("0 of 1 parse slots free")
+                    .doesNotContain("RE-2026");
+        } finally {
+            release.countDown();
+        }
+    }
+
+    @Test
+    void noWarningWhenTheCallGaveUpBeforeItsParseStarted() {
+        HeldExecutor executor = new HeldExecutor();
+        try (EInvoiceService service = service(50, 1, executor, () -> {})) {
+            List<String> warnings = warningsDuring(
+                    () -> assertThatThrownBy(() -> service.parse(XML)).hasMessageContaining("parse-timeout"));
+            assertThat(warnings).isEmpty();
         }
     }
 
@@ -512,8 +628,8 @@ class ParseBoundTest {
         try (EInvoiceService service = service(50, 2, executor, probed::incrementAndGet)) {
             assertThatThrownBy(() -> service.parse(PDF))
                     .isInstanceOf(EInvoiceOperationException.class)
-                    .hasMessage("The read of the document took longer than the parse timeout of 50 ms"
-                            + " (parse-timeout)");
+                    .hasMessage("The read of the document took longer than the parse timeout of 50 ms,"
+                            + " waiting for a slot included (parse-timeout)");
             assertThat(executor.heldCount()).isEqualTo(1);
             assertThat(service.availableParseSlots()).isEqualTo(2);
 
@@ -598,7 +714,10 @@ class ParseBoundTest {
         assertThatThrownBy(() -> service.parse(XML))
                 .isInstanceOf(EInvoiceOperationException.class)
                 .hasMessage("The E-Invoice service is closed");
-        assertThat(service.availableParseSlots()).isEqualTo(1);
+        // close() released permits to wake waiters, and a call after the close gives its own permit back
+        int slots = service.availableParseSlots();
+        assertThatThrownBy(() -> service.parse(XML)).hasMessage("The E-Invoice service is closed");
+        assertThat(service.availableParseSlots()).isEqualTo(slots);
     }
 
     @Test

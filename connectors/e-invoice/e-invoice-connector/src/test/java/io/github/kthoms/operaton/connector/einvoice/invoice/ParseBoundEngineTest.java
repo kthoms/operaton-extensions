@@ -38,9 +38,9 @@ class ParseBoundEngineTest {
 
     private static volatile CountDownLatch holderStarted = new CountDownLatch(1);
 
-    /** One slot, 400 ms; the first parse holds the slot and ignores the cancellation until the test releases it. */
+    /** One slot, 1 s; the first parse holds the slot and ignores the cancellation until the test releases it. */
     private static final EInvoiceService SERVICE = new EInvoiceService(
-            new Settings(Settings.DEFAULT_MAX_DOCUMENT_BYTES, 32, 1_000_000, 10_000, 400, 1),
+            new Settings(Settings.DEFAULT_MAX_DOCUMENT_BYTES, 32, 1_000_000, 10_000, 1_000, 1),
             Executors.newCachedThreadPool(r -> {
                 Thread thread = new Thread(r, "test-einvoice-parse");
                 thread.setDaemon(true);
@@ -123,7 +123,7 @@ class ParseBoundEngineTest {
             Incident incident = incidentAfterAllRetries("parse-delegate-async");
 
             assertThat(incident.getIncidentMessage())
-                    .contains("No parse slot became free within 400 ms")
+                    .contains("No parse slot became free within 1000 ms")
                     .contains("max-concurrent-parses");
         } finally {
             hold = null;
@@ -141,7 +141,7 @@ class ParseBoundEngineTest {
             Incident incident = incidentAfterAllRetries("parse-delegate-async");
 
             assertThat(incident.getIncidentMessage())
-                    .contains("took longer than the parse timeout of 400 ms")
+                    .contains("took longer than the parse timeout of 1000 ms")
                     .contains("(parse-timeout)");
         } finally {
             slowEveryParse = false;

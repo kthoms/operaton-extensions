@@ -107,14 +107,35 @@ public class EInvoiceConnectorProperties {
      * @return the plugin
      */
     public EInvoiceConnectorPlugin toPlugin() {
+        long timeoutMillis = parseTimeoutMillis();
+        if (maxConcurrentParses < 1) {
+            throw new IllegalArgumentException("max-concurrent-parses must be at least 1, got " + maxConcurrentParses);
+        }
         EInvoiceConnectorPlugin plugin = new EInvoiceConnectorPlugin();
         plugin.setMaxDocumentBytes(maxDocumentSize.toBytes());
         plugin.setMaxXmlDepth(maxXmlDepth);
         plugin.setMaxXmlElements(maxXmlElements);
         plugin.setMaxLines(maxLines);
-        plugin.setParseTimeoutMillis(parseTimeout.toMillis());
+        plugin.setParseTimeoutMillis(timeoutMillis);
         plugin.setMaxConcurrentParses(maxConcurrentParses);
         plugin.setRegisterDelegateBean(false);
         return plugin;
+    }
+
+    /** The parse timeout in milliseconds; a duration beyond what a {@code long} of milliseconds holds saturates. */
+    private long parseTimeoutMillis() {
+        if (parseTimeout == null) {
+            throw new IllegalArgumentException("parse-timeout must be set (for example 30s)");
+        }
+        long millis;
+        try {
+            millis = parseTimeout.toMillis();
+        } catch (ArithmeticException e) {
+            millis = parseTimeout.isNegative() ? Long.MIN_VALUE : Long.MAX_VALUE;
+        }
+        if (millis < 1) {
+            throw new IllegalArgumentException("parse-timeout must be at least 1 ms, got " + parseTimeout);
+        }
+        return millis;
     }
 }

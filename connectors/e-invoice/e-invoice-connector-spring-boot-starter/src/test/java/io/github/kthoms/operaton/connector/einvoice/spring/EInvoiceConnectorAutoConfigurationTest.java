@@ -89,10 +89,10 @@ class EInvoiceConnectorAutoConfigurationTest {
     @Test
     void aParseTimeoutOrCapBelowOneStopsTheStartupAndNamesTheLimit() {
         String[][] invalid = {
-            {"parse-timeout=0s", "parseTimeoutMillis must be positive"},
-            {"parse-timeout=-1s", "parseTimeoutMillis must be positive"},
-            {"max-concurrent-parses=0", "maxConcurrentParses must be positive"},
-            {"max-concurrent-parses=-1", "maxConcurrentParses must be positive"}
+            {"parse-timeout=0s", "parse-timeout must be at least 1 ms"},
+            {"parse-timeout=-1s", "parse-timeout must be at least 1 ms"},
+            {"max-concurrent-parses=0", "max-concurrent-parses must be at least 1"},
+            {"max-concurrent-parses=-1", "max-concurrent-parses must be at least 1"}
         };
         for (String[] property : invalid) {
             runner.withPropertyValues(PREFIX + property[0])
@@ -102,6 +102,28 @@ class EInvoiceConnectorAutoConfigurationTest {
                             .getFailure()
                             .hasStackTraceContaining(property[1]));
         }
+    }
+
+    @Test
+    void aParseTimeoutBelowOneMillisecondOrMissingFailsNamingTheProperty() {
+        EInvoiceConnectorProperties properties = new EInvoiceConnectorProperties();
+        properties.setParseTimeout(java.time.Duration.ofNanos(500_000));
+        org.assertj.core.api.Assertions.assertThatThrownBy(properties::toPlugin)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageStartingWith("parse-timeout must be at least 1 ms");
+        properties.setParseTimeout(null);
+        org.assertj.core.api.Assertions.assertThatThrownBy(properties::toPlugin)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("parse-timeout");
+    }
+
+    @Test
+    void aHugeParseTimeoutSaturatesInsteadOfOverflowing() {
+        EInvoiceConnectorProperties properties = new EInvoiceConnectorProperties();
+        properties.setParseTimeout(java.time.Duration.ofSeconds(Long.MAX_VALUE));
+        EInvoiceConnectorPlugin plugin = properties.toPlugin();
+        assertThat(plugin.getService().settings().parseTimeoutMillis()).isEqualTo(Long.MAX_VALUE);
+        plugin.close();
     }
 
     @Test

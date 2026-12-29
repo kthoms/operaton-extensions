@@ -31,7 +31,7 @@ import org.w3c.dom.Document;
 /**
  * Reads, creates and validates electronic invoices. A document is a PDF (ZUGFeRD, Factur-X, XRechnung in a PDF/A-3) or
  * XML (CII or UBL); creation writes CII. Reading and validating parse untrusted documents, and so does embedding the
- * invoice in a caller's base PDF: each runs on a separate daemon thread under a deadline (the parse timeout, the wait
+ * invoice in a caller's base PDF: each runs on a pooled daemon thread under a deadline (the parse timeout, the wait
  * for a free slot included) and a bounded number of concurrent parses, and the parse checks for cancellation between
  * the elements and objects it reads. Thread-safe; one instance serves every thread of an engine. {@link #close()}
  * stops the parse threads and is idempotent.
@@ -46,6 +46,9 @@ public final class EInvoiceService implements AutoCloseable {
      */
     static volatile Runnable checkObserver;
 
+    private static final String CLOSED = "The E-Invoice service is closed";
+
+    private volatile boolean closed;
     private final Settings settings;
     private final Semaphore permits;
     private final ExecutorService executor;
@@ -66,7 +69,7 @@ public final class EInvoiceService implements AutoCloseable {
         this.parseProbe = Objects.requireNonNull(parseProbe, "parseProbe");
     }
 
-    /** Daemon threads without a core: the semaphore bounds how many exist, an idle one ends after 30 seconds. */
+    /** Pooled daemon threads without a core: the semaphore bounds how many parses run, an idle thread ends after 30 seconds. */
     private static ExecutorService parseThreads() {
         AtomicInteger counter = new AtomicInteger();
         return new ThreadPoolExecutor(0, Integer.MAX_VALUE, 30, TimeUnit.SECONDS, new SynchronousQueue<>(), r -> {
@@ -84,7 +87,13 @@ public final class EInvoiceService implements AutoCloseable {
     /** Stops the parse threads; idempotent. Later reads, validations and embeddings fail. */
     @Override
     public void close() {
+        if (closed) {
+            return;
+        }
+        closed = true;
         executor.shutdownNow();
+        // wakes every caller that waits for a slot, so that it fails with "closed" now instead of after the timeout
+        permits.release(1_000_000);
     }
 
     public static EInvoiceService withDefaults() {
@@ -287,6 +296,11 @@ public final class EInvoiceService implements AutoCloseable {
             Thread.currentThread().interrupt();
             throw new EInvoiceOperationException("Waiting for a parse slot was interrupted", e);
         }
+        if (closed) {
+            // close() released a large number of permits so that a waiter wakes up and ends here
+            permits.release();
+            throw new EInvoiceOperationException(CLOSED);
+        }
         AtomicBoolean claimed = new AtomicBoolean();
         Future<T> future;
         try {
@@ -303,22 +317,20 @@ public final class EInvoiceService implements AutoCloseable {
             });
         } catch (RejectedExecutionException e) {
             releaseUnlessClaimed(claimed);
-            throw new EInvoiceOperationException("The E-Invoice service is closed", e);
+            throw new EInvoiceOperationException(CLOSED, e);
         } catch (Throwable t) {
-            // e.g. an OutOfMemoryError "unable to create native thread": the task never ran, so the slot comes back
+            // e.g. an OutOfMemoryError "unable to create native thread": the task never ran, so the slot comes back;
+            // the failure itself goes up unchanged
             releaseUnlessClaimed(claimed);
-            throw new EInvoiceOperationException(
-                    "The %s of the document could not be started (%s)"
-                            .formatted(what, t.getClass().getSimpleName()),
-                    new EInvoiceOperationException.LibraryFailure(t));
+            throw t;
         }
         try {
             return future.get(Math.max(1, budget - (System.nanoTime() - start)), TimeUnit.NANOSECONDS);
         } catch (TimeoutException e) {
             giveUp(what, timeout, future, claimed);
-            throw new EInvoiceOperationException(
-                    "The %s of the document took longer than the parse timeout of %d ms (parse-timeout)"
-                            .formatted(what, timeout));
+            throw new EInvoiceOperationException(("The %s of the document took longer than the parse timeout of %d ms,"
+                            + " waiting for a slot included (parse-timeout)")
+                    .formatted(what, timeout));
         } catch (InterruptedException e) {
             giveUp(what, timeout, future, claimed);
             Thread.currentThread().interrupt();
@@ -330,8 +342,10 @@ public final class EInvoiceService implements AutoCloseable {
 
     /** Cancels the task and, when it never started, gives its permit back. */
     private void giveUp(String what, long timeout, Future<?> future, AtomicBoolean claimed) {
+        // read before the cancel, which marks the future done: a task that really ended is not "still running"
+        boolean ended = future.isDone();
         future.cancel(true);
-        if (!releaseUnlessClaimed(claimed)) {
+        if (!releaseUnlessClaimed(claimed) && !ended) {
             LOG.warn(
                     "A {} that timed out or was interrupted keeps its parse slot until it ends (parse-timeout {} ms,"
                             + " {} of {} parse slots free)",
@@ -384,7 +398,7 @@ public final class EInvoiceService implements AutoCloseable {
         }
         if (Thread.currentThread().isInterrupted()) {
             throw new EInvoiceOperationException(
-                    "The parse was cancelled (the parse timeout elapsed or the service was closed)");
+                    "The parse was cancelled (parse-timeout elapsed, the call was interrupted or the service was closed)");
         }
     }
 
