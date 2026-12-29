@@ -26,7 +26,7 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 
 #[tokio::test]
 async fn empty_dot_and_dot_dot_are_refused_by_every_operation() {
-    let server = MockServer::start().await;
+    let server = MockServer::builder().start().await;
     Mock::given(any())
         .respond_with(ResponseTemplate::new(200))
         .mount(&server)
@@ -51,7 +51,7 @@ async fn empty_dot_and_dot_dot_are_refused_by_every_operation() {
 
 #[tokio::test]
 async fn other_values_stay_in_their_one_segment() {
-    let server = MockServer::start().await;
+    let server = MockServer::builder().start().await;
     Mock::given(any())
         .respond_with(ResponseTemplate::new(404))
         .mount(&server)
