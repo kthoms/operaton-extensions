@@ -1,0 +1,365 @@
+<?php
+
+// Copyright 2026 the Operaton Extensions contributors
+// SPDX-License-Identifier: Apache-2.0
+
+declare(strict_types=1);
+
+namespace Kthoms\Operaton\ExternalTaskClient\Tests\Integration;
+
+use Kthoms\Operaton\ExternalTaskClient\BackOff;
+use Kthoms\Operaton\ExternalTaskClient\BpmnError;
+use Kthoms\Operaton\ExternalTaskClient\ClientConfig;
+use Kthoms\Operaton\ExternalTaskClient\EngineException;
+use Kthoms\Operaton\ExternalTaskClient\ExternalTask;
+use Kthoms\Operaton\ExternalTaskClient\ExternalTaskClient;
+use Kthoms\Operaton\ExternalTaskClient\TaskFailure;
+use Kthoms\Operaton\ExternalTaskClient\TaskService;
+use Kthoms\Operaton\ExternalTaskClient\Tests\Support\ArrayLogger;
+use Kthoms\Operaton\ExternalTaskClient\Tests\Support\Engine;
+use Kthoms\Operaton\ExternalTaskClient\Variable;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * The client against a real engine (operaton/operaton:$OPERATON_VERSION at $OPERATON_URL). Every test
+ * uses its own topic, so the tests can share an engine. The result is read back with plain REST calls.
+ */
+final class ClientIntegrationTest extends TestCase
+{
+    private static Engine $engine;
+    private ArrayLogger $logger;
+
+    public static function setUpBeforeClass(): void
+    {
+        self::$engine = new Engine();
+        self::$engine->deploy(__DIR__ . '/../fixtures/php-client-it.bpmn');
+    }
+
+    protected function setUp(): void
+    {
+        $this->logger = new ArrayLogger();
+    }
+
+    private function client(?ClientConfig $config = null): ExternalTaskClient
+    {
+        return new ExternalTaskClient($config ?? self::$engine->config(), null, $this->logger);
+    }
+
+    public function testTheEngineIsTheDeclaredVersion(): void
+    {
+        $version = self::$engine->call('GET', '/version');
+
+        self::assertIsArray($version);
+        self::assertSame(self::$engine->version, $version['version']);
+    }
+
+    public function testCompleteRoundTripsTypedVariablesBothWays(): void
+    {
+        $topic = self::$engine->uniqueTopic();
+        $bytes = "\x00\xFF\x10binary\r\n\x80";
+        $id = self::$engine->startIt($topic, [
+            'text' => ['value' => 'héllo', 'type' => 'String'],
+            'count' => ['value' => 42, 'type' => 'Integer'],
+            'big' => ['value' => 9_000_000_000, 'type' => 'Long'],
+            'ratio' => ['value' => 0.25, 'type' => 'Double'],
+            'flag' => ['value' => true, 'type' => 'Boolean'],
+            'when' => ['value' => '2026-03-01T08:30:00.000+0100', 'type' => 'Date'],
+            'doc' => ['value' => '{"lines":[{"sku":"A","qty":2}],"empty":{}}', 'type' => 'Json'],
+            'nothing' => ['value' => null, 'type' => 'Null'],
+            'blob' => ['value' => base64_encode($bytes), 'type' => 'Bytes'],
+            'attachment' => ['value' => base64_encode($bytes), 'type' => 'File', 'valueInfo' => ['filename' => 'a.bin', 'mimeType' => 'application/octet-stream']],
+        ]);
+        $seen = [];
+        $client = $this->client();
+        $client->subscribe($topic, function (ExternalTask $task, TaskService $service) use (&$seen, $bytes): array {
+            $seen = $task->variables();
+            self::assertSame($bytes, $service->downloadFile('attachment'), 'File content byte for byte');
+
+            return [
+                'echoText' => $task->getVariable('text'),
+                'sum' => Variable::long($task->getVariable('big') + $task->getVariable('count')),
+                'avg' => 0.5,
+                'ok' => false,
+                'at' => new \DateTimeImmutable('2026-06-30T23:59:59.987+02:00'),
+                'payload' => ['k' => [1, 2], 'f' => 10.0],
+                'none' => null,
+                'raw' => Variable::bytes($bytes),
+                'upload' => Variable::file($bytes, 'out.bin', 'application/octet-stream'),
+            ];
+        });
+
+        self::assertSame(1, $client->runOnce());
+
+        self::assertSame('héllo', $seen['text']);
+        self::assertSame(42, $seen['count']);
+        self::assertSame(9_000_000_000, $seen['big']);
+        self::assertSame(0.25, $seen['ratio']);
+        self::assertTrue($seen['flag']);
+        self::assertSame((new \DateTimeImmutable('2026-03-01T08:30:00+01:00'))->getTimestamp(), $seen['when']->getTimestamp(), 'the same instant (the engine answers in UTC)');
+        self::assertSame(['lines' => [['sku' => 'A', 'qty' => 2]], 'empty' => []], $seen['doc']);
+        self::assertNull($seen['nothing']);
+        self::assertSame($bytes, $seen['blob']);
+
+        self::assertSame(['afterTask'], self::$engine->activities($id));
+        $vars = self::$engine->variables($id);
+        self::assertSame(['héllo', 'String'], [$vars['echoText']['value'], $vars['echoText']['type']]);
+        self::assertSame([9_000_000_042, 'Long'], [$vars['sum']['value'], $vars['sum']['type']]);
+        self::assertSame([0.5, 'Double'], [$vars['avg']['value'], $vars['avg']['type']]);
+        self::assertSame([false, 'Boolean'], [$vars['ok']['value'], $vars['ok']['type']]);
+        self::assertSame('Date', $vars['at']['type']);
+        self::assertSame('2026-06-30T21:59:59.987', Variable::parseDate($vars['at']['value'])->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.v'), 'the millisecond survived');
+        self::assertSame('Json', $vars['payload']['type']);
+        self::assertSame('{"k":[1,2],"f":10.0}', $vars['payload']['value']);
+        self::assertSame('Null', $vars['none']['type']);
+        self::assertSame($bytes, base64_decode($vars['raw']['value'], true));
+        self::assertSame('Bytes', $vars['raw']['type']);
+        self::assertSame('File', $vars['upload']['type']);
+        self::assertSame('out.bin', $vars['upload']['valueInfo']['filename']);
+        self::assertSame($bytes, self::$engine->call('GET', "/process-instance/$id/variables/upload/data", null, null, 'application/octet-stream'), 'uploaded File content');
+    }
+
+    public function testAFailingHandlerCountsDownRetriesAndOpensAnIncidentAtZero(): void
+    {
+        $topic = self::$engine->uniqueTopic();
+        $id = self::$engine->startIt($topic);
+        $client = $this->client();
+        $attempt = 0;
+        $client->subscribe($topic, static function () use (&$attempt): never {
+            ++$attempt;
+            if ($attempt < 3) {
+                throw new \DomainException("boom $attempt");
+            }
+            throw new TaskFailure('giving up', 'last details', 0, 0);
+        });
+
+        $client->runOnce();
+        $task = self::$engine->externalTask($id);
+        self::assertNotNull($task);
+        self::assertSame(3, $task['retries'], 'defaultRetries on the first failure');
+        self::assertSame('DomainException: boom 1', $task['errorMessage']);
+
+        $client->runOnce();
+        self::assertSame(2, self::$engine->externalTask($id)['retries'] ?? null, 'the engine value minus one');
+
+        $client->runOnce();
+        $task = self::$engine->externalTask($id);
+        self::assertSame(0, $task['retries'] ?? null);
+        self::assertSame('giving up', $task['errorMessage'] ?? null);
+        $incidents = self::$engine->incidents($id);
+        self::assertCount(1, $incidents);
+        self::assertSame('failedExternalTask', $incidents[0]['incidentType']);
+        self::assertSame('last details', self::$engine->call('GET', '/external-task/' . $task['id'] . '/errorDetails', null, null, 'text/plain'));
+        self::assertSame(0, $client->runOnce(), 'a task without retries is not fetched again');
+    }
+
+    public function testARetryTimeoutKeepsTheTaskLockedOutOfTheNextFetch(): void
+    {
+        $topic = self::$engine->uniqueTopic();
+        self::$engine->startIt($topic);
+        $client = $this->client();
+        $client->subscribe($topic, static function (): never {
+            throw new TaskFailure('later', null, 2, 60);
+        });
+
+        self::assertSame(1, $client->runOnce());
+        self::assertSame(0, $client->runOnce(), 'the retry timeout of 60 s has not passed');
+    }
+
+    public function testABpmnErrorIsCaughtByTheProcessAndCarriesVariables(): void
+    {
+        $topic = self::$engine->uniqueTopic();
+        $id = self::$engine->startIt($topic);
+        $client = $this->client();
+        $client->subscribe($topic, static function (): never {
+            throw new BpmnError('IT_ERROR', 'nope', ['reason' => 'limit', 'n' => 3]);
+        });
+
+        $client->runOnce();
+
+        self::assertSame(['afterError'], self::$engine->activities($id));
+        $vars = self::$engine->variables($id);
+        self::assertSame('limit', $vars['reason']['value']);
+        self::assertSame(3, $vars['n']['value']);
+        self::assertNull(self::$engine->externalTask($id));
+    }
+
+    public function testExtendLockAndUnlock(): void
+    {
+        $topic = self::$engine->uniqueTopic();
+        $id = self::$engine->startIt($topic);
+        $client = $this->client(self::$engine->config(lockDuration: 30));
+        $before = null;
+        $client->subscribe($topic, function (ExternalTask $task, TaskService $service) use (&$before, $id): void {
+            $before = self::$engine->externalTask($id)['lockExpirationTime'] ?? null;
+            $service->extendLock(600);
+            $after = self::$engine->externalTask($id)['lockExpirationTime'] ?? null;
+            self::assertNotNull($before);
+            self::assertNotNull($after);
+            self::assertGreaterThan(
+                Variable::parseDate((string) $before)->getTimestamp() + 400,
+                Variable::parseDate((string) $after)->getTimestamp(),
+                'the lock now expires about 600 s from now, not 30 s',
+            );
+            self::assertFalse($service->isFinished());
+            $service->unlock();
+            $task = self::$engine->externalTask($id);
+            self::assertNull($task['lockExpirationTime'] ?? null, 'unlocked');
+            self::assertNull($task['workerId'] ?? null);
+        });
+
+        $client->runOnce();
+
+        self::assertNotNull(self::$engine->externalTask($id), 'an unlocked task is still there');
+        self::assertSame(1, $client->runOnce(), 'and can be fetched again');
+    }
+
+    public function testFiltersSelectByBusinessKeyProcessVariableAndDefinitionKey(): void
+    {
+        $topic = self::$engine->uniqueTopic();
+        $a = self::$engine->startIt($topic, ['region' => ['value' => 'EU', 'type' => 'String']], 'bk-a');
+        $b = self::$engine->startIt($topic, ['region' => ['value' => 'US', 'type' => 'String']], 'bk-b');
+        $handled = [];
+        $handler = static function (ExternalTask $t) use (&$handled): null {
+            $handled[] = $t->businessKey;
+
+            return null;
+        };
+
+        $none = $this->client();
+        $none->subscribe($topic, $handler, processDefinitionKey: 'no-such-process');
+        self::assertSame(0, $none->runOnce());
+
+        $byKey = $this->client();
+        $byKey->subscribe($topic, $handler, businessKey: 'bk-a', variables: []);
+        self::assertSame(1, $byKey->runOnce());
+        self::assertSame(['bk-a'], $handled);
+        self::assertSame(['afterTask'], self::$engine->activities($a));
+
+        $byVariable = $this->client();
+        $byVariable->subscribe($topic, $handler, processDefinitionKey: 'php-client-it', processVariables: ['region' => 'US'], variables: ['region']);
+        self::assertSame(1, $byVariable->runOnce());
+        self::assertSame(['bk-a', 'bk-b'], $handled);
+        self::assertSame(['afterTask'], self::$engine->activities($b));
+    }
+
+    public function testVariablesOptionLimitsWhatIsFetched(): void
+    {
+        $topic = self::$engine->uniqueTopic();
+        self::$engine->startIt($topic, ['a' => ['value' => 1, 'type' => 'Integer'], 'b' => ['value' => 2, 'type' => 'Integer']]);
+        $seen = null;
+        $client = $this->client();
+        $client->subscribe($topic, function (ExternalTask $t) use (&$seen): null {
+            $seen = array_keys($t->variables());
+
+            return null;
+        }, variables: ['a']);
+
+        $client->runOnce();
+
+        self::assertSame(['a'], $seen);
+    }
+
+    public function testLongPollingAnswersAsSoonAsATaskAppears(): void
+    {
+        $topic = self::$engine->uniqueTopic();
+        $client = $this->client(self::$engine->config(asyncResponseTimeout: 25));
+        $client->subscribe($topic, static fn (): null => null);
+        $starter = proc_open(
+            [PHP_BINARY, __DIR__ . '/../fixtures/start-later.php', '1.5', self::$engine->url, $topic],
+            [0 => ['file', '/dev/null', 'r'], 1 => STDOUT, 2 => STDERR],
+            $pipes,
+        );
+        self::assertIsResource($starter);
+
+        $started = microtime(true);
+        $handled = $client->runOnce();
+        $elapsed = microtime(true) - $started;
+
+        self::assertSame(0, proc_close($starter), 'the delayed start worked');
+        self::assertSame(1, $handled);
+        self::assertGreaterThan(1.0, $elapsed, 'the request was held open until the task existed');
+        self::assertLessThan(15.0, $elapsed, 'and answered long before asyncResponseTimeout (25 s)');
+    }
+
+    public function testRunStopsGracefullyOnSigtermAndUnlocksTheRestOfTheBatch(): void
+    {
+        if (!function_exists('pcntl_signal') || !function_exists('posix_kill')) {
+            self::fail('the integration tests need ext-pcntl and ext-posix (docker php images: docker-php-ext-install pcntl)');
+        }
+        $topic = self::$engine->uniqueTopic();
+        $ids = [self::$engine->startIt($topic), self::$engine->startIt($topic), self::$engine->startIt($topic)];
+        $client = $this->client(self::$engine->config(maxTasks: 3));
+        $client->subscribe($topic, static function (ExternalTask $t): array {
+            posix_kill(getmypid(), SIGTERM);
+
+            return ['handled' => true];
+        });
+
+        $client->run();
+
+        $completed = array_filter($ids, static fn (string $id): bool => self::$engine->activities($id) === ['afterTask']);
+        $open = array_filter($ids, static fn (string $id): bool => self::$engine->externalTask($id) !== null);
+        self::assertCount(1, $completed, 'the running handler finished');
+        self::assertCount(2, $open);
+        foreach ($open as $id) {
+            self::assertNull(self::$engine->externalTask($id)['lockExpirationTime'] ?? null, 'the tasks that did not start were unlocked');
+        }
+        self::assertContains($client->isStopRequested(), [true]);
+    }
+
+    public function testACompleteOfATaskThatIsGoneIsAnEngineError(): void
+    {
+        $topic = self::$engine->uniqueTopic();
+        $id = self::$engine->startIt($topic);
+        $error = null;
+        $client = $this->client();
+        $client->subscribe($topic, function (ExternalTask $t, TaskService $service) use ($id, &$error): void {
+            self::$engine->deleteInstance($id);
+            try {
+                $service->complete();
+            } catch (EngineException $e) {
+                $error = $e;
+                throw $e;
+            }
+        });
+
+        $client->runOnce();
+
+        self::assertInstanceOf(EngineException::class, $error);
+        self::assertSame(404, $error->status);
+        self::assertNotSame('', $error->engineMessage);
+        self::assertNotSame([], $this->logger->messages('error'), 'the unreportable outcome is logged, not swallowed');
+    }
+
+    public function testAnUnreachableEngineBacksOffInsteadOfSpinning(): void
+    {
+        $sleeps = [];
+        $client = null;
+        $client = new ExternalTaskClient(
+            new ClientConfig(baseUrl: 'http://127.0.0.1:1/engine-rest', backOff: new BackOff(0.2, 2, 1, 0), requestTimeout: 2),
+            null,
+            $this->logger,
+            static function (float $s) use (&$sleeps, &$client): void {
+                $sleeps[] = $s;
+                if (array_sum($sleeps) >= 0.55) {
+                    $client?->stop();
+                }
+            },
+        );
+        $client->subscribe('anything', static fn (): null => null);
+
+        $client->run(false);
+
+        self::assertGreaterThanOrEqual(2, count($this->logger->messages('error')));
+        self::assertStringContainsString('1 in a row', $this->logger->messages('error')[0]);
+        self::assertStringContainsString('2 in a row', $this->logger->messages('error')[1]);
+        self::assertEqualsWithDelta(0.6, array_sum($sleeps), 0.15, 'delays 0.2 s then 0.4 s (sliced)');
+    }
+
+    public function testBadCredentialsAreRefusedBeforeAnyRequest(): void
+    {
+        $this->expectException(\Kthoms\Operaton\ExternalTaskClient\ConfigurationException::class);
+
+        new ClientConfig(baseUrl: self::$engine->url, auth: \Kthoms\Operaton\ExternalTaskClient\Auth::basic('demo', ''));
+    }
+}

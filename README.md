@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**30 plugins · 77 connectors · 11 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
+**30 plugins · 77 connectors · 12 clients** for Operaton 2.0, 2.1, 2.2 (REST API clients from 1.0), each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -176,6 +176,7 @@ yet shows its status, "Incubating".
 | [Rust](clients/rust/README.md) | `operaton-external-task-client` (crates.io) | Async external task client for Operaton in Rust (crates.io operaton-external-task-client) on tokio and reqwest, with typed variables, filters, retries, BPMN errors, back-off and graceful shutdown. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [C# / .NET](clients/dotnet/README.md) | `Kthoms.Operaton.ExternalTaskClient` (NuGet) | External task client for Operaton in C# (.NET 8, NuGet Kthoms.Operaton.ExternalTaskClient) with long polling, typed variables, filters, retries, BPMN errors, back-off and graceful shutdown. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Bash](clients/bash/README.md) | `operaton-etc.sh` (file from the release tag) | External task client for Operaton in Bash - handlers are scripts or functions, exit codes decide complete, failure or BPMN error; long polling, typed variables, lock renewal, graceful shutdown, only curl and jq. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [PHP](clients/php/README.md) | `kthoms/operaton-external-task-client` (Packagist) | External task client for Operaton in PHP 8.2+ (Composer kthoms/operaton-external-task-client) with long polling, typed variables, filters, retries, BPMN errors, lock renewal, backoff, basic and bearer auth and graceful shutdown on SIGINT/SIGTERM. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Java (REST API)](clients/java-rest/README.md) | `io.github.kthoms.operaton.client.java-rest:java-rest-client` (Maven Central) | Calls the whole engine from Java: a typed client for the Operaton REST API, 1.0 to 2.2, generated from its OpenAPI document. | 1.0, 1.1, 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [TypeScript / JavaScript (REST API)](clients/js-rest/README.md) | `@kthoms/operaton-rest-client` (npm) | Calls the whole engine from TypeScript and JavaScript: a typed client for the Operaton REST API, 1.0 to 2.2, generated from its OpenAPI document. | 1.0, 1.1, 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [C# / .NET (REST API)](clients/dotnet-rest/README.md) | `Kthoms.Operaton.RestClient` (NuGet) | Calls the whole engine from C#: a typed client for the Operaton REST API, 1.0 to 2.2, generated from its OpenAPI document. | 1.0, 1.1, 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
@@ -223,7 +224,7 @@ Then publish a record from a service task once the engine transaction commits:
 
 Each extension also works without Spring Boot, on a plain or shared engine; its README shows how.
 
-### An external task client (TypeScript, Python, Go, Rust, C#, Bash)
+### An external task client (TypeScript, Python, Go, Rust, C#, Bash, PHP)
 
 | Language | Install |
 |---|---|
@@ -233,6 +234,7 @@ Each extension also works without Spring Boot, on a plain or shared engine; its 
 | Rust | `cargo add operaton-external-task-client` |
 | C# / .NET | `dotnet add package Kthoms.Operaton.ExternalTaskClient` |
 | Bash | `curl -fsSLO https://raw.githubusercontent.com/kthoms/operaton-extensions/clients/bash/v<version>/clients/bash/operaton-etc.sh` |
+| PHP | `composer require kthoms/operaton-external-task-client` |
 
 ```ts
 import { Client, Variables } from "@kthoms/operaton-external-task-client";
@@ -268,7 +270,7 @@ All of them support long polling, typed variables, failures with retries and BPM
 | Path | Content |
 |---|---|
 | `plugins/<name>/`, `connectors/<name>/` | one Java extension each: artifact, starter (where `STRUCT-7` asks for one), `example/`, docs |
-| `clients/<language>/` | one external task client each (`js`, `python`, `go`, `rust`, `dotnet`, `bash`) |
+| `clients/<language>/` | one external task client each (`js`, `python`, `go`, `rust`, `dotnet`, `bash`, `php`) |
 | `clients/<language>-rest/` | one client of the whole REST API each, generated from its OpenAPI document |
 | `<extension>/extension.yml` | manifest of every extension: kind, compatibility, status |
 | `parent/` | the shared parent POM |

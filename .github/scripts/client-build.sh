@@ -14,6 +14,7 @@
 #   cargo   cargo fetch            cargo fmt --check + clippy -D warn  cargo test                   cargo test --features integration  cargo package
 #   dotnet  dotnet restore         dotnet format --verify + build -warnaserror  dotnet test (not Integration)  dotnet test (Integration)  dotnet pack
 #   bash    check tools + bats 1.11.1      shellcheck -x (library, tests, example)  bats tests/unit (+ bash 4.3 container)  bats tests/integration  (nothing)
+#   composer composer install      composer lint (validate --strict, php-cs-fixer, phpstan)  composer test:unit  composer test:integration  composer archive
 #
 # The lint stage of a REST API client (an openapi/ folder) first checks that its committed code is
 # what OpenAPI Generator produces (tools/rest-client/generate.sh --check; needs Java 11+).
@@ -127,6 +128,16 @@ case "$BUILD:$STAGE" in
       bash -c 'apk add -q --no-cache jq curl procps >/dev/null && bash --version | head -n 1 && .bats/bin/bats tests/unit' ;;
   bash:integration) run .bats/bin/bats tests/integration ;;
   bash:package) echo "bash: nothing to package, the tag is the release (the file operaton-etc.sh is fetched from it)" >&2 ;;
+
+  # composer: PHP 8.2+ (ext-curl, ext-mbstring; ext-pcntl and ext-posix for the signal tests) and Composer come from
+  # the runner (preinstalled on ubuntu-latest); the scripts are those of composer.json
+  composer:install) run composer install --no-interaction --prefer-dist ;;
+  composer:lint) run composer lint ;;
+  composer:unit) run composer test:unit ;;
+  composer:integration) run composer test:integration ;;
+  composer:package)
+    run composer validate --strict
+    run composer archive --format=zip --dir=artifacts ;;
 
   *) die "$EXT: no stage '$STAGE' for build '$BUILD'" ;;
 esac

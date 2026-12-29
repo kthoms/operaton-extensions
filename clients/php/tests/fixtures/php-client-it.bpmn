@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+    xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+    id="Definitions_php_it" targetNamespace="http://operaton.org/tests/php-client">
+  <!-- The topic is a process variable, so that every test works on its own topic. -->
+  <bpmn:process id="php-client-it" name="PHP client integration test" isExecutable="true"
+      operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start">
+      <bpmn:outgoing>toWork</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="work" name="Work" operaton:type="external" operaton:topic="${topic}">
+      <bpmn:incoming>toWork</bpmn:incoming>
+      <bpmn:outgoing>toAfterTask</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="errorBoundary" attachedToRef="work">
+      <bpmn:outgoing>toAfterError</bpmn:outgoing>
+      <bpmn:errorEventDefinition errorRef="Error_it"/>
+    </bpmn:boundaryEvent>
+    <bpmn:userTask id="afterTask" name="After task">
+      <bpmn:incoming>toAfterTask</bpmn:incoming>
+    </bpmn:userTask>
+    <bpmn:userTask id="afterError" name="After error">
+      <bpmn:incoming>toAfterError</bpmn:incoming>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="toWork" sourceRef="start" targetRef="work"/>
+    <bpmn:sequenceFlow id="toAfterTask" sourceRef="work" targetRef="afterTask"/>
+    <bpmn:sequenceFlow id="toAfterError" sourceRef="errorBoundary" targetRef="afterError"/>
+  </bpmn:process>
+  <bpmn:error id="Error_it" name="IT error" errorCode="IT_ERROR"/>
+</bpmn:definitions>

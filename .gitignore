@@ -28,6 +28,12 @@ clients/dotnet-rest/**/bin/
 clients/dotnet-rest/**/obj/
 clients/dotnet-rest/artifacts/
 clients/bash/.bats/
+clients/php/vendor/
+clients/php/example/vendor/
+clients/php/example/composer.lock
+clients/php/artifacts/
+clients/php/.phpunit.cache/
+clients/php/.php-cs-fixer.cache
 # Local env
 .env
 .env.local

@@ -452,6 +452,45 @@ class BashVersionTest(unittest.TestCase):
         self.assertIn('ETC_VERSION="0.1.0-SNAPSHOT"', (dest / "operaton-etc.sh").read_text(encoding="utf-8"))
 
 
+class PhpVersionTest(unittest.TestCase):
+    """The composer build keeps its version in the constant VERSION of src/Version.php (composer.json
+    has none: Packagist reads the tag); set-version rewrites exactly that line and fails loudly when
+    there is not exactly one, and project_version reads it back."""
+
+    SRC = "final class Version\n{\n    // public const VERSION = '9.9.9'; in a comment is not the version line\n    public const VERSION = '0.1.0-SNAPSHOT';\n    public const OTHER = '0.1.0-SNAPSHOT';\n}\n"
+
+    def make(self, src):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+        dest = tmp / "clients" / "php"
+        (dest / "src").mkdir(parents=True)
+        shutil.copy(ROOT / "clients" / "php" / "extension.yml", dest / "extension.yml")
+        (dest / "src" / "Version.php").write_text(src, encoding="utf-8")
+        return dest
+
+    def test_set_version_rewrites_only_the_version_line(self):
+        dest = self.make(self.SRC)
+        self.assertEqual(ext.project_version(dest), "0.1.0-SNAPSHOT")
+        ext.set_version(dest, "0.1.0")
+        text = (dest / "src" / "Version.php").read_text(encoding="utf-8")
+        self.assertIn("\n    public const VERSION = '0.1.0';\n", text)
+        self.assertIn("// public const VERSION = '9.9.9'; in a comment", text)
+        self.assertIn("public const OTHER = '0.1.0-SNAPSHOT';", text)
+        self.assertEqual(ext.project_version(dest), "0.1.0")
+
+    def test_missing_version_line_fails_loudly(self):
+        dest = self.make("final class Version\n{\n}\n")
+        self.assertIsNone(ext.project_version(dest))
+        with self.assertRaises(SystemExit):
+            ext.set_version(dest, "0.1.0")
+
+    def test_two_version_lines_fail_loudly(self):
+        dest = self.make("    public const VERSION = '0.1.0-SNAPSHOT';\n    public const VERSION = '0.2.0';\n")
+        with self.assertRaises(SystemExit):
+            ext.set_version(dest, "0.1.0")
+        self.assertIn("'0.1.0-SNAPSHOT'", (dest / "src" / "Version.php").read_text(encoding="utf-8"))
+
+
 class MvnRetryTest(unittest.TestCase):
     """mvn-retry.sh retries a failed download of the Maven distribution (the wrapper's own fetch),
     and its mirror attempts point the wrapper at the mirror too."""

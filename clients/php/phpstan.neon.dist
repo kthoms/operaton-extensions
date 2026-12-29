@@ -1,0 +1,12 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+# The library and the example are analysed at the strictest level; the tests are run, not analysed (their
+# fixtures decode untyped JSON by design).
+parameters:
+    level: max
+    treatPhpDocTypesAsCertain: false
+    paths:
+        - src
+        - example
+    excludePaths:
+        - example/vendor (?)
