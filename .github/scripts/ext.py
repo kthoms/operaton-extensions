@@ -60,10 +60,10 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 KINDS = {"plugins": "plugin", "connectors": "connector", "clients": "client-sdk"}
-BUILDS = {"maven", "npm", "python", "go", "cargo", "dotnet", "bash", "composer"}
+BUILDS = {"maven", "npm", "python", "go", "cargo", "dotnet", "bash", "composer", "ruby"}
 CLIENT_BUILDS = BUILDS - {"maven"}  # and maven for the Java REST API client, clients/java-rest
 # the coordinate type each build publishes (operaton-starter's coordinate types)
-COORDINATE_TYPES = {"maven": "maven", "npm": "npm", "python": "pypi", "go": "go", "cargo": "crates", "dotnet": "nuget", "bash": "download", "composer": "composer"}
+COORDINATE_TYPES = {"maven": "maven", "npm": "npm", "python": "pypi", "go": "go", "cargo": "crates", "dotnet": "nuget", "bash": "download", "composer": "composer", "ruby": "rubygems"}
 STATUSES = {"incubating", "stable", "deprecated"}
 MINOR_RE = re.compile(r"^[0-9]+\.[0-9]+$")
 NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -258,7 +258,7 @@ def manifest_errors(ext):
     elif build and kind in ("plugin", "connector") and build != "maven":
         errors.append(f"{path}: a {kind} is built with maven, not '{build}'")
     elif build and kind == "client-sdk" and build not in (CLIENT_BUILDS if folder != "java-rest" else {"maven"}):
-        expected = "maven" if folder == "java-rest" else "npm, python, go, cargo, dotnet, bash or composer"
+        expected = "maven" if folder == "java-rest" else "npm, python, go, cargo, dotnet, bash, composer or ruby"
         errors.append(f"{path}: the client {folder} is built with {expected}, not '{build}'")
     compat = data.get("compatibility")
     if compat not in (None, "", []):
@@ -684,6 +684,13 @@ def _toml_section_set_version(text, section, version):
 _DOTNET_VERSION_RE = re.compile(r"(<Version>)\s*([^<\s]+)\s*(</Version>)")
 # bash: the whole line ETC_VERSION="<version>" at column 0 of operaton-etc.sh
 _BASH_VERSION_RE = re.compile(r'^(ETC_VERSION=")([^"\n]*)(")[ \t]*$', re.M)
+# ruby: the whole line  VERSION = "<version>"  (module-indented) of lib/operaton/external_task_client/version.rb
+_RUBY_VERSION_RE = re.compile(r'^(\s*VERSION = ")([^"\n]*)(")[ \t]*$', re.M)
+_RUBY_VERSION_FILE = "lib/operaton/external_task_client/version.rb"
+# ruby: the lines of the gem itself in a Gemfile.lock: "    operaton-external-task-client (0.1.0.pre)" (PATH specs) and the
+# same with two spaces in the CHECKSUMS section (a path gem carries no checksum)
+_RUBY_LOCK_PATH_RE = re.compile(r"^( {4}operaton-external-task-client \()[^)\n]*(\))$", re.M)
+_RUBY_LOCK_CHECKSUM_RE = re.compile(r"^( {2}operaton-external-task-client \()[^)\n]*(\))$", re.M)
 # composer: the constant VERSION of src/Version.php (composer.json carries no version: Packagist reads the tag)
 _PHP_VERSION_RE = re.compile(r"^([ \t]*public const VERSION = ')([^'\n]*)(';)[ \t]*$", re.M)
 
@@ -713,6 +720,11 @@ def project_version(ext):
     if build == "bash":
         m = _BASH_VERSION_RE.search((ext / "operaton-etc.sh").read_text(encoding="utf-8"))
         return m.group(2) if m else None
+    if build == "ruby":
+        ms = _RUBY_VERSION_RE.findall((ext / _RUBY_VERSION_FILE).read_text(encoding="utf-8"))
+        if len(ms) != 1:
+            fail(f'{ext / _RUBY_VERSION_FILE}: expected exactly one VERSION = "..." line, found {len(ms)}', 2)
+        return ms[0][1]
     if build == "composer":
         f = ext / "src" / "Version.php"
         if not f.is_file():
@@ -739,6 +751,10 @@ def project_version_at(ext, ref):
             if content is not None:
                 (target / rel).parent.mkdir(parents=True, exist_ok=True)
                 (target / rel).write_bytes(content)
+        content = show(_RUBY_VERSION_FILE)
+        if content is not None:
+            (target / _RUBY_VERSION_FILE).parent.mkdir(parents=True, exist_ok=True)
+            (target / _RUBY_VERSION_FILE).write_bytes(content)
         if not (target / "extension.yml").is_file():
             return None
         import os
@@ -854,6 +870,25 @@ def set_version(ext, version):
         if n != 1:
             fail(f'{f}: expected exactly one ETC_VERSION="..." line, found {n}', 2)
         f.write_text(text, encoding="utf-8")
+    elif build == "ruby":
+        f = ext / _RUBY_VERSION_FILE
+        text, n = _RUBY_VERSION_RE.subn(lambda m: f'{m.group(1)}{version}{m.group(3)}', f.read_text(encoding="utf-8"))
+        if n != 1:
+            fail(f'{f}: expected exactly one VERSION = "..." line, found {n}', 2)
+        f.write_text(text, encoding="utf-8")
+        # the gem's own entry in its lock files (the PATH section Bundler writes for `gemspec` / `path:`)
+        for lock in (ext / "Gemfile.lock", ext / "example" / "Gemfile.lock"):
+            if lock.is_file():
+                text = lock.read_text(encoding="utf-8")
+                text, path_n = _RUBY_LOCK_PATH_RE.subn(lambda m: f"{m.group(1)}{version}{m.group(2)}", text)
+                if path_n != 1:
+                    fail(f"{lock}: expected exactly one '    operaton-external-task-client (<version>)' line in the PATH specs, found {path_n}", 2)
+                text, sum_n = _RUBY_LOCK_CHECKSUM_RE.subn(lambda m: f"{m.group(1)}{version}{m.group(2)}", text)
+                has_checksums = re.search(r"^CHECKSUMS$", text, re.M) is not None
+                if sum_n != (1 if has_checksums else 0):
+                    fail(f"{lock}: expected exactly one '  operaton-external-task-client (<version>)' line in the CHECKSUMS section"
+                         f" (the file has {'a' if has_checksums else 'no'} CHECKSUMS section), found {sum_n}", 2)
+                lock.write_text(text, encoding="utf-8")
     elif build == "composer":
         f = ext / "src" / "Version.php"
         text, n = _PHP_VERSION_RE.subn(lambda m: f"{m.group(1)}{version}{m.group(3)}", f.read_text(encoding="utf-8"))

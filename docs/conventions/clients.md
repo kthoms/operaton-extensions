@@ -17,15 +17,15 @@ with the differences below.
 
 ## Toolchains
 
-| | JavaScript/TypeScript (`js`) | Python (`python`) | Go (`go`) | Rust (`rust`) | C# (`dotnet`) | Bash (`bash`) | PHP (`php`) |
-|---|---|---|---|---|---|---|---|
-| Version | Node 22+ | Python 3.10+ | Go 1.23+ | stable, edition 2021 | .NET 8 (LTS) | Bash 4.3+, curl, jq 1.7+, procps | PHP 8.2+, ext-curl, ext-mbstring, Composer 2 |
-| Project | `package.json`; ESM and CJS build | `pyproject.toml`, hatchling, `src/` layout | `go.mod` | `Cargo.toml` | `*.sln`, `src/<Package>/*.csproj`, version in `Directory.Build.props` | `operaton-etc.sh`, a sourced library (version line `ETC_VERSION`) | `composer.json`, PSR-4, `src/` |
-| Format | prettier | `ruff format` | `gofmt` | `rustfmt` | `dotnet format --verify-no-changes` | none (shellcheck covers style) | `php-cs-fixer` (PSR-12, strict types) |
-| Lint | eslint | `ruff check`; mypy optional | `go vet` | `clippy -D warnings` | build with warnings as errors, nullable enabled | `shellcheck -x` | `composer lint`: `composer validate --strict`, `php-cs-fixer --dry-run`, `phpstan` level max on `src/` and `example/` |
-| Tests | vitest | pytest | standard `testing` | `cargo test` | xUnit; integration tests carry `[Trait("Category", "Integration")]` | bats-core 1.11.1 (`tests/unit`, `tests/integration`) | PHPUnit 11 (`tests/Unit`, `tests/Integration`; the integration tests fail instead of skipping when no engine is set) |
-| Style | strict TypeScript | type hints on the public API | `context.Context` first parameter on blocking calls | `tokio` async, `reqwest` | `async`/`await` with a `CancellationToken` on blocking calls, `System.Net.Http` | `set -euo pipefail` in scripts, library functions prefixed `etc_`, no global side effects on source except definitions | `declare(strict_types=1)`, readonly value classes, no dependency beyond `psr/log`; blocking calls take plain seconds |
-| Registry | npm | PyPI | tag only | crates.io | NuGet | tag only (GitHub release) | Packagist (through a split repository) |
+| | JavaScript/TypeScript (`js`) | Python (`python`) | Go (`go`) | Rust (`rust`) | C# (`dotnet`) | Bash (`bash`) | PHP (`php`) | Ruby (`ruby`) |
+|---|---|---|---|---|---|---|---|---|
+| Version | Node 22+ | Python 3.10+ | Go 1.23+ | stable, edition 2021 | .NET 8 (LTS) | Bash 4.3+, curl, jq 1.7+, procps | PHP 8.2+, ext-curl, ext-mbstring, Composer 2 | Ruby 3.2+ (CI: 3.4) |
+| Project | `package.json`; ESM and CJS build | `pyproject.toml`, hatchling, `src/` layout | `go.mod` | `Cargo.toml` | `*.sln`, `src/<Package>/*.csproj`, version in `Directory.Build.props` | `operaton-etc.sh`, a sourced library (version line `ETC_VERSION`) | `composer.json`, PSR-4, `src/` | `*.gemspec`, `Gemfile`, `Rakefile`, version in `lib/operaton/external_task_client/version.rb` |
+| Format | prettier | `ruff format` | `gofmt` | `rustfmt` | `dotnet format --verify-no-changes` | none (shellcheck covers style) | `php-cs-fixer` (PSR-12, strict types) | RuboCop (`rubocop`) |
+| Lint | eslint | `ruff check`; mypy optional | `go vet` | `clippy -D warnings` | build with warnings as errors, nullable enabled | `shellcheck -x` | `composer lint`: `composer validate --strict`, `php-cs-fixer --dry-run`, `phpstan` level max on `src/` and `example/` | RuboCop |
+| Tests | vitest | pytest | standard `testing` | `cargo test` | xUnit; integration tests carry `[Trait("Category", "Integration")]` | bats-core 1.11.1 (`tests/unit`, `tests/integration`) | PHPUnit 11 (`tests/Unit`, `tests/Integration`; the integration tests fail instead of skipping when no engine is set) | Minitest (`test/unit`, `test/integration`; `rake test:unit`, `rake test:integration`) |
+| Style | strict TypeScript | type hints on the public API | `context.Context` first parameter on blocking calls | `tokio` async, `reqwest` | `async`/`await` with a `CancellationToken` on blocking calls, `System.Net.Http` | `set -euo pipefail` in scripts, library functions prefixed `etc_`, no global side effects on source except definitions | `declare(strict_types=1)`, readonly value classes, no dependency beyond `psr/log`; blocking calls take plain seconds | plain Ruby, standard library only at runtime (net/http, json), keyword arguments, frozen string literals |
+| Registry | npm | PyPI | tag only | crates.io | NuGet | tag only (GitHub release) | Packagist (through a split repository) | RubyGems (trusted publishing) |
 
 Format and lint checks must pass in CI; fix formatting with the formatter, not by hand.
 Every source file carries the license header (as a comment, in the language's style) as in
@@ -68,7 +68,7 @@ drops a locked task silently.
   in `compatibility` (pull requests into `main`: the newest minor and the minors they add or
   re-pin).
 - A toolchain that is not installed locally (Go, Rust, ...) runs from its official Docker image
-  (`golang:1.x`, `rust:1`, `mcr.microsoft.com/dotnet/sdk:8.0`; bash: bats-core and shellcheck on any Linux image; php: `php:8.x-cli` with `docker-php-ext-install pcntl` and `composer:2`), with the worktree mounted and a named cache volume; CI uses the native
+  (`golang:1.x`, `rust:1`, `mcr.microsoft.com/dotnet/sdk:8.0`, `ruby:3`; bash: bats-core and shellcheck on any Linux image; php: `php:8.x-cli` with `docker-php-ext-install pcntl` and `composer:2`), with the worktree mounted and a named cache volume; CI uses the native
   `setup-*` actions.
 - Integration tests deploy a process, run the worker end to end and assert the process result.
   No sleeps; poll with a timeout.
@@ -91,6 +91,7 @@ Releases are done by the release workflow, never by hand
 | `go` | `github.com/kthoms/operaton-extensions/clients/go` | the tag `clients/go/v<version>` |
 | `rust` | crates.io `operaton-external-task-client` | `cargo publish` |
 | `dotnet` | NuGet `Kthoms.Operaton.ExternalTaskClient` | `dotnet nuget push` (job `publish-nuget`, trusted publishing through `NuGet/login`; `NUGET_USER`, a secret of the environment `release`, names the nuget.org user) |
+| `ruby` | RubyGems `operaton-external-task-client` | `gem push` from job `publish-rubygems` after `pack-rubygems`; trusted publishing, no secret |
 | `java-rest` | Maven Central `io.github.kthoms.operaton.client.java-rest` | as plugins and connectors |
 | `js-rest`, `python-rest`, `rust-rest`, `dotnet-rest` | the names in [REST API clients](#rest-api-clients) | as the external task client of the language |
 | `bash` | no registry: the tag `clients/bash/v<version>` and its GitHub release | the file `operaton-etc.sh` is fetched from the tag; nothing is published (no secrets) |

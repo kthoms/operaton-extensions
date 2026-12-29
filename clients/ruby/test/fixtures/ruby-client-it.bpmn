@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Copyright 2026 the Operaton Extensions contributors
+  SPDX-License-Identifier: Apache-2.0
+
+  The process of the integration tests: one external task (the topic and the process key are
+  replaced per test), a user task "after" when the task is completed and a user task "handled"
+  when it throws the BPMN error BIZ_ERROR.
+-->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+    xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+    id="Definitions___KEY__" targetNamespace="http://operaton.org/tests/ruby-client">
+  <bpmn:process id="__KEY__" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"><bpmn:outgoing>toWork</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:serviceTask id="work" name="Do work" operaton:type="external" operaton:topic="__TOPIC__">
+      <bpmn:extensionElements>
+        <operaton:properties><operaton:property name="stage" value="it"/></operaton:properties>
+      </bpmn:extensionElements>
+      <bpmn:incoming>toWork</bpmn:incoming>
+      <bpmn:outgoing>toAfter</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="bizError" attachedToRef="work">
+      <bpmn:outgoing>toHandled</bpmn:outgoing>
+      <bpmn:errorEventDefinition errorRef="Error_biz"/>
+    </bpmn:boundaryEvent>
+    <bpmn:userTask id="after" name="After"><bpmn:incoming>toAfter</bpmn:incoming></bpmn:userTask>
+    <bpmn:userTask id="handled" name="Handled"><bpmn:incoming>toHandled</bpmn:incoming></bpmn:userTask>
+    <bpmn:sequenceFlow id="toWork" sourceRef="start" targetRef="work"/>
+    <bpmn:sequenceFlow id="toAfter" sourceRef="work" targetRef="after"/>
+    <bpmn:sequenceFlow id="toHandled" sourceRef="bizError" targetRef="handled"/>
+  </bpmn:process>
+  <bpmn:error id="Error_biz" name="Business error" errorCode="BIZ_ERROR"/>
+</bpmn:definitions>

@@ -14,7 +14,7 @@ the rules.
 ## Inputs
 
 - kind: `plugin` | `connector` | `client`
-- name: kebab-case (for a client: `js`, `python`, `go`, `rust`, `dotnet`, `bash`; a REST API client: `java-rest`,
+- name: kebab-case (for a client: `js`, `python`, `go`, `rust`, `dotnet`, `bash`, `ruby`; a REST API client: `java-rest`,
   `js-rest`, `python-rest`, `rust-rest`, `dotnet-rest`)
 - a one-sentence purpose (from the user, the issue, or the catalog backlog row)
 

@@ -1,0 +1,22 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+
+id: ruby
+kind: client-sdk
+title: "Ruby External Task Client"
+shortDescription: "External task client for Operaton in Ruby (gem operaton-external-task-client) with long polling, typed variables, retries, BPMN errors, back-off and graceful shutdown, standard library only."
+icon: "📦"
+buildSystem: ruby
+compatibility: [2.0, 2.1, 2.2]
+since: 2.0
+status: incubating
+operatonVersion: "2.2"
+tags:
+  - { label: "Ruby", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: rubygems, name: "operaton-external-task-client" }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/HEAD/clients/ruby/README.md"
