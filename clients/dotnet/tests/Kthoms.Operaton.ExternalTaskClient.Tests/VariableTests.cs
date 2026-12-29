@@ -13,6 +13,7 @@
 // limitations under the License.
 
 using System;
+using System.Linq;
 using System.Text.Json.Nodes;
 using Xunit;
 
@@ -168,6 +169,16 @@ public class VariableTests
     }
 
     [Fact]
+    public void A_file_value_info_uses_only_the_engine_keys()
+    {
+        // FileValueTypeImpl: filename, mimeType, encoding. A differently spelled key is dropped by the engine.
+        var allowed = new[] { "filename", "mimeType", "encoding" };
+        var info = Variable.File("a.txt", "text/plain", [1]).ToEngine()["valueInfo"]!.AsObject();
+        Assert.Equal(["filename", "mimeType"], info.Select(p => p.Key).OrderBy(k => k, StringComparer.Ordinal));
+        Assert.All(info.Select(p => p.Key), k => Assert.Contains(k, allowed));
+    }
+
+    [Fact]
     public void A_file_carries_name_mime_type_and_content()
     {
         var v = Variable.File("a.txt", "text/plain", [104, 105]);
@@ -175,7 +186,7 @@ public class VariableTests
         Assert.Equal("File", wire["type"]!.GetValue<string>());
         Assert.Equal("aGk=", wire["value"]!.GetValue<string>());
         Assert.Equal("a.txt", wire["valueInfo"]!["filename"]!.GetValue<string>());
-        Assert.Equal("text/plain", wire["valueInfo"]!["mimetype"]!.GetValue<string>());
+        Assert.Equal("text/plain", wire["valueInfo"]!["mimeType"]!.GetValue<string>());
 
         var back = RoundTrip(v);
         Assert.Equal(VariableType.File, back.Type);
@@ -185,7 +196,7 @@ public class VariableTests
 
         var noMime = RoundTrip(Variable.File("b.bin", null, [1]));
         Assert.Null(noMime.MimeType);
-        Assert.Null(noMime.ToEngine()["valueInfo"]!["mimetype"]);
+        Assert.Null(noMime.ToEngine()["valueInfo"]!["mimeType"]);
         Assert.Throws<ArgumentException>(() => Variable.File(" ", null, []));
         Assert.Throws<VariableException>(() => Variable.Of("x").FileName);
         Assert.Throws<VariableException>(() => Variable.Of("x").MimeType);

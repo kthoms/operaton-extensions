@@ -1,0 +1,20 @@
+{
+    "name": "kthoms/operaton-external-task-client-example",
+    "description": "Example worker for the Operaton PHP external task client: stock reservation of an order process.",
+    "type": "project",
+    "license": "Apache-2.0",
+    "repositories": [
+        {"type": "path", "url": "..", "options": {"symlink": true}}
+    ],
+    "require": {
+        "php": ">=8.2",
+        "ext-curl": "*",
+        "kthoms/operaton-external-task-client": "*@dev"
+    },
+    "autoload": {
+        "psr-4": {"Kthoms\\Operaton\\ExternalTaskClient\\Example\\": "src/"}
+    },
+    "config": {
+        "platform": {"php": "8.2.0"}
+    }
+}

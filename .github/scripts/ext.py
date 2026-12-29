@@ -31,7 +31,7 @@ Subcommands (all paths relative to the current directory, normally the repositor
   version-at <ext> <ref>        the same, read from git object <ref>; exit 3 if no manifest
   set-version <ext> <version>   write <version> into the extension's POMs / package.json(+lock) /
                                 pyproject.toml / Cargo.toml(+lock) / Directory.Build.props <Version> / the ETC_VERSION line of
-                                operaton-etc.sh; nothing for go
+                                operaton-etc.sh / the VERSION constant of src/Version.php (composer); nothing for go
   normalize <version>           stdin -> stdout with each whole occurrence of <version> replaced
                                 by @VERSION@ (used to ignore release/snapshot version bumps)
   normalize-manifest <version>  normalize, on an extension.yml without its SCHEMA_ONLY_KEYS blocks
@@ -60,10 +60,10 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 KINDS = {"plugins": "plugin", "connectors": "connector", "clients": "client-sdk"}
-BUILDS = {"maven", "npm", "python", "go", "cargo", "dotnet", "bash", "ruby"}
+BUILDS = {"maven", "npm", "python", "go", "cargo", "dotnet", "bash", "composer", "ruby"}
 CLIENT_BUILDS = BUILDS - {"maven"}  # and maven for the Java REST API client, clients/java-rest
 # the coordinate type each build publishes (operaton-starter's coordinate types)
-COORDINATE_TYPES = {"maven": "maven", "npm": "npm", "python": "pypi", "go": "go", "cargo": "crates", "dotnet": "nuget", "bash": "download", "ruby": "rubygems"}
+COORDINATE_TYPES = {"maven": "maven", "npm": "npm", "python": "pypi", "go": "go", "cargo": "crates", "dotnet": "nuget", "bash": "download", "composer": "composer", "ruby": "rubygems"}
 STATUSES = {"incubating", "stable", "deprecated"}
 MINOR_RE = re.compile(r"^[0-9]+\.[0-9]+$")
 NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -258,7 +258,7 @@ def manifest_errors(ext):
     elif build and kind in ("plugin", "connector") and build != "maven":
         errors.append(f"{path}: a {kind} is built with maven, not '{build}'")
     elif build and kind == "client-sdk" and build not in (CLIENT_BUILDS if folder != "java-rest" else {"maven"}):
-        expected = "maven" if folder == "java-rest" else "npm, python, go, cargo, dotnet, bash or ruby"
+        expected = "maven" if folder == "java-rest" else "npm, python, go, cargo, dotnet, bash, composer or ruby"
         errors.append(f"{path}: the client {folder} is built with {expected}, not '{build}'")
     compat = data.get("compatibility")
     if compat not in (None, "", []):
@@ -691,6 +691,8 @@ _RUBY_VERSION_FILE = "lib/operaton/external_task_client/version.rb"
 # same with two spaces in the CHECKSUMS section (a path gem carries no checksum)
 _RUBY_LOCK_PATH_RE = re.compile(r"^( {4}operaton-external-task-client \()[^)\n]*(\))$", re.M)
 _RUBY_LOCK_CHECKSUM_RE = re.compile(r"^( {2}operaton-external-task-client \()[^)\n]*(\))$", re.M)
+# composer: the constant VERSION of src/Version.php (composer.json carries no version: Packagist reads the tag)
+_PHP_VERSION_RE = re.compile(r"^([ \t]*public const VERSION = ')([^'\n]*)(';)[ \t]*$", re.M)
 
 
 def build_of(ext):
@@ -723,6 +725,12 @@ def project_version(ext):
         if len(ms) != 1:
             fail(f'{ext / _RUBY_VERSION_FILE}: expected exactly one VERSION = "..." line, found {len(ms)}', 2)
         return ms[0][1]
+    if build == "composer":
+        f = ext / "src" / "Version.php"
+        if not f.is_file():
+            fail(f"{f}: not found (the composer build keeps its version in the constant VERSION of src/Version.php)", 2)
+        m = _PHP_VERSION_RE.search(f.read_text(encoding="utf-8"))
+        return m.group(2) if m else None
     return ""  # go: the version is the tag
 
 
@@ -738,9 +746,10 @@ def project_version_at(ext, ref):
     with tempfile.TemporaryDirectory() as tmp:
         target = Path(tmp) / ext
         target.mkdir(parents=True)
-        for rel in ("extension.yml", "pom.xml", "package.json", "pyproject.toml", "Cargo.toml", "Directory.Build.props", "operaton-etc.sh"):
+        for rel in ("extension.yml", "pom.xml", "package.json", "pyproject.toml", "Cargo.toml", "Directory.Build.props", "operaton-etc.sh", "src/Version.php"):
             content = show(rel)
             if content is not None:
+                (target / rel).parent.mkdir(parents=True, exist_ok=True)
                 (target / rel).write_bytes(content)
         content = show(_RUBY_VERSION_FILE)
         if content is not None:
@@ -880,6 +889,12 @@ def set_version(ext, version):
                     fail(f"{lock}: expected exactly one '  operaton-external-task-client (<version>)' line in the CHECKSUMS section"
                          f" (the file has {'a' if has_checksums else 'no'} CHECKSUMS section), found {sum_n}", 2)
                 lock.write_text(text, encoding="utf-8")
+    elif build == "composer":
+        f = ext / "src" / "Version.php"
+        text, n = _PHP_VERSION_RE.subn(lambda m: f"{m.group(1)}{version}{m.group(3)}", f.read_text(encoding="utf-8"))
+        if n != 1:
+            fail(f"{f}: expected exactly one \"public const VERSION = '...';\" line, found {n}", 2)
+        f.write_text(text, encoding="utf-8")
     elif build == "go":
         pass  # nothing to write: the tag is the version
     else:

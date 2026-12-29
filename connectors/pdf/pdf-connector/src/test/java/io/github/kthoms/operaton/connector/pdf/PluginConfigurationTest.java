@@ -27,6 +27,8 @@ class PluginConfigurationTest {
             p -> p.setMaxMergeBytes(1),
             p -> p.setMaxTextLength(1),
             p -> p.setMaxHtmlLength(1),
+            p -> p.setParseTimeoutMillis(1),
+            p -> p.setMaxConcurrentParses(1),
             p -> p.setFontRegular("a.ttf"),
             p -> p.setFontBold("a.ttf"),
             p -> p.setFontItalic("a.ttf"),
@@ -67,6 +69,8 @@ class PluginConfigurationTest {
         plugin.setMaxMergeBytes(1234);
         plugin.setMaxTextLength(99);
         plugin.setMaxHtmlLength(88);
+        plugin.setParseTimeoutMillis(5000);
+        plugin.setMaxConcurrentParses(7);
 
         var settings = plugin.getService().settings();
         assertThat(settings.marginMillimetres()).isEqualTo(30);
@@ -74,6 +78,42 @@ class PluginConfigurationTest {
         assertThat(settings.maxMergeBytes()).isEqualTo(1234);
         assertThat(settings.maxTextLength()).isEqualTo(99);
         assertThat(settings.maxHtmlLength()).isEqualTo(88);
+        assertThat(settings.parseTimeoutMillis()).isEqualTo(5000);
+        assertThat(settings.maxConcurrentParses()).isEqualTo(7);
+        plugin.close();
+    }
+
+    @Test
+    void theParseBoundsDefaultToThirtySecondsAndFourParses() {
+        PdfConnectorPlugin plugin = new PdfConnectorPlugin();
+        assertThat(plugin.getService().settings().parseTimeoutMillis()).isEqualTo(30_000);
+        assertThat(plugin.getService().settings().maxConcurrentParses()).isEqualTo(4);
+        plugin.close();
+    }
+
+    @Test
+    void aParseTimeoutOrCapBelowOneFailsWhenTheServiceIsCreated() {
+        List<Consumer<PdfConnectorPlugin>> invalid = List.of(
+                p -> p.setParseTimeoutMillis(0), p -> p.setParseTimeoutMillis(-1), p -> p.setMaxConcurrentParses(0));
+        String[] names = {"parseTimeoutMillis", "parseTimeoutMillis", "maxConcurrentParses"};
+        for (int i = 0; i < invalid.size(); i++) {
+            PdfConnectorPlugin plugin = new PdfConnectorPlugin();
+            invalid.get(i).accept(plugin);
+            assertThatThrownBy(plugin::getService)
+                    .as("invalid setting #%d", i)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining(names[i] + " must be positive");
+        }
+    }
+
+    @Test
+    void closeIsIdempotentAndSafeBeforeTheServiceExists() {
+        PdfConnectorPlugin fresh = new PdfConnectorPlugin();
+        fresh.close();
+        PdfConnectorPlugin plugin = new PdfConnectorPlugin();
+        plugin.getService();
+        plugin.close();
+        plugin.close();
     }
 
     @Test

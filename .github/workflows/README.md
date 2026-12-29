@@ -46,7 +46,7 @@ into `run:` blocks through `env:`.
       Testcontainers ITs);
     - clients (`client-build.sh`): install, lint, unit tests, integration tests against the
       newest declared minor, package. Toolchains: Node.js 22 (npm), Python 3.12 (python), Go
-      stable (go), Rust stable via the preinstalled `rustup` (cargo), .NET 8 via `actions/setup-dotnet` (dotnet); bash, curl, jq and shellcheck are preinstalled on `ubuntu-latest` and `client-build.sh install` checks them and unpacks the pinned bats-core into `clients/bash/.bats/` (bash); Ruby 3.4 via `ruby/setup-ruby` (ruby; `client-build.sh install` checks `ruby` and `bundle`, and the unit stage repeats the unit tests on Ruby 3.2 in a pinned container).
+      stable (go), Rust stable via the preinstalled `rustup` (cargo), .NET 8 via `actions/setup-dotnet` (dotnet), PHP and Composer preinstalled on `ubuntu-latest` (composer; `ext-pcntl` and `ext-posix` are part of its PHP); bash, curl, jq and shellcheck are preinstalled on `ubuntu-latest` and `client-build.sh install` checks them and unpacks the pinned bats-core into `clients/bash/.bats/` (bash); Ruby 3.4 via `ruby/setup-ruby` (ruby; `client-build.sh install` checks `ruby` and `bundle`, and the unit stage repeats the unit tests on Ruby 3.2 in a pinned container).
   - `build-result`: **the single required status check**. Green when every job succeeded or was
     skipped (nothing changed), red when any failed or was cancelled.
 
@@ -201,7 +201,7 @@ to `main`).
     (`release-git.sh commit-tag`), push the tag. Java: JReleaser `full-release` (GitHub release +
     Maven Central, signed) with [`jreleaser/jreleaser.yml`](../jreleaser/jreleaser.yml).
   - `publish-npm` (dry run only: `npm publish --dry-run`; the real publish is `publish-npm.yml`),
-    `publish-pypi` (trusted publishing, environment `pypi`), `publish-cargo` (`cargo publish`), `pack-nuget` (`dotnet pack`, without `id-token`, also in dry runs) and `publish-nuget` (real releases only: `dotnet nuget push` with a short-lived key from NuGet trusted publishing, `NUGET_USER`), `pack-rubygems` (`gem build`, without `id-token`, also in dry runs) and `publish-rubygems` (real releases only: `gem push` with a short-lived key from RubyGems trusted publishing, environment `release`, no secret); Go and Bash
+    `publish-pypi` (trusted publishing, environment `pypi`), `publish-cargo` (`cargo publish`), `pack-nuget` (`dotnet pack`, without `id-token`, also in dry runs) and `publish-nuget` (real releases only: `dotnet nuget push` with a short-lived key from NuGet trusted publishing, `NUGET_USER`), `publish-composer` (the PHP client: the release commit's tree as one commit and the tag `v<version>` in the split repository `kthoms/operaton-external-task-client-php`, which Packagist follows; `COMPOSER_SPLIT_TOKEN`; a dry run commits and tags locally), `pack-rubygems` (`gem build`, without `id-token`, also in dry runs) and `publish-rubygems` (real releases only: `gem push` with a short-lived key from RubyGems trusted publishing, environment `release`, no secret); Go and Bash
     need only the tag.
   - `github-release` (clients): JReleaser `release` with
     [`jreleaser/jreleaser-client.yml`](../jreleaser/jreleaser-client.yml).
@@ -216,7 +216,7 @@ to `main`).
     the other extensions' folders as they are; regenerate the catalog; commit `chore(release): <ext>
     <version> on release (next <next>)`; a warning names unreleased commits of the older line that
     the sync discards); patch, `release-git.sh bump` (the next patch development version).
-- **Versions**: Maven/npm/cargo/dotnet (`Directory.Build.props`)/bash (`ETC_VERSION` in `operaton-etc.sh`)/ruby (`VERSION` in `lib/operaton/external_task_client/version.rb`) hold `x.y.z-SNAPSHOT` (ruby: `x.y.z.pre`, the gem prerelease form, also in `Gemfile.lock`), Python `x.y.z.dev0` (PEP 440) between
+- **Versions**: Maven/npm/cargo/dotnet (`Directory.Build.props`)/bash (`ETC_VERSION` in `operaton-etc.sh`)/composer (`VERSION` in `src/Version.php`; `composer.json` has no version)/ruby (`VERSION` in `lib/operaton/external_task_client/version.rb`) hold `x.y.z-SNAPSHOT` (ruby: `x.y.z.pre`, the gem prerelease form, also in `Gemfile.lock`), Python `x.y.z.dev0` (PEP 440) between
   releases; the release version drops the suffix. Go has no version file: on `main` it is the next
   minor of the last tag (`0.1.0` for the first release, like the template), on `release` the next patch.
 - **Tags**: `<kinds>/<name>/v<version>`; one release branch, `release`.
@@ -298,7 +298,7 @@ to `main`).
 
 Every release workflow has a `dry_run` input. A real release whose publishing secrets are missing
 from the `release` environment fails with an error naming them (Java: the GPG and Maven Central
-secrets; cargo: `CARGO_REGISTRY_TOKEN`; dotnet: `NUGET_USER` (the nuget.org user that owns the trusted publishing policy); RubyGems uses trusted publishing and needs none; npm, Python, Go and Bash need none here: npm is published by
+secrets; cargo: `CARGO_REGISTRY_TOKEN`; dotnet: `NUGET_USER` (the nuget.org user that owns the trusted publishing policy); composer: `COMPOSER_SPLIT_TOKEN` (push access to the split repository); RubyGems uses trusted publishing and needs none; npm, Python, Go and Bash need none here: npm is published by
 `publish-npm.yml`); it never turns into a dry run that looks green. A dry run builds, tests, writes the changelog and
 makes the release commit, tag and the update of `release` locally, runs `npm publish --dry-run` /
 `cargo publish --dry-run` / JReleaser with `JRELEASER_DRY_RUN=true` (Java only when the secrets
@@ -319,6 +319,7 @@ release-check dispatch).
 | `NPM_TOKEN` (secret of the environment `release`) | `publish-npm.yml`: publishing the JS clients (`@kthoms/operaton-external-task-client`, `@kthoms/operaton-rest-client`) to the npm organization `kthoms`; the token's user needs publish rights there and keeps 2FA on (the code is typed at the run) |
 | `CARGO_REGISTRY_TOKEN` | publishing the Rust clients to crates.io (the token must be allowed to publish new crates for the first release of one) |
 | `NUGET_USER` (secret of the environment `release`) | publishing the .NET clients to NuGet: the nuget.org user name (not the email) passed to `NuGet/login`; no API key is stored |
+| `COMPOSER_SPLIT_TOKEN` (secret of the environment `release`) | publishing the PHP client: a fine-grained token with `contents: write` on the one repository `kthoms/operaton-external-task-client-php` (the split repository: create it empty once, then register it at packagist.org with its GitHub webhook) |
 | — | NuGet uses trusted publishing: register this repository, workflow `release-extension.yml` and environment `release` as trusted publishing policy of `Kthoms.Operaton.ExternalTaskClient*` and `Kthoms.Operaton.RestClient*` on nuget.org |
 | — | RubyGems uses trusted publishing: register this repository, workflow `release-extension.yml` and environment `release` as trusted publisher of `operaton-external-task-client` on rubygems.org (a pending trusted publisher before the first release; that run also needs the repository variable `RUBYGEMS_OWNER`, the id of the rubygems.org account that will own the gem) |
 | — | PyPI uses trusted publishing: register this repository, workflow `release-extension.yml` and environment `pypi` as trusted publisher of `operaton-external-task-client` and of `operaton-rest-client` (each project once; a pending publisher before its first release) |

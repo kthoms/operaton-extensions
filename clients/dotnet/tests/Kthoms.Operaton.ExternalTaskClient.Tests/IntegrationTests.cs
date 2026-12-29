@@ -73,6 +73,7 @@ public class IntegrationTests(EngineFixture engine)
                     ["tier"] = Variable.Of(task.GetVariable("profile").AsJson()!["tier"]!.GetValue<string>()),
                     ["result"] = Variable.Json("""{"ok":true,"items":[1,2,3]}"""),
                     ["nothing"] = Variable.Null(),
+                    ["report"] = Variable.File("r.txt", "text/plain", [104, 105]),
                     ["greeting"] = Variable.Of("hello " + task.GetVariable("customer").AsString()),
                 },
                 cancellationToken: ct);
@@ -98,6 +99,10 @@ public class IntegrationTests(EngineFixture engine)
         var result = (await engine.HistoryVariableAsync(instance, "result")).AsJson()!;
         Assert.True(result["ok"]!.GetValue<bool>());
         Assert.Equal(3, result["items"]!.AsArray().Count);
+        var report = await engine.HistoryVariableAsync(instance, "report");
+        Assert.Equal(VariableType.File, report.Type);
+        Assert.Equal("r.txt", report.FileName);
+        Assert.Equal("text/plain", report.MimeType);
     }
 
     [Fact]

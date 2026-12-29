@@ -27,7 +27,7 @@ Maven (embedded engine):
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.pagerduty</groupId>
   <artifactId>pagerduty-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -49,7 +49,7 @@ processEngineConfiguration.getProcessEnginePlugins().add(plugin);
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.pagerduty</groupId>
   <artifactId>pagerduty-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -61,7 +61,7 @@ operaton:
         routing-key: ${PAGERDUTY_ROUTING_KEY:}
 ```
 
-**Shared engine / distribution**: put `pagerduty-connector-VERSION.jar` into the engine's `lib/` folder and register the plugin in `bpm-platform.xml`. Plugin `<properties>` there are plain values and cannot describe a `PagerDutyConfig`, so register a small subclass of `PagerDutyPlugin` whose constructor sets the configuration, reading the routing key from the environment:
+**Shared engine / distribution**: put `pagerduty-connector-0.1.0.jar` into the engine's `lib/` folder and register the plugin in `bpm-platform.xml`. Plugin `<properties>` there are plain values and cannot describe a `PagerDutyConfig`, so register a small subclass of `PagerDutyPlugin` whose constructor sets the configuration, reading the routing key from the environment:
 
 ```java
 public class EnvPagerDutyPlugin extends PagerDutyPlugin {

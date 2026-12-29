@@ -7,6 +7,7 @@ package io.github.kthoms.operaton.connector.pdf.spring;
 import io.github.kthoms.operaton.connector.pdf.PdfConnectorPlugin;
 import io.github.kthoms.operaton.connector.pdf.document.PageSize;
 import io.github.kthoms.operaton.connector.pdf.document.PdfService;
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -48,6 +49,15 @@ public class PdfConnectorProperties {
 
     /** The largest number of characters of an inline template and of the HTML a template renders. */
     private int maxHtmlLength = PdfService.Settings.DEFAULT_MAX_HTML_LENGTH;
+
+    /**
+     * The longest an extraction or a merge may take, waiting for a free parse slot included; a longer one fails the
+     * call and cancels the parse.
+     */
+    private Duration parseTimeout = Duration.ofMillis(PdfService.Settings.DEFAULT_PARSE_TIMEOUT_MILLIS);
+
+    /** The largest number of extractions and merges that run at the same time. */
+    private int maxConcurrentParses = PdfService.Settings.DEFAULT_MAX_CONCURRENT_PARSES;
 
     /**
      * The longest text the delegate stores as a string variable, 1 to 4000; longer text becomes a JSON object value.
@@ -135,6 +145,22 @@ public class PdfConnectorProperties {
 
     public void setMaxTextLength(int maxTextLength) {
         this.maxTextLength = maxTextLength;
+    }
+
+    public Duration getParseTimeout() {
+        return parseTimeout;
+    }
+
+    public void setParseTimeout(Duration parseTimeout) {
+        this.parseTimeout = parseTimeout;
+    }
+
+    public int getMaxConcurrentParses() {
+        return maxConcurrentParses;
+    }
+
+    public void setMaxConcurrentParses(int maxConcurrentParses) {
+        this.maxConcurrentParses = maxConcurrentParses;
     }
 
     public int getStringVariableLimit() {

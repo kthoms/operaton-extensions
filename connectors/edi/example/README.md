@@ -42,7 +42,7 @@ Happy path: start the process with the order as the file variable `order` over t
 ```bash
 curl -H 'Content-Type: application/json' \
   http://localhost:8080/engine-rest/process-definition/key/order-intake/start \
-  -d "{\"variables\":{\"order\":{\"type\":\"File\",\"value\":\"$(base64 < example/src/test/resources/orders.edi | tr -d '\n')\",\"valueInfo\":{\"filename\":\"order.edi\",\"mimetype\":\"application/edifact\"}}}}"
+  -d "{\"variables\":{\"order\":{\"type\":\"File\",\"value\":\"$(base64 < example/src/test/resources/orders.edi | tr -d '\n')\",\"valueInfo\":{\"filename\":\"order.edi\",\"mimeType\":\"application/edifact\"}}}}"
 ```
 
 The instance waits at `sendResponse` for the group `sales`. `GET /engine-rest/process-instance/{id}/variables/acknowledgement/data` is the CONTRL (`UCI+IC-1001+4012345000009:14+4098765000008:14+7'`: interchange accepted), `.../orderResponse/data` the ORDRSP (`BGM+231+R-PO-1001+29'`). Complete the task to end the process at `Order confirmed`.

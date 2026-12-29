@@ -321,7 +321,7 @@ func TestCompleteWithTypedVariables(t *testing.T) {
 	if err := vars["report"].AsJSON(&report); err != nil || !report.OK {
 		t.Errorf("report = %+v %v (%+v)", report, err, vars["report"])
 	}
-	if f := vars["file"]; f.Type != "File" || f.FileName() != "r.txt" {
+	if f := vars["file"]; f.Type != "File" || f.FileName() != "r.txt" || f.MimeType() != "text/plain" {
 		t.Errorf("file = %+v", f)
 	}
 	if w, err := vars["when"].AsTime(); err != nil || !w.Equal(date) {

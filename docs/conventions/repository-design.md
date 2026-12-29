@@ -78,7 +78,7 @@ Required keys: `id`, `kind`, `title`, `shortDescription`, `icon`, `buildSystem`,
 `status`, `documentationUrl` from the folder, and the coordinates from the build system. A Maven
 coordinate has the groupId `io.github.kthoms.operaton.<kind>.<id>` and the
 artifactId `<id>-<kind>` or `<id>-<kind>-<suffix>` (`<kind>` is `client` for `java-rest`); any other client has one coordinate of the registry's
-type (`npm`, `pypi`, `go`, `crates`, `nuget`, `rubygems` or `download`, the last for a file fetched from the release tag, as with `bash`) with a `name`: `{ type: npm, name: "@kthoms/operaton-external-task-client" }`.
+type (`npm`, `pypi`, `go`, `crates`, `nuget`, `composer`, `rubygems` or `download`, the last for a file fetched from the release tag, as with `bash`) with a `name`: `{ type: npm, name: "@kthoms/operaton-external-task-client" }`.
 
 The `version` of a coordinate is the latest released version and is absent until the first release.
 The release scripts write it, never a contributor
@@ -125,8 +125,8 @@ Rules:
 ### One client (external task client)
 
 ```
-clients/<language>/                 language: js | python | go | rust | dotnet | bash | ruby
-  extension.yml                     kind: client-sdk, buildSystem: npm | python | go | cargo | dotnet | bash | ruby
+clients/<language>/                 language: js | python | go | rust | dotnet | bash | php | ruby
+  extension.yml                     kind: client-sdk, buildSystem: npm | python | go | cargo | dotnet | bash | composer | ruby
   README.md, CHANGELOG.md, NOTICE (when ported), docs/
   <the language's native project>   package.json + src/ (TypeScript, published as @kthoms/operaton-external-task-client),
                                     pyproject.toml + src/ (PyPI operaton-external-task-client),
@@ -135,6 +135,7 @@ clients/<language>/                 language: js | python | go | rust | dotnet |
                                     Kthoms.Operaton.ExternalTaskClient.sln + src/ (C#, NuGet Kthoms.Operaton.ExternalTaskClient),
                                     operaton-etc.sh (Bash, a sourced library; no registry, the file of the release tag),
                                     operaton-external-task-client.gemspec + Gemfile + Rakefile + lib/ (Ruby, RubyGems operaton-external-task-client)
+                                    composer.json + src/ (PHP, Packagist kthoms/operaton-external-task-client)
   tests/ or the language's test folder   unit tests + integration tests against a real engine
   example/                          a near-real-world worker with compose.yaml starting operaton/operaton
 ```

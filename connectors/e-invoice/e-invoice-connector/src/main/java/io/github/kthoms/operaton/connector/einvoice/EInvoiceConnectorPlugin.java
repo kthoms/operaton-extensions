@@ -34,9 +34,12 @@ import org.slf4j.LoggerFactory;
  * its own limits; an engine without the plugin gets the default limits. Properties are plain setters for XML
  * configuration. The configuration is validated when the service is first requested, which {@code preInit} does: an
  * invalid limit stops the engine from starting. The configuration is frozen from then on: a setter called after the
- * service was created throws an {@link IllegalStateException}. Thread-safe after configuration. No network access.
+ * service was created throws an {@link IllegalStateException}. The service owns parse threads: {@link #close()} stops
+ * them (the Spring Boot starter calls it when the context closes; a plain engine may call it after the engine is
+ * closed, and the threads are daemon threads that end 30 seconds after their last parse in any case). Thread-safe
+ * after configuration. No network access.
  */
-public class EInvoiceConnectorPlugin extends AbstractProcessEnginePlugin {
+public class EInvoiceConnectorPlugin extends AbstractProcessEnginePlugin implements AutoCloseable {
 
     /** Name of the delegate bean for {@code operaton:delegateExpression}. */
     public static final String DELEGATE_BEAN = "einvoice";
@@ -47,6 +50,8 @@ public class EInvoiceConnectorPlugin extends AbstractProcessEnginePlugin {
     private int maxXmlDepth = Settings.DEFAULT_MAX_XML_DEPTH;
     private int maxXmlElements = Settings.DEFAULT_MAX_XML_ELEMENTS;
     private int maxLines = Settings.DEFAULT_MAX_LINES;
+    private long parseTimeoutMillis = Settings.DEFAULT_PARSE_TIMEOUT_MILLIS;
+    private int maxConcurrentParses = Settings.DEFAULT_MAX_CONCURRENT_PARSES;
     private boolean registerDelegateBean = true;
 
     private EInvoiceService service;
@@ -77,6 +82,24 @@ public class EInvoiceConnectorPlugin extends AbstractProcessEnginePlugin {
     }
 
     /**
+     * The longest a parse of an untrusted document may take in milliseconds, waiting for a free parse slot included;
+     * default 30000. Validated when the service is created: below 1 stops the engine at startup.
+     */
+    public synchronized void setParseTimeoutMillis(long parseTimeoutMillis) {
+        checkNotFrozen();
+        this.parseTimeoutMillis = parseTimeoutMillis;
+    }
+
+    /**
+     * The largest number of parses that run at the same time in this engine; default 4. Validated when the service
+     * is created: below 1 stops the engine at startup.
+     */
+    public synchronized void setMaxConcurrentParses(int maxConcurrentParses) {
+        checkNotFrozen();
+        this.maxConcurrentParses = maxConcurrentParses;
+    }
+
+    /**
      * Whether {@code preInit} exposes the delegate as the expression bean {@value #DELEGATE_BEAN} through
      * {@code ProcessEngineConfigurationImpl#getBeans()} (default). Set to {@code false} where expressions resolve
      * beans from a container (Spring).
@@ -94,7 +117,8 @@ public class EInvoiceConnectorPlugin extends AbstractProcessEnginePlugin {
      */
     public synchronized EInvoiceService getService() {
         if (service == null) {
-            service = new EInvoiceService(new Settings(maxDocumentBytes, maxXmlDepth, maxXmlElements, maxLines));
+            service = new EInvoiceService(new Settings(
+                    maxDocumentBytes, maxXmlDepth, maxXmlElements, maxLines, parseTimeoutMillis, maxConcurrentParses));
         }
         return service;
     }
@@ -134,6 +158,14 @@ public class EInvoiceConnectorPlugin extends AbstractProcessEnginePlugin {
             LOG.info(
                     "Operaton Connect is not on the class path: the {} connector is not available",
                     EInvoiceConnector.ID);
+        }
+    }
+
+    /** Stops the parse threads of the service; idempotent. */
+    @Override
+    public synchronized void close() {
+        if (service != null) {
+            service.close();
         }
     }
 

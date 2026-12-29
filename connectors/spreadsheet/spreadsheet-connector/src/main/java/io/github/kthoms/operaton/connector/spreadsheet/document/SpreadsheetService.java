@@ -27,10 +27,28 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
- * Reads CSV and XLSX documents into lists of maps and writes lists of maps as documents. Immutable and thread-safe: it
- * holds only the {@link Settings}.
+ * Reads CSV and XLSX documents into lists of maps and writes lists of maps as documents. Thread-safe: it holds the
+ * {@link Settings} and, for the reads, a bounded pool of daemon parse threads. Every read runs on one of those threads
+ * under a deadline (the parse timeout) and a bound on concurrent reads (the parse slots), so a hostile or pathological
+ * document can neither hold the calling engine thread for longer than the timeout nor run more than
+ * {@code maxConcurrentParses} reads at once. {@link #close()} stops the threads.
  *
  * <p>Reading: the first non-blank row is the header row (unless the request says otherwise), blank rows are skipped,
  * empty cells and fields are {@code null}, a row may be shorter than the header but a value beyond the header fails.
@@ -38,14 +56,66 @@ import java.util.Set;
  * column type, an unknown header named in a mapping or a limit that is exceeded fails with a
  * {@link SpreadsheetOperationException} that names row and column, never the cell value.
  */
-public final class SpreadsheetService {
+public final class SpreadsheetService implements AutoCloseable {
+
+    private static final Logger LOG = LoggerFactory.getLogger(SpreadsheetService.class);
+
+    /** The permits close() adds so that every caller waiting for a slot wakes up. */
+    private static final int WAKE_WAITERS = 1_000_000;
 
     private static final String ESCAPE_NOTE = " once the apostrophe of escapeFormulas is added";
 
     private final Settings settings;
+    private final Semaphore permits;
+    private final ExecutorService executor;
+    private final Runnable parseStep;
+    private volatile boolean closed;
+    private final AtomicBoolean closing = new AtomicBoolean();
 
     public SpreadsheetService(Settings settings) {
+        this(settings, parseThreads(), () -> {});
+    }
+
+    /**
+     * A service with the given executor of the parse threads and a step that runs on the parse thread before every
+     * read; for tests.
+     */
+    SpreadsheetService(Settings settings, ExecutorService executor, Runnable parseStep) {
         this.settings = Objects.requireNonNull(settings, "settings");
+        this.permits = new Semaphore(settings.maxConcurrentParses());
+        this.executor = Objects.requireNonNull(executor, "executor");
+        this.parseStep = Objects.requireNonNull(parseStep, "parseStep");
+    }
+
+    /** Daemon threads without a core: the semaphore bounds the running parses (a pooled thread can briefly outlive its permit), an idle one ends after 30 seconds. */
+    private static ExecutorService parseThreads() {
+        AtomicInteger counter = new AtomicInteger();
+        return new ThreadPoolExecutor(0, Integer.MAX_VALUE, 30, TimeUnit.SECONDS, new SynchronousQueue<>(), r -> {
+            Thread thread = new Thread(r, "spreadsheet-parse-" + counter.incrementAndGet());
+            thread.setDaemon(true);
+            return thread;
+        });
+    }
+
+    /** The parse slots that are free right now; for tests. */
+    int availableParseSlots() {
+        return permits.availablePermits();
+    }
+
+    /**
+     * Stops the parse threads: every operation after this fails with "The spreadsheet service is closed". Only the
+     * first call does anything (the wake-up permits are released once, so repeated calls cannot overflow the
+     * semaphore); later calls return at once.
+     */
+    @Override
+    public void close() {
+        if (!closing.compareAndSet(false, true)) {
+            return;
+        }
+        closed = true;
+        executor.shutdownNow();
+        // wakes the callers that wait for a slot: they acquire, see the closed flag and fail
+        permits.release(WAKE_WAITERS);
     }
 
     public static SpreadsheetService withDefaults() {
@@ -174,7 +244,8 @@ public final class SpreadsheetService {
      * Reads a document.
      *
      * @throws SpreadsheetOperationException for an unreadable document, a mapping or column type that does not match
-     *     the header, a cell that does not fit its type or an exceeded limit
+     *     the header, a cell that does not fit its type, an exceeded limit, a read that takes longer than the parse
+     *     timeout or no free parse slot within the parse timeout
      */
     public ReadResult read(byte[] bytes, ReadRequest request) {
         Objects.requireNonNull(bytes, "bytes");
@@ -183,6 +254,13 @@ public final class SpreadsheetService {
                     "The document is larger than the limit of %d bytes (maxDocumentBytes)"
                             .formatted(settings.maxDocumentBytes()));
         }
+        return run(() -> {
+            parseStep.run();
+            return parse(bytes, request);
+        });
+    }
+
+    private ReadResult parse(byte[] bytes, ReadRequest request) {
         List<RawRow> raw;
         Optional<String> sheet = Optional.empty();
         switch (request.format()) {
@@ -195,6 +273,140 @@ public final class SpreadsheetService {
             default -> throw new IllegalStateException("unhandled format " + request.format());
         }
         return assemble(raw, request, sheet);
+    }
+
+    /** Runs the read on a parse thread under the parse timeout and the concurrency bound. */
+    private <T> T run(Callable<T> work) {
+        long timeout = settings.parseTimeoutMillis();
+        // One budget for the slot wait and the read together. The remaining time is computed from the elapsed time,
+        // never as nanoTime() + timeout, which overflows for a huge timeout and would time every call out at once.
+        long budget = TimeUnit.MILLISECONDS.toNanos(timeout);
+        long start = System.nanoTime();
+        try {
+            if (!permits.tryAcquire(timeout, TimeUnit.MILLISECONDS)) {
+                throw new SpreadsheetOperationException(
+                        ("No parse slot became free within %d ms: %d parses are running (max-concurrent-parses)")
+                                .formatted(timeout, settings.maxConcurrentParses()));
+            }
+            if (closed) {
+                // close() released permits to wake the waiters, or the call came after close()
+                permits.release();
+                throw new SpreadsheetOperationException("The spreadsheet service is closed");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new SpreadsheetOperationException("Waiting for a parse slot was interrupted", e);
+        }
+        // The permit is released exactly once: by the task when it ends (a read that ignores the cancellation keeps
+        // its slot until then), or here when the call gives up before the task started, in which case the task never
+        // runs. Whoever wins the claim does the release.
+        AtomicBoolean claimed = new AtomicBoolean();
+        Future<T> future;
+        try {
+            future = executor.submit(() -> {
+                if (!claimed.compareAndSet(false, true)) {
+                    throw new CancellationException("The call gave up before the read started");
+                }
+                try {
+                    return work.call();
+                } finally {
+                    permits.release();
+                }
+            });
+        } catch (RejectedExecutionException e) {
+            releaseUnlessClaimed(claimed);
+            throw new SpreadsheetOperationException("The spreadsheet service is closed", e);
+        } catch (RuntimeException | Error e) {
+            // for example "unable to create native thread": the permit must not leak, and the failure is rethrown
+            // unchanged (an Error is never wrapped)
+            releaseUnlessClaimed(claimed);
+            throw e;
+        }
+        try {
+            long remaining = Math.max(1, budget - (System.nanoTime() - start));
+            return future.get(remaining, TimeUnit.NANOSECONDS);
+        } catch (TimeoutException e) {
+            giveUp(future, claimed, "timeout of " + timeout + " ms");
+            throw new SpreadsheetOperationException(
+                    ("The read of 'document' took longer than the parse timeout of %d ms, waiting for a slot"
+                                    + " included (parse-timeout)")
+                            .formatted(timeout));
+        } catch (InterruptedException e) {
+            giveUp(future, claimed, "interrupt of the calling thread");
+            Thread.currentThread().interrupt();
+            throw new SpreadsheetOperationException("The read was interrupted", e);
+        } catch (ExecutionException e) {
+            throw failed(e.getCause(), closed);
+        }
+    }
+
+    private void releaseUnlessClaimed(AtomicBoolean claimed) {
+        if (claimed.compareAndSet(false, true)) {
+            permits.release();
+        }
+    }
+
+    /**
+     * Cancels the task and, when it never started, gives its permit back. When the read had already started, it
+     * keeps its slot until it ends, which is logged, so that slot exhaustion can be diagnosed.
+     */
+    void giveUp(Future<?> future, AtomicBoolean claimed, String reason) {
+        boolean running = future.cancel(true);
+        if (claimed.compareAndSet(false, true)) {
+            permits.release();
+        } else if (running) {
+            // the claim was lost and the task was not done yet: it really keeps running and holds its slot
+            if (closed) {
+                // close() inflated the permit count to wake the waiters: it says nothing about the slots
+                LOG.warn(
+                        "A read was given up ({}) after it had started and keeps its parse slot until it ends;"
+                                + " the service is closing",
+                        reason);
+            } else {
+                LOG.warn(
+                        "A read was given up ({}) after it had started and keeps its parse slot until it ends;"
+                                + " {} of {} parse slots are free (max-concurrent-parses)",
+                        reason,
+                        permits.availablePermits(),
+                        settings.maxConcurrentParses());
+            }
+        }
+    }
+
+    /**
+     * The exception for a task that failed. A {@code StackOverflowError} or an {@code OutOfMemoryError} is what a
+     * hostile workbook does to a parser: the parse thread has unwound and released what it held, so it fails this call
+     * like any other limit, with the error as the cause (class name and frames only). Any other {@link Error} says the
+     * JVM or the installation is unsound and is rethrown as it is.
+     *
+     * <p>A {@link RuntimeException} is returned as it is, not wrapped: the codecs fail with a
+     * {@link SpreadsheetOperationException} whose message names row and column and that callers (and the stored
+     * incident) rely on, and any other runtime exception of a read propagated unwrapped before the reads ran on parse
+     * threads, so its type is kept for callers that catch it. A read that was cancelled because the service was
+     * closed says so instead of naming the parse timeout.
+     */
+    static RuntimeException failed(Throwable cause, boolean serviceClosed) {
+        if (cause instanceof Cancellation.Cancelled && serviceClosed) {
+            return new SpreadsheetOperationException("The read was cancelled (the service was closed)", cause);
+        }
+        if (cause instanceof RuntimeException runtime) {
+            return runtime;
+        }
+        if (cause instanceof StackOverflowError) {
+            return new SpreadsheetOperationException(
+                    "The document is nested too deeply to be read (the read ran out of stack)",
+                    new SpreadsheetOperationException.LibraryFailure(cause));
+        }
+        if (cause instanceof OutOfMemoryError) {
+            return new SpreadsheetOperationException(
+                    "The document needs more memory than the JVM has (the read ran out of heap): lower"
+                            + " max-uncompressed-size, max-cells or max-concurrent-parses",
+                    new SpreadsheetOperationException.LibraryFailure(cause));
+        }
+        if (cause instanceof Error error) {
+            throw error;
+        }
+        return SpreadsheetOperationException.libraryFailure("The read failed", cause);
     }
 
     private ReadResult assemble(List<RawRow> raw, ReadRequest request, Optional<String> sheet) {
@@ -271,6 +483,7 @@ public final class SpreadsheetService {
                 new CellConverter(dateFormat(request.dateFormat(), request.locale()), request.decimalSeparator());
         List<Map<String, Object>> rows = new ArrayList<>(raw.size() - first);
         for (RawRow row : raw.subList(first, raw.size())) {
+            Cancellation.check(Cancellation.ASSEMBLE_ROWS);
             Map<String, Object> map = new LinkedHashMap<>();
             List<Object> cells = row.cells();
             for (int c = 0; c < source.size(); c++) {
@@ -390,9 +603,12 @@ public final class SpreadsheetService {
      * Writes a document.
      *
      * @throws SpreadsheetOperationException for a row that is not a map, a value of an unsupported type, a key list
-     *     that does not match, an unencodable character or an exceeded limit
+     *     that does not match, an unencodable character, an exceeded limit or a closed service
      */
     public Document write(WriteRequest request) {
+        if (closed) {
+            throw new SpreadsheetOperationException("The spreadsheet service is closed");
+        }
         Collection<? extends Map<?, ?>> rows = Objects.requireNonNull(request.rows(), "rows");
         if (rows.size() > settings.maxRows()) {
             throw new SpreadsheetOperationException(

@@ -35,6 +35,8 @@ class PluginConfigurationTest {
             p -> p.setMaxXmlDepth(8),
             p -> p.setMaxXmlElements(1),
             p -> p.setMaxLines(1),
+            p -> p.setParseTimeoutMillis(1),
+            p -> p.setMaxConcurrentParses(1),
             p -> p.setRegisterDelegateBean(false));
 
     @Test
@@ -82,7 +84,11 @@ class PluginConfigurationTest {
                 p -> p.setMaxXmlDepth(3),
                 p -> p.setMaxXmlDepth(1001),
                 p -> p.setMaxXmlElements(0),
-                p -> p.setMaxLines(0))) {
+                p -> p.setMaxLines(0),
+                p -> p.setParseTimeoutMillis(0),
+                p -> p.setParseTimeoutMillis(-1),
+                p -> p.setMaxConcurrentParses(0),
+                p -> p.setMaxConcurrentParses(-1))) {
             EInvoiceConnectorPlugin plugin = new EInvoiceConnectorPlugin();
             invalid.accept(plugin);
             assertThatThrownBy(plugin::getService).isInstanceOf(IllegalArgumentException.class);
@@ -104,11 +110,53 @@ class PluginConfigurationTest {
         plugin.setMaxXmlDepth(9);
         plugin.setMaxXmlElements(77);
         plugin.setMaxLines(5);
+        plugin.setParseTimeoutMillis(5000);
+        plugin.setMaxConcurrentParses(7);
 
         Settings settings = plugin.getService().settings();
         assertThat(settings.maxDocumentBytes()).isEqualTo(1000);
         assertThat(settings.maxXmlDepth()).isEqualTo(9);
         assertThat(settings.maxXmlElements()).isEqualTo(77);
         assertThat(settings.maxLines()).isEqualTo(5);
+        assertThat(settings.parseTimeoutMillis()).isEqualTo(5000);
+        assertThat(settings.maxConcurrentParses()).isEqualTo(7);
+        plugin.close();
+    }
+
+    @Test
+    void theParseBoundsDefaultToThirtySecondsAndFourParses() {
+        EInvoiceConnectorPlugin plugin = new EInvoiceConnectorPlugin();
+        assertThat(plugin.getService().settings().parseTimeoutMillis()).isEqualTo(30_000);
+        assertThat(plugin.getService().settings().maxConcurrentParses()).isEqualTo(4);
+        plugin.close();
+    }
+
+    @Test
+    void aParseTimeoutOrCapBelowOneNamesTheSettingWhenTheServiceIsCreated() {
+        String[] names = {"parseTimeoutMillis", "parseTimeoutMillis", "maxConcurrentParses", "maxConcurrentParses"};
+        List<Consumer<EInvoiceConnectorPlugin>> invalid = List.of(
+                p -> p.setParseTimeoutMillis(0),
+                p -> p.setParseTimeoutMillis(-1),
+                p -> p.setMaxConcurrentParses(0),
+                p -> p.setMaxConcurrentParses(-1));
+        for (int i = 0; i < invalid.size(); i++) {
+            EInvoiceConnectorPlugin plugin = new EInvoiceConnectorPlugin();
+            invalid.get(i).accept(plugin);
+            assertThatThrownBy(plugin::getService)
+                    .as("invalid setting #%d", i)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining(names[i] + " must be positive");
+        }
+    }
+
+    @Test
+    void closeIsIdempotentSafeBeforeTheServiceExistsAndStopsLaterParses() {
+        new EInvoiceConnectorPlugin().close();
+        EInvoiceConnectorPlugin plugin = new EInvoiceConnectorPlugin();
+        var service = plugin.getService();
+        plugin.close();
+        plugin.close();
+        byte[] xml = Samples.fixture("xrechnung-ubl.xml");
+        assertThatThrownBy(() -> service.parse(xml)).hasMessage("The E-Invoice service is closed");
     }
 }

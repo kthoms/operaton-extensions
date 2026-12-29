@@ -31,6 +31,11 @@ clients/bash/.bats/
 clients/ruby/pkg/
 clients/ruby/vendor/
 clients/ruby/.bundle/
+clients/php/vendor/
+clients/php/example/vendor/
+clients/php/artifacts/
+clients/php/.phpunit.cache/
+clients/php/.php-cs-fixer.cache
 # Local env
 .env
 .env.local

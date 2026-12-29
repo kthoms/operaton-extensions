@@ -15,6 +15,7 @@
 #   dotnet  dotnet restore         dotnet format --verify + build -warnaserror  dotnet test (not Integration)  dotnet test (Integration)  dotnet pack
 #   bash    check tools + bats 1.11.1      shellcheck -x (library, tests, example)  bats tests/unit (+ bash 4.3 container)  bats tests/integration  (nothing)
 #   ruby    bundle install         rubocop                             rake test:unit (+ ruby 3.2 container)  rake test:integration  gem build
+#   composer php/ext check + composer install  composer lint (validate --strict, php-cs-fixer, phpstan)  composer test:unit (+ php 8.2 container)  composer test:integration  composer archive
 #
 # The lint stage of a REST API client (an openapi/ folder) first checks that its committed code is
 # what OpenAPI Generator produces (tools/rest-client/generate.sh --check; needs Java 11+).
@@ -40,6 +41,8 @@ cd "$EXT"
 BASH_FLOOR_IMAGE='bash:4.3@sha256:615f6dc422af8140102d4edda74ecc368b0bbde800abd83acbbc20d18f650205'
 # ruby client: the oldest supported Ruby (gem floor 3.2), pinned by digest
 RUBY_FLOOR_IMAGE='ruby:3.2-slim@sha256:84184c9e2c368885a1d0c93ad1953c33d81081058d274b87b4aa6f3e209e5d16'
+# php client: the oldest supported PHP (composer.json floor 8.2), pinned by digest
+PHP_FLOOR_IMAGE='php:8.2-cli@sha256:c920cf7866c427c21c203fb0e7b1b7996554761bd1c34e5ea646054723df2abb'
 
 case "$BUILD:$STAGE" in
   npm:install) run npm ci ;;
@@ -152,6 +155,34 @@ case "$BUILD:$STAGE" in
   ruby:package)
     mkdir -p pkg
     run gem build operaton-external-task-client.gemspec --output pkg/operaton-external-task-client.gem ;;
+  # composer: PHP 8.2+ (ext-curl, ext-json, ext-mbstring; ext-pcntl and ext-posix for the signal tests) and Composer come
+  # from the runner (preinstalled on ubuntu-latest); the scripts are those of composer.json. The install stage
+  # checks every extension the client needs and fails naming the first one that is missing
+  composer:install)
+    for tool in php composer; do
+      command -v "$tool" >/dev/null 2>&1 || die "$EXT: '$tool' is not on PATH (php client: PHP 8.2+ and Composer 2 are required)"
+    done
+    php -r 'exit(PHP_VERSION_ID >= 80200 ? 0 : 1);' || die "$EXT: PHP $(php -r 'echo PHP_VERSION;') is too old, the client needs PHP 8.2+"
+    php_modules="$(php -m)"
+    required_extensions="$(grep -oE '"ext-[a-z0-9_]+"' composer.json | tr -d '"' | sed 's/^ext-//') pcntl posix"
+    for ext in $required_extensions; do
+      printf '%s\n' "$php_modules" | grep -qix "$ext" || die "$EXT: the PHP extension '$ext' is not loaded (php -m); the php client needs $required_extensions"
+    done
+    run composer install --no-interaction --prefer-dist ;;
+  composer:lint) run composer lint ;;
+  # unit tests on the runner's PHP, then on the oldest supported PHP (8.2, the floor composer.json declares) in the
+  # pinned official container, so that the declared floor is verified, not assumed. The container builds ext-pcntl,
+  # reuses the vendor/ directory of the install stage (resolved for platform php 8.2.0) and must leave the mounted
+  # tree unchanged (no result or cache files)
+  composer:unit)
+    run composer test:unit
+    command -v docker >/dev/null 2>&1 || die "$EXT: docker is needed to verify the unit tests on PHP 8.2"
+    run docker run --rm -v "$PWD:/code" -w /code "$PHP_FLOOR_IMAGE" \
+      bash -c 'docker-php-ext-install -j"$(nproc)" pcntl >/dev/null && php --version | head -n 1 && vendor/bin/phpunit --testsuite unit --do-not-cache-result --cache-directory /tmp/phpunit-cache' ;;
+  composer:integration) run composer test:integration ;;
+  composer:package)
+    run composer validate --strict
+    run composer archive --format=zip --dir=artifacts ;;
 
   *) die "$EXT: no stage '$STAGE' for build '$BUILD'" ;;
 esac

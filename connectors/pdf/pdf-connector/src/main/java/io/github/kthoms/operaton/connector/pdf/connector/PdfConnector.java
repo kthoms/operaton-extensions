@@ -22,8 +22,8 @@ import org.operaton.connect.spi.ConnectorRequestInterceptor;
 
 /**
  * The {@code pdf} connector. Registered through {@code META-INF/services} (see {@link PdfConnectorProvider}); the
- * engine's connect plugin creates one shared instance, so this class is thread-safe. It uses the default
- * {@link PdfService} (A4, built-in fonts, no named templates) until the {@code PdfConnectorPlugin} or the Spring Boot
+ * engine's connect plugin creates one shared instance, so this class is thread-safe. It uses a default
+ * {@link PdfService} (A4, built-in fonts, no named templates, created on first use) until the {@code PdfConnectorPlugin} or the Spring Boot
  * starter sets the configured one with {@link #setService(PdfService)}.
  */
 public class PdfConnector extends AbstractConnector<PdfRequest, PdfResponse> {
@@ -31,15 +31,48 @@ public class PdfConnector extends AbstractConnector<PdfRequest, PdfResponse> {
     /** The connector id used in BPMN: {@code <operaton:connectorId>pdf</operaton:connectorId>}. */
     public static final String ID = "pdf";
 
-    private volatile PdfService service = PdfService.withDefaults();
+    /** The configured service, or {@code null} until one is set (then the defaults are used). */
+    private volatile PdfService service;
+
+    /** The service created for the defaults; closed when a configured one replaces it. */
+    private PdfService defaultService;
 
     public PdfConnector() {
         super(ID);
     }
 
-    /** Sets the service the connector uses. */
+    /**
+     * Sets the service the connector uses. The connector keeps it, also after the plugin closed it: later calls then
+     * fail with "The PDF service is closed" instead of running under other limits.
+     */
     public void setService(PdfService service) {
         this.service = Objects.requireNonNull(service, "service");
+        closeDefaultService();
+    }
+
+    private PdfService service() {
+        PdfService configured = service;
+        if (configured != null) {
+            return configured;
+        }
+        synchronized (this) {
+            if (defaultService == null) {
+                defaultService = PdfService.withDefaults();
+            }
+            return defaultService;
+        }
+    }
+
+    /** The default service if one was created and not replaced yet; for tests. */
+    synchronized PdfService defaultService() {
+        return defaultService;
+    }
+
+    private synchronized void closeDefaultService() {
+        if (defaultService != null) {
+            defaultService.close();
+            defaultService = null;
+        }
     }
 
     @Override
@@ -50,7 +83,7 @@ public class PdfConnector extends AbstractConnector<PdfRequest, PdfResponse> {
     @Override
     public PdfResponse execute(PdfRequest request) {
         Map<String, Object> parameters = new HashMap<>(request.getRequestParameters());
-        Invocation invocation = new Invocation(service, parameters, request, requestInterceptors);
+        Invocation invocation = new Invocation(service(), parameters, request, requestInterceptors);
         try {
             @SuppressWarnings("unchecked")
             Map<String, Object> outputs = (Map<String, Object>) invocation.proceed();

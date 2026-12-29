@@ -7,13 +7,13 @@
 # Usage: release-info.sh <command> [args]
 #
 #   version <ext>                       version held by the extension's build file
-#                                       (pom.xml, package.json, pyproject.toml, Cargo.toml, Directory.Build.props, operaton-etc.sh, version.rb; empty for go)
+#                                       (pom.xml, package.json, pyproject.toml, Cargo.toml, Directory.Build.props, operaton-etc.sh, src/Version.php, version.rb; empty for go)
 #   release-version <version> [<build>] drop the development suffix: 1.3.0-SNAPSHOT -> 1.3.0, 1.3.0.dev0 -> 1.3.0,
 #                                       and, for build ruby only, 1.3.0.pre -> 1.3.0 (any other build refuses .pre)
 #   next-patch <version>                1.3.0 -> 1.3.1
 #   next-minor <version>                1.3.2 -> 1.4.0
 #   dev-version <ext> <version>         development form for the extension's build:
-#                                       maven/npm/cargo/dotnet/bash 1.4.0-SNAPSHOT, python 1.4.0.dev0, ruby 1.4.0.pre, go (none)
+#                                       maven/npm/cargo/dotnet/bash/composer 1.4.0-SNAPSHOT, python 1.4.0.dev0, ruby 1.4.0.pre, go (none)
 #   tag <ext> <version>                 connectors/kafka/v1.3.0
 #   line <ext> [<ref>]                  the patch line (major.minor) of <ext> at <ref> (default HEAD):
 #                                       that of the version in its build file; Go: that of its
@@ -51,7 +51,7 @@ set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 
 GO_INITIAL_VERSION="${GO_INITIAL_VERSION:-0.1.0}"
-VERSION_FILES_RE='(^|/)(pom\.xml|package\.json|package-lock\.json|pyproject\.toml|Cargo\.toml|Cargo\.lock|Directory\.Build\.props|operaton-etc\.sh)$|(^|/)clients/ruby/(lib/operaton/external_task_client/version\.rb|Gemfile\.lock|example/Gemfile\.lock)$'
+VERSION_FILES_RE='(^|/)(pom\.xml|package\.json|package-lock\.json|pyproject\.toml|Cargo\.toml|Cargo\.lock|Directory\.Build\.props|operaton-etc\.sh|clients/php/src/Version\.php)$|(^|/)clients/ruby/(lib/operaton/external_task_client/version\.rb|Gemfile\.lock|example/Gemfile\.lock)$'
 
 # release_version <version> [<build>]: the .pre suffix is the development form of the ruby build only
 release_version() {
@@ -80,7 +80,7 @@ dev_version() {
   build="$(manifest_get "$ext" buildSystem)" || die "$ext: extension.yml has no 'buildSystem'"
   v="$(release_version "$2" "$build")"
   case "$build" in
-    maven | npm | cargo | dotnet | bash) echo "$v-SNAPSHOT" ;;
+    maven | npm | cargo | dotnet | bash | composer) echo "$v-SNAPSHOT" ;;
     python) echo "$v.dev0" ;;
     ruby) echo "$v.pre" ;;
     go) echo "" ;;
@@ -207,7 +207,7 @@ extensions_to_release() {
 # release). A release whose update of `release` failed or has not run leaves the extension as it
 # was before (for example carried from main at the pre-release version), and a patch "of <tag>"
 # built from that state would release other code than the tag's line. The check:
-#   maven, npm, cargo, dotnet, bash, ruby, python: the build file holds the next patch development version of <tag>
+#   maven, npm, cargo, dotnet, bash, composer, ruby, python: the build file holds the next patch development version of <tag>
 #     (connectors/s3/v0.1.0 -> 0.1.1-SNAPSHOT, python 0.1.1.dev0, ruby 0.1.1.pre);
 #   go (no version file): its CHANGELOG.md is the one of <tag> (sync takes the folder from the
 #     tag, bump takes the changelog from it, and every release commit adds a section to it).

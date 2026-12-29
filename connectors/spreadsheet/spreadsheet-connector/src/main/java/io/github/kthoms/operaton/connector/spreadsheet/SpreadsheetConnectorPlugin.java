@@ -35,9 +35,11 @@ import org.slf4j.LoggerFactory;
  * configuration. The configuration is validated when the
  * service is first requested, which {@code preInit} does: an invalid limit stops the engine from starting. The
  * configuration is frozen from then on: a setter called after the service was created throws an
- * {@link IllegalStateException}. Thread-safe after configuration.
+ * {@link IllegalStateException}. The service owns parse threads: {@link #close()} stops them (the Spring Boot starter
+ * calls it when the context closes; a plain engine may call it after the engine is closed, and the threads are
+ * daemon threads that end when idle). Thread-safe after configuration.
  */
-public class SpreadsheetConnectorPlugin extends AbstractProcessEnginePlugin {
+public class SpreadsheetConnectorPlugin extends AbstractProcessEnginePlugin implements AutoCloseable {
 
     /** Name of the delegate bean for {@code operaton:delegateExpression}. */
     public static final String DELEGATE_BEAN = "spreadsheet";
@@ -51,6 +53,8 @@ public class SpreadsheetConnectorPlugin extends AbstractProcessEnginePlugin {
     private long maxUncompressedBytes = Settings.DEFAULT_MAX_UNCOMPRESSED_BYTES;
     private int maxZipEntries = Settings.DEFAULT_MAX_ZIP_ENTRIES;
     private long maxCells = Settings.DEFAULT_MAX_CELLS;
+    private long parseTimeoutMillis = Settings.DEFAULT_PARSE_TIMEOUT_MILLIS;
+    private int maxConcurrentParses = Settings.DEFAULT_MAX_CONCURRENT_PARSES;
     private boolean registerDelegateBean = true;
 
     private SpreadsheetService service;
@@ -99,6 +103,21 @@ public class SpreadsheetConnectorPlugin extends AbstractProcessEnginePlugin {
     }
 
     /**
+     * The longest a read may take in milliseconds, waiting for a free parse slot included; longer fails the call and
+     * cancels the read. Default 30000, minimum 1.
+     */
+    public synchronized void setParseTimeoutMillis(long parseTimeoutMillis) {
+        checkNotFrozen();
+        this.parseTimeoutMillis = parseTimeoutMillis;
+    }
+
+    /** The largest number of reads that run at the same time in this engine; default 4, minimum 1. */
+    public synchronized void setMaxConcurrentParses(int maxConcurrentParses) {
+        checkNotFrozen();
+        this.maxConcurrentParses = maxConcurrentParses;
+    }
+
+    /**
      * Whether {@code preInit} exposes the delegate as the expression bean {@value #DELEGATE_BEAN} through
      * {@code ProcessEngineConfigurationImpl#getBeans()} (default). Set to {@code false} where expressions resolve
      * beans from a container (Spring).
@@ -123,7 +142,9 @@ public class SpreadsheetConnectorPlugin extends AbstractProcessEnginePlugin {
                     maxCellLength,
                     maxUncompressedBytes,
                     maxZipEntries,
-                    maxCells));
+                    maxCells,
+                    parseTimeoutMillis,
+                    maxConcurrentParses));
         }
         return service;
     }
@@ -163,6 +184,14 @@ public class SpreadsheetConnectorPlugin extends AbstractProcessEnginePlugin {
             LOG.info(
                     "Operaton Connect is not on the class path: the {} connector is not available",
                     SpreadsheetConnector.ID);
+        }
+    }
+
+    /** Stops the parse threads of the service; idempotent. */
+    @Override
+    public synchronized void close() {
+        if (service != null) {
+            service.close();
         }
     }
 

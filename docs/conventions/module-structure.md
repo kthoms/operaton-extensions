@@ -35,7 +35,7 @@ attribution.
 
 ## Clients
 
-A client lives in `clients/<language>/` (`js`, `python`, `go`, `rust`, `dotnet`, `bash`, `ruby`), is not part of the Maven
+A client lives in `clients/<language>/` (`js`, `python`, `go`, `rust`, `dotnet`, `bash`, `php`, `ruby`), is not part of the Maven
 reactor, and has the manifest `kind: client-sdk`. Its native project and package names:
 
 | Language | Project | Published as |
@@ -47,6 +47,7 @@ reactor, and has the manifest `kind: client-sdk`. Its native project and package
 | `dotnet` | `Kthoms.Operaton.ExternalTaskClient.sln`, C# | NuGet `Kthoms.Operaton.ExternalTaskClient` (namespace `Kthoms.Operaton.ExternalTaskClient`) |
 | `bash` | `operaton-etc.sh` (a sourced library), Bash | no registry: the file `operaton-etc.sh` of the tag `clients/bash/v<version>` |
 | `ruby` | `operaton-external-task-client.gemspec`, `Gemfile`, `Rakefile`, Ruby | RubyGems `operaton-external-task-client` (module `Operaton::ExternalTaskClient`) |
+| `php` | `composer.json`, PHP (PSR-4 namespace `Kthoms\Operaton\ExternalTaskClient`) | Packagist `kthoms/operaton-external-task-client` |
 
 The clients of the whole REST API, generated from Operaton's OpenAPI document, live in `clients/<language>-rest/`:
 

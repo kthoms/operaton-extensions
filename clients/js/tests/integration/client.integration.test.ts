@@ -285,13 +285,15 @@ describe("against a real engine", () => {
         input: {
           type: "File",
           value: Buffer.from("hello engine").toString("base64"),
-          valueInfo: { filename: "in.txt", mimetype: "text/plain" },
+          valueInfo: { filename: "in.txt", mimeType: "text/plain" },
         },
       },
     });
     await waitForState(instanceId, "COMPLETED");
     const vars = await historyVariables(instanceId);
     expect(vars.output.type).toBe("File");
+    expect(vars.output.valueInfo).toMatchObject({ filename: "out.txt", mimeType: "text/plain" });
+    expect(vars.input.valueInfo).toMatchObject({ filename: "in.txt", mimeType: "text/plain" });
     const [row] = await rest<{ id: string }[]>(
       "GET",
       `/history/variable-instance?variableName=output&processInstanceId=${instanceId}`,

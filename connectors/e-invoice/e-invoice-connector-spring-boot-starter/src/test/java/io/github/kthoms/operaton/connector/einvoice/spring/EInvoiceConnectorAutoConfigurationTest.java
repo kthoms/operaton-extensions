@@ -8,6 +8,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.kthoms.operaton.connector.einvoice.EInvoiceConnectorPlugin;
 import io.github.kthoms.operaton.connector.einvoice.connector.EInvoiceDelegate;
+import io.github.kthoms.operaton.connector.einvoice.invoice.EInvoiceOperationException;
 import io.github.kthoms.operaton.connector.einvoice.invoice.EInvoiceService;
 import io.github.kthoms.operaton.connector.einvoice.invoice.Profile;
 import io.github.kthoms.operaton.connector.einvoice.invoice.Settings;
@@ -60,16 +61,20 @@ class EInvoiceConnectorAutoConfigurationTest {
                         PREFIX + "max-document-size=2MB",
                         PREFIX + "max-xml-depth=12",
                         PREFIX + "max-xml-elements=345",
-                        PREFIX + "max-lines=67")
+                        PREFIX + "max-lines=67",
+                        PREFIX + "parse-timeout=7s",
+                        PREFIX + "max-concurrent-parses=3")
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(context.getBean(EInvoiceService.class).settings())
-                            .isEqualTo(new Settings(2L * 1024 * 1024, 12, 345, 67));
+                            .isEqualTo(new Settings(2L * 1024 * 1024, 12, 345, 67, 7000, 3));
                     EInvoiceConnectorProperties properties = context.getBean(EInvoiceConnectorProperties.class);
                     assertThat(properties.getMaxDocumentSize()).isEqualTo(DataSize.ofMegabytes(2));
                     assertThat(properties.getMaxXmlDepth()).isEqualTo(12);
                     assertThat(properties.getMaxXmlElements()).isEqualTo(345);
                     assertThat(properties.getMaxLines()).isEqualTo(67);
+                    assertThat(properties.getParseTimeout()).isEqualTo(java.time.Duration.ofSeconds(7));
+                    assertThat(properties.getMaxConcurrentParses()).isEqualTo(3);
                 });
     }
 
@@ -79,6 +84,83 @@ class EInvoiceConnectorAutoConfigurationTest {
                 .run(context -> assertThat(context).hasFailed().getFailure().hasStackTraceContaining("maxLines"));
         runner.withPropertyValues(PREFIX + "max-xml-depth=2")
                 .run(context -> assertThat(context).hasFailed().getFailure().hasStackTraceContaining("maxXmlDepth"));
+    }
+
+    @Test
+    void aParseTimeoutOrCapBelowOneStopsTheStartupAndNamesTheLimit() {
+        String[][] invalid = {
+            {"parse-timeout=0s", "parse-timeout must be at least 1 ms"},
+            {"parse-timeout=-1s", "parse-timeout must be at least 1 ms"},
+            {"max-concurrent-parses=0", "max-concurrent-parses must be at least 1"},
+            {"max-concurrent-parses=-1", "max-concurrent-parses must be at least 1"}
+        };
+        for (String[] property : invalid) {
+            runner.withPropertyValues(PREFIX + property[0])
+                    .run(context -> assertThat(context)
+                            .as(property[0])
+                            .hasFailed()
+                            .getFailure()
+                            .hasStackTraceContaining(property[1]));
+        }
+    }
+
+    @Test
+    void aParseTimeoutBelowOneMillisecondOrMissingFailsNamingTheProperty() {
+        EInvoiceConnectorProperties properties = new EInvoiceConnectorProperties();
+        properties.setParseTimeout(java.time.Duration.ofNanos(500_000));
+        org.assertj.core.api.Assertions.assertThatThrownBy(properties::toPlugin)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageStartingWith("parse-timeout must be at least 1 ms");
+        properties.setParseTimeout(java.time.Duration.ofSeconds(Long.MIN_VALUE / 2));
+        org.assertj.core.api.Assertions.assertThatThrownBy(properties::toPlugin)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageStartingWith("parse-timeout must be at least 1 ms, got ");
+        properties.setParseTimeout(null);
+        org.assertj.core.api.Assertions.assertThatThrownBy(properties::toPlugin)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("parse-timeout must be set");
+    }
+
+    @Test
+    void aHugeParseTimeoutSaturatesInsteadOfOverflowing() {
+        EInvoiceConnectorProperties properties = new EInvoiceConnectorProperties();
+        properties.setParseTimeout(java.time.Duration.ofSeconds(Long.MAX_VALUE));
+        EInvoiceConnectorPlugin plugin = properties.toPlugin();
+        assertThat(plugin.getService().settings().parseTimeoutMillis()).isEqualTo(Long.MAX_VALUE);
+        plugin.close();
+    }
+
+    @Test
+    void closingTheContextClosesThePluginAndItsServiceAndASecondCloseIsHarmless() {
+        runner.run(context -> {
+            EInvoiceConnectorPlugin plugin = context.getBean(EInvoiceConnectorPlugin.class);
+            EInvoiceService service = plugin.getService();
+            byte[] xml = {'<', 'a', '/', '>'};
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.parse(xml))
+                    .hasMessageNotContaining("service is closed");
+            context.close();
+            // the first close closed the service
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.parse(xml))
+                    .isInstanceOf(EInvoiceOperationException.class)
+                    .hasMessage("The E-Invoice service is closed");
+            plugin.close();
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.parse(xml))
+                    .hasMessage("The E-Invoice service is closed");
+        });
+    }
+
+    @Test
+    void theServiceBeanHasNoDestroyMethodBecauseThePluginOwnsAndClosesIt() {
+        runner.run(context -> {
+            assertThat(context.getBeanFactory()
+                            .getBeanDefinition("einvoiceService")
+                            .getDestroyMethodName())
+                    .isEmpty();
+            // the plugin bean keeps the inferred close(), which closes the service when the context closes
+            EInvoiceService service = context.getBean(EInvoiceService.class);
+            assertThat(service)
+                    .isSameAs(context.getBean(EInvoiceConnectorPlugin.class).getService());
+        });
     }
 
     @Test

@@ -5,10 +5,12 @@
 package io.github.kthoms.operaton.connector.pdf.spring;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.kthoms.operaton.connector.pdf.PdfConnectorPlugin;
 import io.github.kthoms.operaton.connector.pdf.connector.PdfDelegate;
 import io.github.kthoms.operaton.connector.pdf.document.PageSize;
+import io.github.kthoms.operaton.connector.pdf.document.PdfOperationException;
 import io.github.kthoms.operaton.connector.pdf.document.PdfService;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -35,6 +37,8 @@ class PdfConnectorAutoConfigurationTest {
             assertThat(settings.maxMergeBytes()).isEqualTo(100L * 1024 * 1024);
             assertThat(settings.maxTextLength()).isEqualTo(10_000_000);
             assertThat(settings.maxHtmlLength()).isEqualTo(5_000_000);
+            assertThat(settings.parseTimeoutMillis()).isEqualTo(30_000);
+            assertThat(settings.maxConcurrentParses()).isEqualTo(4);
         });
     }
 
@@ -50,7 +54,9 @@ class PdfConnectorAutoConfigurationTest {
                         "operaton.extensions.connector.pdf.max-merge-documents=7",
                         "operaton.extensions.connector.pdf.max-merge-size=3MB",
                         "operaton.extensions.connector.pdf.max-text-length=1234",
-                        "operaton.extensions.connector.pdf.max-html-length=4321")
+                        "operaton.extensions.connector.pdf.max-html-length=4321",
+                        "operaton.extensions.connector.pdf.parse-timeout=7s",
+                        "operaton.extensions.connector.pdf.max-concurrent-parses=3")
                 .run(context -> {
                     PdfService service = context.getBean(PdfService.class);
                     assertThat(service.templates().names()).containsExactly("invoice");
@@ -63,6 +69,8 @@ class PdfConnectorAutoConfigurationTest {
                     assertThat(service.settings().maxMergeBytes()).isEqualTo(3L * 1024 * 1024);
                     assertThat(service.settings().maxTextLength()).isEqualTo(1234);
                     assertThat(service.settings().maxHtmlLength()).isEqualTo(4321);
+                    assertThat(service.settings().parseTimeoutMillis()).isEqualTo(7000);
+                    assertThat(service.settings().maxConcurrentParses()).isEqualTo(3);
                 });
     }
 
@@ -123,6 +131,89 @@ class PdfConnectorAutoConfigurationTest {
             runner.withPropertyValues("operaton.extensions.connector.pdf." + property)
                     .run(context -> assertThat(context).as(property).hasFailed());
         }
+    }
+
+    @Test
+    void aParseTimeoutOrCapBelowOneStopsTheStartupAndNamesTheLimit() {
+        String[][] invalid = {
+            {"parse-timeout=0s", "parse-timeout must be at least 1 ms"},
+            {"parse-timeout=-1s", "parse-timeout must be at least 1 ms"},
+            {"parse-timeout=500us", "parse-timeout must be at least 1 ms"},
+            {"max-concurrent-parses=0", "max-concurrent-parses must be at least 1"},
+            {"max-concurrent-parses=-1", "max-concurrent-parses must be at least 1"}
+        };
+        for (String[] property : invalid) {
+            runner.withPropertyValues("operaton.extensions.connector.pdf." + property[0])
+                    .run(context -> assertThat(context)
+                            .as(property[0])
+                            .hasFailed()
+                            .getFailure()
+                            .hasStackTraceContaining(property[1]));
+        }
+    }
+
+    @Test
+    void theParseTimeoutConversionFailsNamingThePropertyAndSaturatesWhenHuge() {
+        assertThatThrownBy(() -> PdfConnectorAutoConfiguration.parseTimeoutMillis(null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("parse-timeout must be set");
+        assertThatThrownBy(() -> PdfConnectorAutoConfiguration.parseTimeoutMillis(java.time.Duration.ofNanos(999_999)))
+                .hasMessageStartingWith("parse-timeout must be at least 1 ms");
+        for (java.time.Duration negative : new java.time.Duration[] {
+            java.time.Duration.ofSeconds(Long.MIN_VALUE / 2), java.time.Duration.ofSeconds(Long.MIN_VALUE)
+        }) {
+            assertThatThrownBy(() -> PdfConnectorAutoConfiguration.parseTimeoutMillis(negative))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("parse-timeout must be at least 1 ms, got " + negative);
+        }
+        assertThat(PdfConnectorAutoConfiguration.parseTimeoutMillis(java.time.Duration.ofMillis(1)))
+                .isEqualTo(1);
+        assertThat(PdfConnectorAutoConfiguration.parseTimeoutMillis(java.time.Duration.ofDays(1)))
+                .isEqualTo(86_400_000L);
+        assertThat(PdfConnectorAutoConfiguration.parseTimeoutMillis(java.time.Duration.ofSeconds(Long.MAX_VALUE)))
+                .isEqualTo(Long.MAX_VALUE);
+    }
+
+    @Test
+    void aHugeParseTimeoutDoesNotStopTheStartup() {
+        runner.withPropertyValues("operaton.extensions.connector.pdf.parse-timeout=9223372036854775807ms")
+                .run(context -> assertThat(context).hasNotFailed());
+    }
+
+    @Test
+    void closingTheContextClosesThePluginAndWithItTheService() {
+        runner.run(context -> {
+            PdfConnectorPlugin plugin = context.getBean(PdfConnectorPlugin.class);
+            PdfService service = plugin.getService();
+            byte[] document = service.generate("<p>x</p>", null, java.util.Map.of(), null, null, null, null)
+                    .bytes();
+            assertThat(service.extractText(document, null, null, null, false).text())
+                    .contains("x");
+            context.close();
+            assertThatThrownBy(() -> service.extractText(document, null, null, null, false))
+                    .isInstanceOf(PdfOperationException.class)
+                    .hasMessage("The PDF service is closed");
+            // a second close (the plugin is idempotent) must not fail
+            plugin.close();
+        });
+    }
+
+    @Test
+    void theServiceBeanHasNoDestroyMethodSoThePluginClosesItAfterTheEngine() {
+        runner.run(context -> {
+            assertThat(context.getBean(PdfService.class))
+                    .isSameAs(context.getBean(PdfConnectorPlugin.class).getService());
+            assertThat(context.getBeanFactory().getBeanDefinition("pdfService").getDestroyMethodName())
+                    .isEmpty();
+            // the context never closes the service on its own: it is still usable until the plugin is closed
+            PdfService service = context.getBean(PdfService.class);
+            ((org.springframework.beans.factory.support.DefaultSingletonBeanRegistry) context.getBeanFactory())
+                    .destroySingleton("pdfService");
+            byte[] document = service.generate("<p>y</p>", null, java.util.Map.of(), null, null, null, null)
+                    .bytes();
+            assertThat(service.extractText(document, null, null, null, false).text())
+                    .contains("y");
+        });
     }
 
     @Test

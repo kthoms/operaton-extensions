@@ -94,6 +94,7 @@ final class BoundedPdfParser extends PDFParser {
             }
         }
         for (Long number : numbers) {
+            EInvoiceService.checkInterrupted();
             objectStreams.computeIfAbsent(number, this::parseObjectStreamUnchecked);
         }
         verify();
@@ -110,6 +111,7 @@ final class BoundedPdfParser extends PDFParser {
     @Override
     protected synchronized COSBase parseObjectDynamically(COSObjectKey objKey, boolean requireExistingNotCompressedObj)
             throws IOException {
+        EInvoiceService.checkInterrupted();
         boolean outer = inObject;
         inObject = true;
         try {
