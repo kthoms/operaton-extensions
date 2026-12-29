@@ -7,6 +7,7 @@ package io.github.kthoms.operaton.connector.pdf.spring;
 import io.github.kthoms.operaton.connector.pdf.PdfConnectorPlugin;
 import io.github.kthoms.operaton.connector.pdf.connector.PdfDelegate;
 import io.github.kthoms.operaton.connector.pdf.document.PdfService;
+import java.time.Duration;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -39,8 +40,8 @@ public class PdfConnectorAutoConfiguration {
         plugin.setMaxMergeBytes(properties.getMaxMergeSize().toBytes());
         plugin.setMaxTextLength(properties.getMaxTextLength());
         plugin.setMaxHtmlLength(properties.getMaxHtmlLength());
-        plugin.setParseTimeoutMillis(properties.getParseTimeout().toMillis());
-        plugin.setMaxConcurrentParses(properties.getMaxConcurrentParses());
+        plugin.setParseTimeoutMillis(parseTimeoutMillis(properties.getParseTimeout()));
+        plugin.setMaxConcurrentParses(maxConcurrentParses(properties.getMaxConcurrentParses()));
         plugin.setStringVariableLimit(properties.getStringVariableLimit());
         PdfConnectorProperties.Fonts fonts = properties.getFonts();
         plugin.setFontRegular(fonts.getRegular());
@@ -51,6 +52,30 @@ public class PdfConnectorAutoConfiguration {
         // Spring resolves ${pdf} from the context
         plugin.setRegisterDelegateBean(false);
         return plugin;
+    }
+
+    /** The parse timeout in milliseconds; fails naming the property, saturates at {@code Long.MAX_VALUE}. */
+    static long parseTimeoutMillis(Duration timeout) {
+        if (timeout == null) {
+            throw new IllegalArgumentException("parse-timeout must be set");
+        }
+        long millis;
+        try {
+            millis = timeout.toMillis();
+        } catch (ArithmeticException e) {
+            return Long.MAX_VALUE;
+        }
+        if (millis < 1) {
+            throw new IllegalArgumentException("parse-timeout must be at least 1 ms, got " + timeout);
+        }
+        return millis;
+    }
+
+    static int maxConcurrentParses(int maxConcurrentParses) {
+        if (maxConcurrentParses < 1) {
+            throw new IllegalArgumentException("max-concurrent-parses must be at least 1, got " + maxConcurrentParses);
+        }
+        return maxConcurrentParses;
     }
 
     @Bean(name = PdfConnectorPlugin.DELEGATE_BEAN)

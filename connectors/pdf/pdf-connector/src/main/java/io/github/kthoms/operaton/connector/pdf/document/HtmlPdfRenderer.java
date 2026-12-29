@@ -114,10 +114,11 @@ public final class HtmlPdfRenderer {
     }
 
     private static void validate(Document document) {
+        // html and body are not counted: depth 2 is the body, so a child of the body is level 1
         document.traverse((node, depth) -> {
-            if (depth > MAX_NESTING_DEPTH) {
+            if (node instanceof Element && depth - 2 > MAX_NESTING_DEPTH) {
                 throw new PdfOperationException(
-                        "The document nests elements deeper than the limit of %d levels (maximum nesting depth)"
+                        "The document nests elements deeper than the limit of %d levels (html and body not counted)"
                                 .formatted(MAX_NESTING_DEPTH));
             }
         });

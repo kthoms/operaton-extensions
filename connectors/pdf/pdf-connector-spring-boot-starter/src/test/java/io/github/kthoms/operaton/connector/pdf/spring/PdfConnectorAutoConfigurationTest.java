@@ -136,10 +136,11 @@ class PdfConnectorAutoConfigurationTest {
     @Test
     void aParseTimeoutOrCapBelowOneStopsTheStartupAndNamesTheLimit() {
         String[][] invalid = {
-            {"parse-timeout=0s", "parseTimeoutMillis must be positive"},
-            {"parse-timeout=-1s", "parseTimeoutMillis must be positive"},
-            {"max-concurrent-parses=0", "maxConcurrentParses must be positive"},
-            {"max-concurrent-parses=-1", "maxConcurrentParses must be positive"}
+            {"parse-timeout=0s", "parse-timeout must be at least 1 ms"},
+            {"parse-timeout=-1s", "parse-timeout must be at least 1 ms"},
+            {"parse-timeout=500us", "parse-timeout must be at least 1 ms"},
+            {"max-concurrent-parses=0", "max-concurrent-parses must be at least 1"},
+            {"max-concurrent-parses=-1", "max-concurrent-parses must be at least 1"}
         };
         for (String[] property : invalid) {
             runner.withPropertyValues("operaton.extensions.connector.pdf." + property[0])
@@ -149,6 +150,27 @@ class PdfConnectorAutoConfigurationTest {
                             .getFailure()
                             .hasStackTraceContaining(property[1]));
         }
+    }
+
+    @Test
+    void theParseTimeoutConversionFailsNamingThePropertyAndSaturatesWhenHuge() {
+        assertThatThrownBy(() -> PdfConnectorAutoConfiguration.parseTimeoutMillis(null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("parse-timeout must be set");
+        assertThatThrownBy(() -> PdfConnectorAutoConfiguration.parseTimeoutMillis(java.time.Duration.ofNanos(999_999)))
+                .hasMessageStartingWith("parse-timeout must be at least 1 ms");
+        assertThat(PdfConnectorAutoConfiguration.parseTimeoutMillis(java.time.Duration.ofMillis(1)))
+                .isEqualTo(1);
+        assertThat(PdfConnectorAutoConfiguration.parseTimeoutMillis(java.time.Duration.ofDays(1)))
+                .isEqualTo(86_400_000L);
+        assertThat(PdfConnectorAutoConfiguration.parseTimeoutMillis(java.time.Duration.ofSeconds(Long.MAX_VALUE)))
+                .isEqualTo(Long.MAX_VALUE);
+    }
+
+    @Test
+    void aHugeParseTimeoutDoesNotStopTheStartup() {
+        runner.withPropertyValues("operaton.extensions.connector.pdf.parse-timeout=9223372036854775807ms")
+                .run(context -> assertThat(context).hasNotFailed());
     }
 
     @Test

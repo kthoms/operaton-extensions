@@ -32,6 +32,9 @@ import org.junit.jupiter.api.Test;
  */
 class ParseBoundTest {
 
+    private static final String CANCELLED =
+            "The parse was cancelled (parse-timeout elapsed, the call was interrupted or the service was closed)";
+
     private static final PdfService GENERATOR = PdfService.withDefaults();
 
     private static byte[] pdf() {
@@ -141,8 +144,8 @@ class ParseBoundTest {
         try (PdfService service = service(100, 2, null, slowUntilInterrupted())) {
             assertThatThrownBy(() -> service.extractText(document, null, null, null, false))
                     .isInstanceOf(PdfOperationException.class)
-                    .hasMessage("The text extraction of 'document' took longer than the parse timeout of 100 ms"
-                            + " (parse-timeout)");
+                    .hasMessage("The text extraction of 'document' took longer than the parse timeout of 100 ms,"
+                            + " waiting for a slot included (parse-timeout)");
             // the interrupted parse stops at its first check and the slot comes back
             await(() -> service.availableParseSlots() == 2);
         }
@@ -154,8 +157,8 @@ class ParseBoundTest {
         try (PdfService service = service(100, 1, null, slowUntilInterrupted())) {
             assertThatThrownBy(() -> service.merge(List.of(document, document)))
                     .isInstanceOf(PdfOperationException.class)
-                    .hasMessage("The merge of 'documents' took longer than the parse timeout of 100 ms"
-                            + " (parse-timeout)");
+                    .hasMessage("The merge of 'documents' took longer than the parse timeout of 100 ms,"
+                            + " waiting for a slot included (parse-timeout)");
             await(() -> service.availableParseSlots() == 1);
         }
     }
@@ -168,12 +171,10 @@ class ParseBoundTest {
         try (PdfService service = service(30_000, 1, null, cancelled)) {
             assertThatThrownBy(() -> service.extractText(document, null, null, null, false))
                     .isInstanceOf(PdfOperationException.class)
-                    .hasMessage(
-                            "The parse was cancelled because the parse timeout of 30000 ms elapsed (parse-timeout)");
+                    .hasMessage(CANCELLED);
             assertThatThrownBy(() -> service.merge(List.of(document, document)))
                     .isInstanceOf(PdfOperationException.class)
-                    .hasMessage(
-                            "The parse was cancelled because the parse timeout of 30000 ms elapsed (parse-timeout)");
+                    .hasMessage(CANCELLED);
             await(() -> service.availableParseSlots() == 1);
         }
     }
@@ -185,7 +186,7 @@ class ParseBoundTest {
         try {
             assertThatThrownBy(service::checkInterrupted)
                     .isInstanceOf(PdfOperationException.class)
-                    .hasMessage("The parse was cancelled because the parse timeout of 1000 ms elapsed (parse-timeout)");
+                    .hasMessage(CANCELLED);
             service.close();
             assertThatThrownBy(service::checkInterrupted)
                     .isInstanceOf(PdfOperationException.class)
@@ -270,6 +271,7 @@ class ParseBoundTest {
     void theWaitForASlotAndTheParseShareOneDeadline() throws Exception {
         byte[] document = pdf();
         long timeout = 1_000;
+        long hold = timeout * 6 / 10;
         CountDownLatch started = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
         AtomicInteger calls = new AtomicInteger();
@@ -298,7 +300,7 @@ class ParseBoundTest {
             // the slot comes free after 60 % of the timeout
             Thread releaser = new Thread(() -> {
                 try {
-                    Thread.sleep(timeout * 6 / 10);
+                    Thread.sleep(hold);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 }
@@ -310,8 +312,8 @@ class ParseBoundTest {
                     .isInstanceOf(PdfOperationException.class)
                     .hasMessageContaining("(parse-timeout)");
             long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
-            // a clock that restarted after the slot wait would take about 1.6 times the timeout
-            assertThat(elapsedMillis).isLessThan(timeout * 3 / 2);
+            // one deadline fails at about T, a split clock (wait, then a fresh timeout) at about H + T
+            assertThat(elapsedMillis).isLessThan(timeout + hold / 2).isGreaterThanOrEqualTo(timeout - 50);
         } finally {
             release.countDown();
             caller.shutdownNow();
@@ -354,10 +356,10 @@ class ParseBoundTest {
         byte[] document = pdf();
         try (PdfService service = service(1_000, 2, broken, () -> {})) {
             for (int i = 0; i < 5; i++) {
+                // an Error from submit is rethrown unchanged, not wrapped
                 assertThatThrownBy(() -> service.extractText(document, null, null, null, false))
-                        .isInstanceOf(PdfOperationException.class)
-                        .hasMessage("The parse thread for the text extraction could not be started")
-                        .hasRootCauseInstanceOf(OutOfMemoryError.class);
+                        .isExactlyInstanceOf(OutOfMemoryError.class)
+                        .hasMessage("unable to create native thread");
             }
             assertThat(service.availableParseSlots()).isEqualTo(2);
         }
@@ -383,13 +385,13 @@ class ParseBoundTest {
             }
         };
         ExecutorService caller = Executors.newSingleThreadExecutor();
-        try (PdfService service = service(150, 1, null, blocking)) {
+        try (PdfService service = service(1_000, 1, null, blocking)) {
             Future<?> first = caller.submit(() -> service.extractText(document, null, null, null, false));
             assertThat(started.await(10, TimeUnit.SECONDS)).isTrue();
 
             assertThatThrownBy(() -> service.extractText(document, null, null, null, false))
                     .isInstanceOf(PdfOperationException.class)
-                    .hasMessageContaining("No parse slot became free within 150 ms: 1 parses are running")
+                    .hasMessageContaining("No parse slot became free within 1000 ms: 1 parses are running")
                     .hasMessageContaining("(max-concurrent-parses)");
             // the first call timed out as well, but its parse ignores the cancellation and still holds the slot
             assertThatThrownBy(() -> first.get(10, TimeUnit.SECONDS))
@@ -491,8 +493,8 @@ class ParseBoundTest {
         try (PdfService service = service(50, 2, executor, probed::incrementAndGet)) {
             assertThatThrownBy(() -> service.extractText(document, null, null, null, false))
                     .isInstanceOf(PdfOperationException.class)
-                    .hasMessage("The text extraction of 'document' took longer than the parse timeout of 50 ms"
-                            + " (parse-timeout)");
+                    .hasMessage("The text extraction of 'document' took longer than the parse timeout of 50 ms,"
+                            + " waiting for a slot included (parse-timeout)");
             assertThat(executor.heldCount()).isEqualTo(1);
             assertThat(service.availableParseSlots()).isEqualTo(2);
 
@@ -581,7 +583,129 @@ class ParseBoundTest {
         assertThatThrownBy(() -> service.extractText(document, null, null, null, false))
                 .isInstanceOf(PdfOperationException.class)
                 .hasMessage("The PDF service is closed");
-        assertThat(service.availableParseSlots()).isEqualTo(1);
+        int afterClose = service.availableParseSlots();
+        assertThatThrownBy(() -> service.merge(List.of(document, document)))
+                .isInstanceOf(PdfOperationException.class)
+                .hasMessage("The PDF service is closed");
+        assertThatThrownBy(() -> service.generate("<p>x</p>", null, Map.of(), null, null, null, null))
+                .isInstanceOf(PdfOperationException.class)
+                .hasMessage("The PDF service is closed");
+        // the refused calls gave their permits back
+        assertThat(service.availableParseSlots()).isEqualTo(afterClose);
+        // closing again must not pile up more permits
+        service.close();
+        assertThat(service.availableParseSlots()).isEqualTo(afterClose);
+    }
+
+    @Test
+    void closingWakesACallerThatWaitsForASlotAtOnce() throws Exception {
+        byte[] document = pdf();
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        Runnable holding = () -> {
+            started.countDown();
+            while (true) {
+                try {
+                    release.await();
+                    return;
+                } catch (InterruptedException ignored) {
+                    // keeps the slot
+                }
+            }
+        };
+        ExecutorService callers = Executors.newFixedThreadPool(2);
+        PdfService service = service(60_000, 1, null, holding);
+        try {
+            callers.submit(() -> service.extractText(document, null, null, null, false));
+            assertThat(started.await(10, TimeUnit.SECONDS)).isTrue();
+            Future<?> waiter = callers.submit(() -> service.extractText(document, null, null, null, false));
+            // the waiter is blocked on the semaphore
+            Awaitility.await().atMost(Duration.ofSeconds(10)).until(() -> service.queuedForASlot() == 1);
+            long start = System.nanoTime();
+            service.close();
+            assertThatThrownBy(() -> waiter.get(10, TimeUnit.SECONDS))
+                    .hasRootCauseInstanceOf(PdfOperationException.class)
+                    .hasRootCauseMessage("The PDF service is closed");
+            assertThat(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start)).isLessThan(5_000);
+        } finally {
+            release.countDown();
+            callers.shutdownNow();
+        }
+    }
+
+    // ---- the warning of a parse that keeps its slot
+
+    private static ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> logAppender() {
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(PdfService.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        return appender;
+    }
+
+    private static void detach(ch.qos.logback.core.read.ListAppender<?> appender) {
+        ((ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(PdfService.class))
+                .detachAppender((ch.qos.logback.core.Appender) appender);
+        appender.stop();
+    }
+
+    @Test
+    void aGivenUpParseThatHadStartedLogsAWarningWithTheSlotCount() throws Exception {
+        byte[] document = pdf();
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        Runnable holding = () -> {
+            started.countDown();
+            while (true) {
+                try {
+                    release.await();
+                    return;
+                } catch (InterruptedException ignored) {
+                    // a parse that ignores the cancellation
+                }
+            }
+        };
+        var appender = logAppender();
+        try (PdfService service = service(1_000, 1, null, holding)) {
+            assertThatThrownBy(() -> service.extractText(document, null, null, null, false))
+                    .hasMessageContaining("(parse-timeout)");
+            assertThat(started.getCount()).isZero();
+            assertThat(appender.list).hasSize(1);
+            assertThat(appender.list.get(0).getLevel()).isEqualTo(ch.qos.logback.classic.Level.WARN);
+            assertThat(appender.list.get(0).getFormattedMessage())
+                    .contains("text extraction")
+                    .contains("1000 ms")
+                    .contains("0 of 1 parse slots are free")
+                    .doesNotContain("bounded");
+        } finally {
+            release.countDown();
+            detach(appender);
+        }
+    }
+
+    @Test
+    void noWarningWhenTheParseNeverStartedOrAlreadyEnded() {
+        var appender = logAppender();
+        try {
+            // never started: the call gives its slot back itself
+            HeldExecutor executor = new HeldExecutor();
+            try (PdfService service = service(50, 1, executor, () -> {})) {
+                byte[] document = pdf();
+                assertThatThrownBy(() -> service.extractText(document, null, null, null, false))
+                        .hasMessageContaining("(parse-timeout)");
+            }
+            // already ended: the claim was taken by the task, but the future is done, nothing keeps a slot
+            try (PdfService service = service(50, 1, null, () -> {})) {
+                java.util.concurrent.atomic.AtomicBoolean claimed = new java.util.concurrent.atomic.AtomicBoolean(true);
+                service.giveUp(
+                        "text extraction", 50, java.util.concurrent.CompletableFuture.completedFuture(1), claimed);
+            }
+            assertThat(appender.list).isEmpty();
+        } finally {
+            detach(appender);
+        }
     }
 
     // ---- settings

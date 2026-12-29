@@ -412,7 +412,21 @@ class GenerateTest {
         String deep = "<div>".repeat(20_000) + "x" + "</div>".repeat(20_000);
         assertThatThrownBy(() -> generate(deep, Map.of()))
                 .isInstanceOf(PdfOperationException.class)
-                .hasMessage("The document nests elements deeper than the limit of %d levels (maximum nesting depth)"
+                .hasMessage("The document nests elements deeper than the limit of %d levels (html and body not counted)"
+                        .formatted(limit));
+    }
+
+    @Test
+    void theNestingLimitIsExactlyTheDocumentedNumberOfLevels() {
+        int limit = HtmlPdfRenderer.MAX_NESTING_DEPTH;
+        // html and body are not counted: `limit` nested divs are the deepest accepted markup
+        String accepted = "<div>".repeat(limit) + "deep text" + "</div>".repeat(limit);
+        assertThat(text(generate(accepted, Map.of()).bytes())).contains("deep text");
+
+        String refused = "<div>".repeat(limit + 1) + "deep text" + "</div>".repeat(limit + 1);
+        assertThatThrownBy(() -> generate(refused, Map.of()))
+                .isInstanceOf(PdfOperationException.class)
+                .hasMessage("The document nests elements deeper than the limit of %d levels (html and body not counted)"
                         .formatted(limit));
     }
 

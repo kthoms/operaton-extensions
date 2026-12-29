@@ -63,6 +63,11 @@ public class PdfConnector extends AbstractConnector<PdfRequest, PdfResponse> {
         }
     }
 
+    /** The default service if one was created and not replaced yet; for tests. */
+    synchronized PdfService defaultService() {
+        return defaultService;
+    }
+
     private synchronized void closeDefaultService() {
         if (defaultService != null) {
             defaultService.close();

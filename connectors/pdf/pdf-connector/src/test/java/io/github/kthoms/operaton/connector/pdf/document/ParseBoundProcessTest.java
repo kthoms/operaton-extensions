@@ -33,7 +33,7 @@ import org.operaton.bpm.engine.variable.Variables;
  */
 class ParseBoundProcessTest {
 
-    private static final long TIMEOUT_MILLIS = 300;
+    private static final long TIMEOUT_MILLIS = 1_000;
 
     private static final AtomicReference<Runnable> PROBE = new AtomicReference<>(() -> {});
     private static final ExecutorService THREADS = Executors.newCachedThreadPool(r -> {
@@ -131,7 +131,7 @@ class ParseBoundProcessTest {
         });
 
         assertThat(failThreeTimes())
-                .contains("took longer than the parse timeout of 300 ms")
+                .contains("took longer than the parse timeout of 1000 ms")
                 .contains("(parse-timeout)");
     }
 
@@ -164,7 +164,7 @@ class ParseBoundProcessTest {
         holder.join(10_000);
 
         assertThat(failThreeTimes())
-                .contains("No parse slot became free within 300 ms: 1 parses are running")
+                .contains("No parse slot became free within 1000 ms: 1 parses are running")
                 .contains("(max-concurrent-parses)");
     }
 }

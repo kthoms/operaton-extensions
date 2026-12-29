@@ -37,7 +37,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * The PDF operations: generate a document from a template, extract its text, merge documents. Every call works on its
- * own in-memory documents. Extracting and merging parse untrusted PDFs: each runs on a separate daemon thread under a
+ * own in-memory documents. Extracting and merging parse untrusted PDFs: each runs on a pooled daemon thread under a
  * deadline (the parse timeout, the wait for a free slot included) and a bounded number of concurrent parses, and the
  * parse checks for cancellation between pages and while it collects text. Thread-safe; {@link #close()} stops the
  * parse threads and is idempotent.
@@ -192,6 +192,9 @@ public final class PdfService implements AutoCloseable {
     /** Extracted text. */
     public record ExtractedText(String text, int pages) {}
 
+    private static final String CLOSED = "The PDF service is closed";
+    private static final int CLOSE_PERMITS = 1_000_000;
+
     private static final Logger LOG = LoggerFactory.getLogger(PdfService.class);
 
     private final Settings settings;
@@ -218,7 +221,7 @@ public final class PdfService implements AutoCloseable {
         this.parseProbe = Objects.requireNonNull(parseProbe, "parseProbe");
     }
 
-    /** Daemon threads without a core: the semaphore bounds how many exist, an idle one ends after 30 seconds. */
+    /** Pooled daemon threads without a core: the semaphore bounds the parses that run (a thread may briefly outlive its permit), an idle thread ends after 30 seconds. */
     private static ExecutorService parseThreads() {
         AtomicInteger counter = new AtomicInteger();
         return new ThreadPoolExecutor(0, Integer.MAX_VALUE, 30, TimeUnit.SECONDS, new SynchronousQueue<>(), r -> {
@@ -233,10 +236,21 @@ public final class PdfService implements AutoCloseable {
         return permits.availablePermits();
     }
 
-    /** Stops the parse threads; idempotent. Later extractions and merges fail. */
+    /** The callers that wait for a parse slot right now; for tests. */
+    int queuedForASlot() {
+        return permits.getQueueLength();
+    }
+
+    /** Stops the parse threads; idempotent. Every later operation (generate, extract, merge) fails with "The PDF service is closed". */
     @Override
     public void close() {
-        closed = true;
+        synchronized (permits) {
+            if (!closed) {
+                closed = true;
+                // wakes the callers that wait for a slot: they see the flag and fail as closed, not after a timeout
+                permits.release(CLOSE_PERMITS);
+            }
+        }
         executor.shutdownNow();
     }
 
@@ -274,6 +288,9 @@ public final class PdfService implements AutoCloseable {
             PageSize pageSize,
             Double marginMillimetres,
             Boolean pageNumbers) {
+        if (closed) {
+            throw new PdfOperationException(CLOSED);
+        }
         if ((template == null) == (templateName == null)) {
             throw new PdfOperationException("Exactly one of 'template' and 'templateName' is required");
         }
@@ -417,6 +434,11 @@ public final class PdfService implements AutoCloseable {
                         ("No parse slot became free within %d ms: %d parses are running (max-concurrent-parses)")
                                 .formatted(timeout, settings.maxConcurrentParses()));
             }
+            if (closed) {
+                // close() released a flood of permits to wake the waiters: this one must not parse
+                permits.release();
+                throw new PdfOperationException(CLOSED);
+            }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new PdfOperationException("Waiting for a parse slot was interrupted", e);
@@ -437,18 +459,20 @@ public final class PdfService implements AutoCloseable {
             });
         } catch (RejectedExecutionException e) {
             releaseUnlessStarted(claimed);
-            throw new PdfOperationException("The PDF service is closed", e);
+            throw new PdfOperationException(CLOSED, e);
         } catch (Throwable e) {
-            // e.g. an OutOfMemoryError "unable to create native thread": the permit must not leak
+            // e.g. an OutOfMemoryError "unable to create native thread": the permit must not leak; fail unchanged
             releaseUnlessStarted(claimed);
-            throw new PdfOperationException("The parse thread for the %s could not be started".formatted(what), e);
+            throw e;
         }
         try {
             return future.get(Math.max(1, budget - (System.nanoTime() - start)), TimeUnit.NANOSECONDS);
         } catch (TimeoutException e) {
             giveUp(what, timeout, future, claimed);
-            throw new PdfOperationException("The %s of '%s' took longer than the parse timeout of %d ms (parse-timeout)"
-                    .formatted(what, subject, timeout));
+            throw new PdfOperationException(
+                    ("The %s of '%s' took longer than the parse timeout of %d ms, waiting for a slot included"
+                                    + " (parse-timeout)")
+                            .formatted(what, subject, timeout));
         } catch (InterruptedException e) {
             giveUp(what, timeout, future, claimed);
             Thread.currentThread().interrupt();
@@ -465,11 +489,11 @@ public final class PdfService implements AutoCloseable {
     }
 
     /** Cancels the task and, when it never started, gives its permit back. */
-    private void giveUp(String what, long timeout, Future<?> future, AtomicBoolean claimed) {
-        future.cancel(true);
+    void giveUp(String what, long timeout, Future<?> future, AtomicBoolean claimed) {
+        boolean stillRunning = future.cancel(true);
         if (claimed.compareAndSet(false, true)) {
             permits.release();
-        } else {
+        } else if (stillRunning) {
             LOG.warn(
                     "The {} gave up after {} ms but its parse had already started and keeps its slot until it ends:"
                             + " {} of {} parse slots are free (max-concurrent-parses)",
@@ -509,8 +533,8 @@ public final class PdfService implements AutoCloseable {
             throw new PdfOperationException(
                     closed
                             ? "The parse was cancelled because the PDF service was closed"
-                            : "The parse was cancelled because the parse timeout of %d ms elapsed (parse-timeout)"
-                                    .formatted(settings.parseTimeoutMillis()));
+                            : "The parse was cancelled (parse-timeout elapsed, the call was interrupted or the"
+                                    + " service was closed)");
         }
     }
 
