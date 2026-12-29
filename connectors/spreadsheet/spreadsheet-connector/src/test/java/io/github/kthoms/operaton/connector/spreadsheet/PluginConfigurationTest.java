@@ -38,6 +38,8 @@ class PluginConfigurationTest {
             p -> p.setMaxUncompressedBytes(1),
             p -> p.setMaxZipEntries(1),
             p -> p.setMaxCells(1),
+            p -> p.setParseTimeoutMillis(1),
+            p -> p.setMaxConcurrentParses(1),
             p -> p.setRegisterDelegateBean(false));
 
     @Test
@@ -97,6 +99,8 @@ class PluginConfigurationTest {
         plugin.setMaxUncompressedBytes(5000);
         plugin.setMaxZipEntries(12);
         plugin.setMaxCells(3456);
+        plugin.setParseTimeoutMillis(5000);
+        plugin.setMaxConcurrentParses(7);
 
         var settings = plugin.getService().settings();
         assertThat(settings.maxDocumentBytes()).isEqualTo(1000);
@@ -105,5 +109,25 @@ class PluginConfigurationTest {
         assertThat(settings.maxUncompressedBytes()).isEqualTo(5000);
         assertThat(settings.maxZipEntries()).isEqualTo(12);
         assertThat(settings.maxCells()).isEqualTo(3456);
+        assertThat(settings.parseTimeoutMillis()).isEqualTo(5000);
+        assertThat(settings.maxConcurrentParses()).isEqualTo(7);
+        plugin.close();
+    }
+
+    @Test
+    void nonPositiveParseSettingsStopTheStart() {
+        List<Consumer<SpreadsheetConnectorPlugin>> invalid = List.of(
+                p -> p.setParseTimeoutMillis(0),
+                p -> p.setParseTimeoutMillis(-1),
+                p -> p.setMaxConcurrentParses(0),
+                p -> p.setMaxConcurrentParses(-3));
+        for (int i = 0; i < invalid.size(); i++) {
+            SpreadsheetConnectorPlugin plugin = new SpreadsheetConnectorPlugin();
+            invalid.get(i).accept(plugin);
+            assertThatThrownBy(plugin::getService)
+                    .as("invalid setting #%d", i)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("must be positive");
+        }
     }
 }

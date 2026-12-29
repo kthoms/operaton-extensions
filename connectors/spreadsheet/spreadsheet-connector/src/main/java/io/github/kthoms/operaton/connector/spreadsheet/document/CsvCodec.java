@@ -48,6 +48,7 @@ final class CsvCodec {
             }
             try (CSVParser parser = format.parse(reader)) {
                 for (CSVRecord record : parser) {
+                    Cancellation.check(Cancellation.CSV_ROWS);
                     long number = record.getRecordNumber();
                     if (record.size() > settings.maxColumns()) {
                         throw new SpreadsheetOperationException("Row %d has more than %d columns (maxColumns)"
