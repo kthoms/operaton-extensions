@@ -25,7 +25,12 @@ final class Cancellation {
     /** The loop that turns raw rows into maps. */
     static final String ASSEMBLE_ROWS = "assemble-rows";
 
-    /** Test seam: sees the name of every check site that is reached; {@code null} in production. */
+    /**
+     * Test seam: sees the name of every check site that is reached; {@code null} in production. It is static, which
+     * is safe because Surefire runs the tests of this module one after the other in one JVM (no parallel or fork
+     * configuration in {@code parent/pom.xml} or the module poms, no {@code junit-platform.properties}); a test that
+     * sets it resets it in a {@code finally}.
+     */
     static volatile Consumer<String> observer;
 
     private Cancellation() {}
@@ -36,7 +41,7 @@ final class Cancellation {
         private static final long serialVersionUID = 1L;
 
         Cancelled() {
-            super("The read was cancelled (parse-timeout)");
+            super("The read was cancelled (parse-timeout elapsed, the call was interrupted or the service was closed)");
         }
     }
 

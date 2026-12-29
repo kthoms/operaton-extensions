@@ -115,7 +115,7 @@ class ParseBoundEngineTest {
     @Deployment(resources = "bpmn/read-delegate-async.bpmn")
     void aReadThatRunsPastTheParseTimeoutEndsInAnIncidentThatNamesParseTimeout() {
         service = new SpreadsheetService(
-                settings(200, 2),
+                settings(1000, 2),
                 java.util.concurrent.Executors.newCachedThreadPool(r -> {
                     Thread thread = new Thread(r, "test-parse");
                     thread.setDaemon(true);
@@ -127,7 +127,7 @@ class ParseBoundEngineTest {
         Incident incident = failThreeTimes(startAsync(), "parse-timeout");
 
         assertThat(incident.getIncidentMessage())
-                .contains("took longer than the parse timeout of 200 ms (parse-timeout)");
+                .contains("took longer than the parse timeout of 1000 ms, waiting for a slot included (parse-timeout)");
     }
 
     @Test
@@ -150,7 +150,7 @@ class ParseBoundEngineTest {
             }
         };
         service = new SpreadsheetService(
-                settings(300, 1),
+                settings(1000, 1),
                 java.util.concurrent.Executors.newCachedThreadPool(r -> {
                     Thread thread = new Thread(r, "test-parse");
                     thread.setDaemon(true);
@@ -175,7 +175,7 @@ class ParseBoundEngineTest {
             Incident incident = failThreeTimes(startAsync(), "max-concurrent-parses");
 
             assertThat(incident.getIncidentMessage())
-                    .contains("No parse slot became free within 300 ms: 1 parses are running (max-concurrent-parses)");
+                    .contains("No parse slot became free within 1000 ms: 1 parses are running (max-concurrent-parses)");
         } finally {
             release.countDown();
             holder.join(5000);

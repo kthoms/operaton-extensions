@@ -47,8 +47,8 @@ import org.slf4j.LoggerFactory;
  * Reads CSV and XLSX documents into lists of maps and writes lists of maps as documents. Thread-safe: it holds the
  * {@link Settings} and, for the reads, a bounded pool of daemon parse threads. Every read runs on one of those threads
  * under a deadline (the parse timeout) and a bound on concurrent reads (the parse slots), so a hostile or pathological
- * document can neither hold the calling engine thread for longer than the timeout nor occupy more than
- * {@code maxConcurrentParses} threads. {@link #close()} stops the threads.
+ * document can neither hold the calling engine thread for longer than the timeout nor run more than
+ * {@code maxConcurrentParses} reads at once. {@link #close()} stops the threads.
  *
  * <p>Reading: the first non-blank row is the header row (unless the request says otherwise), blank rows are skipped,
  * empty cells and fields are {@code null}, a row may be shorter than the header but a value beyond the header fails.
@@ -59,6 +59,9 @@ import org.slf4j.LoggerFactory;
 public final class SpreadsheetService implements AutoCloseable {
 
     private static final Logger LOG = LoggerFactory.getLogger(SpreadsheetService.class);
+
+    /** The permits close() adds so that every caller waiting for a slot wakes up. */
+    private static final int WAKE_WAITERS = 1_000_000;
 
     private static final String ESCAPE_NOTE = " once the apostrophe of escapeFormulas is added";
 
@@ -83,7 +86,7 @@ public final class SpreadsheetService implements AutoCloseable {
         this.parseStep = Objects.requireNonNull(parseStep, "parseStep");
     }
 
-    /** Daemon threads without a core: the semaphore bounds how many exist, an idle one ends after 30 seconds. */
+    /** Daemon threads without a core: the semaphore bounds the running parses (a pooled thread can briefly outlive its permit), an idle one ends after 30 seconds. */
     private static ExecutorService parseThreads() {
         AtomicInteger counter = new AtomicInteger();
         return new ThreadPoolExecutor(0, Integer.MAX_VALUE, 30, TimeUnit.SECONDS, new SynchronousQueue<>(), r -> {
@@ -103,6 +106,8 @@ public final class SpreadsheetService implements AutoCloseable {
     public void close() {
         closed = true;
         executor.shutdownNow();
+        // wakes the callers that wait for a slot: they acquire, see the closed flag and fail
+        permits.release(WAKE_WAITERS);
     }
 
     public static SpreadsheetService withDefaults() {
@@ -275,6 +280,11 @@ public final class SpreadsheetService implements AutoCloseable {
                         ("No parse slot became free within %d ms: %d parses are running (max-concurrent-parses)")
                                 .formatted(timeout, settings.maxConcurrentParses()));
             }
+            if (closed) {
+                // close() released permits to wake the waiters, or the call came after close()
+                permits.release();
+                throw new SpreadsheetOperationException("The spreadsheet service is closed");
+            }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new SpreadsheetOperationException("Waiting for a parse slot was interrupted", e);
@@ -299,7 +309,8 @@ public final class SpreadsheetService implements AutoCloseable {
             releaseUnlessClaimed(claimed);
             throw new SpreadsheetOperationException("The spreadsheet service is closed", e);
         } catch (RuntimeException | Error e) {
-            // for example "unable to create native thread": the permit must not leak, and the failure is not hidden
+            // for example "unable to create native thread": the permit must not leak, and the failure is rethrown
+            // unchanged (an Error is never wrapped)
             releaseUnlessClaimed(claimed);
             throw e;
         }
@@ -309,7 +320,8 @@ public final class SpreadsheetService implements AutoCloseable {
         } catch (TimeoutException e) {
             giveUp(future, claimed, "timeout of " + timeout + " ms");
             throw new SpreadsheetOperationException(
-                    "The read of 'document' took longer than the parse timeout of %d ms (parse-timeout)"
+                    ("The read of 'document' took longer than the parse timeout of %d ms, waiting for a slot"
+                                    + " included (parse-timeout)")
                             .formatted(timeout));
         } catch (InterruptedException e) {
             giveUp(future, claimed, "interrupt of the calling thread");
@@ -331,10 +343,11 @@ public final class SpreadsheetService implements AutoCloseable {
      * keeps its slot until it ends, which is logged, so that slot exhaustion can be diagnosed.
      */
     private void giveUp(Future<?> future, AtomicBoolean claimed, String reason) {
-        future.cancel(true);
+        boolean running = future.cancel(true);
         if (claimed.compareAndSet(false, true)) {
             permits.release();
-        } else {
+        } else if (running) {
+            // the claim was lost and the task was not done yet: it really keeps running and holds its slot
             LOG.warn(
                     "A read was given up ({}) after it had started and keeps its parse slot until it ends;"
                             + " {} of {} parse slots are free (max-concurrent-parses)",

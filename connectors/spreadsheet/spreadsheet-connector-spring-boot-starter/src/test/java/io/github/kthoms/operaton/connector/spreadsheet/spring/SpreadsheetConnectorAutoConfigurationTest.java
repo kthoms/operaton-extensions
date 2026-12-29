@@ -14,6 +14,8 @@ import io.github.kthoms.operaton.connector.spreadsheet.document.Settings;
 import io.github.kthoms.operaton.connector.spreadsheet.document.SpreadsheetOperationException;
 import io.github.kthoms.operaton.connector.spreadsheet.document.SpreadsheetService;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.temporal.ChronoUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -68,9 +70,11 @@ class SpreadsheetConnectorAutoConfigurationTest {
     @Test
     void nonPositiveParseSettingsStopTheStartup() {
         String[][] invalid = {
-            {"parse-timeout=0s", "parseTimeoutMillis must be positive"},
-            {"parse-timeout=-1s", "parseTimeoutMillis must be positive"},
-            {"max-concurrent-parses=0", "maxConcurrentParses must be positive"}
+            {"parse-timeout=0s", "parse-timeout must be at least 1 ms"},
+            {"parse-timeout=-1s", "parse-timeout must be at least 1 ms"},
+            {"parse-timeout=500us", "parse-timeout must be at least 1 ms"},
+            {"max-concurrent-parses=0", "max-concurrent-parses must be at least 1"},
+            {"max-concurrent-parses=-2", "max-concurrent-parses must be at least 1, got -2"}
         };
         for (String[] property : invalid) {
             runner.withPropertyValues("operaton.extensions.connector.spreadsheet." + property[0])
@@ -126,5 +130,29 @@ class SpreadsheetConnectorAutoConfigurationTest {
                     .isInstanceOf(SpreadsheetOperationException.class)
                     .hasMessage("The spreadsheet service is closed");
         });
+    }
+
+    @Test
+    void aMissingParseTimeoutStopsTheStartupNamingTheProperty() {
+        assertThatThrownBy(() -> SpreadsheetConnectorAutoConfiguration.parseTimeoutMillis(null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("parse-timeout must be set");
+        SpreadsheetConnectorProperties properties = new SpreadsheetConnectorProperties();
+        properties.setParseTimeout(null);
+        assertThatThrownBy(() -> new SpreadsheetConnectorAutoConfiguration().spreadsheetConnectorPlugin(properties))
+                .hasMessage("parse-timeout must be set");
+    }
+
+    @Test
+    void theParseTimeoutIsConvertedAtTheBoundaries() {
+        assertThat(SpreadsheetConnectorAutoConfiguration.parseTimeoutMillis(Duration.ofMillis(1)))
+                .isEqualTo(1);
+        assertThat(SpreadsheetConnectorAutoConfiguration.parseTimeoutMillis(Duration.ofSeconds(30)))
+                .isEqualTo(30_000);
+        // a huge duration saturates instead of throwing an ArithmeticException
+        assertThat(SpreadsheetConnectorAutoConfiguration.parseTimeoutMillis(ChronoUnit.FOREVER.getDuration()))
+                .isEqualTo(Long.MAX_VALUE);
+        assertThatThrownBy(() -> SpreadsheetConnectorAutoConfiguration.parseTimeoutMillis(Duration.ofNanos(999_999)))
+                .hasMessageStartingWith("parse-timeout must be at least 1 ms");
     }
 }
