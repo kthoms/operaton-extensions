@@ -6,7 +6,9 @@ the catalog Status column (tools/generate-catalog.py), of the REST API client ge
 
 Run from the repository root: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
 """
+import contextlib
 import hashlib
+import io
 import importlib.util
 import json
 import os
@@ -511,6 +513,29 @@ class RubyVersionTest(unittest.TestCase):
             # the CHECKSUMS entry of the path gem follows too: a frozen install fails on a stale one
             self.assertIn("\n  operaton-external-task-client (0.1.0)\n", text)
             self.assertIn("\n  other-gem (0.1.0.pre) sha256=abc\n", text)
+
+    def lock_text(self, path_gem=True, checksum_gem=True):
+        return ("PATH\n  remote: .\n  specs:\n" + ("    operaton-external-task-client (0.1.0.pre)\n" if path_gem else "") +
+                "\nGEM\n  remote: https://rubygems.org/\n  specs:\n    other-gem (0.1.0.pre)\n\nCHECKSUMS\n" +
+                ("  operaton-external-task-client (0.1.0.pre)\n" if checksum_gem else "") + "  other-gem (0.1.0.pre) sha256=abc\n\nBUNDLED WITH\n   2.6.9\n")
+
+    def test_a_lock_without_the_path_entry_fails_loudly(self):
+        dest = self.make(self.LIB)
+        (dest / "Gemfile.lock").write_text(self.lock_text(path_gem=False), encoding="utf-8")
+        with self.assertRaises(SystemExit) as cm, contextlib.redirect_stderr(io.StringIO()) as err:
+            ext.set_version(dest, "0.1.0")
+        self.assertEqual(cm.exception.code, 2)
+        self.assertIn(str(dest / "Gemfile.lock"), err.getvalue())
+        self.assertIn("PATH", err.getvalue())
+
+    def test_a_lock_without_the_checksums_entry_fails_loudly(self):
+        dest = self.make(self.LIB)
+        (dest / "Gemfile.lock").write_text(self.lock_text(checksum_gem=False), encoding="utf-8")
+        with self.assertRaises(SystemExit) as cm, contextlib.redirect_stderr(io.StringIO()) as err:
+            ext.set_version(dest, "0.1.0")
+        self.assertEqual(cm.exception.code, 2)
+        self.assertIn(str(dest / "Gemfile.lock"), err.getvalue())
+        self.assertIn("CHECKSUMS", err.getvalue())
 
 
 class MvnRetryTest(unittest.TestCase):

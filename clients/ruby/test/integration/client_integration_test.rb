@@ -216,6 +216,11 @@ class ClientIntegrationTest < IntegrationTest
     eventually(timeout: 60) { @engine.external_task(pid)["workerId"].nil? }
   end
 
+  # Pops with a deadline and fails with a message: a failed run must never hang on a queue.
+  def pop_within(queue, seconds, what)
+    queue.pop(timeout: seconds) || flunk("timed out after #{seconds} s waiting for #{what}")
+  end
+
   def test_an_expired_lock_lets_another_worker_fetch_the_task
     pid = @engine.start(@key)
     locked = Queue.new
@@ -225,7 +230,8 @@ class ClientIntegrationTest < IntegrationTest
     subscription = first.subscribe(@topic, lock_duration: 2) do |task, service|
       subscription.unsubscribe # this worker must not fetch the task again itself
       locked << [task, now]
-      release.pop
+      # bounded, so a failed assertion in the test body cannot keep this handler thread (and stop) alive
+      release.pop(timeout: 120) || raise("the test never released the first worker")
       begin
         service.complete
         stale_error << nil
@@ -233,26 +239,30 @@ class ClientIntegrationTest < IntegrationTest
         stale_error << e
       end
     end
-    first.start
-    task, locked_at = locked.pop
-    assert_equal "first", task.worker_id
+    begin
+      first.start
+      task, locked_at = pop_within(locked, 30, "the first worker to lock the task")
+      assert_equal "first", task.worker_id
 
-    second = new_client(worker_id: "second")
-    refetched = Queue.new
-    second.subscribe(@topic, lock_duration: 60) do |again, service|
-      refetched << [again, now]
-      service.complete
+      second = new_client(worker_id: "second")
+      refetched = Queue.new
+      second.subscribe(@topic, lock_duration: 60) do |again, service|
+        refetched << [again, now]
+        service.complete
+      end
+      second.start
+      again, refetched_at = pop_within(refetched, 60, "the second worker to fetch the task after the lock expired")
+      assert_equal task.id, again.id
+      assert_equal "second", again.worker_id
+      assert_operator refetched_at - locked_at, :>=, 1.5, "the task was handed out before its 2 s lock could have expired"
+      wait_for_stage(pid, "after")
+
+      release << true # the first worker now completes a task it no longer holds
+      error = pop_within(stale_error, 30, "the first worker's completion attempt to end")
+      assert_kind_of EngineError, error, "the engine accepted a completion from a worker whose lock had expired"
+    ensure
+      release << true # never leave the first handler blocked: stop would wait for it
     end
-    second.start
-    again, refetched_at = Timeout.timeout(60) { refetched.pop }
-    assert_equal task.id, again.id
-    assert_equal "second", again.worker_id
-    assert_operator refetched_at - locked_at, :>=, 1.5, "the task was handed out before its 2 s lock could have expired"
-    wait_for_stage(pid, "after")
-
-    release << true # the first worker now completes a task it no longer holds
-    error = Timeout.timeout(30) { stale_error.pop }
-    assert_kind_of EngineError, error, "the engine accepted a completion from a worker whose lock had expired"
   end
 
   def test_business_key_filter

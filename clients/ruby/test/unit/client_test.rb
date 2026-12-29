@@ -240,6 +240,44 @@ class ClientTest < Minitest::Test
     eventually { calls("/failure").first }
   end
 
+  class Boom < Exception # rubocop:disable Lint/InheritException -- the point of the test
+  end
+
+  def test_a_system_stack_error_in_a_handler_is_reported_as_failure
+    c = client
+    c.subscribe("topic-a") do |_t, _s|
+      recurse = ->(n) { recurse.call(n + 1) }
+      recurse.call(0)
+    end
+    offer
+    c.start
+    eventually { calls("/failure").first }
+    assert_includes calls("/failure").first.json["errorDetails"], "SystemStackError"
+    eventually { c.active_tasks.zero? }
+  end
+
+  def test_a_custom_exception_subclass_in_a_handler_is_reported_as_failure
+    c = client
+    c.subscribe("topic-a") { |_t, _s| raise Boom, "boom" }
+    offer
+    c.start
+    eventually { calls("/failure").first }
+    assert_equal "boom", calls("/failure").first.json["errorMessage"]
+    assert_includes calls("/failure").first.json["errorDetails"], "Boom"
+    eventually { c.active_tasks.zero? }
+  end
+
+  def test_an_interrupt_from_a_handler_is_not_swallowed
+    c = client
+    task = ExternalTask.from_wire({ "id" => "a", "topicName" => "topic-a" }, Variables.new({}, read_only: true))
+    entry = Struct.new(:topic, :handler).new("topic-a", ->(_t, _s) { raise Interrupt })
+    c.subscribe("topic-a") { |_t, s| s.complete }
+    assert_raises(Interrupt) do
+      c.send(:execute, { "id" => task.id, "topicName" => "topic-a", "variables" => {} }, entry)
+    end
+    assert_empty calls("/failure")
+  end
+
   def test_a_script_error_in_a_handler_is_reported_as_failure
     c = client
     c.subscribe("topic-a") { |_t, _s| raise LoadError, "cannot load such file -- missing_gem" }

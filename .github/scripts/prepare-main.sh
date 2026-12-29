@@ -45,7 +45,8 @@ for row in $(echo "$PLANS" | jq -r '.[] | [.extension, .tag, .version, .next_ver
   fi
   if [ -n "$NEXT" ]; then
     CURRENT="$(.github/scripts/release-info.sh version "$EXT")"
-    CURRENT_RELEASE="$(.github/scripts/release-info.sh release-version "$CURRENT")"
+    BUILD="$(python3 .github/scripts/ext.py manifest "$EXT" buildSystem)" || { echo "::error::$EXT: cannot read its build system"; exit 1; }
+    CURRENT_RELEASE="$(.github/scripts/release-info.sh release-version "$CURRENT" "$BUILD")"
     # only move forward: main may already hold a higher (e.g. major) version
     if [ "$(printf '%s\n%s\n' "$CURRENT_RELEASE" "$VERSION" | sort -V | tail -1)" = "$VERSION" ]; then
       .github/scripts/set-version.sh "$EXT" "$NEXT" >/dev/null

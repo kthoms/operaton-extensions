@@ -327,7 +327,9 @@ module Operaton
         service = @task_service.bind(task) { ended = true }
         begin
           entry.handler.call(task, service)
-        rescue StandardError, ScriptError => e # never SignalException, SystemExit or NoMemoryError
+        rescue SignalException, SystemExit, NoMemoryError
+          raise
+        rescue Exception => e # rubocop:disable Lint/RescueException -- SystemStackError and custom Exception subclasses must not kill the worker thread with the task locked
           report_handler_error(entry, task, service, e, ended)
           return
         end
