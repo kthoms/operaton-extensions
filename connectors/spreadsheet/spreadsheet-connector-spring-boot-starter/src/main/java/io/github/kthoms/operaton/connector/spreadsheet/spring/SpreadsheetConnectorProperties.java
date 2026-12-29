@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.spreadsheet.spring;
 
 import io.github.kthoms.operaton.connector.spreadsheet.document.Settings;
+import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.util.unit.DataSize;
 
@@ -35,6 +36,12 @@ public class SpreadsheetConnectorProperties {
 
     /** The largest total number of cells (rows including the header row times columns) of a read or a write. */
     private long maxCells = Settings.DEFAULT_MAX_CELLS;
+
+    /** The longest a read may take, waiting for a free parse slot included; longer fails the call. Minimum 1 ms. */
+    private Duration parseTimeout = Duration.ofMillis(Settings.DEFAULT_PARSE_TIMEOUT_MILLIS);
+
+    /** The largest number of reads that run at the same time in this engine; a call waits for a slot up to the timeout. */
+    private int maxConcurrentParses = Settings.DEFAULT_MAX_CONCURRENT_PARSES;
 
     public boolean isEnabled() {
         return enabled;
@@ -98,5 +105,21 @@ public class SpreadsheetConnectorProperties {
 
     public void setMaxCells(long maxCells) {
         this.maxCells = maxCells;
+    }
+
+    public Duration getParseTimeout() {
+        return parseTimeout;
+    }
+
+    public void setParseTimeout(Duration parseTimeout) {
+        this.parseTimeout = parseTimeout;
+    }
+
+    public int getMaxConcurrentParses() {
+        return maxConcurrentParses;
+    }
+
+    public void setMaxConcurrentParses(int maxConcurrentParses) {
+        this.maxConcurrentParses = maxConcurrentParses;
     }
 }

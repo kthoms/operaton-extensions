@@ -109,6 +109,7 @@ final class SecureXml {
         try {
             reader = factory.createXMLStreamReader(new ByteArrayInputStream(bytes));
             while (reader.hasNext()) {
+                EInvoiceService.checkInterrupted();
                 int event = reader.next();
                 switch (event) {
                     case XMLStreamConstants.DTD ->

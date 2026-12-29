@@ -72,6 +72,7 @@ final class XlsxCodec {
             boolean date1904 = workbook.isDate1904();
             List<RawRow> rows = new ArrayList<>();
             for (Row row : sheet) {
+                Cancellation.check(Cancellation.XLSX_ROWS);
                 int rowNumber = row.getRowNum() + 1;
                 int width = row.getLastCellNum();
                 if (width > settings.maxColumns()) {

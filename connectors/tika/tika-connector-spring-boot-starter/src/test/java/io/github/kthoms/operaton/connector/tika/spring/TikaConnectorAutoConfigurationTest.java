@@ -81,8 +81,8 @@ class TikaConnectorAutoConfigurationTest {
         String[][] invalid = {
             {"max-document-size=0B", "maxDocumentBytes must be positive"},
             {"max-text-length=0", "maxTextLength must be positive"},
-            {"parse-timeout=0s", "parseTimeoutMillis must be positive"},
-            {"max-concurrent-parses=0", "maxConcurrentParses must be positive"},
+            {"parse-timeout=0s", "parse-timeout must be at least 1 ms, got PT0S"},
+            {"max-concurrent-parses=0", "max-concurrent-parses must be at least 1, got 0"},
             {"max-metadata-entries=0", "maxMetadataEntries must be positive"},
             {"max-metadata-value-length=0", "maxMetadataValueLength must be positive"},
             {"max-metadata-values=0", "maxMetadataValues must be positive"},
@@ -108,6 +108,55 @@ class TikaConnectorAutoConfigurationTest {
             assertThat(context.getBeansOfType(TikaConnectorPlugin.class)).containsValue(own);
             assertThat(context.getBean(TikaService.class).settings().maxTextLength())
                     .isEqualTo(77);
+        });
+    }
+
+    @Test
+    void aParseTimeoutBelowOneMillisecondStopsTheStartupAndNamesTheProperty() {
+        runner.withPropertyValues("operaton.extensions.connector.tika.parse-timeout=500us")
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasStackTraceContaining("parse-timeout must be at least 1 ms"));
+    }
+
+    @Test
+    void aMissingParseTimeoutStopsTheStartupAndNamesTheProperty() {
+        assertThatThrownBy(() -> TikaConnectorAutoConfiguration.parseTimeoutMillis(null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("parse-timeout must be set");
+    }
+
+    @Test
+    void aHugelyNegativeParseTimeoutFailsInsteadOfSaturating() {
+        assertThatThrownBy(() -> TikaConnectorAutoConfiguration.parseTimeoutMillis(
+                        java.time.Duration.ofSeconds(Long.MIN_VALUE / 2)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("parse-timeout must be at least 1 ms, got");
+    }
+
+    @Test
+    void aHugeParseTimeoutSaturatesInsteadOfOverflowing() {
+        assertThat(TikaConnectorAutoConfiguration.parseTimeoutMillis(java.time.Duration.ofSeconds(Long.MAX_VALUE)))
+                .isEqualTo(Long.MAX_VALUE);
+        runner.withPropertyValues("operaton.extensions.connector.tika.parse-timeout=9223372036854775807s")
+                .run(context -> assertThat(
+                                context.getBean(TikaService.class).settings().parseTimeoutMillis())
+                        .isEqualTo(Long.MAX_VALUE));
+    }
+
+    @Test
+    void theServiceBeanIsNotClosedBySpringButByThePlugin() {
+        runner.run(context -> {
+            var definition = context.getBeanFactory().getBeanDefinition("tikaService");
+            assertThat(definition.getDestroyMethodName()).isEmpty();
+            TikaService service = context.getBean(TikaService.class);
+            // Spring's own destruction of the bean does not close the service; the plugin does
+            context.getBeanFactory().destroyBean("tikaService", service);
+            assertThat(service.detect(new byte[] {1, 2, 3}, null)).isNotNull();
+            context.getBean(TikaConnectorPlugin.class).close();
+            assertThatThrownBy(() -> service.detect(new byte[] {1, 2, 3}, null))
+                    .hasMessage("The Tika service is closed");
         });
     }
 

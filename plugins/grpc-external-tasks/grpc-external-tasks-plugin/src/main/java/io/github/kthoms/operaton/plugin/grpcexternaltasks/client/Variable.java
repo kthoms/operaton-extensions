@@ -21,7 +21,7 @@ import java.util.Objects;
  *     {@code Json}, {@code Xml} and {@code Object} the serialized String. A file's content is not carried by a
  *     fetched task (see {@link TaskContext#binaryVariable}); it is sent as byte[]
  * @param valueInfo the value info (for example {@code objectTypeName} and {@code serializationDataFormat} of an
- *     Object, {@code filename} and {@code mimetype} of a File)
+ *     Object, {@code filename} and {@code mimeType} of a File)
  */
 public record Variable(String type, Object value, Map<String, Object> valueInfo) {
 
@@ -84,7 +84,7 @@ public record Variable(String type, Object value, Map<String, Object> valueInfo)
         Map<String, Object> info = new LinkedHashMap<>();
         info.put("filename", filename);
         if (mimeType != null) {
-            info.put("mimetype", mimeType);
+            info.put("mimeType", mimeType);
         }
         return new Variable("File", content, info);
     }

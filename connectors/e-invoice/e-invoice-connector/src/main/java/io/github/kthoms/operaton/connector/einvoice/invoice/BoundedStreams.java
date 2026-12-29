@@ -68,6 +68,8 @@ final class BoundedStreams {
         }
 
         private void check(int more) {
+            // every chunk a filter writes is a point where a parse that ran out of time stops
+            EInvoiceService.checkInterrupted();
             if ((long) count + more > limit) {
                 throw new UncheckedLimit();
             }

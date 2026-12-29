@@ -17,8 +17,8 @@ tags:
   - { label: "Java", category: runtime }
   - { label: "Incubating", category: concept }
 coordinates:
-  - { type: maven, groupId: "io.github.kthoms.operaton.connector.pagerduty", artifactId: pagerduty-connector }
-  - { type: maven, groupId: "io.github.kthoms.operaton.connector.pagerduty", artifactId: pagerduty-connector-spring-boot-starter, label: "Spring Boot starter" }
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.pagerduty", artifactId: pagerduty-connector, version: "0.1.0" }
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.pagerduty", artifactId: pagerduty-connector-spring-boot-starter, label: "Spring Boot starter", version: "0.1.0" }
 authors:
   - { name: "Flávio Martil", url: "https://github.com/flaviomartil" }
   - { name: "Karsten Thoms", url: "https://github.com/kthoms" }

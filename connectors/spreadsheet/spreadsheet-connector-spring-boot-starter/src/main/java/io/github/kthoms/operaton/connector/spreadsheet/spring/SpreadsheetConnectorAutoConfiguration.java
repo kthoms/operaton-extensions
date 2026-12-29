@@ -7,6 +7,7 @@ package io.github.kthoms.operaton.connector.spreadsheet.spring;
 import io.github.kthoms.operaton.connector.spreadsheet.SpreadsheetConnectorPlugin;
 import io.github.kthoms.operaton.connector.spreadsheet.connector.SpreadsheetDelegate;
 import io.github.kthoms.operaton.connector.spreadsheet.document.SpreadsheetService;
+import java.time.Duration;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -36,6 +37,12 @@ public class SpreadsheetConnectorAutoConfiguration {
         plugin.setMaxUncompressedBytes(properties.getMaxUncompressedSize().toBytes());
         plugin.setMaxZipEntries(properties.getMaxZipEntries());
         plugin.setMaxCells(properties.getMaxCells());
+        plugin.setParseTimeoutMillis(parseTimeoutMillis(properties.getParseTimeout()));
+        if (properties.getMaxConcurrentParses() < 1) {
+            throw new IllegalArgumentException(
+                    "max-concurrent-parses must be at least 1, got %d".formatted(properties.getMaxConcurrentParses()));
+        }
+        plugin.setMaxConcurrentParses(properties.getMaxConcurrentParses());
         // Spring resolves ${spreadsheet} from the context
         plugin.setRegisterDelegateBean(false);
         return plugin;
@@ -47,9 +54,32 @@ public class SpreadsheetConnectorAutoConfiguration {
         return plugin.getDelegate();
     }
 
-    @Bean
+    /**
+     * The plugin owns the service and closes it in {@code SpreadsheetConnectorPlugin#close()}. Spring would otherwise
+     * infer {@code close()} as the destroy method of this {@link AutoCloseable} bean and close the service before the
+     * engine and its job executor stop, so that running jobs failed with "service is closed".
+     */
+    @Bean(destroyMethod = "")
     @ConditionalOnMissingBean
     SpreadsheetService spreadsheetService(SpreadsheetConnectorPlugin plugin) {
         return plugin.getService();
+    }
+
+    /**
+     * The parse timeout in milliseconds. A missing or sub-millisecond value stops the startup with a message that
+     * names the property; a duration beyond what a {@code long} of milliseconds holds saturates.
+     */
+    static long parseTimeoutMillis(Duration timeout) {
+        if (timeout == null) {
+            throw new IllegalArgumentException("parse-timeout must be set");
+        }
+        if (timeout.compareTo(Duration.ofMillis(1)) < 0) {
+            throw new IllegalArgumentException("parse-timeout must be at least 1 ms, got " + timeout);
+        }
+        try {
+            return timeout.toMillis();
+        } catch (ArithmeticException e) {
+            return Long.MAX_VALUE;
+        }
     }
 }

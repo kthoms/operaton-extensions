@@ -182,7 +182,7 @@ impl Variable {
                 let mut info = Map::new();
                 info.insert("filename".into(), json!(filename));
                 if let Some(m) = mimetype {
-                    info.insert("mimetype".into(), json!(m));
+                    info.insert("mimeType".into(), json!(m));
                 }
                 if let Some(e) = encoding {
                     info.insert("encoding".into(), json!(e));
@@ -277,7 +277,7 @@ impl Variable {
                     .unwrap_or_default()
                     .to_string(),
                 mimetype: info
-                    .get("mimetype")
+                    .get("mimeType")
                     .and_then(Value::as_str)
                     .map(str::to_string),
                 encoding: info

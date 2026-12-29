@@ -174,6 +174,7 @@ final class PdfSupport {
 
     private static void walk(PDNameTreeNode<PDComplexFileSpecification> node, int depth, Found found, Settings settings)
             throws IOException {
+        EInvoiceService.checkInterrupted();
         if (depth > MAX_TREE_DEPTH) {
             throw new EInvoiceDataException(
                     "The PDF nests its embedded file tree deeper than %d levels".formatted(MAX_TREE_DEPTH));

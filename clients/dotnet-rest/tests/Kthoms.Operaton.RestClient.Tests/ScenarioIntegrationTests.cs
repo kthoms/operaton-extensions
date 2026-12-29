@@ -295,7 +295,7 @@ public class ScenarioIntegrationTests : IClassFixture<ScenarioFixture>
         // a File variable with an encoding is answered with a type that has a parameter ("text/plain; charset=UTF-8" on some engines, "application/octet-stream; charset=UTF-8" on others)
         var id = await StartOrder();
         var text = "Grüße ✓";
-        await instances.SetProcessInstanceVariableAsync(id, "note", new VariableValueDto(Convert.ToBase64String(Encoding.UTF8.GetBytes(text)), "File", new Dictionary<string, object> { ["filename"] = "note.txt", ["mimetype"] = "text/plain", ["encoding"] = "UTF-8" }));
+        await instances.SetProcessInstanceVariableAsync(id, "note", new VariableValueDto(Convert.ToBase64String(Encoding.UTF8.GetBytes(text)), "File", new Dictionary<string, object> { ["filename"] = "note.txt", ["mimeType"] = "text/plain", ["encoding"] = "UTF-8" }));
         var downloaded = await instances.GetProcessInstanceVariableBinaryAsync(id, "note");
         Assert.Contains("charset", downloaded.ContentType, StringComparison.OrdinalIgnoreCase);
         Assert.Equal("note.txt", downloaded.Name);

@@ -218,7 +218,16 @@ async fn completes_a_task_with_typed_variables() {
                 Ok(Completion::new()
                     .variable("doubled", amount * 2)
                     .variable("approved", true)
-                    .variable("details", Variable::Json(json!({"checked": ["a", "b"]}))))
+                    .variable("details", Variable::Json(json!({"checked": ["a", "b"]})))
+                    .variable(
+                        "report",
+                        Variable::File {
+                            filename: "r.txt".into(),
+                            mimetype: Some("text/plain".into()),
+                            encoding: None,
+                            content: Some(b"hello".to_vec()),
+                        },
+                    ))
             },
             SubscriptionOptions::new().variables(["amount"]),
         )
@@ -240,6 +249,10 @@ async fn completes_a_task_with_typed_variables() {
     );
     let details = engine.history_variable(&instance, "details").await;
     assert_eq!(details["type"], "Json");
+    let report = engine.history_variable(&instance, "report").await;
+    assert_eq!(report["type"], "File");
+    assert_eq!(report["valueInfo"]["filename"], "r.txt");
+    assert_eq!(report["valueInfo"]["mimeType"], "text/plain");
 }
 
 #[tokio::test]
