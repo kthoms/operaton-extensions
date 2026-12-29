@@ -400,18 +400,93 @@ class ParseBoundTest {
                 }
             }
         };
-        try (EInvoiceService service = service(200, 1, null, ignoring)) {
+        try (EInvoiceService service = service(1_000, 1, null, ignoring)) {
             List<String> warnings = warningsDuring(
                     () -> assertThatThrownBy(() -> service.parse(XML)).hasMessageContaining("parse-timeout"));
             assertThat(warnings).hasSize(1);
             assertThat(warnings.get(0))
                     .contains("read")
-                    .contains("parse-timeout 200 ms")
+                    .contains("parse-timeout 1000 ms")
                     .contains("0 of 1 parse slots free")
                     .doesNotContain("RE-2026");
         } finally {
             release.countDown();
         }
+    }
+
+    @Test
+    void noWarningWhenTheTaskAlreadyEndedWhenTheCallGivesUp() {
+        // the claim is lost (the task ran) and the future is done, but the caller's wait timed out
+        ExecutorService inline = new HeldExecutor() {
+            @Override
+            protected <T> java.util.concurrent.RunnableFuture<T> newTaskFor(java.util.concurrent.Callable<T> c) {
+                return new java.util.concurrent.FutureTask<>(c) {
+                    @Override
+                    public T get(long timeout, TimeUnit unit) throws java.util.concurrent.TimeoutException {
+                        run();
+                        throw new java.util.concurrent.TimeoutException();
+                    }
+                };
+            }
+        };
+        try (EInvoiceService service = service(1_000, 1, inline, () -> {})) {
+            List<String> warnings = warningsDuring(
+                    () -> assertThatThrownBy(() -> service.parse(XML)).hasMessageContaining("parse-timeout"));
+            assertThat(warnings).isEmpty();
+            assertThat(service.availableParseSlots()).isEqualTo(1);
+        }
+    }
+
+    @Test
+    void theWarningAfterCloseDoesNotPrintTheInflatedSlotCount() throws Exception {
+        CountDownLatch release = new CountDownLatch(1);
+        Runnable ignoring = () -> {
+            while (true) {
+                try {
+                    release.await();
+                    return;
+                } catch (InterruptedException ignored) {
+                    // a parse that ignores the cancellation
+                }
+            }
+        };
+        ExecutorService closer = Executors.newSingleThreadExecutor();
+        try (EInvoiceService service = service(1_000, 1, null, ignoring)) {
+            closer.submit(() -> {
+                Thread.sleep(300);
+                service.close();
+                return null;
+            });
+            List<String> warnings = warningsDuring(() -> assertThatThrownBy(() -> service.parse(XML)));
+            assertThat(warnings).hasSize(1);
+            assertThat(warnings.get(0)).contains("the service is closing").doesNotContain("parse slots free");
+        } finally {
+            release.countDown();
+            closer.shutdownNow();
+        }
+    }
+
+    @Test
+    void closeIsOnceOnlyAndTheWakeUpPermitsAreReleasedOnce() {
+        EInvoiceService service = service(1_000, 1, null, () -> {});
+        service.close();
+        int slots = service.availableParseSlots();
+        for (int i = 0; i < 5_000; i++) {
+            service.close();
+        }
+        assertThat(service.availableParseSlots()).isEqualTo(slots);
+    }
+
+    @Test
+    void everyCreateOperationFailsAsClosedAfterClose() {
+        EInvoiceService service = service(1_000, 1, null, () -> {});
+        service.close();
+        assertThatThrownBy(() -> service.createXml(Samples.invoice(), Profile.EN16931, true))
+                .isInstanceOf(EInvoiceOperationException.class)
+                .hasMessage("The E-Invoice service is closed");
+        assertThatThrownBy(() -> service.createPdf(Samples.invoice(), null, Profile.EN16931, "EN", true))
+                .isInstanceOf(EInvoiceOperationException.class)
+                .hasMessage("The E-Invoice service is closed");
     }
 
     @Test

@@ -111,10 +111,14 @@ class EInvoiceConnectorAutoConfigurationTest {
         org.assertj.core.api.Assertions.assertThatThrownBy(properties::toPlugin)
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageStartingWith("parse-timeout must be at least 1 ms");
+        properties.setParseTimeout(java.time.Duration.ofSeconds(Long.MIN_VALUE / 2));
+        org.assertj.core.api.Assertions.assertThatThrownBy(properties::toPlugin)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageStartingWith("parse-timeout must be at least 1 ms, got ");
         properties.setParseTimeout(null);
         org.assertj.core.api.Assertions.assertThatThrownBy(properties::toPlugin)
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("parse-timeout");
+                .hasMessage("parse-timeout must be set");
     }
 
     @Test

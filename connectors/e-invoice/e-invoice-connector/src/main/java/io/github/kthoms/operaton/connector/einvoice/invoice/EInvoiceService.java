@@ -48,7 +48,7 @@ public final class EInvoiceService implements AutoCloseable {
 
     private static final String CLOSED = "The E-Invoice service is closed";
 
-    private volatile boolean closed;
+    private final AtomicBoolean closed = new AtomicBoolean();
     private final Settings settings;
     private final Semaphore permits;
     private final ExecutorService executor;
@@ -87,10 +87,9 @@ public final class EInvoiceService implements AutoCloseable {
     /** Stops the parse threads; idempotent. Later reads, validations and embeddings fail. */
     @Override
     public void close() {
-        if (closed) {
+        if (!closed.compareAndSet(false, true)) {
             return;
         }
-        closed = true;
         executor.shutdownNow();
         // wakes every caller that waits for a slot, so that it fails with "closed" now instead of after the timeout
         permits.release(1_000_000);
@@ -237,6 +236,7 @@ public final class EInvoiceService implements AutoCloseable {
      * @throws EInvoiceDataException for input that cannot make a valid invoice
      */
     public Created createXml(Object input, Profile profile, boolean validate) {
+        checkOpen();
         checkCreatable(profile);
         EInvoice invoice = InvoiceMapper.fromMap(input, settings.maxLines());
         byte[] xml = CiiWriter.write(invoice, profile);
@@ -263,6 +263,7 @@ public final class EInvoiceService implements AutoCloseable {
      *     base PDF
      */
     public Created createPdf(Object input, byte[] basePdf, Profile profile, String language, boolean validate) {
+        checkOpen();
         Created created = createXml(input, profile, validate);
         byte[] base = basePdf;
         if (base == null) {
@@ -296,7 +297,7 @@ public final class EInvoiceService implements AutoCloseable {
             Thread.currentThread().interrupt();
             throw new EInvoiceOperationException("Waiting for a parse slot was interrupted", e);
         }
-        if (closed) {
+        if (closed.get()) {
             // close() released a large number of permits so that a waiter wakes up and ends here
             permits.release();
             throw new EInvoiceOperationException(CLOSED);
@@ -340,19 +341,32 @@ public final class EInvoiceService implements AutoCloseable {
         }
     }
 
+    private void checkOpen() {
+        if (closed.get()) {
+            throw new EInvoiceOperationException(CLOSED);
+        }
+    }
+
     /** Cancels the task and, when it never started, gives its permit back. */
     private void giveUp(String what, long timeout, Future<?> future, AtomicBoolean claimed) {
-        // read before the cancel, which marks the future done: a task that really ended is not "still running"
-        boolean ended = future.isDone();
-        future.cancel(true);
-        if (!releaseUnlessClaimed(claimed) && !ended) {
-            LOG.warn(
-                    "A {} that timed out or was interrupted keeps its parse slot until it ends (parse-timeout {} ms,"
-                            + " {} of {} parse slots free)",
-                    what,
-                    timeout,
-                    permits.availablePermits(),
-                    settings.maxConcurrentParses());
+        // cancel returns false for a task that already ended: it is not "still running" then
+        boolean stillRunning = future.cancel(true);
+        if (!releaseUnlessClaimed(claimed) && stillRunning) {
+            if (closed.get()) {
+                LOG.warn(
+                        "A {} that timed out or was interrupted keeps its parse slot until it ends (parse-timeout {}"
+                                + " ms, the service is closing)",
+                        what,
+                        timeout);
+            } else {
+                LOG.warn(
+                        "A {} that timed out or was interrupted keeps its parse slot until it ends (parse-timeout {}"
+                                + " ms, {} of {} parse slots free)",
+                        what,
+                        timeout,
+                        permits.availablePermits(),
+                        settings.maxConcurrentParses());
+            }
         }
     }
 

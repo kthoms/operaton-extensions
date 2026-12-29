@@ -125,17 +125,16 @@ public class EInvoiceConnectorProperties {
     /** The parse timeout in milliseconds; a duration beyond what a {@code long} of milliseconds holds saturates. */
     private long parseTimeoutMillis() {
         if (parseTimeout == null) {
-            throw new IllegalArgumentException("parse-timeout must be set (for example 30s)");
+            throw new IllegalArgumentException("parse-timeout must be set");
         }
-        long millis;
-        try {
-            millis = parseTimeout.toMillis();
-        } catch (ArithmeticException e) {
-            millis = parseTimeout.isNegative() ? Long.MIN_VALUE : Long.MAX_VALUE;
-        }
-        if (millis < 1) {
+        // the sign first: only a huge positive duration saturates, a huge negative one is below the minimum
+        if (parseTimeout.isNegative() || parseTimeout.isZero() || parseTimeout.compareTo(Duration.ofMillis(1)) < 0) {
             throw new IllegalArgumentException("parse-timeout must be at least 1 ms, got " + parseTimeout);
         }
-        return millis;
+        try {
+            return parseTimeout.toMillis();
+        } catch (ArithmeticException e) {
+            return Long.MAX_VALUE;
+        }
     }
 }
