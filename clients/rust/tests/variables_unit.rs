@@ -50,6 +50,24 @@ fn every_type_round_trips() {
     });
 }
 
+/// The engine's File valueInfo keys are `filename`, `mimeType` and `encoding` (FileValueTypeImpl);
+/// a differently spelled key is dropped by the engine without an error.
+#[test]
+fn file_value_info_uses_exactly_the_engine_keys() {
+    let wire = Variable::File {
+        filename: "a.txt".into(),
+        mimetype: Some("text/plain".into()),
+        encoding: Some("UTF-8".into()),
+        content: Some(b"hello".to_vec()),
+    }
+    .to_json();
+    let mut keys: Vec<&String> = wire["valueInfo"].as_object().unwrap().keys().collect();
+    keys.sort();
+    assert_eq!(keys, ["encoding", "filename", "mimeType"]);
+    let back = Variable::from_json(&wire).unwrap();
+    assert!(matches!(back, Variable::File { mimetype: Some(ref m), .. } if m == "text/plain"));
+}
+
 #[test]
 fn json_is_sent_as_text_and_received_as_a_document() {
     let sent = Variable::Json(json!({"k": 1})).to_json();

@@ -42,7 +42,7 @@ export interface ValueInfo {
   objectTypeName?: string;
   serializationDataFormat?: string;
   filename?: string;
-  mimetype?: string;
+  mimeType?: string;
   encoding?: string;
   [key: string]: unknown;
 }
@@ -240,7 +240,7 @@ function serialize(name: string, tv: TypedValue): WireValue {
     case "File": {
       if (!(value instanceof OperatonFile)) return bad("an OperatonFile");
       valueInfo.filename = value.filename;
-      if (value.mimeType) valueInfo.mimetype = value.mimeType;
+      if (value.mimeType) valueInfo.mimeType = value.mimeType;
       if (value.encoding) valueInfo.encoding = value.encoding;
       return { type, value: Buffer.from(value.content).toString("base64"), valueInfo };
     }
@@ -289,7 +289,7 @@ function deserialize(name: string, wire: WireValue, ctx: VariablesContext): Type
       const loader = ctx.fileLoader;
       const filename = valueInfo.filename ?? name;
       const options = {
-        ...(valueInfo.mimetype ? { mimeType: valueInfo.mimetype } : {}),
+        ...(valueInfo.mimeType ? { mimeType: valueInfo.mimeType } : {}),
         ...(valueInfo.encoding ? { encoding: valueInfo.encoding } : {}),
       };
       const file =

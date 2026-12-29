@@ -423,7 +423,7 @@ class ExternalTaskClientTest {
         assertThat(Variable.of(json)).isSameAs(json);
         assertThat(Variable.file("a.txt", "text/plain", new byte[] {1}).valueInfo())
                 .containsEntry("filename", "a.txt")
-                .containsEntry("mimetype", "text/plain");
+                .containsEntry("mimeType", "text/plain");
         assertThat(Variable.object("[1]", "java.util.ArrayList", "application/json")
                         .valueInfo())
                 .containsEntry("objectTypeName", "java.util.ArrayList");
