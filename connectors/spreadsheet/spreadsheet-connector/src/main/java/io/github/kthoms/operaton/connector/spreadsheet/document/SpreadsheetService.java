@@ -70,6 +70,7 @@ public final class SpreadsheetService implements AutoCloseable {
     private final ExecutorService executor;
     private final Runnable parseStep;
     private volatile boolean closed;
+    private final AtomicBoolean closing = new AtomicBoolean();
 
     public SpreadsheetService(Settings settings) {
         this(settings, parseThreads(), () -> {});
@@ -101,9 +102,16 @@ public final class SpreadsheetService implements AutoCloseable {
         return permits.availablePermits();
     }
 
-    /** Stops the parse threads: a read after this fails; idempotent. */
+    /**
+     * Stops the parse threads: every operation after this fails with "The spreadsheet service is closed". Only the
+     * first call does anything (the wake-up permits are released once, so repeated calls cannot overflow the
+     * semaphore); later calls return at once.
+     */
     @Override
     public void close() {
+        if (!closing.compareAndSet(false, true)) {
+            return;
+        }
         closed = true;
         executor.shutdownNow();
         // wakes the callers that wait for a slot: they acquire, see the closed flag and fail
@@ -342,18 +350,26 @@ public final class SpreadsheetService implements AutoCloseable {
      * Cancels the task and, when it never started, gives its permit back. When the read had already started, it
      * keeps its slot until it ends, which is logged, so that slot exhaustion can be diagnosed.
      */
-    private void giveUp(Future<?> future, AtomicBoolean claimed, String reason) {
+    void giveUp(Future<?> future, AtomicBoolean claimed, String reason) {
         boolean running = future.cancel(true);
         if (claimed.compareAndSet(false, true)) {
             permits.release();
         } else if (running) {
             // the claim was lost and the task was not done yet: it really keeps running and holds its slot
-            LOG.warn(
-                    "A read was given up ({}) after it had started and keeps its parse slot until it ends;"
-                            + " {} of {} parse slots are free (max-concurrent-parses)",
-                    reason,
-                    permits.availablePermits(),
-                    settings.maxConcurrentParses());
+            if (closed) {
+                // close() inflated the permit count to wake the waiters: it says nothing about the slots
+                LOG.warn(
+                        "A read was given up ({}) after it had started and keeps its parse slot until it ends;"
+                                + " the service is closing",
+                        reason);
+            } else {
+                LOG.warn(
+                        "A read was given up ({}) after it had started and keeps its parse slot until it ends;"
+                                + " {} of {} parse slots are free (max-concurrent-parses)",
+                        reason,
+                        permits.availablePermits(),
+                        settings.maxConcurrentParses());
+            }
         }
     }
 
@@ -587,9 +603,12 @@ public final class SpreadsheetService implements AutoCloseable {
      * Writes a document.
      *
      * @throws SpreadsheetOperationException for a row that is not a map, a value of an unsupported type, a key list
-     *     that does not match, an unencodable character or an exceeded limit
+     *     that does not match, an unencodable character, an exceeded limit or a closed service
      */
     public Document write(WriteRequest request) {
+        if (closed) {
+            throw new SpreadsheetOperationException("The spreadsheet service is closed");
+        }
         Collection<? extends Map<?, ?>> rows = Objects.requireNonNull(request.rows(), "rows");
         if (rows.size() > settings.maxRows()) {
             throw new SpreadsheetOperationException(

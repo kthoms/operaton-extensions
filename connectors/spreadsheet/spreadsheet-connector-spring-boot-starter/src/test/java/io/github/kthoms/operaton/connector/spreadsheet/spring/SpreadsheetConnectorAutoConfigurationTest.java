@@ -145,6 +145,10 @@ class SpreadsheetConnectorAutoConfigurationTest {
 
     @Test
     void theParseTimeoutIsConvertedAtTheBoundaries() {
+        // a hugely negative duration is not "huge": it fails the minimum, it does not saturate
+        assertThatThrownBy(() -> SpreadsheetConnectorAutoConfiguration.parseTimeoutMillis(
+                        Duration.ofSeconds(Long.MIN_VALUE / 2)))
+                .hasMessageStartingWith("parse-timeout must be at least 1 ms, got ");
         assertThat(SpreadsheetConnectorAutoConfiguration.parseTimeoutMillis(Duration.ofMillis(1)))
                 .isEqualTo(1);
         assertThat(SpreadsheetConnectorAutoConfiguration.parseTimeoutMillis(Duration.ofSeconds(30)))

@@ -411,6 +411,62 @@ class ParseBoundTest {
         }
     }
 
+    @Test
+    void closeIsOnceOnlyAndDoesNotOverflowThePermits() {
+        SpreadsheetService service = new SpreadsheetService(settings(1000, 2));
+        service.close();
+        int afterFirst = service.availableParseSlots();
+        for (int i = 0; i < 5000; i++) {
+            service.close();
+        }
+        assertThat(service.availableParseSlots()).isEqualTo(afterFirst).isPositive();
+    }
+
+    @Test
+    void everyOperationOfAClosedServiceFailsAsClosed() {
+        SpreadsheetService service = new SpreadsheetService(settings(1000, 2));
+        service.close();
+        assertThatThrownBy(() -> service.write(
+                        SpreadsheetService.WriteRequest.of(Format.CSV, List.of(java.util.Map.of("a", 1)))))
+                .isInstanceOf(SpreadsheetOperationException.class)
+                .hasMessage("The spreadsheet service is closed");
+    }
+
+    @Test
+    void noWarnWhenTheClaimWasLostButTheFutureIsAlreadyDone() {
+        Logger logger = (Logger) LoggerFactory.getLogger(SpreadsheetService.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try (SpreadsheetService service = new SpreadsheetService(settings(1000, 2))) {
+            AtomicBoolean claimed = new AtomicBoolean(true);
+            service.giveUp(java.util.concurrent.CompletableFuture.completedFuture("done"), claimed, "test");
+            assertThat(appender.list).isEmpty();
+        } finally {
+            logger.detachAppender(appender);
+        }
+    }
+
+    @Test
+    void theWarnAfterCloseDoesNotPrintTheInflatedSlotCount() {
+        Logger logger = (Logger) LoggerFactory.getLogger(SpreadsheetService.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        SpreadsheetService service = new SpreadsheetService(settings(1000, 2));
+        service.close();
+        try {
+            service.giveUp(new java.util.concurrent.CompletableFuture<String>(), new AtomicBoolean(true), "test");
+            assertThat(appender.list)
+                    .singleElement()
+                    .satisfies(event -> assertThat(event.getFormattedMessage())
+                            .contains("the service is closing")
+                            .doesNotContain("parse slots are free"));
+        } finally {
+            logger.detachAppender(appender);
+        }
+    }
+
     // ---- one deadline for the slot wait and the read (F13)
 
     @Test
